@@ -5,7 +5,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundRegistryData;
+use mcrs_minecraft_protocol::packets::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;

@@ -77,7 +77,7 @@ impl Plugin for ClientNetworkPlugin {
 }
 
 pub(crate) fn add_packet_observers(app: &mut App) {
-    use mcrs_minecraft_protocol::packets::configuration::clientbound as configuration;
+    use mcrs_minecraft_protocol::packets::configuration;
     app.add_observer(
         on_configuration_packet::<configuration::ClientboundSelectKnownPacks<'static>>,
     );
@@ -114,17 +114,17 @@ mod tests {
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
-    use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
-    use mcrs_minecraft_protocol::packets::configuration::clientbound::{
+    use mcrs_minecraft_protocol::packets::configuration::ClientboundDisconnect as ConfigurationDisconnect;
+    use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
+    use mcrs_minecraft_protocol::packets::configuration::{
         ClientboundFinishConfiguration, ClientboundRegistryData, ClientboundSelectKnownPacks,
         ClientboundUpdateTags, RegistryTags, TagGroup,
     };
-    use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
-    use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundStartConfiguration;
-    use mcrs_minecraft_protocol::packets::game::clientbound::{
+    use mcrs_minecraft_protocol::packets::game::ClientboundStartConfiguration;
+    use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
+    use mcrs_minecraft_protocol::packets::game::{
         ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
     };
-    use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
     use mcrs_minecraft_protocol::registry::Entry;
     use mcrs_minecraft_protocol::resource_pack::KnownPack;
     use mcrs_minecraft_protocol::{Encode, Packet};
@@ -442,7 +442,7 @@ mod tests {
 
     #[test]
     fn the_vanilla_pack_is_accepted_only_by_a_client_that_holds_it() {
-        use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundSelectKnownPacks;
+        use mcrs_minecraft_protocol::packets::configuration::ServerboundSelectKnownPacks;
 
         let runtime = runtime();
         let vanilla = || KnownPack {
@@ -490,9 +490,7 @@ mod tests {
         client.deliver(&runtime, &ClientboundFinishConfiguration);
         client.deliver(
             &runtime,
-            &GameKeepAlive(
-                mcrs_minecraft_protocol::packets::common::clientbound::KeepAlive { payload: 7 },
-            ),
+            &GameKeepAlive(mcrs_minecraft_protocol::packets::common::KeepAlive { payload: 7 }),
         );
         client.app.update();
         client.app.update();

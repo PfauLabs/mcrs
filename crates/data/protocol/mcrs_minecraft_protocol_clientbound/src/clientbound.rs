@@ -755,8 +755,7 @@ pub struct ClientboundChunkCacheRadius {
 
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundUpdateTags<'a> {
-    pub registries:
-        Vec<mcrs_minecraft_protocol::packets::configuration::clientbound::RegistryTags<'a>>,
+    pub registries: Vec<mcrs_minecraft_protocol::packets::configuration::RegistryTags<'a>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]

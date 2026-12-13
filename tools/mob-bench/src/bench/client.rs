@@ -6,9 +6,9 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::common::serverbound::{KeepAlive, Pong};
-use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundKeepAlive;
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive;
+use mcrs_minecraft_protocol::packets::common::{KeepAlive, Pong};
+use mcrs_minecraft_protocol::packets::game::ClientboundKeepAlive;
+use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
 use mcrs_minecraft_protocol_clientbound::clientbound::{

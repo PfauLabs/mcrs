@@ -1,90 +1,82 @@
-pub mod clientbound {
-    use crate::profile::GameProfile;
-    use crate::{Bounded, RawBytes, VarInt};
-    use bitfield_struct::bitfield;
-    use derive_more::Into;
-    use mcrs_minecraft_resource::ResourceLocation;
-    use mcrs_minecraft_wire::{Decode, Encode};
+use crate::packets::common::CookieResponse;
+use crate::profile::GameProfile;
+use crate::{Bounded, RawBytes, VarInt};
+use bitfield_struct::bitfield;
+use derive_more::Into;
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Decode, Encode};
 
-    use uuid::Uuid;
+use uuid::Uuid;
 
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ClientboundLoginDisconnect<'a> {
-        pub reason: Bounded<&'a str, 262144>,
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ClientboundKey<'a> {
-        pub salt: i64,
-        pub server_id: Bounded<&'a str, 20>,
-        pub server_key: Bounded<&'a [u8], 384>,
-        pub authenticate: bool,
-    }
-
-    #[derive(Clone, Debug, Encode, Decode)]
-    pub struct ClientboundLoginFinished<'a> {
-        pub profile: GameProfile<'a>,
-        pub session_id: Uuid,
-        pub options: OptionFlags,
-    }
-
-    #[bitfield(u8)]
-    #[derive(PartialEq, Eq, Encode, Decode)]
-    pub struct OptionFlags {
-        pub cipher: bool,
-        pub compression: bool,
-        #[bits(6)]
-        _pad: u8,
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ClientboundApplyOptions {
-        pub options: OptionFlags,
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode, Into)]
-    pub struct LoginCompression {
-        pub threshold: VarInt,
-    }
-
-    #[derive(Clone, Debug, Encode, Decode, Into)]
-    pub struct CustomQuery<'a> {
-        pub message_id: VarInt,
-        pub channel: ResourceLocation<'a>,
-        pub data: Bounded<RawBytes<'a>, 1048576>,
-    }
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ClientboundLoginDisconnect<'a> {
+    pub reason: Bounded<&'a str, 262144>,
 }
 
-pub mod serverbound {
-    use crate::packets::cookie::serverbound::CookieResponse;
-    use crate::{Bounded, RawBytes, VarInt};
-    use mcrs_minecraft_wire::{Decode, Encode};
-    use uuid::Uuid;
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ServerboundHello<'a> {
-        pub username: Bounded<&'a str, 16>,
-        pub profile_id: Uuid,
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ServerboundKey<'a> {
-        pub client_key: Bounded<&'a [u8], 384>,
-        pub signature: [u8; 32],
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ServerboundCustomQueryAnswer<'a> {
-        pub message_id: VarInt,
-        pub payload: Option<Bounded<RawBytes<'a>, 1048576>>,
-    }
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ServerboundLoginAcknowledged;
-
-    #[derive(Copy, Clone, Debug, Encode, Decode)]
-    pub struct ServerboundOptionsApplied;
-
-    #[derive(Clone, Debug, Encode, Decode)]
-    pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ClientboundKey<'a> {
+    pub salt: i64,
+    pub server_id: Bounded<&'a str, 20>,
+    pub server_key: Bounded<&'a [u8], 384>,
+    pub authenticate: bool,
 }
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ClientboundLoginFinished<'a> {
+    pub profile: GameProfile<'a>,
+    pub session_id: Uuid,
+    pub options: OptionFlags,
+}
+
+#[bitfield(u8)]
+#[derive(PartialEq, Eq, Encode, Decode)]
+pub struct OptionFlags {
+    pub cipher: bool,
+    pub compression: bool,
+    #[bits(6)]
+    _pad: u8,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ClientboundApplyOptions {
+    pub options: OptionFlags,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode, Into)]
+pub struct LoginCompression {
+    pub threshold: VarInt,
+}
+
+#[derive(Clone, Debug, Encode, Decode, Into)]
+pub struct CustomQuery<'a> {
+    pub message_id: VarInt,
+    pub channel: ResourceLocation<'a>,
+    pub data: Bounded<RawBytes<'a>, 1048576>,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ServerboundHello<'a> {
+    pub username: Bounded<&'a str, 16>,
+    pub profile_id: Uuid,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ServerboundKey<'a> {
+    pub client_key: Bounded<&'a [u8], 384>,
+    pub signature: [u8; 32],
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ServerboundCustomQueryAnswer<'a> {
+    pub message_id: VarInt,
+    pub payload: Option<Bounded<RawBytes<'a>, 1048576>>,
+}
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ServerboundLoginAcknowledged;
+
+#[derive(Copy, Clone, Debug, Encode, Decode)]
+pub struct ServerboundOptionsApplied;
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);

@@ -23,12 +23,10 @@ use mcrs_minecraft_key_exchange::{
 };
 use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaLoginError, RsaServerKey};
 use mcrs_minecraft_network::ConnectionState;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
+use mcrs_minecraft_protocol::packets::login::{
     ClientboundApplyOptions, ClientboundKey, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::{
-    ServerboundKey, ServerboundOptionsApplied,
-};
+use mcrs_minecraft_protocol::packets::login::{ServerboundKey, ServerboundOptionsApplied};
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::{Bounded, KeyForm, Packet, SwitchMode, WritePacket};
 use mcrs_minecraft_session::{HasJoinedClass, SessionCall};
@@ -203,14 +201,13 @@ impl OnlineStart<'_> {
                 };
                 let exchange = RsaExchange::begin(&mut rng);
                 let data = exchange.key_data();
-                con.write_packet(&login_26_3::clientbound::ClientboundHello {
+                con.write_packet(&login_26_3::ClientboundHello {
                     server_id: Bounded(RSA_SERVER_ID),
                     public_key: rsa.public_der(),
                     verify_token: &data.challenge,
                     authenticate: true,
                 });
-                con.raw
-                    .hold_inbound_after(login_26_3::serverbound::ServerboundKey::ID);
+                con.raw.hold_inbound_after(login_26_3::ServerboundKey::ID);
                 KeyExchange::Rsa(exchange)
             }
         };
@@ -292,7 +289,7 @@ pub(crate) fn handle_key_packet(
 }
 
 pub(crate) fn handle_key_packet_26_3(
-    event: On<Received<login_26_3::serverbound::ServerboundKey<'static>>>,
+    event: On<Received<login_26_3::ServerboundKey<'static>>>,
     mut logins: Query<(&mut ServerSideConnection, Option<&mut AwaitingKey>)>,
     keys: Option<Res<OnlineKeys>>,
     mut commands: Commands,

@@ -39,7 +39,7 @@ use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake as item_bake};
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
+use mcrs_minecraft_protocol::packets::common::ClientInformation;
 use mcrs_minecraft_protocol::setting::{DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::{

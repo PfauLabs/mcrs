@@ -8,11 +8,11 @@ use bytes::Bytes;
 use mcrs_minecraft_engine_packet_events::{PacketDispatcher, PlayTable};
 use mcrs_minecraft_engine_packet_events::{Received, Trigger};
 use mcrs_minecraft_network::{ConnectionState, RawConnection};
-use mcrs_minecraft_protocol::packets::common::serverbound::KeepAlive;
-use mcrs_minecraft_protocol::packets::game::clientbound::{
+use mcrs_minecraft_protocol::packets::common::KeepAlive;
+use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive as ServerboundGameKeepAlive;
+use mcrs_minecraft_protocol::packets::game::{
     ClientboundBundleDelimiter, ClientboundKeepAlive as GameKeepAlive,
 };
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive as ServerboundGameKeepAlive;
 use mcrs_minecraft_protocol::packets::table::Row;
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket};
 use tracing::warn;

@@ -13,12 +13,12 @@ use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_cipher::{StreamDecryptor, StreamEncryptor, StreamKey};
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_move_validate::{Verdict, check_serverbound};
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
+use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::packets::login::{
     ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -775,7 +775,7 @@ impl RawConnection {
         self.play_switch = switches.clone();
         match self.login_version.switch_mode() {
             SwitchMode::Immediate => {
-                self.write_packet(&login_26_3::clientbound::ClientboundLoginFinished {
+                self.write_packet(&login_26_3::ClientboundLoginFinished {
                     profile,
                     session_id,
                 });
@@ -892,9 +892,9 @@ impl WritePacket for RawConnection {
 mod tests {
     use super::*;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
-    use mcrs_minecraft_protocol::packets::ping::serverbound::PingRequest;
-    use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
+    use mcrs_minecraft_protocol::packets::login::LoginCompression;
+    use mcrs_minecraft_protocol::packets::status::PingRequest;
+    use mcrs_minecraft_protocol::packets::status::StatusResponse;
     use std::borrow::Cow;
     use std::future::Future;
     use std::task::Context;

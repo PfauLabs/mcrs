@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::common::clientbound::Payload;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::{
+use mcrs_minecraft_protocol::packets::common::ClientboundPayload;
+use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks,
 };
 
@@ -102,7 +102,9 @@ fn the_first_configuration_frame_is_the_brand() {
             ClientboundSelectKnownPacks::ID
         ]
     );
-    let Payload::Brand(brand) = Payload::decode(&mut &frames[0].body[..]).unwrap() else {
+    let ClientboundPayload::Brand(brand) =
+        ClientboundPayload::decode(&mut &frames[0].body[..]).unwrap()
+    else {
         panic!("the first payload is not a brand");
     };
     assert_eq!(brand.brand, identity::BRAND);

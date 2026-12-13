@@ -291,8 +291,8 @@ impl OutboundReceiver {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_cipher::StreamDecryptor;
-    use mcrs_minecraft_protocol::packets::common::clientbound::KeepAlive;
-    use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundKeepAlive;
+    use mcrs_minecraft_protocol::packets::common::KeepAlive;
+    use mcrs_minecraft_protocol::packets::game::ClientboundKeepAlive;
 
     use super::*;
 

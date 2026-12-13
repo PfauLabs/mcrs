@@ -23,17 +23,17 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::{ConnectionState, ReceivedPacket};
 use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
-use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
+use mcrs_minecraft_protocol::packets::common::ClientInformation;
 use mcrs_minecraft_protocol::packets::configuration;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::{
+use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
+use mcrs_minecraft_protocol::packets::game::ClientboundDisconnect;
+use mcrs_minecraft_protocol::packets::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
     OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::{
+use mcrs_minecraft_protocol::packets::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
@@ -455,12 +455,8 @@ fn shutdown_after_login_finished_disconnects_in_switched_protocol() {
     let [frame] = &frames[..] else {
         panic!("{frames:?}");
     };
-    assert_eq!(
-        frame.id,
-        configuration::clientbound::ClientboundDisconnect::ID
-    );
-    let packet =
-        configuration::clientbound::ClientboundDisconnect::decode(&mut &frame.body[..]).unwrap();
+    assert_eq!(frame.id, configuration::ClientboundDisconnect::ID);
+    let packet = configuration::ClientboundDisconnect::decode(&mut &frame.body[..]).unwrap();
     assert_eq!(
         packet.reason,
         Text::translate("multiplayer.disconnect.server_shutdown", Vec::new())
@@ -935,11 +931,8 @@ fn configuration_disconnect_reason(frames: &[PacketFrame]) -> Text {
     let [frame] = frames else {
         panic!("{frames:?}");
     };
-    assert_eq!(
-        frame.id,
-        configuration::clientbound::ClientboundDisconnect::ID
-    );
-    configuration::clientbound::ClientboundDisconnect::decode(&mut &frame.body[..])
+    assert_eq!(frame.id, configuration::ClientboundDisconnect::ID);
+    configuration::ClientboundDisconnect::decode(&mut &frame.body[..])
         .unwrap()
         .reason
 }

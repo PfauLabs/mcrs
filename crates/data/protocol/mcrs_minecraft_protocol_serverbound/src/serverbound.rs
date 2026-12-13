@@ -6,10 +6,10 @@ use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item_stack_wire::HashedStack;
 use mcrs_minecraft_item_stack_wire::WireStackWithLength;
-use mcrs_minecraft_protocol::packets::common::serverbound::{
-    ClientInformation, CustomClickAction, Payload, Pong, ResourcePack,
+use mcrs_minecraft_protocol::packets::common::CookieResponse;
+use mcrs_minecraft_protocol::packets::common::{
+    ClientInformation, CustomClickAction, Pong, ResourcePack, ServerboundPayload,
 };
-use mcrs_minecraft_protocol::packets::cookie::serverbound::CookieResponse;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::player::{
     CommandArgumentSignature, MessageSignature, PlayerAction,
@@ -140,7 +140,7 @@ pub struct ServerboundUseItem {
 pub struct ServerboundCookieResponse<'a>(pub CookieResponse<'a>);
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
-pub struct ServerboundCustomPayload<'a>(pub Payload<'a>);
+pub struct ServerboundCustomPayload<'a>(pub ServerboundPayload<'a>);
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode, From)]
 pub struct ServerboundPong(pub Pong);

@@ -13,17 +13,13 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{ConnectionState, Instant, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::serverbound::{
-    ClientInformation, KeepAlive, Payload,
-};
-use mcrs_minecraft_protocol::packets::configuration::serverbound::{
+use mcrs_minecraft_protocol::packets::common::{ClientInformation, KeepAlive, ServerboundPayload};
+use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
     ServerboundKeepAlive, ServerboundSelectKnownPacks,
 };
 use mcrs_minecraft_protocol::packets::game;
-use mcrs_minecraft_protocol::packets::login::serverbound::{
-    ServerboundHello, ServerboundLoginAcknowledged,
-};
+use mcrs_minecraft_protocol::packets::login::{ServerboundHello, ServerboundLoginAcknowledged};
 use mcrs_minecraft_protocol::packets::table::{Row, configuration_serverbound, login_serverbound};
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
@@ -201,7 +197,7 @@ fn answer_like_the_server(world: &mut World) {
     world.add_observer(record::<ServerboundClientInformation<'static>>);
     world.add_observer(record::<ServerboundSelectKnownPacks<'static>>);
     world.add_observer(record::<ServerboundFinishConfiguration>);
-    world.add_observer(record::<game::serverbound::ServerboundKeepAlive>);
+    world.add_observer(record::<game::ServerboundKeepAlive>);
     world.add_observer(
         |event: On<Received<ServerboundLoginAcknowledged>>, mut commands: Commands| {
             commands
@@ -234,9 +230,9 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     })
     .unwrap();
     tx.try_send(frame(&ServerboundLoginAcknowledged)).unwrap();
-    tx.try_send(frame(&ServerboundCustomPayload::from(Payload::Brand(
-        Brand { brand: "vanilla" },
-    ))))
+    tx.try_send(frame(&ServerboundCustomPayload::from(
+        ServerboundPayload::Brand(Brand { brand: "vanilla" }),
+    )))
     .unwrap();
     tx.try_send(frame(&ServerboundClientInformation(ClientInformation {
         locale: "en_us",
@@ -259,7 +255,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     }))
     .unwrap();
     tx.try_send(frame(&ServerboundFinishConfiguration)).unwrap();
-    let first_game_frame = game::serverbound::ServerboundKeepAlive(KeepAlive { payload: 7 });
+    let first_game_frame = game::ServerboundKeepAlive(KeepAlive { payload: 7 });
     tx.try_send(frame(&first_game_frame)).unwrap();
 
     run(&mut world);
@@ -294,7 +290,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
     assert_eq!(counted_faults(&world), Vec::<String>::new());
     let mut connection = world.get_mut::<ServerSideConnection>(connection).unwrap();
     let queued = connection.raw.try_recv().unwrap().unwrap();
-    assert_eq!(queued.id, game::serverbound::ServerboundKeepAlive::ID);
+    assert_eq!(queued.id, game::ServerboundKeepAlive::ID);
 }
 
 #[test]

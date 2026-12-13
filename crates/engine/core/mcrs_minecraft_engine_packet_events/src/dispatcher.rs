@@ -2,13 +2,13 @@ use crate::received::{Trigger, Triggers};
 use crate::table_counts::{Check, DECODER_EXCEPTION, Malformed, TableCounts};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_nbt::{NbtBudget, NbtQuotaExceeded};
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundStartConfiguration;
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinished;
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
+use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::game::ClientboundStartConfiguration;
+use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::packets::login::ServerboundLoginAcknowledged;
 use mcrs_minecraft_protocol::packets::table::{
     Row, Table, configuration_clientbound, configuration_serverbound, game_clientbound,
     game_serverbound, handshake_serverbound, login_clientbound_26_3, login_clientbound_26_4,

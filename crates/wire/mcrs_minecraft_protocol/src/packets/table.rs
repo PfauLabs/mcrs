@@ -64,18 +64,18 @@ pub trait Visit {
 macro_rules! for_each_packet_table {
     ($callback:ident) => {
         $callback! {
-            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::packets::intent::serverbound) {
+            handshake_serverbound: ServerboundHandshakePacket<'a>, Handshaking, Serverbound in ($crate::packets::intent) {
                 "intention" => ServerboundHandshake<'a>,
             }
-            status_clientbound: ClientboundStatusPacket<'a>, Status, Clientbound in ($crate::packets::status::clientbound) {
+            status_clientbound: ClientboundStatusPacket<'a>, Status, Clientbound in ($crate::packets::status) {
                 "status_response" => StatusResponse<'a>,
                 "pong_response" => PongResponse,
             }
-            status_serverbound: ServerboundStatusPacket, Status, Serverbound in ($crate::packets::status::serverbound) {
+            status_serverbound: ServerboundStatusPacket, Status, Serverbound in ($crate::packets::status) {
                 "status_request" => StatusRequest,
                 "ping_request" => PingRequest,
             }
-            login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::packets::login::clientbound) {
+            login_clientbound: ClientboundLoginPacket<'a>, Login, Clientbound in ($crate::packets::login) {
                 "login_disconnect" => ClientboundLoginDisconnect<'a>,
                 "key",
                 "login_finished",
@@ -84,7 +84,7 @@ macro_rules! for_each_packet_table {
                 "cookie_request",
                 "apply_options",
             }
-            login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login::serverbound) {
+            login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login) {
                 "hello" => ServerboundHello<'a>,
                 "key",
                 "custom_query_answer" => ServerboundCustomQueryAnswer<'a>,
@@ -92,7 +92,7 @@ macro_rules! for_each_packet_table {
                 "cookie_response" => ServerboundCookieResponse<'a>,
                 "options_applied",
             }
-            configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::packets::configuration::clientbound) {
+            configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::packets::configuration) {
                 "cookie_request",
                 "custom_payload" => ClientboundCustomPayload<'a>,
                 "disconnect" => ClientboundDisconnect,
@@ -116,7 +116,7 @@ macro_rules! for_each_packet_table {
                 "code_of_conduct",
                 "commands",
             }
-            configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::packets::configuration::serverbound) {
+            configuration_serverbound: ServerboundConfigurationPacket<'a>, Configuration, Serverbound in ($crate::packets::configuration) {
                 "client_information" => ServerboundClientInformation<'a>,
                 "cookie_response" => ServerboundCookieResponse<'a>,
                 "custom_payload" => ServerboundCustomPayload<'a>,
@@ -128,7 +128,7 @@ macro_rules! for_each_packet_table {
                 "custom_click_action" => ServerboundCustomClickAction<'a>,
                 "accept_code_of_conduct" => ServerboundAcceptCodeOfConduct,
             }
-            game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::packets::game::clientbound) {
+            game_clientbound: ClientboundGamePacket, Game, Clientbound in ($crate::packets::game) {
                 "bundle_delimiter" => ClientboundBundleDelimiter,
                 "add_entity",
                 "add_entity_motion",
@@ -275,7 +275,7 @@ macro_rules! for_each_packet_table {
                 "clear_dialog",
                 "show_dialog",
             }
-            game_serverbound: ServerboundGamePacket, Game, Serverbound in ($crate::packets::game::serverbound) {
+            game_serverbound: ServerboundGamePacket, Game, Serverbound in ($crate::packets::game) {
                 "accept_teleportation",
                 "attack",
                 "block_entity_tag_query",
@@ -627,11 +627,11 @@ macro_rules! extend_packet_table {
 }
 
 extend_packet_table! {
-    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login_26_3::clientbound) {
+    login_clientbound_26_3: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login_26_3) {
         "key" => ClientboundHello<'a>,
         "login_finished" => ClientboundLoginFinished<'a>,
     }; absent { "apply_options" }
-    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login::clientbound) {
+    login_clientbound_26_4: ClientboundLoginPacket<'a> extends crate::packets::table::login_clientbound<'a> in (crate::packets::login) {
         "key" => ClientboundKey<'a>,
         "login_finished" => ClientboundLoginFinished<'a>,
         "apply_options" => ClientboundApplyOptions,
@@ -639,10 +639,10 @@ extend_packet_table! {
 }
 
 extend_packet_table! {
-    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login_26_3::serverbound) {
+    login_serverbound_26_3: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login_26_3) {
         "key" => ServerboundKey<'a>,
     }; absent { "options_applied" }
-    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login::serverbound) {
+    login_serverbound_26_4: ServerboundLoginPacket<'a> extends crate::packets::table::login_serverbound<'a> in (crate::packets::login) {
         "key" => ServerboundKey<'a>,
         "options_applied" => ServerboundOptionsApplied,
     }

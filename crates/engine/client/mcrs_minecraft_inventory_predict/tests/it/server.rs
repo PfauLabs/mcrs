@@ -22,10 +22,10 @@ use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::decode::PacketFrame;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundClientInformation;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginFinished;
-use mcrs_minecraft_protocol::packets::login::clientbound::OptionFlags;
+use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::configuration::ServerboundClientInformation;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginFinished;
+use mcrs_minecraft_protocol::packets::login::OptionFlags;
 use mcrs_minecraft_protocol::profile::GameProfile;
 use mcrs_minecraft_protocol::uuid::Uuid;
 

@@ -6,13 +6,13 @@ use mcrs_minecraft_login_rsa::{EncryptedKeyExchange, RsaServerKey};
 use mcrs_minecraft_login_x25519::X25519KeyPair;
 use mcrs_minecraft_network::join::{AccessToken, Join, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
+use mcrs_minecraft_protocol::packets::configuration::ClientboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::{
     ClientboundApplyOptions, ClientboundKey, ClientboundLoginFinished, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::{
+use mcrs_minecraft_protocol::packets::login::{
     ServerboundHello, ServerboundKey, ServerboundLoginAcknowledged, ServerboundOptionsApplied,
 };
 use mcrs_minecraft_protocol::packets::login_26_3;
@@ -157,7 +157,7 @@ async fn serve_rsa(listener: &TcpListener) -> String {
     let key = RsaServerKey::generate(&mut rng).unwrap();
     let exchange = RsaExchange::begin(&mut rng);
     let challenge = exchange.key_data().challenge;
-    io.send_packet(&login_26_3::clientbound::ClientboundHello {
+    io.send_packet(&login_26_3::ClientboundHello {
         server_id: Bounded(RSA_SERVER_ID),
         public_key: key.public_der(),
         verify_token: &challenge,
@@ -167,7 +167,7 @@ async fn serve_rsa(listener: &TcpListener) -> String {
     .unwrap();
     let encrypted = {
         let key = io
-            .recv_packet::<login_26_3::serverbound::ServerboundKey>()
+            .recv_packet::<login_26_3::ServerboundKey>()
             .await
             .unwrap();
         EncryptedKeyExchange {
@@ -177,7 +177,7 @@ async fn serve_rsa(listener: &TcpListener) -> String {
     };
     let established = exchange.finish(&key, &mut rng, &encrypted).unwrap();
     io.switch_cipher(&established.keys);
-    io.send_packet(&login_26_3::clientbound::ClientboundLoginFinished {
+    io.send_packet(&login_26_3::ClientboundLoginFinished {
         profile: profile(),
         session_id: Uuid::nil(),
     })

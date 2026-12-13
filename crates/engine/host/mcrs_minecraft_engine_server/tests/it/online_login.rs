@@ -11,9 +11,9 @@ use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
 use mcrs_minecraft_network::join::{AccessToken, Join, Joined, LoginRefused, OnlineLogin, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::login::ServerboundHello;
 use mcrs_minecraft_protocol::packets::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, PROTOCOL_26_3, VarInt};
@@ -165,7 +165,7 @@ fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect
         .await
         .unwrap();
         let hello = io
-            .recv_packet::<login_26_3::clientbound::ClientboundHello>()
+            .recv_packet::<login_26_3::ClientboundHello>()
             .await
             .unwrap();
         let mut challenge: [u8; 4] = hello.verify_token.try_into().unwrap();
@@ -174,7 +174,7 @@ fn login_err_005_a_wrong_26_3_challenge_ends_in_an_encrypted_readable_disconnect
         let encrypted =
             EncryptedKeyExchange::encrypt(hello.public_key, &mut rand::rng(), &secret, &challenge)
                 .unwrap();
-        io.send_packet(&login_26_3::serverbound::ServerboundKey {
+        io.send_packet(&login_26_3::ServerboundKey {
             shared_secret: &encrypted.secret,
             verify_token: &encrypted.challenge,
         })

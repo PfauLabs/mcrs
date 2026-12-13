@@ -5,10 +5,10 @@ use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::packets::ping::clientbound::PongResponse;
-use mcrs_minecraft_protocol::packets::ping::serverbound::PingRequest;
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::status::PingRequest;
+use mcrs_minecraft_protocol::packets::status::PongResponse;
 use mcrs_minecraft_text::Text;
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
@@ -66,7 +66,7 @@ pub(crate) async fn handle_intent<S: ByteStream>(
                 return Ok(());
             }
             let _request = io
-                .recv_packet::<mcrs_minecraft_protocol::packets::status::serverbound::StatusRequest>()
+                .recv_packet::<mcrs_minecraft_protocol::packets::status::StatusRequest>()
                 .await?;
 
             let frame = settings.status.borrow().clone();

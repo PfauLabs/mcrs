@@ -57,7 +57,7 @@ use mcrs_minecraft_network::{
     ConnectionState, Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes,
 };
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
-use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
+use mcrs_minecraft_protocol::packets::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Encode, Packet, WritePacket, anyhow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPing, ClientboundPlayerInfoUpdate,

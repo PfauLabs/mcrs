@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use anyhow::Context as _;
 use mcrs_minecraft_network::join::Configuration;
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::{
+use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags,
 };
 use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
@@ -61,7 +61,7 @@ pub(crate) fn received_tags(update: Vec<RegistryTags<'_>>) -> ReceivedTags {
 mod tests {
     use super::*;
     use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-    use mcrs_minecraft_protocol::packets::configuration::clientbound::TagGroup;
+    use mcrs_minecraft_protocol::packets::configuration::TagGroup;
     use mcrs_minecraft_protocol::registry::Entry;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_resource::ResourceLocation;

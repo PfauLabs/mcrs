@@ -4,8 +4,11 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::common::{Brand, clientbound, serverbound};
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::common::{
+    Brand, ClientboundPayload, ClientboundRawPayload, MAX_CLIENTBOUND_PAYLOAD,
+    MAX_SERVERBOUND_PAYLOAD, ModList, PropertyMap, ServerboundPayload, ServerboundRawPayload,
+};
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
 use mcrs_minecraft_protocol::{Bounded, Decode, Encode, RawBytes, VarInt};
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -89,11 +92,11 @@ fn mod_name() -> ResourceLocation<'static> {
 fn a_brand_equals_the_reference_bytes() {
     check(
         "brand_serverbound",
-        serverbound::Payload::Brand(Brand { brand: "sample" }),
+        ServerboundPayload::Brand(Brand { brand: "sample" }),
     );
     check(
         "brand_clientbound",
-        clientbound::Payload::Brand(Brand { brand: "sample" }),
+        ClientboundPayload::Brand(Brand { brand: "sample" }),
     );
 }
 
@@ -102,21 +105,18 @@ fn a_mod_list_equals_the_reference_bytes() {
     let commit = ResourceLocation::read("mcrs:commit").unwrap();
     check(
         "mod_list",
-        serverbound::Payload::ModList(serverbound::ModList(vec![(
+        ServerboundPayload::ModList(ModList(vec![(
             mod_name(),
-            serverbound::PropertyMap(vec![(commit, "unknown")]),
+            PropertyMap(vec![(commit, "unknown")]),
         )])),
     );
     check(
         "mod_list_empty",
-        serverbound::Payload::ModList(serverbound::ModList(vec![])),
+        ServerboundPayload::ModList(ModList(vec![])),
     );
     check(
         "mod_list_entry_without_property",
-        serverbound::Payload::ModList(serverbound::ModList(vec![(
-            mod_name(),
-            serverbound::PropertyMap(vec![]),
-        )])),
+        ServerboundPayload::ModList(ModList(vec![(mod_name(), PropertyMap(vec![]))])),
     );
 }
 
@@ -129,11 +129,11 @@ fn an_unknown_channel_keeps_its_raw_bytes() {
     let channel = || ResourceLocation::read("example:data").unwrap();
 
     let mut r = &frame[..];
-    let payload = serverbound::Payload::decode(&mut r).unwrap();
+    let payload = ServerboundPayload::decode(&mut r).unwrap();
     assert!(r.is_empty());
     assert_eq!(
         payload,
-        serverbound::Payload::Raw(serverbound::CustomPayload {
+        ServerboundPayload::Raw(ServerboundRawPayload {
             channel: channel(),
             data: Bounded(RawBytes(&body)),
         })
@@ -141,11 +141,11 @@ fn an_unknown_channel_keeps_its_raw_bytes() {
     assert_eq!(encoded(&payload), frame);
 
     let mut r = &frame[..];
-    let payload = clientbound::Payload::decode(&mut r).unwrap();
+    let payload = ClientboundPayload::decode(&mut r).unwrap();
     assert!(r.is_empty());
     assert_eq!(
         payload,
-        clientbound::Payload::Raw(clientbound::CustomPayload {
+        ClientboundPayload::Raw(ClientboundRawPayload {
             channel: channel(),
             data: Bounded(Cow::Owned(RawBytes(&body))),
         })
@@ -155,13 +155,13 @@ fn an_unknown_channel_keeps_its_raw_bytes() {
 
 #[test]
 fn a_raw_payload_cannot_take_the_channel_of_a_typed_one() {
-    let raw = |channel: &'static str| serverbound::CustomPayload {
+    let raw = |channel: &'static str| ServerboundRawPayload {
         channel: ResourceLocation::read(channel).unwrap(),
         data: Bounded(RawBytes(&[])),
     };
     for channel in ["minecraft:brand", "minecraft:mod_list"] {
         assert!(
-            serverbound::Payload::Raw(raw(channel))
+            ServerboundPayload::Raw(raw(channel))
                 .encode(&mut Vec::new())
                 .is_err(),
             "{channel}"
@@ -177,12 +177,8 @@ fn an_unknown_channel_body_is_bounded_by_the_direction() {
         frame.resize(frame.len() + size, 0);
         frame
     };
-    assert!(serverbound::Payload::decode(&mut &frame(serverbound::MAX_PAYLOAD_SIZE)[..]).is_ok());
-    assert!(
-        serverbound::Payload::decode(&mut &frame(serverbound::MAX_PAYLOAD_SIZE + 1)[..]).is_err()
-    );
-    assert!(clientbound::Payload::decode(&mut &frame(clientbound::MAX_PAYLOAD_SIZE)[..]).is_ok());
-    assert!(
-        clientbound::Payload::decode(&mut &frame(clientbound::MAX_PAYLOAD_SIZE + 1)[..]).is_err()
-    );
+    assert!(ServerboundPayload::decode(&mut &frame(MAX_SERVERBOUND_PAYLOAD)[..]).is_ok());
+    assert!(ServerboundPayload::decode(&mut &frame(MAX_SERVERBOUND_PAYLOAD + 1)[..]).is_err());
+    assert!(ClientboundPayload::decode(&mut &frame(MAX_CLIENTBOUND_PAYLOAD)[..]).is_ok());
+    assert!(ClientboundPayload::decode(&mut &frame(MAX_CLIENTBOUND_PAYLOAD + 1)[..]).is_err());
 }

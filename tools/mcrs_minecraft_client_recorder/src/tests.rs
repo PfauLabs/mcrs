@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol::PacketDecoder;
 use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::table::configuration_clientbound;
 use mcrs_minecraft_protocol::packets::table::configuration_serverbound;
 use mcrs_minecraft_protocol::packets::table::game_clientbound;

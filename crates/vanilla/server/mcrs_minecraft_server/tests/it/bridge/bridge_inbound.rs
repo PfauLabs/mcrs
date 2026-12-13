@@ -26,8 +26,8 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::login::ServerboundHello;
 use mcrs_minecraft_protocol::packets::table::{
     Row, configuration_serverbound, login_serverbound, row_of,
 };
@@ -109,7 +109,7 @@ fn bridge_inbound_emits_received_packet_event() {
     world.init_resource::<EventCounter>();
 
     world.add_observer(
-        |_ev: On<Received<game::serverbound::ServerboundKeepAlive>>,
+        |_ev: On<Received<game::ServerboundKeepAlive>>,
          mut counter: bevy_ecs::system::ResMut<EventCounter>| {
             counter.count += 1;
         },
@@ -375,17 +375,14 @@ fn disconnect_reason(state: ConnectionState, body: &[u8]) -> serde_json::Value {
                 .unwrap()
         }
         ConnectionState::Configuration => serde_json::to_value(
-            configuration::clientbound::ClientboundDisconnect::decode(body)
+            configuration::ClientboundDisconnect::decode(body)
                 .unwrap()
                 .reason,
         )
         .unwrap(),
-        ConnectionState::Game => serde_json::to_value(
-            game::clientbound::ClientboundDisconnect::decode(body)
-                .unwrap()
-                .reason,
-        )
-        .unwrap(),
+        ConnectionState::Game => {
+            serde_json::to_value(game::ClientboundDisconnect::decode(body).unwrap().reason).unwrap()
+        }
         ConnectionState::Handshaking | ConnectionState::Status => unreachable!(),
     }
 }
@@ -406,19 +403,19 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
         (
             ConnectionState::Configuration,
             frame(unknown, &[]),
-            configuration::clientbound::ClientboundDisconnect::ID,
+            configuration::ClientboundDisconnect::ID,
             format!("{decoder}: Received unknown packet id {unknown}"),
         ),
         (
             ConnectionState::Game,
             frame(-1, &[]),
-            game::clientbound::ClientboundDisconnect::ID,
+            game::ClientboundDisconnect::ID,
             format!("{decoder}: Received unknown packet id -1"),
         ),
         (
             ConnectionState::Game,
             frame(accept, &[1]),
-            game::clientbound::ClientboundDisconnect::ID,
+            game::ClientboundDisconnect::ID,
             format!(
                 "{decoder}: Failed to decode packet 'serverbound/minecraft:accept_teleportation'"
             ),
@@ -426,7 +423,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
         (
             ConnectionState::Game,
             frame(keep_alive_row(), &[0; 9]),
-            game::clientbound::ClientboundDisconnect::ID,
+            game::ClientboundDisconnect::ID,
             format!(
                 "{decoder}: java.io.IOException: Packet play/serverbound/minecraft:keep_alive was larger than I expected, found 1 bytes extra whilst reading packet serverbound/minecraft:keep_alive"
             ),
@@ -434,9 +431,7 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
     ] {
         let mut world = build_inbound_world();
         world.init_resource::<DeliveredIds>();
-        world.add_observer(deliver::<game::serverbound::ServerboundKeepAlive>(
-            keep_alive_row(),
-        ));
+        world.add_observer(deliver::<game::ServerboundKeepAlive>(keep_alive_row()));
         world.add_observer(deliver::<ServerboundHello<'static>>(hello));
         let (raw, mut outgoing, tx) = mock_connection::make_mock_raw_connection_full();
         let socket = world
@@ -490,20 +485,20 @@ fn frames_after_configuration_ack_use_the_configuration_table() {
     let mut world = build_inbound_world();
     world.init_resource::<DeliveredIds>();
     world.add_observer(
-        |event: On<Received<game::serverbound::ServerboundConfigurationAcknowledged>>,
+        |event: On<Received<game::ServerboundConfigurationAcknowledged>>,
          mut states: bevy_ecs::system::Query<&mut ConnectionState>| {
             *states.get_mut(event.entity).unwrap() = ConnectionState::Configuration;
         },
     );
     world.add_observer(
-        |event: On<Received<configuration::serverbound::ServerboundKeepAlive>>,
+        |event: On<Received<configuration::ServerboundKeepAlive>>,
          mut delivered: bevy_ecs::system::ResMut<DeliveredIds>| {
             delivered.0.push(event.packet().unwrap().0.payload as i32);
         },
     );
     let (socket, tx) = spawn_ingame_connection(&mut world);
-    let acknowledged = game::serverbound::ServerboundConfigurationAcknowledged::ID;
-    let keep_alive = configuration::serverbound::ServerboundKeepAlive::ID;
+    let acknowledged = game::ServerboundConfigurationAcknowledged::ID;
+    let keep_alive = configuration::ServerboundKeepAlive::ID;
     tx.try_send(frame(acknowledged, &[])).unwrap();
     tx.try_send(frame(keep_alive, &7i64.to_be_bytes())).unwrap();
 

@@ -1,8 +1,8 @@
 use std::net::IpAddr;
 
 use hmac::{Hmac, KeyInit, Mac};
-use mcrs_minecraft_protocol::packets::login::clientbound::CustomQuery;
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundCustomQueryAnswer;
+use mcrs_minecraft_protocol::packets::login::CustomQuery;
+use mcrs_minecraft_protocol::packets::login::ServerboundCustomQueryAnswer;
 use mcrs_minecraft_protocol::profile::Property;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, RawBytes, VarInt};

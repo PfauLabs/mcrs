@@ -10,20 +10,18 @@ use mcrs_minecraft_probe_trace::{
     MenuPacket, Observe, PacketKind, PredictedStack, SoundPlayed, SwingObserved,
 };
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::common::serverbound::{ClientInformation, KeepAlive};
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::{
+use mcrs_minecraft_protocol::packets::common::{ClientInformation, KeepAlive};
+use mcrs_minecraft_protocol::packets::configuration::ClientboundDisconnect as ConfigurationDisconnect;
+use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundClientInformation as ConfigClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::packets::game::clientbound::{
-    ClientboundDisconnect, ClientboundKeepAlive,
-};
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive;
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::{
+use mcrs_minecraft_protocol::packets::game::ServerboundKeepAlive;
+use mcrs_minecraft_protocol::packets::game::{ClientboundDisconnect, ClientboundKeepAlive};
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::ServerboundHello;
+use mcrs_minecraft_protocol::packets::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, LoginCompression, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{

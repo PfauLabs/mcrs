@@ -17,7 +17,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
-use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
+use mcrs_minecraft_protocol::packets::game::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,

@@ -14,7 +14,7 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network_server::{
     ForwardingRefusal, ForwardingSecret, TokenBucket, forwarding_query,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::{
+use mcrs_minecraft_protocol::packets::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::{CompressionThreshold, WritePacket, uuid};

@@ -1,295 +1,283 @@
-use crate::{Decode, Encode};
+use std::borrow::Cow;
+use std::io::Write;
+
+use derive_more::Into;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_text::Text;
+use uuid::Uuid;
+
+use crate::{Bounded, Decode, Encode, RawBytes, VarInt};
 
 pub const BRAND_CHANNEL: ResourceLocation<'static> = rl!("minecraft:brand");
 pub const MOD_LIST_CHANNEL: ResourceLocation<'static> = rl!("minecraft:mod_list");
+
+pub const MAX_CLIENTBOUND_PAYLOAD: usize = 0x100000;
+pub const MAX_SERVERBOUND_PAYLOAD: usize = 32767;
+pub const MAX_MOD_ENTRIES: usize = 8192;
+pub const MAX_PROPERTIES: usize = 32;
+pub const MAX_PROPERTY_CHARS: usize = 128;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
 pub struct Brand<'a> {
     pub brand: &'a str,
 }
 
-pub mod clientbound {
-    use super::{BRAND_CHANNEL, Brand};
-    use crate::{Bounded, Decode, Encode, RawBytes};
-    use derive_more::Into;
-    use mcrs_minecraft_resource::ResourceLocation;
-    use mcrs_minecraft_text::Text;
-    use std::borrow::Cow;
-    use std::io::Write;
+#[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct ClientboundRawPayload<'a> {
+    pub channel: ResourceLocation<'a>,
+    pub data: Bounded<Cow<'a, RawBytes<'a>>, MAX_CLIENTBOUND_PAYLOAD>,
+}
 
-    pub const MAX_PAYLOAD_SIZE: usize = 0x100000;
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ClientboundPayload<'a> {
+    Brand(Brand<'a>),
+    Raw(ClientboundRawPayload<'a>),
+}
 
-    #[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct CustomPayload<'a> {
-        pub channel: ResourceLocation<'a>,
-        pub data: Bounded<Cow<'a, RawBytes<'a>>, MAX_PAYLOAD_SIZE>,
-    }
-
-    #[derive(Clone, PartialEq, Eq, Debug)]
-    pub enum Payload<'a> {
-        Brand(Brand<'a>),
-        Raw(CustomPayload<'a>),
-    }
-
-    impl Encode for Payload<'_> {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            match self {
-                Payload::Brand(brand) => {
-                    BRAND_CHANNEL.encode(&mut w)?;
-                    brand.encode(w)
-                }
-                Payload::Raw(raw) => {
-                    crate::wire::ensure!(
-                        raw.channel != BRAND_CHANNEL,
-                        "the channel {} is a typed payload",
-                        raw.channel
-                    );
-                    raw.encode(w)
-                }
+impl Encode for ClientboundPayload<'_> {
+    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+        match self {
+            ClientboundPayload::Brand(brand) => {
+                BRAND_CHANNEL.encode(&mut w)?;
+                brand.encode(w)
+            }
+            ClientboundPayload::Raw(raw) => {
+                crate::wire::ensure!(
+                    raw.channel != BRAND_CHANNEL,
+                    "the channel {} is a typed payload",
+                    raw.channel
+                );
+                raw.encode(w)
             }
         }
-    }
-
-    impl<'a> Decode<'a> for Payload<'a> {
-        fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-            let channel = ResourceLocation::decode(r)?;
-            if channel == BRAND_CHANNEL {
-                return Ok(Payload::Brand(Brand::decode(r)?));
-            }
-            Ok(Payload::Raw(CustomPayload {
-                channel,
-                data: Decode::decode(r)?,
-            }))
-        }
-    }
-
-    #[derive(Clone, Debug, Encode, Decode, Into)]
-    pub struct Disconnect<'a> {
-        pub reason: Cow<'a, Text>,
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct KeepAlive {
-        pub payload: i64,
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct Ping {
-        pub payload: i32,
     }
 }
 
-pub mod serverbound {
-    use super::{BRAND_CHANNEL, Brand, MOD_LIST_CHANNEL};
-    use crate::{Bounded, Decode, Encode, RawBytes, VarInt};
-    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-    use mcrs_minecraft_resource::ResourceLocation;
-
-    use std::io::Write;
-    use uuid::Uuid;
-
-    pub const MAX_PAYLOAD_SIZE: usize = 32767;
-    pub const MAX_MOD_ENTRIES: usize = 8192;
-    pub const MAX_PROPERTIES: usize = 32;
-    pub const MAX_PROPERTY_CHARS: usize = 128;
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct ClientInformation<'a> {
-        pub locale: &'a str,
-        pub view_distance: u8,
-        pub chat_mode: crate::setting::ChatMode,
-        pub chat_colors: bool,
-        pub displayed_skin_parts: crate::setting::DisplayedSkinParts,
-        pub main_arm: crate::setting::MainArm,
-        pub enable_text_filtering: bool,
-        pub allow_server_listings: bool,
-        pub particle_status: crate::setting::ParticleStatus,
+impl<'a> Decode<'a> for ClientboundPayload<'a> {
+    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+        let channel = ResourceLocation::decode(r)?;
+        if channel == BRAND_CHANNEL {
+            return Ok(ClientboundPayload::Brand(Brand::decode(r)?));
+        }
+        Ok(ClientboundPayload::Raw(ClientboundRawPayload {
+            channel,
+            data: Decode::decode(r)?,
+        }))
     }
+}
 
-    #[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct CustomPayload<'a> {
-        pub channel: ResourceLocation<'a>,
-        pub data: Bounded<RawBytes<'a>, MAX_PAYLOAD_SIZE>,
+#[derive(Clone, Debug, Encode, Decode, Into)]
+pub struct Disconnect<'a> {
+    pub reason: Cow<'a, Text>,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct KeepAlive {
+    pub payload: i64,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct Ping {
+    pub payload: i32,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct ClientInformation<'a> {
+    pub locale: &'a str,
+    pub view_distance: u8,
+    pub chat_mode: crate::setting::ChatMode,
+    pub chat_colors: bool,
+    pub displayed_skin_parts: crate::setting::DisplayedSkinParts,
+    pub main_arm: crate::setting::MainArm,
+    pub enable_text_filtering: bool,
+    pub allow_server_listings: bool,
+    pub particle_status: crate::setting::ParticleStatus,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct ServerboundRawPayload<'a> {
+    pub channel: ResourceLocation<'a>,
+    pub data: Bounded<RawBytes<'a>, MAX_SERVERBOUND_PAYLOAD>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct PropertyMap<'a>(pub Vec<(ResourceLocation<'a>, &'a str)>);
+
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct ModList<'a>(pub Vec<(ResourceLocation<'a>, PropertyMap<'a>)>);
+
+fn write_count(w: impl Write, len: usize, max: usize, what: &str) -> crate::Result<()> {
+    crate::wire::ensure!(len <= max, "{what} of {len} entries exceeds {max}");
+    VarInt(len as i32).encode(w)
+}
+
+fn read_count(r: &mut &[u8], max: usize, what: &str) -> crate::Result<usize> {
+    let len = VarInt::decode(r)?.0;
+    crate::wire::ensure!(len >= 0, "{what} has a negative length");
+    crate::wire::ensure!(len as usize <= max, "{what} of {len} entries exceeds {max}");
+    Ok(len as usize)
+}
+
+impl Encode for PropertyMap<'_> {
+    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+        write_count(&mut w, self.0.len(), MAX_PROPERTIES, "a property map")?;
+        for (key, value) in &self.0 {
+            key.encode(&mut w)?;
+            Bounded::<_, MAX_PROPERTY_CHARS>(*value).encode(&mut w)?;
+        }
+        Ok(())
     }
+}
 
-    #[derive(Clone, PartialEq, Eq, Debug, Default)]
-    pub struct PropertyMap<'a>(pub Vec<(ResourceLocation<'a>, &'a str)>);
-
-    #[derive(Clone, PartialEq, Eq, Debug, Default)]
-    pub struct ModList<'a>(pub Vec<(ResourceLocation<'a>, PropertyMap<'a>)>);
-
-    fn write_count(w: impl Write, len: usize, max: usize, what: &str) -> crate::Result<()> {
-        crate::wire::ensure!(len <= max, "{what} of {len} entries exceeds {max}");
-        VarInt(len as i32).encode(w)
+impl<'a> Decode<'a> for PropertyMap<'a> {
+    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+        let len = read_count(r, MAX_PROPERTIES, "a property map")?;
+        let mut pairs = Vec::with_capacity(len.min(r.len()));
+        for _ in 0..len {
+            let key = ResourceLocation::decode(r)?;
+            let Bounded(value) = Bounded::<&str, MAX_PROPERTY_CHARS>::decode(r)?;
+            pairs.push((key, value));
+        }
+        Ok(Self(pairs))
     }
+}
 
-    fn read_count(r: &mut &[u8], max: usize, what: &str) -> crate::Result<usize> {
-        let len = VarInt::decode(r)?.0;
-        crate::wire::ensure!(len >= 0, "{what} has a negative length");
-        crate::wire::ensure!(len as usize <= max, "{what} of {len} entries exceeds {max}");
-        Ok(len as usize)
+impl Encode for ModList<'_> {
+    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+        write_count(&mut w, self.0.len(), MAX_MOD_ENTRIES, "a mod list")?;
+        for (key, properties) in &self.0 {
+            key.encode(&mut w)?;
+            properties.encode(&mut w)?;
+        }
+        Ok(())
     }
+}
 
-    impl Encode for PropertyMap<'_> {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            write_count(&mut w, self.0.len(), MAX_PROPERTIES, "a property map")?;
-            for (key, value) in &self.0 {
-                key.encode(&mut w)?;
-                Bounded::<_, MAX_PROPERTY_CHARS>(*value).encode(&mut w)?;
+impl<'a> Decode<'a> for ModList<'a> {
+    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+        let len = read_count(r, MAX_MOD_ENTRIES, "a mod list")?;
+        let mut entries = Vec::with_capacity(len.min(r.len()));
+        for _ in 0..len {
+            entries.push((ResourceLocation::decode(r)?, PropertyMap::decode(r)?));
+        }
+        Ok(Self(entries))
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum ServerboundPayload<'a> {
+    Brand(Brand<'a>),
+    ModList(ModList<'a>),
+    Raw(ServerboundRawPayload<'a>),
+}
+
+impl Encode for ServerboundPayload<'_> {
+    fn encode(&self, mut w: impl Write) -> crate::Result<()> {
+        match self {
+            ServerboundPayload::Brand(brand) => {
+                BRAND_CHANNEL.encode(&mut w)?;
+                brand.encode(w)
             }
-            Ok(())
+            ServerboundPayload::ModList(mods) => {
+                MOD_LIST_CHANNEL.encode(&mut w)?;
+                mods.encode(w)
+            }
+            ServerboundPayload::Raw(raw) => {
+                crate::wire::ensure!(
+                    raw.channel != BRAND_CHANNEL && raw.channel != MOD_LIST_CHANNEL,
+                    "the channel {} is a typed payload",
+                    raw.channel
+                );
+                raw.encode(w)
+            }
         }
     }
+}
 
-    impl<'a> Decode<'a> for PropertyMap<'a> {
-        fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-            let len = read_count(r, MAX_PROPERTIES, "a property map")?;
-            let mut pairs = Vec::with_capacity(len.min(r.len()));
-            for _ in 0..len {
-                let key = ResourceLocation::decode(r)?;
-                let Bounded(value) = Bounded::<&str, MAX_PROPERTY_CHARS>::decode(r)?;
-                pairs.push((key, value));
-            }
-            Ok(Self(pairs))
+impl<'a> Decode<'a> for ServerboundPayload<'a> {
+    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+        let channel = ResourceLocation::decode(r)?;
+        if channel == BRAND_CHANNEL {
+            return Ok(ServerboundPayload::Brand(Brand::decode(r)?));
         }
-    }
-
-    impl Encode for ModList<'_> {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            write_count(&mut w, self.0.len(), MAX_MOD_ENTRIES, "a mod list")?;
-            for (key, properties) in &self.0 {
-                key.encode(&mut w)?;
-                properties.encode(&mut w)?;
-            }
-            Ok(())
+        if channel == MOD_LIST_CHANNEL {
+            return Ok(ServerboundPayload::ModList(ModList::decode(r)?));
         }
+        Ok(ServerboundPayload::Raw(ServerboundRawPayload {
+            channel,
+            data: Decode::decode(r)?,
+        }))
     }
+}
 
-    impl<'a> Decode<'a> for ModList<'a> {
-        fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-            let len = read_count(r, MAX_MOD_ENTRIES, "a mod list")?;
-            let mut entries = Vec::with_capacity(len.min(r.len()));
-            for _ in 0..len {
-                entries.push((ResourceLocation::decode(r)?, PropertyMap::decode(r)?));
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct Pong {
+    pub payload: i32,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
+pub struct ResourcePack {
+    pub id: Uuid,
+    pub status: crate::resource_pack::Status,
+}
+
+pub const MAX_CLICK_PAYLOAD: usize = 65536;
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct CustomClickAction<'a> {
+    pub id: ResourceLocation<'a>,
+    pub payload: Option<NbtTag>,
+}
+
+impl Encode for CustomClickAction<'_> {
+    fn encode(&self, mut w: impl std::io::Write) -> crate::Result<()> {
+        self.id.encode(&mut w)?;
+        let mut body = Vec::new();
+        match &self.payload {
+            None => body.push(NbtTag::End.get_type_id()),
+            Some(NbtTag::End) => {
+                crate::wire::bail!("a click action payload cannot be an end tag")
             }
-            Ok(Self(entries))
+            Some(tag) => tag.encode(&mut body)?,
         }
+        crate::wire::ensure!(
+            body.len() <= MAX_CLICK_PAYLOAD,
+            "a click action payload of {} bytes exceeds {MAX_CLICK_PAYLOAD}",
+            body.len()
+        );
+        body.as_slice().encode(w)
     }
+}
 
-    #[derive(Clone, PartialEq, Eq, Debug)]
-    pub enum Payload<'a> {
-        Brand(Brand<'a>),
-        ModList(ModList<'a>),
-        Raw(CustomPayload<'a>),
+impl<'a> Decode<'a> for CustomClickAction<'a> {
+    fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
+        let id = ResourceLocation::decode(r)?;
+        let Bounded(mut body) = Bounded::<&[u8], MAX_CLICK_PAYLOAD>::decode(r)?;
+        let payload = match NbtTag::decode(&mut body)? {
+            NbtTag::End => None,
+            tag => Some(tag),
+        };
+        crate::wire::ensure!(
+            body.is_empty(),
+            "{} bytes follow a click action payload",
+            body.len()
+        );
+        Ok(Self { id, payload })
     }
+}
 
-    impl Encode for Payload<'_> {
-        fn encode(&self, mut w: impl Write) -> crate::Result<()> {
-            match self {
-                Payload::Brand(brand) => {
-                    BRAND_CHANNEL.encode(&mut w)?;
-                    brand.encode(w)
-                }
-                Payload::ModList(mods) => {
-                    MOD_LIST_CHANNEL.encode(&mut w)?;
-                    mods.encode(w)
-                }
-                Payload::Raw(raw) => {
-                    crate::wire::ensure!(
-                        raw.channel != BRAND_CHANNEL && raw.channel != MOD_LIST_CHANNEL,
-                        "the channel {} is a typed payload",
-                        raw.channel
-                    );
-                    raw.encode(w)
-                }
-            }
-        }
-    }
+pub const MAX_COOKIE_PAYLOAD: usize = 5 * 1024;
 
-    impl<'a> Decode<'a> for Payload<'a> {
-        fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-            let channel = ResourceLocation::decode(r)?;
-            if channel == BRAND_CHANNEL {
-                return Ok(Payload::Brand(Brand::decode(r)?));
-            }
-            if channel == MOD_LIST_CHANNEL {
-                return Ok(Payload::ModList(ModList::decode(r)?));
-            }
-            Ok(Payload::Raw(CustomPayload {
-                channel,
-                data: Decode::decode(r)?,
-            }))
-        }
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct KeepAlive {
-        pub payload: i64,
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct Pong {
-        pub payload: i32,
-    }
-
-    #[derive(Copy, Clone, PartialEq, Eq, Debug, Encode, Decode)]
-    pub struct ResourcePack {
-        pub id: Uuid,
-        pub status: crate::resource_pack::Status,
-    }
-
-    pub const MAX_CLICK_PAYLOAD: usize = 65536;
-
-    #[derive(Clone, PartialEq, Debug)]
-    pub struct CustomClickAction<'a> {
-        pub id: ResourceLocation<'a>,
-        pub payload: Option<NbtTag>,
-    }
-
-    impl Encode for CustomClickAction<'_> {
-        fn encode(&self, mut w: impl std::io::Write) -> crate::Result<()> {
-            self.id.encode(&mut w)?;
-            let mut body = Vec::new();
-            match &self.payload {
-                None => body.push(NbtTag::End.get_type_id()),
-                Some(NbtTag::End) => {
-                    crate::wire::bail!("a click action payload cannot be an end tag")
-                }
-                Some(tag) => tag.encode(&mut body)?,
-            }
-            crate::wire::ensure!(
-                body.len() <= MAX_CLICK_PAYLOAD,
-                "a click action payload of {} bytes exceeds {MAX_CLICK_PAYLOAD}",
-                body.len()
-            );
-            body.as_slice().encode(w)
-        }
-    }
-
-    impl<'a> Decode<'a> for CustomClickAction<'a> {
-        fn decode(r: &mut &'a [u8]) -> crate::Result<Self> {
-            let id = ResourceLocation::decode(r)?;
-            let Bounded(mut body) = Bounded::<&[u8], MAX_CLICK_PAYLOAD>::decode(r)?;
-            let payload = match NbtTag::decode(&mut body)? {
-                NbtTag::End => None,
-                tag => Some(tag),
-            };
-            crate::wire::ensure!(
-                body.is_empty(),
-                "{} bytes follow a click action payload",
-                body.len()
-            );
-            Ok(Self { id, payload })
-        }
-    }
+#[derive(Clone, Debug, PartialEq, Encode, Decode, Into)]
+pub struct CookieResponse<'a> {
+    pub key: ResourceLocation<'a>,
+    pub payload: Option<Bounded<&'a [u8], MAX_COOKIE_PAYLOAD>>,
 }
 
 #[cfg(test)]
 mod tests {
-    use super::serverbound::{
-        MAX_MOD_ENTRIES, MAX_PROPERTIES, MAX_PROPERTY_CHARS, ModList, PropertyMap,
-    };
+    use super::{MAX_MOD_ENTRIES, MAX_PROPERTIES, MAX_PROPERTY_CHARS, ModList, PropertyMap};
     use crate::{Decode, Encode, VarInt};
     use mcrs_minecraft_resource::ResourceLocation;
 

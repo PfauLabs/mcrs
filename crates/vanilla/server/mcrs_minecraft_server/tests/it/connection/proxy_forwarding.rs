@@ -13,12 +13,12 @@ use mcrs_minecraft_network::join::{Configuration, client_information};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_network_server::FORWARDING_CHANNEL;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::{
+use mcrs_minecraft_protocol::packets::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
-use mcrs_minecraft_protocol::packets::login::clientbound::{ClientboundLoginFinished, CustomQuery};
-use mcrs_minecraft_protocol::packets::login::serverbound::{
+use mcrs_minecraft_protocol::packets::intent::ServerboundHandshake;
+use mcrs_minecraft_protocol::packets::login::{ClientboundLoginFinished, CustomQuery};
+use mcrs_minecraft_protocol::packets::login::{
     ServerboundCustomQueryAnswer, ServerboundHello, ServerboundLoginAcknowledged,
 };
 use mcrs_minecraft_protocol::profile::Property;

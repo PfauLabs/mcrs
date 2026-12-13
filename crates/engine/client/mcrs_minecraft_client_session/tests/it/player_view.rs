@@ -8,8 +8,8 @@ use mcrs_minecraft_client_connection::{
 };
 use mcrs_minecraft_client_fixtures::Server;
 use mcrs_minecraft_client_session::{PlayerViewPlugin, RequestedViewDistance};
-use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
+use mcrs_minecraft_protocol::packets::common::ClientInformation;
+use mcrs_minecraft_protocol::packets::configuration::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use std::net::TcpListener;
 use std::thread;

@@ -4,7 +4,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
 use mcrs_minecraft_protocol::PROTOCOL_26_3;
 use mcrs_minecraft_protocol::handshake::Intent;
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 use std::time::Duration;

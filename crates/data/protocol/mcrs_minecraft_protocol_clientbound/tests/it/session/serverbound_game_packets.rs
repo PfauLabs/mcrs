@@ -8,10 +8,10 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::serverbound::{
-    CustomClickAction, Payload, Pong, ResourcePack,
+use mcrs_minecraft_protocol::packets::common::CookieResponse;
+use mcrs_minecraft_protocol::packets::common::{
+    CustomClickAction, Pong, ResourcePack, ServerboundPayload,
 };
-use mcrs_minecraft_protocol::packets::cookie::serverbound::CookieResponse;
 use mcrs_minecraft_protocol::resource_pack::Status;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::{Hand, LpVec3};
@@ -201,7 +201,7 @@ fn every_common_packet_decodes_the_games_bytes() {
     }
     check(
         "custom_payload",
-        ServerboundCustomPayload(Payload::Brand(Brand { brand: "vanilla" })),
+        ServerboundCustomPayload(ServerboundPayload::Brand(Brand { brand: "vanilla" })),
     );
     check("pong", ServerboundPong(Pong { payload: -1234 }));
     check(

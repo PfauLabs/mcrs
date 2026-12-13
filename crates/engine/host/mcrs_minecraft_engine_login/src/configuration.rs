@@ -27,17 +27,17 @@ use mcrs_minecraft_engine_shared::{GameProfile, PersistedError, PersistedSnapsho
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_protocol::packets::common::Brand;
-use mcrs_minecraft_protocol::packets::common::clientbound::Payload;
-use mcrs_minecraft_protocol::packets::configuration::clientbound::{
-    ClientboundSelectKnownPacks, ClientboundUpdateTags,
-};
-use mcrs_minecraft_protocol::packets::configuration::serverbound::{
-    ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
-};
+use mcrs_minecraft_protocol::packets::common::ClientboundPayload;
 use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundCustomPayload, ClientboundFinishConfiguration, ClientboundRegistryData,
 };
-use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
+use mcrs_minecraft_protocol::packets::configuration::{
+    ClientboundSelectKnownPacks, ClientboundUpdateTags,
+};
+use mcrs_minecraft_protocol::packets::configuration::{
+    ServerboundFinishConfiguration, ServerboundSelectKnownPacks,
+};
+use mcrs_minecraft_protocol::packets::game::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
 use mcrs_minecraft_save::RespawnData;
@@ -140,9 +140,11 @@ fn on_configuration_enter(
             continue;
         }
 
-        con.write_packet(&ClientboundCustomPayload(Payload::Brand(Brand {
-            brand: identity::BRAND,
-        })));
+        con.write_packet(&ClientboundCustomPayload(ClientboundPayload::Brand(
+            Brand {
+                brand: identity::BRAND,
+            },
+        )));
         let offer = offer.as_deref().is_none_or(|offer| offer.0);
         let offered = known_pack_offer(offer, &known);
         con.write_packet(&ClientboundSelectKnownPacks {

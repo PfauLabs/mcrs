@@ -18,7 +18,7 @@ use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundSelectKnownPacks;
+use mcrs_minecraft_protocol::packets::configuration::ServerboundSelectKnownPacks;
 use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags,
 };

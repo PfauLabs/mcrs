@@ -2,7 +2,7 @@ use crate::InboundPacketRate;
 use bevy_ecs::prelude::Component;
 use mcrs_minecraft_engine_packet_events::Malformed;
 use mcrs_minecraft_network::{ConnectionState, RawConnection};
-use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::packets::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::packets::{configuration, game};
 use mcrs_minecraft_protocol::{Bounded, Encode, Packet, WritePacket};
 use mcrs_minecraft_text::Text;
@@ -33,11 +33,10 @@ impl ServerSideConnection {
             }
             ConnectionState::Configuration => self
                 .raw
-                .append(&configuration::clientbound::ClientboundDisconnect { reason })?,
+                .append(&configuration::ClientboundDisconnect { reason })?,
             ConnectionState::Game => {
                 self.raw.fence();
-                self.raw
-                    .append(&game::clientbound::ClientboundDisconnect { reason })?;
+                self.raw.append(&game::ClientboundDisconnect { reason })?;
             }
             ConnectionState::Handshaking | ConnectionState::Status => return Ok(()),
         }
