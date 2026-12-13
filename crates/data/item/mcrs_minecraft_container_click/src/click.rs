@@ -102,3 +102,28 @@ impl Click {
         }
     }
 }
+
+#[cfg(feature = "wire")]
+impl mcrs_minecraft_wire::Encode for Click {
+    fn encode(&self, mut w: impl std::io::Write) -> mcrs_minecraft_wire::Result<()> {
+        i16::try_from(self.clicked)
+            .map_err(mcrs_minecraft_wire::Error::other)?
+            .encode(&mut w)?;
+        self.button.encode(&mut w)?;
+        self.kind.encode(w)
+    }
+}
+
+#[cfg(feature = "wire")]
+impl mcrs_minecraft_wire::Decode<'_> for Click {
+    fn decode(r: &mut &[u8]) -> mcrs_minecraft_wire::Result<Self> {
+        let clicked = Clicked::from(i16::decode(r)?);
+        let button = u8::decode(r)?;
+        let kind = ClickKind::decode(r)?;
+        Ok(Self {
+            kind,
+            button,
+            clicked,
+        })
+    }
+}

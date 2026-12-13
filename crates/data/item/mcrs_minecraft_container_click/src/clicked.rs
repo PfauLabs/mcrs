@@ -1,4 +1,5 @@
-use crate::EntryOutOfRange;
+use core::error::Error;
+use core::fmt;
 
 const OUTSIDE: i16 = -999;
 const NOWHERE: i16 = -1;
@@ -31,3 +32,14 @@ impl TryFrom<Clicked> for i16 {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EntryOutOfRange;
+
+impl fmt::Display for EntryOutOfRange {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("the clicked entry is past the largest slot index")
+    }
+}
+
+impl Error for EntryOutOfRange {}
