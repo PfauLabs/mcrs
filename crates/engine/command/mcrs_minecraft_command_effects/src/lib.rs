@@ -9,7 +9,7 @@ mod operator_broadcast;
 mod registrar;
 mod worlds;
 
-pub use app_commands::AppCommandsExt;
+pub use app_commands::{AppCommandsExt, report_registration};
 pub use call::Call;
 pub use command_outbox::CommandOutbox;
 pub use command_output::{CommandOutput, Feedback};

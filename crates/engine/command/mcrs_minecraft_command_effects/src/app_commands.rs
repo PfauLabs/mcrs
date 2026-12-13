@@ -11,6 +11,12 @@ use mcrs_minecraft_command_context::{CommandResult, CommandSet, ModifyResult};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use std::marker::PhantomData;
 
+pub fn report_registration(name: &str, result: Result<&mut App, RegistrationError>) {
+    if let Err(error) = result {
+        tracing::error!("{name}: {error}");
+    }
+}
+
 pub trait AppCommandsExt {
     fn add_command<A, B, C, S, M>(
         &mut self,
