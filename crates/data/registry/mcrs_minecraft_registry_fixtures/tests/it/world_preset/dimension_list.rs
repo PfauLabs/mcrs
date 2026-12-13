@@ -45,7 +45,9 @@ fn names(list: &[(ResourceKeyBuf<Dimension>, DimensionEntry)]) -> Vec<&str> {
 
 #[test]
 fn an_empty_dimension_list_from_the_plugin_is_refused() {
-    let text = bake_list(&Dimensions::new(), test_registries()).unwrap_err();
+    let text = bake_list(&Dimensions::new(), test_registries())
+        .unwrap_err()
+        .to_string();
     assert!(text.contains("minecraft:dimension"), "{text}");
 }
 
@@ -57,7 +59,7 @@ fn a_dimension_list_without_the_overworld_is_refused() {
         ("without the overworld", without_overworld),
         ("empty", Dimensions::new()),
     ] {
-        let text = bake(&base, test_registries()).unwrap_err();
+        let text = bake(&base, test_registries()).unwrap_err().to_string();
         assert!(text.contains("minecraft:dimension"), "{case}: {text}");
         assert!(text.contains("minecraft:overworld"), "{case}: {text}");
     }

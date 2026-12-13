@@ -1,7 +1,6 @@
 use alloc::collections::BTreeMap;
-use alloc::format;
-use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
@@ -49,20 +48,43 @@ const LEADING: [ResourceKey<'static, DimensionKey>; 3] = [
     mcrs_minecraft_dimension_key::dimension_keys::THE_END,
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DimensionBakeError {
+    RegistryNotLoaded,
+    NoOverworld,
+    Empty,
+}
+
+impl fmt::Display for DimensionBakeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let registry = mcrs_minecraft_dimension_key::registry_keys::DIMENSION;
+        match self {
+            DimensionBakeError::RegistryNotLoaded => write!(f, "{registry} is not loaded"),
+            DimensionBakeError::NoOverworld => write!(
+                f,
+                "{registry}: the dimension list has no {}, which every world needs",
+                mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
+            ),
+            DimensionBakeError::Empty => write!(
+                f,
+                "{registry}: the dimension list is empty, so no player has a dimension to spawn in"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for DimensionBakeError {}
+
 pub fn bake(
     base: &Dimensions,
     registries: &Registries,
-) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, String> {
+) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
     if !baked
         .first()
         .is_some_and(|(key, _)| *key == mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD)
     {
-        return Err(format!(
-            "{}: the dimension list has no {}, which every world needs",
-            mcrs_minecraft_dimension_key::registry_keys::DIMENSION,
-            mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
-        ));
+        return Err(DimensionBakeError::NoOverworld);
     }
     Ok(baked)
 }
@@ -70,13 +92,10 @@ pub fn bake(
 pub fn bake_list(
     base: &Dimensions,
     registries: &Registries,
-) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, String> {
+) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
     let baked = merge(base, registries)?;
     if baked.is_empty() {
-        return Err(format!(
-            "{}: the dimension list is empty, so no player has a dimension to spawn in",
-            mcrs_minecraft_dimension_key::registry_keys::DIMENSION
-        ));
+        return Err(DimensionBakeError::Empty);
     }
     Ok(baked)
 }
@@ -84,13 +103,10 @@ pub fn bake_list(
 fn merge(
     base: &Dimensions,
     registries: &Registries,
-) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, String> {
-    let registry = registries.registry::<DimensionEntry>().ok_or_else(|| {
-        format!(
-            "{} is not loaded",
-            mcrs_minecraft_dimension_key::registry_keys::DIMENSION
-        )
-    })?;
+) -> Result<Vec<(ResourceKeyBuf<DimensionKey>, DimensionEntry)>, DimensionBakeError> {
+    let registry = registries
+        .registry::<DimensionEntry>()
+        .ok_or(DimensionBakeError::RegistryNotLoaded)?;
 
     let mut merged = base.clone();
     for (_, name, entry) in registry.iter() {

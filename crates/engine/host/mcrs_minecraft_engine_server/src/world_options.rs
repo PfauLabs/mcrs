@@ -109,14 +109,16 @@ fn dimension_list(
         None => None,
     };
     if let Some(given) = given {
-        let list = bake_list(&given.0, registries).map_err(WorldOpenError::Dimensions)?;
+        let list = bake_list(&given.0, registries)
+            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
         Ok(("plugin".to_owned(), list))
     } else if let Some(saved) = saved {
-        let list = bake(&saved, registries).map_err(WorldOpenError::Dimensions)?;
+        let list = bake(&saved, registries)
+            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
         Ok(("save".to_owned(), list))
     } else {
         let list = bake(preset_dimensions(registries, preset)?, registries)
-            .map_err(WorldOpenError::Dimensions)?;
+            .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
         Ok((preset.to_owned(), list))
     }
 }
