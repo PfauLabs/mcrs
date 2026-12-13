@@ -9,7 +9,6 @@ mod gui_batch_extract;
 mod gui_camera;
 mod gui_glint;
 mod gui_items;
-mod gui_layer_slot;
 mod gui_render_plugin;
 mod gui_views;
 mod panorama_spin;

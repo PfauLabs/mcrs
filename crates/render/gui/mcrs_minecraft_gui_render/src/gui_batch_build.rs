@@ -1,7 +1,6 @@
 use crate::atlas_quad::AtlasQuad;
 use crate::batch_glint::BatchGlint;
 use crate::gui_batch::{GLINT_BIT, GUI_ATLAS_BIT, GuiBatch, GuiDraw, GuiDrawKind};
-use crate::gui_layer_slot::LayerSlot;
 use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use mcrs_minecraft_font::{Font, GlyphCache};
@@ -126,6 +125,14 @@ pub(crate) fn build_gui_batch(
     emitter.finish();
     let has_glint = emitter.has_glint;
     glint.set_if_neq(BatchGlint { has_glint });
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct LayerSlot {
+    band: GuiBand,
+    depth: usize,
+    part: u8,
+    entity: Entity,
 }
 
 fn layer_slot(

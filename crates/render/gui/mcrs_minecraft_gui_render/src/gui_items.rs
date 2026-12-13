@@ -45,7 +45,7 @@ impl Plugin for GuiItemsPlugin {
         if !app.is_plugin_added::<RenderLayoutPlugin>() {
             app.add_plugins(RenderLayoutPlugin);
         }
-        bevy::asset::embedded_asset!(app, "gui_items.wesl");
+        bevy::asset::embedded_asset!(app, "shaders/gui_items.wesl");
         if app.get_sub_app(RenderApp).is_none() {
             return;
         }
@@ -198,7 +198,7 @@ pub(super) fn init_gui_pass(
                 ),
             ),
         ),
-        shader: asset_server.load("embedded://mcrs_minecraft_gui_render/gui_items.wesl"),
+        shader: asset_server.load("embedded://mcrs_minecraft_gui_render/shaders/gui_items.wesl"),
         uniform: uniform_buffer("gui items", size_of::<GuiUniform>() as u64, &device),
         vertices: None,
         pipelines: None,
