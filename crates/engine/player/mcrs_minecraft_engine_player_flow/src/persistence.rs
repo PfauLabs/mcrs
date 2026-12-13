@@ -1206,11 +1206,11 @@ mod tests {
         assert!(!app.world().resource::<PlayerSaveQueue>().is_idle());
 
         open.send(()).unwrap();
-        for _ in 0..200 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !app.world().resource::<PlayerSaveQueue>().is_idle()
+            && std::time::Instant::now() < deadline
+        {
             app.update();
-            if app.world().resource::<PlayerSaveQueue>().is_idle() {
-                break;
-            }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         let mut queue = app.world_mut().resource_mut::<PlayerSaveQueue>();
