@@ -483,7 +483,10 @@ pub(crate) fn compile_generator(
                 use_potential_placements_chance: use_potential_placements_chance.0,
                 use_alternate_layer0_chance: use_alternate_layer0_chance.0,
                 placements_require_layer0_alternate: *placements_require_layer0_alternate,
-                outer_wall_distance_max: outer_wall_distance.bounds().1,
+                outer_wall_distance_max: {
+                    let (_, max) = outer_wall_distance.bounds();
+                    max
+                },
                 outer_wall_distance,
                 distribution_points: distribution_points
                     .clone()

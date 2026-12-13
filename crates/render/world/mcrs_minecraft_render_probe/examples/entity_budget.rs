@@ -103,6 +103,12 @@ struct Timer {
     period: f32,
 }
 
+#[derive(Clone, Copy)]
+struct Elapsed {
+    gpu: f64,
+    wall: f64,
+}
+
 struct Gpu {
     device: Device,
     queue: Queue,
@@ -267,12 +273,12 @@ impl Gpu {
         &self,
         record: impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
     ) -> (f64, f64, f64) {
-        let once = self.run(&record, 1).1;
+        let once = self.run(&record, 1).wall;
         let reps = ((25.0 / once.max(1e-3)).ceil() as u32).clamp(1, 4000);
         self.run(&record, reps);
-        let runs: Vec<(f64, f64)> = (0..RUNS).map(|_| self.run(&record, reps)).collect();
-        let mut gpu: Vec<f64> = runs.iter().map(|r| r.0 / f64::from(reps)).collect();
-        let mut wall: Vec<f64> = runs.iter().map(|r| r.1 / f64::from(reps)).collect();
+        let runs: Vec<Elapsed> = (0..RUNS).map(|_| self.run(&record, reps)).collect();
+        let mut gpu: Vec<f64> = runs.iter().map(|r| r.gpu / f64::from(reps)).collect();
+        let mut wall: Vec<f64> = runs.iter().map(|r| r.wall / f64::from(reps)).collect();
         gpu.sort_by(f64::total_cmp);
         wall.sort_by(f64::total_cmp);
         (gpu[gpu.len() / 2], gpu[0], wall[wall.len() / 2])
@@ -282,7 +288,7 @@ impl Gpu {
         &self,
         record: &impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
         reps: u32,
-    ) -> (f64, f64) {
+    ) -> Elapsed {
         let mut encoder = self
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
@@ -296,7 +302,7 @@ impl Gpu {
         self.device.poll(PollType::wait_indefinitely()).unwrap();
         let wall = start.elapsed().as_secs_f64() * 1e3;
         let Some(t) = &self.timer else {
-            return (wall, wall);
+            return Elapsed { gpu: wall, wall };
         };
         t.read.slice(..).map_async(MapMode::Read, |_| {});
         self.device.poll(PollType::wait_indefinitely()).unwrap();
@@ -306,12 +312,12 @@ impl Gpu {
             .unwrap();
         t.read.unmap();
         if ticks[1] > ticks[0] {
-            (
-                (ticks[1] - ticks[0]) as f64 * f64::from(t.period) * 1e-6,
+            Elapsed {
+                gpu: (ticks[1] - ticks[0]) as f64 * f64::from(t.period) * 1e-6,
                 wall,
-            )
+            }
         } else {
-            (wall, wall)
+            Elapsed { gpu: wall, wall }
         }
     }
 

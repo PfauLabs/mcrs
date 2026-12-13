@@ -113,7 +113,7 @@ pub struct MaterialProgram {
     randoms: Box<[PositionalRandom]>,
     noise_random: PositionalRandom,
     clay_bands: [VoxelId; CLAY_BAND_COUNT],
-    surface_noises: [(NoiseId, SamplerId); 9],
+    surface_noises: [InternedNoise; 9],
     vein_bounds: Box<[CellBounds]>,
     vein_grids: Box<[Option<VeinGrid>]>,
     noise_bands: NoiseBands,
@@ -234,7 +234,7 @@ impl MaterialProgram {
     }
 
     pub fn surface_noise(&self, noise: SurfaceNoise) -> NoiseId {
-        self.surface(noise).0
+        self.surface(noise).noise
     }
 
     pub fn surface_noise_sampler<'p>(
@@ -242,10 +242,10 @@ impl MaterialProgram {
         router: &'p NoiseRouter,
         noise: SurfaceNoise,
     ) -> Option<&'p NoiseStack<Octave>> {
-        router.sampler(self.surface(noise).1)
+        router.sampler(self.surface(noise).sampler)
     }
 
-    fn surface(&self, noise: SurfaceNoise) -> &(NoiseId, SamplerId) {
+    fn surface(&self, noise: SurfaceNoise) -> &InternedNoise {
         let [
             surface,
             surface_secondary,
@@ -290,6 +290,12 @@ impl MaterialProgram {
     pub fn noise_random_at(&self, pos: IVec3) -> RandomSource {
         self.noise_random.at(pos)
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct InternedNoise {
+    noise: NoiseId,
+    sampler: SamplerId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -542,7 +548,7 @@ where
                 is_3d,
             } => (
                 Condition::NoiseThreshold {
-                    noise: self.noise(noise, *is_3d)?.0,
+                    noise: self.noise(noise, *is_3d)?.noise,
                     min: *min_threshold,
                     max: *max_threshold,
                     is_3d: *is_3d,
@@ -635,11 +641,11 @@ where
         &mut self,
         id: &ResourceLocationBuf,
         is_3d: bool,
-    ) -> Result<(NoiseId, SamplerId), CompileError> {
+    ) -> Result<InternedNoise, CompileError> {
         if let Some(&noise) = self.noise_ids.get(&(id.clone(), is_3d))
             && let Some(&sampler) = self.noises.get(noise as usize)
         {
-            return Ok((noise, sampler));
+            return Ok(InternedNoise { noise, sampler });
         }
         let sampler = self
             .router
@@ -647,7 +653,7 @@ where
         let noise = self.noises.len() as NoiseId;
         self.noises.push(sampler);
         self.noise_ids.insert((id.clone(), is_3d), noise);
-        Ok((noise, sampler))
+        Ok(InternedNoise { noise, sampler })
     }
 
     fn random(&mut self, name: &ResourceLocationBuf) -> RandomId {

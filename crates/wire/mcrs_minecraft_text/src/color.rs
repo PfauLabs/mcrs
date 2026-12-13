@@ -96,10 +96,12 @@ impl NamedColor {
             .find(|color| color.hex_digit() == digit)
     }
     pub const fn hex_digit(self) -> char {
-        self.code().0
+        let (digit, _) = self.code();
+        digit
     }
     pub const fn name(self) -> &'static str {
-        self.code().1
+        let (_, name) = self.code();
+        name
     }
 
     const fn code(self) -> (char, &'static str) {

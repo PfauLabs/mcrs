@@ -58,12 +58,22 @@ impl GlyphPage {
         let bitmaps: Vec<_> = font.bitmap_pages().collect();
         let width = bitmaps
             .iter()
-            .map(|(_, page)| page.size().0)
+            .map(|(_, page)| {
+                let (width, _) = page.size();
+                width
+            })
             .chain([region.x, missing.x])
             .max()
             .unwrap_or(region.x);
-        let height =
-            bitmaps.iter().map(|(_, page)| page.size().1).sum::<u32>() + missing.y + region.y;
+        let height = bitmaps
+            .iter()
+            .map(|(_, page)| {
+                let (_, height) = page.size();
+                height
+            })
+            .sum::<u32>()
+            + missing.y
+            + region.y;
         let mut pixels = vec![0; (width * height * 4) as usize];
         let mut y = 0;
         let mut place = |pixels: &mut Vec<u8>, source: &[u8], size: UVec2| {

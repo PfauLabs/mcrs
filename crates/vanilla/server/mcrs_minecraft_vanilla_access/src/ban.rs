@@ -102,9 +102,11 @@ pub(crate) fn run(
         Branch::Pardon => {
             let name = context.arg(&call.invocation, call.command.pardon)?;
             let name = name.as_unescaped().ok_or_else(CommandFailure::failed)?;
-            let id = match bans.find_by_name(name) {
-                Some(entry) => entry.uuid,
-                None => online_or_offline(&targets, name).0,
+            let id = if let Some(entry) = bans.find_by_name(name) {
+                entry.uuid
+            } else {
+                let (id, _) = online_or_offline(&targets, name);
+                id
             };
             let Some(entry) = bans.get(&id) else {
                 return Err(CommandFailure::translate("commands.pardon.failed", vec![]));

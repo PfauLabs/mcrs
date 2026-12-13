@@ -659,7 +659,8 @@ impl CompiledProcessor {
         else {
             return;
         };
-        if limit.bounds().1 == 0 || processed.is_empty() {
+        let (_, upper) = limit.bounds();
+        if upper == 0 || processed.is_empty() {
             return;
         }
         let mut rng = LegacyRandom::new(*world_seed as u64).fork_at(p.position);

@@ -341,13 +341,19 @@ fn children<'t>(
     })
 }
 
+#[derive(Clone, Copy)]
+struct Candidate {
+    slot: u32,
+    distance: i64,
+}
+
 fn search(
     tree: &Tree,
     at: usize,
     target: &Coords,
-    best: Option<(u32, i64)>,
+    best: Option<Candidate>,
     arithmetic: Arithmetic,
-) -> Option<(u32, i64)> {
+) -> Option<Candidate> {
     let children = match arithmetic {
         Arithmetic::Checked => children(tree, at, target, |total, parameter, target| {
             Some(saturating_add_square(total, parameter.distance(target)))
@@ -364,18 +370,21 @@ fn search(
         .zip(children.counts)
         .zip(children.values)
     {
-        if let Some((_, nearest)) = best
-            && nearest <= distance
+        if let Some(nearest) = best
+            && nearest.distance <= distance
         {
             continue;
         }
         let found = if grandchildren == 0 {
-            Some((value, distance))
+            Some(Candidate {
+                slot: value,
+                distance,
+            })
         } else {
             search(tree, child, target, best, arithmetic)
         };
         if let Some(found) = found
-            && best.is_none_or(|(_, nearest)| nearest > found.1)
+            && best.is_none_or(|nearest| nearest.distance > found.distance)
         {
             best = Some(found);
         }
@@ -911,7 +920,10 @@ impl<T> ParameterList<T> {
         let coords = target.coords();
         let seed = last.and_then(|slot| {
             let (point, _) = self.values.get(slot)?;
-            Some((slot as u32, bound_distance(&point.space(), &coords)))
+            Some(Candidate {
+                slot: slot as u32,
+                distance: bound_distance(&point.space(), &coords),
+            })
         });
         let slot = if self.tree.children_count.first()? == &0 {
             *self.tree.value.first()?
@@ -921,7 +933,7 @@ impl<T> ParameterList<T> {
             } else {
                 Arithmetic::Checked
             };
-            search(&self.tree, 0, &coords, seed, arithmetic)?.0
+            search(&self.tree, 0, &coords, seed, arithmetic)?.slot
         } as usize;
         *last = Some(slot);
         Some(slot)

@@ -56,7 +56,8 @@ impl Foliage {
     }
 
     pub fn foliage_radius(&self, rng: &mut WorldgenRandom, trunk_height: i32) -> i32 {
-        let radius = self.base().0.sample(rng);
+        let (radius, _) = self.base();
+        let radius = radius.sample(rng);
         match &self.0 {
             FoliagePlacer::Pine { .. } => radius + rng.next_i32_bound((trunk_height + 1).max(1)),
             _ => radius,
@@ -71,7 +72,8 @@ impl Foliage {
         foliage_height: i32,
         leaf_radius: i32,
     ) {
-        let offset = self.base().1.sample(rng);
+        let (_, offset) = self.base();
+        let offset = offset.sample(rng);
         let double_trunk = attachment.double_trunk;
         let radius_offset = attachment.radius_offset_xz;
         let site = FoliageSite {

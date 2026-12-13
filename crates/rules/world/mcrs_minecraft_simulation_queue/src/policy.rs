@@ -242,9 +242,10 @@ impl OrderingPolicy for VanillaOrder {
                 let Some(next) = slots.get(range.clone()).and_then(<[Slot]>::first) else {
                     break;
                 };
-                let key = merge_key(next);
+                let (priority, sequence) = merge_key(next);
+                let key = (priority, sequence);
                 if out.len() >= budget || rival.is_some_and(|rival| key > rival) {
-                    candidates.push(Reverse((key.0, key.1, index)));
+                    candidates.push(Reverse((priority, sequence, index)));
                     break;
                 }
             }
