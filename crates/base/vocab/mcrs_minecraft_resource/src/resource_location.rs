@@ -24,12 +24,6 @@ fn split_namespace(text: &str) -> (&str, &str) {
     }
 }
 
-pub fn parse_parts(text: &str) -> Option<(&str, &str)> {
-    let (namespace, path) = split_namespace(text);
-    (valid_namespace(namespace.as_bytes()) && valid(path.as_bytes(), true))
-        .then_some((namespace, path))
-}
-
 const fn valid_namespace(bytes: &[u8]) -> bool {
     !matches!(bytes, [b'.', b'.']) && valid(bytes, false)
 }

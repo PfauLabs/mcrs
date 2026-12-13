@@ -10,6 +10,6 @@ mod tag_key;
 pub use registry_key::{Registered, RegistryKey, RegistryValue};
 pub use resource_key::{ResourceKey, ResourceKeyBuf};
 pub use resource_location::{
-    DEFAULT_NAMESPACE, InvalidResourceLocation, ResourceLocation, ResourceLocationBuf, parse_parts,
+    DEFAULT_NAMESPACE, InvalidResourceLocation, ResourceLocation, ResourceLocationBuf,
 };
 pub use tag_key::{TagKey, TagKeyBuf};
