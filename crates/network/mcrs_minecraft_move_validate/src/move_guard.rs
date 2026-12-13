@@ -153,7 +153,11 @@ impl MoveGuard {
     }
 
     fn state(&self, sent_tick: u64) -> ChangeState {
-        change_state(sent_tick, self.acknowledged_at_client_tick)
+        match self.acknowledged_at_client_tick.cmp(&sent_tick) {
+            Ordering::Greater => ChangeState::Applied,
+            Ordering::Equal => ChangeState::Window,
+            Ordering::Less => ChangeState::NotApplied,
+        }
     }
 
     fn end_client_tick(&mut self, now: Duration, acknowledged: Acknowledged) -> bool {
@@ -185,13 +189,5 @@ impl MoveGuard {
         }
         *balance = (*balance).max(acknowledged.sent_at.saturating_sub(TICK_DRIFT));
         too_fast
-    }
-}
-
-fn change_state(sent_tick: u64, acknowledged_tick: u64) -> ChangeState {
-    match acknowledged_tick.cmp(&sent_tick) {
-        Ordering::Greater => ChangeState::Applied,
-        Ordering::Equal => ChangeState::Window,
-        Ordering::Less => ChangeState::NotApplied,
     }
 }
