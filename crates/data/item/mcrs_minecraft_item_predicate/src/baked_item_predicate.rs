@@ -2,6 +2,7 @@ use alloc::boxed::Box;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::shapes::{
@@ -11,6 +12,7 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{NameLookup, ValueRef, ValueView};
 use mcrs_minecraft_item_shape_codec::SavedSeed;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_saved::read_saved_bytes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -21,7 +23,6 @@ use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;
 use crate::component_holder::ComponentHolder;
-use crate::exact_component::ExactComponent;
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::item_subject::ItemSubject;
 use crate::saved_leaf::{id_bits, int_bounds, unreadable};
@@ -131,4 +132,39 @@ fn exact_components<L: NameLookup>(
             ExactComponent::bake_bytes(kind, value, names)
         })
         .collect()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum ExactComponent {
+    Bytes {
+        component: ComponentType,
+        bytes: Box<[u8]>,
+    },
+    Unmodeled,
+}
+
+impl ExactComponent {
+    fn bake_bytes<L: NameLookup>(
+        kind: DataComponentType,
+        saved: &NbtTag,
+        names: &L,
+    ) -> Result<Self, ItemPredicateIssue> {
+        let component = ComponentType(kind.id().number());
+        let mut bytes = Vec::new();
+        match read_saved_bytes(component, saved, names, &mut bytes) {
+            Ok(Some(_)) => Ok(Self::Bytes {
+                component,
+                bytes: bytes.into_boxed_slice(),
+            }),
+            Ok(None) => Ok(Self::Unmodeled),
+            Err(_) => Err(ItemPredicateIssue::UnreadableComponent),
+        }
+    }
+
+    fn matches(&self, holder: ComponentHolder<'_>) -> bool {
+        match self {
+            Self::Bytes { component, bytes } => holder.has_equal_bytes(*component, bytes),
+            Self::Unmodeled => false,
+        }
+    }
 }

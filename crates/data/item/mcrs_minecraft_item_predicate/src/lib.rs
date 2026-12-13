@@ -8,7 +8,6 @@ mod baked_enchantment_predicate;
 mod baked_item_predicate;
 mod baked_modifier_predicate;
 mod component_holder;
-mod exact_component;
 mod item_predicate_issue;
 mod item_subject;
 mod saved_leaf;
