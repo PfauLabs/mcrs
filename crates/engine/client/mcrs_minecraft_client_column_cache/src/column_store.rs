@@ -8,13 +8,25 @@ use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_change::ColumnChange;
-use crate::dimension_switch::DimensionSwitch;
 use crate::neighbourhood::Neighbourhood;
 use mcrs_minecraft_client_column::{
-    Column, Columns, Dimension, LightCheck, SectionLight, SectionLightChange, SectionSlot,
-    UnlitColumnLight, column_volume,
+    Column, Columns, Dimension, SectionLight, SectionLightChange, SectionSlot, UnlitColumnLight,
+    column_volume,
 };
 use mcrs_minecraft_volume::ColumnLayout;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct LightCheck {
+    pub(crate) pos: BlockPos,
+    pub(crate) old: BlockStateId,
+    pub(crate) new: BlockStateId,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum DimensionSwitch {
+    Kept,
+    Switched,
+}
 
 #[derive(Resource, Default, Clone)]
 pub struct ColumnStore {

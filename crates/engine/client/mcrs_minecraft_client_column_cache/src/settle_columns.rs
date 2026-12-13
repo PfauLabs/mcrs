@@ -15,10 +15,9 @@ use crate::arrivals::{Arrival, Arrivals};
 use crate::block_prediction::BlockPredictions;
 use crate::client_light;
 use crate::column_change::ColumnChange;
-use crate::column_store::ColumnStore;
-use crate::dimension_switch::DimensionSwitch;
+use crate::column_store::{ColumnStore, DimensionSwitch, LightCheck};
 use crate::sign::sign_block;
-use mcrs_minecraft_client_column::{Columns, LightCheck};
+use mcrs_minecraft_client_column::Columns;
 
 fn drop_replaced_sign(
     store: &mut ColumnStore,
