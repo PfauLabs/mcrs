@@ -1,5 +1,8 @@
-use std::time::Instant;
-
+use crate::BlockGoalWorld;
+use crate::BrainState;
+use crate::ai_window::PrepareStats;
+use crate::ai_window::StageStats;
+use crate::sensed::Sensed;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
@@ -17,6 +20,8 @@ use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_brain_stage::PlayerTable;
 use mcrs_minecraft_brain_stage::Stage;
 use mcrs_minecraft_brain_stage::StageConfig;
+use mcrs_minecraft_brain_stage::TickContext;
+use mcrs_minecraft_brain_stage::TileWork;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
@@ -28,13 +33,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_volume::BlockVolume;
-
-use crate::BlockGoalWorld;
-use crate::BrainState;
-use crate::prepare_stats::PrepareStats;
-use crate::run_tiles::run_tiles;
-use crate::sensed::Sensed;
-use crate::stage_stats::StageStats;
+use std::time::Instant;
 
 pub(crate) type Thinking<'w, 's> = Query<
     'w,
@@ -331,4 +330,27 @@ impl<B, V: BlockVolume> Pass<'_, B, V> {
             out.moves.push(Move { mob: id, tile });
         }
     }
+}
+
+pub(crate) fn run_tiles<B, W>(
+    pool: &TaskPool,
+    work: &mut [TileWork<'_, B>],
+    cx: &TickContext<'_, W>,
+) where
+    B: MobBrain<W> + Send,
+    W: GoalWorld + Sync,
+{
+    let per_task = work
+        .len()
+        .div_ceil(pool.thread_num().saturating_mul(4).max(1))
+        .max(1);
+    pool.scope(|scope| {
+        for chunk in work.chunks_mut(per_task) {
+            scope.spawn(async move {
+                for task in chunk {
+                    task.run(cx);
+                }
+            });
+        }
+    });
 }

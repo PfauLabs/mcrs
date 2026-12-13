@@ -1,11 +1,8 @@
+use bevy_ecs::resource::Resource;
+use mcrs_minecraft_brain_stage::StageRun;
 use std::marker::PhantomData;
 use std::mem;
 use std::time::Duration;
-
-use bevy_ecs::resource::Resource;
-
-use crate::StageStats;
-use crate::prepare_stats::PrepareStats;
 
 const LOG_PERIOD: u64 = 200;
 
@@ -85,4 +82,20 @@ impl<B> AiWindow<B> {
             );
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PrepareStats {
+    pub(crate) waits: u64,
+    pub(crate) prepare: Duration,
+    pub(crate) life_cycle: Duration,
+    pub(crate) tile_tasks: Duration,
+    pub(crate) publish: Duration,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct StageStats {
+    pub run: StageRun,
+    pub elapsed: Duration,
 }

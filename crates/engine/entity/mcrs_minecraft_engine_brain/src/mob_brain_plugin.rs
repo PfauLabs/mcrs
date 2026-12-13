@@ -45,7 +45,6 @@ use crate::brain_panic_causes::BrainPanicCauses;
 use crate::mob_ai::Arrival;
 use crate::mob_ai::BrainOut;
 use crate::mob_ai::Thinking;
-use crate::panic_causes_in::panic_causes_in;
 use crate::player_table::Players;
 use crate::player_table::player_table;
 
@@ -175,7 +174,7 @@ fn set_panic_causes<B: Send + Sync + 'static>(
     panic_causes: TagKey<'static, DamageType>,
 ) -> impl FnMut(Res<CurrentRegistries>, ResMut<BrainPanicCauses<B>>) {
     move |registries, mut causes| {
-        *causes = BrainPanicCauses::new(panic_causes_in(&registries, panic_causes));
+        *causes = BrainPanicCauses::in_registries(&registries, panic_causes);
     }
 }
 
