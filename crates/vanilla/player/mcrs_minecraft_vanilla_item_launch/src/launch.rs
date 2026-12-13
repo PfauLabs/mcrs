@@ -1,14 +1,10 @@
 use bevy_ecs::component::Component;
 use glam::DVec3;
-use mcrs_minecraft_entity_key::BirthSource;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_item_entity::HandVelocity;
-use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_entity::Start;
-use mcrs_minecraft_item_entity::block_form;
-use mcrs_minecraft_item_entity::default_form;
-use mcrs_minecraft_item_entity::hand_form;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_entity_key::{BirthSource, EntityUuid, KeyedStream};
+use mcrs_minecraft_item_entity::{
+    Cause, HandVelocity, ItemEntity, Start, block_form, default_form, hand_form,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Launch {
@@ -56,4 +52,19 @@ pub struct Launching {
     pub source: BirthSource,
     pub form: Form,
     pub sequence: u64,
+}
+
+pub fn hand_launch(transform: Transform, eye_height: f32, source: u128, cause: Cause) -> Launch {
+    Launch {
+        source: BirthSource::Entity(EntityUuid::from_u128(source)),
+        form: Form::Hand {
+            feet: transform.translation,
+            eye_height,
+            velocity: HandVelocity::Look {
+                yaw: transform.rotation.yaw(),
+                pitch: transform.rotation.pitch(),
+            },
+        },
+        values: ItemEntity::with_pickup_delay(cause.pickup_delay()),
+    }
 }
