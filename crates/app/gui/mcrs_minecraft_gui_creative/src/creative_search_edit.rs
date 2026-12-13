@@ -102,6 +102,7 @@ mod tests {
     use mcrs_minecraft_creative_geometry::CreativeTab;
     use mcrs_minecraft_creative_geometry::VisibleTabs;
     use mcrs_minecraft_edit_box::{EditBoxFrame, EditBoxPart};
+    use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_geometry::GuiRect;
     use mcrs_minecraft_widget_kernel::KeyModifiers;
 
@@ -235,7 +236,7 @@ mod tests {
                 "{}: the copied text",
                 row.name
             );
-            let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
+            let mut parts: Vec<EditBoxPart<'_, &[Span]>> = Vec::new();
             state.draw_search(EditBoxFrame::new(search_box(), 0), &width, &mut |part| {
                 parts.push(part);
             });
@@ -263,7 +264,7 @@ mod tests {
         state.focus_search(450);
         let width = |text: &str| 6 * i32::try_from(text.chars().count()).unwrap();
         let shows = |now_ms: u64| {
-            let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
+            let mut parts: Vec<EditBoxPart<'_, &[Span]>> = Vec::new();
             state.draw_search(
                 EditBoxFrame::new(search_box(), now_ms),
                 &width,

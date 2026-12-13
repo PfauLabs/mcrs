@@ -13,6 +13,7 @@ use mcrs_minecraft_edit_box::EditBoxFrame;
 use mcrs_minecraft_edit_box::EditBoxLook;
 use mcrs_minecraft_edit_box::EditBoxPart;
 use mcrs_minecraft_edit_box::LengthUnit;
+use mcrs_minecraft_font::Span;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -148,11 +149,11 @@ impl CreativeScreenState {
         self.search.next_blink_ms(now_ms)
     }
 
-    pub(crate) fn draw_search<'a, H>(
+    pub(crate) fn draw_search<'a>(
         &'a self,
-        frame: EditBoxFrame<'a, H>,
+        frame: EditBoxFrame<'a, &'a [Span]>,
         width: &impl Fn(&str) -> i32,
-        out: &mut impl FnMut(EditBoxPart<'a, H>),
+        out: &mut impl FnMut(EditBoxPart<'a, &'a [Span]>),
     ) {
         self.search.draw(frame, width, &[], out);
     }
