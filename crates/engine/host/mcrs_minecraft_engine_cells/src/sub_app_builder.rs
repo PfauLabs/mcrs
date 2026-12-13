@@ -1,6 +1,8 @@
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Last, PluginsState, SubApp};
 use bevy_asset::AssetPlugin;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
@@ -10,14 +12,11 @@ use tracing::{error, warn};
 
 use crate::assign_global_entity_id::assign_global_entity_id;
 use crate::cell_mail::CellMailPlugin;
-use crate::chunk_record_compression::ChunkRecordCompression;
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::{ColumnDisk, DimCells};
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::entity_id_ranges::EntityIdRanges;
-use crate::generation_claim::GenerationClaim;
 use crate::own_players::{OwnPlayers, report_own_players};
-use crate::synchronous_chunk_writes::SynchronousChunkWrites;
 use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, DimOpened, ForeignPlayers};
@@ -51,6 +50,7 @@ use mcrs_minecraft_engine_world::{
     WorldCells, WorldPlacement, run_schedules_on_one_thread,
 };
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
+use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, DimSpawnError> {
@@ -267,6 +267,9 @@ fn build_cell_sub_app(
 
     sub_app
 }
+
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GenerationClaim;
 
 fn switch_generation(
     host: &World,
@@ -500,6 +503,12 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
         sub_app.insert_resource(*seed);
     }
 }
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ChunkRecordCompression(pub RecordCompression);
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SynchronousChunkWrites(pub SynchronousWrites);
 
 fn column_disk(world: &World, request: &DimSpawnRequest) -> Result<ColumnDisk, DimSpawnError> {
     let Some(save) = world.get_resource::<WorldSave>() else {
