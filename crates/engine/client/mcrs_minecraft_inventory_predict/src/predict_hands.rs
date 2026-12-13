@@ -22,10 +22,10 @@ use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_voxel::BlockPos;
 
-use crate::click_purpose::ClickPurpose;
-use crate::click_source::ClickSource;
+use crate::click_request_id::ClickPurpose;
+use crate::click_request_id::ClickSource;
 use crate::outbox::Outbox;
-use crate::outgoing::Outgoing;
+use crate::outbox::Outgoing;
 
 #[expect(
     clippy::large_enum_variant,

@@ -14,7 +14,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 
 use crate::outbox::Outbox;
-use crate::outgoing::Outgoing;
+use crate::outbox::Outgoing;
 
 pub(crate) fn close_menu(
     In(viewer): In<Entity>,

@@ -45,10 +45,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_resource::rl;
 
-use crate::click_purpose::ClickPurpose;
-use crate::click_source::ClickSource;
+use crate::click_request_id::ClickPurpose;
+use crate::click_request_id::ClickSource;
 use crate::outbox::Outbox;
-use crate::outgoing::Outgoing;
+use crate::outbox::Outgoing;
 
 #[derive(Resource, Default)]
 pub(crate) struct ClickScratch {
