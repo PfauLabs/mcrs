@@ -1,11 +1,12 @@
-# Noise terrain: the carving range and the eroded badlands extension
+# Noise terrain: the carving range, the eroded badlands extension and the points of a spline
 
 Version: see `assets/minecraft/version.json`.
 
 This document states the vertical range in which carvers mark blocks, and the extension of the
-terrain column in the biome `minecraft:eroded_badlands`. It does not state the noise of the
-terrain, the shape of a cave or a canyon, or the surface rules. The steps of world generation are
-in `generation-stages.md`.
+terrain column in the biome `minecraft:eroded_badlands`. It also states which points a spline of a
+density function can have, and the value of a spline with one point. It does not state the noise of
+the terrain, the shape of a cave or a canyon, or the surface rules. The steps of world generation
+are in `generation-stages.md`.
 
 ## 0. Conventions
 
@@ -26,6 +27,13 @@ in `generation-stages.md`.
   is air, solid or a fluid.
 - **Top of a noise column**: the highest y of a block that is not air. It is the lowest y of the
   noise range minus 1 when the column has only air.
+- **Spline**: the field `spline` of a density function of the type `minecraft:spline`, or the
+  field `value` of a point. A spline is a number or an object with the fields `coordinate` and
+  `points`. A spline object is a spline that is an object.
+- **Point**: an element of the list `points` of a spline object. A point has the fields
+  `location`, `value` and `derivative`. The field `value` is a spline.
+- **Coordinate value**: the value of the density function `coordinate` of a spline object, at the
+  position that the game evaluates. It is a 32-bit float.
 
 ### 0.2 Provenance and confidence
 
@@ -38,6 +46,8 @@ section "Semantics, not accidents".
 |--------|---------|
 | `NTR-CAR` | the carving mask |
 | `NTR-SRF` | the extension of the terrain column |
+| `NTR-SPL` | the points of a spline |
+| `NTR-DEV` | intentional deviations of this document |
 
 ---
 
@@ -99,6 +109,111 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ---
 
+## 3. Splines of the density functions
+
+### NTR-SPL-001: The number of points
+
+- **Observer:** a data pack. A spline that the game refuses stops the load of the data pack.
+- **Behavior:**
+  1. A spline object with an empty list `points` fails to decode. The load fails (REG-ENTRY-003,
+     REG-ERR-001).
+  2. A spline object with one point decodes.
+- The rule applies to each spline object, also to a spline object in the field `value` of a point.
+
+Provenance: `source_suggested_black_box_confirmed` by NTR-E1 and NTR-E2. Kind: semantic.
+Confidence: high.
+
+### NTR-SPL-002: The order of the locations
+
+- **Observer:** a data pack. The order of the points changes the terrain, or the load of the data
+  pack.
+- **Behavior:** a spline object decodes only when the `location` of each point is more than the
+  `location` of the point before it in the list. These spline objects fail to decode, and the load
+  fails (REG-ENTRY-003, REG-ERR-001):
+  - a spline object with two points that have the same `location`;
+  - a spline object with a point whose `location` is less than the `location` of the point before
+    it.
+- The rule applies to each spline object, also to a spline object in the field `value` of a point.
+
+Provenance: `design`. Kind: deviation (NTR-DEV-001). Confidence: high.
+
+### NTR-SPL-003: The value of a spline with one point
+
+- **Observer:** a player and a data pack. The terrain of a noise generator follows the value of
+  its density functions.
+- **Inputs:** a spline object with one point, with the `location` `L`, the `derivative` `D`, and
+  the value `V` of its spline `value` at the same position. The coordinate value `x`.
+- **Behavior:**
+  1. When `x` is a NaN, the result is a NaN.
+  2. When `D` is 0, the result is `V`.
+  3. Else the result is `V + D × (x − L)`. Each operation is in 32-bit float precision, in this
+     order: the difference, the product, the sum.
+- The rule applies when `x` is less than `L`, and when `x` is more than `L`.
+
+Provenance: `source_suggested_black_box_confirmed` by NTR-E1. Kind: semantic. Confidence: high.
+
+---
+
+## Experiments
+
+Each experiment runs the server jar that `tools/vanilla-server/run.sh fetch` gets, with a new
+world, the seed `42` and no player. The property `pause-when-empty-seconds` is 0. The script
+`tools/vanilla-server/experiments/spline-points/make_pack.py` writes the data packs
+`spline-points` and `spline-empty`. Run it as
+`python3 -I tools/vanilla-server/experiments/spline-points/make_pack.py <root> <folder>`.
+
+The pack `spline-points` adds the density functions `t:unordered`, `t:equal` and `t:single`. Each
+one is a `minecraft:spline` whose coordinate value is the block y. The pack also adds one dimension
+for each density function, with the same name. The dimension has a noise generator, the biome
+`minecraft:the_void`, stone where the final density is more than 0, and air in all other places.
+The final density is the density function of the same name.
+
+| Spline | Points as (`location`, `value`, `derivative`) |
+|--------|-----------------------------------------------|
+| `t:unordered` | (−64, 1, 0), (100, −1, 0), (0, 1, 0), (320, −1, 0) |
+| `t:equal` | (−64, 1, 0), (50, 1, 0), (50, −1, 0), (320, −1, 0) |
+| `t:single` | (64, 10, −0.5) |
+
+The pack `spline-empty` adds the density function `t:empty`, a `minecraft:spline` with an empty
+list `points`.
+
+| Experiment | Rules | Steps | Result |
+|------------|-------|-------|--------|
+| NTR-E1 | NTR-SPL-001, NTR-SPL-003 | Put the pack `spline-points` in the folder `datapacks` of the world. Start the server. Send the lines of `tools/vanilla-server/experiments/spline-points/queries.commands` to the console. Wait 10 seconds after the lines with `forceload`. | The server starts with the three dimensions. At `x = 1000`, `z = 1000`, `t:single` has stone at y 0 and 80, and air at y 90 and 300. NTR-DEV-001 states the results of the two other dimensions. |
+| NTR-E2 | NTR-SPL-001 | Put the packs `spline-points` and `spline-empty` in the folder `datapacks` of a new world. Start the server. | The server does not start. The log names the entry `t:empty` of the registry `minecraft:worldgen/density_function`, and no other entry. |
+
+---
+
 ## Unresolved
 
 None.
+
+## Intentional deviations
+
+### NTR-DEV-001: Locations that are not in ascending order
+
+- **Rule:** NTR-SPL-002.
+- **Reference:** the game accepts a spline object with equal locations or with locations in a
+  different order. When the coordinate value `x` is not a NaN, the game selects the points in this
+  way:
+  1. When `x` is at or below the `location` of the first point of the list, the result comes from
+     the first point, as in NTR-SPL-003.
+  2. Else, when `x` is at or above the `location` of the last point of the list, the result comes
+     from the last point, as in NTR-SPL-003.
+  3. Else, the game takes the first two adjacent points of the list whose locations `a` and `b`
+     agree with `a ≤ x < b`. It interpolates between these two points. Such a pair always
+     exists, and `b − a` is more than 0.
+
+  At a `location` that two adjacent points share, the result jumps. NTR-E1 shows the two
+  effects at `x = 1000`, `z = 1000`:
+  - The spline `t:unordered` gives stone at y 10 and 120, and air at y 30 and 200. At y 120,
+    step 3 takes the third and the fourth point, with the locations 0 and 320. With the points
+    in ascending order, the value at y 120 is less than 0.
+  - The spline `t:equal` gives stone at y 40 and 49, and air at y 50 and 60.
+- **Reason:** a spline is a function over points in ascending order, and the splines of the
+  vanilla data pack obey this order. With other points, the result depends on the order of the
+  list, and the terrain can jump.
+- **Visible to the client:** no. A data pack with such a spline loads in the game. By NTR-SPL-002,
+  the load of that data pack fails.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use a spline object with equal or descending locations.

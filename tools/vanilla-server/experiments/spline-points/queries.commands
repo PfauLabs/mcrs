@@ -1,0 +1,18 @@
+# Console commands of the experiment on the evaluation of a spline, docs/spec/worldgen-terrain.md.
+# Send each line that does not start with "#" to the server console, one line each 0.3 seconds.
+# Wait 10 seconds after the forceload lines. "Test passed" means that the block is stone.
+execute in t:unordered run forceload add 1000 1000
+execute in t:equal run forceload add 1000 1000
+execute in t:single run forceload add 1000 1000
+execute in t:unordered if block 1000 10 1000 minecraft:stone
+execute in t:unordered if block 1000 30 1000 minecraft:stone
+execute in t:unordered if block 1000 120 1000 minecraft:stone
+execute in t:unordered if block 1000 200 1000 minecraft:stone
+execute in t:equal if block 1000 40 1000 minecraft:stone
+execute in t:equal if block 1000 49 1000 minecraft:stone
+execute in t:equal if block 1000 50 1000 minecraft:stone
+execute in t:equal if block 1000 60 1000 minecraft:stone
+execute in t:single if block 1000 0 1000 minecraft:stone
+execute in t:single if block 1000 80 1000 minecraft:stone
+execute in t:single if block 1000 90 1000 minecraft:stone
+execute in t:single if block 1000 300 1000 minecraft:stone
