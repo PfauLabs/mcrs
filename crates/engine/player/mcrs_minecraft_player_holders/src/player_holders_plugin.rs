@@ -5,13 +5,11 @@ use mcrs_minecraft_engine_slot_gate::Gate;
 use mcrs_minecraft_engine_slot_gate::SlotGateAppExt;
 
 use crate::PlayerInventoryAction;
-use crate::armour_gates::ArmourGates;
-use crate::armour_place::armour_place;
-use crate::armour_take::armour_take;
-use crate::enchantment_effects_plugin::EnchantmentEffectsPlugin;
+use crate::enchantment_effects::EnchantmentEffectsPlugin;
 use crate::player_entity_type::PlayerEntityType;
 use crate::player_entity_type::derive_player_entity_type;
 use crate::player_entity_type::forget_player_entity_type;
+use crate::player_policy::{ArmourGates, armour_place, armour_take};
 use crate::restore_holders::hold_new_player;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

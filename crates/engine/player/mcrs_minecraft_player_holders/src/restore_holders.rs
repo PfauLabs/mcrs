@@ -19,8 +19,7 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::Holder;
 
 use crate::PlayerHolders;
-use crate::armour_gates::ArmourGates;
-use crate::player_policy::player_policy;
+use crate::player_policy::{ArmourGates, player_policy};
 
 pub fn restore_holders(
     In((player, stacks)): In<(Entity, PlayerItems)>,

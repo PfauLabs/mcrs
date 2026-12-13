@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
-
+use bevy_app::App;
+use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::lifecycle::Insert;
 use bevy_ecs::lifecycle::Remove;
@@ -86,4 +87,15 @@ pub(crate) fn forget_enchantment_effects(
     mut effects: ResMut<EnchantmentEffects>,
 ) {
     effects.set_if_neq(EnchantmentEffects::NONE);
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EnchantmentEffectsPlugin;
+
+impl Plugin for EnchantmentEffectsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<EnchantmentEffects>()
+            .add_observer(derive_enchantment_effects)
+            .add_observer(forget_enchantment_effects);
+    }
 }
