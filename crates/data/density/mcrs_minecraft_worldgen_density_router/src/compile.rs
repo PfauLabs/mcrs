@@ -68,7 +68,7 @@ pub(crate) struct Compiler<'a> {
     resolving: Vec<ResourceLocationBuf>,
     samplers: HashMap<NoiseHolder, SamplerId>,
     sampler_table: Vec<NoiseStack<Octave>>,
-    splines: HashMap<ProtoSpline<DensityFunctionHolder>, usize>,
+    splines: HashMap<ProtoSpline, usize>,
     beta_terrain: Option<BetaTerrainNoises>,
     beta_climate: Option<BetaClimateNoises>,
     cells: usize,
@@ -641,10 +641,7 @@ impl<'a> Compiler<'a> {
         Ok(self.affine(inner, 4.0, 0.0))
     }
 
-    fn compile_spline(
-        &mut self,
-        spline: &ProtoSpline<DensityFunctionHolder>,
-    ) -> Result<NodeId, CompileError> {
+    fn compile_spline(&mut self, spline: &ProtoSpline) -> Result<NodeId, CompileError> {
         if let ProtoSpline::Constant(value) = spline {
             return Ok(self.constant(*value));
         }
@@ -1109,25 +1106,21 @@ fn is_power_of_two(value: f32) -> bool {
     value != 0.0 && value.is_finite() && value.to_bits() & 0x007f_ffff == 0
 }
 
-fn spline_value(
-    spline: &ProtoSpline<DensityFunctionHolder>,
-    order: &[DensityFunctionHolder],
-) -> SplineValue {
+fn spline_value(spline: &ProtoSpline, order: &[DensityFunctionHolder]) -> SplineValue {
     match spline {
         ProtoSpline::Constant(value) => SplineValue::Constant(*value),
-        ProtoSpline::Multipoint(multipoint) => {
+        ProtoSpline::Multipoint { coordinate, points } => {
             let coord = order
                 .iter()
-                .position(|holder| holder == &multipoint.coordinate)
+                .position(|holder| holder == coordinate)
                 .unwrap_or(order.len());
             SplineValue::Multipoint(Box::new(Multipoint {
                 coord,
-                locations: multipoint.locations.clone(),
-                derivatives: multipoint.derivatives.clone(),
-                values: multipoint
-                    .values
+                locations: points.iter().map(|point| point.location).collect(),
+                derivatives: points.iter().map(|point| point.derivative).collect(),
+                values: points
                     .iter()
-                    .map(|value| spline_value(value, order))
+                    .map(|point| spline_value(&point.value, order))
                     .collect(),
             }))
         }
@@ -1203,7 +1196,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
     use mcrs_minecraft_worldgen_density::program::Workspace;
     use mcrs_minecraft_worldgen_density_function::{
-        Df, EROSION, FINAL_DENSITY, NoiseGeneratorSettings, ProtoSpline,
+        Df, EROSION, FINAL_DENSITY, NoiseGeneratorSettings, SplinePoints,
     };
 
     fn no_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
@@ -1301,7 +1294,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_flat_spline_is_exactly_its_values() {
-        let points = || ProtoSpline::points(&Df::from(0.5));
+        let points = || SplinePoints::new(&Df::from(0.5));
         let bounds = build(points().value(0.0, 1.0).value(1.0, 3.0).build()).range();
         assert_eq!((bounds.min(), bounds.max()), (1.0, 3.0));
 

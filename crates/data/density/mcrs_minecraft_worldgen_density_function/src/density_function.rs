@@ -5,7 +5,6 @@ use crate::args::{
 use crate::constant_value::{ConstantValue, bare_value};
 use crate::distance_metric::DistanceMetric;
 use crate::noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
-use crate::spline::ProtoSpline;
 use crate::tiling::Tiling;
 use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_codec::validated;
@@ -13,7 +12,11 @@ use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
 use mcrs_minecraft_noise::sample_grid::Axis;
 use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use serde::{Deserialize, Serialize};
+use serde::de::{Error, MapAccess, Visitor};
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::num::NonZeroU32;
 use std::ops::{Add, Bound, Div, Mul, RangeBounds, Sub};
 
@@ -172,7 +175,7 @@ pub enum ProtoDensityFunction {
         exponent: DensityFunctionHolder,
     },
     Spline {
-        spline: ProtoSpline<DensityFunctionHolder>,
+        spline: ProtoSpline,
     },
     Lerp {
         alpha: DensityFunctionHolder,
@@ -285,6 +288,176 @@ impl Validate for IntervalSelectArguments {
             return Err("Threshold values must be ordered from smallest to largest".to_string());
         }
         Ok(())
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum ProtoSpline {
+    Constant(f32),
+    Multipoint {
+        coordinate: DensityFunctionHolder,
+        points: Box<[SplinePoint]>,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SplinePoint {
+    pub location: f32,
+    pub value: ProtoSpline,
+    pub derivative: f32,
+}
+
+impl ProtoSpline {
+    pub fn visit_coordinates(&self, f: &mut impl FnMut(&DensityFunctionHolder)) {
+        if let ProtoSpline::Multipoint { coordinate, points } = self {
+            f(coordinate);
+            for point in points {
+                point.value.visit_coordinates(f);
+            }
+        }
+    }
+
+    pub fn map_values(self, f: impl Fn(f32) -> f32 + Copy) -> Self {
+        match self {
+            ProtoSpline::Constant(value) => ProtoSpline::Constant(f(value)),
+            ProtoSpline::Multipoint { coordinate, points } => ProtoSpline::Multipoint {
+                coordinate,
+                points: points
+                    .into_vec()
+                    .into_iter()
+                    .map(|point| SplinePoint {
+                        value: point.value.map_values(f),
+                        ..point
+                    })
+                    .collect(),
+            },
+        }
+    }
+}
+
+impl PartialEq for ProtoSpline {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Constant(a), Self::Constant(b)) => a.to_bits() == b.to_bits(),
+            (
+                Self::Multipoint { coordinate, points },
+                Self::Multipoint {
+                    coordinate: other_coordinate,
+                    points: other_points,
+                },
+            ) => coordinate == other_coordinate && points == other_points,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for ProtoSpline {}
+
+impl Hash for ProtoSpline {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Constant(value) => {
+                0u8.hash(state);
+                value.to_bits().hash(state);
+            }
+            Self::Multipoint { coordinate, points } => {
+                1u8.hash(state);
+                coordinate.hash(state);
+                points.hash(state);
+            }
+        }
+    }
+}
+
+impl PartialEq for SplinePoint {
+    fn eq(&self, other: &Self) -> bool {
+        self.location.to_bits() == other.location.to_bits()
+            && self.value == other.value
+            && self.derivative.to_bits() == other.derivative.to_bits()
+    }
+}
+
+impl Eq for SplinePoint {}
+
+impl Hash for SplinePoint {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.location.to_bits().hash(state);
+        self.value.hash(state);
+        self.derivative.to_bits().hash(state);
+    }
+}
+
+impl Serialize for ProtoSpline {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            ProtoSpline::Constant(value) => serializer.serialize_f32(*value),
+            ProtoSpline::Multipoint { coordinate, points } => {
+                let mut multipoint = serializer.serialize_struct("ProtoSpline", 2)?;
+                multipoint.serialize_field("coordinate", coordinate)?;
+                multipoint.serialize_field("points", points)?;
+                multipoint.end()
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum SplineField {
+    Coordinate,
+    Points,
+}
+
+impl<'de> Deserialize<'de> for ProtoSpline {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct SplineVisitor;
+
+        impl<'de> Visitor<'de> for SplineVisitor {
+            type Value = ProtoSpline;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("a float or a spline object")
+            }
+
+            fn visit_f64<E: Error>(self, value: f64) -> Result<ProtoSpline, E> {
+                Ok(ProtoSpline::Constant(value as f32))
+            }
+
+            fn visit_i64<E: Error>(self, value: i64) -> Result<ProtoSpline, E> {
+                Ok(ProtoSpline::Constant(value as f32))
+            }
+
+            fn visit_u64<E: Error>(self, value: u64) -> Result<ProtoSpline, E> {
+                Ok(ProtoSpline::Constant(value as f32))
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<ProtoSpline, A::Error> {
+                let mut coordinate = None;
+                let mut points = None;
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        SplineField::Coordinate if coordinate.is_some() => {
+                            return Err(A::Error::duplicate_field("coordinate"));
+                        }
+                        SplineField::Coordinate => coordinate = Some(map.next_value()?),
+                        SplineField::Points if points.is_some() => {
+                            return Err(A::Error::duplicate_field("points"));
+                        }
+                        SplineField::Points => points = Some(map.next_value()?),
+                    }
+                }
+                let coordinate = coordinate.ok_or_else(|| A::Error::missing_field("coordinate"))?;
+                let points: Box<[SplinePoint]> =
+                    points.ok_or_else(|| A::Error::missing_field("points"))?;
+                if points.is_empty() {
+                    return Err(A::Error::custom("List must have contents"));
+                }
+                Ok(ProtoSpline::Multipoint { coordinate, points })
+            }
+        }
+
+        deserializer.deserialize_any(SplineVisitor)
     }
 }
 
@@ -419,8 +592,8 @@ impl From<&Df> for Df {
     }
 }
 
-impl From<ProtoSpline<Df>> for Df {
-    fn from(spline: ProtoSpline<Df>) -> Self {
+impl From<ProtoSpline> for Df {
+    fn from(spline: ProtoSpline) -> Self {
         Df::from(ProtoDensityFunction::Spline { spline })
     }
 }
@@ -689,6 +862,66 @@ mod tests {
     use crate::NoiseGeneratorSettings;
     use mcrs_minecraft_noise::proto::NoiseParam;
     use mcrs_minecraft_worldgen_fixtures::round_trips;
+
+    const NESTED: &str = r#"{"coordinate":0.5,"points":[{"location":-1.0,"value":2.0,"derivative":0.0},{"location":1.0,"value":{"coordinate":0.25,"points":[{"location":0.0,"value":3.0,"derivative":1.0}]},"derivative":0.0}]}"#;
+
+    #[test]
+    fn the_either_round_trips_both_shapes() {
+        let bare: ProtoSpline = serde_json::from_str("1.5").unwrap();
+        assert_eq!(serde_json::to_string(&bare).unwrap(), "1.5");
+
+        let nested: ProtoSpline = serde_json::from_str(NESTED).unwrap();
+        assert_eq!(serde_json::to_string(&nested).unwrap(), NESTED);
+    }
+
+    #[test]
+    fn an_empty_point_list_is_a_load_error() {
+        serde_json::from_str::<ProtoSpline>(r#"{"coordinate":0.0,"points":[]}"#).unwrap_err();
+    }
+
+    #[test]
+    fn the_read_of_a_spline_refuses_bad_keys() {
+        let point = r#"[{"location":0.0,"value":1.0,"derivative":0.0}]"#;
+        for (json, error) in [
+            (format!(r#"{{"coordinate":0.0,"points":{point},"bogus":1}}"#), "bogus"),
+            (format!(r#"{{"points":{point}}}"#), "coordinate"),
+            (r#"{"coordinate":0.0}"#.to_owned(), "points"),
+            (
+                format!(r#"{{"coordinate":0.0,"coordinate":0.0,"points":{point}}}"#),
+                "duplicate field `coordinate`",
+            ),
+            (
+                r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":0.0,"bogus":1}]}"#.to_owned(),
+                "bogus",
+            ),
+        ] {
+            let message = serde_json::from_str::<ProtoSpline>(&json)
+                .unwrap_err()
+                .to_string();
+            assert!(message.contains(error), "{json}: {message}");
+        }
+    }
+
+    #[test]
+    fn signed_zero_survives_structural_equality() {
+        let positive: ProtoSpline = serde_json::from_str(
+            r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":0.0}]}"#,
+        )
+        .unwrap();
+        let negative: ProtoSpline = serde_json::from_str(
+            r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":-0.0}]}"#,
+        )
+        .unwrap();
+        assert_ne!(positive, negative);
+    }
+
+    #[test]
+    fn coordinates_are_visited_pre_order() {
+        let nested: ProtoSpline = serde_json::from_str(NESTED).unwrap();
+        let mut seen = Vec::new();
+        nested.visit_coordinates(&mut |c| seen.push(c.as_constant()));
+        assert_eq!(seen, vec![Some(0.5), Some(0.25)]);
+    }
 
     #[test]
     fn every_noise_round_trips() {

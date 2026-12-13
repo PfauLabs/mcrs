@@ -24,6 +24,7 @@ pub use build::Functions;
 pub use constant_value::ConstantValue;
 pub use density_function::{
     ClampArguments, DensityFunctionHolder, Df, IntervalSelectArguments, ProtoDensityFunction,
+    ProtoSpline, SplinePoint,
 };
 pub use distance_metric::DistanceMetric;
 pub use noise_generator_settings::{
@@ -34,5 +35,5 @@ pub use noise_generator_settings::{
 pub use noise_settings::NoiseSettings;
 pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
 pub use settings::ValueRange;
-pub use spline::{ProtoMultipoint, ProtoSpline, SplinePoints};
+pub use spline::SplinePoints;
 pub use tiling::Tiling;
