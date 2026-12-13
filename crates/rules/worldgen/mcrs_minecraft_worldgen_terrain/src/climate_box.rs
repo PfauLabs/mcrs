@@ -126,6 +126,9 @@ impl ClimateBox {
         }
 
         let points = volume.len();
+        if points == 0 {
+            return None;
+        }
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points];
         noise_router.fill_climate(&mut Workspace::new(), &volume, &mut values);
         let mut rows = values.chunks_exact(points);
@@ -209,6 +212,9 @@ fn search_shared(
     ids: &mut [u8],
     quarts: &mut [Quart],
 ) -> Option<()> {
+    if height == 0 {
+        return None;
+    }
     let mut cursor = table.cursor();
     let quart_columns = ids.chunks_exact_mut(height).zip(quarts);
     for ((column, quart), at) in quart_columns.zip((0..).step_by(height)) {
