@@ -18,12 +18,17 @@ use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{MessageScreen, ScreenMessage, spawn_message_screen};
 use crate::title_screen::TitleScreen;
-use crate::world_screen::WorldScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenStack, TopScreen};
+
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldScreen {
+    List,
+    Dialog,
+}
 
 const LOADING_TIMEOUT: Duration = Duration::from_secs(30);
 const CREATED_WORLD_DELAY: Duration = Duration::from_millis(500);

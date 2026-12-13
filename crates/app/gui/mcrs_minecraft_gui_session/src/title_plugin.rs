@@ -1,5 +1,4 @@
-use crate::open_start_options::{StartOptions, open_start_options};
-use crate::show_title_screen::show_title_screen;
+use crate::title_draw::TitleLayer;
 use crate::title_screen::{
     self, SingleplayerEntry, TitleScreen, accessibility_tooltip, title_screen,
 };
@@ -15,7 +14,7 @@ use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_menu::MenuInputSystems;
 use mcrs_minecraft_gui_menu::widgets_of;
 use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
-use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen};
+use mcrs_minecraft_gui_options::{AccessibilitySettingsScreen, OptionsScreen, VideoSettingsScreen};
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
@@ -165,4 +164,52 @@ mod tests {
         click(&mut app, 220, 205);
         assert_eq!(app.should_exit(), Some(AppExit::Success));
     }
+}
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartOptions {
+    Options,
+    VideoSettings,
+    AccessibilitySettings,
+}
+
+fn open_start_options(
+    _title: Single<(), (With<TitleScreen>, With<TopScreen>)>,
+    start: Res<StartOptions>,
+    mut commands: Commands,
+) {
+    commands.spawn(OptionsScreen);
+    match *start {
+        StartOptions::Options => {}
+        StartOptions::VideoSettings => {
+            commands.spawn(VideoSettingsScreen);
+        }
+        StartOptions::AccessibilitySettings => {
+            commands.spawn(AccessibilitySettingsScreen);
+        }
+    }
+    commands.remove_resource::<StartOptions>();
+}
+
+pub fn show_title_screen(
+    stack: Res<ScreenStack>,
+    players: Query<(), With<Player>>,
+    titles: Query<(), With<TitleScreen>>,
+    mut shown_before: Local<bool>,
+    commands: Commands,
+) {
+    if !stack.is_empty() || !players.is_empty() || !titles.is_empty() {
+        return;
+    }
+    let title = if *shown_before {
+        TitleScreen::AGAIN
+    } else {
+        TitleScreen::FIRST
+    };
+    *shown_before = true;
+    spawn_title_screen(commands, title);
+}
+
+pub fn spawn_title_screen(mut commands: Commands, title: TitleScreen) {
+    commands.spawn((title, children![TitleLayer]));
 }

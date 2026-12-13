@@ -16,8 +16,8 @@ use crate::disconnected_screen::{self, DisconnectedScreen};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{self, MessageLayer, MessageScreen};
 use crate::session_screens::{DisconnectReason, SessionSystems, follow_session};
-use crate::show_title_screen::show_title_screen;
 use crate::title_draw::{self, TitleLayer};
+use crate::title_plugin::show_title_screen;
 use crate::title_screen::TitleScreen;
 
 pub struct SessionScreensPlugin;
