@@ -266,35 +266,18 @@ impl<'a> Compiler<'a> {
                 self.compile_round(RoundKind::Truncate, input, multiple)
             }
 
-            P::Add { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.add(left, right))
-            }
-            P::Sub { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.sub(left, right))
-            }
-            P::Mul { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.mul(left, right))
-            }
-            P::Div { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.div(left, right))
-            }
+            P::Add { left, right } => self.compile_binary(left, right, Self::add),
+            P::Sub { left, right } => self.compile_binary(left, right, Self::sub),
+            P::Mul { left, right } => self.compile_binary(left, right, Self::mul),
+            P::Div { left, right } => self.compile_binary(left, right, Self::div),
             P::Min { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.extremum(BinaryOp::Min, left, right))
+                self.compile_binary(left, right, |c, l, r| c.extremum(BinaryOp::Min, l, r))
             }
             P::Max { left, right } => {
-                let (left, right) = self.operands(left, right)?;
-                Ok(self.extremum(BinaryOp::Max, left, right))
+                self.compile_binary(left, right, |c, l, r| c.extremum(BinaryOp::Max, l, r))
             }
 
-            P::Pow { base, exponent } => {
-                let (base, exponent) = self.operands(base, exponent)?;
-                Ok(self.pow(base, exponent))
-            }
+            P::Pow { base, exponent } => self.compile_binary(base, exponent, Self::pow),
 
             P::Lerp {
                 alpha,
@@ -605,12 +588,15 @@ impl<'a> Compiler<'a> {
         ))
     }
 
-    fn operands(
+    fn compile_binary(
         &mut self,
         left: &DensityFunctionHolder,
         right: &DensityFunctionHolder,
-    ) -> Result<(NodeId, NodeId), CompileError> {
-        Ok((self.compile(left)?, self.compile(right)?))
+        build: fn(&mut Self, NodeId, NodeId) -> NodeId,
+    ) -> Result<NodeId, CompileError> {
+        let left = self.compile(left)?;
+        let right = self.compile(right)?;
+        Ok(build(self, left, right))
     }
 
     fn compile_unary(
