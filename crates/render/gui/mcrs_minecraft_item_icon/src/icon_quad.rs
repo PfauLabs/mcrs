@@ -6,7 +6,7 @@ use mcrs_minecraft_item_model::item_quad::ItemQuad;
 use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 use crate::gui_vertex::GuiVertex;
-use crate::icon_layer::IconLayer;
+use crate::item_icon::IconLayer;
 use crate::light_directions::{light_directions, light_factor};
 
 #[derive(Clone, Copy, Debug, PartialEq)]

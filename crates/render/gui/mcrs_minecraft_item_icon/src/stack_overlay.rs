@@ -2,7 +2,19 @@ use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
 
-use crate::durability::Durability;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Durability {
+    pub damage: i32,
+    pub max_damage: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Overlays {
+    None,
+    Stack,
+    Capped,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StackOverlay {

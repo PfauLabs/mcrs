@@ -1,8 +1,7 @@
 use mcrs_minecraft_item_model::item_model_bake::{BakedNode, ItemModels};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::icon_layer::IconLayer;
-use crate::item_icon::ItemIcon;
+use crate::item_icon::{IconLayer, ItemIcon};
 
 pub fn models_over_caps(models: &ItemModels) -> impl Iterator<Item = &ResourceLocationBuf> {
     models
