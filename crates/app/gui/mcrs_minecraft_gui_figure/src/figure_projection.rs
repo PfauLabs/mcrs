@@ -1,11 +1,47 @@
 use bevy::math::proj;
 use bevy::prelude::*;
+use mcrs_minecraft_gui_screen::FigurePlacement;
+use mcrs_minecraft_pose::Dimensions;
 
+const FEET_DROP_BLOCKS: f32 = 0.0625;
 const TURN_DISTANCE: f32 = 40.0;
 const TURN_DEGREES_PER_RADIAN: f32 = 20.0;
 const DEPTH_HALF_RANGE_BLOCKS: f32 = 4.0;
 const LIGHT_0: Vec3 = Vec3::new(0.2, 1.0, 1.0);
 const LIGHT_1: Vec3 = Vec3::new(-0.2, 1.0, 0.0);
+
+#[cfg(test)]
+pub(crate) const SURVIVAL_FIGURE_AT_ORIGIN: FigurePlacement = FigurePlacement {
+    rect: IRect {
+        min: IVec2::new(151, 45),
+        max: IVec2::new(200, 115),
+    },
+    units_per_block: 30.0,
+};
+
+#[cfg(test)]
+pub(crate) const CREATIVE_FIGURE_AT_ORIGIN: FigurePlacement = FigurePlacement {
+    rect: IRect {
+        min: IVec2::new(198, 43),
+        max: IVec2::new(230, 86),
+    },
+    units_per_block: 20.0,
+};
+
+#[must_use]
+pub(crate) fn figure_points(placement: FigurePlacement, dimensions: Dimensions) -> FigurePoints {
+    let centre = placement.rect.as_rect().center();
+    let feet =
+        centre + Vec2::Y * (dimensions.height / 2.0 + FEET_DROP_BLOCKS) * placement.units_per_block;
+    let eye = feet - Vec2::Y * dimensions.eye_height * placement.units_per_block;
+    FigurePoints { feet, eye }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FigurePoints {
+    pub(crate) feet: Vec2,
+    pub(crate) eye: Vec2,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FigureAngles {
@@ -57,7 +93,6 @@ pub(crate) fn figure_lights(tilt_degrees: f32) -> [Vec3; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::figure_points::{SURVIVAL_FIGURE_AT_ORIGIN, figure_points};
     use mcrs_minecraft_item_icon::light_factor;
     use mcrs_minecraft_pose::Pose;
 
@@ -136,6 +171,32 @@ mod tests {
             assert!(
                 on_screen_tilted.abs_diff_eq(on_screen_upright, 1e-5),
                 "a light turns with the tilt: {on_screen_tilted} is not {on_screen_upright}"
+            );
+        }
+    }
+
+    const ORIGIN: IVec2 = IVec2::new(125, 37);
+
+    #[test]
+    fn placement_matches_the_inventory_of_an_854_by_480_window() {
+        let survival = SURVIVAL_FIGURE_AT_ORIGIN;
+        let creative = CREATIVE_FIGURE_AT_ORIGIN;
+        let poses = [
+            (survival, Pose::Standing, 50.5, 71.875, 23.275),
+            (survival, Pose::Crouching, 50.5, 67.375, 29.275),
+            (creative, Pose::Standing, 89.0, 46.75, 14.35),
+            (creative, Pose::Crouching, 89.0, 43.75, 18.35),
+        ];
+        for (placement, pose, centre_x, feet_y, eye_y) in poses {
+            let points = figure_points(placement, pose.player_dimensions());
+            let expected = FigurePoints {
+                feet: ORIGIN.as_vec2() + Vec2::new(centre_x, feet_y),
+                eye: ORIGIN.as_vec2() + Vec2::new(centre_x, eye_y),
+            };
+            assert!(
+                points.feet.abs_diff_eq(expected.feet, 1e-4)
+                    && points.eye.abs_diff_eq(expected.eye, 1e-4),
+                "{placement:?} {pose:?}: {points:?} is not {expected:?}"
             );
         }
     }

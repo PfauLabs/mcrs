@@ -1,4 +1,3 @@
-mod figure_points;
 mod figure_projection;
 mod inventory_figure;
 

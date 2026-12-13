@@ -20,7 +20,6 @@ use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
 
-use crate::figure_points::figure_points;
 use crate::figure_projection;
 
 const FULL_LIGHT: EntityLight = EntityLight { block: 15, sky: 15 };
@@ -113,7 +112,7 @@ pub(crate) fn pose_inventory_figure(
         return;
     };
     let pose = motion.map_or(Pose::Standing, |motion| motion.0.pose);
-    let points = figure_points(placement, pose.player_dimensions());
+    let points = figure_projection::figure_points(placement, pose.player_dimensions());
     let angles = figure_projection::figure_angles(points.eye, pointer.point().ivec2().as_vec2());
     let frame = FigureFrame {
         clip_from_figure: figure_projection::clip_from_figure(
@@ -145,7 +144,7 @@ pub(crate) fn pose_inventory_figure(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::figure_points::SURVIVAL_FIGURE_AT_ORIGIN;
+    use crate::figure_projection::SURVIVAL_FIGURE_AT_ORIGIN;
     use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, ScreenReplace};
 
     #[test]
