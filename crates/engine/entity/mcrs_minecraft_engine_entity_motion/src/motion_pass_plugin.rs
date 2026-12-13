@@ -14,11 +14,11 @@ use crate::CrowdCandidates;
 use crate::Expired;
 use crate::StirredTiles;
 use crate::body_grid_owner::own_body_grid;
-use crate::collect_movers::MoverQueues;
-use crate::collect_movers::collect_movers;
-use crate::collect_movers::movers_pending;
-use crate::collect_step_effects::collect_step_effects;
-use crate::collect_step_effects::step_effects_pending;
+use crate::motion_collection::MoverQueues;
+use crate::motion_collection::collect_movers;
+use crate::motion_collection::collect_step_effects;
+use crate::motion_collection::movers_pending;
+use crate::motion_collection::step_effects_pending;
 use crate::regrids::Regrids;
 use crate::regrids::leave_grid;
 

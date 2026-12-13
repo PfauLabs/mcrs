@@ -1,9 +1,8 @@
 mod body_grid_owner;
-mod collect_movers;
-mod collect_step_effects;
 mod crowd_candidates;
 mod expired;
 mod living_flags;
+mod motion_collection;
 mod motion_pass_plugin;
 mod motion_step;
 mod regrids;
