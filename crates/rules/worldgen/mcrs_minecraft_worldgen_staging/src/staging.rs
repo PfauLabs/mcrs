@@ -1,23 +1,21 @@
-use mcrs_voxel::{LocalPos, SectionPos};
-use std::ops::Range;
-use std::sync::Arc;
-
+use crate::ColumnBlocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
-use mcrs_minecraft_scheduled_tick::PendingTick;
-use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
-use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
-use mcrs_voxel::ColumnPos;
-use rustc_hash::FxHashMap;
-
-use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
-
-pub type SectionData = (BlockPalette, BiomePalette);
-use crate::{ColumnBlocks, ColumnSource};
+use mcrs_minecraft_chunk::{
+    ColumnHeights, VoxelId,
+    voxel_palette::{BiomePalette, BlockPalette},
+};
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps, rebuild_column_heightmaps,
 };
+use mcrs_minecraft_scheduled_tick::PendingTick;
+use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_voxel::{ColumnPos, LocalPos, SectionPos};
+use rustc_hash::FxHashMap;
+use std::{ops::Range, sync::Arc};
 use tracing::info_span;
+
+pub type SectionData = (BlockPalette, BiomePalette);
 
 #[derive(Debug, Clone)]
 pub struct TerrainHeightmaps {
@@ -671,4 +669,10 @@ mod tests {
             "eviction left a halo column's saved block entities behind"
         );
     }
+}
+
+#[derive(Copy, Clone, Debug)]
+pub enum ColumnSource {
+    Saved,
+    Generated,
 }
