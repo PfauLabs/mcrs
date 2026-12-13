@@ -1,6 +1,6 @@
 use crate::concrete_pairs::ConcreteTable;
 use mcrs_minecraft_block::{
-    definition::BlockDefinitions, definition::BlockStateFlags, definition::schema::PropertyValue,
+    block_schema::PropertyValue, definition::BlockDefinitions, definition::BlockStateFlags,
 };
 use mcrs_minecraft_block_key::{
     block_keys::Block, block_tag_keys, fluid_keys::Fluid, fluid_tag_keys,

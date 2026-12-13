@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use glam::{DMat3, DMat4, DVec3};
-use mcrs_minecraft_block::definition::schema::BlockDefinitionFile;
+use mcrs_minecraft_block::block_schema::BlockDefinitionFile;
 
 pub const DYES: [&str; 16] = [
     "white",
@@ -203,7 +203,7 @@ pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
             let values = property
                 .values
                 .iter()
-                .map(mcrs_minecraft_block::definition::schema::PropertyValue::to_text)
+                .map(mcrs_minecraft_block::block_schema::PropertyValue::to_text)
                 .collect();
             (property.name.to_string(), values)
         })

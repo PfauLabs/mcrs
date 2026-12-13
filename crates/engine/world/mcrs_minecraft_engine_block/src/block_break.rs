@@ -10,7 +10,7 @@ use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Query, Res, ResMut};
 use bevy_math::{DVec3, IVec3};
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, Blocks, FluidState};
 use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;

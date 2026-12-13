@@ -1,5 +1,5 @@
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::block_tag_keys;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;

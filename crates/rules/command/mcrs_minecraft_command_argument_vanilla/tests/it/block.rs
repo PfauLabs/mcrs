@@ -2,8 +2,8 @@ use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{
     LibraryError, Span, Suggestion, SuggestionBuilder, SuggestionList, SyntaxError,
 };
+use mcrs_minecraft_block::block_schema::{BlockProperties, BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::BlockEntry;
-use mcrs_minecraft_block::definition::schema::{BlockProperties, BlockProperty, PropertyValue};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source, error_message};
 use mcrs_minecraft_command_argument::ResourceOrTag;
 use mcrs_minecraft_command_argument_vanilla::{

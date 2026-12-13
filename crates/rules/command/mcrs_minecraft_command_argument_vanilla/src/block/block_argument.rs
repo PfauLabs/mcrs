@@ -4,7 +4,7 @@ use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{
     StringSpan, SuggestionBuilder, SuggestionText, SyntaxError, starts_with_ignore_case,
 };
-use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
+use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Lookup, NoLookup, Source, SpannedIdentifier, read_identifier};

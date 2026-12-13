@@ -1,7 +1,7 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block::definition::schema::BlockProperty;
 use mcrs_minecraft_chat_client::{
     ChatAbilities, ChatLog, ChatScreen, Context, History, Overlay, RequestIds, Tag,
 };

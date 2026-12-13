@@ -8,8 +8,8 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Has, Query, ResMut, Resource, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_math::DVec3;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use bevy::math::{Affine3A, Mat3, Mat4, Vec2, Vec3, Vec4};
+use mcrs_minecraft_block::block_schema::{BlockDefinitionFile, BlockProperties};
 use mcrs_minecraft_block::definition::CORPUS_DIRECTORY;
-use mcrs_minecraft_block::definition::schema::{BlockDefinitionFile, BlockProperties};
-use mcrs_minecraft_block::definition::state_condition::{StateCondition, StateInputs};
+use mcrs_minecraft_block::state_condition::{StateCondition, StateInputs};
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_molang_vm::ScalarVm;
 use serde::Deserialize;

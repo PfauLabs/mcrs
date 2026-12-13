@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_block::definition::schema::{BlockDefinitionFile, Description};
+use mcrs_minecraft_block::block_schema::{BlockDefinitionFile, Description};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 

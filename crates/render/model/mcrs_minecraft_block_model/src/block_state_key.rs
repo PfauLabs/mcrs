@@ -1,5 +1,5 @@
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

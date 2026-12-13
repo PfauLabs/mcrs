@@ -5,8 +5,8 @@ use rustc_hash::FxHashMap as HashMap;
 use std::sync::Arc;
 
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
-use mcrs_minecraft_block::definition::schema::{PlacementCondition, PlacementRule};
+use mcrs_minecraft_block::block_schema::PropertyValue;
+use mcrs_minecraft_block::block_schema::{PlacementCondition, PlacementRule};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::block_tag_keys;

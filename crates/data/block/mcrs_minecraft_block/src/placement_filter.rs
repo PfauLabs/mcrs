@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde::de::{self, Deserializer};
 
-use super::schema::BoxList;
+use crate::block_schema::BoxList;
 use mcrs_minecraft_core::direction::{Direction, DirectionSet};
 use mcrs_minecraft_registries::TagEntry;
 use mcrs_minecraft_resource::ResourceLocationBuf;

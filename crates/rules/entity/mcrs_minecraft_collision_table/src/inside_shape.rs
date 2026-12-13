@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 

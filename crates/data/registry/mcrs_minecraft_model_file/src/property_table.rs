@@ -1,4 +1,4 @@
-use mcrs_minecraft_block::definition::schema::BlockProperties;
+use mcrs_minecraft_block::block_schema::BlockProperties;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PropertyTable {
@@ -36,7 +36,7 @@ impl PropertyTable {
                     values: property
                         .values
                         .iter()
-                        .map(mcrs_minecraft_block::definition::schema::PropertyValue::to_text)
+                        .map(mcrs_minecraft_block::block_schema::PropertyValue::to_text)
                         .collect(),
                 })
                 .collect(),

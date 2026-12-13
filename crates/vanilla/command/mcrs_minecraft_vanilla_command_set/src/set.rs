@@ -6,7 +6,7 @@ use bevy_ecs::{
     system::SystemParam,
 };
 use bevy_math::DVec3;
-use mcrs_minecraft_block::{definition::Blocks, definition::schema::BlockProperty};
+use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
 use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};

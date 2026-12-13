@@ -4,7 +4,7 @@ mod commands;
 mod log;
 mod screen;
 
-use mcrs_minecraft_block::definition::schema::BlockProperty;
+use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_chat_client::{ChatAbilities, Context};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;

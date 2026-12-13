@@ -1,4 +1,4 @@
-use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_block_behaviour::BlockFacts;
 use mcrs_minecraft_block_key::block_keys::Block;

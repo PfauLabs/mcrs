@@ -1,4 +1,4 @@
-use mcrs_minecraft_block::definition::schema::BlockProperty;
+use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_command_argument::ResourceOrTag;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;

@@ -1,7 +1,3 @@
-pub mod placement_filter;
-pub mod schema;
-pub mod state_condition;
-
 use core::hash::Hash;
 use core::time::Duration;
 use std::sync::Arc;
@@ -10,13 +6,13 @@ use glam::Vec3;
 use hashbrown::hash_map::EntryRef;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 
-use self::schema::{
+use crate::block_schema::{
     BlockDefinitionFile, BlockProperties, BlockProperty, Components, LavaFlammable, ModelBox,
     NoteBlockInstrument, PlacementFilter, PropertyValue, Sticky,
 };
-use self::state_condition::{ConditionError, StateCondition, StateInputs};
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
+use crate::state_condition::{ConditionError, StateCondition, StateInputs};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};

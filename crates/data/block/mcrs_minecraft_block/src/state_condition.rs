@@ -7,7 +7,7 @@ use mcrs_molang::{
 };
 use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
-use super::schema::{BlockProperties, PropertyValue};
+use crate::block_schema::{BlockProperties, PropertyValue};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConditionError(pub Vec<Diagnostic>);

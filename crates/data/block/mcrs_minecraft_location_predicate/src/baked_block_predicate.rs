@@ -1,5 +1,5 @@
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
+use mcrs_minecraft_block::block_schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};

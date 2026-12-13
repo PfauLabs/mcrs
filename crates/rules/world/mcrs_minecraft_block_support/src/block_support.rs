@@ -1,10 +1,10 @@
 use core::fmt;
 
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_block::definition::placement_filter::{
+use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
+use mcrs_minecraft_block::placement_filter::{
     FaceShape, PlacementCondition, PlacementRule, StateMatch, SupportPredicate, ValueMatch,
 };
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, StepBlocks, StepSchedule};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
@@ -340,9 +340,8 @@ impl Baker<'_> {
     }
 
     fn predicate(&mut self, predicate: &SupportPredicate) -> Node {
-        let leaf = |at: &mcrs_minecraft_block::definition::placement_filter::Offset, set| {
-            Node::Leaf { at: at.0, set }
-        };
+        let leaf =
+            |at: &mcrs_minecraft_block::placement_filter::Offset, set| Node::Leaf { at: at.0, set };
         match predicate {
             SupportPredicate::MatchingBlocks {
                 offset,

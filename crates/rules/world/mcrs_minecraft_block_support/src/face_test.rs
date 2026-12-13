@@ -1,4 +1,4 @@
-use mcrs_minecraft_block::definition::placement_filter::FaceTest;
+use mcrs_minecraft_block::placement_filter::FaceTest;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_voxel_shape::Aabb;
 

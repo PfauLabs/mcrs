@@ -6,9 +6,9 @@ use serde::de::{self, MapAccess, Visitor};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub use super::placement_filter::{PlacementCondition, PlacementFilter, PlacementRule, Support};
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
+pub use crate::placement_filter::{PlacementCondition, PlacementFilter, PlacementRule, Support};
 use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
 use mcrs_minecraft_value_provider::IntProvider;
 

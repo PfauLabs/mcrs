@@ -1,6 +1,6 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
 };
