@@ -1,16 +1,12 @@
 use crate::aquifer_cells::{AquiferCells, X_SPACING_SHIFT, anchor, flat};
 use crate::aquifer_memory::AquiferMemory;
 use crate::fluid_status::{AIR, FluidStatus};
-use crate::global_fluid::GlobalFluid;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_numeric::floor_div;
-use mcrs_minecraft_numeric::remap;
-use mcrs_minecraft_numeric::remap_clamped;
+use mcrs_minecraft_numeric::{floor_div, remap, remap_clamped};
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density_router::AquiferConfig;
-use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::{AquiferConfig, NoiseTerrain};
 
 pub const WAY_BELOW_MIN_Y: i32 = -2032 << 4;
 
@@ -573,4 +569,39 @@ pub fn point_barrier<'a>(
 #[inline]
 fn similarity(distance1: i32, distance2: i32) -> f64 {
     1.0 - f64::from(distance2 - distance1) / 25.0
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GlobalFluid {
+    pub sea: FluidStatus,
+    pub lava: FluidStatus,
+    pub floor: i32,
+    pub lava_below: i32,
+}
+
+impl GlobalFluid {
+    pub fn new(sea_level: i32, default_fluid: VoxelId, lava: VoxelId) -> Self {
+        let floor = sea_level.min(-54);
+        Self {
+            sea: FluidStatus {
+                level: sea_level,
+                fluid: default_fluid,
+            },
+            lava: FluidStatus {
+                level: -54,
+                fluid: lava,
+            },
+            floor,
+            lava_below: if default_fluid == lava {
+                sea_level
+            } else {
+                floor
+            },
+        }
+    }
+
+    #[inline]
+    pub fn at(&self, y: i32) -> FluidStatus {
+        if y < self.floor { self.lava } else { self.sea }
+    }
 }
