@@ -5,6 +5,7 @@ use mcrs_minecraft_location_predicate::SmokeTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ContextParams, FloatProvider, IntProvider, NamedEntries, NamedEntry, Reach,
 };
+use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_predicate::PredicateIssue;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -178,7 +179,7 @@ fn check(links: &[Link<'_>], offsets: Offsets, issues: &mut Vec<NamedIssue>) -> 
         if marks.get(root) != Some(&Mark::New) {
             continue;
         }
-        set(&mut marks, root, Mark::Open);
+        put(&mut marks, root, Mark::Open);
         stack.push(Frame {
             node: root,
             next: 0,
@@ -195,8 +196,8 @@ fn check(links: &[Link<'_>], offsets: Offsets, issues: &mut Vec<NamedIssue>) -> 
                     Some(false) => limit(link, reach, issues),
                     _ => Outcome::Faulty { below: reach.below },
                 };
-                set(&mut outcomes, node, outcome);
-                set(&mut marks, node, Mark::Done);
+                put(&mut outcomes, node, outcome);
+                put(&mut marks, node, Mark::Done);
                 stack.pop();
                 continue;
             };
@@ -204,7 +205,7 @@ fn check(links: &[Link<'_>], offsets: Offsets, issues: &mut Vec<NamedIssue>) -> 
             let target = graph_index(dependency, offsets);
             match marks.get(target) {
                 Some(Mark::New) => {
-                    set(&mut marks, target, Mark::Open);
+                    put(&mut marks, target, Mark::Open);
                     stack.push(Frame {
                         node: target,
                         next: 0,
@@ -240,7 +241,7 @@ fn cut_cycle(
         if cut.get(member) != Some(&false) {
             continue;
         }
-        set(cut, member, true);
+        put(cut, member, true);
         let (before, after) = members.split_at(position);
         let path: Vec<&str> = after
             .iter()
@@ -288,12 +289,6 @@ fn graph_index(dependency: &Dependency, offsets: Offsets) -> usize {
         MemberKind::IntProvider => dependency.index,
         MemberKind::FloatProvider => offsets.floats.saturating_add(dependency.index),
         MemberKind::Predicate => offsets.predicates.saturating_add(dependency.index),
-    }
-}
-
-fn set<T>(values: &mut [T], index: usize, value: T) {
-    if let Some(place) = values.get_mut(index) {
-        *place = value;
     }
 }
 

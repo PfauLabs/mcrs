@@ -8,12 +8,13 @@ use mcrs_minecraft_mesh_format::pack::{
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
+use mcrs_minecraft_numeric::put;
 
 use super::cube;
 use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
-    Sloped, block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
+    Sloped, block_info, border_index, cell, column_index, fluid_kind, section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
 use crate::quad_sink::Sink;

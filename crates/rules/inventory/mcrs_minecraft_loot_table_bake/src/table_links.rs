@@ -1,5 +1,6 @@
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::ContextParams;
+use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;
@@ -59,7 +60,7 @@ pub(crate) fn check(
         if marks.get(root) != Some(&Mark::New) {
             continue;
         }
-        set(&mut marks, root, Mark::Open);
+        put(&mut marks, root, Mark::Open);
         stack.push(Frame {
             node: root,
             next: 0,
@@ -68,10 +69,10 @@ pub(crate) fn check(
             let node = frame.node;
             let Some(edge) = links.get(node).and_then(|link| link.edges.get(frame.next)) else {
                 let depth = deep_links(links, tables, &depths, node, &mut deep);
-                set(&mut depths, node, depth);
+                put(&mut depths, node, depth);
                 let closed = target_reads(links, tables, &reads, node);
-                set(&mut reads, node, closed);
-                set(&mut marks, node, Mark::Done);
+                put(&mut reads, node, closed);
+                put(&mut marks, node, Mark::Done);
                 finished.push(node);
                 stack.pop();
                 continue;
@@ -82,7 +83,7 @@ pub(crate) fn check(
             };
             match marks.get(target) {
                 Some(Mark::New) => {
-                    set(&mut marks, target, Mark::Open);
+                    put(&mut marks, target, Mark::Open);
                     stack.push(Frame {
                         node: target,
                         next: 0,
@@ -230,12 +231,6 @@ fn target_reads(
 fn nested(tables: &[Table], node: usize, slot: usize) -> Option<usize> {
     let target = tables.get(node)?.nested.get(slot).copied().flatten()?;
     usize::try_from(target).ok()
-}
-
-fn set<T>(values: &mut [T], index: usize, value: T) {
-    if let Some(place) = values.get_mut(index) {
-        *place = value;
-    }
 }
 
 fn report(

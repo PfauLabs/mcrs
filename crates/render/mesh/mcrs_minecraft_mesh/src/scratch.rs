@@ -5,6 +5,7 @@ use mcrs_minecraft_mesh_block::smooth_light::{CellLight, LightState, Sample, Smo
 use mcrs_minecraft_mesh_format::pack::{FACE_NONE, FACE_WORDS, QUAD_WORDS};
 use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_numeric::put;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -271,13 +272,6 @@ pub(super) fn block_info(catalog: &[BlockInfo], state: u16) -> &BlockInfo {
 #[inline]
 pub(super) fn cell<T: Copy + Default>(cells: &[T], index: usize) -> T {
     cells.get(index).copied().unwrap_or_default()
-}
-
-#[inline]
-pub(super) fn put<T>(cells: &mut [T], index: usize, value: T) {
-    if let Some(cell) = cells.get_mut(index) {
-        *cell = value;
-    }
 }
 
 #[inline]
