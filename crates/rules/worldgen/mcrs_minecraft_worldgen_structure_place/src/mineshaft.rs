@@ -17,7 +17,7 @@ use mcrs_minecraft_worldgen_structure::piece::{MineshaftKind, MineshaftPiece};
 use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, block_mask, chest_minecart, state};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
-use crate::canvas::{PieceCanvas, replaceable_by_structures};
+use crate::canvas::{AirPolicy, Containment, PieceCanvas, replaceable_by_structures};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const MAX_PILLAR_HEIGHT: i32 = 20;
@@ -198,7 +198,7 @@ fn air<W: WorldGenVolume>(
     min: [i32; 3],
     max: [i32; 3],
 ) {
-    c.generate_box(min, max, &b.cave_air, &b.cave_air, false);
+    c.generate_box(min, max, &b.cave_air, &b.cave_air, AirPolicy::Place);
 }
 
 fn sturdy_up<W: WorldGenVolume>(c: &PieceCanvas<'_, W>, pos: BlockPos) -> bool {
@@ -241,7 +241,7 @@ fn room<W: WorldGenVolume>(
         [min.x, min.y + 4, min.z],
         [max.x, max.y, max.z],
         &b.cave_air,
-        false,
+        AirPolicy::Place,
     );
 }
 
@@ -298,7 +298,13 @@ fn crossing<W: WorldGenVolume>(b: &MineshaftBlocks, c: &mut PieceCanvas<'_, W>, 
         (max.x - 1, max.z - 1),
     ] {
         if !c.is_air(x, max.y + 1, z) {
-            c.generate_box([x, min.y, z], [x, max.y, z], &b.planks, &b.cave_air, false);
+            c.generate_box(
+                [x, min.y, z],
+                [x, max.y, z],
+                &b.planks,
+                &b.cave_air,
+                AirPolicy::Place,
+            );
         }
     }
     for x in min.x..=max.x {
@@ -330,8 +336,8 @@ fn corridor<W: WorldGenVolume>(
         [2, 2, length],
         &b.cave_air,
         &b.cave_air,
-        false,
-        false,
+        AirPolicy::Place,
+        Containment::Free,
     );
     if spider_corridor {
         c.generate_maybe_box(
@@ -341,8 +347,8 @@ fn corridor<W: WorldGenVolume>(
             [2, 1, length],
             &b.cobweb,
             &b.cave_air,
-            false,
-            true,
+            AirPolicy::Place,
+            Containment::Inside,
         );
     }
     let mut placed_spider = false;
@@ -405,13 +411,43 @@ fn place_support<W: WorldGenVolume>(
     if (0..=2).any(|x| c.is_air(x, 3, z)) {
         return;
     }
-    c.generate_box([0, 0, z], [0, 1, z], &b.fence_west, &b.cave_air, false);
-    c.generate_box([2, 0, z], [2, 1, z], &b.fence_east, &b.cave_air, false);
+    c.generate_box(
+        [0, 0, z],
+        [0, 1, z],
+        &b.fence_west,
+        &b.cave_air,
+        AirPolicy::Place,
+    );
+    c.generate_box(
+        [2, 0, z],
+        [2, 1, z],
+        &b.fence_east,
+        &b.cave_air,
+        AirPolicy::Place,
+    );
     if rng.next_i32_bound(4) == 0 {
-        c.generate_box([0, 2, z], [0, 2, z], &b.planks, &b.cave_air, false);
-        c.generate_box([2, 2, z], [2, 2, z], &b.planks, &b.cave_air, false);
+        c.generate_box(
+            [0, 2, z],
+            [0, 2, z],
+            &b.planks,
+            &b.cave_air,
+            AirPolicy::Place,
+        );
+        c.generate_box(
+            [2, 2, z],
+            [2, 2, z],
+            &b.planks,
+            &b.cave_air,
+            AirPolicy::Place,
+        );
     } else {
-        c.generate_box([0, 2, z], [2, 2, z], &b.planks, &b.cave_air, false);
+        c.generate_box(
+            [0, 2, z],
+            [2, 2, z],
+            &b.planks,
+            &b.cave_air,
+            AirPolicy::Place,
+        );
         c.maybe_generate_block(rng, 0.05, 1, 2, z - 1, &b.torch_south);
         c.maybe_generate_block(rng, 0.05, 1, 2, z + 1, &b.torch_north);
     }

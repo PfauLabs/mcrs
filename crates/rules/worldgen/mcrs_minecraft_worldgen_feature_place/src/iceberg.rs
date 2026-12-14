@@ -157,13 +157,13 @@ fn generate_cut_out<W: WorldGenVolume>(
     let cut = Cut { local, angle };
     for y_off in 0..height - 3 {
         let radius = radius_round(rng, y_off, height, width);
-        carve(cfg, volume, berg, cut, radius, y_off, false);
+        carve(cfg, volume, berg, cut, radius, y_off, Waterline::Dry);
     }
 
     let mut y_off = -1;
     while y_off > -height + rng.next_i32_bound(5) {
         let radius = radius_steep(rng, -y_off, height, width);
-        carve(cfg, volume, berg, cut, radius, y_off, true);
+        carve(cfg, volume, berg, cut, radius, y_off, Waterline::Underwater);
         y_off -= 1;
     }
 }
@@ -172,6 +172,12 @@ fn generate_cut_out<W: WorldGenVolume>(
 struct Cut {
     local: IVec3,
     angle: f64,
+}
+
+#[derive(Clone, Copy)]
+enum Waterline {
+    Dry,
+    Underwater,
 }
 
 #[derive(Clone, Copy)]
@@ -187,7 +193,7 @@ fn carve<W: WorldGenVolume>(
     cut: Cut,
     radius: i32,
     y_off: i32,
-    under_water: bool,
+    waterline: Waterline,
 ) {
     let Cut { local, angle } = cut;
     let origin = berg.origin;
@@ -205,13 +211,14 @@ fn carve<W: WorldGenVolume>(
             {
                 continue;
             }
-            if under_water {
-                volume.set(pos, volume.world().water);
-            } else {
-                volume.set(pos, volume.world().air);
-                let above = volume.get(pos + IVec3::Y);
-                if cfg.snow_layer_mask.contains(above.0 as usize) {
-                    volume.set(pos + IVec3::Y, volume.world().air);
+            match waterline {
+                Waterline::Underwater => volume.set(pos, volume.world().water),
+                Waterline::Dry => {
+                    volume.set(pos, volume.world().air);
+                    let above = volume.get(pos + IVec3::Y);
+                    if cfg.snow_layer_mask.contains(above.0 as usize) {
+                        volume.set(pos + IVec3::Y, volume.world().air);
+                    }
                 }
             }
         }

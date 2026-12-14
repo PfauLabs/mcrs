@@ -13,7 +13,7 @@ use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTa
 use mcrs_minecraft_worldgen_template_place::{cat, state, witch};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use crate::canvas::{ChestStates, PieceCanvas, replaceable_by_structures};
+use crate::canvas::{AirPolicy, ChestStates, PieceCanvas, replaceable_by_structures};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 const CELLAR_CENTRE: IVec3 = IVec3::new(16, -4, 13);
@@ -142,7 +142,7 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         [W - 1, 0, D - 1],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
     for i in 1..=9 {
         c.generate_box(
@@ -150,14 +150,14 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
             [W - 1 - i, i, D - 1 - i],
             &b.sandstone,
             &b.sandstone,
-            false,
+            AirPolicy::Place,
         );
         c.generate_box(
             [i + 1, i, i + 1],
             [W - 2 - i, i, D - 2 - i],
             &b.air,
             &b.air,
-            false,
+            AirPolicy::Place,
         );
     }
     let sandstone = b.sandstone.unoriented();
@@ -167,26 +167,44 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         }
     }
 
-    c.generate_box([0, 0, 0], [4, 9, 4], &b.sandstone, &b.air, false);
-    c.generate_box([1, 10, 1], [3, 10, 3], &b.sandstone, &b.sandstone, false);
+    c.generate_box([0, 0, 0], [4, 9, 4], &b.sandstone, &b.air, AirPolicy::Place);
+    c.generate_box(
+        [1, 10, 1],
+        [3, 10, 3],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
+    );
     c.place(&b.stairs_north, 2, 10, 0);
     c.place(&b.stairs_south, 2, 10, 4);
     c.place(&b.stairs_east, 0, 10, 2);
     c.place(&b.stairs_west, 4, 10, 2);
-    c.generate_box([W - 5, 0, 0], [W - 1, 9, 4], &b.sandstone, &b.air, false);
+    c.generate_box(
+        [W - 5, 0, 0],
+        [W - 1, 9, 4],
+        &b.sandstone,
+        &b.air,
+        AirPolicy::Place,
+    );
     c.generate_box(
         [W - 4, 10, 1],
         [W - 2, 10, 3],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.place(&b.stairs_north, W - 3, 10, 0);
     c.place(&b.stairs_south, W - 3, 10, 4);
     c.place(&b.stairs_east, W - 5, 10, 2);
     c.place(&b.stairs_west, W - 1, 10, 2);
-    c.generate_box([8, 0, 0], [12, 4, 4], &b.sandstone, &b.air, false);
-    c.generate_box([9, 1, 0], [11, 3, 4], &b.air, &b.air, false);
+    c.generate_box(
+        [8, 0, 0],
+        [12, 4, 4],
+        &b.sandstone,
+        &b.air,
+        AirPolicy::Place,
+    );
+    c.generate_box([9, 1, 0], [11, 3, 4], &b.air, &b.air, AirPolicy::Place);
     c.place(&b.cut_sandstone, 9, 1, 1);
     c.place(&b.cut_sandstone, 9, 2, 1);
     c.place(&b.cut_sandstone, 9, 3, 1);
@@ -194,45 +212,58 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
     c.place(&b.cut_sandstone, 11, 3, 1);
     c.place(&b.cut_sandstone, 11, 2, 1);
     c.place(&b.cut_sandstone, 11, 1, 1);
-    c.generate_box([4, 1, 1], [8, 3, 3], &b.sandstone, &b.air, false);
-    c.generate_box([4, 1, 2], [8, 2, 2], &b.air, &b.air, false);
-    c.generate_box([12, 1, 1], [16, 3, 3], &b.sandstone, &b.air, false);
-    c.generate_box([12, 1, 2], [16, 2, 2], &b.air, &b.air, false);
+    c.generate_box([4, 1, 1], [8, 3, 3], &b.sandstone, &b.air, AirPolicy::Place);
+    c.generate_box([4, 1, 2], [8, 2, 2], &b.air, &b.air, AirPolicy::Place);
+    c.generate_box(
+        [12, 1, 1],
+        [16, 3, 3],
+        &b.sandstone,
+        &b.air,
+        AirPolicy::Place,
+    );
+    c.generate_box([12, 1, 2], [16, 2, 2], &b.air, &b.air, AirPolicy::Place);
     c.generate_box(
         [5, 4, 5],
         [W - 6, 4, D - 6],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
-    c.generate_box([9, 4, 9], [11, 4, 11], &b.air, &b.air, false);
+    c.generate_box([9, 4, 9], [11, 4, 11], &b.air, &b.air, AirPolicy::Place);
     c.generate_box(
         [8, 1, 8],
         [8, 3, 8],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [12, 1, 8],
         [12, 3, 8],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [8, 1, 12],
         [8, 3, 12],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [12, 1, 12],
         [12, 3, 12],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
+    );
+    c.generate_box(
+        [1, 1, 5],
+        [4, 4, 11],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
     );
     c.generate_box([1, 1, 5], [4, 4, 11], &b.sandstone, &b.sandstone, false);
     c.generate_box(
@@ -240,7 +271,14 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         [W - 2, 4, 11],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
+    );
+    c.generate_box(
+        [6, 7, 9],
+        [6, 7, 11],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
     );
     c.generate_box([6, 7, 9], [6, 7, 11], &b.sandstone, &b.sandstone, false);
     c.generate_box(
@@ -248,21 +286,21 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         [W - 7, 7, 11],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [5, 5, 9],
         [5, 7, 11],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [W - 6, 5, 9],
         [W - 6, 7, 11],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.place(&b.air, 5, 5, 10);
     c.place(&b.air, 5, 6, 10);
@@ -270,19 +308,31 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
     c.place(&b.air, W - 6, 5, 10);
     c.place(&b.air, W - 6, 6, 10);
     c.place(&b.air, W - 7, 6, 10);
-    c.generate_box([2, 4, 4], [2, 6, 4], &b.air, &b.air, false);
-    c.generate_box([W - 3, 4, 4], [W - 3, 6, 4], &b.air, &b.air, false);
+    c.generate_box([2, 4, 4], [2, 6, 4], &b.air, &b.air, AirPolicy::Place);
+    c.generate_box(
+        [W - 3, 4, 4],
+        [W - 3, 6, 4],
+        &b.air,
+        &b.air,
+        AirPolicy::Place,
+    );
     c.place(&b.stairs_north, 2, 4, 5);
     c.place(&b.stairs_north, 2, 3, 4);
     c.place(&b.stairs_north, W - 3, 4, 5);
     c.place(&b.stairs_north, W - 3, 3, 4);
-    c.generate_box([1, 1, 3], [2, 2, 3], &b.sandstone, &b.sandstone, false);
+    c.generate_box(
+        [1, 1, 3],
+        [2, 2, 3],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
+    );
     c.generate_box(
         [W - 3, 1, 3],
         [W - 2, 2, 3],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.place(&b.sandstone, 1, 1, 2);
     c.place(&b.sandstone, W - 2, 1, 2);
@@ -290,16 +340,28 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
     c.place(&b.sandstone_slab, W - 2, 2, 2);
     c.place(&b.stairs_west, 2, 1, 2);
     c.place(&b.stairs_east, W - 3, 1, 2);
-    c.generate_box([4, 3, 5], [4, 3, 17], &b.sandstone, &b.sandstone, false);
+    c.generate_box(
+        [4, 3, 5],
+        [4, 3, 17],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
+    );
     c.generate_box(
         [W - 5, 3, 5],
         [W - 5, 3, 17],
         &b.sandstone,
         &b.sandstone,
-        false,
+        AirPolicy::Place,
     );
-    c.generate_box([3, 1, 5], [4, 2, 16], &b.air, &b.air, false);
-    c.generate_box([W - 6, 1, 5], [W - 5, 2, 16], &b.air, &b.air, false);
+    c.generate_box([3, 1, 5], [4, 2, 16], &b.air, &b.air, AirPolicy::Place);
+    c.generate_box(
+        [W - 6, 1, 5],
+        [W - 5, 2, 16],
+        &b.air,
+        &b.air,
+        AirPolicy::Place,
+    );
     for z in (5..=17).step_by(2) {
         c.place(&b.cut_sandstone, 4, 1, z);
         c.place(&b.chiseled_sandstone, 4, 2, z);
@@ -374,7 +436,7 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         [12, 6, 0],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.place(&b.air, 8, 6, 0);
     c.place(&b.air, 12, 6, 0);
@@ -386,26 +448,32 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         [12, -11, 12],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [8, -10, 8],
         [12, -10, 12],
         &b.chiseled_sandstone,
         &b.chiseled_sandstone,
-        false,
+        AirPolicy::Place,
     );
     c.generate_box(
         [8, -9, 8],
         [12, -9, 12],
         &b.cut_sandstone,
         &b.cut_sandstone,
-        false,
+        AirPolicy::Place,
     );
-    c.generate_box([8, -8, 8], [12, -1, 12], &b.sandstone, &b.sandstone, false);
-    c.generate_box([9, -11, 9], [11, -1, 11], &b.air, &b.air, false);
+    c.generate_box(
+        [8, -8, 8],
+        [12, -1, 12],
+        &b.sandstone,
+        &b.sandstone,
+        AirPolicy::Place,
+    );
+    c.generate_box([9, -11, 9], [11, -1, 11], &b.air, &b.air, AirPolicy::Place);
     c.place(&b.stone_pressure_plate, 10, -11, 10);
-    c.generate_box([9, -13, 9], [11, -13, 11], &b.tnt, &b.air, false);
+    c.generate_box([9, -13, 9], [11, -13, 11], &b.tnt, &b.air, AirPolicy::Place);
     c.place(&b.air, 8, -11, 10);
     c.place(&b.air, 8, -10, 10);
     c.place(&b.chiseled_sandstone, 7, -10, 10);
@@ -479,42 +547,16 @@ fn add_cellar_room<W: WorldGenVolume, R: Random>(
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     let cut = &b.cut_sandstone;
     let chiseled = &b.chiseled_sandstone;
-    c.generate_box([x - 3, y + 1, z - 3], [x - 3, y + 1, z + 2], cut, cut, true);
-    c.generate_box([x + 3, y + 1, z - 3], [x + 3, y + 1, z + 2], cut, cut, true);
-    c.generate_box([x - 3, y + 1, z - 3], [x + 3, y + 1, z - 2], cut, cut, true);
-    c.generate_box([x - 3, y + 1, z + 3], [x + 3, y + 1, z + 3], cut, cut, true);
-    c.generate_box(
-        [x - 3, y + 2, z - 3],
-        [x - 3, y + 2, z + 2],
-        chiseled,
-        chiseled,
-        true,
-    );
-    c.generate_box(
-        [x + 3, y + 2, z - 3],
-        [x + 3, y + 2, z + 2],
-        chiseled,
-        chiseled,
-        true,
-    );
-    c.generate_box(
-        [x - 3, y + 2, z - 3],
-        [x + 3, y + 2, z - 2],
-        chiseled,
-        chiseled,
-        true,
-    );
-    c.generate_box(
-        [x - 3, y + 2, z + 3],
-        [x + 3, y + 2, z + 3],
-        chiseled,
-        chiseled,
-        true,
-    );
-    c.generate_box([x - 3, -1, z - 3], [x - 3, -1, z + 2], cut, cut, true);
-    c.generate_box([x + 3, -1, z - 3], [x + 3, -1, z + 2], cut, cut, true);
-    c.generate_box([x - 3, -1, z - 3], [x + 3, -1, z - 2], cut, cut, true);
-    c.generate_box([x - 3, -1, z + 3], [x + 3, -1, z + 3], cut, cut, true);
+    for (floor, state) in [(y + 1, cut), (y + 2, chiseled), (-1, cut)] {
+        for (min, max) in [
+            ([x - 3, floor, z - 3], [x - 3, floor, z + 2]),
+            ([x + 3, floor, z - 3], [x + 3, floor, z + 2]),
+            ([x - 3, floor, z - 3], [x + 3, floor, z - 2]),
+            ([x - 3, floor, z + 3], [x + 3, floor, z + 3]),
+        ] {
+            c.generate_box(min, max, state, state, AirPolicy::Skip);
+        }
+    }
     for roof_x in x - 2..=x + 2 {
         for roof_z in z - 2..=z + 2 {
             let state = if rng.next_f32() < 0.33 {
@@ -646,17 +688,17 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
 ) {
     let planks = &b.spruce_planks;
     let log = &b.oak_log;
-    c.generate_box([1, 1, 1], [5, 1, 7], planks, planks, false);
-    c.generate_box([1, 4, 2], [5, 4, 7], planks, planks, false);
-    c.generate_box([2, 1, 0], [4, 1, 0], planks, planks, false);
-    c.generate_box([2, 2, 2], [3, 3, 2], planks, planks, false);
-    c.generate_box([1, 2, 3], [1, 3, 6], planks, planks, false);
-    c.generate_box([5, 2, 3], [5, 3, 6], planks, planks, false);
-    c.generate_box([2, 2, 7], [4, 3, 7], planks, planks, false);
-    c.generate_box([1, 0, 2], [1, 3, 2], log, log, false);
-    c.generate_box([5, 0, 2], [5, 3, 2], log, log, false);
-    c.generate_box([1, 0, 7], [1, 3, 7], log, log, false);
-    c.generate_box([5, 0, 7], [5, 3, 7], log, log, false);
+    c.generate_box([1, 1, 1], [5, 1, 7], planks, planks, AirPolicy::Place);
+    c.generate_box([1, 4, 2], [5, 4, 7], planks, planks, AirPolicy::Place);
+    c.generate_box([2, 1, 0], [4, 1, 0], planks, planks, AirPolicy::Place);
+    c.generate_box([2, 2, 2], [3, 3, 2], planks, planks, AirPolicy::Place);
+    c.generate_box([1, 2, 3], [1, 3, 6], planks, planks, AirPolicy::Place);
+    c.generate_box([5, 2, 3], [5, 3, 6], planks, planks, AirPolicy::Place);
+    c.generate_box([2, 2, 7], [4, 3, 7], planks, planks, AirPolicy::Place);
+    c.generate_box([1, 0, 2], [1, 3, 2], log, log, AirPolicy::Place);
+    c.generate_box([5, 0, 2], [5, 3, 2], log, log, AirPolicy::Place);
+    c.generate_box([1, 0, 7], [1, 3, 7], log, log, AirPolicy::Place);
+    c.generate_box([5, 0, 7], [5, 3, 7], log, log, AirPolicy::Place);
     c.place(&b.oak_fence, 2, 3, 2);
     c.place(&b.oak_fence, 3, 3, 7);
     c.place(&b.air, 1, 3, 4);
@@ -672,7 +714,21 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
         [6, 4, 1],
         &b.stairs_north,
         &b.stairs_north,
-        false,
+        AirPolicy::Place,
+    );
+    c.generate_box(
+        [0, 4, 2],
+        [0, 4, 7],
+        &b.stairs_east,
+        &b.stairs_east,
+        AirPolicy::Place,
+    );
+    c.generate_box(
+        [6, 4, 2],
+        [6, 4, 7],
+        &b.stairs_west,
+        &b.stairs_west,
+        AirPolicy::Place,
     );
     c.generate_box([0, 4, 2], [0, 4, 7], &b.stairs_east, &b.stairs_east, false);
     c.generate_box([6, 4, 2], [6, 4, 7], &b.stairs_west, &b.stairs_west, false);
@@ -681,7 +737,7 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
         [6, 4, 8],
         &b.stairs_south,
         &b.stairs_south,
-        false,
+        AirPolicy::Place,
     );
     c.place(&b.stairs_north_outer_right, 0, 4, 1);
     c.place(&b.stairs_north_outer_left, 6, 4, 1);

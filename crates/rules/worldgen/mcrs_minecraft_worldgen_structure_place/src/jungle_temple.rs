@@ -5,7 +5,7 @@ use mcrs_minecraft_worldgen_structure::orient::Oriented;
 use mcrs_minecraft_worldgen_structure::piece::JungleTemplePiece;
 use mcrs_minecraft_worldgen_template_place::{block_mask, state};
 
-use crate::canvas::{ChestStates, PieceCanvas};
+use crate::canvas::{AirPolicy, ChestStates, PieceCanvas};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -111,7 +111,7 @@ fn moss_box<W: WorldGenVolume, R: Random>(
     min: [i32; 3],
     max: [i32; 3],
 ) {
-    c.generate_selected_box(min, max, false, |_| {
+    c.generate_selected_box(min, max, AirPolicy::Place, |_| {
         if rng.next_f32() < 0.4 {
             &b.cobblestone
         } else {
@@ -147,15 +147,15 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     moss_box(b, c, rng, [2, 6, 2], [9, 6, 12]);
     moss_box(b, c, rng, [3, 7, 3], [8, 7, 11]);
     moss_box(b, c, rng, [4, 8, 4], [7, 8, 10]);
-    c.generate_box([3, 1, 3], [8, 2, 11], air, air, false);
-    c.generate_box([4, 3, 6], [7, 3, 9], air, air, false);
-    c.generate_box([2, 4, 2], [9, 5, 12], air, air, false);
-    c.generate_box([4, 6, 5], [7, 6, 9], air, air, false);
-    c.generate_box([5, 7, 6], [6, 7, 8], air, air, false);
-    c.generate_box([5, 1, 2], [6, 2, 2], air, air, false);
-    c.generate_box([5, 2, 12], [6, 2, 12], air, air, false);
-    c.generate_box([5, 5, 1], [6, 5, 1], air, air, false);
-    c.generate_box([5, 5, 13], [6, 5, 13], air, air, false);
+    c.generate_box([3, 1, 3], [8, 2, 11], air, air, AirPolicy::Place);
+    c.generate_box([4, 3, 6], [7, 3, 9], air, air, AirPolicy::Place);
+    c.generate_box([2, 4, 2], [9, 5, 12], air, air, AirPolicy::Place);
+    c.generate_box([4, 6, 5], [7, 6, 9], air, air, AirPolicy::Place);
+    c.generate_box([5, 7, 6], [6, 7, 8], air, air, AirPolicy::Place);
+    c.generate_box([5, 1, 2], [6, 2, 2], air, air, AirPolicy::Place);
+    c.generate_box([5, 2, 12], [6, 2, 12], air, air, AirPolicy::Place);
+    c.generate_box([5, 5, 1], [6, 5, 1], air, air, AirPolicy::Place);
+    c.generate_box([5, 5, 13], [6, 5, 13], air, air, AirPolicy::Place);
     c.place(air, 1, 5, 5);
     c.place(air, 10, 5, 5);
     c.place(air, 1, 5, 9);
@@ -211,12 +211,12 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     for i in 0..4 {
         c.place(&b.stairs_south, 5, -i, 6 + i);
         c.place(&b.stairs_south, 6, -i, 6 + i);
-        c.generate_box([5, -i, 7 + i], [6, -i, 9 + i], air, air, false);
+        c.generate_box([5, -i, 7 + i], [6, -i, 9 + i], air, air, AirPolicy::Place);
     }
 
-    c.generate_box([1, -3, 12], [10, -1, 13], air, air, false);
-    c.generate_box([1, -3, 1], [3, -1, 13], air, air, false);
-    c.generate_box([1, -3, 1], [9, -1, 5], air, air, false);
+    c.generate_box([1, -3, 12], [10, -1, 13], air, air, AirPolicy::Place);
+    c.generate_box([1, -3, 1], [3, -1, 13], air, air, AirPolicy::Place);
+    c.generate_box([1, -3, 1], [9, -1, 5], air, air, AirPolicy::Place);
 
     for z in (1..=13).step_by(2) {
         moss_box(b, c, rng, [1, -3, z], [1, -2, z]);
@@ -295,7 +295,7 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(mossy, 7, -1, 5);
     c.place(mossy, 8, -3, 5);
     moss_box(b, c, rng, [9, -1, 1], [9, -1, 5]);
-    c.generate_box([8, -3, 8], [10, -1, 10], air, air, false);
+    c.generate_box([8, -3, 8], [10, -1, 10], air, air, AirPolicy::Place);
     c.place(&b.chiseled_stone_bricks, 8, -2, 11);
     c.place(&b.chiseled_stone_bricks, 9, -2, 11);
     c.place(&b.chiseled_stone_bricks, 10, -2, 11);

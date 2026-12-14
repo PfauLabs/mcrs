@@ -8,7 +8,7 @@ use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented};
 use mcrs_minecraft_worldgen_structure::piece::StrongholdKind;
 use mcrs_minecraft_worldgen_template_place::state;
 
-use crate::canvas::{ChestStates, PieceCanvas};
+use crate::canvas::{AirPolicy, ChestStates, Containment, PieceCanvas};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
@@ -169,9 +169,9 @@ fn walls<W: WorldGenVolume, R: Random>(
     rng: &mut R,
     min: [i32; 3],
     max: [i32; 3],
-    skip_air: bool,
+    air: AirPolicy,
 ) {
-    c.generate_selected_box(min, max, skip_air, |edge| {
+    c.generate_selected_box(min, max, air, |edge| {
         if edge {
             b.smooth_stone(rng)
         } else {
@@ -264,7 +264,7 @@ fn stairs_down<W: WorldGenVolume, R: Random>(
 ) {
     let sb = &b.stone_bricks;
     let slab = &b.smooth_stone_slab;
-    walls(b, c, rng, [0, 0, 0], [4, 10, 4], true);
+    walls(b, c, rng, [0, 0, 0], [4, 10, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 7, 0);
     door(b, c, SmallDoor::Opening, 1, 1, 4);
     c.place(sb, 2, 6, 1);
@@ -294,7 +294,7 @@ fn straight<W: WorldGenVolume, R: Random>(
     left: bool,
     right: bool,
 ) {
-    walls(b, c, rng, [0, 0, 0], [4, 4, 6], true);
+    walls(b, c, rng, [0, 0, 0], [4, 4, 6], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
     door(b, c, SmallDoor::Opening, 1, 1, 6);
     c.maybe_generate_block(rng, 0.1, 1, 2, 1, &b.wall_torch_east);
@@ -315,13 +315,13 @@ fn prison_hall<W: WorldGenVolume, R: Random>(
     rng: &mut R,
     entry_door: SmallDoor,
 ) {
-    walls(b, c, rng, [0, 0, 0], [8, 4, 10], true);
+    walls(b, c, rng, [0, 0, 0], [8, 4, 10], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
     c.solid(&b.cave_air, [1, 1, 10], [3, 3, 10]);
-    walls(b, c, rng, [4, 1, 1], [4, 3, 1], false);
-    walls(b, c, rng, [4, 1, 3], [4, 3, 3], false);
-    walls(b, c, rng, [4, 1, 7], [4, 3, 7], false);
-    walls(b, c, rng, [4, 1, 9], [4, 3, 9], false);
+    walls(b, c, rng, [4, 1, 1], [4, 3, 1], AirPolicy::Place);
+    walls(b, c, rng, [4, 1, 3], [4, 3, 3], AirPolicy::Place);
+    walls(b, c, rng, [4, 1, 7], [4, 3, 7], AirPolicy::Place);
+    walls(b, c, rng, [4, 1, 9], [4, 3, 9], AirPolicy::Place);
     for y in 1..=3 {
         c.place(&b.bars_ns, 4, y, 4);
         c.place(&b.bars_nse, 4, y, 5);
@@ -348,7 +348,7 @@ fn left_turn<W: WorldGenVolume, R: Random>(
     rng: &mut R,
     entry_door: SmallDoor,
 ) {
-    walls(b, c, rng, [0, 0, 0], [4, 4, 4], true);
+    walls(b, c, rng, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
     if turns_left(c) {
         c.solid(&b.cave_air, [0, 1, 1], [0, 3, 3]);
@@ -363,7 +363,7 @@ fn right_turn<W: WorldGenVolume, R: Random>(
     rng: &mut R,
     entry_door: SmallDoor,
 ) {
-    walls(b, c, rng, [0, 0, 0], [4, 4, 4], true);
+    walls(b, c, rng, [0, 0, 0], [4, 4, 4], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
     if turns_left(c) {
         c.solid(&b.cave_air, [4, 1, 1], [4, 3, 3]);
@@ -383,7 +383,7 @@ fn room_crossing<W: WorldGenVolume, R: Random>(
     let slab = &b.smooth_stone_slab;
     let cobble = &b.cobblestone;
     let planks = &b.oak_planks;
-    walls(b, c, rng, [0, 0, 0], [10, 6, 10], true);
+    walls(b, c, rng, [0, 0, 0], [10, 6, 10], AirPolicy::Skip);
     door(b, c, entry_door, 4, 1, 0);
     c.solid(&b.cave_air, [4, 1, 10], [6, 3, 10]);
     c.solid(&b.cave_air, [0, 1, 4], [0, 3, 6]);
@@ -476,7 +476,7 @@ fn straight_stairs_down<W: WorldGenVolume, R: Random>(
     entry_door: SmallDoor,
 ) {
     let sb = &b.stone_bricks;
-    walls(b, c, rng, [0, 0, 0], [4, 10, 7], true);
+    walls(b, c, rng, [0, 0, 0], [4, 10, 7], AirPolicy::Skip);
     door(b, c, entry_door, 1, 7, 0);
     door(b, c, SmallDoor::Opening, 1, 1, 7);
     for i in 0..6 {
@@ -509,7 +509,7 @@ fn five_crossing<W: WorldGenVolume, R: Random>(
     right_high: bool,
 ) {
     let slab = &b.smooth_stone_slab;
-    walls(b, c, rng, [0, 0, 0], [9, 8, 10], true);
+    walls(b, c, rng, [0, 0, 0], [9, 8, 10], AirPolicy::Skip);
     door(b, c, entry_door, 4, 3, 0);
     if left_low {
         c.solid(&b.cave_air, [0, 3, 1], [0, 5, 3]);
@@ -524,14 +524,14 @@ fn five_crossing<W: WorldGenVolume, R: Random>(
         c.solid(&b.cave_air, [9, 5, 7], [9, 7, 9]);
     }
     c.solid(&b.cave_air, [5, 1, 10], [7, 3, 10]);
-    walls(b, c, rng, [1, 2, 1], [8, 2, 6], false);
-    walls(b, c, rng, [4, 1, 5], [4, 4, 9], false);
-    walls(b, c, rng, [8, 1, 5], [8, 4, 9], false);
-    walls(b, c, rng, [1, 4, 7], [3, 4, 9], false);
-    walls(b, c, rng, [1, 3, 5], [3, 3, 6], false);
+    walls(b, c, rng, [1, 2, 1], [8, 2, 6], AirPolicy::Place);
+    walls(b, c, rng, [4, 1, 5], [4, 4, 9], AirPolicy::Place);
+    walls(b, c, rng, [8, 1, 5], [8, 4, 9], AirPolicy::Place);
+    walls(b, c, rng, [1, 4, 7], [3, 4, 9], AirPolicy::Place);
+    walls(b, c, rng, [1, 3, 5], [3, 3, 6], AirPolicy::Place);
     c.solid(slab, [1, 3, 4], [3, 3, 4]);
     c.solid(slab, [1, 4, 6], [3, 4, 6]);
-    walls(b, c, rng, [5, 1, 7], [7, 1, 8], false);
+    walls(b, c, rng, [5, 1, 7], [7, 1, 8], AirPolicy::Place);
     c.solid(slab, [5, 1, 9], [7, 1, 9]);
     c.solid(slab, [5, 2, 7], [7, 2, 7]);
     c.solid(slab, [4, 5, 7], [4, 5, 9]);
@@ -547,7 +547,7 @@ fn chest_corridor<W: WorldGenVolume, R: Random>(
     entry_door: SmallDoor,
 ) {
     let slab = &b.stone_brick_slab;
-    walls(b, c, rng, [0, 0, 0], [4, 4, 6], true);
+    walls(b, c, rng, [0, 0, 0], [4, 4, 6], AirPolicy::Skip);
     door(b, c, entry_door, 1, 1, 0);
     door(b, c, SmallDoor::Opening, 1, 1, 6);
     c.solid(&b.stone_bricks, [3, 1, 2], [3, 1, 4]);
@@ -582,7 +582,7 @@ fn library<W: WorldGenVolume, R: Random>(
     let planks = &b.oak_planks;
     let shelf = &b.bookshelf;
     let height = if tall { 11 } else { 6 };
-    walls(b, c, rng, [0, 0, 0], [13, height - 1, 14], true);
+    walls(b, c, rng, [0, 0, 0], [13, height - 1, 14], AirPolicy::Skip);
     door(b, c, entry_door, 4, 1, 0);
     c.generate_maybe_box(
         rng,
@@ -591,8 +591,8 @@ fn library<W: WorldGenVolume, R: Random>(
         [11, 4, 13],
         &b.cobweb,
         &b.cobweb,
-        false,
-        false,
+        AirPolicy::Place,
+        Containment::Free,
     );
     for d in 1..=13 {
         if (d - 1) % 4 == 0 {
@@ -687,17 +687,17 @@ fn portal_room<W: WorldGenVolume, R: Random>(
     c: &mut PieceCanvas<'_, W>,
     rng: &mut R,
 ) {
-    walls(b, c, rng, [0, 0, 0], [10, 7, 15], false);
+    walls(b, c, rng, [0, 0, 0], [10, 7, 15], AirPolicy::Place);
     door(b, c, SmallDoor::Grates, 4, 1, 0);
-    walls(b, c, rng, [1, 6, 1], [1, 6, 14], false);
-    walls(b, c, rng, [9, 6, 1], [9, 6, 14], false);
-    walls(b, c, rng, [2, 6, 1], [8, 6, 2], false);
-    walls(b, c, rng, [2, 6, 14], [8, 6, 14], false);
-    walls(b, c, rng, [1, 1, 1], [2, 1, 4], false);
-    walls(b, c, rng, [8, 1, 1], [9, 1, 4], false);
+    walls(b, c, rng, [1, 6, 1], [1, 6, 14], AirPolicy::Place);
+    walls(b, c, rng, [9, 6, 1], [9, 6, 14], AirPolicy::Place);
+    walls(b, c, rng, [2, 6, 1], [8, 6, 2], AirPolicy::Place);
+    walls(b, c, rng, [2, 6, 14], [8, 6, 14], AirPolicy::Place);
+    walls(b, c, rng, [1, 1, 1], [2, 1, 4], AirPolicy::Place);
+    walls(b, c, rng, [8, 1, 1], [9, 1, 4], AirPolicy::Place);
     c.solid(&b.lava, [1, 1, 1], [1, 1, 3]);
     c.solid(&b.lava, [9, 1, 1], [9, 1, 3]);
-    walls(b, c, rng, [3, 1, 8], [7, 1, 12], false);
+    walls(b, c, rng, [3, 1, 8], [7, 1, 12], AirPolicy::Place);
     c.solid(&b.lava, [4, 1, 9], [6, 1, 11]);
     for z in (3..14).step_by(2) {
         c.solid(&b.bars_ns, [0, 3, z], [0, 4, z]);
@@ -706,9 +706,9 @@ fn portal_room<W: WorldGenVolume, R: Random>(
     for x in (2..9).step_by(2) {
         c.solid(&b.bars_we, [x, 3, 15], [x, 4, 15]);
     }
-    walls(b, c, rng, [4, 1, 5], [6, 1, 7], false);
-    walls(b, c, rng, [4, 2, 6], [6, 2, 7], false);
-    walls(b, c, rng, [4, 3, 7], [6, 3, 7], false);
+    walls(b, c, rng, [4, 1, 5], [6, 1, 7], AirPolicy::Place);
+    walls(b, c, rng, [4, 2, 6], [6, 2, 7], AirPolicy::Place);
+    walls(b, c, rng, [4, 3, 7], [6, 3, 7], AirPolicy::Place);
     for x in 4..=6 {
         c.place(&b.stone_brick_stairs_north, x, 1, 4);
         c.place(&b.stone_brick_stairs_north, x, 2, 5);
