@@ -17,7 +17,7 @@ pub const NETHER_FOSSIL: &[ResourceLocation<'static>] = &[
     rl!("minecraft:nether_fossils/fossil_14"),
 ];
 
-pub const OCEAN_RUIN: &[ResourceLocation<'static>] = &[
+pub(crate) const OCEAN_RUIN_WARM: [ResourceLocation<'static>; 8] = [
     rl!("minecraft:underwater_ruin/warm_1"),
     rl!("minecraft:underwater_ruin/warm_2"),
     rl!("minecraft:underwater_ruin/warm_3"),
@@ -26,6 +26,9 @@ pub const OCEAN_RUIN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:underwater_ruin/warm_6"),
     rl!("minecraft:underwater_ruin/warm_7"),
     rl!("minecraft:underwater_ruin/warm_8"),
+];
+
+pub(crate) const OCEAN_RUIN_BRICK: [ResourceLocation<'static>; 8] = [
     rl!("minecraft:underwater_ruin/brick_1"),
     rl!("minecraft:underwater_ruin/brick_2"),
     rl!("minecraft:underwater_ruin/brick_3"),
@@ -34,6 +37,9 @@ pub const OCEAN_RUIN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:underwater_ruin/brick_6"),
     rl!("minecraft:underwater_ruin/brick_7"),
     rl!("minecraft:underwater_ruin/brick_8"),
+];
+
+pub(crate) const OCEAN_RUIN_CRACKED: [ResourceLocation<'static>; 8] = [
     rl!("minecraft:underwater_ruin/cracked_1"),
     rl!("minecraft:underwater_ruin/cracked_2"),
     rl!("minecraft:underwater_ruin/cracked_3"),
@@ -42,6 +48,9 @@ pub const OCEAN_RUIN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:underwater_ruin/cracked_6"),
     rl!("minecraft:underwater_ruin/cracked_7"),
     rl!("minecraft:underwater_ruin/cracked_8"),
+];
+
+pub(crate) const OCEAN_RUIN_MOSSY: [ResourceLocation<'static>; 8] = [
     rl!("minecraft:underwater_ruin/mossy_1"),
     rl!("minecraft:underwater_ruin/mossy_2"),
     rl!("minecraft:underwater_ruin/mossy_3"),
@@ -50,25 +59,59 @@ pub const OCEAN_RUIN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:underwater_ruin/mossy_6"),
     rl!("minecraft:underwater_ruin/mossy_7"),
     rl!("minecraft:underwater_ruin/mossy_8"),
+];
+
+pub(crate) const OCEAN_RUIN_BIG_BRICK: [ResourceLocation<'static>; 4] = [
     rl!("minecraft:underwater_ruin/big_brick_1"),
     rl!("minecraft:underwater_ruin/big_brick_2"),
     rl!("minecraft:underwater_ruin/big_brick_3"),
     rl!("minecraft:underwater_ruin/big_brick_8"),
+];
+
+pub(crate) const OCEAN_RUIN_BIG_MOSSY: [ResourceLocation<'static>; 4] = [
     rl!("minecraft:underwater_ruin/big_mossy_1"),
     rl!("minecraft:underwater_ruin/big_mossy_2"),
     rl!("minecraft:underwater_ruin/big_mossy_3"),
     rl!("minecraft:underwater_ruin/big_mossy_8"),
+];
+
+pub(crate) const OCEAN_RUIN_BIG_CRACKED: [ResourceLocation<'static>; 4] = [
     rl!("minecraft:underwater_ruin/big_cracked_1"),
     rl!("minecraft:underwater_ruin/big_cracked_2"),
     rl!("minecraft:underwater_ruin/big_cracked_3"),
     rl!("minecraft:underwater_ruin/big_cracked_8"),
+];
+
+pub(crate) const OCEAN_RUIN_BIG_WARM: [ResourceLocation<'static>; 4] = [
     rl!("minecraft:underwater_ruin/big_warm_4"),
     rl!("minecraft:underwater_ruin/big_warm_5"),
     rl!("minecraft:underwater_ruin/big_warm_6"),
     rl!("minecraft:underwater_ruin/big_warm_7"),
 ];
 
-pub const RUINED_PORTAL: &[ResourceLocation<'static>] = &[
+const OCEAN_RUIN_ROWS: &[[ResourceLocation<'static>; 8]] = &[
+    OCEAN_RUIN_WARM,
+    OCEAN_RUIN_BRICK,
+    OCEAN_RUIN_CRACKED,
+    OCEAN_RUIN_MOSSY,
+    halves(OCEAN_RUIN_BIG_BRICK, OCEAN_RUIN_BIG_MOSSY),
+    halves(OCEAN_RUIN_BIG_CRACKED, OCEAN_RUIN_BIG_WARM),
+];
+
+pub const OCEAN_RUIN: &[ResourceLocation<'static>] = OCEAN_RUIN_ROWS.as_flattened();
+
+const fn halves(
+    first: [ResourceLocation<'static>; 4],
+    second: [ResourceLocation<'static>; 4],
+) -> [ResourceLocation<'static>; 8] {
+    let [first_1, first_2, first_3, first_4] = first;
+    let [second_1, second_2, second_3, second_4] = second;
+    [
+        first_1, first_2, first_3, first_4, second_1, second_2, second_3, second_4,
+    ]
+}
+
+const PORTAL: [ResourceLocation<'static>; 10] = [
     rl!("minecraft:ruined_portal/portal_1"),
     rl!("minecraft:ruined_portal/portal_2"),
     rl!("minecraft:ruined_portal/portal_3"),
@@ -79,10 +122,28 @@ pub const RUINED_PORTAL: &[ResourceLocation<'static>] = &[
     rl!("minecraft:ruined_portal/portal_8"),
     rl!("minecraft:ruined_portal/portal_9"),
     rl!("minecraft:ruined_portal/portal_10"),
+];
+
+const GIANT_PORTAL: [ResourceLocation<'static>; 3] = [
     rl!("minecraft:ruined_portal/giant_portal_1"),
     rl!("minecraft:ruined_portal/giant_portal_2"),
     rl!("minecraft:ruined_portal/giant_portal_3"),
 ];
+
+pub const PORTALS: &[ResourceLocation<'static>] = &PORTAL;
+
+pub const GIANT_PORTALS: &[ResourceLocation<'static>] = &GIANT_PORTAL;
+
+pub const RUINED_PORTAL: &[ResourceLocation<'static>] = &all_portals(PORTAL, GIANT_PORTAL);
+
+const fn all_portals(
+    portals: [ResourceLocation<'static>; 10],
+    giant: [ResourceLocation<'static>; 3],
+) -> [ResourceLocation<'static>; 13] {
+    let [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10] = portals;
+    let [g1, g2, g3] = giant;
+    [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, g1, g2, g3]
+}
 
 pub const WOODLAND_MANSION: &[ResourceLocation<'static>] = &[
     rl!("minecraft:woodland_mansion/1x1_a1"),
@@ -196,14 +257,3 @@ pub const SHIPWRECK_OCEAN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:shipwreck/rightsideup_fronthalf_degraded"),
     rl!("minecraft:shipwreck/rightsideup_backhalf_degraded"),
 ];
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a const item, where a bad bound fails the build"
-)]
-pub const PORTALS: &[ResourceLocation<'static>] = RUINED_PORTAL.split_at(10).0;
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a const item, where a bad bound fails the build"
-)]
-pub const GIANT_PORTALS: &[ResourceLocation<'static>] = RUINED_PORTAL.split_at(10).1;

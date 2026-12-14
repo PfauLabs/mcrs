@@ -12,25 +12,20 @@ use crate::orient::random_rotation;
 use crate::piece::{OceanRuinPiece, Piece};
 use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
-use crate::structure_templates::OCEAN_RUIN;
+use crate::structure_templates::{
+    OCEAN_RUIN_BIG_BRICK, OCEAN_RUIN_BIG_CRACKED, OCEAN_RUIN_BIG_MOSSY, OCEAN_RUIN_BIG_WARM,
+    OCEAN_RUIN_BRICK, OCEAN_RUIN_CRACKED, OCEAN_RUIN_MOSSY, OCEAN_RUIN_WARM,
+};
 use mcrs_minecraft_structure_piece::piece::OceanTemperature;
 
-const WARM: &[ResourceLocation<'static>] = family(0, 8);
-const BRICK: &[ResourceLocation<'static>] = family(8, 8);
-const CRACKED: &[ResourceLocation<'static>] = family(16, 8);
-const MOSSY: &[ResourceLocation<'static>] = family(24, 8);
-const BIG_BRICK: &[ResourceLocation<'static>] = family(32, 4);
-const BIG_MOSSY: &[ResourceLocation<'static>] = family(36, 4);
-const BIG_CRACKED: &[ResourceLocation<'static>] = family(40, 4);
-const BIG_WARM: &[ResourceLocation<'static>] = family(44, 4);
-
-#[expect(
-    clippy::disallowed_methods,
-    reason = "only evaluated in const items, where a bad bound fails the build"
-)]
-const fn family(start: usize, len: usize) -> &'static [ResourceLocation<'static>] {
-    OCEAN_RUIN.split_at(start).1.split_at(len).0
-}
+const WARM: &[ResourceLocation<'static>] = &OCEAN_RUIN_WARM;
+const BRICK: &[ResourceLocation<'static>] = &OCEAN_RUIN_BRICK;
+const CRACKED: &[ResourceLocation<'static>] = &OCEAN_RUIN_CRACKED;
+const MOSSY: &[ResourceLocation<'static>] = &OCEAN_RUIN_MOSSY;
+const BIG_BRICK: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_BRICK;
+const BIG_MOSSY: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_MOSSY;
+const BIG_CRACKED: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_CRACKED;
+const BIG_WARM: &[ResourceLocation<'static>] = &OCEAN_RUIN_BIG_WARM;
 
 pub fn site(
     _config: &OceanRuinConfig,
