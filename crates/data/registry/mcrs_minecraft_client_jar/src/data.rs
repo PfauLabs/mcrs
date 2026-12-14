@@ -1,5 +1,6 @@
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
+use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -131,8 +132,11 @@ fn unpacked(
     let staging = parent.join(format!(".{}", release.jar.sha1));
     let published =
         write_data(&bytes, &staging).and_then(|()| fs::rename(&staging, &dir).map_err(io(&dir)));
-    if published.is_err() {
-        let _ = fs::remove_dir_all(&staging);
+    if published.is_err()
+        && let Err(error) = fs::remove_dir_all(&staging)
+        && error.kind() != ErrorKind::NotFound
+    {
+        tracing::warn!(path = %staging.display(), %error, "cannot remove the staging directory");
     }
     drop(lock);
     published.map(|()| dir)

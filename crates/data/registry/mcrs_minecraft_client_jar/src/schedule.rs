@@ -105,6 +105,12 @@ pub(crate) struct Chunk {
     pub(crate) range: Range<u64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Accounting {
+    Counted,
+    Uncounted,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Queue {
     pending: BTreeSet<(u32, u64, u64)>,
@@ -122,9 +128,9 @@ impl Queue {
         }
     }
 
-    pub(crate) fn enqueue(&mut self, group: u32, spans: &[Range<u64>], counted: bool) {
+    pub(crate) fn enqueue(&mut self, group: u32, spans: &[Range<u64>], accounting: Accounting) {
         for span in spans {
-            if counted {
+            if accounting == Accounting::Counted {
                 self.counted.insert(span.clone());
             }
             for gap in self.claimed.gaps(span) {
@@ -230,12 +236,12 @@ impl Plan {
         let phase = match FontHint::for_release(release) {
             Some(hint) => {
                 let spans = hint.spans();
-                queue.enqueue(HINTED_FONTS, &spans, true);
+                queue.enqueue(HINTED_FONTS, &spans, Accounting::Counted);
                 Phase::HintedFonts { hint, spans }
             }
             None => Phase::Directory { hinted: None },
         };
-        queue.enqueue(DIRECTORY, std::slice::from_ref(&tail), true);
+        queue.enqueue(DIRECTORY, std::slice::from_ref(&tail), Accounting::Counted);
         Self {
             queue,
             phase,
@@ -277,12 +283,12 @@ impl Plan {
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn fetch_again(&mut self, spans: &[Range<u64>]) {
         self.queue.forget(spans);
-        self.queue.enqueue(REST, spans, false);
+        self.queue.enqueue(REST, spans, Accounting::Uncounted);
     }
 
     #[cfg(not(target_family = "wasm"))]
     pub(crate) fn fetch_rest(&mut self, spans: &[Range<u64>]) {
-        self.queue.enqueue(REST, spans, false);
+        self.queue.enqueue(REST, spans, Accounting::Uncounted);
     }
 
     pub(crate) fn is_delivered(&self) -> bool {
@@ -361,7 +367,7 @@ impl Plan {
                     Ok(files) => {
                         let names = font_textures(&files);
                         let spans = directory.spans(|name| names.contains(name));
-                        self.queue.enqueue(FONTS, &spans, true);
+                        self.queue.enqueue(FONTS, &spans, Accounting::Counted);
                         Phase::FontTextures {
                             directory,
                             files,
@@ -407,7 +413,7 @@ impl Plan {
                 Err(error) => {
                     tracing::warn!("{error}; fetching the assets again");
                     self.queue.forget(&everything);
-                    self.queue.enqueue(ASSETS, &everything, true);
+                    self.queue.enqueue(ASSETS, &everything, Accounting::Counted);
                     Phase::Assets {
                         directory,
                         textures,
@@ -436,8 +442,11 @@ impl Plan {
             Err(error) => {
                 tracing::warn!("{error}; fetching it again");
                 self.queue.forget(std::slice::from_ref(&self.tail));
-                self.queue
-                    .enqueue(DIRECTORY, std::slice::from_ref(&self.tail), true);
+                self.queue.enqueue(
+                    DIRECTORY,
+                    std::slice::from_ref(&self.tail),
+                    Accounting::Counted,
+                );
                 return Phase::Directory { hinted };
             }
         };
@@ -456,15 +465,15 @@ impl Plan {
 
     fn font_definitions(&mut self, directory: Directory) -> Phase {
         let spans = directory.spans(is_font_definition);
-        self.queue.enqueue(FONTS, &spans, true);
+        self.queue.enqueue(FONTS, &spans, Accounting::Counted);
         Phase::FontDefinitions { directory, spans }
     }
 
     fn assets(&mut self, directory: Directory) -> Phase {
         let textures = directory.spans(is_texture);
         let everything = directory.spans(|_| true);
-        self.queue.enqueue(TEXTURES, &textures, true);
-        self.queue.enqueue(ASSETS, &everything, true);
+        self.queue.enqueue(TEXTURES, &textures, Accounting::Counted);
+        self.queue.enqueue(ASSETS, &everything, Accounting::Counted);
         Phase::Assets {
             directory,
             textures,
@@ -519,8 +528,12 @@ mod tests {
         let resumed = 100..200;
         let mut queue = Queue::resume(Ranges(vec![resumed]));
         let assets = 0..(3 << 20);
-        queue.enqueue(ASSETS, &[assets], true);
-        queue.enqueue(DIRECTORY, &[50..150, 5 << 20..(5 << 20) + 10], true);
+        queue.enqueue(ASSETS, &[assets], Accounting::Counted);
+        queue.enqueue(
+            DIRECTORY,
+            &[50..150, 5 << 20..(5 << 20) + 10],
+            Accounting::Counted,
+        );
 
         let first = queue.next().unwrap();
         assert_eq!(

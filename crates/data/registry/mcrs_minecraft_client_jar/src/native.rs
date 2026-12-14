@@ -1,5 +1,5 @@
 use std::fs::{self, File, OpenOptions};
-use std::io::Read;
+use std::io::{ErrorKind, Read};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -399,7 +399,7 @@ impl<P: FnMut(&str) -> bool> Download<P> {
         match fs::rename(&fetching.part, &fetching.jar) {
             Ok(()) => {
                 self.backoff.reset();
-                let _ = fs::remove_file(&fetching.sidecar);
+                remove_leftover(&fetching.sidecar);
                 tracing::info!(path = %fetching.jar.display(), "downloaded the client jar");
                 let json = fetching
                     .jar
@@ -483,7 +483,7 @@ fn open(release: &Release, jar: &Path, part: &Path, sidecar: &Path) -> Result<Op
     file.lock().map_err(failed)?;
     if let Some(bytes) = checked(jar, &release.jar) {
         if file.metadata().is_ok_and(|metadata| metadata.len() == 0) {
-            let _ = fs::remove_file(part);
+            remove_leftover(part);
         }
         return Ok(Opened::Installed(bytes));
     }
@@ -533,9 +533,17 @@ fn round(
             .into_iter()
             .zip(chunks)
             .map(|(fetch, chunk)| match fetch {
-                Ok(fetch) => fetch
-                    .join()
-                    .unwrap_or_else(|_| (chunk.range.start, Err("the fetch panicked".to_owned()))),
+                Ok(fetch) => {
+                    let Ok(done) = fetch.join() else {
+                        let (start, end) = (chunk.range.start, chunk.range.end);
+                        tracing::error!(start, end, "a download thread panicked");
+                        return (
+                            start,
+                            Err(format!("the fetch of bytes {start}..{end} panicked")),
+                        );
+                    };
+                    done
+                }
                 Err(error) => (
                     chunk.range.start,
                     Err(format!("a download thread did not start: {error}")),
@@ -666,7 +674,16 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 
 fn load_ranges(path: &Path, size: u64) -> Ranges {
     let mut ranges = Ranges::default();
-    for line in fs::read_to_string(path).unwrap_or_default().lines() {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) => {
+            if error.kind() != ErrorKind::NotFound {
+                tracing::warn!(path = %path.display(), %error, "cannot read the recorded download");
+            }
+            return ranges;
+        }
+    };
+    for line in text.lines() {
         if let Some((start, end)) = line.split_once(' ')
             && let (Ok(start), Ok(end)) = (start.parse::<u64>(), end.parse::<u64>())
         {
@@ -674,6 +691,14 @@ fn load_ranges(path: &Path, size: u64) -> Ranges {
         }
     }
     ranges
+}
+
+fn remove_leftover(path: &Path) {
+    if let Err(error) = fs::remove_file(path)
+        && error.kind() != ErrorKind::NotFound
+    {
+        tracing::warn!(path = %path.display(), %error, "cannot remove the leftover file");
+    }
 }
 
 fn save_ranges(path: &Path, text: String) {
