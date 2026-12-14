@@ -21,6 +21,7 @@ use crate::PickedUp;
 use crate::block_drops::launch_block_drops;
 use crate::collect_items::Claimed;
 use crate::collect_items::collect_items;
+use crate::merge_items::MergePairs;
 use crate::merge_items::Merged;
 use crate::merge_items::merge_items;
 use crate::publish_items::Released;
@@ -53,6 +54,7 @@ impl Plugin for ItemEntityPlugin {
             .init_resource::<TileEvents>()
             .init_resource::<Claimed>()
             .init_resource::<Merged>()
+            .init_resource::<MergePairs>()
             .init_resource::<LaunchSequence>()
             .add_message::<PickedUp>()
             .add_message::<ItemSpawnRequest>()

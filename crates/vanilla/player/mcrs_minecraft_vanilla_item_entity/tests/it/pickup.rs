@@ -214,3 +214,16 @@ fn ien_pck_001_a_passenger_reaches_around_its_vehicle_with_no_vertical_growth() 
     assert_eq!(reach.max.x, vehicle.max.x + 1.0);
     assert_eq!([reach.min.y, reach.max.y], [vehicle.min.y, player.max.y]);
 }
+
+#[test]
+fn stacks_on_two_sides_of_a_block_corner_merge() {
+    let mut app = app();
+    let world = app.world_mut();
+    launch(world, STONE, 10, at(FEET + DVec3::new(0.15, 0.0, 0.2)));
+    launch(world, STONE, 20, at(FEET + DVec3::new(0.85, 0.0, 0.9)));
+
+    run(&mut app, 45);
+
+    let counts: Vec<u8> = items(app.world_mut()).iter().map(|item| item.2).collect();
+    assert_eq!(counts, [30], "a reach of 0.75 crosses the block edge");
+}
