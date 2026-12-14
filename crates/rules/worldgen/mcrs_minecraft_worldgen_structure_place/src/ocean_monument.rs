@@ -94,8 +94,9 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
 
     fn water_box(&mut self, min: [i32; 3], max: [i32; 3]) {
         let sea_level = self.c.volume.extent().sea_level;
-        let [x0, y0, z0] = min;
-        let [x1, y1, z1] = max;
+        let Some(([x0, y0, z0], [x1, y1, z1])) = self.c.clipped_box(min, max) else {
+            return;
+        };
         for y in y0..=y1 {
             for x in x0..=x1 {
                 for z in z0..=z1 {
@@ -114,8 +115,9 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
     }
 
     fn box_on_fill_only(&mut self, min: [i32; 3], max: [i32; 3], target: &Oriented) {
-        let [x0, y0, z0] = min;
-        let [x1, y1, z1] = max;
+        let Some(([x0, y0, z0], [x1, y1, z1])) = self.c.clipped_box(min, max) else {
+            return;
+        };
         for y in y0..=y1 {
             for x in x0..=x1 {
                 for z in z0..=z1 {

@@ -108,14 +108,53 @@ impl<W: WorldGenVolume> PieceCanvas<'_, W> {
         fill: &Oriented,
         skip_air: bool,
     ) {
-        self.generate_selected_box(
-            min,
-            max,
-            skip_air,
-            |on_face| {
-                if on_face { edge } else { fill }
-            },
-        );
+        let [x0, y0, z0] = min;
+        let [x1, y1, z1] = max;
+        let Some(([cx0, cy0, cz0], [cx1, cy1, cz1])) = self.clipped_box(min, max) else {
+            return;
+        };
+        for y in cy0..=cy1 {
+            for x in cx0..=cx1 {
+                for z in cz0..=cz1 {
+                    if skip_air && self.is_air(x, y, z) {
+                        continue;
+                    }
+                    let on_face = y == y0 || y == y1 || x == x0 || x == x1 || z == z0 || z == z1;
+                    self.place(if on_face { edge } else { fill }, x, y, z);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn clipped_box(&self, min: [i32; 3], max: [i32; 3]) -> Option<([i32; 3], [i32; 3])> {
+        let origin = *self.world_pos(0, 0, 0);
+        let (clip_min, clip_max) = (*self.clip.min, *self.clip.max);
+        let (mut low, mut high) = (min, max);
+        for ((low, high), step) in
+            low.iter_mut()
+                .zip(high.iter_mut())
+                .zip([IVec3::X, IVec3::Y, IVec3::Z])
+        {
+            let delta = *self.world_pos(step.x, step.y, step.z) - origin;
+            let (from, sign, clip_low, clip_high) = if delta.x != 0 {
+                (origin.x, delta.x, clip_min.x, clip_max.x)
+            } else if delta.y != 0 {
+                (origin.y, delta.y, clip_min.y, clip_max.y)
+            } else {
+                (origin.z, delta.z, clip_min.z, clip_max.z)
+            };
+            let (first, last) = if sign > 0 {
+                (clip_low - from, clip_high - from)
+            } else {
+                (from - clip_high, from - clip_low)
+            };
+            *low = (*low).max(first);
+            *high = (*high).min(last);
+        }
+        low.iter()
+            .zip(&high)
+            .all(|(low, high)| low <= high)
+            .then_some((low, high))
     }
 
     pub fn solid(&mut self, state: &Oriented, min: [i32; 3], max: [i32; 3]) {
@@ -208,11 +247,14 @@ impl<W: WorldGenVolume> PieceCanvas<'_, W> {
         let diag_z = (z1 - z0 + 1) as f32;
         let centre_x = x0 as f32 + diag_x / 2.0;
         let centre_z = z0 as f32 + diag_z / 2.0;
-        for y in y0..=y1 {
+        let Some(([cx0, cy0, cz0], [cx1, cy1, cz1])) = self.clipped_box(min, max) else {
+            return;
+        };
+        for y in cy0..=cy1 {
             let dy = (y - y0) as f32 / diag_y;
-            for x in x0..=x1 {
+            for x in cx0..=cx1 {
                 let dx = (x as f32 - centre_x) / (diag_x * 0.5);
-                for z in z0..=z1 {
+                for z in cz0..=cz1 {
                     let dz = (z as f32 - centre_z) / (diag_z * 0.5);
                     if skip_air && self.is_air(x, y, z) {
                         continue;
