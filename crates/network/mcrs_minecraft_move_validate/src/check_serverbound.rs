@@ -149,18 +149,12 @@ fn decode(id: i32, fields: &mut Fields<'_>, reports: &mut Reports) -> Option<Ser
 struct Fields<'a>(&'a [u8]);
 
 impl Fields<'_> {
-    fn bytes<const N: usize>(&mut self) -> Option<[u8; N]> {
-        let (head, rest) = self.0.split_first_chunk::<N>()?;
-        self.0 = rest;
-        Some(*head)
-    }
-
     fn byte(&mut self) -> Option<u8> {
-        self.bytes::<1>().map(|[byte]| byte)
+        u8::decode(&mut self.0).ok()
     }
 
     fn i32(&mut self) -> Option<i32> {
-        self.bytes().map(i32::from_be_bytes)
+        i32::decode(&mut self.0).ok()
     }
 
     fn var_int(&mut self) -> Option<i32> {
@@ -168,17 +162,13 @@ impl Fields<'_> {
     }
 
     fn position(&mut self) -> Option<DVec3> {
-        Some(DVec3::new(
-            f64::from_be_bytes(self.bytes()?),
-            f64::from_be_bytes(self.bytes()?),
-            f64::from_be_bytes(self.bytes()?),
-        ))
+        DVec3::decode(&mut self.0).ok()
     }
 
     fn look(&mut self) -> Option<Look> {
         Some(Look {
-            yaw: f32::from_be_bytes(self.bytes()?),
-            pitch: f32::from_be_bytes(self.bytes()?),
+            yaw: f32::decode(&mut self.0).ok()?,
+            pitch: f32::decode(&mut self.0).ok()?,
         })
     }
 

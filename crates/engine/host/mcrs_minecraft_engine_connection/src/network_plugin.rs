@@ -7,7 +7,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_network::{RawConnection, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{ListenSettings, default_favicon, listen};
 use mcrs_minecraft_protocol::ConnectionState;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
@@ -75,10 +75,7 @@ impl NetworkRuntime {
 
 impl WebTransportEndpoint {
     pub fn certificate_hash_hex(&self) -> String {
-        self.certificate_hash
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect()
+        certificate_hash_to_hex(&self.certificate_hash)
     }
 }
 

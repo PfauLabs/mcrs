@@ -1,5 +1,6 @@
 use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
 use crate::intent::{IntentSettings, handle_intent};
+use mcrs_minecraft_network::certificate_hash_to_hex;
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
 use std::net::SocketAddr;
 use std::pin::Pin;
@@ -78,10 +79,7 @@ pub(crate) fn bind(
         .build();
     let endpoint = Endpoint::server(config)?;
     let bound = endpoint.local_addr()?;
-    let hex: String = certificate_hash
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let hex = certificate_hash_to_hex(&certificate_hash);
     info!("WebTransport listening on {bound} (certificate hash {hex})");
     Ok((endpoint, bound, certificate_hash))
 }
