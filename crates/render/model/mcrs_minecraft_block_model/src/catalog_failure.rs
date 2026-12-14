@@ -12,7 +12,6 @@ pub enum CatalogFailure {
     NoOwner { id: u16 },
     Build { state: String, cause: BakeError },
     Content(ContentError),
-    TooManySprites { count: usize, max: usize },
 }
 
 impl fmt::Display for CatalogFailure {
@@ -24,12 +23,6 @@ impl fmt::Display for CatalogFailure {
             CatalogFailure::NoOwner { id } => write!(f, "state {id}: no registry block owns it"),
             CatalogFailure::Build { state, cause } => write!(f, "{state}: {cause}"),
             CatalogFailure::Content(error) => write!(f, "content error: {error}"),
-            CatalogFailure::TooManySprites { count, max } => {
-                write!(
-                    f,
-                    "the pack has {count} sprites, but a face can name only {max}"
-                )
-            }
         }
     }
 }
