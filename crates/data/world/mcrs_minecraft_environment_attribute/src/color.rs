@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_numeric::parse_hex_u32;
 
 use crate::read_error::AttributeReadError;
 
@@ -66,10 +67,9 @@ pub(crate) fn float(tag: &NbtTag) -> Option<f32> {
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 fn packed(text: &str, digits: usize) -> Option<u32> {
     let hex = text.strip_prefix('#').filter(|hex| hex.len() == digits)?;
-    u32::from_str_radix(hex, 16).ok()
+    parse_hex_u32(hex)
 }
 
 fn channels<const N: usize>(tag: &NbtTag) -> Option<[f32; N]> {

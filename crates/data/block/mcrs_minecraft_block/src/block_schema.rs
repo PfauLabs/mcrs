@@ -1,3 +1,4 @@
+use mcrs_minecraft_numeric::parse_hex_u32;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
 use std::marker::PhantomData;
@@ -448,16 +449,13 @@ impl NoteBlockInstrument {
 }
 
 impl<'de> Deserialize<'de> for MapColor {
-    #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = <&str>::deserialize(d)?;
-        let hex = s
-            .strip_prefix('#')
+        s.strip_prefix('#')
             .filter(|hex| hex.len() == 6)
-            .ok_or_else(|| de::Error::custom(format!("expected a `#rrggbb` colour, got `{s}`")))?;
-        let value = u32::from_str_radix(hex, 16)
-            .map_err(|_| de::Error::custom(format!("expected a `#rrggbb` colour, got `{s}`")))?;
-        Ok(MapColor::from_u32(value))
+            .and_then(parse_hex_u32)
+            .map(MapColor::from_u32)
+            .ok_or_else(|| de::Error::custom(format!("expected a `#rrggbb` colour, got `{s}`")))
     }
 }
 
