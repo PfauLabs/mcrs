@@ -110,10 +110,7 @@ impl<'a> RegistryLookup<'a> {
     }
 
     pub fn block(&self, block: ResourceLocation<'_>) -> Option<&'a BlockEntry> {
-        self.blocks?
-            .blocks()
-            .iter()
-            .find(|entry| block == entry.identifier.as_str())
+        self.blocks?.block(&block.to_string())
     }
 
     pub fn block_properties(&self, block: ResourceLocation<'_>) -> Option<&'a [BlockProperty]> {
