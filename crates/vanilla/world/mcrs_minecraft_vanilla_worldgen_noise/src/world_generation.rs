@@ -59,10 +59,9 @@ pub(crate) fn build_world_generation<D: Decoration>(
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
     let threads = host
         .get_resource::<GenerationThreads>()
-        .map_or_else(available_threads, |threads| threads.0)
-        .get();
+        .map_or_else(available_threads, |threads| threads.0);
     let config = SchedulerConfig {
-        max_in_flight: threads.saturating_mul(IN_FLIGHT_PER_THREAD),
+        max_in_flight: threads.get().saturating_mul(IN_FLIGHT_PER_THREAD),
         num_threads: threads,
         ..SchedulerConfig::default()
     };

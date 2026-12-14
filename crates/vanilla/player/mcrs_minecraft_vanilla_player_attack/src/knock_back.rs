@@ -95,15 +95,14 @@ fn look(yaw: f32) -> DVec2 {
     )
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the index comes from position over the same vec"
-)]
 fn take(knockbacks: &mut AttackKnockbacks, hit: &Damaged) -> Option<AttackKnockback> {
-    let index = knockbacks.0.iter().position(|knockback| {
-        knockback.target == hit.target && hit.source.cause.direct == Some(knockback.attacker_uuid)
-    })?;
-    Some(knockbacks.0.remove(index))
+    knockbacks
+        .0
+        .extract_if(.., |knockback| {
+            knockback.target == hit.target
+                && hit.source.cause.direct == Some(knockback.attacker_uuid)
+        })
+        .next()
 }
 
 pub(crate) fn knock_back(

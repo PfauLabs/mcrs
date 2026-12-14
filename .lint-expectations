@@ -1,7 +1,7 @@
 clippy::boxed_local 1
 clippy::clone_on_copy 1
 clippy::disallowed_macros 11
-clippy::disallowed_methods 103
+clippy::disallowed_methods 94
 clippy::disallowed_types 22
 clippy::excessive_nesting 12
 clippy::expect_used 23

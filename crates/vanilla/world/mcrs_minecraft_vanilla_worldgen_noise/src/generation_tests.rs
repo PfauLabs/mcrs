@@ -27,6 +27,7 @@ use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, re
 use mcrs_minecraft_worldgen_terrain::{TerrainScratch, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -666,7 +667,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
             SchedulerConfig {
                 max_in_flight: 64,
                 max_dispatch_per_pass: 64,
-                num_threads: 2,
+                num_threads: NonZeroUsize::new(2).unwrap(),
             },
             rows.clone(),
         ),
@@ -721,6 +722,7 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
         .flat_map(|x| (-8..-4).map(move |z| ColumnPos::new(x, z)))
         .collect();
     for (num_threads, filling) in [(1, 16), (64, 2)] {
+        let num_threads = NonZeroUsize::new(num_threads).unwrap();
         let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 2,
@@ -795,7 +797,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
         SchedulerConfig {
             max_in_flight: 64,
             max_dispatch_per_pass: 64,
-            num_threads: 2,
+            num_threads: NonZeroUsize::new(2).unwrap(),
         },
         all_rows(&ctx.terrain.y_sections),
     );
@@ -832,7 +834,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
         SchedulerConfig {
             max_in_flight: 1,
             max_dispatch_per_pass: 1,
-            num_threads: 1,
+            num_threads: NonZeroUsize::new(1).unwrap(),
         },
         all_rows(&ctx.terrain.y_sections),
     );
@@ -877,7 +879,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
-                num_threads: 1,
+                num_threads: NonZeroUsize::new(1).unwrap(),
             },
             all_rows(&ctx.terrain.y_sections),
         );
@@ -956,7 +958,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
-                num_threads: 1,
+                num_threads: NonZeroUsize::new(1).unwrap(),
             },
             all_rows(&ctx.terrain.y_sections),
         );
@@ -1004,7 +1006,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
         SchedulerConfig {
             max_in_flight: 1,
             max_dispatch_per_pass: 1,
-            num_threads: 1,
+            num_threads: NonZeroUsize::new(1).unwrap(),
         },
         all_rows(&ctx.terrain.y_sections),
     );

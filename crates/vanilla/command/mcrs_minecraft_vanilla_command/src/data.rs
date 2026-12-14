@@ -333,10 +333,6 @@ pub(crate) fn saved_data(
 
 const SHOWN_DECIMALS: usize = 2;
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "index 0 never exceeds len; split is at most len by saturating_sub"
-)]
 pub(crate) fn scale_text(scale: f64) -> String {
     let printed = java_double(scale);
     let (sign, magnitude) = match printed.strip_prefix('-') {
@@ -353,11 +349,11 @@ pub(crate) fn scale_text(scale: f64) -> String {
     if next.is_some_and(|digit| digit >= 5) {
         round_up(&mut rounded);
     }
-    while rounded.len() <= SHOWN_DECIMALS {
-        rounded.insert(0, 0);
-    }
-    let split = rounded.len().saturating_sub(SHOWN_DECIMALS);
-    let (whole, fraction) = rounded.split_at(split);
+    let padding = (SHOWN_DECIMALS + 1).saturating_sub(rounded.len());
+    rounded.splice(0..0, core::iter::repeat_n(0, padding));
+    let Some((whole, fraction)) = rounded.split_last_chunk::<SHOWN_DECIMALS>() else {
+        return printed;
+    };
     let leading_zeros = whole.iter().take_while(|digit| **digit == 0).count();
     let whole = whole
         .get(leading_zeros.min(whole.len().saturating_sub(1))..)

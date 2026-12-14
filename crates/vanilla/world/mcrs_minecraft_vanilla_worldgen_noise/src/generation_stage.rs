@@ -62,7 +62,7 @@ pub(crate) struct StageOutput<D: Decoration> {
 pub(crate) struct SchedulerConfig {
     pub(crate) max_in_flight: usize,
     pub(crate) max_dispatch_per_pass: usize,
-    pub(crate) num_threads: usize,
+    pub(crate) num_threads: NonZeroUsize,
 }
 
 pub(crate) const IN_FLIGHT_PER_THREAD: usize = 8;
@@ -75,9 +75,9 @@ pub(crate) fn available_threads() -> NonZeroUsize {
 
 impl Default for SchedulerConfig {
     fn default() -> Self {
-        let parallelism = available_threads().get();
+        let parallelism = available_threads();
         Self {
-            max_in_flight: parallelism.saturating_mul(IN_FLIGHT_PER_THREAD),
+            max_in_flight: parallelism.get().saturating_mul(IN_FLIGHT_PER_THREAD),
             max_dispatch_per_pass: 256,
             num_threads: parallelism,
         }
@@ -114,7 +114,7 @@ impl<D: Decoration> GenerationStage<D> {
     pub(crate) fn new(config: SchedulerConfig, rows: Range<i32>) -> Self {
         let pool = TaskPoolBuilder::new()
             .thread_name("ChunkGen".to_string())
-            .num_threads(config.num_threads)
+            .num_threads(config.num_threads.get())
             .build();
         Self {
             ctx: None,
@@ -1035,17 +1035,13 @@ impl<D: Decoration> GenerationStage<D> {
         Pass::Going
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the divisor is at least 1 after max"
-    )]
     fn spawn_fills(&mut self, step: &mut Step<'_, Self>, batch: &mut DispatchBatch<'_, D>) {
         let ctx = batch.ctx;
         let rungs = ctx.decoration.rung_count();
         let done = top_of_ladder(rungs);
         let side = 1 << FILL_GROUP_SHIFT;
         let mut fills = std::mem::take(&mut batch.fills);
-        if self.in_flight.len() + fills.len() <= self.config.num_threads {
+        if self.in_flight.len() + fills.len() <= self.config.num_threads.get() {
             for fill in fills {
                 self.spawn_fill_groups(step, ctx, vec![vec![fill]]);
             }
@@ -1074,7 +1070,8 @@ impl<D: Decoration> GenerationStage<D> {
             }
             groups.push(group);
         }
-        let per_task = groups.len().div_ceil(self.config.num_threads.max(1));
+        let threads = self.config.num_threads;
+        let per_task = groups.len() / threads + usize::from(groups.len() % threads != 0);
         let mut groups = groups.into_iter();
         while groups.len() > 0 {
             let batch: Vec<Vec<(ColumnPos, ColumnPlan)>> = groups.by_ref().take(per_task).collect();
