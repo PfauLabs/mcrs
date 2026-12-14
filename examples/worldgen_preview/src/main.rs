@@ -5,6 +5,7 @@ mod image;
 mod outputs;
 
 use std::env;
+use std::num::NonZeroU32;
 use std::fs;
 use std::process::ExitCode;
 
@@ -42,13 +43,17 @@ fn run() -> anyhow::Result<()> {
     let width = chunks(arguments.from.x, arguments.to.x)?.saturating_mul(16);
     let depth = chunks(arguments.from.z, arguments.to.z)?.saturating_mul(16);
     if let Some(file) = &arguments.climate {
-        let step = u32::try_from(arguments.climate_step)?;
+        let step = u32::try_from(arguments.climate_step)
+            .ok()
+            .and_then(NonZeroU32::new)
+            .context("--climate-step must be a positive number")?;
+        let samples = |extent: u32| extent / step + u32::from(extent % step != 0);
         let grid = ClimateGrid {
             x0: min_x,
             z0: min_z,
             step: arguments.climate_step,
-            nx: i32::try_from(width.div_ceil(step))?,
-            nz: i32::try_from(depth.div_ceil(step))?,
+            nx: i32::try_from(samples(width))?,
+            nz: i32::try_from(samples(depth))?,
         };
         grid.nx
             .checked_mul(grid.nz)

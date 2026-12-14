@@ -170,6 +170,11 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
         Amplification::Amplified,
     )?;
 
+    end_and_cave_functions(f);
+    Ok(())
+}
+
+fn end_and_cave_functions(f: &mut Functions) {
     let end_islands = f.define(END_ISLANDS, end_islands());
     f.define(
         SLOPED_CHEESE_END,
@@ -191,7 +196,6 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
     f.define(ENTRANCES, entrances());
     f.define(NOODLE, noodle());
     f.define(PILLARS, pillars());
-    Ok(())
 }
 
 fn end_islands() -> Df {
