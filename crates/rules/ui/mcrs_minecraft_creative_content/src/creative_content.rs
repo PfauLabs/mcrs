@@ -19,10 +19,10 @@ struct TabList {
 }
 
 impl CreativeContent {
-    pub(crate) fn collect<L: NameLookup>(
+    fn collect<L: NameLookup>(
         report: &CreativeReport,
         session: SessionInputs<'_, L>,
-    ) -> (Self, Vec<ItemStack>) {
+    ) -> BuiltCreativeContent {
         let mut tabs: Vec<TabList> = Vec::with_capacity(report.tabs().len());
         let mut search_list: Vec<ItemStack> = Vec::new();
         for tab in report.tabs() {
@@ -37,23 +37,26 @@ impl CreativeContent {
             });
         }
         remove_same_stacks(&mut search_list);
-        (Self { tabs }, search_list)
+        BuiltCreativeContent {
+            content: Self { tabs },
+            search_stacks: search_list,
+        }
+    }
+
+    fn tab(&self, tab: ResourceLocation<'_>) -> Option<&TabList> {
+        self.tabs.iter().find(|list| list.tab == tab)
     }
 
     #[must_use]
     pub fn tab_list(&self, tab: ResourceLocation<'_>) -> &[ItemStack] {
-        self.tabs
-            .iter()
-            .find(|list| list.tab == tab)
+        self.tab(tab)
             .map(|list| list.stacks.as_slice())
             .unwrap_or_default()
     }
 
     #[must_use]
     pub fn tab_search_list(&self, tab: ResourceLocation<'_>) -> &[ItemStack] {
-        self.tabs
-            .iter()
-            .find(|list| list.tab == tab)
+        self.tab(tab)
             .map(|list| list.search.as_slice())
             .unwrap_or_default()
     }
@@ -157,10 +160,6 @@ pub struct BuiltCreativeContent {
 impl BuiltCreativeContent {
     #[must_use]
     pub fn build<L: NameLookup>(report: &CreativeReport, session: SessionInputs<'_, L>) -> Self {
-        let (content, search_stacks) = CreativeContent::collect(report, session);
-        Self {
-            content,
-            search_stacks,
-        }
+        CreativeContent::collect(report, session)
     }
 }

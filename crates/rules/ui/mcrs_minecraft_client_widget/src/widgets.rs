@@ -576,6 +576,13 @@ impl Widgets {
         let screen = self.screen;
         let mut request: Option<TooltipRequest> = None;
         for index in 0..self.widgets.len() {
+            let Some(widget) = self.widgets.get_mut(index) else {
+                continue;
+            };
+            if widget.tooltip.is_none() {
+                widget.tooltip_start_ms = None;
+                continue;
+            }
             let Some(widget) = self.widgets.get(index) else {
                 continue;
             };

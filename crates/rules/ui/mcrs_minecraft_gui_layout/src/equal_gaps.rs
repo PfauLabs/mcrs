@@ -48,7 +48,7 @@ impl<'a> EqualGaps<'a> {
         let free = self
             .length
             .saturating_sub(cell_lengths(self.children, axis));
-        let gaps = i32::try_from(self.children.len().saturating_sub(1)).unwrap_or(i32::MAX);
+        let gaps = Self::gap_count(self.children);
         let mut start: i32 = 0;
         self.children
             .iter()
@@ -64,6 +64,10 @@ impl<'a> EqualGaps<'a> {
                     .saturating_add(arithmetic::even_split(free, gaps, gap));
                 child.cell.place(child.size, area)
             })
+    }
+
+    pub(crate) fn gap_count(children: &[Child]) -> i32 {
+        i32::try_from(children.len().saturating_sub(1)).unwrap_or(i32::MAX)
     }
 
     fn cross(self) -> i32 {

@@ -40,7 +40,7 @@ impl<'a> Stack<'a> {
     }
 
     fn spread(self) -> EqualGaps<'a> {
-        let gaps = i32::try_from(self.children.len().saturating_sub(1)).unwrap_or(i32::MAX);
+        let gaps = EqualGaps::gap_count(self.children);
         EqualGaps {
             axis: self.axis,
             length: equal_gaps::cell_lengths(self.children, self.axis)
