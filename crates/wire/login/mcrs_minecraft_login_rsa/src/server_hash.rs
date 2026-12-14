@@ -1,3 +1,4 @@
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -27,13 +28,9 @@ pub fn server_hash(
     if negative {
         text.push('-');
     }
-    let digits: String = magnitude
-        .iter()
-        .flat_map(|&byte| hex_pair(byte))
-        .map(char::from)
-        .skip_while(|digit| *digit == '0')
-        .collect();
-    text.push_str(if digits.is_empty() { "0" } else { &digits });
+    let hex: String = magnitude.iter().map(|byte| format!("{byte:02x}")).collect();
+    let digits = hex.trim_start_matches('0');
+    text.push_str(if digits.is_empty() { "0" } else { digits });
     Ok(text)
 }
 
@@ -44,18 +41,5 @@ fn negate(magnitude: &mut [u8; 20]) {
         let (sum, overflow) = inverted.overflowing_add(u8::from(carry));
         *byte = sum;
         carry = overflow;
-    }
-}
-
-const fn hex_pair(byte: u8) -> [u8; 2] {
-    [hex_digit(byte >> 4), hex_digit(byte)]
-}
-
-const fn hex_digit(nibble: u8) -> u8 {
-    let nibble = nibble & 0xF;
-    if nibble < 10 {
-        b'0' + nibble
-    } else {
-        b'a' + nibble - 10
     }
 }
