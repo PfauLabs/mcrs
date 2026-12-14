@@ -3,8 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_keys_generator::{
-    CATALOG_CRATE, CrateDirs, Crates, KeysError, Owner, SHAPES, ShapeFile, game_rules, key_writer, keys,
-    potions,
+    CATALOG_CRATE, CrateDirs, Crates, KeysError, Owner, SHAPES, ShapeFile, game_rules, key_writer,
+    keys, potions,
 };
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 

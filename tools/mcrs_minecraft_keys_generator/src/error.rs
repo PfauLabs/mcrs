@@ -183,6 +183,9 @@ pub enum KeysError {
     DefaultOtherShape { name: String },
     #[error("{name}: the default refers to a field with no value")]
     DefaultNoValue { name: String },
-    #[error("{}: the registry {registry} is not in registries.json and not in names.json", SHAPES)]
+    #[error(
+        "{}: the registry {registry} is not in registries.json and not in names.json",
+        SHAPES
+    )]
     RegistryUnlisted { registry: String },
 }

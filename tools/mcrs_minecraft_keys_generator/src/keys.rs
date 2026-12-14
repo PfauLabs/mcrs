@@ -71,7 +71,10 @@ pub fn generate(
 
     let mut files = Files::new();
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
-    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, CrateKind::Plain));
+    targets.insert(
+        KEYS_CRATE.to_owned(),
+        Target::new(KEYS_CRATE, CrateKind::Plain),
+    );
     let mut statics: Vec<(u16, String)> = Vec::new();
     let mut lists: Vec<String> = Vec::new();
     let mut static_owners: BTreeSet<String> = BTreeSet::new();

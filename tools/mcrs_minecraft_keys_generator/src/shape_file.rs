@@ -30,9 +30,7 @@ pub struct ShapeFile {
 
 impl ShapeFile {
     pub(crate) fn node(&self, id: NodeId) -> Result<&Node, KeysError> {
-        self.nodes
-            .get(id.0)
-            .ok_or(KeysError::NoNodeAt { id: id.0 })
+        self.nodes.get(id.0).ok_or(KeysError::NoNodeAt { id: id.0 })
     }
 
     pub(crate) fn node_count(&self) -> usize {

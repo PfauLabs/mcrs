@@ -75,21 +75,20 @@ impl ReportNames {
         let root = Path::new(REPORTS);
         let report = registries::read(&root.join("registries.json"))
             .map_err(ReportNamesError::Registries)?;
-        let names = Names::read(&root.join("names.json"))
-            .map_err(ReportNamesError::Names)?;
+        let names = Names::read(&root.join("names.json")).map_err(ReportNamesError::Names)?;
         let tables = NameTable::ALL
             .iter()
             .map(|&table| {
                 let key = table.registry().to_string();
                 let entries = match report.get(&key) {
-                    Some(_) => locations(
-                        registries::ordered(&report, &key).map_err(|source| {
+                    Some(_) => {
+                        locations(registries::ordered(&report, &key).map_err(|source| {
                             ReportNamesError::Order {
                                 registry: key.clone(),
                                 source,
                             }
-                        })?,
-                    )?,
+                        })?)?
+                    }
                     None => locations(listed(&names.entries, &key))?,
                 };
                 let tags = locations(listed(&names.tags, &key))?;

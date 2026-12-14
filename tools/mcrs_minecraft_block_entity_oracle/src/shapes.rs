@@ -406,7 +406,13 @@ fn shulker_boxes(blocks: &mut Vec<BlockShapes>) {
                 Case {
                     conditions: vec![("facing", Literal::Text(facing))],
                     shapes: vec![from_artefact(
-                        shape("shulker_box", texture.clone(), "cutout", Faces::BothSides, placement),
+                        shape(
+                            "shulker_box",
+                            texture.clone(),
+                            "cutout",
+                            Faces::BothSides,
+                            placement,
+                        ),
                         "shulker_box",
                         facing,
                     )],
@@ -529,7 +535,15 @@ fn heads(blocks: &mut Vec<BlockShapes>) {
     ];
     for (standing, wall, geometry, texture) in kinds {
         let texture = format!("minecraft:entity/{texture}");
-        let head = |placement| shape(geometry, texture.clone(), "blend", Faces::BothSides, placement);
+        let head = |placement| {
+            shape(
+                geometry,
+                texture.clone(),
+                "blend",
+                Faces::BothSides,
+                placement,
+            )
+        };
         let standing_cases = (0u8..16)
             .map(|rotation| {
                 let placement = translation(0.5, 0.0, 0.5)

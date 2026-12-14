@@ -11,12 +11,11 @@ const WORDS: [(&str, &str); 3] = [("5", "FIVE"), ("11", "ELEVEN"), ("13", "THIRT
 
 pub(crate) fn identity(registry: &str) -> Result<String, KeysError> {
     let location = location(registry, registry)?;
-    let path = location
-        .as_str()
-        .strip_prefix(NAMESPACE)
-        .ok_or_else(|| KeysError::NotMinecraftRegistry {
+    let path = location.as_str().strip_prefix(NAMESPACE).ok_or_else(|| {
+        KeysError::NotMinecraftRegistry {
             registry: registry.to_owned(),
-        })?;
+        }
+    })?;
     let module = path
         .strip_prefix("worldgen/")
         .unwrap_or(path)

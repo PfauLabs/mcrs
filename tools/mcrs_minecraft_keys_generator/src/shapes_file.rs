@@ -13,8 +13,8 @@ use crate::error::KeysError;
 use crate::shape_file::{
     self, ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held,
     InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
-    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile,
-    Single, SkipConstants, StringShape, Tag, Write, mismatch,
+    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile, Single,
+    SkipConstants, StringShape, Tag, Write, mismatch,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -484,7 +484,11 @@ fn float_range(range: FloatRange) -> String {
     }
 }
 
-fn unwrap<'f>(table: &'f ShapeFile, node: NodeId, out: &mut Vec<u8>) -> Result<&'f Node, KeysError> {
+fn unwrap<'f>(
+    table: &'f ShapeFile,
+    node: NodeId,
+    out: &mut Vec<u8>,
+) -> Result<&'f Node, KeysError> {
     let mut node = table.resolve(node)?;
     for _ in 0..=table.node_count() {
         node = match node {

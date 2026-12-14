@@ -87,7 +87,11 @@ pub(crate) fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), Ke
     Ok(())
 }
 
-fn name_table_file(file: &ShapeFile, registries: &Report, names: &Names) -> Result<String, KeysError> {
+fn name_table_file(
+    file: &ShapeFile,
+    registries: &Report,
+    names: &Names,
+) -> Result<String, KeysError> {
     let mut keys = BTreeSet::new();
     for registry in file.registries().chain(FRAME_REGISTRIES) {
         let key = shapes_file::table_key(registry)?;
