@@ -354,11 +354,11 @@ pub(crate) async fn session(
             }
             queued = orders.recv() => {
                 let Some(queued) = queued else {
-                    let _ = time::timeout(CLOSE_LIMIT, io.close()).await;
+                    close(&client, io).await;
                     break Signal::Closed;
                 };
                 if matches!(queued.order, Order::Leave) {
-                    let _ = time::timeout(CLOSE_LIMIT, io.close()).await;
+                    close(&client, io).await;
                     if let Some(done) = queued.written {
                         let _ = done.send(Ok(()));
                     }
@@ -461,6 +461,14 @@ async fn dispatch_queued(
             }
             ControlFlow::Break(failure(client, &error))
         }
+    }
+}
+
+async fn close(client: &str, io: Box<PacketIo<TcpStream>>) {
+    match time::timeout(CLOSE_LIMIT, io.close()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => eprintln!("{client}: closing the connection failed: {error}"),
+        Err(elapsed) => eprintln!("{client}: closing the connection took too long: {elapsed}"),
     }
 }
 
