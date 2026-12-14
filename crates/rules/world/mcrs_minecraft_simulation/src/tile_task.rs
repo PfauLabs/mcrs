@@ -3,7 +3,7 @@ use core::mem;
 use core::ops::Range;
 
 use crate::SimulationVolume;
-use crate::cx::{Cx, TileCx};
+use crate::cx::{Cx, TileCx, bump};
 use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
 use crate::region::{Region, colour};
@@ -123,7 +123,9 @@ impl<K: Kinds> TileTask<K> {
         P: OrderingPolicy,
     {
         for write in &self.out.writes {
-            let _ = volume.set_block(write.pos, write.new);
+            if volume.set_block(write.pos, write.new).is_err() {
+                bump(&mut out.report.refused_sets);
+            }
         }
         self.overlay.clear();
         out.writes.append(&mut self.out.writes);
@@ -169,7 +171,9 @@ where
 
     fn undo(&mut self, mark: OutputMark) {
         for write in self.out.writes.drain(mark.writes..).rev() {
-            let _ = self.volume.set_block(write.pos, write.old);
+            if self.volume.set_block(write.pos, write.old).is_err() {
+                bump(&mut self.out.report.refused_sets);
+            }
         }
         self.out.truncate(mark);
         self.shard.chain.reset();
