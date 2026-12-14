@@ -58,7 +58,26 @@ pub fn set_effect(effects: &mut MotionEffects, name: &str, level: Option<u8>) {
     }
 }
 
-pub fn test_state(blocks: &TestBlocks, state: &str) -> Result<BlockStateId, String> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TestStateError {
+    Unmapped(String),
+}
+
+impl core::fmt::Display for TestStateError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Unmapped(state) => write!(f, "the test table has no state for {state}"),
+        }
+    }
+}
+
+impl From<TestStateError> for String {
+    fn from(error: TestStateError) -> Self {
+        error.to_string()
+    }
+}
+
+pub fn test_state(blocks: &TestBlocks, state: &str) -> Result<BlockStateId, TestStateError> {
     let (block, properties) = state.split_once('[').unwrap_or((state, ""));
     let has = |property: &str| properties.contains(property);
     Ok(match block {
@@ -75,6 +94,6 @@ pub fn test_state(blocks: &TestBlocks, state: &str) -> Result<BlockStateId, Stri
         _ if block.ends_with("_slab") && has("type=bottom") => blocks.bottom_slab,
         _ if block.ends_with("_slab") && has("type=top") => blocks.top_slab,
         _ if block.ends_with("_carpet") => blocks.carpet,
-        _ => return Err(format!("the test table has no state for {state}")),
+        _ => return Err(TestStateError::Unmapped(state.to_owned())),
     })
 }
