@@ -11,7 +11,8 @@ use mcrs_minecraft_render_layout::{AnimationFrame, SpriteEntry};
 use crate::sprite_animations::{PinnedTick, SpriteAnimations, TICKS_PER_SECOND};
 use crate::sprite_upload::SpriteUpload;
 use crate::texture::{
-    AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_tints,
+    AtlasSlot, AtlasWriter, TooManyLayers, array_view, atlas_sampler, atlas_staging, blank_atlas,
+    create_tints,
 };
 use crate::words::{Staged, Words};
 
@@ -66,7 +67,7 @@ impl Sprites {
         upload: &SpriteUpload,
         device: &RenderDevice,
         staged: &mut Staged,
-    ) -> (usize, bool) {
+    ) -> Result<(usize, bool), TooManyLayers> {
         let mut staging = atlas_staging(FIRST_STAGING_BYTES, device);
         let mut writer = AtlasWriter {
             device,
@@ -83,7 +84,7 @@ impl Sprites {
         } = upload;
         let mut rebound = false;
         for (index, (slot, update)) in self.atlases.iter_mut().zip(atlases).enumerate() {
-            rebound |= writer.apply(index, slot, update);
+            rebound |= writer.apply(index, slot, update)?;
         }
         let mut spent = writer.used as usize;
         let bytes: &[u8] = bytemuck::cast_slice(table);
@@ -99,7 +100,7 @@ impl Sprites {
             rebound,
             "added sprites"
         );
-        (spent, rebound)
+        Ok((spent, rebound))
     }
 }
 

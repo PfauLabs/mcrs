@@ -164,7 +164,13 @@ pub(crate) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                 }
                 Some(Upload::Sprites(upload)) => {
                     let _adding = info_span!("upload sprites").entered();
-                    let (spent, rebound) = sprites.update(&upload, device, &mut staged);
+                    let (spent, rebound) = match sprites.update(&upload, device, &mut staged) {
+                        Ok(done) => done,
+                        Err(error) => {
+                            error!("sprite upload dropped: {error}");
+                            continue;
+                        }
+                    };
                     if rebound {
                         terrain.rebuild_draw(sprites, lightmap, device, pipeline_cache);
                     }

@@ -436,29 +436,34 @@ fn entity_square(id: &str, source: Source) -> Source {
     if !entity || source.animation.is_some() || source.width == source.height {
         return source;
     }
-    let Some(width) = NonZero::new(source.width) else {
+    let Some(width) = NonZero::new(source.width as usize) else {
         return source;
     };
-    let side = NonZero::new(source.height).map_or(width, |height| width.max(height));
+    let side = NonZero::new(source.height as usize).map_or(width, |height| width.max(height));
+    let Ok(extent) = u32::try_from(side.get()) else {
+        return source;
+    };
     Source {
         data: pad_square(&source.data, width, side),
-        width: side.get(),
-        height: side.get(),
+        width: extent,
+        height: extent,
         animation: None,
     }
 }
 
-fn pad_square(data: &[u8], width: NonZero<u32>, side: NonZero<u32>) -> Vec<u8> {
-    let side_row = side.get() as usize * 4;
-    let row = width.get() as usize * 4;
-    let mut out = vec![0; side_row * side.get() as usize];
-    let lines = data.chunks(row).take(data.len() / row);
-    for (target, line) in out.chunks_mut(side_row).zip(lines) {
-        if let Some(start) = target.get_mut(..row) {
-            start.copy_from_slice(line);
+fn pad_square(data: &[u8], width: NonZero<usize>, side: NonZero<usize>) -> Vec<u8> {
+    let mut out = vec![[0u8; 4]; side.get() * side.get()];
+    let rows = data
+        .as_chunks::<4>()
+        .0
+        .chunks(width.get())
+        .filter(|texels| texels.len() == width.get());
+    for (target, row) in out.chunks_mut(side.get()).zip(rows) {
+        for (texel, source) in target.iter_mut().zip(row) {
+            *texel = *source;
         }
     }
-    out
+    out.into_iter().flatten().collect()
 }
 
 #[derive(Deserialize)]

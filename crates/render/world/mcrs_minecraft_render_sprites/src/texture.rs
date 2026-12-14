@@ -87,16 +87,23 @@ pub(crate) struct AtlasWriter<'a> {
 }
 
 impl AtlasWriter<'_> {
-    pub fn apply(&mut self, index: usize, slot: &mut AtlasSlot, update: &AtlasUpdate) -> bool {
+    pub fn apply(
+        &mut self,
+        index: usize,
+        slot: &mut AtlasSlot,
+        update: &AtlasUpdate,
+    ) -> Result<bool, TooManyLayers> {
         let needed = update.layers;
         let mut rebound = false;
         if slot.size != update.size || needed > slot.capacity {
             let limit = self.device.limits().max_texture_array_layers;
-            assert!(
-                needed <= limit,
-                "{needed} sprites are {0}x{0}, but this device binds at most {limit} array layers",
-                update.size,
-            );
+            if needed > limit {
+                return Err(TooManyLayers {
+                    needed,
+                    size: update.size,
+                    limit,
+                });
+            }
             let capacity = needed.max(FIRST_CAPACITY).next_power_of_two().min(limit);
             let texture = atlas_texture(index, update.size, capacity, self.device);
             if slot.size == update.size {
@@ -120,7 +127,7 @@ impl AtlasWriter<'_> {
             );
         }
         slot.layers = update.layers;
-        rebound
+        Ok(rebound)
     }
 
     fn carry(&mut self, slot: &AtlasSlot, texture: &Texture) {
@@ -260,6 +267,27 @@ pub(crate) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> 
     });
     (texture, sampler)
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TooManyLayers {
+    pub needed: u32,
+    pub size: u32,
+    pub limit: u32,
+}
+
+impl std::fmt::Display for TooManyLayers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} sprites are {size}x{size}, but this device binds at most {} array layers",
+            self.needed,
+            self.limit,
+            size = self.size
+        )
+    }
+}
+
+impl std::error::Error for TooManyLayers {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShortTints {
