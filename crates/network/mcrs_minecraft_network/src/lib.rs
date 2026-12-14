@@ -25,6 +25,7 @@ pub use crate::writer_wakes::WriterWakes;
 
 use bytes::Bytes;
 use mcrs_minecraft_move_validate::Verdict;
+use mcrs_minecraft_numeric::hex_value;
 
 #[derive(Clone, Debug)]
 pub struct ReceivedPacket {
@@ -34,7 +35,6 @@ pub struct ReceivedPacket {
     pub verdict: Option<Verdict>,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
     let hex = hex.trim();
     if hex.len() != 64 {
@@ -44,8 +44,11 @@ pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
         );
     }
     let mut hash = [0u8; 32];
-    for (byte, pair) in hash.iter_mut().zip(hex.as_bytes().as_chunks::<2>().0) {
-        *byte = u8::from_str_radix(std::str::from_utf8(pair)?, 16)?;
+    for (byte, &[high, low]) in hash.iter_mut().zip(hex.as_bytes().as_chunks::<2>().0) {
+        let (Some(high), Some(low)) = (hex_value(high), hex_value(low)) else {
+            anyhow::bail!("a SHA-256 certificate hash holds hex digits only");
+        };
+        *byte = high << 4 | low;
     }
     Ok(hash)
 }
@@ -62,5 +65,10 @@ mod tests {
     fn a_truncated_certificate_hash_is_refused() {
         assert!(certificate_hash_from_hex("abcd").is_err());
         assert!(certificate_hash_from_hex(&"z".repeat(64)).is_err());
+        assert!(certificate_hash_from_hex(&"+f".repeat(32)).is_err());
+        assert_eq!(
+            certificate_hash_from_hex(&"aB".repeat(32)).unwrap(),
+            [0xab; 32]
+        );
     }
 }

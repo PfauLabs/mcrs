@@ -1,6 +1,7 @@
 use crate::font_glyph::{Glyph, GlyphImage, ImageSource};
 use crate::unihex_error::UnihexError;
 use core::num::NonZero;
+use mcrs_minecraft_numeric::parse_hex_u32;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InflatedFile {
@@ -164,12 +165,7 @@ fn read_lines(
         if !(4..=6).contains(&code_point.len()) || !is_upper_hex(code_point) {
             return Err(bad_code_point());
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the radix is the literal 16, inside 2..=36"
-        )]
-        let code_point = u32::from_str_radix(code_point, 16)
-            .ok()
+        let code_point = parse_hex_u32(code_point)
             .filter(|&value| value <= 0x10_FFFF)
             .ok_or_else(bad_code_point)?;
         let Some(bytes) =
