@@ -38,6 +38,7 @@ use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_inventory_transaction::plan;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_numeric::swap_remove_first;
 
 use crate::Denial;
 use crate::Refusal;
@@ -257,10 +258,6 @@ fn planned(stacks: &Stacks, stack: Entity) -> Option<Planned<Entity>> {
     })
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the index comes from position over the same vec"
-)]
 fn settle(plan: &Plan<SlotRef, Entity>, settlement: &mut Settlement) {
     for (index, entry) in plan.changes().enumerate() {
         settlement.changed.push(entry.slot);
@@ -284,14 +281,11 @@ fn settle(plan: &Plan<SlotRef, Entity>, settlement: &mut Settlement) {
         });
     }
     for dropped in plan.dropped() {
-        let ending = settlement
-            .despawned
-            .iter()
-            .position(|&stack| stack == dropped.stack);
-        let source = match ending {
-            Some(index) => Source::Same(settlement.despawned.swap_remove(index)),
-            None => Source::CopyOf(dropped.stack),
-        };
+        let source =
+            match swap_remove_first(&mut settlement.despawned, |&stack| stack == dropped.stack) {
+                Some(stack) => Source::Same(stack),
+                None => Source::CopyOf(dropped.stack),
+            };
         settlement.dropped.push(Taken {
             source,
             count: dropped.count,
