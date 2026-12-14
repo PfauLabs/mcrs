@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::Context;
 #[cfg(feature = "resource")]
 use crate::Error;
+use crate::bounded::decode_bounded_vec;
 use crate::check_len::check_len;
 use crate::take::take;
 use crate::{Decode, Encode, ErrorKind, Result, VarInt};
@@ -239,15 +240,7 @@ impl<T: Encode> Encode for Vec<T> {
 
 impl<'a, T: Decode<'a>> Decode<'a> for Vec<T> {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        let len = decode_len(r)?;
-
-        let mut vec = Vec::with_capacity(cautious_capacity::<T>(len, r));
-
-        for _ in 0..len {
-            vec.push(T::decode(r)?);
-        }
-
-        Ok(vec)
+        decode_bounded_vec(r, usize::MAX)
     }
 }
 
@@ -258,7 +251,9 @@ impl<'a, T: Decode<'a>> Decode<'a> for Box<[T]> {
 }
 
 pub(crate) fn encode_str(s: &str, max_chars: usize, mut w: impl Write) -> Result<()> {
-    check_len(s.encode_utf16().count(), max_chars)?;
+    if s.len() > max_chars {
+        check_len(s.encode_utf16().count(), max_chars)?;
+    }
     encode_len(s.len(), &mut w)?;
     Ok(w.write_all(s.as_bytes())?)
 }
@@ -267,7 +262,9 @@ pub(crate) fn decode_str<'a>(r: &mut &'a [u8], max_chars: usize) -> Result<&'a s
     let len = decode_len(r)?;
     let (res, remaining) = r.split_at_checked(len).ok_or(ErrorKind::UnexpectedEnd)?;
     let res = std::str::from_utf8(res)?;
-    check_len(res.encode_utf16().count(), max_chars)?;
+    if res.len() > max_chars {
+        check_len(res.encode_utf16().count(), max_chars)?;
+    }
     *r = remaining;
     Ok(res)
 }

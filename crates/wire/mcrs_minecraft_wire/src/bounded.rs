@@ -76,7 +76,10 @@ fn encode_bounded_slice<T: Encode>(items: &[T], max_len: usize, mut w: impl Writ
     T::encode_slice(items, w)
 }
 
-fn decode_bounded_vec<'a, T: Decode<'a>>(r: &mut &'a [u8], max_len: usize) -> Result<Vec<T>> {
+pub(crate) fn decode_bounded_vec<'a, T: Decode<'a>>(
+    r: &mut &'a [u8],
+    max_len: usize,
+) -> Result<Vec<T>> {
     let len = decode_len(r)?;
     check_len(len, max_len)?;
 
