@@ -6,6 +6,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
+use mcrs_minecraft_numeric::upsert_by;
 
 use crate::PatchEntry;
 use crate::Prototype;
@@ -36,14 +37,10 @@ impl<'a> IntoIterator for &'a Patch {
 
 impl Patch {
     pub fn put_entry(&mut self, entry: PatchEntry) -> bool {
-        let mut unchanged = false;
-        self.0.retain(|present| {
-            let same_key = present.key() == entry.key();
-            unchanged |= same_key && *present == entry;
-            !same_key
+        let unchanged = self.0.contains(&entry);
+        upsert_by(&mut self.0, entry, |left, right| {
+            left.key().cmp(&right.key())
         });
-        self.0.push(entry);
-        self.0.sort_by(|left, right| left.key().cmp(&right.key()));
         !unchanged
     }
 
