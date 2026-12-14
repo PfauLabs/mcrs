@@ -149,34 +149,3 @@ impl<R> fmt::Debug for Tags<R> {
             .finish()
     }
 }
-
-#[derive_where(Clone, Default, PartialEq, Debug)]
-pub enum IdSet<R> {
-    Tag(TagId<R>),
-    #[derive_where(default)]
-    List(Box<[Id<R>]>),
-}
-
-impl<R> IdSet<R> {
-    pub fn contains(&self, tags: &Tags<R>, id: Id<R>) -> bool {
-        match self {
-            IdSet::Tag(tag) => tags.contains(*tag, id),
-            IdSet::List(ids) => ids.contains(&id),
-        }
-    }
-
-    pub fn ids<'a>(&'a self, tags: &'a Tags<R>) -> impl Iterator<Item = Id<R>> + 'a {
-        let (tag, list) = match self {
-            IdSet::Tag(tag) => (Some(tags.members(*tag)), None),
-            IdSet::List(ids) => (None, Some(ids.iter().copied())),
-        };
-        tag.into_iter().flatten().chain(list.into_iter().flatten())
-    }
-
-    pub fn members(&self, tags: Option<Tags<R>>) -> Option<Vec<Id<R>>> {
-        match self {
-            IdSet::List(ids) => Some(ids.to_vec()),
-            IdSet::Tag(tag) => Some(tags?.members(*tag).collect()),
-        }
-    }
-}
