@@ -41,6 +41,7 @@ impl DimensionContext {
             features: Some(FeaturePlan {
                 program,
                 world: Arc::clone(world_states()),
+                climate: Arc::from([]),
             }),
             ..self.decoration.clone()
         }
@@ -55,6 +56,7 @@ pub fn feature_decoration(
         features: features.map(|program| FeaturePlan {
             program,
             world: Arc::clone(world_states()),
+            climate: Arc::from([]),
         }),
         structures: None,
         seed: terrain.router.world_seed,

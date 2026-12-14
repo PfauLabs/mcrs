@@ -1,4 +1,4 @@
-use crate::feature_program::FeatureProgram;
+use crate::feature_program::{FeatureProgram, biome_climates};
 use crate::features::{FeatureTables, possible_biomes};
 use crate::generator::{RunScratch, decoration_seed};
 use crate::plan_error::PlanError;
@@ -36,6 +36,7 @@ pub struct DecorationScratch {
 pub struct FeaturePlan {
     pub program: Arc<FeatureProgram>,
     pub world: Arc<WorldStates>,
+    pub climate: Arc<[BiomeClimate]>,
 }
 
 #[derive(Clone)]
@@ -93,9 +94,12 @@ impl Decoration for FeatureDecoration {
                 structures.as_deref(),
                 &world,
             )?;
+            let climate =
+                biome_climates(&sources.climate, registries).map_err(PlanError::FeatureProgram)?;
             Some(FeaturePlan {
                 program: Arc::new(program),
                 world: Arc::new(world),
+                climate,
             })
         } else {
             warn!(%dimension, "no feature program for this dimension; it will place no features");
@@ -131,9 +135,7 @@ impl Decoration for FeatureDecoration {
     }
 
     fn climate(&self) -> Option<&[BiomeClimate]> {
-        self.features
-            .as_ref()
-            .map(|features| features.program.climate())
+        self.features.as_ref().map(|features| &*features.climate)
     }
 
     fn would_survive(
@@ -157,7 +159,7 @@ impl Decoration for FeatureDecoration {
         starts: &[(ColumnPos, Start)],
         decoration: &mut DecorationScratch,
     ) {
-        let Some(FeaturePlan { program, world }) = &self.features else {
+        let Some(FeaturePlan { program, world, .. }) = &self.features else {
             return;
         };
         let col = region.center();

@@ -10,6 +10,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
 use mcrs_minecraft_worldgen_feature::placer::{FeatureRow, WorldStates};
@@ -36,6 +37,7 @@ use mcrs_minecraft_worldgen_structure_place::woodland_mansion::WoodlandMansionBl
 use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
 use mcrs_minecraft_worldgen_tree_place::tree_tables::TreeTables;
 use mcrs_voxel::BlockPos;
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -70,6 +72,24 @@ pub enum CompiledStructure {
     WoodlandMansion(Box<WoodlandMansionBlocks>),
 }
 
+pub fn biome_climates(
+    climate: &BTreeMap<ResourceLocationBuf, BiomeClimate>,
+    registries: &Registries,
+) -> Result<Arc<[BiomeClimate]>, FeatureCompileError> {
+    let biomes = registries
+        .registry::<mcrs_minecraft_biome_file::BiomeFile>()
+        .ok_or_else(|| FeatureCompileError::UnknownBiome("the biomes are not loaded".to_owned()))?;
+    biomes
+        .iter()
+        .map(|(_, name, _)| {
+            climate
+                .get(name)
+                .copied()
+                .ok_or_else(|| FeatureCompileError::UnknownBiome(name.to_string()))
+        })
+        .collect()
+}
+
 pub struct FeatureProgram {
     features: Vec<Vec<StepFeature>>,
     token: Vec<Vec<usize>>,
@@ -80,7 +100,6 @@ pub struct FeatureProgram {
     elements: Vec<CompiledElement>,
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
-    climate: Arc<[BiomeClimate]>,
 }
 
 struct SlotTables {
@@ -157,16 +176,7 @@ impl FeatureProgram {
             .ok_or_else(|| {
                 FeatureCompileError::UnknownBiome("the biomes are not loaded".to_owned())
             })?;
-        let climate: Vec<BiomeClimate> = biomes
-            .iter()
-            .map(|(_, name, _)| {
-                tables
-                    .climate
-                    .get(name)
-                    .copied()
-                    .ok_or_else(|| FeatureCompileError::UnknownBiome(name.to_string()))
-            })
-            .collect::<Result<_, _>>()?;
+        let climate = biome_climates(&tables.climate, registries)?;
         let resolver = Resolver::new(
             blocks,
             registries,
@@ -238,7 +248,6 @@ impl FeatureProgram {
             elements,
             structures: compiled_structures,
             trees,
-            climate: Arc::from(climate),
         })
     }
 
@@ -275,11 +284,6 @@ impl FeatureProgram {
     #[must_use]
     pub fn rung_count(&self) -> usize {
         self.rungs.len()
-    }
-
-    #[must_use]
-    pub fn climate(&self) -> &[BiomeClimate] {
-        &self.climate
     }
 
     pub fn slot_of(&self, palette_biome: u16) -> Option<usize> {
