@@ -364,7 +364,11 @@ async fn read_until_closed<R: AsyncRead + Unpin>(
         let mut scratch = [0; READ_BUF_SIZE];
         while matches!(reader.read(&mut scratch).await, Ok(n) if n != 0) {}
     };
-    let _ = tokio::time::timeout(CLOSE_TIMEOUT, drain).await;
+    if tokio::time::timeout(CLOSE_TIMEOUT, drain).await.is_err() {
+        tracing::debug!(
+            "the peer kept sending after the connection closed; the read side was dropped"
+        );
+    }
 }
 
 async fn reader_loop<R: AsyncRead + Unpin>(

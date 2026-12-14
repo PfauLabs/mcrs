@@ -46,7 +46,11 @@ async fn refuse_login<S: ByteStream>(mut io: PacketIo<S>, reason: &Text) -> anyh
 }
 
 async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
-    let _ = timeout(REFUSAL_CLOSE_TIMEOUT, io.close()).await;
+    match timeout(REFUSAL_CLOSE_TIMEOUT, io.close()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => debug!(%error, "closing the refused connection failed"),
+        Err(elapsed) => debug!(%elapsed, "closing the refused connection timed out"),
+    }
 }
 
 pub(crate) async fn handle_intent<S: ByteStream>(

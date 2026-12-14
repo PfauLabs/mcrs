@@ -45,14 +45,13 @@ struct JoinBody<'a> {
 }
 
 impl JoinRequest<'_> {
-    #[must_use]
-    pub fn body(&self) -> String {
+    pub fn body(&self) -> Result<String, serde_json::Error> {
         let body = JoinBody {
             access_token: self.access_token,
             selected_profile: self.profile_id.simple().to_string(),
             server_id: self.server_hash,
         };
-        serde_json::to_string(&body).unwrap_or_default()
+        serde_json::to_string(&body)
     }
 }
 
@@ -112,7 +111,7 @@ impl fmt::Display for NotCompleted {
 
 impl core::error::Error for NotCompleted {}
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ErrorBody {
     error: Option<String>,
@@ -120,8 +119,8 @@ struct ErrorBody {
 }
 
 impl ErrorBody {
-    fn parse(body: &[u8]) -> Self {
-        serde_json::from_slice(body).unwrap_or_default()
+    fn parse(body: &[u8]) -> Result<Self, serde_json::Error> {
+        serde_json::from_slice(body)
     }
 
     fn known(&self) -> Option<JoinFailure> {
@@ -141,13 +140,18 @@ impl ErrorBody {
     fn failure(self, status: u16) -> JoinFailure {
         match self.known() {
             Some(failure) => failure,
-            None if status == 401 => JoinFailure::InvalidSession,
-            None if status >= 500 => JoinFailure::ServersUnavailable,
-            None => JoinFailure::Other(
-                self.error_message
-                    .unwrap_or_else(|| format!("session server answered {status}")),
-            ),
+            None => failure_of_status(status, self.error_message),
         }
+    }
+}
+
+fn failure_of_status(status: u16, message: Option<String>) -> JoinFailure {
+    match status {
+        401 => JoinFailure::InvalidSession,
+        500.. => JoinFailure::ServersUnavailable,
+        _ => JoinFailure::Other(
+            message.unwrap_or_else(|| format!("session server answered {status}")),
+        ),
     }
 }
 
@@ -180,7 +184,16 @@ pub fn classify_join(answer: Result<SessionAnswer<'_>, NotCompleted>) -> Result<
     if answer.status < 400 {
         return Ok(());
     }
-    Err(ErrorBody::parse(answer.body).failure(answer.status))
+    Err(match ErrorBody::parse(answer.body) {
+        Ok(body) => body.failure(answer.status),
+        Err(error) => failure_of_status(
+            answer.status,
+            Some(format!(
+                "session server answered {}: {error}",
+                answer.status
+            )),
+        ),
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -208,7 +221,7 @@ pub fn classify_has_joined(answer: Result<SessionAnswer<'_>, NotCompleted>) -> H
         return HasJoinedClass::Unavailable;
     };
     if answer.status >= 400 {
-        return if ErrorBody::parse(answer.body).known().is_some() {
+        return if ErrorBody::parse(answer.body).is_ok_and(|body| body.known().is_some()) {
             HasJoinedClass::NotVerified
         } else if answer.status >= 500 {
             HasJoinedClass::Unavailable
@@ -290,7 +303,9 @@ mod tests {
             (
                 404,
                 "not json".to_owned(),
-                Some(Other("session server answered 404".to_owned())),
+                Some(Other(
+                    "session server answered 404: expected ident at line 1 column 2".to_owned(),
+                )),
             ),
         ];
         for (status, body, expected) in cases {
@@ -378,7 +393,7 @@ mod tests {
             server_hash: "-7c9d5b",
         };
         assert_eq!(
-            request.body(),
+            request.body().unwrap(),
             format!(
                 r#"{{"accessToken":"secret-token","selectedProfile":"{ID}","serverId":"-7c9d5b"}}"#
             )

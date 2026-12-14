@@ -41,12 +41,15 @@ impl SessionCall {
     }
 
     pub fn join(&self, request: &JoinRequest<'_>) -> Result<(), JoinFailure> {
+        let body = request
+            .body()
+            .map_err(|error| JoinFailure::Other(error.to_string()))?;
         let answered = self
             .agent
             .post(request.url)
             .header("Content-Type", JOIN_CONTENT_TYPE)
             .header(CLIENT_VERSION_HEADER, request.client_version)
-            .send(request.body())
+            .send(body)
             .map_err(|_| NotCompleted)
             .and_then(read_answer);
         classify_join(
