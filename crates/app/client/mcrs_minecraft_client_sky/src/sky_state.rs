@@ -10,87 +10,41 @@ use mcrs_minecraft_fog::{FogInputs, FogParameters};
 
 use mcrs_minecraft_render::sky::SkyEffects;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SkyField {
-    SkyColor,
-    FogColor,
-    CloudColor,
-    SkyLightColor,
-    SkyLightFactor,
-    SunriseSunsetColor,
-    StarBrightness,
-    SunAngle,
-    MoonAngle,
-    StarAngle,
-    MoonPhase,
-    AmbientLightColor,
-    BlockLightTint,
-    NightVisionColor,
-    WaterFogColor,
-    CloudFogEndDistance,
-    CloudHeight,
-    FogEndDistance,
-    FogStartDistance,
-    SkyFogEndDistance,
-    WaterFogEndDistance,
-    WaterFogStartDistance,
-    HasSkyOccluder,
+const SKY_ATTRIBUTES: [EnvironmentAttribute; 23] = [
+    EnvironmentAttribute::VisualSkyColor,
+    EnvironmentAttribute::VisualFogColor,
+    EnvironmentAttribute::VisualCloudColor,
+    EnvironmentAttribute::VisualSkyLightColor,
+    EnvironmentAttribute::VisualSkyLightFactor,
+    EnvironmentAttribute::VisualSunriseSunsetColor,
+    EnvironmentAttribute::VisualStarBrightness,
+    EnvironmentAttribute::VisualSunAngle,
+    EnvironmentAttribute::VisualMoonAngle,
+    EnvironmentAttribute::VisualStarAngle,
+    EnvironmentAttribute::VisualMoonPhase,
+    EnvironmentAttribute::VisualAmbientLightColor,
+    EnvironmentAttribute::VisualBlockLightTint,
+    EnvironmentAttribute::VisualNightVisionColor,
+    EnvironmentAttribute::VisualWaterFogColor,
+    EnvironmentAttribute::VisualCloudFogEndDistance,
+    EnvironmentAttribute::VisualCloudHeight,
+    EnvironmentAttribute::VisualFogEndDistance,
+    EnvironmentAttribute::VisualFogStartDistance,
+    EnvironmentAttribute::VisualSkyFogEndDistance,
+    EnvironmentAttribute::VisualWaterFogEndDistance,
+    EnvironmentAttribute::VisualWaterFogStartDistance,
+    EnvironmentAttribute::VisualHasSkyOccluder,
+];
+
+pub type SkyValues = [Option<SkyValue>; EnvironmentAttribute::ALL.len()];
+
+fn value_of(values: &SkyValues, attribute: EnvironmentAttribute) -> Option<SkyValue> {
+    values.get(attribute.id().index()).copied().flatten()
 }
 
-impl SkyField {
-    pub const ALL: [SkyField; 23] = [
-        SkyField::SkyColor,
-        SkyField::FogColor,
-        SkyField::CloudColor,
-        SkyField::SkyLightColor,
-        SkyField::SkyLightFactor,
-        SkyField::SunriseSunsetColor,
-        SkyField::StarBrightness,
-        SkyField::SunAngle,
-        SkyField::MoonAngle,
-        SkyField::StarAngle,
-        SkyField::MoonPhase,
-        SkyField::AmbientLightColor,
-        SkyField::BlockLightTint,
-        SkyField::NightVisionColor,
-        SkyField::WaterFogColor,
-        SkyField::CloudFogEndDistance,
-        SkyField::CloudHeight,
-        SkyField::FogEndDistance,
-        SkyField::FogStartDistance,
-        SkyField::SkyFogEndDistance,
-        SkyField::WaterFogEndDistance,
-        SkyField::WaterFogStartDistance,
-        SkyField::HasSkyOccluder,
-    ];
-
-    pub fn attribute(self) -> EnvironmentAttribute {
-        use EnvironmentAttribute as A;
-        match self {
-            SkyField::SkyColor => A::VisualSkyColor,
-            SkyField::FogColor => A::VisualFogColor,
-            SkyField::CloudColor => A::VisualCloudColor,
-            SkyField::SkyLightColor => A::VisualSkyLightColor,
-            SkyField::SkyLightFactor => A::VisualSkyLightFactor,
-            SkyField::SunriseSunsetColor => A::VisualSunriseSunsetColor,
-            SkyField::StarBrightness => A::VisualStarBrightness,
-            SkyField::SunAngle => A::VisualSunAngle,
-            SkyField::MoonAngle => A::VisualMoonAngle,
-            SkyField::StarAngle => A::VisualStarAngle,
-            SkyField::MoonPhase => A::VisualMoonPhase,
-            SkyField::AmbientLightColor => A::VisualAmbientLightColor,
-            SkyField::BlockLightTint => A::VisualBlockLightTint,
-            SkyField::NightVisionColor => A::VisualNightVisionColor,
-            SkyField::WaterFogColor => A::VisualWaterFogColor,
-            SkyField::CloudFogEndDistance => A::VisualCloudFogEndDistance,
-            SkyField::CloudHeight => A::VisualCloudHeight,
-            SkyField::FogEndDistance => A::VisualFogEndDistance,
-            SkyField::FogStartDistance => A::VisualFogStartDistance,
-            SkyField::SkyFogEndDistance => A::VisualSkyFogEndDistance,
-            SkyField::WaterFogEndDistance => A::VisualWaterFogEndDistance,
-            SkyField::WaterFogStartDistance => A::VisualWaterFogStartDistance,
-            SkyField::HasSkyOccluder => A::VisualHasSkyOccluder,
-        }
+fn set_value(values: &mut SkyValues, attribute: EnvironmentAttribute, value: SkyValue) {
+    if let Some(slot) = values.get_mut(attribute.id().index()) {
+        *slot = Some(value);
     }
 }
 
@@ -153,15 +107,15 @@ impl SkyKey {
 
 #[derive(Debug, Clone)]
 pub struct SkyLayout {
-    frame: Vec<SkyField>,
-    constant: Vec<SkyField>,
+    frame: Vec<EnvironmentAttribute>,
+    constant: Vec<EnvironmentAttribute>,
 }
 
 impl SkyLayout {
     pub fn derive(attributes: &DimensionAttributes) -> Self {
-        let (frame, constant) = SkyField::ALL.into_iter().partition(|field| {
+        let (frame, constant) = SKY_ATTRIBUTES.into_iter().partition(|attribute| {
             attributes
-                .stack(field.attribute())
+                .stack(*attribute)
                 .is_some_and(AttributeStack::is_dynamic)
         });
 
@@ -169,12 +123,12 @@ impl SkyLayout {
     }
 
     #[cfg(test)]
-    pub fn frame_fields(&self) -> impl Iterator<Item = SkyField> + '_ {
+    pub fn frame_attributes(&self) -> impl Iterator<Item = EnvironmentAttribute> + '_ {
         self.frame.iter().copied()
     }
 
     #[cfg(test)]
-    pub fn constant_fields(&self) -> impl Iterator<Item = SkyField> + '_ {
+    pub fn constant_attributes(&self) -> impl Iterator<Item = EnvironmentAttribute> + '_ {
         self.constant.iter().copied()
     }
 
@@ -189,14 +143,15 @@ impl SkyLayout {
         frame.camera = camera.to_array();
         frame.rain = weather.rain;
         frame.thunder = weather.thunder;
-        frame.values.clear();
-        frame.values.extend(self.frame.iter().map(|field| {
-            attributes
-                .stack(field.attribute())
+        frame.values = [None; EnvironmentAttribute::ALL.len()];
+        for &attribute in &self.frame {
+            let value = attributes
+                .stack(attribute)
                 .map_or(SkyValue::Scalar(0.0), |stack| {
                     sky_value(&stack.frame_value(&time.previous, &time.current, time.partial))
-                })
-        }));
+                });
+            set_value(&mut frame.values, attribute, value);
+        }
     }
 
     pub fn constants(
@@ -205,11 +160,14 @@ impl SkyLayout {
         ctx: &EnvironmentContext,
     ) -> SkyStatic {
         let skybox = attributes.skybox();
-        let values: Vec<(SkyField, SkyValue)> = self
-            .constant
-            .iter()
-            .map(|field| (*field, stack_value(attributes, field.attribute(), ctx)))
-            .collect();
+        let mut values = [None; EnvironmentAttribute::ALL.len()];
+        for &attribute in &self.constant {
+            set_value(
+                &mut values,
+                attribute,
+                stack_value(attributes, attribute, ctx),
+            );
+        }
 
         SkyStatic {
             key: SkyKey {
@@ -232,7 +190,7 @@ fn effects(
     let mut effects =
         SkyEffects::DISC | SkyEffects::TWILIGHT | SkyEffects::CELESTIAL | SkyEffects::STARS;
     let clouds = attributes
-        .stack(SkyField::CloudColor.attribute())
+        .stack(EnvironmentAttribute::VisualCloudColor)
         .is_some_and(|stack| {
             stack.is_dynamic() || sky_value(&stack.evaluate(ctx)).color()[3] > 0.0
         });
@@ -255,7 +213,7 @@ pub struct SkyFrame {
     camera: [f32; 3],
     pub rain: f32,
     pub thunder: f32,
-    pub values: Vec<SkyValue>,
+    pub values: SkyValues,
     pub fog: FogParameters,
 }
 
@@ -265,19 +223,15 @@ impl Default for SkyFrame {
             camera: [0.0; 3],
             rain: 0.0,
             thunder: 0.0,
-            values: Vec::new(),
+            values: [None; EnvironmentAttribute::ALL.len()],
             fog: FogParameters::from_inputs(&FogInputs::default()),
         }
     }
 }
 
 impl SkyFrame {
-    pub fn get(&self, layout: &SkyLayout, field: SkyField) -> Option<SkyValue> {
-        let slot = layout
-            .frame
-            .iter()
-            .position(|candidate| *candidate == field)?;
-        self.values.get(slot).copied()
+    pub fn get(&self, attribute: EnvironmentAttribute) -> Option<SkyValue> {
+        value_of(&self.values, attribute)
     }
 
     #[must_use]
@@ -294,15 +248,12 @@ impl SkyFrame {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SkyStatic {
     pub key: SkyKey,
-    pub values: Vec<(SkyField, SkyValue)>,
+    pub values: SkyValues,
 }
 
 impl SkyStatic {
-    pub fn get(&self, field: SkyField) -> Option<SkyValue> {
-        self.values
-            .iter()
-            .find(|(candidate, _)| *candidate == field)
-            .map(|(_, value)| *value)
+    pub fn get(&self, attribute: EnvironmentAttribute) -> Option<SkyValue> {
+        value_of(&self.values, attribute)
     }
 }
 
@@ -459,9 +410,9 @@ mod tests {
         let (attributes, _timelines) = overworld();
         let layout = SkyLayout::derive(&attributes);
 
-        let frame: Vec<SkyField> = layout.frame_fields().collect();
-        let constant: Vec<SkyField> = layout.constant_fields().collect();
-        assert_eq!(frame.len() + constant.len(), SkyField::ALL.len());
+        let frame: Vec<EnvironmentAttribute> = layout.frame_attributes().collect();
+        let constant: Vec<EnvironmentAttribute> = layout.constant_attributes().collect();
+        assert_eq!(frame.len() + constant.len(), SKY_ATTRIBUTES.len());
         assert_eq!(frame.len(), 11, "{frame:?}");
         assert_eq!(
             constant.len(),
@@ -469,25 +420,25 @@ mod tests {
             "the 14 constants less the two particle payloads"
         );
 
-        for field in [
-            SkyField::SkyColor,
-            SkyField::FogColor,
-            SkyField::CloudColor,
-            SkyField::SkyLightColor,
-            SkyField::SkyLightFactor,
-            SkyField::SunriseSunsetColor,
-            SkyField::StarBrightness,
-            SkyField::SunAngle,
-            SkyField::MoonAngle,
-            SkyField::StarAngle,
-            SkyField::MoonPhase,
+        for attribute in [
+            EnvironmentAttribute::VisualSkyColor,
+            EnvironmentAttribute::VisualFogColor,
+            EnvironmentAttribute::VisualCloudColor,
+            EnvironmentAttribute::VisualSkyLightColor,
+            EnvironmentAttribute::VisualSkyLightFactor,
+            EnvironmentAttribute::VisualSunriseSunsetColor,
+            EnvironmentAttribute::VisualStarBrightness,
+            EnvironmentAttribute::VisualSunAngle,
+            EnvironmentAttribute::VisualMoonAngle,
+            EnvironmentAttribute::VisualStarAngle,
+            EnvironmentAttribute::VisualMoonPhase,
         ] {
             assert!(
-                frame.contains(&field),
-                "{field:?} has a track and belongs in the frame block"
+                frame.contains(&attribute),
+                "{attribute:?} has a track and belongs in the frame block"
             );
         }
-        assert!(constant.contains(&SkyField::CloudHeight));
+        assert!(constant.contains(&EnvironmentAttribute::VisualCloudHeight));
     }
 
     #[test]
@@ -510,12 +461,15 @@ mod tests {
         let attributes = build("overworld.json", &timelines);
         let layout = SkyLayout::derive(&attributes);
 
-        let frame: Vec<SkyField> = layout.frame_fields().collect();
-        assert!(frame.contains(&SkyField::CloudHeight), "{frame:?}");
+        let frame: Vec<EnvironmentAttribute> = layout.frame_attributes().collect();
+        assert!(
+            frame.contains(&EnvironmentAttribute::VisualCloudHeight),
+            "{frame:?}"
+        );
         assert!(
             !layout
-                .constant_fields()
-                .any(|field| field == SkyField::CloudHeight)
+                .constant_attributes()
+                .any(|attribute| attribute == EnvironmentAttribute::VisualCloudHeight)
         );
         assert_eq!(frame.len(), 12);
     }
@@ -539,11 +493,14 @@ mod tests {
         let camera = Vec3::new(8.0, 64.0, -8.0);
         layout.evaluate(&attributes, &time, camera, weather, &mut frame);
 
-        assert_eq!(frame.values.len(), layout.frame_fields().count());
+        assert_eq!(
+            frame.values.iter().flatten().count(),
+            layout.frame_attributes().count()
+        );
         assert_eq!(frame.camera, [8.0, 64.0, -8.0]);
         assert_eq!((frame.rain, frame.thunder), (0.5, 0.25));
         assert_eq!(
-            frame.get(&layout, SkyField::SunAngle),
+            frame.get(EnvironmentAttribute::VisualSunAngle),
             Some(SkyValue::Scalar(0.0))
         );
 
@@ -563,7 +520,7 @@ mod tests {
         assert_eq!(constants.key.effects, SkyEffects::all());
         assert_eq!(constants.key.draws(), 6);
         assert_eq!(
-            constants.get(SkyField::CloudHeight),
+            constants.get(EnvironmentAttribute::VisualCloudHeight),
             Some(SkyValue::Scalar(192.33))
         );
     }

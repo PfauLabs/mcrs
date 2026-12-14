@@ -10,13 +10,14 @@ use mcrs_minecraft_client_session::{CurrentDimension, SessionSet, session_bounda
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_id::Id;
 
-use crate::sky_state::{SkyField, SkyFrame, SkyKey, SkyLayout, SkyStatic, SkyTime, SkyValue};
+use crate::sky_state::{SkyFrame, SkyKey, SkyLayout, SkyStatic, SkyTime, SkyValue};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::{
     DimensionAttributes, EnvironmentContext, WeatherLevel,
 };
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_attribute::MoonPhase;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
 use mcrs_minecraft_client_camera::PlayerCamera;
@@ -152,40 +153,45 @@ impl SkyEnvironment {
         )
     }
 
-    fn value(&self, frame: &SkyFrame, field: SkyField) -> SkyValue {
+    fn value(&self, frame: &SkyFrame, attribute: EnvironmentAttribute) -> SkyValue {
         frame
-            .get(&self.layout, field)
-            .or_else(|| self.statics.get(field))
+            .get(attribute)
+            .or_else(|| self.statics.get(attribute))
             .unwrap_or(SkyValue::Scalar(0.0))
     }
 
-    fn scalar(&self, frame: &SkyFrame, field: SkyField) -> f32 {
-        match self.value(frame, field) {
+    fn scalar(&self, frame: &SkyFrame, attribute: EnvironmentAttribute) -> f32 {
+        match self.value(frame, attribute) {
             SkyValue::Scalar(scalar) => scalar,
             SkyValue::Color(_) => 0.0,
         }
     }
 
     pub fn uniform(&self, frame: &SkyFrame, drift: f32) -> SkyUniform {
-        let color = |field| self.value(frame, field).color();
-        let sunrise = color(SkyField::SunriseSunsetColor);
-        let cloud = color(SkyField::CloudColor);
+        let color = |attribute| self.value(frame, attribute).color();
+        let sunrise = color(EnvironmentAttribute::VisualSunriseSunsetColor);
+        let cloud = color(EnvironmentAttribute::VisualCloudColor);
         let [occluder_low, occluder_high] = if frame.camera_below(self.min_y) {
             OCCLUDER_ANGLES_BELOW_MIN_Y
         } else {
             OCCLUDER_ANGLES
         };
         SkyUniform {
-            disc: raw(color(SkyField::SkyColor), 0.0),
+            disc: raw(color(EnvironmentAttribute::VisualSkyColor), 0.0),
             sunrise: rgba(sunrise, alpha(sunrise)),
             angles: [
-                self.scalar(frame, SkyField::SunAngle).to_radians(),
-                self.scalar(frame, SkyField::MoonAngle).to_radians(),
-                self.scalar(frame, SkyField::StarAngle).to_radians(),
-                Srgba::gamma_function(self.scalar(frame, SkyField::StarBrightness)),
+                self.scalar(frame, EnvironmentAttribute::VisualSunAngle)
+                    .to_radians(),
+                self.scalar(frame, EnvironmentAttribute::VisualMoonAngle)
+                    .to_radians(),
+                self.scalar(frame, EnvironmentAttribute::VisualStarAngle)
+                    .to_radians(),
+                Srgba::gamma_function(
+                    self.scalar(frame, EnvironmentAttribute::VisualStarBrightness),
+                ),
             ],
             moon: [
-                1.0 + self.scalar(frame, SkyField::MoonPhase),
+                1.0 + self.scalar(frame, EnvironmentAttribute::VisualMoonPhase),
                 1.0 - frame.rain,
                 0.0,
                 0.0,
@@ -195,39 +201,43 @@ impl SkyEnvironment {
                 .to_array(),
             cloud_color: rgba(cloud, alpha(cloud)),
             cloud: [
-                self.scalar(frame, SkyField::CloudHeight),
+                self.scalar(frame, EnvironmentAttribute::VisualCloudHeight),
                 drift,
                 frame.fog.cloud_end,
                 0.0,
             ],
             sky_light: raw(
-                color(SkyField::SkyLightColor),
-                self.scalar(frame, SkyField::SkyLightFactor),
+                color(EnvironmentAttribute::VisualSkyLightColor),
+                self.scalar(frame, EnvironmentAttribute::VisualSkyLightFactor),
             ),
-            block_light: raw(color(SkyField::BlockLightTint), BLOCK_LIGHT_FACTOR),
-            ambient: raw(color(SkyField::AmbientLightColor), 0.0),
+            block_light: raw(
+                color(EnvironmentAttribute::VisualBlockLightTint),
+                BLOCK_LIGHT_FACTOR,
+            ),
+            ambient: raw(color(EnvironmentAttribute::VisualAmbientLightColor), 0.0),
             occluder: [
                 occluder_low,
                 occluder_high,
-                self.scalar(frame, SkyField::HasSkyOccluder),
+                self.scalar(frame, EnvironmentAttribute::VisualHasSkyOccluder),
                 0.0,
             ],
         }
     }
 
     fn fog_inputs(&self, frame: &SkyFrame, render_distance: u8, view_east: f32) -> FogInputs {
-        let color = |field| self.value(frame, field).color();
-        let sunrise = color(SkyField::SunriseSunsetColor);
+        let color = |attribute| self.value(frame, attribute).color();
+        let sunrise = color(EnvironmentAttribute::VisualSunriseSunsetColor);
         FogInputs {
-            fog_color: rgb(color(SkyField::FogColor)).to_array(),
-            sky_color: rgb(color(SkyField::SkyColor)).to_array(),
+            fog_color: rgb(color(EnvironmentAttribute::VisualFogColor)).to_array(),
+            sky_color: rgb(color(EnvironmentAttribute::VisualSkyColor)).to_array(),
             sunrise_color: rgb(sunrise).to_array(),
             sunrise_alpha: alpha(sunrise),
-            sun_angle: self.scalar(frame, SkyField::SunAngle),
-            fog_start_distance: self.scalar(frame, SkyField::FogStartDistance),
-            fog_end_distance: self.scalar(frame, SkyField::FogEndDistance),
-            sky_fog_end_distance: self.scalar(frame, SkyField::SkyFogEndDistance),
-            cloud_fog_end_distance: self.scalar(frame, SkyField::CloudFogEndDistance),
+            sun_angle: self.scalar(frame, EnvironmentAttribute::VisualSunAngle),
+            fog_start_distance: self.scalar(frame, EnvironmentAttribute::VisualFogStartDistance),
+            fog_end_distance: self.scalar(frame, EnvironmentAttribute::VisualFogEndDistance),
+            sky_fog_end_distance: self.scalar(frame, EnvironmentAttribute::VisualSkyFogEndDistance),
+            cloud_fog_end_distance: self
+                .scalar(frame, EnvironmentAttribute::VisualCloudFogEndDistance),
             render_distance,
             cloud_distance: CLOUD_DISTANCE,
             view_east,
