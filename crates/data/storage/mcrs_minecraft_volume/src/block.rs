@@ -1,4 +1,5 @@
 use core::num::NonZeroU16;
+use mcrs_minecraft_numeric::insert_sorted_by_key;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -100,6 +101,7 @@ enum Entries<'a> {
         values: &'a [BlockStateId],
         counts: &'a [NonZeroU16],
     },
+    Collected(&'a [PaletteEntry]),
 }
 
 impl<'a> Palette<'a> {
@@ -119,6 +121,7 @@ impl<'a> Palette<'a> {
         match self.0 {
             Entries::Uniform(_) => 1,
             Entries::Listed { values, .. } => values.len(),
+            Entries::Collected(entries) => entries.len(),
         }
     }
 
@@ -127,9 +130,10 @@ impl<'a> Palette<'a> {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (BlockStateId, u16)> + 'a {
-        let (uniform, values, counts) = match self.0 {
-            Entries::Uniform(state) => (Some(state), [].as_slice(), [].as_slice()),
-            Entries::Listed { values, counts } => (None, values, counts),
+        let (uniform, values, counts, entries) = match self.0 {
+            Entries::Uniform(state) => (Some(state), [].as_slice(), [].as_slice(), [].as_slice()),
+            Entries::Listed { values, counts } => (None, values, counts, [].as_slice()),
+            Entries::Collected(entries) => (None, [].as_slice(), [].as_slice(), entries),
         };
         uniform
             .map(|state| (state, LocalPos::COUNT as u16))
@@ -140,6 +144,7 @@ impl<'a> Palette<'a> {
                     .zip(counts)
                     .map(|(value, count)| (*value, count.get())),
             )
+            .chain(entries.iter().map(|entry| (entry.state, entry.count.get())))
     }
 
     pub fn any<F>(&self, mut f: F) -> bool
@@ -161,36 +166,43 @@ impl<'a> Palette<'a> {
 
 #[derive(Clone, Debug, Default)]
 pub struct PaletteBuffer {
-    values: Vec<BlockStateId>,
-    counts: Vec<NonZeroU16>,
+    entries: Vec<PaletteEntry>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct PaletteEntry {
+    state: BlockStateId,
+    count: NonZeroU16,
 }
 
 impl PaletteBuffer {
     pub fn collect<S: SectionBlocks + ?Sized>(&mut self, section: &S) -> Palette<'_> {
-        self.values.clear();
-        self.counts.clear();
+        self.entries.clear();
         let mut last: Option<(BlockStateId, usize)> = None;
         section.for_each(|_, state| {
             let slot = match last {
                 Some((previous, slot)) if previous == state => slot,
-                _ => match self.values.binary_search(&state) {
-                    Ok(slot) => slot,
-                    Err(slot) => {
-                        self.values.insert(slot, state);
-                        self.counts.insert(slot, NonZeroU16::MIN);
-                        last = Some((state, slot));
+                _ => {
+                    let Ok(slot) = self
+                        .entries
+                        .binary_search_by_key(&state, |entry| entry.state)
+                    else {
+                        let entry = PaletteEntry {
+                            state,
+                            count: NonZeroU16::MIN,
+                        };
+                        insert_sorted_by_key(&mut self.entries, entry, |entry| entry.state);
+                        last = None;
                         return;
-                    }
-                },
+                    };
+                    slot
+                }
             };
             last = Some((state, slot));
-            if let Some(count) = self.counts.get_mut(slot) {
-                *count = count.saturating_add(1);
+            if let Some(entry) = self.entries.get_mut(slot) {
+                entry.count = entry.count.saturating_add(1);
             }
         });
-        Palette(Entries::Listed {
-            values: &self.values,
-            counts: &self.counts,
-        })
+        Palette(Entries::Collected(&self.entries))
     }
 }

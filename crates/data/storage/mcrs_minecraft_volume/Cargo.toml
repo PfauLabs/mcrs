@@ -13,5 +13,6 @@ workspace = true
 
 [dependencies]
 mcrs_voxel.workspace = true
+mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_core.workspace = true
 thiserror.workspace = true
