@@ -548,21 +548,33 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         if !matches!(kind, HeightmapName::OceanFloorWg) || xs.is_empty() || zs.is_empty() {
             return scan_height_at_least(self, kind, xs, zs, floor);
         }
-        let outside_reaches = self.extent().min_y >= floor;
+        let min_y = self.extent().min_y;
+        let outside_reaches = min_y >= floor;
         for chunk_z in (zs.start >> 4)..=((zs.end - 1) >> 4) {
             for chunk_x in (xs.start >> 4)..=((xs.end - 1) >> 4) {
-                let terrain = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z))
-                    .and_then(|slot| self.snapshots.get(slot)?.terrain.as_ref());
-                let Some(terrain) = terrain else {
+                let x_from = xs.start.max(chunk_x * 16);
+                let x_to = xs.end.min(chunk_x * 16 + 16);
+                let z_from = zs.start.max(chunk_z * 16);
+                let z_to = zs.end.min(chunk_z * 16 + 16);
+                let Some(slot) = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z)) else {
+                    let at = BlockPos::new(x_from, min_y, z_from);
+                    self.denied_accesses
+                        .record(at, AccessKind::Read, Denied::Outside);
                     if outside_reaches {
                         return true;
                     }
                     continue;
                 };
-                let x_from = xs.start.max(chunk_x * 16);
-                let x_to = xs.end.min(chunk_x * 16 + 16);
-                let z_from = zs.start.max(chunk_z * 16);
-                let z_to = zs.end.min(chunk_z * 16 + 16);
+                let Some(terrain) = self
+                    .snapshots
+                    .get(slot)
+                    .and_then(|snapshot| snapshot.terrain.as_ref())
+                else {
+                    if outside_reaches {
+                        return true;
+                    }
+                    continue;
+                };
                 if terrain.solid_reaches(x_from..x_to, z_from..z_to, floor) {
                     return true;
                 }

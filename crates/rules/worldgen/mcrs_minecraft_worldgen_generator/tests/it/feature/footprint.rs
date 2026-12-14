@@ -2,6 +2,7 @@ use crate::fault::Checked;
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_voxel::BlockPos;
@@ -45,6 +46,8 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     enum Read {
         Block,
         Biome,
+        Height,
+        HeightScan,
     }
     let cases = [
         ("FEA-BND-003 block", Read::Block, [0, 8, -17], 1),
@@ -55,6 +58,14 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
             Read::Biome,
             [0, 40, 0],
             2,
+        ),
+        ("FEA-BND-003 heightmap", Read::Height, [32, 0, 0], 3),
+        ("a heightmap in the area", Read::Height, [31, 0, 0], 3),
+        (
+            "FEA-BND-003 heightmap scan",
+            Read::HeightScan,
+            [40, 0, 0],
+            4,
         ),
     ];
 
@@ -80,12 +91,30 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
             Read::Biome => {
                 region.biome(at);
             }
+            Read::Height => {
+                let min_y = region.extent().min_y;
+                assert_eq!(
+                    region.height(HeightmapName::MotionBlocking, x, z),
+                    min_y,
+                    "{name} at {at}"
+                );
+            }
+            Read::HeightScan => {
+                let floor = region.extent().min_y + 1;
+                let reaches = region.any_height_at_least(
+                    HeightmapName::OceanFloorWg,
+                    x..x + 8,
+                    z..z + 1,
+                    floor,
+                );
+                assert!(!reaches, "{name} at {at}");
+            }
         }
         assert_eq!(region.denied_accesses().count(), recorded, "{name} at {at}");
     }
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
     region.set(BlockPos::new(-33, 4, 0), dirt);
-    assert_eq!(region.denied_accesses().count(), 3);
+    assert_eq!(region.denied_accesses().count(), 5);
     assert_eq!(
         region.denied_accesses().first(),
         Some(DeniedAccess {

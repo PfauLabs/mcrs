@@ -120,7 +120,14 @@ pub trait WorldGenVolume:
     }
 
     fn height(&mut self, kind: HeightmapName, x: i32, z: i32) -> i32 {
-        self.heightmap(kind, x, z).unwrap_or(self.extent().min_y)
+        let min_y = self.extent().min_y;
+        let at = BlockPos::new(x, min_y, z);
+        if self.reach(at) == Reach::OutsideArea {
+            self.denied_accesses()
+                .record(at, AccessKind::Read, Denied::Outside);
+            return min_y;
+        }
+        self.heightmap(kind, x, z).unwrap_or(min_y)
     }
 
     fn any_height_at_least(
