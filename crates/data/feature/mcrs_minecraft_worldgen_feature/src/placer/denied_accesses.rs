@@ -26,13 +26,6 @@ impl DeniedAccesses {
         self.first.get_or_insert(DeniedAccess { at, kind, why });
     }
 
-    pub fn merge(&mut self, other: DeniedAccesses) {
-        self.count = self.count.saturating_add(other.count);
-        if self.first.is_none() {
-            self.first = other.first;
-        }
-    }
-
     pub fn count(&self) -> u32 {
         self.count
     }

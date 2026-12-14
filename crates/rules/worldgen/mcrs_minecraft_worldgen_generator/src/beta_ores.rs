@@ -2,10 +2,10 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
+use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature_place::ore_beta::{OreConfig, place_beta_ore};
 
 pub struct BetaOreBlockIds {
@@ -42,48 +42,45 @@ impl BetaOreBlockIds {
     }
 }
 
-fn place_ore<V: BlockVolumeMut, R: Random>(
+fn place_ore<V: WorldGenVolume, R: Random>(
     config: &OreConfig,
     count: i32,
     y_bound: i32,
     chunk: ColumnPos,
     volume: &mut V,
-    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     for _ in 0..count {
         let x = chunk.x * 16 + rng.next_i32_bound(16);
         let y = rng.next_i32_bound(y_bound);
         let z = chunk.z * 16 + rng.next_i32_bound(16);
-        place_beta_ore(config, BlockPos::new(x, y, z), volume, denied, rng);
+        place_beta_ore(config, BlockPos::new(x, y, z), volume, rng);
     }
 }
 
-fn place_clay<V: BlockVolumeMut, R: Random>(
+fn place_clay<V: WorldGenVolume, R: Random>(
     count: i32,
     origin_x: i32,
     origin_z: i32,
     ids: &BetaOreBlockIds,
     volume: &mut V,
-    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     for _ in 0..count {
         let x = origin_x + rng.next_i32_bound(16);
         let y = rng.next_i32_bound(128);
         let z = origin_z + rng.next_i32_bound(16);
-        place_clay_vein(BlockPos::new(x, y, z), ids, volume, denied, rng);
+        place_clay_vein(BlockPos::new(x, y, z), ids, volume, rng);
     }
 }
 
-fn place_clay_vein<V: BlockVolumeMut, R: Random>(
+fn place_clay_vein<V: WorldGenVolume, R: Random>(
     origin: BlockPos,
     ids: &BetaOreBlockIds,
     volume: &mut V,
-    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
-    if volume.block(origin) != Ok(ids.water) {
+    if volume.get(origin) != VoxelId(ids.water.number()) {
         return;
     }
     place_beta_ore(
@@ -94,14 +91,12 @@ fn place_clay_vein<V: BlockVolumeMut, R: Random>(
         },
         origin,
         volume,
-        denied,
         rng,
     );
 }
 
-pub fn apply_beta_ores_in<V: BlockVolumeMut>(
+pub fn apply_beta_ores_in<V: WorldGenVolume>(
     volume: &mut V,
-    denied: &mut DeniedAccesses,
     chunk_x: i32,
     chunk_z: i32,
     world_seed: i64,
@@ -109,12 +104,11 @@ pub fn apply_beta_ores_in<V: BlockVolumeMut>(
 ) {
     let mut rng =
         LegacyRandom::new(LegacyRandom::beta_chunk_seed(world_seed, chunk_x, chunk_z) as u64);
-    place_all_ores(volume, denied, chunk_x, chunk_z, &mut rng, ids);
+    place_all_ores(volume, chunk_x, chunk_z, &mut rng, ids);
 }
 
-pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
+pub fn place_all_ores<V: WorldGenVolume, R: Random>(
     volume: &mut V,
-    denied: &mut DeniedAccesses,
     chunk_x: i32,
     chunk_z: i32,
     rng: &mut R,
@@ -124,7 +118,7 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
     let origin_x = chunk_x * 16;
     let origin_z = chunk_z * 16;
 
-    place_clay(10, origin_x, origin_z, ids, volume, denied, rng);
+    place_clay(10, origin_x, origin_z, ids, volume, rng);
 
     for (state, count, size, y_bound) in [
         (ids.dirt, 20, 32, 128),
@@ -146,7 +140,6 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
             y_bound,
             ColumnPos::new(chunk_x, chunk_z),
             volume,
-            denied,
             rng,
         );
     }
@@ -164,7 +157,6 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
         &lapis_cfg,
         BlockPos::new(lapis_x, lapis_y, lapis_z),
         volume,
-        denied,
         rng,
     );
 }
@@ -174,15 +166,14 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_registry_fixtures::corpus;
-    use mcrs_minecraft_volume::BoxVolume;
-    use mcrs_voxel::BoundingBox;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
-    fn filled(state: BlockStateId) -> BoxVolume {
-        let bounds = BoundingBox {
-            min: BlockPos::new(-8, 40, -8),
-            max: BlockPos::new(40, 100, 40),
-        };
-        BoxVolume::filled(bounds, state).expect("a small box")
+    fn filled(state: BlockStateId) -> BoxRegion {
+        BoxRegion::new(
+            BlockPos::new(-8, 40, -8),
+            BlockPos::new(40, 100, 40),
+            VoxelId(state.number()),
+        )
     }
 
     #[test]
@@ -192,51 +183,34 @@ mod tests {
         let (sand, clay, water) = (ids.sand, ids.clay, ids.water);
 
         let mut shore = filled(ids.sand);
-        shore.set_block(origin, water).expect("inside the box");
-        place_clay_vein(
-            origin,
-            &ids,
-            &mut shore,
-            &mut DeniedAccesses::default(),
-            &mut LegacyRandom::new(7),
-        );
+        shore.seed(origin, VoxelId(water.number()));
+        place_clay_vein(origin, &ids, &mut shore, &mut LegacyRandom::new(7));
         assert!(
-            shore.iter().any(|(_, state)| state == clay),
+            shore.blocks.iter().any(|(_, state)| state == clay),
             "no clay placed"
         );
         assert!(
             shore
+                .blocks
                 .iter()
                 .all(|(_, state)| state == sand || state == clay || state == water),
             "the vein wrote something other than clay"
         );
 
         let mut rock = filled(ids.stone);
-        rock.set_block(origin, water).expect("inside the box");
-        place_clay_vein(
-            origin,
-            &ids,
-            &mut rock,
-            &mut DeniedAccesses::default(),
-            &mut LegacyRandom::new(7),
-        );
+        rock.seed(origin, VoxelId(water.number()));
+        place_clay_vein(origin, &ids, &mut rock, &mut LegacyRandom::new(7));
         assert!(
-            rock.iter().all(|(_, state)| state != clay),
+            rock.blocks.iter().all(|(_, state)| state != clay),
             "clay replaced stone"
         );
 
         let mut dry = filled(ids.sand);
         let untouched = LegacyRandom::new(7);
         let mut rng = untouched.clone();
-        place_clay_vein(
-            origin,
-            &ids,
-            &mut dry,
-            &mut DeniedAccesses::default(),
-            &mut rng,
-        );
+        place_clay_vein(origin, &ids, &mut dry, &mut rng);
         assert!(
-            dry.iter().all(|(_, state)| state == sand),
+            dry.blocks.iter().all(|(_, state)| state == sand),
             "clay started out of water"
         );
         assert_eq!(rng, untouched, "a vein that does not start draws nothing");

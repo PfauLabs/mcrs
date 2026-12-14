@@ -5,25 +5,19 @@ use std::rc::Rc;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BoxVolume;
-use mcrs_voxel::{BlockPos, BoundingBox};
+use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+use mcrs_voxel::BlockPos;
 
 use super::counting_rng::CountingRng;
 use crate::fault::Checked;
-use crate::fault::OrFault;
-use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 use mcrs_minecraft_worldgen_generator::{BetaOreBlockIds, place_all_ores};
 
-fn stone_volume(stone: VoxelId) -> Checked<BoxVolume> {
-    let bounds = BoundingBox {
-        min: BlockPos::new(-16, 0, -16),
-        max: BlockPos::new(31, 127, 31),
-    };
-    BoxVolume::filled(
-        bounds,
-        mcrs_minecraft_registry_fixtures::corpus_state_of(stone)
-            .or_fault("stone is outside the corpus")?,
+fn stone_volume(stone: VoxelId) -> BoxRegion {
+    BoxRegion::new(
+        BlockPos::new(-16, 0, -16),
+        BlockPos::new(31, 127, 31),
+        stone,
     )
-    .or_fault("a small box")
 }
 
 fn placed(volume: &BoxVolume, stone: VoxelId) -> Vec<((i32, i32), VoxelId)> {
@@ -49,18 +43,11 @@ const ORE_DRAW_COUNT_CHUNK_0_0_SEED_12345: u64 = 3737;
 
 const ORE_BLOCKS_CHUNK_0_0_SEED_12345: (usize, usize) = (964, 2580);
 
-fn drive(seed: i64, ids: &BetaOreBlockIds) -> Checked<(BoxVolume, u64)> {
+fn drive(seed: i64, ids: &BetaOreBlockIds) -> Checked<(BoxRegion, u64)> {
     let draws = Rc::new(Cell::new(0u64));
     let mut rng = CountingRng::new(seed as u64, draws.clone());
-    let mut volume = stone_volume(ids.stone.number().into())?;
-    place_all_ores(
-        &mut volume,
-        &mut DeniedAccesses::default(),
-        0,
-        0,
-        &mut rng,
-        ids,
-    );
+    let mut volume = stone_volume(ids.stone.number().into());
+    place_all_ores(&mut volume, 0, 0, &mut rng, ids);
     Ok((volume, draws.get()))
 }
 
@@ -69,7 +56,7 @@ fn veins_cross_the_column_border_on_the_pinned_draw_count() -> Checked {
     let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let (volume, draws) = drive(populate_seed(0, 0, 12345), &ids)?;
     assert_eq!(draws, ORE_DRAW_COUNT_CHUNK_0_0_SEED_12345);
-    let placed = placed(&volume, ids.stone.number().into());
+    let placed = placed(&volume.blocks, ids.stone.number().into());
 
     let own = placed.iter().filter(|(col, _)| *col == (0, 0)).count();
     let crossed = placed.len() - own;
@@ -143,14 +130,7 @@ fn the_region_takes_the_veins_the_box_takes() {
         &decoration,
         &mut cubes,
     );
-    apply_beta_ores_in(
-        &mut region,
-        &mut DeniedAccesses::default(),
-        center.x,
-        center.z,
-        12345,
-        &ids,
-    );
+    apply_beta_ores_in(&mut region, center.x, center.z, 12345, &ids);
 
     let mut counts = (0, 0);
     for (col, delta) in region.finish() {
@@ -229,14 +209,7 @@ fn the_populate_feature_is_the_populate_step() {
             .run(region, 0, &[], &mut DecorationScratch::default());
     });
     let direct = writes(&|region| {
-        apply_beta_ores_in(
-            region,
-            &mut DeniedAccesses::default(),
-            center.x,
-            center.z,
-            seed,
-            &ids,
-        );
+        apply_beta_ores_in(region, center.x, center.z, seed, &ids);
     });
 
     assert!(

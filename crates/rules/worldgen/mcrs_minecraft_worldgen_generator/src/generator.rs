@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedAccesses, Modifier, PlacerScratch, WorldGenVolume, WorldStates, place,
+    Modifier, PlacerScratch, WorldGenVolume, WorldStates, place,
 };
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
@@ -428,16 +428,13 @@ impl Generator {
             Generator::EndSpikes(config) => place_end_spike(config, region, rng, at),
             Generator::FillLayer(config) => place_fill_layer(config, region, at),
             Generator::BetaPopulate(populate) => {
-                let mut denied = DeniedAccesses::default();
                 apply_beta_ores_in(
                     region,
-                    &mut denied,
                     at.x >> 4,
                     at.z >> 4,
                     populate.world_seed,
                     &populate.ids,
                 );
-                region.denied_accesses().merge(denied);
                 true
             }
             Generator::ReplaceSingleBlock(config) => config.place_single(region, rng, at),
