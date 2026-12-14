@@ -1,7 +1,6 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_numeric::hex_pair;
 use sha1::{Digest, Sha1};
 
 use crate::RsaLoginError;
@@ -45,5 +44,18 @@ fn negate(magnitude: &mut [u8; 20]) {
         let (sum, overflow) = inverted.overflowing_add(u8::from(carry));
         *byte = sum;
         carry = overflow;
+    }
+}
+
+const fn hex_pair(byte: u8) -> [u8; 2] {
+    [hex_digit(byte >> 4), hex_digit(byte)]
+}
+
+const fn hex_digit(nibble: u8) -> u8 {
+    let nibble = nibble & 0xF;
+    if nibble < 10 {
+        b'0' + nibble
+    } else {
+        b'a' + nibble - 10
     }
 }

@@ -12,7 +12,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_numeric.workspace = true
 rsa = { workspace = true, features = ["encoding", "pkcs1v15"] }
 sha1.workspace = true
 

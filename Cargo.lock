@@ -9241,7 +9241,6 @@ dependencies = [
 name = "mcrs_minecraft_login_rsa"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_numeric",
  "rand 0.10.0",
  "rsa",
  "sha1",

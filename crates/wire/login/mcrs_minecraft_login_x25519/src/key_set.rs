@@ -7,7 +7,7 @@ use core::num::NonZeroUsize;
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
 use mcrs_minecraft_cipher::StreamKey;
-use mcrs_minecraft_numeric::{base32hex_digit, div_ceil_usize};
+use mcrs_minecraft_numeric::div_ceil_usize;
 use sha2::Sha256;
 
 use crate::{AgreedSecret, PublicKey};
@@ -237,6 +237,15 @@ fn push_group(text: &mut String, group: &[u8; 5], used: u32) {
         let shift = 5 * (GROUP_CHARACTERS - 1 - position);
         let digit = ((bits >> shift) & 31) as u8;
         text.push(char::from(base32hex_digit(digit)));
+    }
+}
+
+const fn base32hex_digit(value: u8) -> u8 {
+    let value = value & 0x1F;
+    if value < 10 {
+        b'0' + value
+    } else {
+        b'A' + value - 10
     }
 }
 
