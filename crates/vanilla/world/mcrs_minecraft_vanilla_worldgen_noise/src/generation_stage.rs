@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, Generat
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
+use mcrs_minecraft_numeric::pop_max_by_key;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
@@ -432,33 +433,40 @@ impl<D: Decoration> GenerationStage<D> {
             .retain(|col, _| col.square(reach).any(|u| wanted.contains_key(&u)));
     }
 
-    #[expect(clippy::disallowed_methods, reason = "get(at) just returned Some")]
     pub(crate) fn wake_parked(&mut self) {
-        let inputs = self
-            .ctx
+        let done = top_of_ladder(self.rungs());
+        let Self {
+            ctx,
+            store,
+            planner,
+            parked,
+            forgotten,
+            climbed,
+            touched,
+            ..
+        } = self;
+        let inputs = ctx
             .as_ref()
             .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()));
-        let mut at = 0;
-        while let Some(&col) = self.parked.get(at) {
-            let stage = self.store.stage(col);
+        parked.retain(|&col| {
+            let stage = store.stage(col);
             let waits = inputs.as_ref().is_some_and(|inputs| match stage {
-                Some(Stage::Planning) => self.planner.fill_waits(inputs, fill_group_span(col)),
-                _ => self.planner.starts_wait(inputs, col),
+                Some(Stage::Planning) => planner.fill_waits(inputs, fill_group_span(col)),
+                _ => planner.starts_wait(inputs, col),
             });
             if waits {
-                at += 1;
-                continue;
+                return true;
             }
-            self.parked.swap_remove(at);
             if stage == Some(Stage::Planning) {
-                self.store.forget(col);
-                self.forgotten.push(col);
-            } else if stage.is_some_and(|at| at >= top_of_ladder(self.rungs())) {
-                self.climbed.push(col);
+                store.forget(col);
+                forgotten.push(col);
+            } else if stage.is_some_and(|at| at >= done) {
+                climbed.push(col);
             } else {
-                self.touched.push(col);
+                touched.push(col);
             }
-        }
+            false
+        });
     }
 
     pub(crate) fn retain_plans(&mut self) {
@@ -935,22 +943,11 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the index comes from enumerate over the same vec"
-    )]
     fn warmest_fill_scratch(&mut self, fills: &[GroupFill<D>]) -> TerrainScratch {
-        let columns = || fills.iter().map(|fill| fill.col);
-        let warmest = self
-            .fill_scratches
-            .iter()
-            .map(|scratch| scratch.warm_columns(columns()))
-            .enumerate()
-            .max_by_key(|&(_, warm)| warm)
-            .map(|(at, _)| at);
-        warmest
-            .map(|at| self.fill_scratches.swap_remove(at))
-            .unwrap_or_default()
+        pop_max_by_key(&mut self.fill_scratches, |scratch| {
+            scratch.warm_columns(fills.iter().map(|fill| fill.col))
+        })
+        .unwrap_or_default()
     }
 
     fn continue_ladders(
