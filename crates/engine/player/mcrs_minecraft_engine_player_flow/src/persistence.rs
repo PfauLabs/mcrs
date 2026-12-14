@@ -115,6 +115,14 @@ impl Plugin for PlayerPersistencePlugin {
     }
 }
 
+fn decode<T: serde::de::DeserializeOwned>(
+    key: &'static str,
+    tag: &NbtTag,
+) -> Result<T, PersistedError> {
+    mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
+        .map_err(|source| PersistedError::Decode { key, source })
+}
+
 fn capture_pose(
     world: &World,
     player: Entity,
@@ -133,8 +141,7 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
         key: "Pos",
         source: mcrs_minecraft_nbt::Error::SerdeError(message),
     };
-    let pose: SavedTransform = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
-        .map_err(|source| PersistedError::Decode { key: "Pos", source })?;
+    let pose: SavedTransform = decode("Pos", tag)?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(pos) = pose.pos {
         if pos.iter().any(|v| !v.is_finite()) {
@@ -172,12 +179,7 @@ fn capture_uuid(
 }
 
 fn apply_uuid(_: &mut World, _: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    mcrs_minecraft_nbt_serde::tag_deserializer::from_tag::<Ints<4>>(tag.clone())
-        .map(drop)
-        .map_err(|source| PersistedError::Decode {
-            key: "UUID",
-            source,
-        })
+    decode::<Ints<4>>("UUID", tag).map(drop)
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -219,11 +221,7 @@ fn capture_vitals(
 }
 
 fn apply_vitals(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let saved: SavedVitals = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
-        .map_err(|source| PersistedError::Decode {
-            key: HEALTH_KEY,
-            source,
-        })?;
+    let saved: SavedVitals = decode(HEALTH_KEY, tag)?;
     let max_health = max_health(world.get::<AttributeInstances>(player));
     let mut vitals = world
         .get::<Vitals>(player)
@@ -372,11 +370,7 @@ fn capture_abilities(
 }
 
 fn apply_abilities(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
-    let abilities: Abilities = mcrs_minecraft_nbt_serde::tag_deserializer::from_tag(tag.clone())
-        .map_err(|source| PersistedError::Decode {
-            key: ABILITIES_KEY,
-            source,
-        })?;
+    let abilities: Abilities = decode(ABILITIES_KEY, tag)?;
     let mode = world.get::<PlayerGameMode>(player).map(|mode| mode.0);
     world
         .get_entity_mut(player)

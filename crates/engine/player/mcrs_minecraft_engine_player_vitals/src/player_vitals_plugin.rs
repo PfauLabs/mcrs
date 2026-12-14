@@ -1,5 +1,5 @@
 use crate::hide_dead_players::hide_dead_players;
-use crate::player_invulnerability::{fill_player_invulnerability, invulnerable};
+use crate::player_invulnerability::fill_player_invulnerability;
 use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_player_flow::max_health;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_game_mode::PlayerGameMode;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerVitalsPlugin;
@@ -106,15 +105,12 @@ impl Plugin for PlayerVitalsPlugin {
 fn give_spawned_player_vitals(
     add: On<Add<Player>>,
     attributes: Query<&AttributeInstances>,
-    modes: Query<&PlayerGameMode>,
     mut commands: Commands,
 ) {
     let player = add.event().entity;
-    let mut defence = Defence::default();
-    defence.ability_invulnerable = modes.get(player).is_ok_and(|mode| invulnerable(mode.0));
     commands.entity(player).insert_if_new((
         Vitals::new(max_health(attributes.get(player).ok())),
         HitRecord::default(),
-        defence,
+        Defence::default(),
     ));
 }
