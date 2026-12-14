@@ -59,7 +59,7 @@ pub fn build_tree_tables(resolver: &Resolver<'_>, world: &WorldStates) -> Compil
         valid_tree_pos: union_masks(&[&air, &replaceable_by_trees]),
         logs: logs.clone(),
         air_or_leaves: union_masks(&[&air, &leaves]),
-        persistent: boolean_mask(blocks, "persistent", true),
+        persistent: persistent_mask(blocks),
         axis: property_table(blocks, "axis", ["x", "y", "z"]),
         waterlogged: property_table(blocks, "waterlogged", ["false", "true"]),
     };
@@ -119,10 +119,10 @@ fn aged_facings<const AGES: usize>(
     })
 }
 
-fn boolean_mask(blocks: &BlockDefinitions, property: &str, wanted: bool) -> StateMask {
+fn persistent_mask(blocks: &BlockDefinitions) -> StateMask {
     let mut mask = empty_mask(blocks);
-    for (state, value) in with_property(blocks, property) {
-        if *value == PropertyValue::Bool(wanted) {
+    for (state, value) in with_property(blocks, "persistent") {
+        if *value == PropertyValue::Bool(true) {
             mask.insert(state.0 as usize);
         }
     }

@@ -324,7 +324,7 @@ fn block_layout(entry: &BlockEntry) -> BlockLayout {
 pub fn world_states(blocks: &BlockDefinitions, registries: &Registries) -> Compiled<WorldStates> {
     let providers = BTreeMap::new();
     let resolver = Resolver::without_tables(blocks, registries, 0, &[], &providers)?;
-    Ok(resolver.world_states())
+    resolver.world_states()
 }
 
 pub struct Resolver<'a> {
@@ -520,38 +520,38 @@ impl<'a> Resolver<'a> {
         })
     }
 
-    fn world_states(&self) -> WorldStates {
-        let water = self.states(StateQuery::Fluids(
+    fn world_states(&self) -> Compiled<WorldStates> {
+        let water = self.mask(StateQuery::Fluids(
             &named(Fluid::Water.location().into()),
             &StatePropertiesPredicate::ANY,
-        ));
-        let lava = self.states(StateQuery::Fluids(
+        ))?;
+        let lava = self.mask(StateQuery::Fluids(
             &named(Fluid::Lava.location().into()),
             &StatePropertiesPredicate::ANY,
-        ));
-        let block = |block: Block| block_mask(self, &[block]).unwrap_or_default();
+        ))?;
+        let block = |block: Block| block_mask(self, &[block]);
         let water_source = self.state_mask(|state| {
             state
                 .fluid
                 .is_some_and(|f| f.source && f.fluid == Fluid::Water.id())
         });
-        let mut freezable_water = (*block(Block::Water)).clone();
+        let mut freezable_water = (*block(Block::Water)?).clone();
         freezable_water.intersect_with(&water_source);
-        WorldStates {
+        Ok(WorldStates {
             state_count: StateCount(self.blocks.state_count()),
             air: self.default_state_of(Block::Air.id()),
             cave_air: self.default_state_of(Block::CaveAir.id()),
             water: self.default_state_of(Block::Water.id()),
             lava: self.default_state_of(Block::Lava.id()),
             air_states: self.flag_mask(BlockStateFlags::IS_AIR),
-            water_states: block(Block::Water),
-            lava_states: block(Block::Lava),
-            water_fluid: water.clone().unwrap_or_default(),
+            water_states: block(Block::Water)?,
+            lava_states: block(Block::Lava)?,
+            water_fluid: water.clone(),
             water_source,
             freezable_water: Arc::new(freezable_water),
-            lava_fluid: lava.clone().unwrap_or_default(),
+            lava_fluid: lava.clone(),
             any_source_fluid: self.state_mask(|state| state.fluid.is_some_and(|f| f.source)),
-            any_fluid: union_masks(&[&water.unwrap_or_default(), &lava.unwrap_or_default()]),
+            any_fluid: union_masks(&[&water, &lava]),
             replaceable: self.shape_masks.replaceable.clone(),
             solid: self.shape_masks.solid.clone(),
             solid_render: self.flag_mask(BlockStateFlags::IS_SOLID_RENDER),
@@ -559,14 +559,14 @@ impl<'a> Resolver<'a> {
             center_down: Arc::new(face_support(self.blocks).center_down),
             empty_collision: self
                 .state_mask(|state| self.blocks.shape(state.collision_shape).is_empty()),
-            bedrock: block(Block::Bedrock),
-            unrotated: union_masks(&[&block(Block::Fire), &block(Block::ChorusPlant)]),
+            bedrock: block(Block::Bedrock)?,
+            unrotated: union_masks(&[&block(Block::Fire)?, &block(Block::ChorusPlant)?]),
             unmirrored: union_masks(&[
-                &block(Block::Fire),
-                &block(Block::ChorusPlant),
-                &block(Block::Anvil),
-                &block(Block::ChippedAnvil),
-                &block(Block::DamagedAnvil),
+                &block(Block::Fire)?,
+                &block(Block::ChorusPlant)?,
+                &block(Block::Anvil)?,
+                &block(Block::ChippedAnvil)?,
+                &block(Block::DamagedAnvil)?,
             ]),
             has_block_entity: self.flag_mask(BlockStateFlags::HAS_BLOCK_ENTITY),
             block_of_state: self
@@ -580,7 +580,7 @@ impl<'a> Resolver<'a> {
                 .states()
                 .map(|id| fluid_state_number(self.blocks.state(id).fluid))
                 .collect(),
-        }
+        })
     }
 
     pub fn block_of(&self, block: Id<Block>) -> Compiled<&BlockEntry> {

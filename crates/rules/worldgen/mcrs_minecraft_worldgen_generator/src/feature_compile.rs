@@ -64,7 +64,7 @@ use mcrs_minecraft_worldgen_vegetation_place::huge_mushroom::{CompiledHugeMushro
 use mcrs_minecraft_worldgen_vegetation_place::multiface_growth::{
     CompiledMultifaceGrowth, valid_directions,
 };
-use mcrs_minecraft_worldgen_vegetation_place::patch::CompiledVegetationPatch;
+use mcrs_minecraft_worldgen_vegetation_place::patch::{CompiledVegetationPatch, PatchWater};
 use mcrs_minecraft_worldgen_vegetation_place::sculk_patch::CompiledSculkPatch;
 use mcrs_minecraft_worldgen_vegetation_place::simple_block::CompiledSimpleBlock;
 use std::sync::Arc;
@@ -313,11 +313,16 @@ pub(crate) fn compile_generator(
             Generator::Sequence(entries)
         }
         Feature::VegetationPatch(config) => {
-            compile_vegetation_patch(config, false, trees, resolver, world, corpus)?
+            compile_vegetation_patch(config, PatchWater::Dry, trees, resolver, world, corpus)?
         }
-        Feature::WaterloggedVegetationPatch(config) => {
-            compile_vegetation_patch(config, true, trees, resolver, world, corpus)?
-        }
+        Feature::WaterloggedVegetationPatch(config) => compile_vegetation_patch(
+            config,
+            PatchWater::Waterlogged,
+            trees,
+            resolver,
+            world,
+            corpus,
+        )?,
         Feature::Disk {
             state_provider,
             target,
@@ -1031,7 +1036,7 @@ const DELTA_CANNOT_REPLACE: &[Block] = &[
 
 fn compile_vegetation_patch(
     config: &mcrs_minecraft_worldgen_feature::proto::VegetationPatchConfig,
-    waterlogged: bool,
+    water: PatchWater,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
     world: &WorldStates,
@@ -1047,7 +1052,7 @@ fn compile_vegetation_patch(
         vegetation_chance: config.vegetation_chance.0 as f32,
         xz_radius: config.xz_radius.clone(),
         extra_edge_column_chance: config.extra_edge_column_chance.0 as f32,
-        waterlogged,
+        water,
         tables: resolver.tables.clone(),
     };
     Ok(Generator::VegetationPatch {
