@@ -21,7 +21,6 @@ mcrs_minecraft_block_model.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_column.workspace = true
 mcrs_minecraft_codec.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }

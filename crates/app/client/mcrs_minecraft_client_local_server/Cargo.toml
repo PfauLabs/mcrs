@@ -21,14 +21,12 @@ mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_login.workspace = true
-mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_engine_packet_events.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load.workspace = true
