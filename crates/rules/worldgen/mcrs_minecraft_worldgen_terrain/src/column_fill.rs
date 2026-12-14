@@ -20,6 +20,7 @@ pub struct ColumnCaches {
     pub(crate) planes: LatticePlanes,
     pub(crate) aquifer: AquiferMemory,
     pub(crate) fiddle: FiddleCache,
+    pub(crate) fill: FillBuffers,
 }
 
 pub const NO_TOP: i32 = i32::MIN;
@@ -47,17 +48,15 @@ fn fill_column(
     fluid: &mut FluidField<'_>,
     beard: Option<&Beard>,
     planes: &mut LatticePlanes,
+    fill: &mut FillBuffers,
 ) {
     let noise_router = &terrain.router;
     let default_block = noise_router.default_block_state;
-    let mut fill = FillBuffers::default();
 
     let Some(cells) = chunk_cells(noise_router, block_x, block_z) else {
-        return fill_column_dense(
-            column, block_x, block_z, terrain, tops, fluid, beard, &mut fill,
-        );
+        return fill_column_dense(column, block_x, block_z, terrain, tops, fluid, beard, fill);
     };
-    let mut lattice = ChunkLattice::fill(noise_router, &cells, beard, &mut fill, planes);
+    let mut lattice = ChunkLattice::fill(noise_router, &cells, beard, fill, planes);
     let cell = cells.step_block();
 
     for cell_z in 0..cells.size().z {
@@ -77,10 +76,10 @@ fn fill_column(
                 let verdict = if beard.is_some_and(|beard| beard.reaches(&grid)) {
                     CellFill::Mixed
                 } else {
-                    lattice.classify(noise_router, at, &grid, fluid, &mut fill)
+                    lattice.classify(noise_router, at, &grid, fluid, fill)
                 };
                 if verdict == CellFill::Mixed && !lattice.holds(cell_y) {
-                    lattice.extend(noise_router, &cells, &mut fill, planes);
+                    lattice.extend(noise_router, &cells, fill, planes);
                 }
                 match verdict {
                     CellFill::Solid => {
@@ -101,7 +100,7 @@ fn fill_column(
                         }
                     }
                     CellFill::Mixed => fill_blocks(
-                        column, index, &grid, base, terrain, tops, fluid, beard, &mut fill,
+                        column, index, &grid, base, terrain, tops, fluid, beard, fill,
                     ),
                 }
             }
@@ -326,6 +325,7 @@ pub fn fill_column_dense_any<'a>(
         &mut fluid,
         beard,
         &mut caches.planes,
+        &mut caches.fill,
     );
     fluid.keep_memory(&mut caches.aquifer);
     FilledColumn {

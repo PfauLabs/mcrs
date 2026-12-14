@@ -128,7 +128,6 @@ pub fn apply_material_surface(
     );
 
     let fill_tops = *tops;
-    let mut settled = Vec::new();
     for x in 0..16 {
         for z in 0..16 {
             let (bx, bz) = (block_x + x, block_z + z);
@@ -184,14 +183,7 @@ pub fn apply_material_surface(
                         depth_above,
                         water_level,
                     } => {
-                        eval.settled_runs(
-                            top,
-                            bottom,
-                            ceiling,
-                            depth_above,
-                            water_level,
-                            &mut settled,
-                        );
+                        eval.settled_runs(top, bottom, ceiling, depth_above, water_level);
                         run = 0;
                         run_bottom = bottom;
                         Descent::Step
@@ -210,12 +202,20 @@ pub fn apply_material_surface(
                         depth_below,
                         water_level,
                     } => {
-                        while settled.get(run).is_some_and(|&(from, _, _)| y < from) {
+                        while eval
+                            .settled()
+                            .get(run)
+                            .is_some_and(|&(from, _, _)| y < from)
+                        {
                             run += 1;
                         }
                         let mut span = None;
-                        let current = settled.get(run).filter(|&&(_, to, _)| y <= to);
-                        let mut state = if let Some(&(from, _, entry)) = current {
+                        let current = eval
+                            .settled()
+                            .get(run)
+                            .copied()
+                            .filter(|&(_, to, _)| y <= to);
+                        let mut state = if let Some((from, _, entry)) = current {
                             let (entry, entry_bottom) = match entry {
                                 SettledState::Gradient(id) => (eval.draw_gradient(id, y), y),
                                 entry => (entry, from),

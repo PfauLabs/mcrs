@@ -50,6 +50,7 @@ pub struct MaterialScratch {
     column: ColumnScratch,
     band_answers: Vec<BandOutcome>,
     band_pieces: Vec<(i32, i32, SettledState)>,
+    settled: Vec<(i32, i32, SettledState)>,
     band_pending: Vec<Pending>,
     band_ys: Vec<f64>,
     band_values: Vec<f32>,
@@ -395,18 +396,22 @@ where
         ceiling: i32,
         depth_above: i32,
         water_level: i32,
-        out: &mut Vec<(i32, i32, SettledState)>,
     ) {
+        let mut out = std::mem::take(&mut self.scratch.settled);
         out.clear();
         self.scratch.gradients.clear();
         self.close_window();
-        if self.scratch.bypass_shortcuts {
-            return;
+        if !self.scratch.bypass_shortcuts {
+            if top - bottom >= SHORT_RUN {
+                self.settle_run(top, bottom, ceiling, depth_above, water_level, &mut out);
+            }
+            self.open_window(top, bottom, &out);
         }
-        if top - bottom >= SHORT_RUN {
-            self.settle_run(top, bottom, ceiling, depth_above, water_level, out);
-        }
-        self.open_window(top, bottom, out);
+        self.scratch.settled = out;
+    }
+
+    pub fn settled(&self) -> &[(i32, i32, SettledState)] {
+        &self.scratch.settled
     }
 
     fn close_window(&mut self) {
@@ -1809,8 +1814,8 @@ mod tests {
             &[0],
         );
         eval.begin_strip(0, 0, 0, 0);
-        let mut settled = Vec::new();
-        eval.settled_runs(20, 10, 20, 1, NO_WATER, &mut settled);
+        eval.settled_runs(20, 10, 20, 1, NO_WATER);
+        let settled = eval.settled().to_vec();
 
         let mut covered = 0;
         for &(lo, hi, state) in &settled {
