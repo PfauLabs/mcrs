@@ -1,5 +1,5 @@
 use crate::error::{ArgumentError, CommandSyntaxError};
-use crate::vanilla_argument::{VanillaArgument, VanillaLookup};
+use crate::vanilla_argument::{VanillaArgument, VanillaLookup, parser_key};
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
@@ -142,10 +142,7 @@ fn argument(
     suggestions: ClientSuggestions,
     registries: &[ResourceLocation<'static>],
 ) -> ClientArgument {
-    let key = usize::try_from(parser.id.0)
-        .ok()
-        .and_then(|index| parser::ENTRIES.get(index))
-        .copied();
+    let key = parser_key(parser.id);
     let grammar = VanillaArgument::from_wire(parser, |name| {
         registries
             .iter()
