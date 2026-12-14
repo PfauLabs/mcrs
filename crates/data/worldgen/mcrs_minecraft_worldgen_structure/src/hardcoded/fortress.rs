@@ -27,20 +27,27 @@ struct Weight {
     kind: FortressKind,
     weight: i32,
     max_place_count: i32,
-    allow_in_row: bool,
+    row: Row,
 }
 
-const fn entry(
-    kind: FortressKind,
-    weight: i32,
-    max_place_count: i32,
-    allow_in_row: bool,
-) -> Weight {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Row {
+    Single,
+    Repeatable,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Zone {
+    Bridge,
+    Castle,
+}
+
+const fn entry(kind: FortressKind, weight: i32, max_place_count: i32, row: Row) -> Weight {
     Weight {
         kind,
         weight,
         max_place_count,
-        allow_in_row,
+        row,
     }
 }
 
@@ -68,7 +75,7 @@ struct Layout {
     pending: Vec<usize>,
     bridge: Table,
     castle: Table,
-    previous: Option<(bool, usize)>,
+    previous: Option<(Zone, usize)>,
     start_min: IVec3,
 }
 
@@ -79,21 +86,21 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
         SmallCorridorRightTurn, StairsRoom, StalkRoom,
     };
     let bridge_weights = [
-        entry(BridgeStraight, 30, 0, true),
-        entry(BridgeCrossing, 10, 4, false),
-        entry(RoomCrossing, 10, 4, false),
-        entry(StairsRoom, 10, 3, false),
-        entry(MonsterThrone, 5, 2, false),
-        entry(CastleEntrance, 5, 1, false),
+        entry(BridgeStraight, 30, 0, Row::Repeatable),
+        entry(BridgeCrossing, 10, 4, Row::Single),
+        entry(RoomCrossing, 10, 4, Row::Single),
+        entry(StairsRoom, 10, 3, Row::Single),
+        entry(MonsterThrone, 5, 2, Row::Single),
+        entry(CastleEntrance, 5, 1, Row::Single),
     ];
     let castle_weights = [
-        entry(SmallCorridor, 25, 0, true),
-        entry(SmallCorridorCrossing, 15, 5, false),
-        entry(SmallCorridorRightTurn { chest: false }, 5, 10, false),
-        entry(SmallCorridorLeftTurn { chest: false }, 5, 10, false),
-        entry(CorridorStairs, 10, 3, true),
-        entry(CorridorBalcony, 7, 2, false),
-        entry(StalkRoom, 5, 2, false),
+        entry(SmallCorridor, 25, 0, Row::Repeatable),
+        entry(SmallCorridorCrossing, 15, 5, Row::Single),
+        entry(SmallCorridorRightTurn { chest: false }, 5, 10, Row::Single),
+        entry(SmallCorridorLeftTurn { chest: false }, 5, 10, Row::Single),
+        entry(CorridorStairs, 10, 3, Row::Repeatable),
+        entry(CorridorBalcony, 7, 2, Row::Single),
+        entry(StalkRoom, 5, 2, Row::Single),
     ];
     let rng = &mut site.rng;
     let origin = ctx.chunk.min_block(START_Y).as_ivec3() + IVec3::new(2, 0, 2);
@@ -121,8 +128,11 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
 }
 
 impl Layout {
-    fn table(&self, castle: bool) -> &Table {
-        if castle { &self.castle } else { &self.bridge }
+    fn table(&self, zone: Zone) -> &Table {
+        match zone {
+            Zone::Castle => &self.castle,
+            Zone::Bridge => &self.bridge,
+        }
     }
 
     fn add_children(&mut self, index: usize, rng: &mut LegacyRandom) {
@@ -138,39 +148,47 @@ impl Layout {
         let orientation = piece.orientation;
         match piece.kind {
             BridgeCrossing => {
-                self.child(index, rng, Forward, 8, 3, false);
-                self.child(index, rng, Left, 3, 8, false);
-                self.child(index, rng, Right, 3, 8, false);
+                self.child(index, rng, Forward, 8, 3, Zone::Bridge);
+                self.child(index, rng, Left, 3, 8, Zone::Bridge);
+                self.child(index, rng, Right, 3, 8, Zone::Bridge);
             }
-            BridgeStraight => self.child(index, rng, Forward, 1, 3, false),
+            BridgeStraight => self.child(index, rng, Forward, 1, 3, Zone::Bridge),
             RoomCrossing => {
-                self.child(index, rng, Forward, 2, 0, false);
-                self.child(index, rng, Left, 0, 2, false);
-                self.child(index, rng, Right, 0, 2, false);
+                self.child(index, rng, Forward, 2, 0, Zone::Bridge);
+                self.child(index, rng, Left, 0, 2, Zone::Bridge);
+                self.child(index, rng, Right, 0, 2, Zone::Bridge);
             }
-            StairsRoom => self.child(index, rng, Right, 6, 2, false),
-            CastleEntrance => self.child(index, rng, Forward, 5, 3, true),
-            SmallCorridor | CorridorStairs => self.child(index, rng, Forward, 1, 0, true),
+            StairsRoom => self.child(index, rng, Right, 6, 2, Zone::Bridge),
+            CastleEntrance => self.child(index, rng, Forward, 5, 3, Zone::Castle),
+            SmallCorridor | CorridorStairs => self.child(index, rng, Forward, 1, 0, Zone::Castle),
             SmallCorridorCrossing => {
-                self.child(index, rng, Forward, 1, 0, true);
-                self.child(index, rng, Left, 0, 1, true);
-                self.child(index, rng, Right, 0, 1, true);
+                self.child(index, rng, Forward, 1, 0, Zone::Castle);
+                self.child(index, rng, Left, 0, 1, Zone::Castle);
+                self.child(index, rng, Right, 0, 1, Zone::Castle);
             }
-            SmallCorridorRightTurn { .. } => self.child(index, rng, Right, 0, 1, true),
-            SmallCorridorLeftTurn { .. } => self.child(index, rng, Left, 0, 1, true),
+            SmallCorridorRightTurn { .. } => self.child(index, rng, Right, 0, 1, Zone::Castle),
+            SmallCorridorLeftTurn { .. } => self.child(index, rng, Left, 0, 1, Zone::Castle),
             CorridorBalcony => {
                 let offset = match orientation {
                     Orientation::West | Orientation::North => 5,
                     Orientation::South | Orientation::East => 1,
                 };
-                let castle = rng.next_i32_bound(8) > 0;
-                self.child(index, rng, Left, 0, offset, castle);
-                let castle = rng.next_i32_bound(8) > 0;
-                self.child(index, rng, Right, 0, offset, castle);
+                let zone = if rng.next_i32_bound(8) > 0 {
+                    Zone::Castle
+                } else {
+                    Zone::Bridge
+                };
+                self.child(index, rng, Left, 0, offset, zone);
+                let zone = if rng.next_i32_bound(8) > 0 {
+                    Zone::Castle
+                } else {
+                    Zone::Bridge
+                };
+                self.child(index, rng, Right, 0, offset, zone);
             }
             StalkRoom => {
-                self.child(index, rng, Forward, 5, 3, true);
-                self.child(index, rng, Forward, 5, 11, true);
+                self.child(index, rng, Forward, 5, 3, Zone::Castle);
+                self.child(index, rng, Forward, 5, 11, Zone::Castle);
             }
             BridgeEndFiller { .. } | MonsterThrone => {}
         }
@@ -183,7 +201,7 @@ impl Layout {
         side: Side,
         a: i32,
         b: i32,
-        castle: bool,
+        zone: Zone,
     ) {
         let Some(piece) = self.pieces.get(parent) else {
             return;
@@ -221,7 +239,7 @@ impl Layout {
                 Orientation::South,
             ),
         };
-        self.generate_and_add(rng, foot, direction, depth, castle);
+        self.generate_and_add(rng, foot, direction, depth, zone);
     }
 
     fn generate_and_add(
@@ -230,13 +248,13 @@ impl Layout {
         foot: IVec3,
         direction: Orientation,
         depth: i32,
-        castle: bool,
+        zone: Zone,
     ) {
         if (foot.x - self.start_min.x).abs() > REACH || (foot.z - self.start_min.z).abs() > REACH {
             self.end_filler(rng, foot, direction, depth);
             return;
         }
-        if let Some(piece) = self.generate_piece(rng, foot, direction, depth + 1, castle) {
+        if let Some(piece) = self.generate_piece(rng, foot, direction, depth + 1, zone) {
             self.pending.push(self.pieces.len());
             self.pieces.push(piece);
         }
@@ -248,34 +266,33 @@ impl Layout {
         foot: IVec3,
         direction: Orientation,
         depth: i32,
-        castle: bool,
+        zone: Zone,
     ) -> Option<FortressPiece> {
-        if let Some(total) = self.table(castle).total_weight().filter(|&total| total > 0)
+        if let Some(total) = self.table(zone).total_weight().filter(|&total| total > 0)
             && depth <= MAX_DEPTH
         {
             for _ in 0..5 {
                 let mut selection = rng.next_i32_bound(total);
-                let table = self.table(castle);
+                let table = self.table(zone);
                 for (position, &(entry, table_entry)) in table.available.iter().enumerate() {
                     let weight = table_entry.weight;
                     selection -= weight.weight;
                     if selection >= 0 {
                         continue;
                     }
-                    let previous = self.previous == Some((castle, entry));
-                    if !table_entry.valid() || (previous && !weight.allow_in_row) {
+                    let previous = self.previous == Some((zone, entry));
+                    if !table_entry.valid() || (previous && weight.row == Row::Single) {
                         break;
                     }
                     let Some(piece) = self.create(rng, weight.kind, foot, direction, depth) else {
                         continue;
                     };
-                    let table = if castle {
-                        &mut self.castle
-                    } else {
-                        &mut self.bridge
+                    let table = match zone {
+                        Zone::Castle => &mut self.castle,
+                        Zone::Bridge => &mut self.bridge,
                     };
                     table.placed(position);
-                    self.previous = Some((castle, entry));
+                    self.previous = Some((zone, entry));
                     return Some(piece);
                 }
             }

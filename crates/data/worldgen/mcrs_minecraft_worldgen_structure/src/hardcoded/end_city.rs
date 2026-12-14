@@ -101,6 +101,12 @@ enum Section {
     FatTower,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Overwrite {
+    Keep,
+    Replace,
+}
+
 struct City<'a> {
     frozen: &'a FrozenStructures,
     rng: LegacyRandom,
@@ -119,7 +125,10 @@ impl City<'_> {
         rotation: Rotation,
         pieces: &mut Vec<EndCityPiece>,
     ) -> Option<bool> {
-        let mut last = add(pieces, self.piece(BASE_FLOOR, position, rotation, true)?);
+        let mut last = add(
+            pieces,
+            self.piece(BASE_FLOOR, position, rotation, Overwrite::Replace)?,
+        );
         last = add(
             pieces,
             self.add_piece(
@@ -127,16 +136,28 @@ impl City<'_> {
                 IVec3::new(-1, 0, -1),
                 SECOND_FLOOR_1,
                 rotation,
-                false,
+                Overwrite::Keep,
             )?,
         );
         last = add(
             pieces,
-            self.add_piece(&last, IVec3::new(-1, 4, -1), THIRD_FLOOR_1, rotation, false)?,
+            self.add_piece(
+                &last,
+                IVec3::new(-1, 4, -1),
+                THIRD_FLOOR_1,
+                rotation,
+                Overwrite::Keep,
+            )?,
         );
         last = add(
             pieces,
-            self.add_piece(&last, IVec3::new(-1, 8, -1), THIRD_ROOF, rotation, true)?,
+            self.add_piece(
+                &last,
+                IVec3::new(-1, 8, -1),
+                THIRD_ROOF,
+                rotation,
+                Overwrite::Replace,
+            )?,
         );
         self.recursive_children(Section::Tower, 1, &last, IVec3::ZERO, pieces)
     }
@@ -146,14 +167,14 @@ impl City<'_> {
         name: ResourceLocation<'static>,
         position: IVec3,
         rotation: Rotation,
-        overwrite: bool,
+        overwrite: Overwrite,
     ) -> Option<EndCityPiece> {
         let (template, size) = self.frozen.sized_template(name)?;
         Some(EndCityPiece {
             template,
             position,
             rotation,
-            overwrite,
+            overwrite: overwrite == Overwrite::Replace,
             bounds: PieceBox::new(bounding_box(
                 size,
                 position,
@@ -171,7 +192,7 @@ impl City<'_> {
         offset: IVec3,
         name: ResourceLocation<'static>,
         rotation: Rotation,
-        overwrite: bool,
+        overwrite: Overwrite,
     ) -> Option<EndCityPiece> {
         let position =
             parent.position + transform(offset, Mirror::None, parent.rotation, IVec3::ZERO);
@@ -244,13 +265,19 @@ impl City<'_> {
         let rotation = parent.rotation;
         let mut last = add(
             pieces,
-            self.add_piece(parent, offset, BASE_FLOOR, rotation, true)?,
+            self.add_piece(parent, offset, BASE_FLOOR, rotation, Overwrite::Replace)?,
         );
         match self.rng.next_i32_bound(3) {
             0 => {
                 add(
                     pieces,
-                    self.add_piece(&last, IVec3::new(-1, 4, -1), BASE_ROOF, rotation, true)?,
+                    self.add_piece(
+                        &last,
+                        IVec3::new(-1, 4, -1),
+                        BASE_ROOF,
+                        rotation,
+                        Overwrite::Replace,
+                    )?,
                 );
             }
             1 => {
@@ -261,12 +288,18 @@ impl City<'_> {
                         IVec3::new(-1, 0, -1),
                         SECOND_FLOOR_2,
                         rotation,
-                        false,
+                        Overwrite::Keep,
                     )?,
                 );
                 last = add(
                     pieces,
-                    self.add_piece(&last, IVec3::new(-1, 8, -1), SECOND_ROOF, rotation, false)?,
+                    self.add_piece(
+                        &last,
+                        IVec3::new(-1, 8, -1),
+                        SECOND_ROOF,
+                        rotation,
+                        Overwrite::Keep,
+                    )?,
                 );
                 self.recursive_children(Section::Tower, depth + 1, &last, IVec3::ZERO, pieces)?;
             }
@@ -278,16 +311,28 @@ impl City<'_> {
                         IVec3::new(-1, 0, -1),
                         SECOND_FLOOR_2,
                         rotation,
-                        false,
+                        Overwrite::Keep,
                     )?,
                 );
                 last = add(
                     pieces,
-                    self.add_piece(&last, IVec3::new(-1, 4, -1), THIRD_FLOOR_2, rotation, false)?,
+                    self.add_piece(
+                        &last,
+                        IVec3::new(-1, 4, -1),
+                        THIRD_FLOOR_2,
+                        rotation,
+                        Overwrite::Keep,
+                    )?,
                 );
                 last = add(
                     pieces,
-                    self.add_piece(&last, IVec3::new(-1, 8, -1), THIRD_ROOF, rotation, true)?,
+                    self.add_piece(
+                        &last,
+                        IVec3::new(-1, 8, -1),
+                        THIRD_ROOF,
+                        rotation,
+                        Overwrite::Replace,
+                    )?,
                 );
                 self.recursive_children(Section::Tower, depth + 1, &last, IVec3::ZERO, pieces)?;
             }
@@ -309,18 +354,30 @@ impl City<'_> {
         );
         let mut last = add(
             pieces,
-            self.add_piece(parent, base, TOWER_BASE, rotation, true)?,
+            self.add_piece(parent, base, TOWER_BASE, rotation, Overwrite::Replace)?,
         );
         last = add(
             pieces,
-            self.add_piece(&last, IVec3::new(0, 7, 0), TOWER_PIECE, rotation, true)?,
+            self.add_piece(
+                &last,
+                IVec3::new(0, 7, 0),
+                TOWER_PIECE,
+                rotation,
+                Overwrite::Replace,
+            )?,
         );
         let mut bridge_piece = (self.rng.next_i32_bound(3) == 0).then(|| last.clone());
         let tower_height = 1 + self.rng.next_i32_bound(3);
         for i in 0..tower_height {
             last = add(
                 pieces,
-                self.add_piece(&last, IVec3::new(0, 4, 0), TOWER_PIECE, rotation, true)?,
+                self.add_piece(
+                    &last,
+                    IVec3::new(0, 4, 0),
+                    TOWER_PIECE,
+                    rotation,
+                    Overwrite::Replace,
+                )?,
             );
             if i < tower_height - 1 && self.rng.next_bool() {
                 bridge_piece = Some(last.clone());
@@ -337,7 +394,7 @@ impl City<'_> {
                                 offset,
                                 BRIDGE_END,
                                 rotation.rotated(turn),
-                                true,
+                                Overwrite::Replace,
                             )?,
                         );
                         self.recursive_children(
@@ -363,7 +420,13 @@ impl City<'_> {
         }
         add(
             pieces,
-            self.add_piece(&last, IVec3::new(-1, 4, -1), TOWER_TOP, rotation, true)?,
+            self.add_piece(
+                &last,
+                IVec3::new(-1, 4, -1),
+                TOWER_TOP,
+                rotation,
+                Overwrite::Replace,
+            )?,
         );
         Some(true)
     }
@@ -376,8 +439,13 @@ impl City<'_> {
     ) -> Option<bool> {
         let rotation = parent.rotation;
         let bridge_length = self.rng.next_i32_bound(4) + 1;
-        let mut first =
-            self.add_piece(parent, IVec3::new(0, 0, -4), BRIDGE_PIECE, rotation, true)?;
+        let mut first = self.add_piece(
+            parent,
+            IVec3::new(0, 0, -4),
+            BRIDGE_PIECE,
+            rotation,
+            Overwrite::Replace,
+        )?;
         first.gen_depth = -1;
         let mut last = add(pieces, first);
         let mut next_y = 0;
@@ -390,7 +458,7 @@ impl City<'_> {
                         IVec3::new(0, next_y, -4),
                         BRIDGE_PIECE,
                         rotation,
-                        true,
+                        Overwrite::Replace,
                     )?,
                 );
                 next_y = 0;
@@ -400,7 +468,10 @@ impl City<'_> {
                 } else {
                     (BRIDGE_GENTLE_STAIRS, IVec3::new(0, next_y, -8))
                 };
-                last = add(pieces, self.add_piece(&last, offset, name, rotation, true)?);
+                last = add(
+                    pieces,
+                    self.add_piece(&last, offset, name, rotation, Overwrite::Replace)?,
+                );
                 next_y = 4;
             }
         }
@@ -410,7 +481,10 @@ impl City<'_> {
                 next_y,
                 -70 + self.rng.next_i32_bound(10),
             );
-            add(pieces, self.add_piece(&last, offset, SHIP, rotation, true)?);
+            add(
+                pieces,
+                self.add_piece(&last, offset, SHIP, rotation, Overwrite::Replace)?,
+            );
             self.ship_created = true;
         } else if !self.recursive_children(
             Section::HouseTower,
@@ -426,7 +500,7 @@ impl City<'_> {
             IVec3::new(4, next_y, 0),
             BRIDGE_END,
             rotation.rotated(Rotation::Clockwise180),
-            true,
+            Overwrite::Replace,
         )?;
         end.gen_depth = -1;
         add(pieces, end);
@@ -447,12 +521,18 @@ impl City<'_> {
                 IVec3::new(-3, 4, -3),
                 FAT_TOWER_BASE,
                 rotation,
-                true,
+                Overwrite::Replace,
             )?,
         );
         last = add(
             pieces,
-            self.add_piece(&last, IVec3::new(0, 4, 0), FAT_TOWER_MIDDLE, rotation, true)?,
+            self.add_piece(
+                &last,
+                IVec3::new(0, 4, 0),
+                FAT_TOWER_MIDDLE,
+                rotation,
+                Overwrite::Replace,
+            )?,
         );
         for _ in 0..2 {
             if self.rng.next_i32_bound(3) == 0 {
@@ -460,13 +540,25 @@ impl City<'_> {
             }
             last = add(
                 pieces,
-                self.add_piece(&last, IVec3::new(0, 8, 0), FAT_TOWER_MIDDLE, rotation, true)?,
+                self.add_piece(
+                    &last,
+                    IVec3::new(0, 8, 0),
+                    FAT_TOWER_MIDDLE,
+                    rotation,
+                    Overwrite::Replace,
+                )?,
             );
             for (turn, offset) in FAT_TOWER_BRIDGES {
                 if self.rng.next_bool() {
                     let bridge_start = add(
                         pieces,
-                        self.add_piece(&last, offset, BRIDGE_END, rotation.rotated(turn), true)?,
+                        self.add_piece(
+                            &last,
+                            offset,
+                            BRIDGE_END,
+                            rotation.rotated(turn),
+                            Overwrite::Replace,
+                        )?,
                     );
                     self.recursive_children(
                         Section::TowerBridge,
@@ -480,7 +572,13 @@ impl City<'_> {
         }
         add(
             pieces,
-            self.add_piece(&last, IVec3::new(-2, 8, -2), FAT_TOWER_TOP, rotation, true)?,
+            self.add_piece(
+                &last,
+                IVec3::new(-2, 8, -2),
+                FAT_TOWER_TOP,
+                rotation,
+                Overwrite::Replace,
+            )?,
         );
         Some(true)
     }

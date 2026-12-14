@@ -58,7 +58,7 @@ pub fn layout(
         &mut pieces,
         position,
         rotation,
-        large,
+        if large { Size::Large } else { Size::Small },
         base_integrity,
     );
     if large && rng.next_f32() <= config.cluster_probability {
@@ -105,7 +105,7 @@ fn add_cluster(
                 pieces,
                 position,
                 next_rotation,
-                false,
+                Size::Small,
                 0.8,
             );
         }
@@ -138,6 +138,12 @@ fn all_positions(rng: &mut LegacyRandom, origin: IVec3) -> Vec<IVec3> {
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Size {
+    Small,
+    Large,
+}
+
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -152,9 +158,10 @@ fn add_piece(
     pieces: &mut Vec<Piece>,
     position: IVec3,
     rotation: Rotation,
-    large: bool,
+    size: Size,
     base_integrity: f32,
 ) {
+    let large = size == Size::Large;
     match config.biome_temp {
         OceanTemperature::Warm => {
             let warm = if large { BIG_WARM } else { WARM };
