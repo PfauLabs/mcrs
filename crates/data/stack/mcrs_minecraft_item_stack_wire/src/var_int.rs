@@ -6,8 +6,10 @@ use mcrs_minecraft_wire::VarInt;
 
 use crate::WireError;
 
-pub(crate) fn put_var_int(output: &mut Vec<u8>, value: i32) {
-    let _ = VarInt(value).encode(output);
+pub(crate) fn put_var_int(output: &mut Vec<u8>, value: i32) -> Result<(), WireError> {
+    VarInt(value)
+        .encode(output)
+        .map_err(|encode_error| WireError::of_frame(&encode_error))
 }
 
 pub(crate) fn read_var_int(
@@ -23,8 +25,7 @@ pub(crate) fn put_length(output: &mut Vec<u8>, length: usize) -> Result<(), Wire
     put_var_int(
         output,
         i32::try_from(length).map_err(|_| WireError::TooLong)?,
-    );
-    Ok(())
+    )
 }
 
 pub(crate) fn length(input: &mut &[u8]) -> Result<usize, WireError> {

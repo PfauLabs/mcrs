@@ -41,13 +41,13 @@ impl WireItemCost {
             return Err(WireError::EmptyStack);
         }
         let mut bytes = Vec::new();
-        put_var_int(&mut bytes, i32::from(cost.kind.0));
-        put_var_int(&mut bytes, i32::from(cost.count.get()));
+        put_var_int(&mut bytes, i32::from(cost.kind.0))?;
+        put_var_int(&mut bytes, i32::from(cost.count.get()))?;
         put_length(&mut bytes, cost.patch().len())?;
         for entry in cost.patch() {
             match entry {
                 PatchEntry::Value(value) => {
-                    put_var_int(&mut bytes, i32::from(value.component().0));
+                    put_var_int(&mut bytes, i32::from(value.component().0))?;
                     wire::write_value(value, names, &mut bytes)?;
                 }
                 PatchEntry::Removal(_) => return Err(WireError::RemovalInCost),

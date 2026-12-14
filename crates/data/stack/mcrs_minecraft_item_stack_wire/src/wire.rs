@@ -123,7 +123,7 @@ pub(crate) fn write_frame<L: NameLookup>(
     let written = match present(stack, names, WireError::UnnamedId(NameTable::Item)) {
         Ok(Some(stack)) => write_present(stack, names, entries, output),
         Ok(None) => {
-            put_var_int(output, 0);
+            put_var_int(output, 0)?;
             Ok(())
         }
         Err(error) => Err(error),
@@ -141,8 +141,8 @@ fn write_present<L: NameLookup>(
     output: &mut Vec<u8>,
 ) -> Result<(), WireError> {
     check_nbt_depth(stack.patch()).map_err(|_| WireError::TooDeep)?;
-    put_var_int(output, i32::from(stack.count.get()));
-    put_var_int(output, i32::from(stack.kind.0));
+    put_var_int(output, i32::from(stack.count.get()))?;
+    put_var_int(output, i32::from(stack.kind.0))?;
     write_patch(stack.patch(), names, entries, output)
 }
 
@@ -236,7 +236,7 @@ pub(crate) fn write_patch<L: NameLookup>(
     put_length(output, patch.len().saturating_sub(values))?;
     for entry in patch {
         if let PatchEntry::Value(value) = entry {
-            put_var_int(output, i32::from(value.component().0));
+            put_var_int(output, i32::from(value.component().0))?;
             match entries {
                 Entries::Bare => write_value(value, names, output)?,
                 Entries::LengthPrefixed => write_prefixed_value(value, names, output)?,
@@ -245,7 +245,7 @@ pub(crate) fn write_patch<L: NameLookup>(
     }
     for entry in patch {
         if let PatchEntry::Removal(component) = entry {
-            put_var_int(output, i32::from(component.0));
+            put_var_int(output, i32::from(component.0))?;
         }
     }
     Ok(())

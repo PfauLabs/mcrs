@@ -37,8 +37,8 @@ impl WireTemplate {
             return Err(WireError::EmptyStack);
         }
         let mut bytes = Vec::new();
-        put_var_int(&mut bytes, i32::from(template.kind.0));
-        put_var_int(&mut bytes, i32::from(template.count.get()));
+        put_var_int(&mut bytes, i32::from(template.kind.0))?;
+        put_var_int(&mut bytes, i32::from(template.count.get()))?;
         wire::write_patch(template.patch(), names, Entries::Bare, &mut bytes)?;
         Ok(Self {
             bytes,
