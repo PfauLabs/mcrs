@@ -24,11 +24,12 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, WorldStates};
 use mcrs_minecraft_worldgen_feature::template::Projection;
+use mcrs_minecraft_worldgen_structure::TerrainAdaptation;
+use mcrs_minecraft_worldgen_structure::placement::FrozenPlacement;
 use mcrs_minecraft_worldgen_structure::placement::{
     excluded_in_range, fixed_biome_window, frequency_gate, ring_starts, scan_biome_window,
     select_with_removal,
 };
-use mcrs_minecraft_worldgen_structure::{StructurePlacement, TerrainAdaptation};
 use rayon::prelude::*;
 
 use crate::base_height::{base_column, base_height, extent, heightmap_kind};
@@ -180,7 +181,7 @@ pub fn origin_needs_spawn(
         .live
         .iter()
         .filter_map(|(set, _)| frozen_set(&tables.frozen, *set))
-        .find(|set| matches!(set.placement, StructurePlacement::DimensionOrigin {}));
+        .find(|set| matches!(set.placement, FrozenPlacement::DimensionOrigin));
     match origin {
         Some(set) => Err(OriginNeedsSpawn {
             set: set.id.clone(),
@@ -254,24 +255,23 @@ impl StructureIndex {
         let excluding = frozen_set.exclusion.map(|(other, _)| other);
         let excluded = |test| excluding.is_some_and(|other| self.gate(other, test));
         match &frozen_set.placement {
-            StructurePlacement::RandomSpread { .. } => frozen_set
-                .spread
-                .is_some_and(|spread| spread.is_structure_chunk(self.inputs.seed, pos, excluded)),
-            StructurePlacement::ConcentricRings { spreading, .. } => {
+            FrozenPlacement::RandomSpread { spread, .. } => {
+                spread.is_structure_chunk(self.inputs.seed, pos, excluded)
+            }
+            FrozenPlacement::ConcentricRings {
+                salt,
+                frequency,
+                reduction,
+                ..
+            } => {
                 self.rings(set)
                     .is_some_and(|positions| positions.contains(&pos))
-                    && frequency_gate(
-                        self.inputs.seed,
-                        spreading.salt.0,
-                        spreading.frequency.0 as f32,
-                        spreading.frequency_reduction_method,
-                        pos,
-                    )
+                    && frequency_gate(self.inputs.seed, *salt, *frequency, *reduction, pos)
                     && !frozen_set
                         .exclusion
                         .is_some_and(|(_, range)| excluded_in_range(range, pos, excluded))
             }
-            StructurePlacement::DimensionOrigin {} => pos == ColumnPos::new(0, 0),
+            FrozenPlacement::DimensionOrigin => pos == ColumnPos::new(0, 0),
         }
     }
 
@@ -338,32 +338,23 @@ impl StructureIndex {
             };
             let placement = &frozen_set.placement;
             match placement {
-                StructurePlacement::RandomSpread { .. } => match frozen_set.spread {
-                    Some(spread) => {
-                        let step = spread.spacing;
-                        for grid_x in step.floor_div(min.x)..=step.floor_div(max.x) {
-                            for grid_z in step.floor_div(min.z)..=step.floor_div(max.z) {
-                                candidates.push(spread.potential_chunk(
-                                    self.inputs.seed,
-                                    ColumnPos::new(grid_x * step.get(), grid_z * step.get()),
-                                ));
-                            }
+                FrozenPlacement::RandomSpread { spread, .. } => {
+                    let step = spread.spacing;
+                    for grid_x in step.floor_div(min.x)..=step.floor_div(max.x) {
+                        for grid_z in step.floor_div(min.z)..=step.floor_div(max.z) {
+                            candidates.push(spread.potential_chunk(
+                                self.inputs.seed,
+                                ColumnPos::new(grid_x * step.get(), grid_z * step.get()),
+                            ));
                         }
                     }
-                    None => {
-                        for x in min.x..=max.x {
-                            for z in min.z..=max.z {
-                                candidates.push(ColumnPos::new(x, z));
-                            }
-                        }
-                    }
-                },
-                StructurePlacement::ConcentricRings { .. } => {
+                }
+                FrozenPlacement::ConcentricRings { .. } => {
                     if let Some(positions) = self.rings(*set) {
                         candidates.extend_from_slice(positions);
                     }
                 }
-                StructurePlacement::DimensionOrigin {} => {
+                FrozenPlacement::DimensionOrigin => {
                     candidates.push(ColumnPos::new(0, 0));
                 }
             }
@@ -625,7 +616,6 @@ impl StructureIndex {
                         |frozen_set| LocatePlacement {
                             set: *set,
                             placement: &frozen_set.placement,
-                            spread: frozen_set.spread,
                             structures: vec![structure],
                         },
                     )),
@@ -661,7 +651,7 @@ fn ring_sets(
         .iter()
         .filter_map(|(set, _)| {
             let frozen_set = frozen_set(frozen, *set)?;
-            let StructurePlacement::ConcentricRings {
+            let FrozenPlacement::ConcentricRings {
                 distance,
                 spread,
                 count,
@@ -694,7 +684,7 @@ fn ring_sets(
                     }
                     BiomeLookup::None => None,
                 };
-            let positions = ring_starts(seed, distance.0, spread.0, count.0)
+            let positions = ring_starts(seed, *distance, *spread, *count)
                 .into_par_iter()
                 .map_init(Workspace::new, |ws, (initial, mut fork)| {
                     find(ws, initial, &mut fork).unwrap_or(initial)

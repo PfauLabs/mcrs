@@ -1,5 +1,4 @@
-use crate::StructurePlacement;
-use crate::placement::SpreadPlacement;
+use crate::placement::{FrozenPlacement, SpreadPlacement};
 use glam::IVec3;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
@@ -9,8 +8,7 @@ pub const MAX_SEARCH_RADIUS: i32 = 100;
 
 pub struct LocatePlacement<'a> {
     pub set: SetId,
-    pub placement: &'a StructurePlacement,
-    pub spread: Option<SpreadPlacement>,
+    pub placement: &'a FrozenPlacement,
     pub structures: Vec<StructureId>,
 }
 
@@ -26,12 +24,9 @@ pub fn locate<'r>(
     let mut distance_sqr = f64::MAX;
     let mut spread = Vec::with_capacity(placements.len());
     for entry in placements {
-        if let Some(config) = entry.spread {
-            spread.push((entry, config));
-            continue;
-        }
         match entry.placement {
-            StructurePlacement::ConcentricRings { .. } => {
+            FrozenPlacement::RandomSpread { spread: config, .. } => spread.push((entry, *config)),
+            FrozenPlacement::ConcentricRings { .. } => {
                 let Some(positions) = rings(entry.set) else {
                     continue;
                 };
@@ -55,7 +50,7 @@ pub fn locate<'r>(
                     }
                 }
             }
-            StructurePlacement::RandomSpread { .. } | StructurePlacement::DimensionOrigin {} => {}
+            FrozenPlacement::DimensionOrigin => {}
         }
     }
     if spread.is_empty() {
@@ -126,12 +121,8 @@ fn generating_at(
         .map(|structure| (locate_pos(entry.placement, chunk), structure))
 }
 
-pub fn locate_pos(placement: &StructurePlacement, chunk: ColumnPos) -> IVec3 {
-    let offset = match placement {
-        StructurePlacement::RandomSpread { spreading, .. }
-        | StructurePlacement::ConcentricRings { spreading, .. } => spreading.locate_offset.0,
-        StructurePlacement::DimensionOrigin {} => [0; 3],
-    };
+pub fn locate_pos(placement: &FrozenPlacement, chunk: ColumnPos) -> IVec3 {
+    let offset = placement.locate_offset();
     let corner = chunk.min_block(offset[1]);
     IVec3::new(
         corner.x.wrapping_add(offset[0]),
@@ -153,38 +144,38 @@ mod tests {
     const RINGS: SetId = SetId(2);
     const S: StructureId = StructureId(0);
 
-    fn placement(json: &str) -> StructurePlacement {
-        serde_json::from_str(json).unwrap()
+    fn placement(json: &str) -> FrozenPlacement {
+        let raw: crate::StructurePlacement = serde_json::from_str(json).unwrap();
+        FrozenPlacement::new(&raw).unwrap()
     }
 
-    fn wide() -> StructurePlacement {
+    fn wide() -> FrozenPlacement {
         placement(r#"{"type":"minecraft:random_spread","salt":1,"spacing":4,"separation":0}"#)
     }
 
-    fn narrow() -> StructurePlacement {
+    fn narrow() -> FrozenPlacement {
         placement(r#"{"type":"minecraft:random_spread","salt":2,"spacing":2,"separation":0}"#)
     }
 
-    fn rings() -> StructurePlacement {
+    fn rings() -> FrozenPlacement {
         placement(
             r##"{"type":"minecraft:concentric_rings","salt":0,"distance":32,"spread":3,"count":128,"preferred_biomes":"#minecraft:is_overworld"}"##,
         )
     }
 
-    fn spread_entry(set: SetId, placement: &StructurePlacement) -> LocatePlacement<'_> {
+    fn spread_entry(set: SetId, placement: &FrozenPlacement) -> LocatePlacement<'_> {
         LocatePlacement {
             set,
             placement,
-            spread: SpreadPlacement::of(placement).unwrap(),
             structures: vec![S],
         }
     }
 
-    fn cell(placement: &StructurePlacement, sector: ColumnPos) -> ColumnPos {
-        SpreadPlacement::of(placement)
-            .unwrap()
-            .unwrap()
-            .potential_chunk(SEED, sector)
+    fn cell(placement: &FrozenPlacement, sector: ColumnPos) -> ColumnPos {
+        let FrozenPlacement::RandomSpread { spread, .. } = placement else {
+            panic!("not a random-spread placement");
+        };
+        spread.potential_chunk(SEED, sector)
     }
 
     type Found = Option<(IVec3, StructureId)>;
@@ -282,7 +273,6 @@ mod tests {
         let ring_entry = LocatePlacement {
             set: RINGS,
             placement: &rings,
-            spread: None,
             structures: vec![S],
         };
         let placements = [spread_entry(A, &wide), ring_entry];

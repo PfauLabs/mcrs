@@ -5,7 +5,7 @@ use std::num::NonZeroU32;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
-use crate::{FrequencyReduction, SpreadType, StructurePlacement};
+use crate::{FrequencyReduction, SpreadType, Spreading, StructurePlacement};
 use mcrs_minecraft_numeric::Divisor;
 
 pub const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
@@ -24,6 +24,64 @@ pub struct SpreadPlacement {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NonPositiveSpacing(pub i32);
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum FrozenPlacement {
+    RandomSpread {
+        spread: SpreadPlacement,
+        locate_offset: [i32; 3],
+    },
+    ConcentricRings {
+        salt: i32,
+        frequency: f32,
+        reduction: FrequencyReduction,
+        locate_offset: [i32; 3],
+        distance: i32,
+        spread: i32,
+        count: i32,
+    },
+    DimensionOrigin,
+}
+
+impl FrozenPlacement {
+    pub fn new(placement: &StructurePlacement) -> Result<Self, NonPositiveSpacing> {
+        Ok(match placement {
+            StructurePlacement::RandomSpread {
+                spreading,
+                spacing,
+                separation,
+                spread_type,
+            } => Self::RandomSpread {
+                spread: SpreadPlacement::new(spreading, spacing.0, separation.0, *spread_type)?,
+                locate_offset: spreading.locate_offset.0,
+            },
+            StructurePlacement::ConcentricRings {
+                spreading,
+                distance,
+                spread,
+                count,
+                ..
+            } => Self::ConcentricRings {
+                salt: spreading.salt.0,
+                frequency: spreading.frequency.0 as f32,
+                reduction: spreading.frequency_reduction_method,
+                locate_offset: spreading.locate_offset.0,
+                distance: distance.0,
+                spread: spread.0,
+                count: count.0,
+            },
+            StructurePlacement::DimensionOrigin {} => Self::DimensionOrigin,
+        })
+    }
+
+    pub fn locate_offset(&self) -> [i32; 3] {
+        match self {
+            Self::RandomSpread { locate_offset, .. }
+            | Self::ConcentricRings { locate_offset, .. } => *locate_offset,
+            Self::DimensionOrigin => [0; 3],
+        }
+    }
+}
+
 impl SpreadPlacement {
     pub fn of(placement: &StructurePlacement) -> Result<Option<Self>, NonPositiveSpacing> {
         let StructurePlacement::RandomSpread {
@@ -35,8 +93,17 @@ impl SpreadPlacement {
         else {
             return Ok(None);
         };
-        let spacing = Divisor::positive(spacing.0).ok_or(NonPositiveSpacing(spacing.0))?;
-        Ok(Some(Self {
+        Self::new(spreading, spacing.0, separation.0, *spread_type).map(Some)
+    }
+
+    fn new(
+        spreading: &Spreading,
+        spacing: i32,
+        separation: i32,
+        spread_type: SpreadType,
+    ) -> Result<Self, NonPositiveSpacing> {
+        let spacing = Divisor::positive(spacing).ok_or(NonPositiveSpacing(spacing))?;
+        Ok(Self {
             salt: spreading.salt.0,
             frequency: spreading.frequency.0 as f32,
             reduction: spreading.frequency_reduction_method,
@@ -45,9 +112,9 @@ impl SpreadPlacement {
                 .as_ref()
                 .map(|zone| zone.chunk_count.0),
             spacing,
-            separation: separation.0,
-            spread_type: *spread_type,
-        }))
+            separation,
+            spread_type,
+        })
     }
 
     pub fn potential_chunk(&self, seed: i64, pos: ColumnPos) -> ColumnPos {
