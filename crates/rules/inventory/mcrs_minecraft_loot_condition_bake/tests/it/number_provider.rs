@@ -116,7 +116,7 @@ fn loot_num_004_to_019_int_types_give_their_values_and_errors() {
     let dispatcher_absent = format!(
         r#"{{"type": "minecraft:number_dispatcher", "cases": [{{"condition": {FAILS}, "value": 1}}]}}"#
     );
-    let cases: [(&str, i32); 37] = [
+    let cases: [(&str, i32); 38] = [
         ("5", 5),
         ("3.0", 3),
         (r#"{"type": "minecraft:constant", "value": -4}"#, -4),
@@ -139,6 +139,10 @@ fn loot_num_004_to_019_int_types_give_their_values_and_errors() {
         (r#"{"type": "minecraft:mod", "left": 7, "right": 0}"#, 0),
         (
             r#"{"type": "minecraft:floor_mod", "left": -7, "right": 2}"#,
+            1,
+        ),
+        (
+            r#"{"type": "minecraft:add", "inputs": [1, {"type": "minecraft:floor_mod", "left": -2147483648, "right": -1}]}"#,
             1,
         ),
         (r#"{"type": "minecraft:div", "left": -7, "right": 2}"#, -3),

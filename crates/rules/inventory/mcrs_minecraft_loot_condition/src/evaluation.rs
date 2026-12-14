@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_item_predicate::ItemSubject;
-use mcrs_minecraft_numeric::{floor_div, floor_mod, max_f32, min_f32, pow_f32};
+use mcrs_minecraft_numeric::{Divisor, max_f32, min_f32, pow_f32};
 use mcrs_minecraft_predicate::{BakedDamageSourcePredicate, PredicateScratch, PredicateTables};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
@@ -492,9 +492,9 @@ fn int_binary(op: IntBinary, a: i32, b: i32) -> Option<i32> {
     match op {
         IntBinary::Sub => a.checked_sub(b),
         IntBinary::Mod => (b != 0).then(|| a.wrapping_rem(b)),
-        IntBinary::FloorMod => (b != 0).then(|| floor_mod(a, b)),
+        IntBinary::FloorMod => Divisor::signed(b).map(|divisor| divisor.floor_mod(a)),
         IntBinary::Div => (b != 0).then(|| a.wrapping_div(b)),
-        IntBinary::FloorDiv => (b != 0 && !(a == i32::MIN && b == -1)).then(|| floor_div(a, b)),
+        IntBinary::FloorDiv => Divisor::signed(b)?.checked_floor_div(a),
     }
 }
 
