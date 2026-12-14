@@ -1140,8 +1140,22 @@ impl From<NbtCompound> for NbtTag {
     }
 }
 
+const LINEAR_SCAN_MAX: usize = 16;
+
+fn has_duplicate_key(child_tags: &[(String, NbtTag)]) -> bool {
+    child_tags.iter().enumerate().any(|(index, (key, _))| {
+        child_tags
+            .iter()
+            .skip(index + 1)
+            .any(|(other, _)| other == key)
+    })
+}
+
 fn fold_duplicate_keys(child_tags: Vec<(String, NbtTag)>) -> Vec<(String, NbtTag)> {
     if child_tags.len() < 2 {
+        return child_tags;
+    }
+    if child_tags.len() <= LINEAR_SCAN_MAX && !has_duplicate_key(&child_tags) {
         return child_tags;
     }
     let mut by_key: Vec<(&str, usize)> = child_tags
