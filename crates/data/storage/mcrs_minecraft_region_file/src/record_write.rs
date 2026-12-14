@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_atomic_file::{force_directory, temp_path};
+use mcrs_minecraft_numeric::insert_after_equal;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
@@ -98,10 +99,6 @@ impl RegionFile {
         self.failed.append(&mut self.placed);
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length"
-    )]
     fn place_batch<'a>(
         &mut self,
         records: impl Iterator<Item = RegionRecord<'a>>,
@@ -132,10 +129,7 @@ impl RegionFile {
                     Some(Record { sector, count })
                 })
                 .ok_or_else(|| self.error(RegionErrorKind::Io(region_full())))?;
-            let at = self
-                .used
-                .partition_point(|used| used.sector < record.sector);
-            self.used.insert(at, record);
+            insert_after_equal(&mut self.used, record, |used| used.sector);
             self.placed.push(PlacedRecord {
                 slot: slot_index(pos),
                 pos,
