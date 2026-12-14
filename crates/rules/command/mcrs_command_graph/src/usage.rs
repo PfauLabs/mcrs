@@ -29,10 +29,6 @@ impl<A, R, H> Graph<A, R, H> {
         }
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "first_start is an earlier length of out, so it lies on a char boundary"
-    )]
     pub fn short_usage<S>(
         &self,
         id: NodeId,
@@ -96,18 +92,21 @@ impl<A, R, H> Graph<A, R, H> {
             return true;
         };
         let first_start = out.len();
+        if child_optional {
+            out.push('[');
+        }
+        let text_start = out.len();
         self.short_usage(first, source, child_presence, UsageDepth::Node, out);
         let first_end = out.len();
         let mut same = true;
         for child in core::iter::once(second).chain(children) {
             let start = out.len();
             self.short_usage(child, source, child_presence, UsageDepth::Node, out);
-            same &= out.get(start..) == out.get(first_start..first_end);
+            same &= out.get(start..) == out.get(text_start..first_end);
             out.truncate(start);
         }
         if same {
             if child_optional {
-                out.insert(first_start, '[');
                 out.push(']');
             }
             return true;

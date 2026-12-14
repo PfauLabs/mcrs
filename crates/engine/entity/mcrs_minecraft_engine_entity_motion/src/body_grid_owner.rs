@@ -195,10 +195,6 @@ impl PartWork {
         self.filled = 0;
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns at most len"
-    )]
     pub(crate) fn build(&mut self, grid: &BodyGrid) {
         let Self {
             incoming,
@@ -218,21 +214,33 @@ impl PartWork {
         gone.dedup();
         added.sort_unstable_by_key(|arrival| arrival.tile);
         *filled = 0;
-        let (mut gone, mut added) = (&gone[..], &added[..]);
-        while let Some(tile) = next_tile(gone, added) {
-            let left = gone.partition_point(|departure| departure.tile <= tile);
-            let (here_gone, rest_gone) = gone.split_at(left);
-            let arrived = added.partition_point(|arrival| arrival.tile <= tile);
-            let (here_added, rest_added) = added.split_at(arrived);
-            (gone, added) = (rest_gone, rest_added);
+        let mut gone = gone
+            .chunk_by(|first, second| first.tile == second.tile)
+            .peekable();
+        let mut added = added
+            .chunk_by(|first, second| first.tile == second.tile)
+            .peekable();
+        while let Some(tile) = next_tile(
+            gone.peek().and_then(|group| group.first()),
+            added.peek().and_then(|group| group.first()),
+        ) {
+            let here_gone = gone.next_if(|group| {
+                group
+                    .first()
+                    .is_some_and(|departure| departure.tile == tile)
+            });
+            let here_added =
+                added.next_if(|group| group.first().is_some_and(|arrival| arrival.tile == tile));
             rows.clear();
             let kept = (grid.tile(tile).rows().iter()).filter(|row| {
-                here_gone
-                    .binary_search_by_key(&row.key, |departure| departure.key)
-                    .is_err()
+                here_gone.is_none_or(|here_gone| {
+                    here_gone
+                        .binary_search_by_key(&row.key, |departure| departure.key)
+                        .is_err()
+                })
             });
             rows.extend(kept);
-            rows.extend(here_added.iter().map(|arrival| arrival.row));
+            rows.extend(here_added.into_iter().flatten().map(|arrival| arrival.row));
             if tiles.len() <= *filled {
                 tiles.push(TileWork::default());
             }
@@ -245,8 +253,8 @@ impl PartWork {
     }
 }
 
-fn next_tile(gone: &[Departure], added: &[Arrival]) -> Option<TileKey> {
-    match (gone.first(), added.first()) {
+fn next_tile(gone: Option<&Departure>, added: Option<&Arrival>) -> Option<TileKey> {
+    match (gone, added) {
         (Some(departure), Some(arrival)) => Some(departure.tile.min(arrival.tile)),
         (Some(departure), None) => Some(departure.tile),
         (None, Some(arrival)) => Some(arrival.tile),
