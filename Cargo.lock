@@ -7517,6 +7517,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_wire",
@@ -10190,6 +10191,7 @@ name = "mcrs_minecraft_random_tick"
 version = "0.5.8"
 dependencies = [
  "bitflags 2.10.0",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_scheduled_tick",
  "mcrs_minecraft_volume",
@@ -10256,6 +10258,7 @@ dependencies = [
  "flate2",
  "lz4-java-wrc",
  "mcrs_atomic_file",
+ "mcrs_minecraft_numeric",
  "mcrs_voxel",
  "thiserror 2.0.18",
 ]
@@ -10679,6 +10682,7 @@ dependencies = [
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -10937,6 +10941,7 @@ name = "mcrs_minecraft_simulation_queue"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_core",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_scheduled_tick",
