@@ -15,6 +15,8 @@ use std::time::Instant;
 use serde::Deserialize;
 use serde::Serialize;
 
+use crate::error::McpError;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -66,19 +68,16 @@ pub fn state_dir() -> PathBuf {
     std::env::temp_dir().join("mcrs_minecraft_mcp")
 }
 
-pub fn free_port() -> Result<u16, String> {
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| error.to_string())?;
-    let port = listener
-        .local_addr()
-        .map_err(|error| error.to_string())?
-        .port();
+pub fn free_port() -> Result<u16, McpError> {
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(McpError::PortProbe)?;
+    let port = listener.local_addr().map_err(McpError::PortProbe)?.port();
     Ok(port)
 }
 
 impl RunDir {
-    pub fn create(kind: Kind) -> Result<Self, String> {
+    pub fn create(kind: Kind) -> Result<Self, McpError> {
         let state = state_dir();
-        std::fs::create_dir_all(&state).map_err(|error| error.to_string())?;
+        std::fs::create_dir_all(&state).map_err(McpError::StateDir)?;
         for number in 1..100_000 {
             let id = format!("{}{number}", kind.prefix());
             if DirBuilder::new()
@@ -89,7 +88,7 @@ impl RunDir {
                 return Ok(Self { id });
             }
         }
-        Err(format!("no free run directory in {}", state.display()))
+        Err(McpError::NoRunDir(state))
     }
 
     pub fn path(&self) -> PathBuf {
@@ -106,10 +105,11 @@ impl Handle {
         self.dir().join("log.txt")
     }
 
-    pub fn load(id: &str) -> Result<Self, String> {
+    pub fn load(id: &str) -> Result<Self, McpError> {
         let path = state_dir().join(id).join("handle.json");
-        let text = std::fs::read_to_string(&path).map_err(|_| format!("no handle {id}"))?;
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+        let text =
+            std::fs::read_to_string(&path).map_err(|_| McpError::NoHandle { id: id.to_owned() })?;
+        serde_json::from_str(&text).map_err(|source| McpError::HandleFile { path, source })
     }
 
     pub fn all() -> Vec<Self> {
@@ -128,31 +128,44 @@ impl Handle {
         Some(modified.ok()?.elapsed().ok()?.as_secs())
     }
 
-    pub fn forget(&self) {
-        std::fs::remove_file(self.dir().join("handle.json")).ok();
+    pub fn forget(&self) -> Result<(), McpError> {
+        remove_if_present(&self.dir().join("handle.json"))
     }
 
     pub fn alive(&self) -> bool {
         signal(self.pid, 0)
     }
 
-    pub fn send(&self, line: &str) -> Result<(), String> {
+    pub fn send(&self, line: &str) -> Result<(), McpError> {
         if !self.alive() {
-            return Err(format!("{} is not running", self.id));
+            return Err(McpError::NotRunning {
+                id: self.id.clone(),
+            });
         }
         let mut stdin = std::fs::OpenOptions::new()
             .write(true)
             .custom_flags(libc::O_NONBLOCK)
             .open(self.dir().join("stdin"))
-            .map_err(|error| format!("{} takes no input: {error}", self.id))?;
-        writeln!(stdin, "{line}").map_err(|error| error.to_string())
+            .map_err(|source| McpError::NoInput {
+                id: self.id.clone(),
+                source,
+            })?;
+        writeln!(stdin, "{line}").map_err(McpError::InputWrite)
     }
 
-    pub fn stop(&self) -> &'static str {
-        if let Some(control) = &self.control {
-            std::fs::remove_file(control).ok();
-        }
-        self.forget();
+    pub fn stop(&self) -> Result<&'static str, McpError> {
+        let control = self
+            .control
+            .as_ref()
+            .map_or(Ok(()), |control| remove_if_present(control));
+        let forgotten = self.forget();
+        let outcome = self.terminate();
+        control?;
+        forgotten?;
+        Ok(outcome)
+    }
+
+    fn terminate(&self) -> &'static str {
         if !self.alive() {
             return "had exited";
         }
@@ -163,6 +176,16 @@ impl Handle {
         signal_group(self.pid, libc::SIGKILL);
         wait_until_dead(self, Duration::from_secs(2));
         "killed"
+    }
+}
+
+fn remove_if_present(path: &Path) -> Result<(), McpError> {
+    match std::fs::remove_file(path) {
+        Err(source) if source.kind() != std::io::ErrorKind::NotFound => Err(McpError::Remove {
+            path: path.to_path_buf(),
+            source,
+        }),
+        _ => Ok(()),
     }
 }
 
@@ -211,7 +234,7 @@ impl Supervisor {
         }
     }
 
-    pub fn serving(workdir: PathBuf) -> Result<Self, String> {
+    pub fn serving(workdir: PathBuf) -> Result<Self, McpError> {
         let watchdog = Command::new("/bin/sh")
             .args(["-c", WATCHDOG])
             .stdin(Stdio::piped())
@@ -219,7 +242,7 @@ impl Supervisor {
             .stderr(Stdio::null())
             .process_group(0)
             .spawn()
-            .map_err(|error| format!("the watchdog did not start: {error}"))?;
+            .map_err(McpError::WatchdogStart)?;
         Ok(Self {
             workdir,
             session: format!("mcp-{}", std::process::id()),
@@ -231,23 +254,26 @@ impl Supervisor {
         handle.session == self.session
     }
 
-    pub fn spawn(&mut self, launch: Launch<'_>) -> Result<Handle, String> {
+    pub fn spawn(&mut self, launch: Launch<'_>) -> Result<Handle, McpError> {
         let dir = launch.run.path();
         let stdin = dir.join("stdin");
         let made = Command::new("mkfifo").arg(&stdin).status();
         if !made.is_ok_and(|status| status.success()) {
-            return Err(format!("mkfifo {} failed", stdin.display()));
+            return Err(McpError::Mkfifo(stdin));
         }
         let open = |path: &Path| {
             std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
                 .open(path)
-                .map_err(|error| format!("{}: {error}", path.display()))
+                .map_err(|source| McpError::OpenFifo {
+                    path: path.to_path_buf(),
+                    source,
+                })
         };
         let input = open(&stdin)?;
-        let log = File::create(dir.join("log.txt")).map_err(|error| error.to_string())?;
-        let log_err = log.try_clone().map_err(|error| error.to_string())?;
+        let log = File::create(dir.join("log.txt")).map_err(McpError::RunLog)?;
+        let log_err = log.try_clone().map_err(McpError::RunLog)?;
         let mut child = Command::new(&launch.program)
             .args(&launch.args)
             .envs(launch.env.iter().map(|(key, value)| (key, value)))
@@ -257,7 +283,10 @@ impl Supervisor {
             .stderr(log_err)
             .process_group(0)
             .spawn()
-            .map_err(|error| format!("{}: {error}", launch.program.display()))?;
+            .map_err(|source| McpError::Spawn {
+                program: launch.program.clone(),
+                source,
+            })?;
         let handle = Handle {
             id: launch.run.id.clone(),
             kind: launch.kind,
@@ -269,11 +298,11 @@ impl Supervisor {
         };
         if let Some(watchdog) = &mut self.watchdog {
             writeln!(watchdog, "{} {}", handle.pid, dir.display())
-                .map_err(|error| error.to_string())?;
+                .map_err(McpError::WatchdogWrite)?;
             std::thread::spawn(move || child.wait());
         }
-        let text = serde_json::to_string(&handle).map_err(|error| error.to_string())?;
-        std::fs::write(dir.join("handle.json"), text).map_err(|error| error.to_string())?;
+        let text = serde_json::to_string(&handle).map_err(McpError::HandleEncode)?;
+        std::fs::write(dir.join("handle.json"), text).map_err(McpError::HandleWrite)?;
         Ok(handle)
     }
 }

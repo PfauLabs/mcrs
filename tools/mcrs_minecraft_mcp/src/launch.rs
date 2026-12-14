@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use crate::error::McpError;
 use crate::handle::Handle;
 use crate::handle::Kind;
 use crate::handle::Launch;
@@ -12,7 +13,7 @@ use crate::handle::RunDir;
 use crate::handle::Supervisor;
 use crate::operators;
 
-pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, String> {
+pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, McpError> {
     if !workdir.join("Cargo.toml").is_file() {
         return Ok(format!(
             "{} has no Cargo.toml: using its built binaries",
@@ -32,7 +33,11 @@ pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, String> {
                 "--features",
                 "control",
             ]),
-            other => return Err(format!("unknown target {other}: use server or client")),
+            other => {
+                return Err(McpError::UnknownTarget {
+                    target: other.to_owned(),
+                });
+            }
         }
     }
     for args in builds {
@@ -41,9 +46,11 @@ pub fn build(workdir: &Path, targets: &[&str]) -> Result<String, String> {
             .args(["build", "--release"])
             .args(args)
             .output()
-            .map_err(|error| error.to_string())?;
+            .map_err(McpError::CargoSpawn)?;
         if !output.status.success() {
-            return Err(first_errors(&String::from_utf8_lossy(&output.stderr)));
+            return Err(McpError::BuildFailed(first_errors(
+                &String::from_utf8_lossy(&output.stderr),
+            )));
         }
     }
     Ok(format!("ok in {} s", start.elapsed().as_secs()))
@@ -76,7 +83,7 @@ pub fn server(
     supervisor: &mut Supervisor,
     workdir: &Path,
     options: ServerOptions<'_>,
-) -> Result<Handle, String> {
+) -> Result<Handle, McpError> {
     let run = RunDir::create(Kind::Server)?;
     let port = crate::handle::free_port()?;
     let mut env = vec![
@@ -111,22 +118,21 @@ pub fn vanilla(
     supervisor: &mut Supervisor,
     workdir: &Path,
     options: &ServerOptions<'_>,
-) -> Result<Handle, String> {
+) -> Result<Handle, McpError> {
     let fetch = Command::new(workdir.join("tools/vanilla-server/run.sh"))
         .arg("fetch")
         .output()
-        .map_err(|error| error.to_string())?;
+        .map_err(McpError::VanillaFetch)?;
     let jar = String::from_utf8_lossy(&fetch.stdout).trim().to_owned();
     if !fetch.status.success() || jar.is_empty() {
-        return Err(format!(
-            "the vanilla server jar is not available: {}",
-            String::from_utf8_lossy(&fetch.stderr).trim()
-        ));
+        return Err(McpError::VanillaJarMissing {
+            stderr: String::from_utf8_lossy(&fetch.stderr).trim().to_owned(),
+        });
     }
     let run = RunDir::create(Kind::Vanilla)?;
     let port = crate::handle::free_port()?;
     let write = |name: &str, text: &str| {
-        std::fs::write(run.path().join(name), text).map_err(|error| error.to_string())
+        std::fs::write(run.path().join(name), text).map_err(McpError::RunFile)
     };
     write("eula.txt", "eula=true\n")?;
     write("server.properties", &vanilla_properties(port, options))?;
@@ -160,10 +166,10 @@ pub fn client(
     workdir: &Path,
     server: &Handle,
     options: ClientOptions<'_>,
-) -> Result<Handle, String> {
-    let port = server
-        .port
-        .ok_or_else(|| format!("{} is not a server", server.id))?;
+) -> Result<Handle, McpError> {
+    let port = server.port.ok_or_else(|| McpError::NotAServer {
+        id: server.id.clone(),
+    })?;
     let run = RunDir::create(Kind::Client)?;
     let dir = run.path().display().to_string();
     let mut env = vec![

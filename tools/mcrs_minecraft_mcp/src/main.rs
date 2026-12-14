@@ -6,6 +6,7 @@
 )]
 
 mod control;
+mod error;
 mod handle;
 mod launch;
 mod log_file;
@@ -33,7 +34,13 @@ fn main() -> ExitCode {
         .and_then(|_| args.next())
         .or_else(|| std::env::var("MCRS_MCP_SESSION").ok());
     let args: Vec<String> = args.collect();
-    let workdir = std::env::current_dir().unwrap_or_default();
+    let workdir = match std::env::current_dir() {
+        Ok(workdir) => workdir,
+        Err(error) => {
+            eprintln!("the working directory is unknown: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let Some(tool) = args.first() else {
         let mut supervisor = match Supervisor::serving(workdir) {
             Ok(supervisor) => supervisor,

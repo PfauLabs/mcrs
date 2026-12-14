@@ -28,8 +28,11 @@ fn read_from(path: &Path, from: usize) -> Vec<u8> {
         return bytes;
     };
     let offset = u64::try_from(from).unwrap_or(u64::MAX);
-    if file.seek(SeekFrom::Start(offset)).is_ok() {
-        file.read_to_end(&mut bytes).ok();
+    if let Err(error) = file
+        .seek(SeekFrom::Start(offset))
+        .and_then(|_| file.read_to_end(&mut bytes))
+    {
+        eprintln!("{}: {error}", path.display());
     }
     bytes
 }

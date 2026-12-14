@@ -9,6 +9,7 @@ use mcrs_minecraft_client_control::Meshing;
 use mcrs_minecraft_client_control::Reply;
 use mcrs_minecraft_client_control::Request;
 
+use crate::error::McpError;
 use crate::handle::Handle;
 use crate::log_file;
 
@@ -23,11 +24,13 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn open(handle: &Handle) -> Result<Self, String> {
+    pub fn open(handle: &Handle) -> Result<Self, McpError> {
         let path = handle
             .control
             .as_ref()
-            .ok_or_else(|| format!("{} has no control socket", handle.id))?;
+            .ok_or_else(|| McpError::NoControlSocket {
+                id: handle.id.clone(),
+            })?;
         let start = Instant::now();
         loop {
             match UnixStream::connect(path) {
@@ -39,10 +42,16 @@ impl Session {
                 Err(error) => {
                     let log = log_file::lines(&handle.log(), 0);
                     if let Some(line) = log.iter().find(|line| line.starts_with("--control")) {
-                        return Err(format!("{} has no control socket: {line}", handle.id));
+                        return Err(McpError::ControlRefused {
+                            id: handle.id.clone(),
+                            line: line.clone(),
+                        });
                     }
                     if !handle.alive() || start.elapsed() >= Duration::from_secs(60) {
-                        return Err(format!("{}: {error}", path.display()));
+                        return Err(McpError::Connect {
+                            path: path.clone(),
+                            source: error,
+                        });
                     }
                     std::thread::sleep(POLL);
                 }
@@ -50,22 +59,25 @@ impl Session {
         }
     }
 
-    pub fn ask(&mut self, line: &str, timeout: Duration) -> Result<String, String> {
+    pub fn ask(&mut self, line: &str, timeout: Duration) -> Result<String, McpError> {
         let stream = self.stream.get_mut();
         stream
             .set_read_timeout(Some(timeout))
-            .map_err(|error| error.to_string())?;
-        writeln!(stream, "{}", line.trim()).map_err(|error| error.to_string())?;
+            .map_err(McpError::ControlIo)?;
+        writeln!(stream, "{}", line.trim()).map_err(McpError::ControlIo)?;
         let mut reply = String::new();
         match self.stream.read_line(&mut reply) {
-            Ok(0) => Err("the client closed the control socket".to_owned()),
+            Ok(0) => Err(McpError::ControlClosed),
             Ok(_) => Ok(reply.trim_end().to_owned()),
-            Err(error) => Err(format!("no reply to {line:?}: {error}")),
+            Err(source) => Err(McpError::NoReply {
+                line: line.to_owned(),
+                source,
+            }),
         }
     }
 }
 
-pub fn timeout_of(line: &str) -> Result<Duration, String> {
+pub fn timeout_of(line: &str) -> Result<Duration, McpError> {
     let seconds = match Request::parse(line) {
         Ok(Request::Hold { ticks, .. } | Request::Attack { ticks }) => {
             f64::from(ticks) * SECONDS_PER_TICK
@@ -74,8 +86,10 @@ pub fn timeout_of(line: &str) -> Result<Duration, String> {
         Ok(Request::Type(text)) => text.chars().count() as f64 * 2.0 * SLOWEST_FRAME_SECONDS,
         _ => SECONDS_PER_TICK,
     };
-    Duration::try_from_secs_f64(10.0 + seconds * 4.0)
-        .map_err(|error| format!("no timeout for {line:?}: {error}"))
+    Duration::try_from_secs_f64(10.0 + seconds * 4.0).map_err(|source| McpError::NoTimeout {
+        line: line.to_owned(),
+        source,
+    })
 }
 
 pub fn wait_until(
@@ -83,17 +97,17 @@ pub fn wait_until(
     request: &str,
     timeout: Duration,
     reached: fn(&Reply) -> bool,
-) -> Result<String, String> {
+) -> Result<String, McpError> {
     let mut session = Session::open(handle)?;
     let start = Instant::now();
     loop {
         let reply = session.ask(request, Duration::from_secs(10))?;
-        let parsed: Reply = serde_json::from_str(&reply).map_err(|error| error.to_string())?;
+        let parsed: Reply = serde_json::from_str(&reply).map_err(McpError::ReplyJson)?;
         if reached(&parsed) {
             return Ok(reply);
         }
         if start.elapsed() > timeout {
-            return Err(format!("timeout; last state: {reply}"));
+            return Err(McpError::StateTimeout { reply });
         }
         std::thread::sleep(POLL);
     }

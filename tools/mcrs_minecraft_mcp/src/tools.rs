@@ -9,6 +9,7 @@ use serde_json::json;
 
 use crate::control;
 use crate::control::Session;
+use crate::error::McpError;
 use crate::handle::Handle;
 use crate::handle::Kind;
 use crate::handle::Supervisor;
@@ -121,7 +122,7 @@ fn client_display(args: &Value) -> ClientDisplay<'_> {
     }
 }
 
-pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Output, String> {
+pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Output, McpError> {
     let text = |key: &str| args[key].as_str();
     let number = |key: &str, default: u64| args[key].as_u64().unwrap_or(default);
     let workdir = text("workdir").map_or_else(|| supervisor.workdir.clone(), PathBuf::from);
@@ -164,20 +165,23 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
             } else {
                 let handle = handle()?;
                 if !supervisor.owns(&handle) && args["force"] != true {
-                    return Err(format!(
-                        "{} belongs to the session {:?}; pass \"force\": true to stop it",
-                        handle.id, handle.session
-                    ));
+                    return Err(McpError::ForeignSession {
+                        id: handle.id,
+                        session: handle.session,
+                    });
                 }
                 vec![handle]
             };
             let report: Vec<String> = handles
                 .iter()
-                .map(|handle| format!("{} {}", handle.id, handle.stop()))
+                .map(|handle| match handle.stop() {
+                    Ok(state) => format!("{} {state}", handle.id),
+                    Err(error) => format!("{} stopped, but its files stay: {error}", handle.id),
+                })
                 .collect();
             Ok(Output::Text(report.join("\n")))
         }
-        "list" => Ok(listed(supervisor, args["everyone"] == true)),
+        "list" => listed(supervisor, args["everyone"] == true),
         "logs" => {
             let handle = handle()?;
             let pattern = match (text("level"), text("grep")) {
@@ -212,7 +216,9 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                 .map(Output::Text)
         }
         "client_input" => run_actions(&handle()?, &args["actions"]),
-        other => Err(format!("unknown tool {other}")),
+        other => Err(McpError::UnknownTool {
+            name: other.to_owned(),
+        }),
     }
 }
 
@@ -220,7 +226,7 @@ fn start_client(
     supervisor: &mut Supervisor,
     workdir: &Path,
     args: &Value,
-) -> Result<Output, String> {
+) -> Result<Output, McpError> {
     let server = Handle::load(args["server"].as_str().unwrap_or_default())?;
     let options = ClientOptions {
         username: args["username"].as_str(),
@@ -232,24 +238,24 @@ fn start_client(
     Ok(started_text(&started))
 }
 
-fn listed(supervisor: &Supervisor, everyone: bool) -> Output {
+fn listed(supervisor: &Supervisor, everyone: bool) -> Result<Output, McpError> {
     let mut rows = Vec::new();
     for handle in Handle::all() {
         if !everyone && !supervisor.owns(&handle) {
             continue;
         }
         if !handle.alive() {
-            handle.forget();
+            handle.forget()?;
             continue;
         }
         let row = json!({ "id": handle.id, "kind": handle.kind, "port": handle.port, "age_s": handle.age_s(),
                           "workdir": handle.workdir, "session": handle.session });
         rows.push(row.to_string());
     }
-    Output::Text(rows.join("\n"))
+    Ok(Output::Text(rows.join("\n")))
 }
 
-fn wait(handle: &Handle, until: &str, timeout: Duration) -> Result<Output, String> {
+fn wait(handle: &Handle, until: &str, timeout: Duration) -> Result<Output, McpError> {
     let probe: Option<(&str, fn(&Reply) -> bool)> = match (handle.kind, until) {
         (Kind::Client, "world_ready") => Some(("ready", control::world_ready)),
         (Kind::Client, "on_ground") => Some(("player", control::on_ground)),
@@ -264,16 +270,15 @@ fn wait(handle: &Handle, until: &str, timeout: Duration) -> Result<Output, Strin
     };
     match log_file::wait(handle, &regex(pattern)?, from, timeout) {
         Waited::Matched(line) => Ok(Output::Text(line)),
-        Waited::TimedOut(tail) => Err(format!("timeout; last lines:\n{}", tail.join("\n"))),
-        Waited::Exited(tail) => Err(format!(
-            "{} exited; last lines:\n{}",
-            handle.id,
-            tail.join("\n")
-        )),
+        Waited::TimedOut(tail) => Err(McpError::LogTimeout { tail }),
+        Waited::Exited(tail) => Err(McpError::LogExited {
+            id: handle.id.clone(),
+            tail,
+        }),
     }
 }
 
-fn run_commands(handle: &Handle, commands: &Value, window: Duration) -> Result<Output, String> {
+fn run_commands(handle: &Handle, commands: &Value, window: Duration) -> Result<Output, McpError> {
     let commands: Vec<&str> = match commands {
         Value::String(one) => vec![one.as_str()],
         list => list
@@ -291,7 +296,7 @@ fn run_commands(handle: &Handle, commands: &Value, window: Duration) -> Result<O
     Ok(Output::Text(Value::Array(report).to_string()))
 }
 
-fn ready_shot(handle: &Handle, wait: bool, max_px: u32) -> Result<Output, String> {
+fn ready_shot(handle: &Handle, wait: bool, max_px: u32) -> Result<Output, McpError> {
     if wait {
         control::wait_until(
             handle,
@@ -303,7 +308,7 @@ fn ready_shot(handle: &Handle, wait: bool, max_px: u32) -> Result<Output, String
     screenshot::capture(handle, max_px)
 }
 
-fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, String> {
+fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, McpError> {
     let mut session = Session::open(handle)?;
     let mut report = Vec::new();
     for action in actions
@@ -351,6 +356,6 @@ fn reply(kind: Kind, line: &str) -> Option<String> {
     Some(text.to_owned())
 }
 
-fn regex(pattern: &str) -> Result<Regex, String> {
-    Regex::new(pattern).map_err(|error| error.to_string())
+fn regex(pattern: &str) -> Result<Regex, McpError> {
+    Regex::new(pattern).map_err(McpError::Pattern)
 }
