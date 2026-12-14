@@ -6,7 +6,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::tree::FeatureSize;
 
 use crate::decorator::{CompiledTreeDecorator, DecoratorContext, TreeSink};
@@ -33,12 +33,14 @@ const MAX_LEAF_DISTANCE: usize = 7;
 
 pub fn place_tree<W: WorldGenVolume>(
     tree: &CompiledTree,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     sink: &mut impl TreeSink<W>,
     origin: BlockPos,
 ) -> bool {
     let mut cx = TreeContext::new(
+        world,
         volume,
         &tree.tables.states,
         &tree.trunk_provider,
@@ -57,7 +59,8 @@ pub fn place_tree<W: WorldGenVolume>(
 
     let mut decorations = Vec::new();
     if !tree.decorators.is_empty() {
-        let mut context = DecoratorContext::new(volume, &tree.tables, sink, &logs, &leaves, &roots);
+        let mut context =
+            DecoratorContext::new(world, volume, &tree.tables, sink, &logs, &leaves, &roots);
         for decorator in &tree.decorators {
             decorator.place(&mut context, rng);
         }
@@ -124,7 +127,7 @@ fn do_place<W: WorldGenVolume>(
 
 fn max_free_tree_height<W: WorldGenVolume>(
     tree: &CompiledTree,
-    cx: &TreeContext<'_, W>,
+    cx: &mut TreeContext<'_, W>,
     max_tree_height: i32,
     tree_pos: BlockPos,
 ) -> i32 {
@@ -446,6 +449,7 @@ mod tests {
         let mut entities = NoMoss;
         assert!(place_tree(
             &tree(None, Vec::new()),
+            &volume.world.clone(),
             &mut volume,
             &mut rng,
             &mut entities,
@@ -477,6 +481,7 @@ mod tests {
         let mut entities = NoMoss;
         assert!(place_tree(
             &tree(None, Vec::new()),
+            &volume.world.clone(),
             &mut volume,
             &mut rng,
             &mut entities,
@@ -501,6 +506,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(99);
         assert!(!place_tree(
             &tree(None, Vec::new()),
+            &volume.world.clone(),
             &mut volume,
             &mut rng,
             &mut entities,
@@ -512,6 +518,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(99);
         assert!(place_tree(
             &tree(Some(1), Vec::new()),
+            &volume.world.clone(),
             &mut volume,
             &mut rng,
             &mut entities,
@@ -542,6 +549,7 @@ mod tests {
         let mut entities = NoMoss;
         assert!(place_tree(
             &tree(None, vec![decorator]),
+            &volume.world.clone(),
             &mut volume,
             &mut rng,
             &mut entities,
@@ -567,6 +575,7 @@ mod tests {
             let mut entities = NoMoss;
             assert!(place_tree(
                 &tree(None, Vec::new()),
+                &volume.world.clone(),
                 &mut volume,
                 &mut rng,
                 &mut entities,

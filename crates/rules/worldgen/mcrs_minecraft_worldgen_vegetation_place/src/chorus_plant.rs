@@ -102,7 +102,11 @@ fn grow<W: WorldGenVolume>(
     }
 }
 
-fn neighbours_empty<W: WorldGenVolume>(volume: &W, pos: BlockPos, ignore: Option<usize>) -> bool {
+fn neighbours_empty<W: WorldGenVolume>(
+    volume: &mut W,
+    pos: BlockPos,
+    ignore: Option<usize>,
+) -> bool {
     Direction::HORIZONTAL
         .iter()
         .enumerate()
@@ -110,7 +114,7 @@ fn neighbours_empty<W: WorldGenVolume>(volume: &W, pos: BlockPos, ignore: Option
 }
 
 fn connect<W: WorldGenVolume>(cfg: &CompiledChorusPlant, volume: &mut W, pos: BlockPos) {
-    let joins = |volume: &W, x: i32, y: i32, z: i32| {
+    let joins = |volume: &mut W, x: i32, y: i32, z: i32| {
         volume.holds(&cfg.plant_or_flower, BlockPos::new(x, y, z))
     };
     let below = volume.get(pos - IVec3::Y);

@@ -28,15 +28,16 @@ pub fn place_simple_block<W: WorldGenVolume>(
     if !place_state(cfg, volume, rng, at) {
         return false;
     }
-    if cfg.schedule_tick
-        && let Some(block) = BlockStateId::checked(volume.get(at).0, volume.world().state_count.0)
-    {
-        volume.schedule(PendingTick::Block {
-            pos: at,
-            block,
-            delay: 1,
-            priority: TickUrgency::Normal,
-        });
+    if cfg.schedule_tick {
+        let placed = volume.get(at);
+        if let Some(block) = BlockStateId::checked(placed.0, volume.world().state_count.0) {
+            volume.schedule(PendingTick::Block {
+                pos: at,
+                block,
+                delay: 1,
+                priority: TickUrgency::Normal,
+            });
+        }
     }
     true
 }
@@ -69,6 +70,7 @@ fn place_state<W: WorldGenVolume>(
 
     let above = at + IVec3::Y;
     let above_state = volume.get(above);
+    let current = volume.get(at);
     let world = volume.world();
     if !world.air_states.contains(above_state.0 as usize)
         && (world.fluid_state_of(state) != world.fluid_state_of(above_state)
@@ -77,7 +79,7 @@ fn place_state<W: WorldGenVolume>(
         return false;
     }
 
-    let lower_wet = world.water_fluid.contains(volume.get(at).0 as usize);
+    let lower_wet = world.water_fluid.contains(current.0 as usize);
     let upper_wet = world.water_fluid.contains(above_state.0 as usize);
     volume.set(at, halves.half(DoubleHalf::Lower, lower_wet));
     volume.set(above, halves.half(DoubleHalf::Upper, upper_wet));
@@ -96,7 +98,7 @@ fn position_seed(pos: BlockPos) -> i64 {
 }
 
 fn can_attach<W: WorldGenVolume>(
-    volume: &W,
+    volume: &mut W,
     attaches: &StateMask,
     pos: BlockPos,
     direction: Direction,
@@ -106,7 +108,7 @@ fn can_attach<W: WorldGenVolume>(
 
 fn updated<W: WorldGenVolume>(
     states: &MossyCarpetStates,
-    volume: &W,
+    volume: &mut W,
     mut shape: CarpetShape,
     pos: BlockPos,
 ) -> CarpetShape {
@@ -151,7 +153,7 @@ fn updated<W: WorldGenVolume>(
 
 fn topper<W: WorldGenVolume>(
     states: &MossyCarpetStates,
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
     mut side_survives: impl FnMut() -> bool,
 ) -> Option<CarpetShape> {

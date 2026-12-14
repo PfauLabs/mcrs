@@ -358,7 +358,14 @@ mod exhaustive {
             let mut world = flat_world(&blocks, origin);
             let mut entities = NoMoss;
             let mut rng = WorldgenRandom::new(case.seed as u64);
-            let result = place_tree(&tree, &mut world, &mut rng, &mut entities, origin);
+            let result = place_tree(
+                &tree,
+                &world.world.clone(),
+                &mut world,
+                &mut rng,
+                &mut entities,
+                origin,
+            );
 
             let label = format!("{}@{}", case.feature, case.seed);
             if result != case.result {
@@ -370,8 +377,8 @@ mod exhaustive {
             }
 
             let mut seen = HashSet::new();
-            let got: Vec<([i32; 3], String)> = world
-                .writes
+            let writes = std::mem::take(&mut world.writes);
+            let got: Vec<([i32; 3], String)> = writes
                 .iter()
                 .filter(|(pos, _)| seen.insert(*pos))
                 .map(|(pos, _)| {

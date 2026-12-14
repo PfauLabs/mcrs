@@ -46,7 +46,7 @@ pub fn place_huge_mushroom<W: WorldGenVolume>(
         MushroomCap::Red => red_cap(cfg, volume, rng, at, height),
     }
     for dy in 0..height {
-        let state = cfg.stem_provider.state(&*volume, rng, at);
+        let state = cfg.stem_provider.state(volume, rng, at);
         place_block(cfg, volume, at + IVec3::Y * dy, state);
     }
     true
@@ -75,7 +75,7 @@ impl CompiledHugeMushroom {
 
 fn valid_position<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &W,
+    volume: &mut W,
     at: BlockPos,
     height: i32,
 ) -> bool {
@@ -123,7 +123,7 @@ fn brown_cap<W: WorldGenVolume>(
             let east = max_x || (z_edge && dx == radius - 1);
             let north = min_z || (x_edge && dz == 1 - radius);
             let south = max_z || (x_edge && dz == radius - 1);
-            let state = cfg.cap_provider.state(&*volume, rng, at);
+            let state = cfg.cap_provider.state(volume, rng, at);
             let state = cfg
                 .tables
                 .mushroom_faces
@@ -154,7 +154,7 @@ fn red_cap<W: WorldGenVolume>(
                 if dy < height && x_edge == z_edge {
                     continue;
                 }
-                let state = cfg.cap_provider.state(&*volume, rng, at);
+                let state = cfg.cap_provider.state(volume, rng, at);
                 let state = cfg.tables.mushroom_faces.with_faces(
                     state,
                     Some(dy >= height - 1),

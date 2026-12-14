@@ -19,7 +19,7 @@ impl Column {
 }
 
 pub fn scan_column<W: WorldGenVolume>(
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
     search_range: i32,
     inside: impl Fn(VoxelId) -> bool,
@@ -28,7 +28,7 @@ pub fn scan_column<W: WorldGenVolume>(
     if !inside(volume.get(pos)) {
         return None;
     }
-    let scan = |direction: i32| {
+    let mut scan = |direction: i32| {
         let mut y = pos.y;
         let mut step = 1;
         while step < search_range && inside(volume.get(BlockPos::new(pos.x, y, pos.z))) {

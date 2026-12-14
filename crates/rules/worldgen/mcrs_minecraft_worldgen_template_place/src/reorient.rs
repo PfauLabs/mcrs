@@ -6,7 +6,7 @@ use mcrs_voxel::BlockPos;
 pub fn reorient<W: WorldGenVolume>(
     chest_facing: &[VoxelId; 4],
     chest_states: &StateMask,
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
 ) -> VoxelId {
     let [north, ..] = *chest_facing;
@@ -28,10 +28,11 @@ pub fn reorient<W: WorldGenVolume>(
     if let Some(index) = only_solid {
         return chest((index + 2) % 4);
     }
-    let solid_render = |facing: usize| {
-        Direction::HORIZONTAL
-            .get(facing)
-            .is_some_and(|side| volume.holds(&volume.world().solid_render, pos + side.normal()))
+    let mut solid_render = |facing: usize| {
+        Direction::HORIZONTAL.get(facing).is_some_and(|side| {
+            let state = volume.get(pos + side.normal());
+            volume.world().solid_render.contains(state.0 as usize)
+        })
     };
     let mut facing = 0;
     if solid_render(facing) {

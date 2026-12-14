@@ -4,7 +4,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_template_place::reorient;
 use mcrs_voxel::BlockPos;
 
@@ -35,6 +35,7 @@ pub struct CompiledBonusChest {
 }
 pub fn place_monster_room<W: WorldGenVolume>(
     config: &CompiledMonsterRoom,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
@@ -49,7 +50,7 @@ pub fn place_monster_room<W: WorldGenVolume>(
         for dy in -1..=4 {
             for dz in min_z..=max_z {
                 let pos = origin + IVec3::new(dx, dy, dz);
-                let solid = volume.holds(&volume.world().solid, pos);
+                let solid = volume.holds(&world.solid, pos);
                 if (dy == -1 || dy == 4) && !solid {
                     return false;
                 }
@@ -78,7 +79,7 @@ pub fn place_monster_room<W: WorldGenVolume>(
                 } else if !config.chest_states.contains(state.0 as usize)
                     && !config.spawner_states.contains(state.0 as usize)
                 {
-                    volume.set_unless(&config.cannot_replace, pos, volume.world().cave_air);
+                    volume.set_unless(&config.cannot_replace, pos, world.cave_air);
                 }
             }
         }
@@ -96,7 +97,7 @@ pub fn place_monster_room<W: WorldGenVolume>(
             }
             let walls = Direction::HORIZONTAL
                 .iter()
-                .filter(|side| volume.holds(&volume.world().solid, pos + side.normal()))
+                .filter(|side| volume.holds(&world.solid, pos + side.normal()))
                 .count();
             if walls != 1 {
                 continue;
@@ -133,6 +134,7 @@ fn shuffled_range(rng: &mut WorldgenRandom, min: i32, max: i32) -> Vec<i32> {
 
 pub fn place_bonus_chest<W: WorldGenVolume>(
     config: &CompiledBonusChest,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
@@ -147,8 +149,8 @@ pub fn place_bonus_chest<W: WorldGenVolume>(
             let y = volume.height(HeightmapName::MotionBlockingNoLeaves, x, z);
             let pos = BlockPos::new(x, y, z);
             let state = volume.get(pos);
-            if !volume.world().air_states.contains(state.0 as usize)
-                && !volume.world().empty_collision.contains(state.0 as usize)
+            if !world.air_states.contains(state.0 as usize)
+                && !world.empty_collision.contains(state.0 as usize)
             {
                 continue;
             }
@@ -160,7 +162,7 @@ pub fn place_bonus_chest<W: WorldGenVolume>(
             ));
             for side in Direction::HORIZONTAL {
                 let torch = pos + side.normal();
-                if volume.holds(&volume.world().sturdy_up, torch + IVec3::NEG_Y) {
+                if volume.holds(&world.sturdy_up, torch + IVec3::NEG_Y) {
                     volume.set(torch, config.torch);
                 }
             }
@@ -179,8 +181,13 @@ fn place_room_wall<W: WorldGenVolume>(
     dy: i32,
     min_y: i32,
 ) {
-    if pos.y >= min_y && !volume.holds(&volume.world().solid, pos + IVec3::NEG_Y) {
-        volume.set(pos, volume.world().cave_air);
+    let floor_missing = pos.y >= min_y && {
+        let below = volume.get(pos + IVec3::NEG_Y);
+        !volume.world().solid.contains(below.0 as usize)
+    };
+    if floor_missing {
+        let cave_air = volume.world().cave_air;
+        volume.set(pos, cave_air);
     } else if volume.world().solid.contains(state.0 as usize)
         && !config.chest_states.contains(state.0 as usize)
     {
@@ -261,7 +268,14 @@ mod tests {
             }
         }
         let mut rng = WorldgenRandom::new(7);
-        assert!(!place_monster_room(&room(), &mut volume, &mut rng, ORIGIN));
+        let world = volume.world.clone();
+        assert!(!place_monster_room(
+            &room(),
+            &world,
+            &mut volume,
+            &mut rng,
+            ORIGIN
+        ));
         assert!(volume.block_entities.is_empty());
     }
 
@@ -270,7 +284,8 @@ mod tests {
         let mut volume = cave();
         let mut rng = WorldgenRandom::new(7);
         let mut replay = rng.clone();
-        place_monster_room(&room(), &mut volume, &mut rng, ORIGIN);
+        let world = volume.world.clone();
+        place_monster_room(&room(), &world, &mut volume, &mut rng, ORIGIN);
         replay.next_i32_bound(2);
         replay.next_i32_bound(2);
         assert_eq!(rng, replay);
@@ -281,7 +296,14 @@ mod tests {
         let mut volume = stone_with_one_hole();
         let mut rng = WorldgenRandom::new(0x5eed_2024);
         let mut replay = rng.clone();
-        assert!(place_monster_room(&room(), &mut volume, &mut rng, ORIGIN));
+        let world = volume.world.clone();
+        assert!(place_monster_room(
+            &room(),
+            &world,
+            &mut volume,
+            &mut rng,
+            ORIGIN
+        ));
         assert_eq!(volume.get(ORIGIN), SPAWNER);
         let spawner = volume
             .block_entities
@@ -319,8 +341,10 @@ mod tests {
         }
         let mut rng = WorldgenRandom::new(99);
         let mut replay = rng.clone();
+        let world = volume.world.clone();
         assert!(place_bonus_chest(
             &bonus(),
+            &world,
             &mut volume,
             &mut rng,
             BlockPos::new(8, 64, 8)
@@ -351,8 +375,10 @@ mod tests {
             }
         }
         let mut rng = WorldgenRandom::new(99);
+        let world = volume.world.clone();
         assert!(!place_bonus_chest(
             &bonus(),
+            &world,
             &mut volume,
             &mut rng,
             BlockPos::new(8, 64, 8)

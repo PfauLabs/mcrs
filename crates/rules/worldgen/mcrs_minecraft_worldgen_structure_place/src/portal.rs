@@ -314,7 +314,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
         }
     }
 
-    fn replaceable_by_netherrack(&self, pos: BlockPos) -> bool {
+    fn replaceable_by_netherrack(&mut self, pos: BlockPos) -> bool {
         let state = self.volume.get(pos);
         let world = self.volume.world();
         state != world.air

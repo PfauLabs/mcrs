@@ -99,7 +99,7 @@ pub fn place_sculk_patch<W: WorldGenVolume>(
 
 fn can_spread_from<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     origin: BlockPos,
 ) -> bool {
     let state = volume.get(origin);
@@ -110,10 +110,8 @@ fn can_spread_from<W: WorldGenVolume>(
         return false;
     }
     Direction::ALL.into_iter().any(|direction| {
-        volume
-            .world()
-            .sturdy_up
-            .contains(volume.get(origin + direction.normal()).0 as usize)
+        let neighbour = volume.get(origin + direction.normal());
+        volume.world().sturdy_up.contains(neighbour.0 as usize)
     })
 }
 
@@ -246,12 +244,10 @@ fn regrow<W: WorldGenVolume>(
 ) -> bool {
     let mut grown = 0u8;
     for direction in Direction::ALL {
-        if faces & face_bit(direction) != 0
-            && volume
-                .world()
-                .sturdy_up
-                .contains(volume.get(pos + direction.normal()).0 as usize)
-        {
+        if faces & face_bit(direction) != 0 && {
+            let neighbour = volume.get(pos + direction.normal());
+            volume.world().sturdy_up.contains(neighbour.0 as usize)
+        } {
             grown |= face_bit(direction);
         }
     }
@@ -330,7 +326,7 @@ fn spread_toward<W: WorldGenVolume>(
 
 fn can_spread_into<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     source: BlockPos,
     target: BlockPos,
     face: Direction,
@@ -338,12 +334,10 @@ fn can_spread_into<W: WorldGenVolume>(
     if volume.holds(&config.blocks_vein, target + face.normal()) {
         return false;
     }
-    if (source.as_ivec3() - target.as_ivec3()).abs().element_sum() == 2
-        && volume
-            .world()
-            .sturdy_up
-            .contains(volume.get(source + face.opposite().normal()).0 as usize)
-    {
+    if (source.as_ivec3() - target.as_ivec3()).abs().element_sum() == 2 && {
+        let behind = volume.get(source + face.opposite().normal());
+        volume.world().sturdy_up.contains(behind.0 as usize)
+    } {
         return false;
     }
     let existing = volume.get(target);
@@ -479,7 +473,7 @@ fn decay_penalty(distance_sq: f64, charge: i32) -> i32 {
 
 fn random_growth_state<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     pos: BlockPos,
 ) -> VoxelId {
@@ -489,7 +483,8 @@ fn random_growth_state<W: WorldGenVolume>(
         &config.sensor
     };
     let [dry, wet] = *family;
-    if volume.holds(&volume.world().any_fluid, pos) {
+    let state = volume.get(pos);
+    if volume.world().any_fluid.contains(state.0 as usize) {
         wet
     } else {
         dry
@@ -498,7 +493,7 @@ fn random_growth_state<W: WorldGenVolume>(
 
 fn can_place_growth<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
 ) -> bool {
     let above = volume.get(pos + IVec3::Y);
@@ -581,7 +576,7 @@ fn shuffled_neighbours(rng: &mut WorldgenRandom) -> [IVec3; 18] {
 
 fn valid_movement_pos<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     pos: BlockPos,
     origin: BlockPos,
@@ -610,7 +605,7 @@ fn valid_movement_pos<W: WorldGenVolume>(
 
 fn has_substrate_access<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &W,
+    volume: &mut W,
     state: VoxelId,
     pos: BlockPos,
 ) -> bool {
@@ -623,7 +618,7 @@ fn has_substrate_access<W: WorldGenVolume>(
     })
 }
 
-fn movement_unobstructed<W: WorldGenVolume>(volume: &W, from: BlockPos, to: BlockPos) -> bool {
+fn movement_unobstructed<W: WorldGenVolume>(volume: &mut W, from: BlockPos, to: BlockPos) -> bool {
     if (from.as_ivec3() - to.as_ivec3()).abs().element_sum() == 1 {
         return true;
     }
@@ -632,7 +627,10 @@ fn movement_unobstructed<W: WorldGenVolume>(volume: &W, from: BlockPos, to: Bloc
         .into_iter()
         .map(|axis| axis * delta)
         .filter(|step| *step != IVec3::ZERO)
-        .any(|step| !volume.holds(&volume.world().sturdy_up, from + step))
+        .any(|step| {
+            let state = volume.get(from + step);
+            !volume.world().sturdy_up.contains(state.0 as usize)
+        })
 }
 
 #[cfg(test)]

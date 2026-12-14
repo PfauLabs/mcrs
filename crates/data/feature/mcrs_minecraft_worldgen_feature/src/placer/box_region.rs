@@ -188,7 +188,7 @@ impl WorldGenVolume for BoxRegion {
         self.extent
     }
 
-    fn would_survive(&self, _: VoxelId, _: BlockPos) -> bool {
+    fn would_survive(&mut self, _: VoxelId, _: BlockPos) -> bool {
         true
     }
 }

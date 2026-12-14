@@ -19,7 +19,8 @@ mod exhaustive {
         let program = feature_program(node)?;
         let generator = program.generator_at(0, 0).expect("a fossil compiles");
         let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0)?;
-        let mut run = program.run(RunScratch::default());
+        let world = region.world.clone();
+        let mut run = program.run(&world, RunScratch::default());
         let mut rng = WorldgenRandom::new(7);
         let placed = generator.place(
             &mut run,

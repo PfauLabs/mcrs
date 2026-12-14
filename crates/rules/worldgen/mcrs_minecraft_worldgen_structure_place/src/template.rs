@@ -157,8 +157,8 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
         let pos = BlockPos::from(pos);
         match marker {
             "chest" => {
-                let world = region.world();
-                let wet = world.water_fluid.contains(region.get(pos).0 as usize);
+                let current = region.get(pos);
+                let wet = region.world().water_fluid.contains(current.0 as usize);
                 region.set(
                     pos,
                     if wet {

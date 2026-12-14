@@ -172,7 +172,7 @@ pub fn place_geode<W: WorldGenVolume>(
 
 fn sample_points<W: WorldGenVolume>(
     config: &CompiledGeode,
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
     point_count: i32,

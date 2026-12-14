@@ -192,7 +192,7 @@ pub fn int_property_table(layouts: &[BlockLayout], name: &str) -> HashMap<Id<Blo
 impl StateProvider {
     pub fn state<W: WorldGenVolume>(
         &self,
-        volume: &W,
+        volume: &mut W,
         rng: &mut WorldgenRandom,
         pos: BlockPos,
     ) -> VoxelId {
@@ -202,7 +202,7 @@ impl StateProvider {
 
     pub fn optional_state<W: WorldGenVolume>(
         &self,
-        volume: &W,
+        volume: &mut W,
         rng: &mut WorldgenRandom,
         pos: BlockPos,
     ) -> Option<VoxelId> {
@@ -252,7 +252,8 @@ impl StateProvider {
             }
             StateProvider::CopyProperties(source) => {
                 let state = source.state(volume, rng, pos);
-                Some(volume.world().with_properties_of(state, volume.get(pos)))
+                let current = volume.get(pos);
+                Some(volume.world().with_properties_of(state, current))
             }
             StateProvider::Noise {
                 noise,
@@ -307,7 +308,7 @@ impl StateProvider {
 fn rule_based_state<W: WorldGenVolume>(
     fallback: Option<&StateProvider>,
     rules: &[(Predicate, StateProvider)],
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     pos: BlockPos,
 ) -> Option<VoxelId> {
@@ -378,7 +379,7 @@ mod tests {
 
     fn assert_draws(
         provider: &StateProvider,
-        volume: &FakeVolume,
+        volume: &mut FakeVolume,
         expected: impl Fn(&mut WorldgenRandom),
     ) -> VoxelId {
         let mut actual = rng();
@@ -391,9 +392,9 @@ mod tests {
 
     #[test]
     fn weighted_draws_one_int_and_walks_the_cumulative_weights() {
-        let volume = FakeVolume::default();
+        let mut volume = FakeVolume::default();
         let provider = StateProvider::Weighted(vec![(A, 1), (B, 0), (C, 3)]);
-        let state = assert_draws(&provider, &volume, |replay| {
+        let state = assert_draws(&provider, &mut volume, |replay| {
             replay.next_i32_bound(4);
         });
 
@@ -403,7 +404,7 @@ mod tests {
 
     #[test]
     fn rule_based_draws_only_inside_the_branch_it_takes() {
-        let volume = FakeVolume::with([((4, 70, -9), B)]);
+        let mut volume = FakeVolume::with([((4, 70, -9), B)]);
         let provider = StateProvider::RuleBased {
             fallback: Some(Box::new(StateProvider::Weighted(vec![(C, 5)]))),
             rules: vec![
@@ -423,12 +424,12 @@ mod tests {
                 ),
             ],
         };
-        assert_eq!(assert_draws(&provider, &volume, |_| {}), A);
+        assert_eq!(assert_draws(&provider, &mut volume, |_| {}), A);
     }
 
     #[test]
     fn rule_based_falls_back_when_no_rule_matches() {
-        let volume = FakeVolume::with([((4, 70, -9), C)]);
+        let mut volume = FakeVolume::with([((4, 70, -9), C)]);
         let provider = StateProvider::RuleBased {
             fallback: Some(Box::new(StateProvider::Weighted(vec![(B, 5)]))),
             rules: vec![(
@@ -439,7 +440,7 @@ mod tests {
                 StateProvider::Simple(A),
             )],
         };
-        let state = assert_draws(&provider, &volume, |replay| {
+        let state = assert_draws(&provider, &mut volume, |replay| {
             replay.next_i32_bound(5);
         });
         assert_eq!(state, B);
@@ -447,12 +448,12 @@ mod tests {
 
     #[test]
     fn rule_based_without_a_fallback_keeps_the_block_that_is_there() {
-        let volume = FakeVolume::with([((4, 70, -9), C)]);
+        let mut volume = FakeVolume::with([((4, 70, -9), C)]);
         let provider = StateProvider::RuleBased {
             fallback: None,
             rules: Vec::new(),
         };
-        assert_eq!(assert_draws(&provider, &volume, |_| {}), C);
+        assert_eq!(assert_draws(&provider, &mut volume, |_| {}), C);
     }
 
     fn laid_out() -> FakeVolume {
@@ -480,18 +481,19 @@ mod tests {
 
     #[test]
     fn randomized_int_draws_the_value_only_when_the_property_is_there() {
-        let volume = laid_out();
+        let mut volume = laid_out();
         let values = IntProvider::Dispatched(DispatchedIntProvider::Uniform {
             min_inclusive: 2,
             max_inclusive: 5,
         });
         let table = |name: &str| Arc::new(int_property_table(&volume.world.layouts, name));
+        let (age, level) = (table("age"), table("level"));
         let present = StateProvider::RandomizedInt {
             source: Box::new(StateProvider::Simple(A)),
-            property: table("age"),
+            property: age,
             values: values.clone(),
         };
-        let state = assert_draws(&present, &volume, |replay| {
+        let state = assert_draws(&present, &mut volume, |replay| {
             replay.next_int_between_inclusive(2, 5);
         });
         assert_eq!(
@@ -502,22 +504,22 @@ mod tests {
 
         let absent = StateProvider::RandomizedInt {
             source: Box::new(StateProvider::Simple(A)),
-            property: table("level"),
+            property: level,
             values,
         };
-        assert_eq!(assert_draws(&absent, &volume, |_| {}), A);
+        assert_eq!(assert_draws(&absent, &mut volume, |_| {}), A);
     }
 
     #[test]
     fn rotated_draws_a_direction_only_when_the_asset_names_none() {
-        let volume = laid_out();
+        let mut volume = laid_out();
         let rotations = Arc::new(rotation_table(&volume.world.layouts));
         let free = StateProvider::Rotated {
             source: Box::new(StateProvider::Simple(A)),
             direction: None,
             rotations: rotations.clone(),
         };
-        let state = assert_draws(&free, &volume, |replay| {
+        let state = assert_draws(&free, &mut volume, |replay| {
             replay.next_i32_bound(6);
         });
         let drawn = random_direction(&mut rng());
@@ -532,20 +534,20 @@ mod tests {
             direction: Some(Direction::West),
             rotations,
         };
-        assert_eq!(assert_draws(&fixed, &volume, |_| {}).0, A.0 - 8);
+        assert_eq!(assert_draws(&fixed, &mut volume, |_| {}).0, A.0 - 8);
     }
 
     #[test]
     fn random_block_draws_one_int_and_declines_when_empty() {
-        let volume = FakeVolume::with([((4, 70, -9), C)]);
+        let mut volume = FakeVolume::with([((4, 70, -9), C)]);
         let provider = StateProvider::RandomBlock(vec![A, B]);
-        let state = assert_draws(&provider, &volume, |replay| {
+        let state = assert_draws(&provider, &mut volume, |replay| {
             replay.next_i32_bound(2);
         });
         assert_eq!(state, [A, B][rng().next_i32_bound(2) as usize]);
 
         let empty = StateProvider::RandomBlock(Vec::new());
-        assert_eq!(assert_draws(&empty, &volume, |_| {}), C);
+        assert_eq!(assert_draws(&empty, &mut volume, |_| {}), C);
     }
 
     #[test]
@@ -554,7 +556,7 @@ mod tests {
         volume.set(ORIGIN, B);
         let provider = StateProvider::CopyProperties(Box::new(StateProvider::Simple(A)));
         assert_eq!(
-            assert_draws(&provider, &volume, |_| {}),
+            assert_draws(&provider, &mut volume, |_| {}),
             B,
             "A and B are one block, so every digit is copied"
         );
@@ -570,14 +572,14 @@ mod tests {
 
     #[test]
     fn the_noise_providers_draw_nothing() {
-        let volume = FakeVolume::default();
+        let mut volume = FakeVolume::default();
         let states = vec![A, B, C];
         let provider = StateProvider::Noise {
             noise: noise(0, 2345),
             scale: 0.020_833_334,
             states: states.clone(),
         };
-        let picked = assert_draws(&provider, &volume, |_| {});
+        let picked = assert_draws(&provider, &mut volume, |_| {});
         assert!(states.contains(&picked));
 
         let dual = StateProvider::DualNoise {
@@ -589,13 +591,13 @@ mod tests {
             scale: 1.0,
             states,
         };
-        let picked_dual = assert_draws(&dual, &volume, |_| {});
+        let picked_dual = assert_draws(&dual, &mut volume, |_| {});
         assert!([A, B, C].contains(&picked_dual));
     }
 
     #[test]
     fn noise_threshold_spends_one_draw_below_and_two_above() {
-        let volume = FakeVolume::default();
+        let mut volume = FakeVolume::default();
         let below = StateProvider::NoiseThreshold {
             noise: noise(0, 2345),
             scale: 1.0,
@@ -605,7 +607,7 @@ mod tests {
             low_states: vec![A, B],
             high_states: vec![C],
         };
-        let state = assert_draws(&below, &volume, |replay| {
+        let state = assert_draws(&below, &mut volume, |replay| {
             replay.next_i32_bound(2);
         });
         assert_eq!(state, [A, B][rng().next_i32_bound(2) as usize]);
@@ -619,7 +621,7 @@ mod tests {
             low_states: vec![A],
             high_states: vec![B, C],
         };
-        let high = assert_draws(&above, &volume, |replay| {
+        let high = assert_draws(&above, &mut volume, |replay| {
             replay.next_f32();
             replay.next_i32_bound(2);
         });
@@ -636,7 +638,7 @@ mod tests {
             low_states: vec![A],
             high_states: vec![B],
         };
-        let state = assert_draws(&default, &volume, |replay| {
+        let state = assert_draws(&default, &mut volume, |replay| {
             replay.next_f32();
         });
         assert_eq!(state, C);

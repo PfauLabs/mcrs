@@ -78,12 +78,17 @@ pub enum SurviveRule {
     },
 }
 
-fn any_horizontal(p: BlockPos, test: impl Fn(BlockPos) -> bool) -> bool {
+fn any_horizontal(p: BlockPos, mut test: impl FnMut(BlockPos) -> bool) -> bool {
     Direction::HORIZONTAL.iter().any(|d| test(p + d.normal()))
 }
 
 impl SurviveRule {
-    pub fn test(&self, state: VoxelId, p: BlockPos, get: impl Fn(BlockPos) -> VoxelId) -> bool {
+    pub fn test(
+        &self,
+        state: VoxelId,
+        p: BlockPos,
+        mut get: impl FnMut(BlockPos) -> VoxelId,
+    ) -> bool {
         match self {
             SurviveRule::OnFacingFace {
                 base,

@@ -3,7 +3,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -28,13 +28,22 @@ pub struct CompiledFallenTree {
 
 pub fn place_fallen_tree<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     sink: &mut impl TreeSink<W>,
     origin: BlockPos,
 ) -> bool {
     let stump = place_log(tree, volume, rng, origin, None);
-    decorate(tree, &tree.stump_decorators, volume, rng, sink, &[stump]);
+    decorate(
+        tree,
+        &tree.stump_decorators,
+        world,
+        volume,
+        rng,
+        sink,
+        &[stump],
+    );
 
     let direction = Direction::HORIZONTAL
         .get(rng.next_i32_bound(4) as usize)
@@ -61,7 +70,7 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
         logs.push(place_log(tree, volume, rng, pos, Some(direction)));
         pos += direction.normal();
     }
-    decorate(tree, &tree.log_decorators, volume, rng, sink, &logs);
+    decorate(tree, &tree.log_decorators, world, volume, rng, sink, &logs);
     true
 }
 
@@ -81,17 +90,18 @@ fn place_log<W: WorldGenVolume>(
     pos
 }
 
-fn is_valid<W: WorldGenVolume>(tree: &CompiledFallenTree, volume: &W, pos: BlockPos) -> bool {
+fn is_valid<W: WorldGenVolume>(tree: &CompiledFallenTree, volume: &mut W, pos: BlockPos) -> bool {
     volume.holds(&tree.tables.states.valid_tree_pos, pos)
 }
 
-fn is_over_solid_ground<W: WorldGenVolume>(volume: &W, pos: BlockPos) -> bool {
-    volume.holds(&volume.world().sturdy_up, pos - IVec3::Y)
+fn is_over_solid_ground<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) -> bool {
+    let below = volume.get(pos - IVec3::Y);
+    volume.world().sturdy_up.contains(below.0 as usize)
 }
 
 fn can_place_entire_log<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
-    volume: &W,
+    volume: &mut W,
     log_length: i32,
     start: BlockPos,
     direction: Direction,
@@ -118,6 +128,7 @@ fn can_place_entire_log<W: WorldGenVolume>(
 fn decorate<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
     decorators: &[CompiledTreeDecorator],
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     sink: &mut impl TreeSink<W>,
@@ -126,7 +137,7 @@ fn decorate<W: WorldGenVolume>(
     if decorators.is_empty() {
         return;
     }
-    let mut context = DecoratorContext::new(volume, &tree.tables, sink, logs, &[], &[]);
+    let mut context = DecoratorContext::new(world, volume, &tree.tables, sink, logs, &[], &[]);
     for decorator in decorators {
         decorator.place(&mut context, rng);
     }
@@ -216,8 +227,10 @@ mod tests {
         let (tree, mut volume) = fixture();
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
+        let world = volume.world.clone();
         assert!(place_fallen_tree(
             &tree,
+            &world,
             &mut volume,
             &mut rng,
             &mut entities,
@@ -256,8 +269,10 @@ mod tests {
 
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
+        let world = volume.world.clone();
         assert!(place_fallen_tree(
             &tree,
+            &world,
             &mut volume,
             &mut rng,
             &mut entities,

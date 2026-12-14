@@ -101,7 +101,10 @@ where
             }
 
             let below = pos + inwards;
-            if !volume.is_air(pos) || !volume.holds(&volume.world().sturdy_up, below) {
+            if !volume.is_air(pos) || {
+                let support = volume.get(below);
+                !volume.world().sturdy_up.contains(support.0 as usize)
+            } {
                 continue;
             }
             let mut depth = config.depth.sample(rng);
@@ -167,10 +170,11 @@ const EXPOSED_SIDES: [IVec3; 5] = [
     IVec3::new(0, -1, 0),
 ];
 
-fn exposed<W: WorldGenVolume>(volume: &W, pos: BlockPos) -> bool {
-    EXPOSED_SIDES
-        .iter()
-        .any(|side| !volume.holds(&volume.world().sturdy_up, pos + *side))
+fn exposed<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) -> bool {
+    EXPOSED_SIDES.iter().any(|side| {
+        let state = volume.get(pos + *side);
+        !volume.world().sturdy_up.contains(state.0 as usize)
+    })
 }
 
 fn grow<W>(

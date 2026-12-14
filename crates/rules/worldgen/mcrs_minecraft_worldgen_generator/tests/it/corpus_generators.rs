@@ -23,6 +23,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_generator::generator::{Generator, Nested, RunScratch};
 
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 
 use mcrs_minecraft_registry_fixtures::biome_registry;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -167,7 +168,10 @@ fn a_simple_random_selector_compiles_to_equal_weights() -> Checked {
 fn a_pale_oak_runs_its_moss_patch() -> Checked {
     let (tables, program) = corpus_program()?;
     assert!(
-        program.run(RunScratch::default()).moss_patch.is_some(),
+        program
+            .run(&WorldStates::default(), RunScratch::default())
+            .moss_patch
+            .is_some(),
         "the decorator has no patch to run"
     );
     let Some(Generator::Tree(tree)) = generator_of(tables, program, "minecraft:pale_oak")? else {

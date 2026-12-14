@@ -49,7 +49,7 @@ fn a_read_past_the_ring_is_a_debug_assertion() {
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let region = ColumnRegion::new(
+    let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
         &inputs,

@@ -55,7 +55,7 @@ pub trait WorldGenVolume:
         Reach::of(self.bounds(), p)
     }
 
-    fn get(&self, p: BlockPos) -> VoxelId {
+    fn get(&mut self, p: BlockPos) -> VoxelId {
         if self.reach(p) == Reach::OutsideExtent {
             return self.world().void_air;
         }
@@ -94,11 +94,12 @@ pub trait WorldGenVolume:
         }
     }
 
-    fn is_air(&self, p: BlockPos) -> bool {
-        self.holds(&self.world().air_states, p)
+    fn is_air(&mut self, p: BlockPos) -> bool {
+        let state = self.get(p);
+        self.world().air_states.contains(state.0 as usize)
     }
 
-    fn holds(&self, mask: &FixedBitSet, p: BlockPos) -> bool {
+    fn holds(&mut self, mask: &FixedBitSet, p: BlockPos) -> bool {
         mask.contains(self.get(p).0 as usize)
     }
 
@@ -110,12 +111,12 @@ pub trait WorldGenVolume:
         true
     }
 
-    fn height(&self, kind: HeightmapName, x: i32, z: i32) -> i32 {
+    fn height(&mut self, kind: HeightmapName, x: i32, z: i32) -> i32 {
         self.heightmap(kind, x, z).unwrap_or(self.extent().min_y)
     }
 
     fn any_height_at_least(
-        &self,
+        &mut self,
         kind: HeightmapName,
         xs: Range<i32>,
         zs: Range<i32>,
@@ -124,17 +125,17 @@ pub trait WorldGenVolume:
         scan_height_at_least(self, kind, xs, zs, floor)
     }
 
-    fn biome(&self, p: BlockPos) -> u16 {
+    fn biome(&mut self, p: BlockPos) -> u16 {
         self.biome_at(p).unwrap_or(0)
     }
 
     fn extent(&self) -> HeightContext;
 
-    fn would_survive(&self, state: VoxelId, p: BlockPos) -> bool;
+    fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool;
 }
 
 pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
-    volume: &W,
+    volume: &mut W,
     kind: HeightmapName,
     xs: Range<i32>,
     zs: Range<i32>,

@@ -9,7 +9,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
 use crate::provider::StateProvider;
@@ -58,6 +58,7 @@ pub(crate) struct GrownTree {
 }
 
 pub struct TreeContext<'a, W> {
+    world: &'a WorldStates,
     volume: &'a mut W,
     states: &'a TreeStates,
     trunk_provider: &'a StateProvider,
@@ -70,6 +71,7 @@ pub struct TreeContext<'a, W> {
 
 impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
     pub(crate) fn new(
+        world: &'a WorldStates,
         volume: &'a mut W,
         states: &'a TreeStates,
         trunk_provider: &'a StateProvider,
@@ -77,6 +79,7 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         below_trunk_provider: &'a StateProvider,
     ) -> Self {
         TreeContext {
+            world,
             volume,
             states,
             trunk_provider,
@@ -100,36 +103,36 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         min_y > extent.min_y && max_y <= extent.min_y + extent.depth
     }
 
-    pub(crate) fn get(&self, pos: BlockPos) -> VoxelId {
+    pub(crate) fn get(&mut self, pos: BlockPos) -> VoxelId {
         self.volume.get(pos)
     }
 
-    pub(crate) fn is_air(&self, pos: BlockPos) -> bool {
+    pub(crate) fn is_air(&mut self, pos: BlockPos) -> bool {
         self.volume.is_air(pos)
     }
 
-    pub(crate) fn holds(&self, mask: &StateMask, pos: BlockPos) -> bool {
+    pub(crate) fn holds(&mut self, mask: &StateMask, pos: BlockPos) -> bool {
         self.volume.holds(mask, pos)
     }
 
-    pub(crate) fn is_valid_tree_pos(&self, pos: BlockPos) -> bool {
-        self.holds(&self.states.valid_tree_pos, pos)
+    pub(crate) fn is_valid_tree_pos(&mut self, pos: BlockPos) -> bool {
+        self.volume.holds(&self.states.valid_tree_pos, pos)
     }
 
-    pub(crate) fn is_air_or_leaves(&self, pos: BlockPos) -> bool {
-        self.holds(&self.states.air_or_leaves, pos)
+    pub(crate) fn is_air_or_leaves(&mut self, pos: BlockPos) -> bool {
+        self.volume.holds(&self.states.air_or_leaves, pos)
     }
 
-    pub(crate) fn is_free(&self, pos: BlockPos) -> bool {
-        self.is_valid_tree_pos(pos) || self.holds(&self.states.logs, pos)
+    pub(crate) fn is_free(&mut self, pos: BlockPos) -> bool {
+        self.is_valid_tree_pos(pos) || self.volume.holds(&self.states.logs, pos)
     }
 
-    pub(crate) fn is_persistent(&self, pos: BlockPos) -> bool {
-        self.holds(&self.states.persistent, pos)
+    pub(crate) fn is_persistent(&mut self, pos: BlockPos) -> bool {
+        self.volume.holds(&self.states.persistent, pos)
     }
 
-    pub(crate) fn is_water_source(&self, pos: BlockPos) -> bool {
-        self.holds(&self.volume.world().water_source, pos)
+    pub(crate) fn is_water_source(&mut self, pos: BlockPos) -> bool {
+        self.volume.holds(&self.world.water_source, pos)
     }
 
     fn set(&mut self, pos: BlockPos, state: VoxelId) {
@@ -199,7 +202,7 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         pos: BlockPos,
     ) {
         let state = provider.state(self.volume, rng, pos);
-        let wet = self.holds(&self.volume.world().water_fluid, pos);
+        let wet = self.volume.holds(&self.world.water_fluid, pos);
         let state = self.states.with_waterlogged(state, wet);
         self.set(pos, state);
     }
@@ -362,7 +365,7 @@ impl Trunk {
 
     pub fn valid_tree_pos<W: WorldGenVolume>(
         &self,
-        cx: &TreeContext<'_, W>,
+        cx: &mut TreeContext<'_, W>,
         pos: BlockPos,
     ) -> bool {
         cx.is_valid_tree_pos(pos)
@@ -372,7 +375,7 @@ impl Trunk {
                 .is_some_and(|mask| cx.holds(mask, pos))
     }
 
-    pub fn is_free<W: WorldGenVolume>(&self, cx: &TreeContext<'_, W>, pos: BlockPos) -> bool {
+    pub fn is_free<W: WorldGenVolume>(&self, cx: &mut TreeContext<'_, W>, pos: BlockPos) -> bool {
         self.valid_tree_pos(cx, pos) || cx.is_free(pos)
     }
 
@@ -1255,7 +1258,8 @@ pub(crate) mod harness {
         let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(seed);
         let writes = {
-            let mut cx = TreeContext::new(&mut volume, &states, &trunk, &foliage, &below);
+            let world = volume.world.clone();
+            let mut cx = TreeContext::new(&world, &mut volume, &states, &trunk, &foliage, &below);
             body(&mut cx, &mut rng);
             std::mem::take(&mut cx.volume.writes)
         };
@@ -1440,7 +1444,8 @@ mod tests {
         let states = states();
         let trunk = StateProvider::Simple(LOG);
         let mut volume = mcrs_minecraft_worldgen_fixtures::FakeVolume::with([((0, 0, 0), DIRT)]);
-        let cx = TreeContext::new(&mut volume, &states, &trunk, &trunk, &trunk);
+        let world = volume.world.clone();
+        let mut cx = TreeContext::new(&world, &mut volume, &states, &trunk, &trunk, &trunk);
 
         let branching = format!(
             r#"{},"extra_branch_steps":1,"place_branch_per_log_probability":0.5,"extra_branch_length":1,"can_grow_through":[]"#,
@@ -1450,10 +1455,10 @@ mod tests {
         let plain = placer("upwards_branching", &branching);
         let at = BlockPos::new(0, 0, 0);
 
-        assert!(widened.valid_tree_pos(&cx, at));
-        assert!(!plain.valid_tree_pos(&cx, at));
+        assert!(widened.valid_tree_pos(&mut cx, at));
+        assert!(!plain.valid_tree_pos(&mut cx, at));
         assert!(!cx.is_free(at));
-        assert!(widened.is_free(&cx, at));
+        assert!(widened.is_free(&mut cx, at));
     }
 
     const TRUNK_PINS: &[(&str, usize, u64, i64, i64)] = &[

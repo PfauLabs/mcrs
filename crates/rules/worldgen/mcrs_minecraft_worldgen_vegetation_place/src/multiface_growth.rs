@@ -42,7 +42,7 @@ impl MultifaceStates {
 
     pub fn state_for_placement<W: WorldGenVolume>(
         &self,
-        volume: &W,
+        volume: &mut W,
         old_state: VoxelId,
         pos: BlockPos,
         direction: Direction,
@@ -50,7 +50,8 @@ impl MultifaceStates {
         if self.has_face(old_state, direction) {
             return None;
         }
-        if !volume.holds(&volume.world().sturdy_up, pos + direction.normal()) {
+        let support = volume.get(pos + direction.normal());
+        if !volume.world().sturdy_up.contains(support.0 as usize) {
             return None;
         }
         let (faces, waterlogged) = self.faces_of(old_state).unwrap_or((
@@ -119,7 +120,7 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
     false
 }
 
-fn is_air_or_water<W: WorldGenVolume>(volume: &W, state: VoxelId) -> bool {
+fn is_air_or_water<W: WorldGenVolume>(volume: &mut W, state: VoxelId) -> bool {
     let world = volume.world();
     world.air_states.contains(state.0 as usize) || world.water_states.contains(state.0 as usize)
 }

@@ -880,7 +880,8 @@ mod exhaustive {
                     BlockPos::new(63, 319, 63),
                     placement.floor,
                 )?;
-                let mut run = program.run(RunScratch::default());
+                let world = region.world.clone();
+                let mut run = program.run(&world, RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let placed = place_element(
                     program,
@@ -954,7 +955,8 @@ mod exhaustive {
                     BlockPos::new(31, 319, 31),
                     placement.floor,
                 )?;
-                let mut run = program.run(RunScratch::default());
+                let world = region.world.clone();
+                let mut run = program.run(&world, RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let placed = generator.place(
                     &mut run,

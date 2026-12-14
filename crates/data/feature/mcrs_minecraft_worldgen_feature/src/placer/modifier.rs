@@ -15,7 +15,7 @@ pub type Modifier = PlacementModifier<Predicate>;
 impl PlacementModifier<Predicate> {
     pub(super) fn apply<W: WorldGenVolume, R: Random>(
         &self,
-        volume: &W,
+        volume: &mut W,
         rng: &mut R,
         origin: BlockPos,
         carries: &impl Fn(u16) -> bool,
@@ -125,7 +125,7 @@ impl PlacementModifier<Predicate> {
 }
 
 fn count_on_every_layer<W: WorldGenVolume, R: Random>(
-    volume: &W,
+    volume: &mut W,
     rng: &mut R,
     origin: BlockPos,
     count: &BoundedIntProvider<0, 256>,
@@ -176,7 +176,7 @@ fn push_cuboid(
 }
 
 fn environment_scan<W: WorldGenVolume>(
-    volume: &W,
+    volume: &mut W,
     origin: BlockPos,
     direction_of_search: VerticalDirection,
     target_condition: &Predicate,
@@ -184,8 +184,9 @@ fn environment_scan<W: WorldGenVolume>(
     max_steps: i32,
     out: &mut Vec<BlockPos>,
 ) {
-    let allowed = |pos| allowed_search_condition.is_none_or(|p| p.test(volume, pos));
-    if !allowed(origin) {
+    let allowed =
+        |volume: &mut W, pos| allowed_search_condition.is_none_or(|p| p.test(volume, pos));
+    if !allowed(volume, origin) {
         return;
     }
     let step = match direction_of_search {
@@ -203,7 +204,7 @@ fn environment_scan<W: WorldGenVolume>(
         if !extent.contains(pos.y) {
             return;
         }
-        if !allowed(pos) {
+        if !allowed(volume, pos) {
             break;
         }
     }
@@ -213,7 +214,7 @@ fn environment_scan<W: WorldGenVolume>(
 }
 
 fn surface_top<W: WorldGenVolume>(
-    volume: &W,
+    volume: &mut W,
     heightmap: HeightmapName,
     origin: BlockPos,
 ) -> Option<BlockPos> {
@@ -237,22 +238,21 @@ fn push_fixed_in_chunk(origin: BlockPos, positions: &[[i32; 3]], out: &mut Vec<B
 }
 
 fn on_ground_y<W: WorldGenVolume>(
-    volume: &W,
+    volume: &mut W,
     x: i32,
     y_start: i32,
     z: i32,
     layer_to_place_on: i32,
 ) -> Option<i32> {
-    let world = volume.world();
-    let is_empty = |state: VoxelId| world.is_empty_or_water_or_lava(state);
-    let bedrock = &world.bedrock;
     let min_y = volume.extent().min_y;
     let mut current_layer = 0;
     let mut current = volume.get(BlockPos::new(x, y_start, z));
     let mut y = y_start;
     while y > min_y {
         let below = volume.get(BlockPos::new(x, y - 1, z));
-        if !is_empty(below) && is_empty(current) && !bedrock.contains(below.0 as usize) {
+        let world = volume.world();
+        let is_empty = |state: VoxelId| world.is_empty_or_water_or_lava(state);
+        if !is_empty(below) && is_empty(current) && !world.bedrock.contains(below.0 as usize) {
             if current_layer == layer_to_place_on {
                 return Some(y);
             }

@@ -297,7 +297,7 @@ fn drop_nested_spheres(spheres: &mut [[f64; 4]], step_distance: f64, largest_rad
 
 fn can_place_ore<W: WorldGenVolume>(
     cfg: &CompiledOre,
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     target: &OreReplacement,
     state: VoxelId,
@@ -322,7 +322,7 @@ fn should_skip_air_check(rng: &mut WorldgenRandom, discard_chance_on_air_exposur
     }
 }
 
-fn is_adjacent_to_air<W: WorldGenVolume>(volume: &W, pos: BlockPos) -> bool {
+fn is_adjacent_to_air<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) -> bool {
     Direction::ALL
         .into_iter()
         .any(|direction| volume.is_air(pos + direction.normal()))

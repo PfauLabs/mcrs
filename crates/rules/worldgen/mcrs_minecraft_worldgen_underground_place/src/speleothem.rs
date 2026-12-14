@@ -141,12 +141,12 @@ impl CompiledSpeleothemCluster {
 
     fn available<W: WorldGenVolume>(
         &self,
-        volume: &W,
+        world: &WorldStates,
+        volume: &mut W,
         start: BlockPos,
         step: i32,
         want: i32,
     ) -> i32 {
-        let world = volume.world();
         let mut count = 0;
         while count < want
             && self.can_place(
@@ -162,11 +162,12 @@ impl CompiledSpeleothemCluster {
 
 pub fn place_speleothem_cluster<W: WorldGenVolume>(
     config: &CompiledSpeleothemCluster,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
 ) -> bool {
-    if !volume.world().is_empty_or_water(volume.get(origin)) {
+    if !world.is_empty_or_water(volume.get(origin)) {
         return false;
     }
     let cluster_height = config.height.sample(rng);
@@ -194,7 +195,7 @@ pub fn place_speleothem_cluster<W: WorldGenVolume>(
                 cluster_height,
                 density,
             };
-            place_cluster_column(config, volume, rng, &column);
+            place_cluster_column(config, world, volume, rng, &column);
         }
     }
     true
@@ -212,6 +213,7 @@ struct ClusterColumn {
 
 fn place_cluster_column<W: WorldGenVolume>(
     config: &CompiledSpeleothemCluster,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     column: &ClusterColumn,
@@ -222,7 +224,6 @@ fn place_cluster_column<W: WorldGenVolume>(
         cluster_height,
         ..
     } = *column;
-    let world = volume.world();
     let Some(scanned) = scan_column(
         volume,
         pos,
@@ -253,9 +254,10 @@ fn place_cluster_column<W: WorldGenVolume>(
     let want_pool = rng.next_f32() < chance_of_water;
     let floor = match scanned_floor {
         Some(floor)
-            if want_pool && can_place_pool(config, volume, BlockPos::new(pos.x, floor, pos.z)) =>
+            if want_pool
+                && can_place_pool(config, world, volume, BlockPos::new(pos.x, floor, pos.z)) =>
         {
-            volume.set(BlockPos::new(pos.x, floor, pos.z), volume.world().water);
+            volume.set(BlockPos::new(pos.x, floor, pos.z), world.water);
             Some(floor - 1)
         }
         other => other,
@@ -265,7 +267,8 @@ fn place_cluster_column<W: WorldGenVolume>(
         (Some(ceiling), Some(floor)) if both_ends => cluster_height.min(ceiling - floor),
         _ => max_height,
     };
-    let stalactite_height = stalactite_height(config, volume, rng, column, ceiling, stalactite_max);
+    let stalactite_height =
+        stalactite_height(config, world, volume, rng, column, ceiling, stalactite_max);
     let stalagmite_height = stalagmite_height(
         config,
         volume,
@@ -289,6 +292,7 @@ fn place_cluster_column<W: WorldGenVolume>(
     };
     let stalactite_height = ceiling.map_or(stalactite_height, |ceiling| {
         config.available(
+            world,
             volume,
             BlockPos::new(pos.x, ceiling - 1, pos.z),
             -1,
@@ -297,6 +301,7 @@ fn place_cluster_column<W: WorldGenVolume>(
     });
     let stalagmite_height = floor.map_or(stalagmite_height, |floor| {
         config.available(
+            world,
             volume,
             BlockPos::new(pos.x, floor + 1, pos.z),
             1,
@@ -316,6 +321,7 @@ fn place_cluster_column<W: WorldGenVolume>(
 
 fn stalactite_height<W: WorldGenVolume>(
     config: &CompiledSpeleothemCluster,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     column: &ClusterColumn,
@@ -334,10 +340,7 @@ fn stalactite_height<W: WorldGenVolume>(
     match ceiling {
         Some(ceiling)
             if want_stalactite
-                && !volume.holds(
-                    &volume.world().lava_states,
-                    BlockPos::new(pos.x, ceiling, pos.z),
-                ) =>
+                && !volume.holds(&world.lava_states, BlockPos::new(pos.x, ceiling, pos.z)) =>
         {
             let thickness = config.speleothem_block_layer_thickness.sample(rng);
             replace_with_base(
@@ -374,10 +377,10 @@ fn stalagmite_height<W: WorldGenVolume>(
     match floor {
         Some(floor)
             if want_stalagmite
-                && !volume.holds(
-                    &volume.world().lava_states,
-                    BlockPos::new(pos.x, floor, pos.z),
-                ) =>
+                && !{
+                    let state = volume.get(BlockPos::new(pos.x, floor, pos.z));
+                    volume.world().lava_states.contains(state.0 as usize)
+                } =>
         {
             let thickness = config.speleothem_block_layer_thickness.sample(rng);
             replace_with_base(
@@ -463,22 +466,22 @@ fn cluster_speleothem_height(
 
 fn can_place_pool<W: WorldGenVolume>(
     config: &CompiledSpeleothemCluster,
-    volume: &W,
+    world: &WorldStates,
+    volume: &mut W,
     pos: BlockPos,
 ) -> bool {
     let state = volume.get(pos).0 as usize;
-    if volume.world().water_states.contains(state)
+    if world.water_states.contains(state)
         || config.base_block_states.contains(state)
         || config.pointed_block_states.contains(state)
     {
         return false;
     }
-    if volume.holds(&volume.world().water_fluid, pos + IVec3::Y) {
+    if volume.holds(&world.water_fluid, pos + IVec3::Y) {
         return false;
     }
-    let adjacent = |volume: &W, at: BlockPos| {
-        volume.holds(&config.base_stone_overworld, at)
-            || volume.holds(&volume.world().water_fluid, at)
+    let adjacent = |volume: &mut W, at: BlockPos| {
+        volume.holds(&config.base_stone_overworld, at) || volume.holds(&world.water_fluid, at)
     };
     Direction::HORIZONTAL
         .iter()
@@ -559,7 +562,8 @@ impl Growth<'_> {
                 _ if remaining == height => BASE,
                 _ => MIDDLE,
             };
-            let waterlogged = volume.holds(&volume.world().water_fluid, pos);
+            let current = volume.get(pos);
+            let waterlogged = volume.world().water_fluid.contains(current.0 as usize);
             let attached = self.set_attached && remaining == height;
             volume.set(pos, self.pointed.get(tip, thickness, waterlogged, attached));
             pos.y += step;
@@ -629,18 +633,19 @@ impl Shape {
 }
 pub fn place_large_speleothem<W: WorldGenVolume>(
     config: &CompiledLargeSpeleothem,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
 ) -> bool {
-    if !volume.world().is_empty_or_water(volume.get(origin)) {
+    if !world.is_empty_or_water(volume.get(origin)) {
         return false;
     }
     let Some(column) = scan_column(
         volume,
         origin,
         config.floor_to_ceiling_search_range,
-        |state| volume.world().is_empty_or_water(state),
+        |state| world.is_empty_or_water(state),
         |state| config.column_edge.contains(state.0 as usize),
     ) else {
         return false;
@@ -688,25 +693,35 @@ pub fn place_large_speleothem<W: WorldGenVolume>(
         }
     });
 
-    let stalactite_rooted = embed_base(&mut stalactite, volume, wind);
-    let stalagmite_rooted = embed_base(&mut stalagmite, volume, wind);
+    let stalactite_rooted = embed_base(&mut stalactite, world, volume, wind);
+    let stalagmite_rooted = embed_base(&mut stalagmite, world, volume, wind);
     if stalactite_rooted {
-        place_shape(config, &stalactite, volume, rng, wind);
+        place_shape(config, &stalactite, world, volume, rng, wind);
     }
     if stalagmite_rooted {
-        place_shape(config, &stalagmite, volume, rng, wind);
+        place_shape(config, &stalagmite, world, volume, rng, wind);
     }
     true
 }
-fn embed_base<W: WorldGenVolume>(shape: &mut Shape, volume: &W, wind: Option<Wind>) -> bool {
+fn embed_base<W: WorldGenVolume>(
+    shape: &mut Shape,
+    world: &WorldStates,
+    volume: &mut W,
+    wind: Option<Wind>,
+) -> bool {
     while shape.radius > 1 {
         let mut root = shape.root;
         let tries = 10.min(shape.height_at_radius(0.0));
         for _ in 0..tries {
-            if volume.holds(&volume.world().lava_states, root) {
+            if volume.holds(&world.lava_states, root) {
                 return false;
             }
-            if circle_mostly_embedded(volume, wind.map_or(root, |w| w.offset(root)), shape.radius) {
+            if circle_mostly_embedded(
+                world,
+                volume,
+                wind.map_or(root, |w| w.offset(root)),
+                shape.radius,
+            ) {
                 shape.root = root;
                 return true;
             }
@@ -717,8 +732,12 @@ fn embed_base<W: WorldGenVolume>(shape: &mut Shape, volume: &W, wind: Option<Win
     false
 }
 
-fn circle_mostly_embedded<W: WorldGenVolume>(volume: &W, center: BlockPos, xz_radius: i32) -> bool {
-    let world = volume.world();
+fn circle_mostly_embedded<W: WorldGenVolume>(
+    world: &WorldStates,
+    volume: &mut W,
+    center: BlockPos,
+    xz_radius: i32,
+) -> bool {
     if world.is_empty_or_water_or_lava(volume.get(center)) {
         return false;
     }
@@ -739,6 +758,7 @@ fn circle_mostly_embedded<W: WorldGenVolume>(volume: &W, center: BlockPos, xz_ra
 fn place_shape<W: WorldGenVolume>(
     config: &CompiledLargeSpeleothem,
     shape: &Shape,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     wind: Option<Wind>,
@@ -769,7 +789,7 @@ fn place_shape<W: WorldGenVolume>(
                     break;
                 }
                 let at = wind.map_or(pos, |w| w.offset(pos));
-                if volume.world().is_empty_or_water_or_lava(volume.get(at)) {
+                if world.is_empty_or_water_or_lava(volume.get(at)) {
                     out_of_stone = true;
                     volume.set(at, config.base);
                 } else if out_of_stone && volume.holds(&config.base_stone_overworld, at) {
@@ -861,13 +881,14 @@ pub(crate) mod tests {
 
     #[test]
     fn a_column_scan_finds_both_edges() {
-        let volume = cave(10, 20);
+        let mut volume = cave(10, 20);
+        let world = volume.world.clone();
         let column = scan_column(
-            &volume,
+            &mut volume,
             BlockPos::new(0, 15, 0),
             12,
-            |state| volume.world().is_empty_or_water(state),
-            |state| !volume.world().is_empty_or_water(state),
+            |state| world.is_empty_or_water(state),
+            |state| !world.is_empty_or_water(state),
         )
         .expect("the origin is inside the column");
         assert_eq!(
@@ -882,14 +903,15 @@ pub(crate) mod tests {
 
     #[test]
     fn a_scan_started_in_stone_finds_no_column() {
-        let volume = cave(10, 20);
+        let mut volume = cave(10, 20);
+        let world = volume.world.clone();
         assert!(
             scan_column(
-                &volume,
+                &mut volume,
                 BlockPos::new(0, 5, 0),
                 12,
-                |state| volume.world().is_empty_or_water(state),
-                |state| !volume.world().is_empty_or_water(state),
+                |state| world.is_empty_or_water(state),
+                |state| !world.is_empty_or_water(state),
             )
             .is_none()
         );
@@ -900,8 +922,10 @@ pub(crate) mod tests {
         let mut volume = cave(10, 20);
         let mut rng = WorldgenRandom::new(5);
         let before = rng.clone();
+        let world = volume.world.clone();
         assert!(!place_speleothem_cluster(
             &cluster(),
+            &world,
             &mut volume,
             &mut rng,
             BlockPos::new(0, 5, 0)
@@ -913,8 +937,10 @@ pub(crate) mod tests {
     fn cluster_draw_count_anchor() {
         let mut volume = cave(10, 20);
         let mut rng = WorldgenRandom::new(0x005e_ed77);
+        let world = volume.world.clone();
         assert!(place_speleothem_cluster(
             &cluster(),
+            &world,
             &mut volume,
             &mut rng,
             BlockPos::new(0, 15, 0)
@@ -946,8 +972,10 @@ pub(crate) mod tests {
         config.allow_water_placement = false;
         config.chance_of_speleothem_at_max_distance_from_center = 1.0;
         let mut volume = cave(10, 20);
+        let world = volume.world.clone();
         assert!(place_speleothem_cluster(
             &config,
+            &world,
             &mut volume,
             &mut WorldgenRandom::new(0x005e_ed77),
             BlockPos::new(0, 15, 0)
@@ -1001,8 +1029,10 @@ pub(crate) mod tests {
         let mut volume = cave(10, 13);
         let mut rng = WorldgenRandom::new(3);
         let before = rng.clone();
+        let world = volume.world.clone();
         assert!(!place_large_speleothem(
             &dripstone(),
+            &world,
             &mut volume,
             &mut rng,
             BlockPos::new(0, 11, 0)
@@ -1013,8 +1043,10 @@ pub(crate) mod tests {
     #[test]
     fn a_tall_cave_takes_a_large_dripstone_column() {
         let mut volume = cave(0, 40);
+        let world = volume.world.clone();
         assert!(place_large_speleothem(
             &dripstone(),
+            &world,
             &mut volume,
             &mut WorldgenRandom::new(0x1234_5678),
             BlockPos::new(0, 20, 0)

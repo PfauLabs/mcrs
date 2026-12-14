@@ -11,8 +11,8 @@ pub fn place_vines<W: WorldGenVolume>(vine: &[VoxelId; 6], volume: &mut W, at: B
         if direction == Direction::Down {
             continue;
         }
-        let neighbour = at + direction.normal();
-        if volume.holds(&volume.world().sturdy_up, neighbour) {
+        let neighbour = volume.get(at + direction.normal());
+        if volume.world().sturdy_up.contains(neighbour.0 as usize) {
             volume.set(at, state);
             return true;
         }

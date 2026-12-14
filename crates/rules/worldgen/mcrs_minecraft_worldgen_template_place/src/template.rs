@@ -497,7 +497,7 @@ pub struct Placement<'a> {
 
 fn run_processor<W: WorldGenVolume>(
     processor: &CompiledProcessor,
-    volume: &W,
+    volume: &mut W,
     p: &Placement<'_>,
     b: &mut Processed,
     rng: &mut WorldgenRandom,
@@ -546,7 +546,7 @@ fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> b
 
 fn apply_rules<W: WorldGenVolume>(
     rules: &[CompiledRule],
-    volume: &W,
+    volume: &mut W,
     p: &Placement<'_>,
     b: &mut Processed,
 ) {
@@ -572,7 +572,7 @@ fn apply_rules<W: WorldGenVolume>(
 
 fn replace_blackstone<W: WorldGenVolume>(
     table: &[(StateMask, VoxelId)],
-    volume: &W,
+    volume: &mut W,
     b: &mut Processed,
 ) {
     let world = volume.world();
@@ -596,7 +596,7 @@ fn replace_blackstone<W: WorldGenVolume>(
 impl CompiledProcessor {
     fn process<W: WorldGenVolume, R: Random>(
         &self,
-        volume: &W,
+        volume: &mut W,
         p: &Placement<'_>,
         b: &mut Processed,
         rng: &mut R,
@@ -638,10 +638,9 @@ impl CompiledProcessor {
                 true
             }
             CompiledProcessor::LavaSubmergedBlock { full_outline } => {
+                let current = volume.get(b.world_pos.into());
                 let world = volume.world();
-                if world
-                    .lava_states
-                    .contains(volume.get(b.world_pos.into()).0 as usize)
+                if world.lava_states.contains(current.0 as usize)
                     && !full_outline.contains(b.state.0 as usize)
                 {
                     b.state = world.lava;
@@ -653,7 +652,7 @@ impl CompiledProcessor {
 
     fn finalize<W: WorldGenVolume>(
         &self,
-        volume: &W,
+        volume: &mut W,
         p: &Placement<'_>,
         processed: &mut [Processed],
         stream: &mut WorldgenRandom,
@@ -809,7 +808,7 @@ pub fn place_template<W: WorldGenVolume>(
     true
 }
 
-fn is_source_fluid<W: WorldGenVolume>(volume: &W, state: VoxelId) -> bool {
+fn is_source_fluid<W: WorldGenVolume>(volume: &mut W, state: VoxelId) -> bool {
     volume.world().any_source_fluid.contains(state.0 as usize)
 }
 

@@ -7,7 +7,7 @@ use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::tree::TreeDecorator;
 use mcrs_voxel::BlockPos;
 
@@ -23,6 +23,7 @@ const HIVE_SIDES: [Direction; 3] = [Direction::East, Direction::South, Direction
 const BEE_NEST_FACING: Direction = Direction::South;
 
 pub struct DecoratorContext<'a, W, S> {
+    pub world: &'a WorldStates,
     pub volume: &'a mut W,
     pub tables: &'a TreeTables,
     pub sink: &'a mut S,
@@ -56,6 +57,7 @@ pub fn java_set_order(positions: &[BlockPos]) -> Vec<BlockPos> {
 
 impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
     pub fn new(
+        world: &'a WorldStates,
         volume: &'a mut W,
         tables: &'a TreeTables,
         sink: &'a mut S,
@@ -70,6 +72,7 @@ impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
             list.sort_by_key(|pos| pos.y);
         }
         DecoratorContext {
+            world,
             volume,
             tables,
             sink,
@@ -84,20 +87,12 @@ impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
         self.decorations
     }
 
-    fn holds(&self, mask: &StateMask, pos: BlockPos) -> bool {
-        self.volume.holds(mask, pos)
-    }
-
-    fn is_air(&self, pos: BlockPos) -> bool {
-        self.volume.is_air(pos)
-    }
-
-    fn is_water_or_water_nearby(&self, pos: BlockPos) -> bool {
-        let water = &self.volume.world().water_states;
-        self.holds(water, pos)
+    fn is_water_or_water_nearby(&mut self, pos: BlockPos) -> bool {
+        let water = &self.world.water_states;
+        self.volume.holds(water, pos)
             || Direction::HORIZONTAL
                 .iter()
-                .any(|side| self.holds(water, pos + side.normal()))
+                .any(|side| self.volume.holds(water, pos + side.normal()))
     }
 
     fn set(&mut self, pos: BlockPos, state: VoxelId) {
@@ -240,7 +235,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                     continue;
                 }
                 let at = pos + side.normal();
-                if self.is_air(at) {
+                if self.volume.is_air(at) {
                     self.place_vine(at, side.opposite());
                 }
             }
@@ -256,7 +251,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                     continue;
                 }
                 let at = pos + side.normal();
-                if self.is_air(at) {
+                if self.volume.is_air(at) {
                     self.hang_vine(at, side.opposite());
                 }
             }
@@ -268,7 +263,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         self.place_vine(pos, side);
         let mut cursor = pos + IVec3::NEG_Y;
         let mut left = 4;
-        while left > 0 && self.is_air(cursor) {
+        while left > 0 && self.volume.is_air(cursor) {
             self.place_vine(cursor, side);
             cursor += IVec3::NEG_Y;
             left -= 1;
@@ -294,7 +289,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         for &pos in &logs {
             if rng.next_f32() < trunk_probability.0 as f32 {
                 let below = pos + IVec3::NEG_Y;
-                if self.is_air(below) {
+                if self.volume.is_air(below) {
                     self.hang_moss(below, rng);
                 }
             }
@@ -304,7 +299,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         for &pos in &leaves {
             if rng.next_f32() < leaves_probability.0 as f32 {
                 let below = pos + IVec3::NEG_Y;
-                if self.is_air(below) {
+                if self.volume.is_air(below) {
                     self.hang_moss(below, rng);
                 }
             }
@@ -330,7 +325,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                     continue;
                 }
                 let at = pos + side.opposite().normal();
-                if !self.is_air(at) {
+                if !self.volume.is_air(at) {
                     continue;
                 }
                 let age = rng.next_i32_bound(3) as usize;
@@ -395,8 +390,8 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 rng.next_int_between_inclusive(min.z, max.z),
             );
             let above = pos + IVec3::Y;
-            if (self.is_air(above) || self.holds(&self.tables.palette.vines, above))
-                && self.holds(&self.volume.world().solid_render, pos)
+            if (self.volume.is_air(above) || self.volume.holds(&self.tables.palette.vines, above))
+                && self.volume.holds(&self.world.solid_render, pos)
                 && self
                     .volume
                     .height(HeightmapName::MotionBlockingNoLeaves, pos.x, pos.z)
@@ -427,7 +422,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
             if excluded.contains(&at)
                 || rng.next_f32() >= probability.0 as f32
                 || !(1..=required_empty_blocks)
-                    .all(|distance| self.is_air(leaf + side.normal() * distance))
+                    .all(|distance| self.volume.is_air(leaf + side.normal() * distance))
             {
                 continue;
             }
@@ -443,9 +438,10 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         }
         let shuffled = shuffled(&self.logs, rng);
         let target = shuffled.into_iter().find(|pos| {
-            Direction::ALL
-                .iter()
-                .all(|side| self.holds(&self.tables.states.logs, *pos + side.normal()))
+            Direction::ALL.iter().all(|side| {
+                self.volume
+                    .holds(&self.tables.states.logs, *pos + side.normal())
+            })
         });
         if let Some(pos) = target {
             self.set(pos, self.tables.palette.creaking_heart);
@@ -465,7 +461,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 continue;
             };
             let at = log + side.normal();
-            if rng.next_f32() <= probability.0 as f32 && self.is_air(at) {
+            if rng.next_f32() <= probability.0 as f32 && self.volume.is_air(at) {
                 let state = provider.state(self.volume, rng, at);
                 self.set(at, state);
             }
@@ -489,7 +485,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
     fn hang_moss(&mut self, pos: BlockPos, rng: &mut WorldgenRandom) {
         let [hanging, tip] = self.tables.palette.pale_hanging_moss;
         let mut cursor = pos;
-        while self.is_air(cursor + IVec3::NEG_Y) && rng.next_f32() >= 0.5 {
+        while self.volume.is_air(cursor + IVec3::NEG_Y) && rng.next_f32() >= 0.5 {
             self.set(cursor, hanging);
             cursor += IVec3::NEG_Y;
         }
@@ -514,7 +510,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                         self.set(cursor, state);
                         break;
                     }
-                    if !self.is_air(cursor) && dy < 0 {
+                    if !self.volume.is_air(cursor) && dy < 0 {
                         break;
                     }
                 }
@@ -544,9 +540,9 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
             return;
         }
         shuffle(&mut sides, rng);
-        let hive = sides
-            .into_iter()
-            .find(|pos| self.is_air(*pos) && self.is_air(*pos + BEE_NEST_FACING.normal()));
+        let hive = sides.into_iter().find(|pos| {
+            self.volume.is_air(*pos) && self.volume.is_air(*pos + BEE_NEST_FACING.normal())
+        });
         let Some(hive) = hive else {
             return;
         };
@@ -580,7 +576,9 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
                 let at = log + side.normal();
                 if !self.replaceable_with_shelf_mushroom(at)
-                    || self.holds(&self.tables.palette.shelf_mushrooms, at + IVec3::NEG_Y)
+                    || self
+                        .volume
+                        .holds(&self.tables.palette.shelf_mushrooms, at + IVec3::NEG_Y)
                 {
                     continue;
                 }
@@ -620,14 +618,15 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         self.logs = logs;
     }
 
-    fn replaceable_with_shelf_mushroom(&self, pos: BlockPos) -> bool {
-        self.holds(&self.volume.world().replaceable, pos) && !self.is_water_or_water_nearby(pos)
+    fn replaceable_with_shelf_mushroom(&mut self, pos: BlockPos) -> bool {
+        self.volume.holds(&self.world.replaceable, pos) && !self.is_water_or_water_nearby(pos)
     }
 
-    fn shelf_mushroom_beside(&self, pos: BlockPos) -> bool {
-        Direction::HORIZONTAL
-            .iter()
-            .any(|side| self.holds(&self.tables.palette.shelf_mushrooms, pos + side.normal()))
+    fn shelf_mushroom_beside(&mut self, pos: BlockPos) -> bool {
+        Direction::HORIZONTAL.iter().any(|side| {
+            self.volume
+                .holds(&self.tables.palette.shelf_mushrooms, pos + side.normal())
+        })
     }
 
     fn place_shelf_mushroom(&mut self, pos: BlockPos, facing: Direction, rng: &mut WorldgenRandom) {
@@ -772,8 +771,9 @@ mod tests {
         let mut sink = NoMoss;
         let mut actual = rng();
         {
+            let world = volume.world.clone();
             let mut ctx =
-                DecoratorContext::new(&mut volume, &tables, &mut sink, &logs, &leaves, &[]);
+                DecoratorContext::new(&world, &mut volume, &tables, &mut sink, &logs, &leaves, &[]);
             decorator.place(&mut ctx, &mut actual);
         }
         let mut replay = rng();

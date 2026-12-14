@@ -111,7 +111,7 @@ pub fn place_crevasse<W: WorldGenVolume>(
 
 fn walk_branch<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &W,
+    volume: &mut W,
     rng: &mut WorldgenRandom,
     branch: Branch,
     columns: &mut Columns,
@@ -191,7 +191,7 @@ fn walk_branch<W: WorldGenVolume>(
 
 fn find_surface<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &W,
+    volume: &mut W,
     center: BlockPos,
     range: i32,
 ) -> Option<(BlockPos, VoxelId)> {
@@ -267,9 +267,10 @@ fn carve_column<W: WorldGenVolume>(
             .optional_state(volume, rng, pos)
             .filter(|_| y <= fill_level);
         if fill.is_none()
-            && Direction::HORIZONTAL
-                .iter()
-                .any(|side| volume.holds(&volume.world().any_fluid, pos + side.normal()))
+            && Direction::HORIZONTAL.iter().any(|side| {
+                let state = volume.get(pos + side.normal());
+                volume.world().any_fluid.contains(state.0 as usize)
+            })
         {
             break;
         }
@@ -281,19 +282,20 @@ fn carve_column<W: WorldGenVolume>(
                 && columns
                     .get(&(neighbour.x, neighbour.z))
                     .is_some_and(|other| other.spans(y));
-            if !carved_alongside
-                && !config.acceptable_barrier.test(volume, neighbour)
-                && volume.world().block_of(volume.get(neighbour)) != placed_block
-            {
+            if !carved_alongside && !config.acceptable_barrier.test(volume, neighbour) && {
+                let state = volume.get(neighbour);
+                volume.world().block_of(state) != placed_block
+            } {
                 volume.set(neighbour, column.surface_state);
             }
         }
         volume.set(pos, placed);
         if fill.is_some() && y == bottom {
             let below = pos + IVec3::NEG_Y;
-            if !config.acceptable_barrier.test(volume, below)
-                && volume.world().block_of(volume.get(below)) != placed_block
-            {
+            if !config.acceptable_barrier.test(volume, below) && {
+                let state = volume.get(below);
+                volume.world().block_of(state) != placed_block
+            } {
                 volume.set(below, column.surface_state);
             }
         }
@@ -365,7 +367,7 @@ mod tests {
             BlockPos::new(0, SURFACE_Y, 0)
         ));
         let fill_level = SURFACE_Y - 4;
-        let block = |volume: &FakeVolume, x, y, z| volume.get(BlockPos::new(x, y, z));
+        let block = |volume: &mut FakeVolume, x, y, z| volume.get(BlockPos::new(x, y, z));
 
         let lids: Vec<(i32, i32)> = volume
             .blocks
@@ -379,9 +381,10 @@ mod tests {
         assert!(lids.len() >= 10, "{} columns", lids.len());
         assert!(lids.contains(&(0, 0)), "the origin column is carved");
         for &(x, z) in &lids {
-            assert_eq!(block(&volume, x, SURFACE_Y - 1, z), volume.world.air);
+            let air = volume.world.air;
+            assert_eq!(block(&mut volume, x, SURFACE_Y - 1, z), air);
         }
-        assert_eq!(block(&volume, 0, fill_level, 0), WATER);
+        assert_eq!(block(&mut volume, 0, fill_level, 0), WATER);
         assert!(
             volume
                 .blocks

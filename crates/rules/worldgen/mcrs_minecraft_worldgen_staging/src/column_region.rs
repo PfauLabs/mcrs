@@ -79,7 +79,7 @@ pub trait Decoration: Clone + Send + Sync + 'static {
         &self,
         _state: VoxelId,
         _at: BlockPos,
-        _get: impl Fn(BlockPos) -> VoxelId,
+        _get: impl FnMut(BlockPos) -> VoxelId,
     ) -> bool {
         true
     }
@@ -526,7 +526,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         &mut self.denied_writes
     }
 
-    fn get(&self, p: BlockPos) -> VoxelId {
+    fn get(&mut self, p: BlockPos) -> VoxelId {
         if self.reach(p) == Reach::OutsideExtent {
             return self.world.void_air;
         }
@@ -534,7 +534,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     }
 
     fn any_height_at_least(
-        &self,
+        &mut self,
         kind: HeightmapName,
         xs: Range<i32>,
         zs: Range<i32>,
@@ -585,8 +585,9 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         self.inputs.height
     }
 
-    fn would_survive(&self, state: VoxelId, p: BlockPos) -> bool {
-        self.decoration.would_survive(state, p, |q| self.get(q))
+    fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool {
+        let decoration = self.decoration;
+        decoration.would_survive(state, p, |q| self.get(q))
     }
 }
 

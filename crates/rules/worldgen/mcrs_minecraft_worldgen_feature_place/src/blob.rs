@@ -170,7 +170,7 @@ pub fn place_delta<W: WorldGenVolume>(
     placed
 }
 
-fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &W, pos: BlockPos) -> bool {
+fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &mut W, pos: BlockPos) -> bool {
     let state = volume.get(pos);
     if cfg.contents_block.contains(state.0 as usize)
         || cfg.cannot_replace.contains(state.0 as usize)

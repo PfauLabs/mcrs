@@ -98,7 +98,7 @@ impl<W: WorldGenVolume> PieceCanvas<'_, W> {
         }
     }
 
-    pub fn get(&self, x: i32, y: i32, z: i32) -> VoxelId {
+    pub fn get(&mut self, x: i32, y: i32, z: i32) -> VoxelId {
         let pos = self.world_pos(x, y, z);
         if self.clip.is_inside(pos) {
             self.volume.get(pos)
@@ -107,7 +107,7 @@ impl<W: WorldGenVolume> PieceCanvas<'_, W> {
         }
     }
 
-    pub(crate) fn is_air(&self, x: i32, y: i32, z: i32) -> bool {
+    pub(crate) fn is_air(&mut self, x: i32, y: i32, z: i32) -> bool {
         let state = self.get(x, y, z);
         self.volume.world().air_states.contains(state.0 as usize)
     }
@@ -298,7 +298,7 @@ impl<W: WorldGenVolume> PieceCanvas<'_, W> {
         }
     }
 
-    pub fn is_interior(&self, x: i32, y: i32, z: i32) -> bool {
+    pub fn is_interior(&mut self, x: i32, y: i32, z: i32) -> bool {
         let pos = self.world_pos(x, y + 1, z);
         self.clip.is_inside(pos)
             && pos.y

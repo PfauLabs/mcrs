@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedWrites, Modifier, PlacerScratch, WorldGenVolume, place,
+    DeniedWrites, Modifier, PlacerScratch, WorldGenVolume, WorldStates, place,
 };
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
@@ -197,6 +197,7 @@ pub struct Nested {
 }
 
 pub struct Run<'a> {
+    pub world: &'a WorldStates,
     pub spawns: Vec<GeneratedEntity>,
     pub moss_patch: Option<&'a Generator>,
     pub scratch: RunScratch,
@@ -292,9 +293,14 @@ impl Generator {
     ) -> bool {
         match self {
             Generator::Ore(ore) => place_modern_ore(ore, region, rng, at, &mut run.scratch.ore),
-            Generator::Tree(tree) => {
-                place_tree::<W>(tree, region, rng, &mut TreeRun { run, carries }, at)
-            }
+            Generator::Tree(tree) => place_tree::<W>(
+                tree,
+                run.world,
+                region,
+                rng,
+                &mut TreeRun { run, carries },
+                at,
+            ),
             Generator::RandomSelector { features, default } => {
                 for (chance, nested) in features {
                     if rng.next_f32() < *chance {
@@ -320,11 +326,16 @@ impl Generator {
                 };
                 nested.place(run, region, rng, at, carries)
             }
-            Generator::FallenTree(tree) => {
-                place_fallen_tree(tree, region, rng, &mut TreeRun { run, carries }, at)
-            }
+            Generator::FallenTree(tree) => place_fallen_tree(
+                tree,
+                run.world,
+                region,
+                rng,
+                &mut TreeRun { run, carries },
+                at,
+            ),
             Generator::RootSystem { config, feature } => {
-                place_root_system(config, region, rng, at, |region, rng, pos| {
+                place_root_system(config, run.world, region, rng, at, |region, rng, pos| {
                     feature.place(run, region, rng, pos, carries)
                 })
             }
@@ -352,18 +363,26 @@ impl Generator {
             Generator::BlockBlob(config) => place_block_blob(config, region, rng, at),
             Generator::ReplaceBlobs(config) => place_replace_blobs(config, region, rng, at),
             Generator::Delta(config) => place_delta(config, region, rng, at),
-            Generator::UnderwaterMagma(config) => place_underwater_magma(config, region, rng, at),
-            Generator::BlueIce(config) => place_blue_ice(config, region, rng, at),
-            Generator::FreezeTopLayer(config) => place_freeze_top_layer(config, region, at),
+            Generator::UnderwaterMagma(config) => {
+                place_underwater_magma(config, run.world, region, rng, at)
+            }
+            Generator::BlueIce(config) => place_blue_ice(config, run.world, region, rng, at),
+            Generator::FreezeTopLayer(config) => {
+                place_freeze_top_layer(config, run.world, region, at)
+            }
             Generator::Spring(config) => place_spring(config, region, rng, at),
-            Generator::MonsterRoom(config) => place_monster_room(config, region, rng, at),
-            Generator::BonusChest(config) => place_bonus_chest(config, region, rng, at),
-            Generator::Lake(config) => place_lake(config, region, rng, at),
+            Generator::MonsterRoom(config) => {
+                place_monster_room(config, run.world, region, rng, at)
+            }
+            Generator::BonusChest(config) => place_bonus_chest(config, run.world, region, rng, at),
+            Generator::Lake(config) => place_lake(config, run.world, region, rng, at),
             Generator::Geode(config) => place_geode(config, region, rng, at),
             Generator::SpeleothemCluster(config) => {
-                place_speleothem_cluster(config, region, rng, at)
+                place_speleothem_cluster(config, run.world, region, rng, at)
             }
-            Generator::LargeSpeleothem(config) => place_large_speleothem(config, region, rng, at),
+            Generator::LargeSpeleothem(config) => {
+                place_large_speleothem(config, run.world, region, rng, at)
+            }
             Generator::Crevasse(config) => place_crevasse(config, region, rng, at),
             Generator::Bamboo(config) => place_bamboo(config, region, rng, at),
             Generator::ChorusPlant(config) => place_chorus_plant(config, region, rng, at),
@@ -507,7 +526,6 @@ fn place_fossil<W: WorldGenVolume>(
     let target_y = (lowest_surface - 15 - rng.next_i32_bound(10)).max(extent.min_y + 10);
     let target =
         zero_position_with_transform(low.with_y(target_y), Mirror::None, rotation, size_x, size_z);
-    let world = region.world();
     let empty_corners = PieceBox::new(bounding_box(
         fossil.size,
         target,
@@ -519,6 +537,7 @@ fn place_fossil<W: WorldGenVolume>(
     .into_iter()
     .filter(|&corner| {
         let state = region.get(corner).0 as usize;
+        let world = region.world();
         world.air_states.contains(state)
             || world.lava_states.contains(state)
             || world.water_states.contains(state)

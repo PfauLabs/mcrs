@@ -76,13 +76,17 @@ impl MangroveRoots {
         Some(written)
     }
 
-    fn can_place_root<W: WorldGenVolume>(&self, cx: &TreeContext<'_, W>, pos: BlockPos) -> bool {
+    fn can_place_root<W: WorldGenVolume>(
+        &self,
+        cx: &mut TreeContext<'_, W>,
+        pos: BlockPos,
+    ) -> bool {
         cx.is_valid_tree_pos(pos) || cx.holds(&self.can_grow_through, pos)
     }
 
     fn simulate_roots<W: WorldGenVolume>(
         &self,
-        cx: &TreeContext<'_, W>,
+        cx: &mut TreeContext<'_, W>,
         rng: &mut WorldgenRandom,
         pos: BlockPos,
         ray: RootRay,
@@ -235,7 +239,15 @@ mod tests {
         let placer = placer();
         let states = states();
         let provider = StateProvider::Simple(AIR);
-        let mut cx = TreeContext::new(&mut volume, &states, &provider, &provider, &provider);
+        let world = volume.world.clone();
+        let mut cx = TreeContext::new(
+            &world,
+            &mut volume,
+            &states,
+            &provider,
+            &provider,
+            &provider,
+        );
 
         let mut rng = WorldgenRandom::new(99);
         let trunk_origin = placer.trunk_origin(&mut rng, ORIGIN);
@@ -280,7 +292,15 @@ mod tests {
         let placer = placer();
         let states = states();
         let provider = StateProvider::Simple(AIR);
-        let mut cx = TreeContext::new(&mut volume, &states, &provider, &provider, &provider);
+        let world = volume.world.clone();
+        let mut cx = TreeContext::new(
+            &world,
+            &mut volume,
+            &states,
+            &provider,
+            &provider,
+            &provider,
+        );
 
         let mut rng = WorldgenRandom::new(99);
         let before = rng.clone();

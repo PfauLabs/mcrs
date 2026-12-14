@@ -40,8 +40,8 @@ pub fn place_speleothem<W: WorldGenVolume>(
     let tip = IVec3::Y * tip_direction.step();
     place_patch_of_base_blocks(config, volume, rng, origin - tip);
     let taller = rng.next_f32() < config.chance_of_taller_generation && {
-        let above = origin + tip;
-        volume.world().is_empty_or_water(volume.get(above))
+        let above = volume.get(origin + tip);
+        volume.world().is_empty_or_water(above)
     };
     Growth {
         pointed: &config.pointed,

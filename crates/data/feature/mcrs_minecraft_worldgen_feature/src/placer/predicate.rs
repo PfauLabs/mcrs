@@ -41,7 +41,7 @@ pub enum Predicate {
 }
 
 impl Predicate {
-    pub fn test<W: WorldGenVolume>(&self, volume: &W, pos: BlockPos) -> bool {
+    pub fn test<W: WorldGenVolume>(&self, volume: &mut W, pos: BlockPos) -> bool {
         match self {
             Predicate::True => true,
             Predicate::MatchingStates { offset, states } => {
@@ -135,12 +135,13 @@ mod tests {
 
     #[test]
     fn below_heightmap_is_true_under_the_height_and_false_at_it() {
-        let volume = BoxRegion::new(BlockPos::new(0, 60, 0), BlockPos::new(0, 70, 0), VoxelId(0))
-            .floor(64, VoxelId(1))
-            .with_height(|_, _, _, _| 65);
+        let mut volume =
+            BoxRegion::new(BlockPos::new(0, 60, 0), BlockPos::new(0, 70, 0), VoxelId(0))
+                .floor(64, VoxelId(1))
+                .with_height(|_, _, _, _| 65);
         let predicate = Predicate::BelowHeightmap(HeightmapName::MotionBlocking);
-        assert!(predicate.test(&volume, BlockPos::new(0, 64, 0)));
-        assert!(!predicate.test(&volume, BlockPos::new(0, 65, 0)));
-        assert!(!predicate.test(&volume, BlockPos::new(0, 66, 0)));
+        assert!(predicate.test(&mut volume, BlockPos::new(0, 64, 0)));
+        assert!(!predicate.test(&mut volume, BlockPos::new(0, 65, 0)));
+        assert!(!predicate.test(&mut volume, BlockPos::new(0, 66, 0)));
     }
 }

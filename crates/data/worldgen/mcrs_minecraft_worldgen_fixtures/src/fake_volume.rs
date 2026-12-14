@@ -162,7 +162,7 @@ impl WorldGenVolume for FakeVolume {
         }
     }
 
-    fn would_survive(&self, _: VoxelId, _: BlockPos) -> bool {
+    fn would_survive(&mut self, _: VoxelId, _: BlockPos) -> bool {
         true
     }
 }

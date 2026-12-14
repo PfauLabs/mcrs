@@ -662,7 +662,8 @@ mod exhaustive {
             let mut region = region(case, start.bounds)?;
             for chunk in &expected.chunks {
                 region.writes.clear();
-                let mut run = program.run(RunScratch::default());
+                let world = region.world.clone();
+                let mut run = program.run(&world, RunScratch::default());
                 let mut rng = WorldgenRandom::new(chunk.stream_seed as u64);
                 place_start(
                     frozen,

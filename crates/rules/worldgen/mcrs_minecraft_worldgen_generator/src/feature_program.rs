@@ -316,8 +316,9 @@ impl FeatureProgram {
         present
     }
 
-    pub fn run(&self, scratch: RunScratch) -> Run<'_> {
+    pub fn run<'a>(&'a self, world: &'a WorldStates, scratch: RunScratch) -> Run<'a> {
         Run {
+            world,
             spawns: Vec::new(),
             moss_patch: self.moss_patch.as_deref(),
             scratch,
@@ -333,7 +334,7 @@ impl FeatureProgram {
         world: &WorldStates,
         state: VoxelId,
         p: BlockPos,
-        get: impl Fn(BlockPos) -> VoxelId,
+        get: impl FnMut(BlockPos) -> VoxelId,
     ) -> bool {
         world
             .block_of(state)

@@ -131,7 +131,7 @@ impl Decoration for FeatureDecoration {
         &self,
         state: VoxelId,
         at: BlockPos,
-        get: impl Fn(BlockPos) -> VoxelId,
+        get: impl FnMut(BlockPos) -> VoxelId,
     ) -> bool {
         match (self.features.as_deref(), self.world.as_deref()) {
             (Some(program), Some(world)) => program.would_survive(world, state, at, get),
@@ -146,7 +146,7 @@ impl Decoration for FeatureDecoration {
         starts: &[(ColumnPos, Start)],
         decoration: &mut DecorationScratch,
     ) {
-        let Some(program) = self.features.as_deref() else {
+        let (Some(program), Some(world)) = (self.features.as_deref(), self.world.as_deref()) else {
             return;
         };
         let col = region.center();
@@ -185,7 +185,7 @@ impl Decoration for FeatureDecoration {
         let seed = decoration_seed(self.seed as i64, origin.x, origin.z);
         let clip = column_clip(col, &region.inputs().y_sections);
         let DecorationScratch { placer, pool } = decoration;
-        let mut run = program.run(std::mem::take(pool));
+        let mut run = program.run(world, std::mem::take(pool));
         for step in steps {
             if let Some(tables) = &self.structures
                 && let Err(error) = place_structures(

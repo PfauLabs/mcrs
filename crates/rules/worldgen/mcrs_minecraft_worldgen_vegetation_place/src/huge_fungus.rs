@@ -211,11 +211,12 @@ enum PlantCheck {
 
 fn replaceable<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
     plants: PlantCheck,
 ) -> bool {
-    if volume.holds(&volume.world().replaceable, pos) {
+    let state = volume.get(pos);
+    if volume.world().replaceable.contains(state.0 as usize) {
         return true;
     }
     plants == PlantCheck::Check && cfg.replaceable_blocks.test(volume, pos)

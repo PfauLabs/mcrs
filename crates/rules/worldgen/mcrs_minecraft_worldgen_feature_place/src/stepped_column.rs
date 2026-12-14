@@ -94,7 +94,7 @@ where
 
 fn find_surface<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &W,
+    volume: &mut W,
     from: BlockPos,
     mut limit: i32,
 ) -> Option<BlockPos> {
@@ -112,7 +112,7 @@ fn find_surface<W: WorldGenVolume>(
 
 fn find_air<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &W,
+    volume: &mut W,
     from: BlockPos,
     mut limit: i32,
 ) -> Option<BlockPos> {
@@ -134,7 +134,7 @@ fn find_air<W: WorldGenVolume>(
 
 fn can_place_at<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &W,
+    volume: &mut W,
     pos: BlockPos,
 ) -> bool {
     if !config.can_replace.test(volume, pos) {

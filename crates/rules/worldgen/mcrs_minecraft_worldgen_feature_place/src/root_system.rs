@@ -2,7 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume, WorldStates};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -36,6 +36,7 @@ pub struct CompiledRootSystem {
 
 pub fn place_root_system<W>(
     config: &CompiledRootSystem,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
@@ -47,14 +48,15 @@ where
     if !volume.is_air(origin) {
         return false;
     }
-    if place_dirt_and_tree(config, volume, rng, origin, place_tree) {
-        place_hanging_roots(config, volume, rng, origin);
+    if place_dirt_and_tree(config, world, volume, rng, origin, place_tree) {
+        place_hanging_roots(config, world, volume, rng, origin);
     }
     true
 }
 
 fn place_dirt_and_tree<W>(
     config: &CompiledRootSystem,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
@@ -70,14 +72,12 @@ where
             return false;
         }
         if !config.allowed_tree_position.test(volume, working)
-            || !space_for_tree(config, volume, working)
+            || !space_for_tree(config, world, volume, working)
         {
             continue;
         }
         let below = working - IVec3::Y;
-        if volume.holds(&volume.world().lava_fluid, below)
-            || !volume.holds(&volume.world().solid, below)
-        {
+        if volume.holds(&world.lava_fluid, below) || !volume.holds(&world.solid, below) {
             return false;
         }
         if place_tree(volume, rng, working) {
@@ -90,7 +90,8 @@ where
 
 fn space_for_tree<W: WorldGenVolume>(
     config: &CompiledRootSystem,
-    volume: &W,
+    world: &WorldStates,
+    volume: &mut W,
     pos: BlockPos,
 ) -> bool {
     let mut up = pos;
@@ -98,7 +99,7 @@ fn space_for_tree<W: WorldGenVolume>(
         up.y += 1;
         let air = volume.is_air(up);
         let shallow_water = above_origin < config.allowed_vertical_water_for_tree
-            && volume.holds(&volume.world().water_fluid, up);
+            && volume.holds(&world.water_fluid, up);
         if !air && !shallow_water {
             return false;
         }
@@ -140,6 +141,7 @@ fn place_dirt<W: WorldGenVolume>(
 
 fn place_hanging_roots<W: WorldGenVolume>(
     config: &CompiledRootSystem,
+    world: &WorldStates,
     volume: &mut W,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
@@ -160,7 +162,7 @@ fn place_hanging_roots<W: WorldGenVolume>(
             .hanging_survive
             .as_ref()
             .is_none_or(|rule| rule.test(state, at, |q| volume.get(q)));
-        if survives && volume.holds(&volume.world().solid, at + IVec3::Y) {
+        if survives && volume.holds(&world.solid, at + IVec3::Y) {
             volume.set(at, state);
         }
     }
@@ -224,8 +226,10 @@ mod tests {
         let (config, mut volume) = fixture();
         let mut rng = WorldgenRandom::new(4242);
         let mut planted = None;
+        let world = volume.world.clone();
         assert!(place_root_system(
             &config,
+            &world,
             &mut volume,
             &mut rng,
             ORIGIN,
@@ -282,8 +286,10 @@ mod tests {
         volume.blocks.insert((ORIGIN.x, ORIGIN.y, ORIGIN.z), DIRT);
         let mut rng = WorldgenRandom::new(4242);
         let before = rng.clone();
+        let world = volume.world.clone();
         assert!(!place_root_system(
             &config,
+            &world,
             &mut volume,
             &mut rng,
             ORIGIN,
@@ -298,8 +304,10 @@ mod tests {
         let (config, mut volume) = fixture();
         let mut rng = WorldgenRandom::new(4242);
         let mut attempts = 0;
+        let world = volume.world.clone();
         assert!(place_root_system(
             &config,
+            &world,
             &mut volume,
             &mut rng,
             ORIGIN,
