@@ -25,7 +25,7 @@ impl Slots {
         let size = size.min(usize::from(u16::MAX) + 1);
         Self {
             stacks: vec![None; size].into_boxed_slice(),
-            occupied: vec![0; Divisor::new(WORD).div_ceil(size)].into_boxed_slice(),
+            occupied: vec![0; Divisor::<NonZeroUsize>::new(WORD).div_ceil(size)].into_boxed_slice(),
         }
     }
 

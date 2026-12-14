@@ -26,7 +26,7 @@ impl TileBatch {
     pub(crate) fn split(batches: &mut Vec<Self>, tile_count: usize) {
         let per_batch = TILES_IN_BATCH.get();
         batches.resize_with(
-            Divisor::new(TILES_IN_BATCH).div_ceil(tile_count),
+            Divisor::<NonZeroUsize>::new(TILES_IN_BATCH).div_ceil(tile_count),
             Self::default,
         );
         for (index, batch) in batches.iter_mut().enumerate() {

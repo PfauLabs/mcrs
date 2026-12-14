@@ -657,8 +657,8 @@ impl Spread for PoolSpread<'_> {
         else {
             return Serial.spread(items, run);
         };
-        let per_thread = Divisor::new(threads).div_ceil(items.len());
-        let chunk = Divisor::new(TASKS_PER_THREAD).div_ceil(per_thread);
+        let per_thread = Divisor::<NonZeroUsize>::new(threads).div_ceil(items.len());
+        let chunk = Divisor::<NonZeroUsize>::new(TASKS_PER_THREAD).div_ceil(per_thread);
         let mut items = items;
         items.par_chunk_map_mut(pool, chunk, |_, chunk| {
             for item in chunk {

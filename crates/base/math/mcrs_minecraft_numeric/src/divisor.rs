@@ -44,11 +44,8 @@ impl Divisor<NonZeroU32> {
 impl Divisor<NonZeroI32> {
     #[inline]
     #[must_use]
-    pub const fn signed(value: i32) -> Option<Self> {
-        match NonZeroI32::new(value) {
-            Some(divisor) => Some(Self(divisor)),
-            None => None,
-        }
+    pub const fn new(value: NonZeroI32) -> Self {
+        Self(value)
     }
 
     #[inline]

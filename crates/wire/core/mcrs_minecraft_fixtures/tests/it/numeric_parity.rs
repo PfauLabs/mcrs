@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::num::NonZeroI32;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_fixtures::fixture;
@@ -101,7 +102,7 @@ fn sine_tables_match_the_artefact() {
 fn conversions_match_the_artefact() {
     check("floor_div_mod", &ARTEFACT.floor_div_mod, |row| {
         let (a, b) = (i32_of(&row[0]), i32_of(&row[1]));
-        let Some(divisor) = Divisor::signed(b) else {
+        let Some(divisor) = NonZeroI32::new(b).map(Divisor::<NonZeroI32>::new) else {
             return false;
         };
         let quotient = match (a, b) {

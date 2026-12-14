@@ -1,3 +1,5 @@
+use core::num::NonZeroI32;
+
 use glam::DVec3;
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_item_predicate::ItemSubject;
@@ -492,9 +494,11 @@ fn int_binary(op: IntBinary, a: i32, b: i32) -> Option<i32> {
     match op {
         IntBinary::Sub => a.checked_sub(b),
         IntBinary::Mod => (b != 0).then(|| a.wrapping_rem(b)),
-        IntBinary::FloorMod => Divisor::signed(b).map(|divisor| divisor.floor_mod(a)),
+        IntBinary::FloorMod => {
+            NonZeroI32::new(b).map(|divisor| Divisor::<NonZeroI32>::new(divisor).floor_mod(a))
+        }
         IntBinary::Div => (b != 0).then(|| a.wrapping_div(b)),
-        IntBinary::FloorDiv => Divisor::signed(b)?.checked_floor_div(a),
+        IntBinary::FloorDiv => Divisor::<NonZeroI32>::new(NonZeroI32::new(b)?).checked_floor_div(a),
     }
 }
 

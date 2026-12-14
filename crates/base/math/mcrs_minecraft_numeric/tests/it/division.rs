@@ -21,7 +21,8 @@ fn floor_quotient(dividend: i32, divisor: i32) -> i64 {
 #[test]
 fn signed_floor_division_rounds_toward_negative_infinity_at_the_edges() {
     for divisor in EDGES.into_iter().filter(|&divisor| divisor != 0) {
-        let signed: Divisor<NonZeroI32> = Divisor::signed(divisor).unwrap();
+        let signed: Divisor<NonZeroI32> =
+            Divisor::<NonZeroI32>::new(NonZeroI32::new(divisor).unwrap());
         for dividend in EDGES {
             let quotient = floor_quotient(dividend, divisor);
             let remainder = i64::from(dividend) - quotient * i64::from(divisor);
@@ -59,7 +60,6 @@ fn a_positive_divisor_rejects_zero_and_negative_values() {
         Divisor::positive(i32::MIN),
     ];
     assert_eq!(rejected, [None; 3]);
-    assert_eq!(Divisor::signed(0), None);
     assert_eq!(
         Divisor::positive(i32::MAX).map(|divisor| divisor.get()),
         Some(i32::MAX)
@@ -80,7 +80,7 @@ fn div_ceil_rounds_up_without_overflow() {
         (5, usize::MAX, 1),
     ];
     for (value, divisor, quotient) in cases {
-        let divisor = Divisor::new(NonZeroUsize::new(divisor).unwrap());
+        let divisor = Divisor::<NonZeroUsize>::new(NonZeroUsize::new(divisor).unwrap());
         assert_eq!(divisor.div_ceil(value), quotient, "{value}/{divisor:?}");
     }
 }

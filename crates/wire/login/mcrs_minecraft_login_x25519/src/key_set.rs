@@ -251,7 +251,8 @@ const fn base32hex_digit(value: u8) -> u8 {
 
 fn encode_upper(bytes: &[u8]) -> String {
     let (groups, rest) = bytes.as_chunks::<5>();
-    let mut text = String::with_capacity(Divisor::new(GROUP_BYTES).div_ceil(bytes.len()) * 8);
+    let mut text =
+        String::with_capacity(Divisor::<NonZeroUsize>::new(GROUP_BYTES).div_ceil(bytes.len()) * 8);
     for group in groups {
         push_group(&mut text, group, GROUP_CHARACTERS);
     }

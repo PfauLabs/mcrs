@@ -27,7 +27,8 @@ impl GradientParams {
         from_value: f32,
         to_value: f32,
     ) -> Option<Self> {
-        let range = Divisor::signed((to as i32).checked_sub(from as i32)?)?;
+        let range = NonZeroI32::new((to as i32).checked_sub(from as i32)?)
+            .map(Divisor::<NonZeroI32>::new)?;
         Some(Self {
             axis,
             tiling,

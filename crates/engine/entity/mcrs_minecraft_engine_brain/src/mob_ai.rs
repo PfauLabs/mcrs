@@ -350,8 +350,9 @@ pub(crate) fn run_tiles<B, W>(
         }
         return;
     };
-    let per_thread = Divisor::new(threads).div_ceil(work.len());
-    let Some(per_task) = NonZeroUsize::new(Divisor::new(TASKS_PER_THREAD).div_ceil(per_thread))
+    let per_thread = Divisor::<NonZeroUsize>::new(threads).div_ceil(work.len());
+    let Some(per_task) =
+        NonZeroUsize::new(Divisor::<NonZeroUsize>::new(TASKS_PER_THREAD).div_ceil(per_thread))
     else {
         return;
     };
