@@ -50,7 +50,7 @@ pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionBlocks) ->
     match &blocks.0 {
         PalettedContainer::Homogeneous(block) => !registry.emission((*block).into()).is_zero(),
         PalettedContainer::Heterogeneous(data) => data
-            .palette
+            .palette()
             .iter()
             .any(|block| !registry.emission((*block).into()).is_zero()),
     }

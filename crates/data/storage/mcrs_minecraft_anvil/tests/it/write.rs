@@ -83,7 +83,9 @@ fn cells<V: Copy + Eq + std::hash::Hash + Default, const DIM: usize>(
 ) -> Vec<V> {
     match container {
         PalettedContainer::Homogeneous(value) => vec![*value; DIM * DIM * DIM],
-        PalettedContainer::Heterogeneous(data) => data.cube.as_flattened().as_flattened().to_vec(),
+        PalettedContainer::Heterogeneous(data) => {
+            data.cube().as_flattened().as_flattened().to_vec()
+        }
     }
 }
 

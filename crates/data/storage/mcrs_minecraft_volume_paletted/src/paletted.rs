@@ -22,9 +22,8 @@ where
 {
     match container {
         PalettedContainer::Homogeneous(value) => Palette::uniform(*value),
-        PalettedContainer::Heterogeneous(data) => {
-            Palette::listed(&data.palette, &data.counts).unwrap_or_else(|| buffer.collect(section))
-        }
+        PalettedContainer::Heterogeneous(data) => Palette::listed(data.palette(), data.counts())
+            .unwrap_or_else(|| buffer.collect(section)),
     }
 }
 

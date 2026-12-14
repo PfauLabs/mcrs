@@ -2,18 +2,36 @@ use crate::PackedArray;
 use mcrs_voxel::{LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::hash::Hash;
+use std::num::NonZeroU16;
 
 pub type AbstractCube<T, const DIM: usize> = [[[T; DIM]; DIM]; DIM];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeterogeneousPaletteData<V: Hash + Eq + Copy, const DIM: usize> {
-    pub cube: AbstractCube<V, DIM>,
-    pub palette: Vec<V>,
-    pub counts: Vec<u16>,
+    cube: AbstractCube<V, DIM>,
+    palette: Vec<V>,
+    counts: Vec<NonZeroU16>,
     index: FxHashMap<V, usize>,
 }
 
 impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
+    const CELLS_FIT_U16: () = assert!(
+        DIM * DIM * DIM <= u16::MAX as usize,
+        "a palette count of at most DIM^3 cells fits a u16"
+    );
+
+    pub fn cube(&self) -> &AbstractCube<V, DIM> {
+        &self.cube
+    }
+
+    pub fn palette(&self) -> &[V] {
+        &self.palette
+    }
+
+    pub fn counts(&self) -> &[NonZeroU16] {
+        &self.counts
+    }
+
     fn get(&self, x: usize, y: usize, z: usize) -> Option<V> {
         self.cube.get(y)?.get(z)?.get(x).copied()
     }
@@ -28,15 +46,11 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
     }
 
     fn release(&mut self, value: &V, index: usize) -> bool {
-        let Some(count) = self
-            .counts
-            .get_mut(index)
-            .filter(|_| index < self.palette.len())
-        else {
+        let Some(count) = self.counts.get_mut(index) else {
             return false;
         };
-        *count = count.saturating_sub(1);
-        if *count != 0 {
+        if let Some(remaining) = NonZeroU16::new(count.get() - 1) {
+            *count = remaining;
             return false;
         }
         self.index.remove(value);
@@ -55,15 +69,22 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
         } else {
             let index = self.palette.len();
             self.palette.push(value);
-            self.counts.push(1);
+            self.counts.push(NonZeroU16::MIN);
             self.index.insert(value, index);
             index
         }
     }
 
     fn acquire_at(&mut self, index: usize) {
-        if let Some(count) = self.counts.get_mut(index) {
-            *count += 1;
+        Self::bump(&mut self.counts, index, 1);
+    }
+
+    fn bump(counts: &mut [NonZeroU16], index: usize, by: u16) {
+        let () = Self::CELLS_FIT_U16;
+        if let Some(count) = counts.get_mut(index)
+            && let Some(next) = count.checked_add(by)
+        {
+            *count = next;
         }
     }
 
@@ -163,17 +184,17 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         value_count: usize,
         value_is_first: bool,
     ) -> Self {
+        let () = HeterogeneousPaletteData::<V, DIM>::CELLS_FIT_U16;
         let original_count = Self::VOLUME - value_count;
+        let Some((value_count, original_count)) =
+            NonZeroU16::new(value_count as u16).zip(NonZeroU16::new(original_count as u16))
+        else {
+            return Self::from_cube(Box::new(*cube));
+        };
         let (palette, counts) = if value_is_first {
-            (
-                vec![value, original],
-                vec![value_count as u16, original_count as u16],
-            )
+            (vec![value, original], vec![value_count, original_count])
         } else {
-            (
-                vec![original, value],
-                vec![original_count as u16, value_count as u16],
-            )
+            (vec![original, value], vec![original_count, value_count])
         };
         let index: FxHashMap<V, usize> = palette.iter().enumerate().map(|(i, v)| (*v, i)).collect();
         Self::Heterogeneous(Box::new(HeterogeneousPaletteData {
@@ -190,7 +211,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
     )]
     pub fn from_cube(cube: Box<AbstractCube<V, DIM>>) -> Self {
         let mut palette: Vec<V> = Vec::new();
-        let mut counts: Vec<u16> = Vec::new();
+        let mut counts: Vec<NonZeroU16> = Vec::new();
         let mut index: FxHashMap<V, usize> = FxHashMap::default();
 
         let mut last: Option<(V, usize)> = None;
@@ -198,30 +219,24 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
             if let Some((prev, idx)) = last
                 && *row == [prev; DIM]
             {
-                if let Some(count) = counts.get_mut(idx) {
-                    *count += DIM as u16;
-                }
+                HeterogeneousPaletteData::<V, DIM>::bump(&mut counts, idx, DIM as u16);
                 continue;
             }
             for val in row {
                 if let Some((prev, idx)) = last
                     && prev == *val
                 {
-                    if let Some(count) = counts.get_mut(idx) {
-                        *count += 1;
-                    }
+                    HeterogeneousPaletteData::<V, DIM>::bump(&mut counts, idx, 1);
                     continue;
                 }
                 let idx = if let Some(&idx) = index.get(val) {
-                    if let Some(count) = counts.get_mut(idx) {
-                        *count += 1;
-                    }
+                    HeterogeneousPaletteData::<V, DIM>::bump(&mut counts, idx, 1);
                     idx
                 } else {
                     let idx = palette.len();
                     index.insert(*val, idx);
                     palette.push(*val);
-                    counts.push(1);
+                    counts.push(NonZeroU16::MIN);
                     idx
                 };
                 last = Some((*val, idx));

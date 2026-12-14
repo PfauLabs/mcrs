@@ -1,3 +1,4 @@
+use core::num::NonZeroU16;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -97,7 +98,7 @@ enum Entries<'a> {
     Uniform(BlockStateId),
     Listed {
         values: &'a [BlockStateId],
-        counts: &'a [u16],
+        counts: &'a [NonZeroU16],
     },
 }
 
@@ -106,7 +107,7 @@ impl<'a> Palette<'a> {
         Self(Entries::Uniform(state))
     }
 
-    pub const fn listed(values: &'a [BlockStateId], counts: &'a [u16]) -> Option<Self> {
+    pub const fn listed(values: &'a [BlockStateId], counts: &'a [NonZeroU16]) -> Option<Self> {
         if values.len() == counts.len() {
             Some(Self(Entries::Listed { values, counts }))
         } else {
@@ -137,7 +138,7 @@ impl<'a> Palette<'a> {
                 values
                     .iter()
                     .zip(counts)
-                    .map(|(value, count)| (*value, *count)),
+                    .map(|(value, count)| (*value, count.get())),
             )
     }
 
@@ -161,7 +162,7 @@ impl<'a> Palette<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct PaletteBuffer {
     values: Vec<BlockStateId>,
-    counts: Vec<u16>,
+    counts: Vec<NonZeroU16>,
 }
 
 impl PaletteBuffer {
@@ -176,8 +177,9 @@ impl PaletteBuffer {
                     Ok(slot) => slot,
                     Err(slot) => {
                         self.values.insert(slot, state);
-                        self.counts.insert(slot, 0);
-                        slot
+                        self.counts.insert(slot, NonZeroU16::MIN);
+                        last = Some((state, slot));
+                        return;
                     }
                 },
             };

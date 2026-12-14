@@ -145,12 +145,18 @@ fn splitting_a_homogeneous_cube_matches_a_full_scan() {
         let c = C::from_cells(cells).unwrap();
         match c {
             PalettedContainer::Homogeneous(v) => (vec![v], vec![V as u16]),
-            PalettedContainer::Heterogeneous(d) => (d.palette.clone(), d.counts.clone()),
+            PalettedContainer::Heterogeneous(d) => (
+                d.palette().to_vec(),
+                d.counts().iter().map(|c| c.get()).collect::<Vec<_>>(),
+            ),
         }
     };
     let actual = |c: &C| match c {
         PalettedContainer::Homogeneous(v) => (vec![*v], vec![V as u16]),
-        PalettedContainer::Heterogeneous(d) => (d.palette.clone(), d.counts.clone()),
+        PalettedContainer::Heterogeneous(d) => (
+            d.palette().to_vec(),
+            d.counts().iter().map(|c| c.get()).collect::<Vec<_>>(),
+        ),
     };
 
     for &(x, y, z) in &[
@@ -197,10 +203,10 @@ fn mapping_two_values_onto_one_merges_their_palette_entries() {
         panic!("two values remain");
     };
     let mut entries: Vec<(u16, u16)> = data
-        .palette
+        .palette()
         .iter()
         .copied()
-        .zip(data.counts.iter().copied())
+        .zip(data.counts().iter().map(|c| c.get()))
         .collect();
     entries.sort_unstable();
     assert_eq!(entries, [(0, 1366), (1, 2730)]);

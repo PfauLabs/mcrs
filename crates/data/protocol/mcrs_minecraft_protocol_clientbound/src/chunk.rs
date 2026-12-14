@@ -257,12 +257,12 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
         }
         PalettedContainer::Heterogeneous(data) => data,
     };
-    let packed = match V::Section::network_form(data.palette.len(), direct_bits) {
+    let packed = match V::Section::network_form(data.palette().len(), direct_bits) {
         PaletteForm::Single => bail!("a heterogeneous container holds two values"),
         PaletteForm::Indirect { bits } => {
             (bits as u8).encode(&mut w)?;
-            VarInt(data.palette.len() as i32).encode(&mut w)?;
-            for value in &data.palette {
+            VarInt(data.palette().len() as i32).encode(&mut w)?;
+            for value in data.palette() {
                 encode_registry_id((*value).into(), &mut w)?;
             }
             data.packed_indices(bits)
@@ -273,7 +273,7 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
                 "a direct container cannot be packed at {bits} bits"
             );
             (bits as u8).encode(&mut w)?;
-            let cells = data.cube.as_flattened().as_flattened();
+            let cells = data.cube().as_flattened().as_flattened();
             PackedArray::pack_from(bits, cells, |&value| u32::from(Into::<u16>::into(value)))
         }
     };

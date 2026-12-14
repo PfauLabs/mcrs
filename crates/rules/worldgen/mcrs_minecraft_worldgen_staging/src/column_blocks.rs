@@ -52,7 +52,7 @@ impl ColumnBlocks {
                 PalettedContainer::Homogeneous(value) => cells.fill(*value),
                 PalettedContainer::Heterogeneous(data) => {
                     if let Ok(cube) = <&[VoxelId; Self::SECTION_VOLUME]>::try_from(
-                        data.cube.as_flattened().as_flattened(),
+                        data.cube().as_flattened().as_flattened(),
                     ) {
                         *cells = *cube;
                     }

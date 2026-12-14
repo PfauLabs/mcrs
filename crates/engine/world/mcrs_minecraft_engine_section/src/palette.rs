@@ -24,11 +24,11 @@ pub fn non_air_block_count(blocks: &BlockPalette) -> u16 {
         Homogeneous(registry_id) if registry_id.0 != 0 => LocalPos::COUNT as u16,
         Homogeneous(_) => 0,
         Heterogeneous(data) => data
-            .palette
+            .palette()
             .iter()
-            .zip(data.counts.iter())
+            .zip(data.counts())
             .filter(|(registry_id, _)| registry_id.0 != 0)
-            .map(|(_, count)| *count)
+            .map(|(_, count)| count.get())
             .sum(),
     }
 }

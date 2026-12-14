@@ -212,9 +212,9 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
             (sole.as_slice(), None)
         }
         PalettedContainer::Heterogeneous(data) => {
-            let bits = K::storage_bits(data.palette.len());
+            let bits = K::storage_bits(data.palette().len());
             let packed = (bits > 0).then(|| PackedData(data.packed_indices(bits)));
-            (data.palette.as_slice(), packed)
+            (data.palette(), packed)
         }
     };
     let palette = names.list(ids).map_err(|id| ChunkError::UnnamedPaletteId {

@@ -47,7 +47,7 @@ impl SpreadTable {
                     }
                     PalettedContainer::Heterogeneous(data) => {
                         let mut packed = data
-                            .palette
+                            .palette()
                             .iter()
                             .map(|block| registry.packed(VoxelId::from(*block)));
                         let first = packed.next();
@@ -98,7 +98,7 @@ impl SpreadTable {
         let mut dense = vec![0u8; dense_sources.len() * LocalPos::COUNT];
         let fill = |(out, source): (&mut [u8], &&SectionBlocks)| {
             if let PalettedContainer::Heterogeneous(data) = &source.0 {
-                let cube: &[BlockStateId] = data.cube.as_flattened().as_flattened();
+                let cube: &[BlockStateId] = data.cube().as_flattened().as_flattened();
                 for (cell, block) in out.iter_mut().zip(cube) {
                     *cell = registry.packed(VoxelId::from(*block));
                 }
