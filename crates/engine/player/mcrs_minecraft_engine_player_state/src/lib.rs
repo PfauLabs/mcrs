@@ -30,5 +30,5 @@ pub use saved_transform::SavedTransform;
 pub use shift_key::{ShiftKey, ShiftKeyPlugin};
 pub use teleport::{
     AcceptOutcome, MAX_XZ, MAX_XZ_BLOCKS, MAX_Y, TeleportState, landing, position_packet,
-    teleport_to,
+    teleport_to, within_world_bounds,
 };

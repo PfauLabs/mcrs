@@ -16,7 +16,7 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_player_state::{MAX_XZ, MAX_Y, landing};
+use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
@@ -144,13 +144,6 @@ pub(crate) fn build(
         facing_location,
         target_destination,
     })
-}
-
-fn spawnable(position: DVec3) -> bool {
-    let block = position.floor();
-    (-MAX_XZ..MAX_XZ).contains(&block.x)
-        && (-MAX_XZ..MAX_XZ).contains(&block.z)
-        && (-MAX_Y..MAX_Y).contains(&block.y)
 }
 
 struct Destination {
@@ -303,7 +296,7 @@ pub(crate) fn run(
             return Err(mob_not_supported());
         }
         let destination = destination(&command, &context, &call, &mut found_entity)?;
-        if !spawnable(destination.to.position) {
+        if !within_world_bounds(destination.to.position) {
             return Err(CommandFailure::translate(
                 "commands.teleport.invalidPosition",
                 vec![],

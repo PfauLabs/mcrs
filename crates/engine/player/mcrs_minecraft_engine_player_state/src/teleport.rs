@@ -14,6 +14,14 @@ pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
 pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;
 pub const MAX_Y: f64 = 20_000_000.0;
 
+#[must_use]
+pub fn within_world_bounds(position: DVec3) -> bool {
+    let block = position.floor();
+    (-MAX_XZ..MAX_XZ).contains(&block.x)
+        && (-MAX_XZ..MAX_XZ).contains(&block.z)
+        && (-MAX_Y..MAX_Y).contains(&block.y)
+}
+
 pub const OFFSET_THRESHOLD: f64 = 0.001;
 
 pub const RESEND_INTERVAL: i64 = 20;

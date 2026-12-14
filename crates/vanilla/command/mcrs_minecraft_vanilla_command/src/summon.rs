@@ -1,6 +1,5 @@
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
@@ -12,7 +11,7 @@ use mcrs_minecraft_command_effects::{
 };
 use mcrs_minecraft_engine_dimension::EntityBirths;
 use mcrs_minecraft_engine_mob::{MobExtras, MobSpawnRequest, SpawnSetup};
-use mcrs_minecraft_engine_player_state::{MAX_XZ, MAX_Y};
+use mcrs_minecraft_engine_player_state::within_world_bounds;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSequences, BirthSource, EntityUuid};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -71,13 +70,6 @@ pub(crate) fn build(
         .runs(())
         .id()?;
     Ok(SummonCommand { entity, pos, nbt })
-}
-
-fn spawnable(position: DVec3) -> bool {
-    let block = position.floor();
-    (-MAX_XZ..MAX_XZ).contains(&block.x)
-        && (-MAX_XZ..MAX_XZ).contains(&block.z)
-        && (-MAX_Y..MAX_Y).contains(&block.y)
 }
 
 #[derive(SystemParam)]
@@ -165,7 +157,7 @@ pub(crate) fn run(
         }
         None => source.position,
     };
-    if !spawnable(position) {
+    if !within_world_bounds(position) {
         return Err(CommandFailure::translate(
             "commands.summon.invalidPosition",
             vec![],

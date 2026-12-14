@@ -1,12 +1,8 @@
 use bevy_app::{App, Plugin};
-use bevy_ecs::prelude::{Commands, Entity, On, Query, Res, ResMut};
+use bevy_ecs::prelude::{Commands, On, Res, ResMut};
 use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
-use mcrs_minecraft_engine_connection::ServerSideConnection;
-use mcrs_minecraft_engine_login::{LoginState, client_protocol};
-use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_protocol::ConnectionState;
 
-use crate::check_access_lists::not_whitelisted_reason;
+use crate::check_access_lists::{Connections, kick_where, not_whitelisted_reason};
 
 pub(crate) struct WhitelistHostPlugin;
 
@@ -34,21 +30,14 @@ fn apply_whitelist_edit(
 fn enforce_whitelist(
     _: On<EnforceWhitelist>,
     whitelist: Res<Whitelist>,
-    mut connections: Query<(
-        Entity,
-        &mut ServerSideConnection,
-        &ConnectionState,
-        &GameProfile,
-        Option<&LoginState>,
-    )>,
+    mut connections: Connections,
     mut commands: Commands,
 ) {
-    for (connection, mut con, &state, profile, login) in &mut connections {
-        if whitelist.contains(&profile.id) {
-            continue;
-        }
-        tracing::info!(name = %profile.username, "disconnected: not whitelisted");
-        con.kick(client_protocol(state, login), not_whitelisted_reason());
-        commands.entity(connection).remove::<ServerSideConnection>();
-    }
+    kick_where(
+        &mut connections,
+        &mut commands,
+        "not whitelisted",
+        &not_whitelisted_reason(),
+        |profile| !whitelist.contains(&profile.id),
+    );
 }
