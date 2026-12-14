@@ -58,6 +58,15 @@ pub struct Scratch {
     pub(super) models_by_pass: [[Vec<u32>; FACE_GROUPS]; Pass::COUNT],
     pub(super) smooth_light: SmoothLight,
     pub(super) shade: CardinalLight,
+    pub(super) output: OutputSizes,
+}
+
+#[derive(Copy, Clone, Default)]
+pub(super) struct OutputSizes {
+    pub(super) greedy: usize,
+    pub(super) models: usize,
+    pub(super) groups: usize,
+    pub(super) faces: usize,
 }
 
 pub(super) struct Sloped {
@@ -99,7 +108,41 @@ impl Scratch {
             models_by_pass: Default::default(),
             smooth_light: SmoothLight::default(),
             shade: CardinalLight::default(),
+            output: OutputSizes::default(),
         }
+    }
+
+    pub(super) fn emits_nothing<W>(world: &W, catalog: &[BlockInfo], section: [i32; 3]) -> bool
+    where
+        W: BlockVolume,
+    {
+        let mut shared = None;
+        for i in 0..27i32 {
+            let at = SectionPos::new(
+                section[0] + i % 3 - 1,
+                section[1] + i / 9 - 1,
+                section[2] + i / 3 % 3 - 1,
+            );
+            let state = match world.section(at) {
+                Ok(blocks) => match blocks.uniform() {
+                    Some(state) => state.number(),
+                    None => return false,
+                },
+                Err(_) => 0,
+            };
+            if *shared.get_or_insert(state) != state {
+                return false;
+            }
+        }
+        let info = catalog
+            .get(shared.unwrap_or(0) as usize)
+            .unwrap_or_else(|| block_info(catalog, 0));
+        info.cube.is_none()
+            && info.faces.is_none()
+            && info.quads.is_empty()
+            && info.fluid.is_none()
+            && info.variants.is_none()
+            && !info.occludes
     }
 
     #[expect(clippy::excessive_nesting, reason = "one pass reads each cell once")]

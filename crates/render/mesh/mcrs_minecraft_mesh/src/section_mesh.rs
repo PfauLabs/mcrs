@@ -1,6 +1,6 @@
 use crate::connectivity::{self, Connectivity};
 use crate::quad_sink::{PendingGroup, Sink, WORDS_PER_QUAD};
-use crate::scratch::Scratch;
+use crate::scratch::{OutputSizes, Scratch};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
@@ -36,12 +36,24 @@ impl Scratch {
     ) -> SectionMesh {
         self.smooth_light = smooth_light;
         self.shade = shade;
+        if Self::emits_nothing(world, catalog, section) {
+            return SectionMesh {
+                section,
+                greedy: Vec::new(),
+                faces: Vec::new(),
+                models: Vec::new(),
+                groups: Vec::new(),
+                draws: [SectionDraw::default(); DrawKind::COUNT],
+                connectivity: connectivity::OPEN,
+            };
+        }
         self.load(world, catalog, section.map(|n| n * SECTION_SIZE as i32));
 
+        let hint = self.output;
         let mut sink = Sink {
-            greedy: Vec::new(),
-            models: Vec::new(),
-            groups: Vec::new(),
+            greedy: Vec::with_capacity(hint.greedy),
+            models: Vec::with_capacity(hint.models),
+            groups: Vec::with_capacity(hint.groups),
             slot,
         };
 
@@ -71,10 +83,17 @@ impl Scratch {
             };
         }
 
+        self.output = OutputSizes {
+            greedy: sink.greedy.len(),
+            models: sink.models.len(),
+            groups: sink.groups.len(),
+            faces: self.section_faces.len(),
+        };
+        let faces = std::mem::replace(&mut self.section_faces, Vec::with_capacity(hint.faces));
         SectionMesh {
             section,
             greedy: sink.greedy,
-            faces: std::mem::take(&mut self.section_faces),
+            faces,
             models: sink.models,
             groups,
             draws,
