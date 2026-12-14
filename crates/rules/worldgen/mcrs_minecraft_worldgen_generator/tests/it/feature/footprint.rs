@@ -41,28 +41,6 @@ fn empty_region() -> RegionSnapshots {
 #[test]
 #[cfg(debug_assertions)]
 #[should_panic = "left the region"]
-fn a_write_past_the_ring_is_a_debug_assertion() {
-    let snapshots = empty_region();
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
-    let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let program = idle_program().expect("the idle program builds");
-    let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
-    region.set(BlockPos::new(32, 8, 0), VoxelId::default());
-}
-
-#[test]
-#[cfg(debug_assertions)]
-#[should_panic = "left the region"]
 fn a_read_past_the_ring_is_a_debug_assertion() {
     let snapshots = empty_region();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
@@ -193,10 +171,22 @@ fn a_rewrite_answers_the_earlier_write() {
 }
 
 #[test]
-fn a_denied_write_is_recorded_and_the_placement_goes_on() {
+fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_area_is_recorded() {
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
     use mcrs_minecraft_worldgen_feature::placer::DeniedWrite;
+
+    enum Write {
+        Block,
+        Tick,
+    }
+    let cases = [
+        ("FEA-BND-001 top", Write::Block, [0, 16, 0], 0),
+        ("FEA-BND-001 bottom", Write::Block, [20, -1, -3], 0),
+        ("FEA-BND-002 top", Write::Tick, [-16, 16, 0], 0),
+        ("FEA-BND-004 block", Write::Block, [32, 4, 0], 1),
+        ("FEA-BND-004 tick", Write::Tick, [-33, 4, 0], 2),
+    ];
 
     let stone = VoxelId::from(corpus().default_state("minecraft:stone").unwrap().number());
     let y_sections: Arc<[i32]> = Y_SECTIONS.as_slice().into();
@@ -218,27 +208,57 @@ fn a_denied_write_is_recorded_and_the_placement_goes_on() {
         &decoration,
         &mut cubes,
     );
-    let dirt = corpus().default_state("minecraft:dirt").unwrap();
-    let above = BlockPos::new(0, 40, 0);
-    region.set(above, VoxelId::from(dirt.number()));
-    region.schedule(PendingTick::Fluid {
-        pos: BlockPos::new(-17, 4, 0),
-        fluid: Fluid::Water,
-        delay: 0,
-        priority: TickUrgency::Normal,
-    });
-    let near = BlockPos::new(20, 4, -3);
-    region.set(near, VoxelId::from(dirt.number()));
-
-    assert_eq!(region.block(near), Ok(dirt));
-    let denied = *region.denied_writes();
-    assert_eq!(denied.count(), 2);
+    let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
+    for (name, write, [x, y, z], recorded) in cases {
+        let at = BlockPos::new(x, y, z);
+        match write {
+            Write::Block => region.set(at, dirt),
+            Write::Tick => region.schedule(PendingTick::Fluid {
+                pos: at,
+                fluid: Fluid::Water,
+                delay: 0,
+                priority: TickUrgency::Normal,
+            }),
+        }
+        assert_eq!(region.denied_writes().count(), recorded, "{name} at {at}");
+    }
+    let void_air = world_states().void_air;
+    assert_ne!(void_air, world_states().air);
     assert_eq!(
-        denied.first(),
+        region.get(BlockPos::new(0, 16, 0)),
+        void_air,
+        "FEA-BND-001 read above the top"
+    );
+    assert_eq!(
+        region.get(BlockPos::new(20, -1, -3)),
+        void_air,
+        "FEA-BND-001 read below the bottom in the ring"
+    );
+    assert_eq!(
+        region.get(BlockPos::new(0, 15, 0)),
+        stone,
+        "the top layer is in the extent"
+    );
+
+    let near = BlockPos::new(20, 4, -3);
+    region.set(near, dirt);
+    assert_eq!(region.get(near), dirt, "the placement goes on");
+    assert_eq!(
+        region.denied_writes().first(),
         Some(DeniedWrite {
-            at: above,
+            at: BlockPos::new(32, 4, 0),
             why: Denied::Outside
-        })
+        }),
+        "FEA-BND-005 names the first write outside the area"
+    );
+    let deltas = region.finish();
+    assert!(deltas.iter().all(|(_, delta)| delta.ticks.is_empty()));
+    assert_eq!(
+        deltas
+            .iter()
+            .map(|(col, delta)| ((col.x, col.z), delta.writes.len()))
+            .collect::<Vec<_>>(),
+        vec![((1, -1), 1)]
     );
 }
 

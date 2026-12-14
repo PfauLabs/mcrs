@@ -21,6 +21,7 @@ mod box_region;
 mod denied_writes;
 mod modifier;
 mod predicate;
+mod reach;
 mod states;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -28,6 +29,7 @@ pub use box_region::BoxRegion;
 pub use denied_writes::{DeniedWrite, DeniedWrites};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
+pub use reach::Reach;
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,12 +51,22 @@ pub trait WorldGenVolume:
 
     fn denied_writes(&mut self) -> &mut DeniedWrites;
 
+    fn reach(&self, p: BlockPos) -> Reach {
+        Reach::of(self.bounds(), p)
+    }
+
     fn get(&self, p: BlockPos) -> VoxelId {
+        if self.reach(p) == Reach::OutsideExtent {
+            return self.world().void_air;
+        }
         self.block(p)
             .map_or(VoxelId::default(), |state| VoxelId(state.number()))
     }
 
     fn set(&mut self, p: BlockPos, state: VoxelId) {
+        if self.reach(p) == Reach::OutsideExtent {
+            return;
+        }
         if let Some(state) = BlockStateId::checked(state.0, self.world().state_count.0)
             && let Err(why) = self.set_block(p, state)
         {
@@ -64,6 +76,9 @@ pub trait WorldGenVolume:
 
     fn add_block_entity(&mut self, entity: GeneratedBlockEntity) {
         let at = entity.position();
+        if self.reach(at) == Reach::OutsideExtent {
+            return;
+        }
         if let Err(why) = self.set_block_entity(at, entity) {
             self.denied_writes().record(at, why);
         }
@@ -71,6 +86,9 @@ pub trait WorldGenVolume:
 
     fn schedule(&mut self, tick: PendingTick<GenerationKinds>) {
         let at = tick.pos();
+        if self.reach(at) == Reach::OutsideExtent {
+            return;
+        }
         if let Err(why) = self.schedule_tick(tick) {
             self.denied_writes().record(at, why);
         }

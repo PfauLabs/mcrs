@@ -105,7 +105,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     );
     assert_eq!(
         region.get(BlockPos::new(cx, 300, cz)),
-        VoxelId::default(),
+        world_states().void_air,
         "above the column"
     );
 

@@ -18,7 +18,8 @@ use mcrs_minecraft_volume::{
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedWrites, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
+    DeniedWrites, GenerationKinds, Reach, WorldGenVolume, WorldStates, scan_height_at_least,
+    set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -526,6 +527,9 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     }
 
     fn get(&self, p: BlockPos) -> VoxelId {
+        if self.reach(p) == Reach::OutsideExtent {
+            return self.world.void_air;
+        }
         VoxelId(self.voxel(p).number())
     }
 
@@ -563,6 +567,9 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     }
 
     fn set(&mut self, p: BlockPos, state: VoxelId) {
+        if self.reach(p) == Reach::OutsideExtent {
+            return;
+        }
         let Some(state) = BlockStateId::checked(state.0, self.state_count) else {
             return;
         };
@@ -570,14 +577,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
             Ok(()) => {
                 self.set_voxel(p, state);
             }
-            Err(why) => {
-                debug_assert!(
-                    self.locate(p).is_some(),
-                    "a write at {p} left the region of {:?}",
-                    self.center
-                );
-                self.denied_writes.record(p, why);
-            }
+            Err(why) => self.denied_writes.record(p, why),
         }
     }
 

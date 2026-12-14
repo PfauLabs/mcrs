@@ -541,6 +541,7 @@ impl<'a> Resolver<'a> {
             state_count: StateCount(self.blocks.state_count()),
             air: self.default_state_of(Block::Air.id()),
             cave_air: self.default_state_of(Block::CaveAir.id()),
+            void_air: self.default_state_of(Block::VoidAir.id()),
             water: self.default_state_of(Block::Water.id()),
             lava: self.default_state_of(Block::Lava.id()),
             air_states: self.flag_mask(BlockStateFlags::IS_AIR),
