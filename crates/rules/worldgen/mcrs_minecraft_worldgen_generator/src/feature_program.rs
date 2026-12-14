@@ -12,7 +12,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
-use mcrs_minecraft_worldgen_feature::placer::WorldStates;
+use mcrs_minecraft_worldgen_feature::placer::{FeatureRow, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::frozen::{
@@ -255,11 +255,15 @@ impl FeatureProgram {
         &'a self,
         present: &'a [FixedBitSet],
         steps: Range<usize>,
-    ) -> impl Iterator<Item = (usize, &'a [Nested], &'a FixedBitSet)> {
+    ) -> impl Iterator<Item = FeatureRow<'a, Nested>> {
         let rows = self.features.iter().zip(present).enumerate();
         rows.skip(steps.start)
             .take(steps.len())
-            .map(|(step, (row, bits))| (step, row.as_slice(), bits))
+            .map(|(step, (row, present))| FeatureRow {
+                step,
+                features: row.as_slice(),
+                present,
+            })
     }
 
     #[must_use]

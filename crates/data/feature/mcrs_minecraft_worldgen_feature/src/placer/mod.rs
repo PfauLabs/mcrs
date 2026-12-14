@@ -158,6 +158,12 @@ pub fn place<W: WorldGenVolume, R: Random>(
     placed_any
 }
 
+pub struct FeatureRow<'a, N> {
+    pub step: usize,
+    pub features: &'a [N],
+    pub present: &'a FixedBitSet,
+}
+
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -166,7 +172,7 @@ pub fn place<W: WorldGenVolume, R: Random>(
     )
 )]
 pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
-    rows: impl IntoIterator<Item = (usize, &'a [N], &'a FixedBitSet)>,
+    rows: impl IntoIterator<Item = FeatureRow<'a, N>>,
     placement: impl Fn(&N) -> &[Modifier],
     carries: impl Fn(u16, usize, usize) -> bool,
     volume: &mut W,
@@ -175,11 +181,16 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     decoration_seed: i64,
     mut generate: impl FnMut((usize, usize), &N, &mut W, &mut WorldgenRandom, BlockPos) -> bool,
 ) {
-    for (step, row, bits) in rows {
-        for (index, node) in row
+    for FeatureRow {
+        step,
+        features,
+        present,
+    } in rows
+    {
+        for (index, node) in features
             .iter()
             .enumerate()
-            .filter(|(index, _)| bits.contains(*index))
+            .filter(|(index, _)| present.contains(*index))
         {
             let seed = decoration_seed
                 .wrapping_add(index as i64)
@@ -542,7 +553,11 @@ mod tests {
                 let rows = steps.iter().zip(&present).enumerate();
                 let rows = rows.skip(range.start).take(range.len());
                 decorate(
-                    rows.map(|(step, (row, bits))| (step, row.as_slice(), bits)),
+                    rows.map(|(step, (row, present))| FeatureRow {
+                        step,
+                        features: row.as_slice(),
+                        present,
+                    }),
                     Vec::as_slice,
                     |_, _, _| true,
                     &mut volume,
