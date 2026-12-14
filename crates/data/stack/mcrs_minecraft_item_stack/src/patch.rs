@@ -35,27 +35,16 @@ impl<'a> IntoIterator for &'a Patch {
 }
 
 impl Patch {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "binary_search returns an Err index that is at most the length"
-    )]
     pub fn put_entry(&mut self, entry: PatchEntry) -> bool {
-        match self
-            .0
-            .binary_search_by(|present| present.key().cmp(&entry.key()))
-        {
-            Ok(index) => match self.0.get_mut(index) {
-                Some(present) if *present != entry => {
-                    *present = entry;
-                    true
-                }
-                _ => false,
-            },
-            Err(index) => {
-                self.0.insert(index, entry);
-                true
-            }
-        }
+        let mut unchanged = false;
+        self.0.retain(|present| {
+            let same_key = present.key() == entry.key();
+            unchanged |= same_key && *present == entry;
+            !same_key
+        });
+        self.0.push(entry);
+        self.0.sort_by(|left, right| left.key().cmp(&right.key()));
+        !unchanged
     }
 
     pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
