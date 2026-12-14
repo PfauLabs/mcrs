@@ -132,8 +132,8 @@ impl CellJit {
             scratch.fill_xz(program, ws, gather, seed)?;
         }
         let groups = first_row / LANES..(first_row + rows).checked_next_multiple_of(LANES)? / LANES;
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let rows_by_kernel = out.chunks_exact_mut(count.get());
+        let mut rest = &mut *out;
+        let rows_by_kernel = core::iter::from_fn(|| rest.split_off_mut(..count.get()));
         for (kernel, out) in self.kernels.iter().zip(rows_by_kernel) {
             let padded = scratch.run(kernel, groups.clone())?;
             kernel.copy_rows(padded, volume, first_row, out)?;

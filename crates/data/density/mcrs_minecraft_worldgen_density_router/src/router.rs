@@ -132,8 +132,8 @@ impl NoiseRouter {
         let Some(rows) = NonZeroUsize::new(volume.len()) else {
             return;
         };
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let out_rows = out.chunks_exact_mut(rows.get());
+        let mut rest = &mut *out;
+        let out_rows = core::iter::from_fn(|| rest.split_off_mut(..rows.get()));
         for (row, &root) in out_rows.zip(roots) {
             self.program.fill(ws, volume, root, row);
         }

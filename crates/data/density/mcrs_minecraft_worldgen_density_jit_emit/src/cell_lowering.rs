@@ -42,8 +42,8 @@ fn y_octave_table(
     let octave_words = NonZeroUsize::new(Y_ROW_WORDS.checked_mul(padded_rows)?)?;
     let mut table = vec![0u32; octaves.len().checked_mul(octave_words.get())?];
     let mut sections = vec![0i32; padded_rows];
-    #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-    let words_by_octave = table.chunks_exact_mut(octave_words.get());
+    let mut rest = table.as_mut_slice();
+    let words_by_octave = core::iter::from_fn(|| rest.split_off_mut(..octave_words.get()));
     for (octave, words) in octaves.iter().zip(words_by_octave) {
         let offset = *offsets.get(octave.noise * 3 + 1)?;
         let (section_words, rest) = words.split_at_mut_checked(padded_rows)?;

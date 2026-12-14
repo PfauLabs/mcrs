@@ -140,8 +140,8 @@ impl CellLattice {
             return false;
         }
         let volume = self.volume;
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let rows = self.values.chunks_exact_mut(count.get());
+        let mut rest = self.values.as_mut_slice();
+        let rows = core::iter::from_fn(|| rest.split_off_mut(..count.get()));
         items.zip(rows).all(|(item, row)| fill(item, &volume, row))
     }
 
@@ -149,8 +149,8 @@ impl CellLattice {
         let Some(count) = NonZeroUsize::new(self.volume.len()) else {
             return;
         };
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let rows = self.values.chunks_exact(count.get());
+        let mut rest = self.values.as_slice();
+        let rows = core::iter::from_fn(|| rest.split_off(..count.get()));
         for (cell, row) in cells.zip(rows) {
             if let Some(cell) = cell {
                 ws.pin_lattice(cell, &self.volume, row);

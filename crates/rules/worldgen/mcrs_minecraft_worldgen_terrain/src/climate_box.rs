@@ -130,8 +130,8 @@ impl ClimateBox {
         let points = NonZeroUsize::new(volume.len())?;
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points.get()];
         noise_router.fill_climate(&mut Workspace::new(), &volume, &mut values);
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let mut rows = values.chunks_exact(points.get());
+        let mut rest = values.as_slice();
+        let mut rows = core::iter::from_fn(|| rest.split_off(..points.get()));
         let roots = Roots {
             rows: [
                 rows.next()?,
@@ -214,8 +214,8 @@ fn search_shared(
 ) -> Option<()> {
     let height = height.get();
     let mut cursor = table.cursor();
-    #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-    let id_columns = ids.chunks_exact_mut(height);
+    let mut rest = &mut *ids;
+    let id_columns = core::iter::from_fn(|| rest.split_off_mut(..height));
     let quart_columns = id_columns.zip(quarts);
     for ((column, quart), at) in quart_columns.zip((0..).step_by(height)) {
         if *quart == Quart::Outside {

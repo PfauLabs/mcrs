@@ -299,9 +299,8 @@ fn end_biome_grid(
             let quart_chunk_x = volume.block_x(x) >> 4;
             let quart_chunk_z = volume.block_z(z) >> 4;
             let centre = (quart_chunk_x - chunk_x + 1) + (quart_chunk_z - chunk_z + 1) * 3;
-            #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-            let mut columns = erosion.chunks_exact(row_count.get());
-            let column = columns.nth(usize::try_from(centre).ok()?)?;
+            let start = usize::try_from(centre).ok()?.checked_mul(row_count.get())?;
+            let column = erosion.get(start..start.checked_add(row_count.get())?)?;
             ids.extend(
                 column
                     .iter()

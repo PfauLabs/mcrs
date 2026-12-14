@@ -367,8 +367,8 @@ impl Program {
         if !self.run_plan(ws, volume, gather.root) {
             return;
         }
-        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
-        let rows = out.chunks_exact_mut(n.get());
+        let mut rest = &mut *out;
+        let rows = core::iter::from_fn(|| rest.split_off_mut(..n.get()));
         for (&target, out) in gather.nodes.iter().zip(rows) {
             self.copy_node(ws, volume, target, out);
         }
