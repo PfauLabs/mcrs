@@ -41,7 +41,11 @@ impl<T, K> SortedVec<T, K> {
 impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
     pub fn insert(&mut self, item: T) -> bool {
         let at = self.first_not_below(&item);
-        if self.items.get(at).is_some_and(|present| ordered::<T, K>(present, &item).is_eq()) {
+        if self
+            .items
+            .get(at)
+            .is_some_and(|present| ordered::<T, K>(present, &item).is_eq())
+        {
             return false;
         }
         carry_in(&mut self.items, at, item);
@@ -51,7 +55,9 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
     pub fn upsert(&mut self, item: T) -> Option<T> {
         let at = self.first_not_below(&item);
         match self.items.get_mut(at) {
-            Some(present) if ordered::<T, K>(present, &item).is_eq() => Some(mem::replace(present, item)),
+            Some(present) if ordered::<T, K>(present, &item).is_eq() => {
+                Some(mem::replace(present, item))
+            }
             _ => {
                 carry_in(&mut self.items, at, item);
                 None
@@ -110,7 +116,10 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
     }
 
     fn restore_order(&mut self) {
-        if !self.items.is_sorted_by(|a, b| ordered::<T, K>(a, b).is_le()) {
+        if !self
+            .items
+            .is_sorted_by(|a, b| ordered::<T, K>(a, b).is_le())
+        {
             self.items.sort_unstable_by(ordered::<T, K>);
         }
     }

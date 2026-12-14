@@ -129,7 +129,10 @@ fn sorted_remove_takes_the_equal_key_and_keeps_the_rest_in_order() {
 #[test]
 fn bulk_input_is_sorted_and_sorted_input_keeps_the_order_of_equal_keys() {
     let cases: [(&[Entry], &[Entry]); 3] = [
-        (&[(5, 'a'), (1, 'b'), (3, 'c')], &[(1, 'b'), (3, 'c'), (5, 'a')]),
+        (
+            &[(5, 'a'), (1, 'b'), (3, 'c')],
+            &[(1, 'b'), (3, 'c'), (5, 'a')],
+        ),
         (
             &[(1, 'z'), (1, 'a'), (2, 'y'), (2, 'b')],
             &[(1, 'z'), (1, 'a'), (2, 'y'), (2, 'b')],

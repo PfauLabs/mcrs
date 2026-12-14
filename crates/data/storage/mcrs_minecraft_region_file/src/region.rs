@@ -10,9 +10,9 @@ use crate::record_method::MethodRecovery;
 use crate::record_method::RecordMethod;
 use crate::record_read::RecordRead;
 use crate::region_error::{RegionError, RegionErrorKind};
+use crate::region_layout::BySector;
 use crate::region_layout::PlacedRecord;
 use crate::region_layout::Record;
-use crate::region_layout::BySector;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
