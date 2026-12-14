@@ -5,8 +5,7 @@ use alloc::vec::Vec;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning, WarningKind};
 use crate::ir::{Function, Op};
 use crate::layout::VariableLayout;
-use crate::lower;
-use crate::lowering::ResourceSet;
+use crate::lowering::{ResourceSet, lower};
 use crate::parse;
 use crate::pass;
 use crate::program::{self, Expression};
@@ -106,7 +105,7 @@ pub fn compile_text<H: QueryHost>(
     options: &CompileOptions<'_>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
     let syntax = parse::parse(text)?;
-    let lowered = lower::lower(&syntax, layout, host, options.milestone, options.resources)?;
+    let lowered = lower(&syntax, layout, host, options.milestone, options.resources)?;
     let mut function = lowered.function;
     if options.optimize {
         pass::optimize(&mut function);

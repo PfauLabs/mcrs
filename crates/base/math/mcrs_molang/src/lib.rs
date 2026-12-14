@@ -6,7 +6,6 @@ mod compile;
 mod diagnostic;
 mod ir;
 mod layout;
-mod lower;
 mod lowering;
 pub mod math;
 mod parse;
