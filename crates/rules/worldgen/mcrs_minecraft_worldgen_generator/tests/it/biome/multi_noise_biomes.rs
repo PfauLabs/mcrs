@@ -396,7 +396,7 @@ fn column_quarts_sampled_alone(
     let volume = SampleGrid::new(
         IVec3::new(6, height, 6),
         IVec3::new(col.x * 16 - 4, first * 16, col.z * 16 - 4),
-        GridStep::of(IVec3::splat(4)).unwrap(),
+        GridStep::of(IVec3::splat(4)).or_fault("the step is positive")?,
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
     let points = volume.len();

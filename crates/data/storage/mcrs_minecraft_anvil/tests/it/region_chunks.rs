@@ -46,8 +46,9 @@ fn block_palette_len(rng: &mut Rng) -> usize {
 
 fn chunk(x: i32, z: i32, rng: &mut Rng) -> Result<Vec<u8>, NbtError> {
     let sections = (0..SECTIONS_PER_CHUNK)
-        .map(|y| NbtTag::Compound(section(y as i8 - 4, rng)))
-        .collect();
+        .map(|y| section(y as i8 - 4, rng).map(NbtTag::Compound))
+        .collect::<Option<_>>()
+        .ok_or_else(|| NbtError::SerdeError("palette bit width out of range".to_string()))?;
 
     let mut root = NbtCompound::new();
     root.put_int("DataVersion", VERSION.world_version);
@@ -67,12 +68,12 @@ fn chunk(x: i32, z: i32, rng: &mut Rng) -> Result<Vec<u8>, NbtError> {
         .map(|bytes| bytes.to_vec())
 }
 
-fn section(y: i8, rng: &mut Rng) -> NbtCompound {
+fn section(y: i8, rng: &mut Rng) -> Option<NbtCompound> {
     let mut s = NbtCompound::new();
     s.put_byte("Y", y);
     s.put_component(
         "block_states",
-        container(block_palette_len(rng), 4096, 4, block_entry, rng),
+        container(block_palette_len(rng), 4096, 4, block_entry, rng)?,
     );
     s.put_component(
         "biomes",
@@ -82,13 +83,13 @@ fn section(y: i8, rng: &mut Rng) -> NbtCompound {
             1,
             biome_entry,
             rng,
-        ),
+        )?,
     );
     if rng.percent(13) {
         s.put("SkyLight", NbtTag::ByteArray(light(rng)));
         s.put("BlockLight", NbtTag::ByteArray(light(rng)));
     }
-    s
+    Some(s)
 }
 
 fn container(
@@ -97,12 +98,12 @@ fn container(
     min_bits: u32,
     entry: fn(usize) -> NbtTag,
     rng: &mut Rng,
-) -> NbtCompound {
+) -> Option<NbtCompound> {
     let mut c = NbtCompound::new();
     c.put_list("palette", (0..len).map(entry).collect());
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(min_bits);
-        let bits = mcrs_minecraft_chunk::Bits::new(bits).unwrap();
+        let bits = mcrs_minecraft_chunk::Bits::new(bits)?;
         let indices: Vec<u16> = (0..cells).map(|_| rng.below(len) as u16).collect();
         c.put(
             "data",
@@ -112,7 +113,7 @@ fn container(
             ),
         );
     }
-    c
+    Some(c)
 }
 
 fn block_entry(index: usize) -> NbtTag {

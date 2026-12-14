@@ -61,7 +61,7 @@ fn a_positive_divisor_rejects_zero_and_negative_values() {
     ];
     assert_eq!(rejected, [None; 3]);
     assert_eq!(
-        Divisor::positive(i32::MAX).map(|divisor| divisor.get()),
+        Divisor::positive(i32::MAX).map(Divisor::<NonZeroU32>::get),
         Some(i32::MAX)
     );
 }

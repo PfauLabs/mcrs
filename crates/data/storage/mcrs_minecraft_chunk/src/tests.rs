@@ -105,7 +105,7 @@ fn padding_past_the_last_cell_is_not_an_entry() {
     let mut packed =
         PackedArray::pack_from(bits_of(3), &vec![1u16; entry_count], |&c| u32::from(c));
     let last = packed.len() - 1;
-    packed[last] |= 0b111 << (3 * (entry_count % bits_of(3).entries_per_long().get()));
+    packed[last] |= 0b111 << (3 * (entry_count % bits_of(3).entries_per_long()));
     let array = PackedArray::new(bits_of(3), &packed, entry_count).unwrap();
     assert!(!array.any_entry_past(2));
     assert_eq!(array.first_entry_past(2), None);
