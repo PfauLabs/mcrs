@@ -4,7 +4,9 @@ mod nether;
 mod overworld;
 
 use mcrs_minecraft_biome::GrassColorModifier;
-use mcrs_minecraft_biome_file::{BiomeDraft as Draft, BiomeGeneration as Generation};
+use mcrs_minecraft_biome_file::{
+    BiomeDraft as Draft, BiomeGeneration as Generation, Precipitation,
+};
 use mcrs_minecraft_codec::{Bounded, HexRgb};
 use mcrs_minecraft_entity::spawn::MobCategory;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

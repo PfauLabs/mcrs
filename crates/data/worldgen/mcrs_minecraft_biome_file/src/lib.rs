@@ -161,15 +161,21 @@ impl BiomeDraft {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Precipitation {
+    Absent,
+    Present,
+}
+
 impl BiomeDraft {
     pub const NORMAL_WATER_COLOR: i32 = 4159204;
 
-    pub fn new(has_precipitation: bool, temperature: f32, downfall: f32) -> Self {
+    pub fn new(precipitation: Precipitation, temperature: f32, downfall: f32) -> Self {
         BiomeDraft {
             biome: BiomeFile {
                 temperature,
                 downfall,
-                has_precipitation,
+                has_precipitation: precipitation == Precipitation::Present,
                 temperature_modifier: None,
                 effects: BiomeEffects::default(),
                 attributes: ModifierMap::default(),

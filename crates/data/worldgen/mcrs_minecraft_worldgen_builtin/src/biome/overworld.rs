@@ -41,7 +41,8 @@ fn channel(component: f32) -> i32 {
 }
 
 fn climate(temperature: f32, downfall: f32) -> Draft {
-    Draft::new(true, temperature, downfall).with(SKY_COLOR, HexRgb::of(sky_color(temperature)))
+    Draft::new(Precipitation::Present, temperature, downfall)
+        .with(SKY_COLOR, HexRgb::of(sky_color(temperature)))
 }
 
 fn base_biome(temperature: f32, downfall: f32, mobs: Mobs, generation: Generation) -> Draft {

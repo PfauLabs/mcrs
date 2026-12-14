@@ -84,7 +84,7 @@ macro_rules! nether_biome {
 }
 
 fn base_biome(mobs: Mobs, generation: Generation) -> Draft {
-    Draft::new(false, 2.0, 0.0)
+    Draft::new(Precipitation::Absent, 2.0, 0.0)
         .spawns(mobs.0)
         .generation(generation)
 }
