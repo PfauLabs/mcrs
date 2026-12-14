@@ -3,7 +3,10 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
+use mcrs_minecraft_reports::ReportError;
+
 use crate::constant_name;
+use crate::error::KeysError;
 
 pub const POTION_DEFINITIONS: &str = "assets/mcrs/registry_definition/potion.json";
 pub const POTION_ENUM_FILE: &str = "crates/data/item/mcrs_minecraft_potion/src/potion_keys.rs";
@@ -36,15 +39,18 @@ struct EffectDefinition {
     color: u32,
 }
 
-fn variant(registry: &str, name: &str) -> Result<String, String> {
+fn variant(registry: &str, name: &str) -> Result<String, KeysError> {
     Ok(constant_name::variant(&constant_name::constant(
         registry, name,
     )?))
 }
 
-pub fn potion_effects_impl(json: &str) -> Result<String, String> {
+pub fn potion_effects_impl(json: &str) -> Result<String, KeysError> {
     let definitions: BTreeMap<String, PotionDefinition> =
-        serde_json::from_str(json).map_err(|error| format!("{POTION_DEFINITIONS}: {error}"))?;
+        serde_json::from_str(json).map_err(|source| ReportError::Definitions {
+            definitions: POTION_DEFINITIONS.to_owned(),
+            source,
+        })?;
     let mut out = String::from(
         "\nuse crate::PotionEffect;\n\
          use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;\n\n\
@@ -81,9 +87,12 @@ pub fn potion_effects_impl(json: &str) -> Result<String, String> {
     Ok(out)
 }
 
-pub fn effect_colors_impl(json: &str) -> Result<String, String> {
+pub fn effect_colors_impl(json: &str) -> Result<String, KeysError> {
     let definitions: BTreeMap<String, EffectDefinition> =
-        serde_json::from_str(json).map_err(|error| format!("{EFFECT_DEFINITIONS}: {error}"))?;
+        serde_json::from_str(json).map_err(|source| ReportError::Definitions {
+            definitions: EFFECT_DEFINITIONS.to_owned(),
+            source,
+        })?;
     let mut out = String::from(
         "\nimpl MobEffect {\n\
          pub const fn color(self) -> u32 {\n\

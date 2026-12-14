@@ -1,4 +1,5 @@
 use crate::crate_dirs::CrateDirs;
+use crate::error::KeysError;
 
 pub(crate) const KEYS_CRATE: &str = "mcrs_minecraft_keys";
 
@@ -6,19 +7,25 @@ pub const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
 
 pub(crate) const REGISTRY_KEYS: &str = "registry_keys";
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CrateKind {
+    Plain,
+    Key,
+}
+
 pub(crate) struct Target {
     pub krate: String,
-    pub key_crate: bool,
+    pub kind: CrateKind,
     pub definitions: String,
     pub modules: Vec<String>,
     pub statics: Vec<(u16, String)>,
 }
 
 impl Target {
-    pub fn new(krate: &str, key_crate: bool) -> Self {
+    pub fn new(krate: &str, kind: CrateKind) -> Self {
         Target {
             krate: krate.to_owned(),
-            key_crate,
+            kind,
             definitions: String::new(),
             modules: Vec::new(),
             statics: Vec::new(),
@@ -37,7 +44,7 @@ impl Target {
         }
     }
 
-    pub fn source(&self, module: &str, dirs: &CrateDirs) -> Result<String, String> {
+    pub fn source(&self, module: &str, dirs: &CrateDirs) -> Result<String, KeysError> {
         dirs.source(&self.krate, module)
     }
 

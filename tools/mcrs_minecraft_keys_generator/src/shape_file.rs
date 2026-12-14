@@ -10,6 +10,8 @@ use serde::de::{
     Visitor,
 };
 
+use crate::error::KeysError;
+
 pub const SHAPES: &str = "docs/spec/fixtures/item-component-shapes.json";
 pub(crate) const COMPONENT_TYPE: &str = "minecraft:data_component_type";
 pub(crate) const PREDICATE_TYPE: &str = "minecraft:data_component_predicate_type";
@@ -27,17 +29,17 @@ pub struct ShapeFile {
 }
 
 impl ShapeFile {
-    pub(crate) fn node(&self, id: NodeId) -> Result<&Node, String> {
+    pub(crate) fn node(&self, id: NodeId) -> Result<&Node, KeysError> {
         self.nodes
             .get(id.0)
-            .ok_or_else(|| format!("{SHAPES}: no node {}", id.0))
+            .ok_or(KeysError::NoNodeAt { id: id.0 })
     }
 
     pub(crate) fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
-    pub(crate) fn resolve(&self, node: NodeId) -> Result<&Node, String> {
+    pub(crate) fn resolve(&self, node: NodeId) -> Result<&Node, KeysError> {
         let mut node = self.node(node)?;
         for _ in 0..=self.nodes.len() {
             let Node::Use(name) = node else {
@@ -45,35 +47,41 @@ impl ShapeFile {
             };
             node = self.node(self.named(name)?)?;
         }
-        Err(format!("{SHAPES}: a use that reaches itself"))
+        Err(KeysError::UseReachesItself)
     }
 
-    pub(crate) fn field_value(&self, shape: NodeId) -> Result<NodeId, String> {
+    pub(crate) fn field_value(&self, shape: NodeId) -> Result<NodeId, KeysError> {
         Ok(match self.resolve(shape)? {
             Node::Optional(item) => *item,
             _ => shape,
         })
     }
 
-    pub(crate) fn named(&self, name: &str) -> Result<NodeId, String> {
+    pub(crate) fn named(&self, name: &str) -> Result<NodeId, KeysError> {
         self.named
             .get(name)
             .copied()
-            .ok_or_else(|| format!("{SHAPES}: {name}: no such node"))
+            .ok_or_else(|| KeysError::NoNodeNamed {
+                name: name.to_owned(),
+            })
     }
 
-    pub(crate) fn component(&self, name: &str) -> Result<Root, String> {
+    pub(crate) fn component(&self, name: &str) -> Result<Root, KeysError> {
         self.types
             .get(name)
             .copied()
-            .ok_or_else(|| format!("{SHAPES}: types: {name}: no shape"))
+            .ok_or_else(|| KeysError::NoComponentShape {
+                name: name.to_owned(),
+            })
     }
 
-    pub(crate) fn predicate(&self, name: &str) -> Result<NodeId, String> {
+    pub(crate) fn predicate(&self, name: &str) -> Result<NodeId, KeysError> {
         self.predicates
             .get(name)
             .copied()
-            .ok_or_else(|| format!("{SHAPES}: predicates: {name}: no shape"))
+            .ok_or_else(|| KeysError::NoPredicateShape {
+                name: name.to_owned(),
+            })
     }
 
     pub(crate) fn component_names(&self) -> impl Iterator<Item = &String> {
@@ -96,21 +104,20 @@ impl ShapeFile {
         self.named.iter().map(|(name, node)| (name.as_str(), *node))
     }
 
-    pub(crate) fn check_levels(&self) -> Result<(), String> {
+    pub(crate) fn check_levels(&self) -> Result<(), KeysError> {
         for (name, id) in &self.named {
             self.check_level(*id, &mut vec![name.as_str()])?;
         }
         Ok(())
     }
 
-    fn check_level<'f>(&'f self, id: NodeId, path: &mut Vec<&'f str>) -> Result<(), String> {
+    fn check_level<'f>(&'f self, id: NodeId, path: &mut Vec<&'f str>) -> Result<(), KeysError> {
         let node = self.node(id)?;
         if let Node::Use(name) = node {
             if path.contains(&name.as_str()) {
-                return Err(format!(
-                    "{SHAPES}: nodes: {}: the node reaches itself with no level between",
-                    path.join(", ")
-                ));
+                return Err(KeysError::NoLevelBetween {
+                    path: path.iter().map(|name| (*name).to_owned()).collect(),
+                });
             }
             path.push(name);
             self.check_level(self.named(name)?, path)?;
@@ -1290,11 +1297,13 @@ impl<'de, A: MapAccess<'de>> MapAccess<'de> for Prefixed<A> {
     }
 }
 
-pub(crate) fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, String> {
+pub(crate) fn read<R: ReadConstant>(text: &str, reader: R) -> Result<ShapeFile, KeysError> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
     let file = FileSeed { reader }
         .deserialize(&mut deserializer)
-        .map_err(|error| error.to_string())?;
-    deserializer.end().map_err(|error| error.to_string())?;
+        .map_err(|source| KeysError::ShapeParse { source })?;
+    deserializer
+        .end()
+        .map_err(|source| KeysError::ShapeParse { source })?;
     Ok(file)
 }

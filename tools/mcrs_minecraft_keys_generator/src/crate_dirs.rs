@@ -4,6 +4,8 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+use crate::error::KeysError;
+
 pub struct CrateDirs(BTreeMap<String, String>);
 
 #[derive(Deserialize)]
@@ -19,20 +21,19 @@ struct Package {
 }
 
 impl CrateDirs {
-    pub fn read(root: &Path) -> Result<Self, String> {
+    pub fn read(root: &Path) -> Result<Self, KeysError> {
         let output = Command::new("cargo")
             .args(["metadata", "--format-version", "1", "--no-deps"])
             .current_dir(root)
             .output()
-            .map_err(|error| format!("cargo metadata: {error}"))?;
+            .map_err(KeysError::CargoSpawn)?;
         if !output.status.success() {
-            return Err(format!(
-                "cargo metadata failed: {}",
-                String::from_utf8_lossy(&output.stderr)
-            ));
+            return Err(KeysError::CargoFailed {
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            });
         }
-        let metadata: Metadata = serde_json::from_slice(&output.stdout)
-            .map_err(|error| format!("cargo metadata: {error}"))?;
+        let metadata: Metadata =
+            serde_json::from_slice(&output.stdout).map_err(KeysError::CargoOutput)?;
         let workspace = Path::new(&metadata.workspace_root);
         metadata
             .packages
@@ -42,12 +43,7 @@ impl CrateDirs {
                 let dir = manifest
                     .parent()
                     .and_then(|dir| dir.strip_prefix(workspace).ok())
-                    .ok_or_else(|| {
-                        format!(
-                            "{}: the manifest is outside the workspace",
-                            manifest.display()
-                        )
-                    })?;
+                    .ok_or_else(|| KeysError::ManifestOutsideWorkspace(manifest.to_path_buf()))?;
                 let dir = dir
                     .to_string_lossy()
                     .replace(std::path::MAIN_SEPARATOR, "/");
@@ -56,18 +52,20 @@ impl CrateDirs {
             .collect()
     }
 
-    pub(crate) fn dir(&self, krate: &str) -> Result<&str, String> {
+    pub(crate) fn dir(&self, krate: &str) -> Result<&str, KeysError> {
         self.0
             .get(krate)
             .map(String::as_str)
-            .ok_or_else(|| format!("{krate}: not a workspace member"))
+            .ok_or_else(|| KeysError::NotWorkspaceMember {
+                krate: krate.to_owned(),
+            })
     }
 
-    pub fn file(&self, krate: &str, file: &str) -> Result<String, String> {
+    pub fn file(&self, krate: &str, file: &str) -> Result<String, KeysError> {
         Ok(below(self.dir(krate)?, file))
     }
 
-    pub(crate) fn source(&self, krate: &str, module: &str) -> Result<String, String> {
+    pub(crate) fn source(&self, krate: &str, module: &str) -> Result<String, KeysError> {
         self.file(krate, &format!("src/{module}.rs"))
     }
 

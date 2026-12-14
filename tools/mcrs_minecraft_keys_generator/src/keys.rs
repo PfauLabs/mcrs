@@ -4,9 +4,10 @@ use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
+use crate::error::KeysError;
 use crate::key_module;
 use crate::owner::{Constants, Crates, Owner, ValueType};
-use crate::target::{self, CATALOG_CRATE, KEYS_CRATE, REGISTRY_KEYS, Target};
+use crate::target::{self, CATALOG_CRATE, CrateKind, KEYS_CRATE, REGISTRY_KEYS, Target};
 
 pub type Files = BTreeMap<String, String>;
 
@@ -39,7 +40,7 @@ pub fn generate(
     owners: &[Owner],
     crates: &Crates,
     dirs: &CrateDirs,
-) -> Result<Files, String> {
+) -> Result<Files, KeysError> {
     let named = registries
         .keys()
         .chain(names.entries.keys())
@@ -48,25 +49,29 @@ pub fn generate(
         .chain(owners.iter().map(|owner| owner.registry));
     for registry in named {
         if !datapack.registries.contains_key(registry) {
-            return Err(format!("{registry}: not a registry of datapack.json"));
+            return Err(KeysError::NotInDatapack {
+                registry: registry.to_owned(),
+            });
         }
     }
     let mut owner_of: BTreeMap<&str, &Owner> = BTreeMap::new();
     for owner in owners {
         if owner.krate == KEYS_CRATE || owner.krate == CATALOG_CRATE {
-            return Err(format!(
-                "{}: {} cannot own a registry",
-                owner.registry, owner.krate
-            ));
+            return Err(KeysError::CannotOwn {
+                registry: owner.registry.to_owned(),
+                krate: owner.krate.to_owned(),
+            });
         }
         if owner_of.insert(owner.registry, owner).is_some() {
-            return Err(format!("{}: owned twice", owner.registry));
+            return Err(KeysError::OwnedTwice {
+                registry: owner.registry.to_owned(),
+            });
         }
     }
 
     let mut files = Files::new();
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
-    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, false));
+    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, CrateKind::Plain));
     let mut statics: Vec<(u16, String)> = Vec::new();
     let mut lists: Vec<String> = Vec::new();
     let mut static_owners: BTreeSet<String> = BTreeSet::new();
@@ -80,25 +85,35 @@ pub fn generate(
         let tag_claims = tags.map(|_| [format!("{module}_tag"), format!("{module}_tags")]);
         for claim in std::iter::once(&module).chain(tag_claims.iter().flatten()) {
             if let Some(other) = claimed.insert(claim.clone(), registry) {
-                return Err(format!("{other} and {registry} are both named {claim}"));
+                return Err(KeysError::NameClaimed {
+                    first: other.to_owned(),
+                    second: registry.clone(),
+                    claim: claim.clone(),
+                });
             }
         }
 
         let report = registries.get(registry);
         let entries = names.entries.get(registry);
         if report.is_some() && entries.is_some() {
-            return Err(format!(
-                "{registry}: a registry of registries.json also has entries in names.json"
-            ));
+            return Err(KeysError::EntriesInBothReports {
+                registry: registry.clone(),
+            });
         }
         if flags.elements && report.is_none() && entries.is_none() {
-            return Err(format!("{registry}: names.json lists no entries for it"));
+            return Err(KeysError::NoNamedEntries {
+                registry: registry.clone(),
+            });
         }
 
         let owner = owner_of.get(registry.as_str());
         let krate = owner.map_or(KEYS_CRATE, |owner| owner.krate);
-        let key_crate = crates.key_crates.contains(krate);
-        let enum_macro = if key_crate {
+        let kind = if crates.key_crates.contains(krate) {
+            CrateKind::Key
+        } else {
+            CrateKind::Plain
+        };
+        let enum_macro = if kind == CrateKind::Key {
             KEY_CRATE_ENUM_MACRO
         } else {
             ENUM_MACRO
@@ -111,26 +126,26 @@ pub fn generate(
         };
         let enumerated = match owner.map(|owner| &owner.value) {
             Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) if !wanted.keys() => {
-                return Err(format!(
-                    "{registry}: an enum is the identity of a static registry, so its row needs the keys"
-                ));
+                return Err(KeysError::EnumWithoutKeys {
+                    registry: registry.clone(),
+                });
             }
             Some(ValueType::Enum(name)) if static_entries => Some((*name, enum_macro)),
             Some(ValueType::NoStdEnum(name)) if static_entries => Some((*name, NO_STD_ENUM_MACRO)),
             Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) => {
-                return Err(format!(
-                    "{registry}: only a static registry with entries is keyed by an enum of them"
-                ));
+                return Err(KeysError::EnumWithoutEntries {
+                    registry: registry.clone(),
+                });
             }
             Some(ValueType::Reported(_)) if !static_entries => {
-                return Err(format!(
-                    "{registry}: only a static registry with entries reads its names from the registry report"
-                ));
+                return Err(KeysError::ReportedWithoutEntries {
+                    registry: registry.clone(),
+                });
             }
             Some(ValueType::Marker(_)) if static_entries => {
-                return Err(format!(
-                    "{registry}: a static registry with entries is keyed by an enum of them"
-                ));
+                return Err(KeysError::MarkerWithEntries {
+                    registry: registry.clone(),
+                });
             }
             _ => None,
         };
@@ -153,7 +168,7 @@ pub fn generate(
         );
         let target = targets
             .entry(krate.to_owned())
-            .or_insert_with(|| Target::new(krate, key_crate));
+            .or_insert_with(|| Target::new(krate, kind));
         let key = module.to_ascii_uppercase();
         if owner.is_some() || report.is_some() {
             definition_text(&mut target.definitions, registry, &key, value, marker);
@@ -190,17 +205,18 @@ pub fn generate(
         };
         if let Some(report) = report {
             if crates.above_catalog.contains(krate) && !crates.own_lists.contains(krate) {
-                return Err(format!(
-                    "{registry}: {krate} owns this static registry and depends on {CATALOG_CRATE}, \
-                     so the catalog cannot list it"
-                ));
+                return Err(KeysError::CatalogCannotList {
+                    registry: registry.clone(),
+                    krate: krate.to_owned(),
+                    catalog: CATALOG_CRATE,
+                });
             }
             let entries_module = target.entries_module(&module);
             if reported && crates.own_lists.contains(krate) {
-                return Err(format!(
-                    "{registry}: {krate} lists its own static registries, so the catalog cannot read \
-                     the names of this registry from the registry report"
-                ));
+                return Err(KeysError::OwnListCannotBeReported {
+                    registry: registry.clone(),
+                    krate: krate.to_owned(),
+                });
             }
             let entries = match enumerated {
                 _ if report.entries.is_empty() => None,
@@ -252,7 +268,7 @@ pub fn generate(
 
     for target in targets.values_mut() {
         target.modules.sort();
-        if target.key_crate {
+        if target.kind == CrateKind::Key {
             target.modules.push(REGISTRY_KEYS.to_owned());
             target.modules.sort();
             files.insert(

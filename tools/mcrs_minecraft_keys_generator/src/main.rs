@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_keys_generator::{
-    CATALOG_CRATE, CrateDirs, Crates, Owner, SHAPES, ShapeFile, game_rules, key_writer, keys,
+    CATALOG_CRATE, CrateDirs, Crates, KeysError, Owner, SHAPES, ShapeFile, game_rules, key_writer, keys,
     potions,
 };
 use mcrs_minecraft_reports::{Datapack, Names, registries};
@@ -24,7 +24,7 @@ fn workspace_root() -> PathBuf {
     PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
-fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, String> {
+fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, KeysError> {
     let stored = root.join(REPORTS);
     let names = Names::read(&stored.join(NAMES_FILE))?;
     let registries = registries::read(&stored.join("registries.json"))?;
@@ -72,7 +72,9 @@ fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, String> {
         let json = definitions_json(root, &registries, appended.registry, appended.definitions)?;
         let source = files
             .get_mut(appended.enum_file)
-            .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
+            .ok_or_else(|| KeysError::NotGenerated {
+                file: appended.enum_file.to_owned(),
+            })?;
         source.push_str(&(appended.implementation)(&json)?);
     }
     let json = definitions_json(
@@ -92,12 +94,14 @@ fn above_catalog(
     root: &Path,
     owners: &[Owner],
     dirs: &CrateDirs,
-) -> Result<BTreeSet<String>, String> {
+) -> Result<BTreeSet<String>, KeysError> {
     let mut above = BTreeSet::new();
     for owner in owners {
         let manifest = root.join(dirs.file(owner.krate, "Cargo.toml")?);
-        let text = fs::read_to_string(&manifest)
-            .map_err(|error| format!("{}: {error}", manifest.display()))?;
+        let text = fs::read_to_string(&manifest).map_err(|source| KeysError::Io {
+            path: manifest.clone(),
+            source,
+        })?;
         if text
             .lines()
             .any(|line| line.trim_start().starts_with(CATALOG_CRATE))
@@ -108,10 +112,10 @@ fn above_catalog(
     Ok(above)
 }
 
-fn read(root: &Path) -> Result<ShapeFile, String> {
+fn read(root: &Path) -> Result<ShapeFile, KeysError> {
     let path = root.join(SHAPES);
-    let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    mcrs_minecraft_keys_generator::parse(&text).map_err(|error| format!("{SHAPES}: {error}"))
+    let text = fs::read_to_string(&path).map_err(|source| KeysError::Io { path, source })?;
+    mcrs_minecraft_keys_generator::parse(&text)
 }
 
 fn definitions_json(
@@ -119,9 +123,9 @@ fn definitions_json(
     registries: &registries::Report,
     registry: &str,
     definitions: &str,
-) -> Result<String, String> {
+) -> Result<String, KeysError> {
     let path = root.join(definitions);
-    let json = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let json = fs::read_to_string(&path).map_err(|source| KeysError::Io { path, source })?;
     registries::check_definition_keys(registries, registry, definitions, &json)?;
     Ok(json)
 }
@@ -130,10 +134,10 @@ struct AppendedImpl {
     registry: &'static str,
     definitions: &'static str,
     enum_file: &'static str,
-    implementation: fn(&str) -> Result<String, String>,
+    implementation: fn(&str) -> Result<String, KeysError>,
 }
 
-fn write_keys(root: &Path) -> Result<(), String> {
+fn write_keys(root: &Path) -> Result<(), KeysError> {
     let dirs = CrateDirs::read(root)?;
     let mut files = keys_files(root, &dirs)?;
     key_writer::format(&mut files)?;

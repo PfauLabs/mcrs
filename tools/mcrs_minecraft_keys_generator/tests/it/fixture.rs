@@ -7,7 +7,7 @@ use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use mcrs_minecraft_keys_generator::key_writer;
 use mcrs_minecraft_keys_generator::keys::{Files, generate};
-use mcrs_minecraft_keys_generator::{Constants, CrateDirs, Crates, Owner, ValueType};
+use mcrs_minecraft_keys_generator::{Constants, CrateDirs, Crates, KeysError, Owner, ValueType};
 
 pub type Statics<'a> = &'a [(&'a str, &'a [(&'a str, u16)])];
 
@@ -133,7 +133,7 @@ pub fn food_owns(data: Data, constants: Constants) -> Vec<Owner> {
         .collect()
 }
 
-pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, String> {
+pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, KeysError> {
     let (registries, datapack, names) = reports(statics, data);
     generate(
         &registries,
@@ -147,7 +147,7 @@ pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, St
     .map(in_keys_crate)
 }
 
-pub fn generated(statics: Statics, data: Data) -> Result<Files, String> {
+pub fn generated(statics: Statics, data: Data) -> Result<Files, KeysError> {
     owned(statics, data, &food_owns(data, Constants::Both)).map(in_food_crate)
 }
 
@@ -164,8 +164,8 @@ pub fn constants(files: &Files, path: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn assert_refused(result: Result<Files, String>, expected: &[&str]) {
-    let error = result.unwrap_err();
+pub fn assert_refused(result: Result<Files, KeysError>, expected: &[&str]) {
+    let error = result.unwrap_err().to_string();
     for name in expected {
         assert!(error.contains(name), "{error:?} should name {name}");
     }

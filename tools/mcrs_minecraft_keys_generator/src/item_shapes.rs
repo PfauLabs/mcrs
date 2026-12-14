@@ -5,6 +5,7 @@ use mcrs_minecraft_reports::registries::{self, Report, ordered};
 
 use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
+use crate::error::KeysError;
 use crate::keys::Files;
 use crate::shape_file::{
     self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
@@ -30,11 +31,11 @@ pub fn add_key_files(
     registries: &Report,
     names: &Names,
     dirs: &CrateDirs,
-) -> Result<(), String> {
+) -> Result<(), KeysError> {
     let lib = dirs.source(KEY_CRATE, "lib")?;
     let generated = files
         .get(&lib)
-        .ok_or_else(|| format!("{lib}: not generated"))?;
+        .ok_or_else(|| KeysError::NotGenerated { file: lib.clone() })?;
     let lib_text = with_modules(generated, &[FLAGS_MODULE, COMPONENT_TYPE_MODULE]);
     let flags = flags_file(file, registries)?;
     for (path, text) in [
@@ -70,7 +71,7 @@ fn with_modules(lib: &str, added: &[&str]) -> String {
     target::key_crate_lib_file(&modules)
 }
 
-pub(crate) fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), String> {
+pub(crate) fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), KeysError> {
     registries::check_keys(
         registries,
         COMPONENT_TYPE,
@@ -82,17 +83,16 @@ pub(crate) fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), St
         PREDICATE_TYPE,
         &format!("{SHAPES}: predicates"),
         file.predicate_names(),
-    )
+    )?;
+    Ok(())
 }
 
-fn name_table_file(file: &ShapeFile, registries: &Report, names: &Names) -> Result<String, String> {
+fn name_table_file(file: &ShapeFile, registries: &Report, names: &Names) -> Result<String, KeysError> {
     let mut keys = BTreeSet::new();
     for registry in file.registries().chain(FRAME_REGISTRIES) {
         let key = shapes_file::table_key(registry)?;
         if !registries.contains_key(&key) && !names.entries.contains_key(&key) {
-            return Err(format!(
-                "{SHAPES}: the registry {key} is not in registries.json and not in names.json"
-            ));
+            return Err(KeysError::RegistryUnlisted { registry: key });
         }
         keys.insert(key);
     }
@@ -123,7 +123,7 @@ fn name_table_file(file: &ShapeFile, registries: &Report, names: &Names) -> Resu
 
 struct Flag {
     set: &'static str,
-    holds: fn(&ShapeFile, shape_file::Root) -> Result<bool, String>,
+    holds: fn(&ShapeFile, shape_file::Root) -> Result<bool, KeysError>,
 }
 
 const FLAGS: [Flag; 5] = [
@@ -200,7 +200,7 @@ impl DataComponentType {
 }
 ";
 
-fn flags_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
+fn flags_file(file: &ShapeFile, registries: &Report) -> Result<String, KeysError> {
     check_keys(file, registries)?;
     let mut out = String::from("use crate::data_component_type_keys::DataComponentType;\n\n");
     for flag in &FLAGS {
@@ -222,7 +222,7 @@ fn reaches_stack(
     file: &ShapeFile,
     node: NodeId,
     visited: &mut BTreeSet<NodeId>,
-) -> Result<bool, String> {
+) -> Result<bool, KeysError> {
     if !visited.insert(node) {
         return Ok(false);
     }
@@ -276,7 +276,7 @@ mod tests {
         for (text, expected) in cases {
             let file = crate::parse(text).unwrap();
             let error = check_keys(&file, &report()).unwrap_err();
-            assert!(error.ends_with(expected), "{error}");
+            assert!(error.to_string().ends_with(expected), "{error}");
         }
     }
 
@@ -288,7 +288,7 @@ mod tests {
         .unwrap();
         let error = name_table_file(&file, &report(), &Names::default()).unwrap_err();
         assert_eq!(
-            error,
+            error.to_string(),
             format!(
                 "{SHAPES}: the registry minecraft:invented is not in registries.json and not in names.json"
             )
@@ -316,7 +316,11 @@ mod tests {
             let expected = cycle.map(|path| {
                 format!("{SHAPES}: nodes: {path}: the node reaches itself with no level between")
             });
-            assert_eq!(checked.err(), expected, "{nodes}");
+            assert_eq!(
+                checked.err().map(|error| error.to_string()),
+                expected,
+                "{nodes}"
+            );
         }
     }
 }

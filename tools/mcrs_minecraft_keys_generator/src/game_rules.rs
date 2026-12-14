@@ -3,7 +3,10 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
+use mcrs_minecraft_reports::ReportError;
+
 use crate::constant_name;
+use crate::error::KeysError;
 
 pub const DEFINITIONS: &str = "assets/mcrs/registry_definition/game_rule.json";
 pub const DEFINITION_FILE: &str =
@@ -31,9 +34,12 @@ enum Definition {
     },
 }
 
-pub fn definition_impl(json: &str) -> Result<String, String> {
+pub fn definition_impl(json: &str) -> Result<String, KeysError> {
     let definitions: BTreeMap<String, Definition> =
-        serde_json::from_str(json).map_err(|error| format!("{DEFINITIONS}: {error}"))?;
+        serde_json::from_str(json).map_err(|source| ReportError::Definitions {
+            definitions: DEFINITIONS.to_owned(),
+            source,
+        })?;
     let mut out = String::from(
         "use crate::{GameRuleCategory, GameRuleDefinition, GameRuleValueType};\n\
          use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;\n\
@@ -70,8 +76,10 @@ pub fn definition_impl(json: &str) -> Result<String, String> {
         let category = category
             .strip_prefix("minecraft:")
             .map(|path| constant_name::variant(&path.to_ascii_uppercase()))
-            .ok_or_else(|| {
-                format!("{DEFINITIONS}: {name}: category {category} is not minecraft:")
+            .ok_or_else(|| KeysError::RuleCategory {
+                definitions: DEFINITIONS,
+                name: name.clone(),
+                category: category.clone(),
             })?;
         let features: String = features
             .iter()

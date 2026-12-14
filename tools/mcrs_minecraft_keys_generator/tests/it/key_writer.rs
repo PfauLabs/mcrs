@@ -23,7 +23,9 @@ fn an_owner_whose_lib_misses_a_key_module_is_named() {
         ),
     ]);
 
-    let error = key_writer::write(&root, &files, &dirs()).unwrap_err();
+    let error = key_writer::write(&root, &files, &dirs())
+        .unwrap_err()
+        .to_string();
 
     assert!(
         error.contains(

@@ -9,10 +9,11 @@ use mcrs_minecraft_wire::{Encode, VarInt};
 use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 use crate::constant_name;
+use crate::error::KeysError;
 use crate::shape_file::{
     self, ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held,
     InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
-    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, SHAPES, Scalar, ShapeFile,
+    NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile,
     Single, SkipConstants, StringShape, Tag, Write, mismatch,
 };
 
@@ -27,7 +28,7 @@ struct Lowering<'f> {
     interned: BTreeMap<String, usize>,
 }
 
-pub(crate) fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
+pub(crate) fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, KeysError> {
     let mut lowering = Lowering {
         file,
         nodes: Vec::new(),
@@ -42,28 +43,28 @@ pub(crate) fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<Strin
     for (name, node) in file.named_nodes() {
         let text = lowering
             .shape(node)
-            .map_err(|error| format!("{SHAPES}: nodes: {name}: {error}"))?;
+            .map_err(|source| in_shape("nodes", name, source))?;
         lowering.fill(lowering.named.get(name).copied(), text)?;
     }
     let mut components = Vec::new();
     for name in ordered(registries, COMPONENT_TYPE)? {
         let id = lowering
             .lower(file.component(name)?.node)
-            .map_err(|error| format!("{SHAPES}: types: {name}: {error}"))?;
+            .map_err(|source| in_shape("types", name, source))?;
         components.push(id);
     }
     let mut predicates = Vec::new();
     for name in ordered(registries, PREDICATE_TYPE)? {
         let id = lowering
             .lower(file.predicate(name)?)
-            .map_err(|error| format!("{SHAPES}: predicates: {name}: {error}"))?;
+            .map_err(|source| in_shape("predicates", name, source))?;
         predicates.push(id);
     }
     let mut roots = Vec::new();
     for (name, node) in file.roots() {
         let id = lowering
             .lower(node)
-            .map_err(|error| format!("{SHAPES}: roots: {name}: {error}"))?;
+            .map_err(|source| in_shape("roots", name, source))?;
         roots.push((name, id));
     }
     let fields = field_constants(file)?;
@@ -76,7 +77,15 @@ pub(crate) fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<Strin
     ))
 }
 
-fn field_constants(file: &ShapeFile) -> Result<String, String> {
+fn in_shape(section: &'static str, name: &str, source: KeysError) -> KeysError {
+    KeysError::InShape {
+        section,
+        name: name.to_owned(),
+        source: Box::new(source),
+    }
+}
+
+fn field_constants(file: &ShapeFile) -> Result<String, KeysError> {
     let mut seen = BTreeSet::new();
     let mut out = String::new();
     for (name, id) in file.named_nodes() {
@@ -85,12 +94,11 @@ fn field_constants(file: &ShapeFile) -> Result<String, String> {
         };
         for (index, field) in fields.iter().enumerate() {
             let constant = format!("{name}_{}", field.name).to_ascii_uppercase();
-            let index = u8::try_from(index)
-                .map_err(|_| format!("{SHAPES}: nodes: {name}: more than 256 fields"))?;
+            let index = u8::try_from(index).map_err(|_| KeysError::TooManyFields {
+                name: name.to_owned(),
+            })?;
             if !seen.insert(constant.clone()) {
-                return Err(format!(
-                    "{SHAPES}: nodes: two fields give the constant {constant}"
-                ));
+                return Err(KeysError::FieldConstantTwice { constant });
             }
             let _ = writeln!(out, "pub const {constant}: u8 = {index};");
         }
@@ -159,21 +167,21 @@ impl<'f> Lowering<'f> {
         self.nodes.len() - 1
     }
 
-    fn fill(&mut self, slot: Option<usize>, text: String) -> Result<(), String> {
+    fn fill(&mut self, slot: Option<usize>, text: String) -> Result<(), KeysError> {
         let slot = slot
             .and_then(|slot| self.nodes.get_mut(slot))
-            .ok_or("a node without a slot")?;
+            .ok_or(KeysError::NoSlot)?;
         *slot = text;
         Ok(())
     }
 
-    fn lower(&mut self, node: NodeId) -> Result<usize, String> {
+    fn lower(&mut self, node: NodeId) -> Result<usize, KeysError> {
         if let Node::Use(name) = self.file.node(node)? {
             return self
                 .named
                 .get(name.as_str())
                 .copied()
-                .ok_or_else(|| format!("{name}: no such node"));
+                .ok_or_else(|| KeysError::NoNodeNamed { name: name.clone() });
         }
         let text = self.shape(node)?;
         if let Some(slot) = self.interned.get(&text) {
@@ -185,18 +193,18 @@ impl<'f> Lowering<'f> {
         Ok(slot)
     }
 
-    fn id(&mut self, node: NodeId) -> Result<String, String> {
+    fn id(&mut self, node: NodeId) -> Result<String, KeysError> {
         Ok(format!("NodeId({})", self.lower(node)?))
     }
 
-    fn resolve(&self, node: NodeId) -> Result<&'f Node, String> {
+    fn resolve(&self, node: NodeId) -> Result<&'f Node, KeysError> {
         match self.file.node(node)? {
             Node::Use(name) => self.resolve(self.file.named(name)?),
             other => Ok(other),
         }
     }
 
-    fn shape(&mut self, node: NodeId) -> Result<String, String> {
+    fn shape(&mut self, node: NodeId) -> Result<String, KeysError> {
         Ok(match self.file.node(node)? {
             Node::Unit => "Shape::Unit".to_owned(),
             Node::Bool => "Shape::Bool".to_owned(),
@@ -265,7 +273,7 @@ impl<'f> Lowering<'f> {
             ),
             Node::Multimap(multimap) => {
                 let Node::Record { fields, .. } = self.resolve(multimap.item)? else {
-                    return Err("the item of a multimap is not a record".to_owned());
+                    return Err(KeysError::MultimapItemNotRecord);
                 };
                 let key = field_index(fields, &multimap.key)?;
                 format!(
@@ -293,11 +301,11 @@ impl<'f> Lowering<'f> {
             Node::Slots(slots) => format!("Shape::Slots {{ max: {} }}", slots.max),
             Node::TypedNbt(registry) => format!("Shape::TypedNbt({})", name_table(registry)?),
             Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(*item)?),
-            Node::Use(name) => return Err(format!("a named node is a use of {name}")),
+            Node::Use(name) => return Err(KeysError::NamedNodeIsUse { name: name.clone() }),
         })
     }
 
-    fn record(&mut self, record: &'f [Field], bare: Option<&str>) -> Result<String, String> {
+    fn record(&mut self, record: &'f [Field], bare: Option<&str>) -> Result<String, KeysError> {
         let mut fields = String::new();
         for field in record {
             let default = match &field.default {
@@ -306,7 +314,9 @@ impl<'f> Lowering<'f> {
                     format!("FieldDefault::Constant(&{bytes:?})")
                 }
                 Some(FieldDefault::Unread) => {
-                    return Err(format!("{}: the default is not read", field.name));
+                    return Err(KeysError::DefaultNotRead {
+                        field: field.name.clone(),
+                    });
                 }
                 Some(FieldDefault::Field(name)) => {
                     format!("FieldDefault::Field({})", field_index(record, name)?)
@@ -340,7 +350,7 @@ impl<'f> Lowering<'f> {
         ))
     }
 
-    fn choice(&mut self, choice: &'f ChoiceShape) -> Result<String, String> {
+    fn choice(&mut self, choice: &'f ChoiceShape) -> Result<String, KeysError> {
         let (tag, cases) = match &choice.tag {
             Tag::Bool(_) => ("Tag::Bool".to_owned(), 2),
             Tag::Entry(entry) => (
@@ -360,17 +370,17 @@ impl<'f> Lowering<'f> {
             ),
         };
         if choice.cases.len() != cases {
-            return Err(format!(
-                "the tag selects {cases} cases and the choice has {}",
-                choice.cases.len()
-            ));
+            return Err(KeysError::TagCaseCount {
+                expected: cases,
+                actual: choice.cases.len(),
+            });
         }
         let order = match &choice.saved {
             Some(order) => {
                 let mut sorted = order.order.clone();
                 sorted.sort_unstable();
                 if !sorted.iter().copied().map(usize::from).eq(0..cases) {
-                    return Err("the saved order is not an order of the cases".to_owned());
+                    return Err(KeysError::SavedOrderMismatch);
                 }
                 format!("Some(&{:?})", order.order)
             }
@@ -390,24 +400,31 @@ impl<'f> Lowering<'f> {
     }
 }
 
-pub(crate) fn table_key(registry: &str) -> Result<String, String> {
+pub(crate) fn table_key(registry: &str) -> Result<String, KeysError> {
     ResourceLocation::read(registry)
         .map(|location| location.to_string())
-        .map_err(|error| format!("the registry {registry}: {error}"))
+        .map_err(|source| KeysError::BadRegistryName {
+            registry: registry.to_owned(),
+            source,
+        })
 }
 
-pub(crate) fn name_table(registry: &str) -> Result<String, String> {
+pub(crate) fn name_table(registry: &str) -> Result<String, KeysError> {
     let key = table_key(registry)?;
     let constant = constant_name::constant(&key, &key)?;
     Ok(format!("NameTable::{}", constant_name::variant(&constant)))
 }
 
-fn keyed_map(map: &KeyedMapShape) -> Result<String, String> {
+fn keyed_map(map: &KeyedMapShape) -> Result<String, KeysError> {
     let keys: Vec<&str> = map.keys.iter().map(String::as_str).collect();
     let roots = match (map.value, keys.as_slice()) {
         (KeyedValue::Own, [COMPONENT_KEY]) => "Component",
         (KeyedValue::Predicate, [COMPONENT_KEY, PREDICATE_KEY]) => "Predicate",
-        _ => return Err(format!("a keyed map with the keys {keys:?}: no roots")),
+        _ => {
+            return Err(KeysError::KeyedMapRoots {
+                keys: keys.iter().map(|key| (*key).to_owned()).collect(),
+            });
+        }
     };
     Ok(format!(
         "Shape::KeyedMap {{ roots: Roots::{roots}, max: {} }}",
@@ -415,11 +432,13 @@ fn keyed_map(map: &KeyedMapShape) -> Result<String, String> {
     ))
 }
 
-fn field_index(fields: &[Field], name: &str) -> Result<usize, String> {
+fn field_index(fields: &[Field], name: &str) -> Result<usize, KeysError> {
     fields
         .iter()
         .position(|field| field.name == name)
-        .ok_or_else(|| format!("{name}: no such field"))
+        .ok_or_else(|| KeysError::NoSuchField {
+            name: name.to_owned(),
+        })
 }
 
 fn out_of_range(form: OutOfRange) -> &'static str {
@@ -465,7 +484,7 @@ fn float_range(range: FloatRange) -> String {
     }
 }
 
-fn unwrap<'f>(table: &'f ShapeFile, node: NodeId, out: &mut Vec<u8>) -> Result<&'f Node, String> {
+fn unwrap<'f>(table: &'f ShapeFile, node: NodeId, out: &mut Vec<u8>) -> Result<&'f Node, KeysError> {
     let mut node = table.resolve(node)?;
     for _ in 0..=table.node_count() {
         node = match node {
@@ -477,7 +496,7 @@ fn unwrap<'f>(table: &'f ShapeFile, node: NodeId, out: &mut Vec<u8>) -> Result<&
             other => return Ok(other),
         };
     }
-    Err("a node that reaches itself with no level between".to_owned())
+    Err(KeysError::NodeReachesItself)
 }
 
 #[derive(Clone, Copy)]
@@ -512,7 +531,7 @@ impl ReadConstant for ValueWriter<'_> {
     }
 }
 
-pub fn parse(text: &str) -> Result<ShapeFile, String> {
+pub fn parse(text: &str) -> Result<ShapeFile, KeysError> {
     let first = shape_file::read(text, SkipConstants)?;
     shape_file::read(text, ValueWriter { table: &first })
 }
@@ -1191,7 +1210,7 @@ fn shared_shape(
     table: &ShapeFile,
     cases: &[&[Field]],
     key: &str,
-) -> Result<Option<NodeId>, String> {
+) -> Result<Option<NodeId>, KeysError> {
     let mut known = false;
     let mut shared = None;
     for field in cases.iter().flat_map(|fields| fields.iter()) {
@@ -1207,19 +1226,21 @@ fn shared_shape(
             None => shared = Some(node),
             Some(first) if same_shape(table, first, node)? => {}
             Some(_) => {
-                return Err(format!(
-                    "{key}: two cases of a choice give the key two shapes"
-                ));
+                return Err(KeysError::KeyTwoShapes {
+                    key: key.to_owned(),
+                });
             }
         }
     }
     if !known {
-        return Err(format!("{key}: no such field"));
+        return Err(KeysError::NoSuchField {
+            name: key.to_owned(),
+        });
     }
     Ok(shared)
 }
 
-pub(crate) fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), String> {
+pub(crate) fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), KeysError> {
     let mut records = Vec::new();
     for case in cases {
         if let Node::Record { fields, .. } = unwrap(table, *case, &mut Vec::new())? {
@@ -1232,7 +1253,7 @@ pub(crate) fn check_cases(table: &ShapeFile, cases: &[NodeId]) -> Result<(), Str
     Ok(())
 }
 
-fn same_shape(table: &ShapeFile, left: NodeId, right: NodeId) -> Result<bool, String> {
+fn same_shape(table: &ShapeFile, left: NodeId, right: NodeId) -> Result<bool, KeysError> {
     let (left, right) = (table.resolve(left)?, table.resolve(right)?);
     if ptr::eq(left, right) {
         return Ok(true);
@@ -1341,26 +1362,28 @@ fn referred<'v>(
     entries: &'v [Entry],
     field: &Field,
     name: &str,
-) -> Result<&'v [u8], String> {
+) -> Result<&'v [u8], KeysError> {
     let other = fields
         .iter()
         .find(|other| other.name == name)
-        .ok_or_else(|| format!("{name}: no such field"))?;
+        .ok_or_else(|| KeysError::NoSuchField {
+            name: name.to_owned(),
+        })?;
     let shapes = [field, other].map(|field| table.field_value(field.shape));
     let [left, right] = shapes;
     if !same_shape(table, left?, right?)? {
-        return Err(format!(
-            "{name}: the default refers to a field of another shape"
-        ));
+        return Err(KeysError::DefaultOtherShape {
+            name: name.to_owned(),
+        });
     }
     if let Some(bytes) = given(entries, name) {
         return Ok(bytes);
     }
     match &other.default {
         Some(FieldDefault::Constant(bytes)) => Ok(bytes),
-        _ => Err(format!(
-            "{name}: the default refers to a field with no value"
-        )),
+        _ => Err(KeysError::DefaultNoValue {
+            name: name.to_owned(),
+        }),
     }
 }
 
@@ -1382,6 +1405,7 @@ mod tests {
     use serde::Deserialize;
 
     use super::*;
+    use crate::shape_file::SHAPES;
 
     #[derive(Deserialize)]
     struct SampleFile {
@@ -1434,7 +1458,7 @@ mod tests {
         .unwrap();
         let error = shapes_file(&parse(text).unwrap(), &registries).unwrap_err();
         assert_eq!(
-            error,
+            error.to_string(),
             format!("{SHAPES}: nodes: a: x: two cases of a choice give the key two shapes")
         );
     }

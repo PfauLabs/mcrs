@@ -4,10 +4,11 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::crate_dirs::CrateDirs;
+use crate::error::KeysError;
 use crate::keys::Files;
 use crate::target::{CATALOG_CRATE, KEYS_CRATE};
 
-pub fn format(files: &mut Files) -> Result<(), String> {
+pub fn format(files: &mut Files) -> Result<(), KeysError> {
     for (path, text) in files {
         if path.ends_with(".rs") {
             *text = rustfmt(path, text)?;
@@ -16,7 +17,7 @@ pub fn format(files: &mut Files) -> Result<(), String> {
     Ok(())
 }
 
-pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String> {
+pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), KeysError> {
     let changed: Vec<(&String, &String)> = files
         .iter()
         .filter(|(path, text)| !holds(root, path, text))
@@ -24,15 +25,24 @@ pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String>
     for (path, text) in &changed {
         let full = root.join(path);
         if let Some(parent) = full.parent() {
-            fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|source| KeysError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
         }
-        fs::write(&full, text).map_err(|error| format!("{}: {error}", full.display()))?;
+        fs::write(&full, text).map_err(|source| KeysError::Io {
+            path: full.clone(),
+            source,
+        })?;
     }
 
     let stale = stale(root, files, dirs)?;
     for path in &stale {
         let full = root.join(path);
-        fs::remove_file(&full).map_err(|error| format!("{}: {error}", full.display()))?;
+        fs::remove_file(&full).map_err(|source| KeysError::Io {
+            path: full.clone(),
+            source,
+        })?;
         println!("deleted {path}");
     }
     println!("keys: {} written, {} deleted", changed.len(), stale.len());
@@ -40,14 +50,11 @@ pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String>
     if undeclared.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "an owning crate does not declare a key module it holds:\n{}",
-            undeclared.join("\n")
-        ))
+        Err(KeysError::Undeclared(undeclared))
     }
 }
 
-fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
+fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, KeysError> {
     let mut missing = Vec::new();
     let mut libs: BTreeMap<String, String> = BTreeMap::new();
     for path in files.keys() {
@@ -59,8 +66,10 @@ fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String
             text
         } else {
             let full = root.join(&lib);
-            let text = fs::read_to_string(&full)
-                .map_err(|error| format!("{}: {error}", full.display()))?;
+            let text = fs::read_to_string(&full).map_err(|source| KeysError::Io {
+                path: full.clone(),
+                source,
+            })?;
             libs.entry(lib.clone()).or_insert(text)
         };
         let declaration = format!("pub mod {module};");
@@ -97,7 +106,7 @@ fn unskipped(text: &str) -> String {
         .collect()
 }
 
-fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
+fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, KeysError> {
     let mut on_disk = Vec::new();
     for lib in files.keys().filter(|path| path.ends_with("/src/lib.rs")) {
         let dir = root.join(lib.trim_end_matches("/lib.rs"));
@@ -112,7 +121,10 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
         };
         for source in sources {
             let path = source
-                .map_err(|error| format!("{}: {error}", src.display()))?
+                .map_err(|source| KeysError::Io {
+                    path: src.clone(),
+                    source,
+                })?
                 .path();
             let generated = path
                 .file_name()
@@ -129,18 +141,29 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
     Ok(on_disk)
 }
 
-fn files_below(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
+fn files_below(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), KeysError> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("{}: {error}", dir.display())),
+        Err(source) => {
+            return Err(KeysError::Io {
+                path: dir.to_path_buf(),
+                source,
+            });
+        }
     };
     for entry in entries {
-        let entry = entry.map_err(|error| format!("{}: {error}", dir.display()))?;
+        let entry = entry.map_err(|source| KeysError::Io {
+            path: dir.to_path_buf(),
+            source,
+        })?;
         let path = entry.path();
         if entry
             .file_type()
-            .map_err(|error| format!("{}: {error}", path.display()))?
+            .map_err(|source| KeysError::Io {
+                path: path.clone(),
+                source,
+            })?
             .is_dir()
         {
             files_below(root, &path, out)?;
@@ -156,7 +179,7 @@ fn files_below(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), Str
     Ok(())
 }
 
-fn rustfmt(path: &str, text: &str) -> Result<String, String> {
+fn rustfmt(path: &str, text: &str) -> Result<String, KeysError> {
     use std::io::Write;
 
     let mut child = Command::new("rustfmt")
@@ -165,25 +188,37 @@ fn rustfmt(path: &str, text: &str) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
+        .map_err(|source| rustfmt_io(path, source))?;
     let written = child
         .stdin
         .take()
-        .ok_or_else(|| format!("{path}: rustfmt has no stdin"))
+        .ok_or_else(|| KeysError::RustfmtNoStdin {
+            path: path.to_owned(),
+        })
         .and_then(|mut stdin| {
             stdin
                 .write_all(text.as_bytes())
-                .map_err(|error| format!("{path}: rustfmt: {error}"))
+                .map_err(|source| rustfmt_io(path, source))
         });
     let output = child
         .wait_with_output()
-        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
+        .map_err(|source| rustfmt_io(path, source))?;
     written?;
     if !output.status.success() {
-        return Err(format!(
-            "{path}: rustfmt failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+        return Err(KeysError::RustfmtFailed {
+            path: path.to_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
     }
-    String::from_utf8(output.stdout).map_err(|error| format!("{path}: rustfmt: {error}"))
+    String::from_utf8(output.stdout).map_err(|source| KeysError::RustfmtOutput {
+        path: path.to_owned(),
+        source,
+    })
+}
+
+fn rustfmt_io(path: &str, source: std::io::Error) -> KeysError {
+    KeysError::Rustfmt {
+        path: path.to_owned(),
+        source,
+    }
 }
