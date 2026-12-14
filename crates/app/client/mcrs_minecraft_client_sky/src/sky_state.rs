@@ -504,7 +504,7 @@ mod tests {
             Some(SkyValue::Scalar(0.0))
         );
 
-        let before = frame.values.clone();
+        let before = frame.values;
         layout.evaluate(&attributes, &time, camera, weather, &mut frame);
         assert_eq!(frame.values, before);
     }
