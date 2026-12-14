@@ -12,6 +12,12 @@ use mcrs_minecraft_worldgen_tree_place::decorator::java_set_order;
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 use mcrs_minecraft_worldgen_tree_place::tables::BlockTables;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PatchWater {
+    Dry,
+    Waterlogged,
+}
+
 #[derive(Clone, Debug)]
 pub struct CompiledVegetationPatch {
     pub replaceable: StateMask,
@@ -23,7 +29,7 @@ pub struct CompiledVegetationPatch {
     pub vegetation_chance: f32,
     pub xz_radius: IntProvider,
     pub extra_edge_column_chance: f32,
-    pub waterlogged: bool,
+    pub water: PatchWater,
     pub tables: Arc<BlockTables>,
 }
 
@@ -111,7 +117,7 @@ where
     }
 
     let surface = java_set_order(&found);
-    if !config.waterlogged {
+    if config.water == PatchWater::Dry {
         return surface;
     }
     let waterlogging = &config.tables.waterlogging;
@@ -177,7 +183,7 @@ fn grow<W>(
     W: WorldGenVolume,
 {
     let outwards = -inwards(config.surface);
-    if !config.waterlogged {
+    if config.water == PatchWater::Dry {
         place_vegetation(volume, rng, position + outwards);
         return;
     }
@@ -224,7 +230,7 @@ mod tests {
             vegetation_chance: 0.8,
             xz_radius: IntProvider::uniform(2, 3),
             extra_edge_column_chance: 0.0,
-            waterlogged: false,
+            water: PatchWater::Dry,
             tables: Arc::new(BlockTables::default()),
         }
     }
@@ -397,7 +403,7 @@ mod tests {
         config.ground_state = StateProvider::Simple(DRY);
         config.replaceable = mask_of([STONE]);
         config.depth = IntProvider::Constant(2);
-        config.waterlogged = true;
+        config.water = PatchWater::Waterlogged;
         config.tables = Arc::new(BlockTables {
             waterlogging: Waterlogging {
                 water: WATER,
