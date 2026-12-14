@@ -1,6 +1,8 @@
 use mcrs_minecraft_numeric::{
-    insert_after_equal, insert_sorted_by_key, remove_by_key, upsert_by_key,
+    insert_after_equal, insert_after_equal_deque, insert_before_equal_deque, insert_sorted_by_key,
+    remove_by_key, upsert_by, upsert_by_key,
 };
+use std::collections::VecDeque;
 
 type Entry = (u8, char);
 
@@ -120,4 +122,53 @@ fn sorted_remove_takes_the_equal_key_and_keeps_the_rest_in_order() {
         assert_eq!(remove_by_key(&mut items, &wanted, key), removed, "{wanted}");
         assert_eq!(items, after, "{wanted}");
     }
+}
+
+#[test]
+fn deque_inserts_place_the_item_around_equal_keys() {
+    let start = [(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')];
+    let cases: [(Entry, &[Entry], &[Entry]); 4] = [
+        (
+            (3, 'z'),
+            &[(1, 'a'), (3, 'b'), (3, 'c'), (3, 'z'), (5, 'd')],
+            &[(1, 'a'), (3, 'z'), (3, 'b'), (3, 'c'), (5, 'd')],
+        ),
+        (
+            (0, 'z'),
+            &[(0, 'z'), (1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')],
+            &[(0, 'z'), (1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')],
+        ),
+        (
+            (9, 'z'),
+            &[(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd'), (9, 'z')],
+            &[(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd'), (9, 'z')],
+        ),
+        (
+            (4, 'z'),
+            &[(1, 'a'), (3, 'b'), (3, 'c'), (4, 'z'), (5, 'd')],
+            &[(1, 'a'), (3, 'b'), (3, 'c'), (4, 'z'), (5, 'd')],
+        ),
+    ];
+    for (item, after_equal, before_equal) in cases {
+        let mut items: VecDeque<Entry> = start.into_iter().collect();
+        insert_after_equal_deque(&mut items, item, key);
+        assert_eq!(items, after_equal, "after {item:?}");
+        let mut items: VecDeque<Entry> = start.into_iter().collect();
+        insert_before_equal_deque(&mut items, item, key);
+        assert_eq!(items, before_equal, "before {item:?}");
+    }
+    let mut empty = VecDeque::new();
+    insert_after_equal_deque(&mut empty, (2, 'a'), key);
+    assert_eq!(empty, [(2, 'a')]);
+}
+
+#[test]
+fn upsert_by_compares_through_a_borrowed_key() {
+    let mut items: Vec<(&str, u8)> = Vec::new();
+    let compare = |left: &(&str, u8), right: &(&str, u8)| left.0.cmp(right.0);
+    assert_eq!(upsert_by(&mut items, ("b", 1), compare), None);
+    assert_eq!(upsert_by(&mut items, ("a", 2), compare), None);
+    assert_eq!(upsert_by(&mut items, ("c", 3), compare), None);
+    assert_eq!(upsert_by(&mut items, ("b", 4), compare), Some(("b", 1)));
+    assert_eq!(items, [("a", 2), ("b", 4), ("c", 3)]);
 }

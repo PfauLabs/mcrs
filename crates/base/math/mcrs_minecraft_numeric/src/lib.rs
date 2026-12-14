@@ -17,4 +17,7 @@ pub use exact_chunks::{ExactChunks, ExactChunksMut, exact_chunks, exact_chunks_m
 pub use exponential::pow_f32;
 pub use interpolation::{Float, lerp, remap, remap_clamped};
 pub use removal::{pop_max_by_key, swap_remove_first, try_remove, try_swap_remove};
-pub use sorted::{insert_after_equal, insert_sorted_by_key, remove_by_key, upsert_by_key};
+pub use sorted::{
+    insert_after_equal, insert_after_equal_deque, insert_before_equal_deque, insert_sorted_by_key,
+    remove_by_key, upsert_by, upsert_by_key,
+};
