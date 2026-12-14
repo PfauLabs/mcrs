@@ -55,7 +55,9 @@ impl Plugin for TicketPlugin {
                     .in_set(ChunkSpawnSet)
                     .before(SectionEntitySet),
                 (
-                    release_sections.after(ColumnCoolSet),
+                    release_sections
+                        .run_if(release_pending)
+                        .after(ColumnCoolSet),
                     despawn_chunks.run_if(on_message::<SectionStageChanged>.or_else(any_condemned)),
                     spawn_chunks,
                 )
@@ -71,7 +73,12 @@ fn release_sections(
     mut stages: SectionStages,
 ) {
     for (mut loading, section_index) in &mut dims {
-        loading.cool_and_release(|pos| {
+        if !loading.has_release_work() {
+            continue;
+        }
+        let cooled = !loading.cooling().is_empty();
+        let before = loading.pending_releases();
+        loading.bypass_change_detection().cool_and_release(|pos| {
             let Some(section) = section_index.get(pos) else {
                 return false;
             };
@@ -81,7 +88,14 @@ fn release_sections(
             stages.set(section, SectionStage::Unloading);
             false
         });
+        if cooled || loading.pending_releases() != before {
+            loading.set_changed();
+        }
     }
+}
+
+fn release_pending(dims: Query<&ColumnLoading>) -> bool {
+    dims.iter().any(ColumnLoading::has_release_work)
 }
 
 #[derive(Resource, Default)]
@@ -293,6 +307,36 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
 
         assert!(section_index(&app, dim).is_empty());
+    }
+
+    #[test]
+    fn a_settled_dimension_leaves_its_column_loading_unchanged() {
+        let (mut app, dim) = app_with_dimension(0..=0);
+        let column = ColumnPos::new(0, 0);
+        loading(&mut app, dim).add_ticket(column);
+        app.world_mut().run_schedule(FixedUpdate);
+        loading(&mut app, dim).remove_ticket(column);
+        app.world_mut().run_schedule(FixedUpdate);
+        app.world_mut().run_schedule(FixedUpdate);
+        let settled = app
+            .world()
+            .entity(dim)
+            .get_change_ticks::<ColumnLoading>()
+            .expect("column loading")
+            .changed;
+
+        app.world_mut().run_schedule(FixedUpdate);
+
+        let after = app
+            .world()
+            .entity(dim)
+            .get_change_ticks::<ColumnLoading>()
+            .expect("column loading")
+            .changed;
+        assert_eq!(
+            after, settled,
+            "a tick with nothing to release touches nothing"
+        );
     }
 
     #[test]

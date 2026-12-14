@@ -144,6 +144,14 @@ impl ColumnLoading {
         }
     }
 
+    pub(crate) fn has_release_work(&self) -> bool {
+        !self.cooling.is_empty() || !self.pending_release.is_empty()
+    }
+
+    pub(crate) fn pending_releases(&self) -> usize {
+        self.pending_release.len()
+    }
+
     pub fn cool_and_release(&mut self, mut keep: impl FnMut(SectionPos) -> bool) {
         self.cooling.clear();
         let Self {
