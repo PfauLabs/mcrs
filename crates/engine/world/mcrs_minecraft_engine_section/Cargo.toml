@@ -18,6 +18,7 @@ mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true

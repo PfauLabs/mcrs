@@ -1,3 +1,4 @@
+use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key, upsert_by_key};
 use mcrs_minecraft_random_tick::{
     PRECIPITATION_TILE, RandomHit, RandomPick, RandomTickTable, SectionStreams, TickingSectionMut,
     draw_random_picks,
@@ -32,6 +33,14 @@ fn is_listed(sections: &[IndexedSection], slot: u16) -> bool {
 fn column_in_tile(pos: SectionPos) -> usize {
     ((pos.x & (PRECIPITATION_TILE - 1)) * PRECIPITATION_TILE + (pos.z & (PRECIPITATION_TILE - 1)))
         as usize
+}
+
+fn section_order(pos: SectionPos) -> (usize, i32) {
+    (column_in_tile(pos), pos.y)
+}
+
+fn tile_order(section: &IndexedSection) -> (usize, i32) {
+    section_order(section.pos)
 }
 
 impl BlockTile {
@@ -105,42 +114,20 @@ impl BlockTile {
         listed.retain(|&slot| is_listed(sections, slot));
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the position comes from binary_search and is at most len"
-    )]
     fn list(&mut self, slot: usize) {
         let Ok(slot) = u16::try_from(slot) else {
             return;
         };
-        if let Err(at) = self.listed.binary_search(&slot) {
-            self.listed.insert(at, slot);
-        }
+        insert_sorted_by_key(&mut self.listed, slot, |listed| *listed);
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the position comes from slot and is at most len"
-    )]
     pub(crate) fn upsert(&mut self, section: IndexedSection) {
-        match self.slot(section.pos) {
-            Ok(slot) => {
-                if let Some(held) = self.sections.get_mut(slot) {
-                    *held = section;
-                }
-            }
-            Err(slot) => self.sections.insert(slot, section),
-        }
+        upsert_by_key(&mut self.sections, section, tile_order);
         self.relist();
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the position comes from slot Ok and is below len"
-    )]
     pub(crate) fn remove(&mut self, pos: SectionPos) {
-        if let Ok(slot) = self.slot(pos) {
-            self.sections.remove(slot);
+        if remove_by_key(&mut self.sections, &section_order(pos), tile_order).is_some() {
             self.relist();
         }
     }
