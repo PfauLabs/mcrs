@@ -1,6 +1,6 @@
 use bevy_app::App;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_registry_fixtures::{sent_by, tag_members};
+use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, tag_members};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
@@ -30,7 +30,7 @@ pub fn the_biome_registry_and_the_synced_registry_agree_on_the_id_space(app: &Ap
     let biomes = set
         .names_of(&ResourceLocationBuf::read("minecraft:worldgen/biome").unwrap())
         .expect("the loaded set holds the biomes");
-    let (_, sent) = sent_by(set, false)
+    let (_, sent) = sent_by(set, ClientPacks::Unknown)
         .registries
         .into_iter()
         .find(|(registry, _)| registry.as_str() == "minecraft:worldgen/biome")

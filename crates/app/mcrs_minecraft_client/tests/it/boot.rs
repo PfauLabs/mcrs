@@ -17,7 +17,7 @@ use mcrs_minecraft_protocol::configuration::{
 };
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};
+use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, test_packs, test_registries};
 use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::{RegistryValue, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -59,7 +59,7 @@ pub fn boot(extra: impl FnOnce(&mut App)) -> App {
 }
 
 pub fn receive_registries(app: &mut App, connection: Entity, edit: impl FnOnce(&mut Received)) {
-    let mut registries = sent_by(test_registries(), true);
+    let mut registries = sent_by(test_registries(), ClientPacks::Known);
     edit(&mut registries);
     app.world_mut().trigger(RegistriesReceived {
         entity: connection,
@@ -182,7 +182,7 @@ fn a_client_ends_configuration_with_the_registries_the_server_holds() {
         app.world().get::<ConnectionState>(connection),
         Some(&ConnectionState::Game)
     );
-    let received = sent_by(test_registries(), true);
+    let received = sent_by(test_registries(), ClientPacks::Known);
     let sent: Vec<String> = received
         .registries
         .iter()

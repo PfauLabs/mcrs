@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_server::BoundAddress;
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_registry_fixtures::sent_by;
+use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use std::collections::BTreeMap;
@@ -60,7 +60,7 @@ fn the_client_logs_in_configures_and_joins_the_embedded_server() {
             if std::mem::replace(&mut *sent, true) {
                 return;
             }
-            let received = sent_by(&registries, false);
+            let received = sent_by(&registries, ClientPacks::Unknown);
             let named: Vec<String> = received
                 .registries
                 .iter()

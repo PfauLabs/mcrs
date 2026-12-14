@@ -398,7 +398,7 @@ mod tests {
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_registries::{Diagnostics, Registries};
     use mcrs_minecraft_registry_fixtures::{
-        load_received, sent_by, test_item_table, test_registries,
+        ClientPacks, load_received, sent_by, test_item_table, test_registries,
     };
 
     use super::{
@@ -407,7 +407,7 @@ mod tests {
     };
 
     static WITHOUT_ONE_BLOCK_TAG: LazyLock<Registries> = LazyLock::new(|| {
-        let mut received = sent_by(test_registries(), false);
+        let mut received = sent_by(test_registries(), ClientPacks::Unknown);
         let (_, block_tags) = received
             .tags
             .iter_mut()
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn the_client_gets_every_table_and_tag_of_the_reports_from_the_server() {
         let configuration = LastConfiguration {
-            received: sent_by(test_registries(), false),
+            received: sent_by(test_registries(), ClientPacks::Unknown),
             vanilla_known: false,
         };
         let (registries, _) = load_registries(&configuration, None).unwrap();

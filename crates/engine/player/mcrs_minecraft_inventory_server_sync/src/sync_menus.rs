@@ -16,6 +16,7 @@ use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_stack_hash::HashError;
 use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
@@ -102,6 +103,12 @@ pub(crate) fn sync_menus(
                     continue;
                 }
                 Check::Differs(value) => value,
+                Check::Unhashable { value, error } => {
+                    tracing::warn!(
+                        "a stack of a player cannot be compared with its hash, so it is sent again: {error}"
+                    );
+                    value
+                }
             };
             let wire = wire_stack(send.as_ref(), &names, bytes);
             let payload = match entry {
@@ -134,6 +141,10 @@ enum Check {
     Matches,
     Confirmed(Option<ItemStack>),
     Differs(Option<ItemStack>),
+    Unhashable {
+        value: Option<ItemStack>,
+        error: HashError,
+    },
 }
 
 fn check(
@@ -151,10 +162,10 @@ fn check(
         (SlotView::Stack(Some(_)), None) => false,
         (SlotView::Hashed(_), _) => {
             let value = stack.and_then(|stack| stacks.to_value(stack));
-            return if view.matches(value.as_ref(), names, hashes) {
-                Check::Confirmed(value)
-            } else {
-                Check::Differs(value)
+            return match view.matches(value.as_ref(), names, hashes) {
+                Ok(true) => Check::Confirmed(value),
+                Ok(false) => Check::Differs(value),
+                Err(error) => Check::Unhashable { value, error },
             };
         }
     };

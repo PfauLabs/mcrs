@@ -11,7 +11,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::{BlockLight, LightStorage, SkyLight};
@@ -637,7 +637,7 @@ impl BlockBehaviour<WorldKinds> for Relay {
         at: BlockPos,
         state: BlockStateId,
         _source: Id<Block>,
-        _moved_by_piston: bool,
+        _movement: Movement,
     ) {
         let lamp = Block::RedstoneLamp.id();
         if state != self.unlit || cx.has_scheduled_block_tick(at, lamp) {
