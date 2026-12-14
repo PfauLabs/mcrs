@@ -20,4 +20,7 @@ pub use digits::{hex_value, parse_hex_u32};
 pub use exponential::pow_f32;
 pub use interpolation::{Float, lerp, remap, remap_clamped};
 pub use removal::{swap_remove_first, try_remove};
-pub use sorted::{insert_after_equal, insert_sorted_by_key, remove_by_key, upsert_by_key};
+pub use sorted::{
+    Itself, SortKey, SortedVec, insert_after_equal, insert_sorted_by_key, remove_by_key,
+    upsert_by_key,
+};

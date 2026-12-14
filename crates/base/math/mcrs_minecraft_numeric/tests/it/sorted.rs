@@ -1,11 +1,19 @@
-use mcrs_minecraft_numeric::{
-    insert_after_equal, insert_sorted_by_key, remove_by_key, upsert_by_key,
-};
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 
 type Entry = (u8, char);
 
-fn key(entry: &Entry) -> u8 {
-    entry.0
+struct ByFirst;
+
+impl SortKey<'_, Entry> for ByFirst {
+    type Key = u8;
+
+    fn key(item: &Entry) -> u8 {
+        item.0
+    }
+}
+
+fn sorted(entries: &[Entry]) -> SortedVec<Entry, ByFirst> {
+    entries.iter().copied().collect()
 }
 
 #[test]
@@ -38,13 +46,9 @@ fn sorted_insert_keeps_order_and_set_semantics() {
         ),
     ];
     for (start, item, inserted, after) in cases {
-        let mut items = start.to_vec();
-        assert_eq!(
-            insert_sorted_by_key(&mut items, item, key),
-            inserted,
-            "{item:?}"
-        );
-        assert_eq!(items, after, "{item:?}");
+        let mut items = sorted(start);
+        assert_eq!(items.insert(item), inserted, "{item:?}");
+        assert_eq!(*items, *after, "{item:?}");
     }
 }
 
@@ -72,21 +76,27 @@ fn sorted_upsert_replaces_the_equal_key_and_returns_the_old_entry() {
         ),
     ];
     for (start, item, old, after) in cases {
-        let mut items = start.to_vec();
-        assert_eq!(upsert_by_key(&mut items, item, key), old, "{item:?}");
-        assert_eq!(items, after, "{item:?}");
+        let mut items = sorted(start);
+        assert_eq!(items.upsert(item), old, "{item:?}");
+        assert_eq!(*items, *after, "{item:?}");
     }
 }
 
 #[test]
-fn insert_after_equal_is_first_in_first_out_among_equal_keys() {
-    let mut items = Vec::new();
+fn inserts_among_equal_keys_go_after_or_before_them() {
+    let mut after = SortedVec::<Entry, ByFirst>::default();
+    let mut before = SortedVec::<Entry, ByFirst>::default();
     for item in [(3, 'a'), (1, 'b'), (3, 'c'), (2, 'd'), (3, 'e'), (1, 'f')] {
-        insert_after_equal(&mut items, item, key);
+        after.insert_after_equal(item);
+        before.insert_before_equal(item);
     }
     assert_eq!(
-        items,
+        *after,
         [(1, 'b'), (1, 'f'), (2, 'd'), (3, 'a'), (3, 'c'), (3, 'e')]
+    );
+    assert_eq!(
+        *before,
+        [(1, 'f'), (1, 'b'), (2, 'd'), (3, 'e'), (3, 'c'), (3, 'a')]
     );
 }
 
@@ -116,8 +126,28 @@ fn sorted_remove_takes_the_equal_key_and_keeps_the_rest_in_order() {
         ),
     ];
     for (start, wanted, removed, after) in cases {
-        let mut items = start.to_vec();
-        assert_eq!(remove_by_key(&mut items, &wanted, key), removed, "{wanted}");
-        assert_eq!(items, after, "{wanted}");
+        let mut items = sorted(start);
+        assert_eq!(items.remove(&wanted), removed, "{wanted}");
+        assert_eq!(*items, *after, "{wanted}");
     }
+}
+
+#[test]
+fn bulk_input_is_sorted_and_sorted_input_keeps_the_order_of_equal_keys() {
+    let cases: [(&[Entry], &[Entry]); 3] = [
+        (&[(5, 'a'), (1, 'b'), (3, 'c')], &[(1, 'b'), (3, 'c'), (5, 'a')]),
+        (
+            &[(1, 'z'), (1, 'a'), (2, 'y'), (2, 'b')],
+            &[(1, 'z'), (1, 'a'), (2, 'y'), (2, 'b')],
+        ),
+        (&[], &[]),
+    ];
+    for (input, after) in cases {
+        assert_eq!(*sorted(input), *after, "{input:?}");
+        let from: SortedVec<Entry, ByFirst> = input.to_vec().into();
+        assert_eq!(*from, *after, "{input:?}");
+    }
+    let mut items = sorted(&[(2, 'a'), (6, 'b')]);
+    items.extend([(4, 'c'), (1, 'd')]);
+    assert_eq!(*items, [(1, 'd'), (2, 'a'), (4, 'c'), (6, 'b')]);
 }
