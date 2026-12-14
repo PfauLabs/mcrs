@@ -4,6 +4,7 @@ use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
@@ -11,7 +12,7 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, GeneratedEntity, ignore_blocks, place_positional, state,
+    CompiledChain, EntitySpawning, GeneratedEntity, ignore_blocks, place_positional, state,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -66,8 +67,8 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
         IVec3::ZERO,
         clip,
         &b.chain,
-        true,
-        true,
+        LiquidSettings::ApplyWaterlogging,
+        EntitySpawning::Spawn,
         reference,
         volume,
         rng,

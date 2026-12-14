@@ -10,6 +10,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed, shuffled};
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, compile_rule, state_of, states_of,
@@ -472,6 +473,12 @@ pub enum SettingsRandom {
     Stream,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntitySpawning {
+    Skip,
+    Spawn,
+}
+
 pub struct Placement<'a> {
     pub template: &'a FrozenTemplate,
     pub jigsaws: &'a [JigsawBlock],
@@ -484,8 +491,8 @@ pub struct Placement<'a> {
     pub random: SettingsRandom,
     pub clip: Option<BoundingBox>,
     pub chain: &'a CompiledChain,
-    pub waterlog: bool,
-    pub place_entities: bool,
+    pub liquid: LiquidSettings,
+    pub entities: EntitySpawning,
 }
 
 fn run_processor<W: WorldGenVolume>(
@@ -757,7 +764,7 @@ pub fn place_template<W: WorldGenVolume>(
             continue;
         }
         let pos = BlockPos::from(b.world_pos);
-        let previous = p.waterlog.then(|| volume.get(pos));
+        let previous = (p.liquid == LiquidSettings::ApplyWaterlogging).then(|| volume.get(pos));
         let world = volume.world();
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
         volume.set(pos, state);
@@ -784,7 +791,7 @@ pub fn place_template<W: WorldGenVolume>(
 
     spread_waterlog(volume, &mut to_fill, &locked);
 
-    if !p.place_entities {
+    if p.entities == EntitySpawning::Skip {
         return true;
     }
     for entity in &p.template.entities {
@@ -861,8 +868,8 @@ pub fn place_positional<W: WorldGenVolume>(
     pivot: IVec3,
     clip: BoundingBox,
     chain: &CompiledChain,
-    waterlog: bool,
-    place_entities: bool,
+    liquid: LiquidSettings,
+    entities: EntitySpawning,
     reference: IVec3,
     volume: &mut W,
     rng: &mut WorldgenRandom,
@@ -886,8 +893,8 @@ pub fn place_positional<W: WorldGenVolume>(
             random: SettingsRandom::Positional,
             clip: Some(clip),
             chain,
-            waterlog,
-            place_entities,
+            liquid,
+            entities,
         },
         volume,
         rng,
@@ -1075,8 +1082,8 @@ mod tests {
             random: SettingsRandom::Positional,
             clip,
             chain,
-            waterlog: false,
-            place_entities: true,
+            liquid: LiquidSettings::IgnoreWaterlogging,
+            entities: EntitySpawning::Spawn,
         }
     }
 
@@ -1339,7 +1346,7 @@ mod tests {
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
-        p.waterlog = true;
+        p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
         let mut rng = WorldgenRandom::new(1);
         place_template(&p, &mut region, &mut rng, &mut Vec::new());
@@ -1360,7 +1367,7 @@ mod tests {
             ]
         );
 
-        p.waterlog = false;
+        p.liquid = LiquidSettings::IgnoreWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
         place_template(&p, &mut region, &mut rng, &mut Vec::new());
         assert_eq!(region.get(BlockPos::new(4, 5, 4)), fence);
@@ -1385,7 +1392,7 @@ mod tests {
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
-        p.waterlog = true;
+        p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(7, 5, 4));
         let mut rng = WorldgenRandom::new(1);
         place_template(&p, &mut region, &mut rng, &mut Vec::new());
@@ -1410,7 +1417,7 @@ mod tests {
         };
         let chain = vec![];
         let mut p = placement(&template, &chain, Rotation::None, None);
-        p.waterlog = true;
+        p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
         let mut rng = WorldgenRandom::new(1);
         place_template(&p, &mut region, &mut rng, &mut Vec::new());

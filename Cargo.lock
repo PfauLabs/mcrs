@@ -12646,6 +12646,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_feature",

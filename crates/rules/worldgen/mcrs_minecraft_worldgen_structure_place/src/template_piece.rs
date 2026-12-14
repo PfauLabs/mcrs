@@ -5,6 +5,7 @@ use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::ResourceKey;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::template::{
@@ -12,7 +13,8 @@ use mcrs_minecraft_worldgen_feature::template::{
 };
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, GeneratedEntity, block_mask, ignore_blocks, place_positional, state,
+    CompiledChain, EntitySpawning, GeneratedEntity, block_mask, ignore_blocks, place_positional,
+    state,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -85,8 +87,8 @@ pub fn paint_shipwreck<W: WorldGenVolume>(
         ShipwreckPiece::PIVOT,
         clip,
         chain,
-        true,
-        true,
+        LiquidSettings::ApplyWaterlogging,
+        EntitySpawning::Spawn,
         reference,
         region,
         rng,
@@ -159,8 +161,8 @@ pub fn paint_igloo<W: WorldGenVolume>(
         pivot,
         clip,
         &b.chain,
-        false,
-        true,
+        LiquidSettings::IgnoreWaterlogging,
+        EntitySpawning::Spawn,
         reference,
         region,
         rng,

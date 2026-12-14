@@ -5,7 +5,9 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
-use mcrs_minecraft_worldgen_template_place::{Placement, SettingsRandom, place_template};
+use mcrs_minecraft_worldgen_template_place::{
+    EntitySpawning, Placement, SettingsRandom, place_template,
+};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
@@ -529,8 +531,8 @@ pub fn place_element<W: WorldGenVolume>(
                     random: SettingsRandom::Positional,
                     clip,
                     chain,
-                    waterlog: over.unwrap_or(liquid) == LiquidSettings::ApplyWaterlogging,
-                    place_entities: false,
+                    liquid: over.unwrap_or(liquid),
+                    entities: EntitySpawning::Skip,
                 },
                 region,
                 rng,

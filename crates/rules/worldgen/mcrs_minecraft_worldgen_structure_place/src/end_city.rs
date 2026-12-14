@@ -1,13 +1,15 @@
 use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Mirror};
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::data_markers;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::piece::EndCityPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, GeneratedEntity, elytra_frame, ignore_blocks, place_positional, shulker,
+    CompiledChain, EntitySpawning, GeneratedEntity, elytra_frame, ignore_blocks, place_positional,
+    shulker,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -65,8 +67,8 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
         IVec3::ZERO,
         clip,
         chain,
-        true,
-        false,
+        LiquidSettings::ApplyWaterlogging,
+        EntitySpawning::Skip,
         reference,
         volume,
         rng,

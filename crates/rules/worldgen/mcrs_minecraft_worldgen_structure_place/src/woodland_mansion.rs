@@ -4,14 +4,15 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, GeneratedEntity, allays, evoker, ignore_blocks, place_positional, state,
-    vindicator,
+    CompiledChain, EntitySpawning, GeneratedEntity, allays, evoker, ignore_blocks,
+    place_positional, state, vindicator,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -108,8 +109,8 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
         IVec3::ZERO,
         clip,
         &b.chain,
-        true,
-        false,
+        LiquidSettings::ApplyWaterlogging,
+        EntitySpawning::Skip,
         reference,
         volume,
         rng,

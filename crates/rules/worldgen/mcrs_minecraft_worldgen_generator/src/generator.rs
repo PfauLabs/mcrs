@@ -5,6 +5,7 @@ use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{Modifier, PlacerScratch, WorldGenVolume, place};
 use mcrs_minecraft_worldgen_feature::template::{
@@ -41,7 +42,7 @@ use mcrs_minecraft_worldgen_feature_place::stepped_column::{
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, Placement, SettingsRandom, place_template,
+    CompiledChain, EntitySpawning, Placement, SettingsRandom, place_template,
 };
 use mcrs_minecraft_worldgen_tree_place::decorator::TreeSink;
 use mcrs_minecraft_worldgen_tree_place::tree::{CompiledTree, place_tree};
@@ -446,8 +447,8 @@ impl Generator {
                         random: SettingsRandom::Stream,
                         clip: None,
                         chain: &config.chain,
-                        waterlog: true,
-                        place_entities: false,
+                        liquid: LiquidSettings::ApplyWaterlogging,
+                        entities: EntitySpawning::Skip,
                     },
                     region,
                     rng,
@@ -542,8 +543,8 @@ fn place_fossil<W: WorldGenVolume>(
                 random: SettingsRandom::Stream,
                 clip: Some(clip),
                 chain,
-                waterlog: true,
-                place_entities: false,
+                liquid: LiquidSettings::ApplyWaterlogging,
+                entities: EntitySpawning::Skip,
             },
             region,
             rng,

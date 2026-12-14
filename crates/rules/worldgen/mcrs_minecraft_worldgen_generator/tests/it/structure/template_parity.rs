@@ -33,7 +33,7 @@ use mcrs_minecraft_worldgen_feature::proto::{
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_template_place::{
-    ChainKind, Placement, SettingsRandom, compile_chain, place_template,
+    ChainKind, EntitySpawning, Placement, SettingsRandom, compile_chain, place_template,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -1038,8 +1038,8 @@ mod exhaustive {
                         random: SettingsRandom::Positional,
                         clip: case.clip,
                         chain: &chain,
-                        waterlog: true,
-                        place_entities: false,
+                        liquid: LiquidSettings::ApplyWaterlogging,
+                        entities: EntitySpawning::Skip,
                     },
                     &mut region,
                     &mut rng,

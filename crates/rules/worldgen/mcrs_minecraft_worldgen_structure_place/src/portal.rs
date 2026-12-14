@@ -6,7 +6,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_structure_piece::piece::{
-    PortalPlacement, PortalPlacement::OnOceanFloor, PortalProperties,
+    LiquidSettings, PortalPlacement, PortalPlacement::OnOceanFloor, PortalProperties,
 };
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
@@ -18,7 +18,8 @@ use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::piece::RuinedPortalPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    ChainKind, CompiledChain, GeneratedEntity, block_mask, compile_chain, place_positional, state,
+    ChainKind, CompiledChain, EntitySpawning, GeneratedEntity, block_mask, compile_chain,
+    place_positional, state,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -231,8 +232,8 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         IVec3::new(size.x / 2, 0, size.z / 2),
         clip.union(bounds.block_box()),
         chain,
-        true,
-        true,
+        LiquidSettings::ApplyWaterlogging,
+        EntitySpawning::Spawn,
         reference,
         volume,
         rng,
