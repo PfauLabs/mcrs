@@ -1,5 +1,9 @@
 use core::fmt;
 
+pub const MAX_BONES: usize = 128;
+pub const MAX_DEPTH: usize = 16;
+pub const MAX_CUBES: usize = 2048;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GeometryError {
@@ -24,15 +28,14 @@ impl fmt::Display for GeometryError {
             }
             GeometryError::NoBones => formatter.write_str("the geometry has no bone"),
             GeometryError::TooManyBones { count } => {
-                write!(formatter, "{count} bones is more than {}", crate::MAX_BONES)
+                write!(formatter, "{count} bones is more than {MAX_BONES}")
             }
             GeometryError::TooManyCubes { count } => {
-                write!(formatter, "{count} cubes is more than {}", crate::MAX_CUBES)
+                write!(formatter, "{count} cubes is more than {MAX_CUBES}")
             }
             GeometryError::TooDeep { bone } => write!(
                 formatter,
-                "the chain of `{bone}` has more than {} bones",
-                crate::MAX_DEPTH
+                "the chain of `{bone}` has more than {MAX_DEPTH} bones"
             ),
             GeometryError::DuplicateBone { name } => {
                 write!(formatter, "two bones are named `{name}`")
