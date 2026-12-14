@@ -4386,7 +4386,6 @@ version = "0.5.8"
 dependencies = [
  "bevy_tasks",
  "flume",
- "mcrs_minecraft_numeric",
  "tracing",
 ]
 
@@ -6870,7 +6869,6 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_item_table",
- "mcrs_minecraft_numeric",
  "mcrs_test_alloc",
 ]
 

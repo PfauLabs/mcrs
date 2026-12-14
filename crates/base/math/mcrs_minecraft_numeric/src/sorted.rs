@@ -219,7 +219,7 @@ fn carry_in<T>(items: &mut Vec<T>, at: usize, item: T) {
     items.push(carried);
 }
 
-pub(crate) fn carry_out<'a, T: 'a>(mut hole: &'a mut T, tail: impl Iterator<Item = &'a mut T>) {
+fn carry_out<'a, T: 'a>(mut hole: &'a mut T, tail: impl Iterator<Item = &'a mut T>) {
     for slot in tail {
         mem::swap(hole, slot);
         hole = slot;

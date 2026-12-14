@@ -12,7 +12,6 @@ workspace = true
 
 [dependencies]
 flume = { workspace = true, features = ["async", "select"] }
-mcrs_minecraft_numeric.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

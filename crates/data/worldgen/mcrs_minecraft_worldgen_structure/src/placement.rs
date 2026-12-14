@@ -5,7 +5,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::{FrequencyReduction, SpreadType, StructurePlacement};
-use mcrs_minecraft_numeric::{floor_div, try_remove};
+use mcrs_minecraft_numeric::floor_div;
 
 pub const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
 
@@ -114,6 +114,19 @@ pub fn excluded_in_range(
 ) -> bool {
     (pos.x - range..=pos.x + range)
         .any(|x| (pos.z - range..=pos.z + range).any(|z| excluded(ColumnPos::new(x, z))))
+}
+
+pub(crate) fn try_remove<T>(items: &mut Vec<T>, index: usize) -> Option<T> {
+    let mut before = index;
+    items
+        .extract_if(.., |_| match before.checked_sub(1) {
+            Some(rest) => {
+                before = rest;
+                false
+            }
+            None => true,
+        })
+        .next()
 }
 
 pub(crate) fn take_random<T>(items: &mut Vec<T>, rng: &mut LegacyRandom) -> Option<T> {

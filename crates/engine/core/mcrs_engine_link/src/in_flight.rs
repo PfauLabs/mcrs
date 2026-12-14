@@ -1,4 +1,3 @@
-use mcrs_minecraft_numeric::swap_remove_first;
 
 use crate::task_end::TaskId;
 
@@ -30,7 +29,10 @@ impl<P, H> InFlight<P, H> {
     }
 
     pub fn retire(&mut self, id: TaskId) -> Option<P> {
-        swap_remove_first(&mut self.tasks, |task| task.id == id).map(|task| task.payload)
+        self.tasks
+            .extract_if(.., |task| task.id == id)
+            .next()
+            .map(|task| task.payload)
     }
 
     #[must_use]

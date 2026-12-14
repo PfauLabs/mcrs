@@ -38,7 +38,6 @@ use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_inventory_transaction::plan;
 use mcrs_minecraft_item_stack::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_numeric::swap_remove_first;
 
 use crate::Denial;
 use crate::Refusal;
@@ -281,11 +280,14 @@ fn settle(plan: &Plan<SlotRef, Entity>, settlement: &mut Settlement) {
         });
     }
     for dropped in plan.dropped() {
-        let source =
-            match swap_remove_first(&mut settlement.despawned, |&stack| stack == dropped.stack) {
-                Some(stack) => Source::Same(stack),
-                None => Source::CopyOf(dropped.stack),
-            };
+        let source = match settlement
+            .despawned
+            .extract_if(.., |stack| *stack == dropped.stack)
+            .next()
+        {
+            Some(stack) => Source::Same(stack),
+            None => Source::CopyOf(dropped.stack),
+        };
         settlement.dropped.push(Taken {
             source,
             count: dropped.count,
