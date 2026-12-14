@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, MossyCarpetStates, WallSide};
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
-use mcrs_minecraft_worldgen_tree_place::tables::BlockTables;
+use mcrs_minecraft_worldgen_tree_place::tables::{BlockTables, DoubleHalf};
 
 #[derive(Clone, Debug)]
 pub struct CompiledSimpleBlock {
@@ -79,8 +79,8 @@ fn place_state<W: WorldGenVolume>(
 
     let lower_wet = world.water_fluid.contains(volume.get(at).0 as usize);
     let upper_wet = world.water_fluid.contains(above_state.0 as usize);
-    volume.set(at, halves.half(false, lower_wet));
-    volume.set(above, halves.half(true, upper_wet));
+    volume.set(at, halves.half(DoubleHalf::Lower, lower_wet));
+    volume.set(above, halves.half(DoubleHalf::Upper, upper_wet));
     true
 }
 

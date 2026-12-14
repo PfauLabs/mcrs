@@ -14,6 +14,12 @@ pub struct BlockTables {
     pub mushroom_faces: MushroomFaces,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoubleHalf {
+    Lower,
+    Upper,
+}
+
 #[derive(Clone, Debug)]
 pub struct DoublePlant {
     pub lower: VoxelId,
@@ -22,17 +28,12 @@ pub struct DoublePlant {
 }
 
 impl DoublePlant {
-    pub fn half(&self, upper: bool, waterlogged: bool) -> VoxelId {
-        match (waterlogged, self.waterlogged) {
-            (true, Some((wet_lower, wet_upper))) => {
-                if upper {
-                    wet_upper
-                } else {
-                    wet_lower
-                }
-            }
-            _ if upper => self.upper,
-            _ => self.lower,
+    pub fn half(&self, half: DoubleHalf, waterlogged: bool) -> VoxelId {
+        match (waterlogged, self.waterlogged, half) {
+            (true, Some((_, wet_upper)), DoubleHalf::Upper) => wet_upper,
+            (true, Some((wet_lower, _)), DoubleHalf::Lower) => wet_lower,
+            (_, _, DoubleHalf::Upper) => self.upper,
+            (_, _, DoubleHalf::Lower) => self.lower,
         }
     }
 }

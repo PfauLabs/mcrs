@@ -218,15 +218,36 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
 pub struct FoliageAttachment {
     pub pos: BlockPos,
     pub radius_offset_xz: i32,
-    pub double_trunk: bool,
+    pub trunk_width: TrunkWidth,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Limb {
+    Probe,
+    Place,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrunkWidth {
+    Single,
+    Double,
+}
+
+impl TrunkWidth {
+    pub const fn offset(self) -> i32 {
+        match self {
+            TrunkWidth::Single => 0,
+            TrunkWidth::Double => 1,
+        }
+    }
 }
 
 impl FoliageAttachment {
-    pub const fn new(pos: BlockPos, radius_offset_xz: i32, double_trunk: bool) -> Self {
+    pub const fn new(pos: BlockPos, radius_offset_xz: i32, trunk_width: TrunkWidth) -> Self {
         FoliageAttachment {
             pos,
             radius_offset_xz,
-            double_trunk,
+            trunk_width,
         }
     }
 }
@@ -403,7 +424,11 @@ impl Trunk {
                 vec![FoliageAttachment::new(
                     north_west + IVec3::Y * tree_height,
                     0,
-                    width == 2,
+                    if width == 2 {
+                        TrunkWidth::Double
+                    } else {
+                        TrunkWidth::Single
+                    },
                 )]
             }
             TrunkPlacer::Forking { .. } => self.place_forking(cx, rng, tree_height, origin),
@@ -504,7 +529,11 @@ impl Trunk {
         }
 
         if let Some(y) = end_y {
-            attachments.push(FoliageAttachment::new(BlockPos::new(tx, y, tz), 1, false));
+            attachments.push(FoliageAttachment::new(
+                BlockPos::new(tx, y, tz),
+                1,
+                TrunkWidth::Single,
+            ));
         }
 
         tx = origin.x;
@@ -533,7 +562,11 @@ impl Trunk {
             }
 
             if let Some(y) = end_y {
-                attachments.push(FoliageAttachment::new(BlockPos::new(tx, y, tz), 0, false));
+                attachments.push(FoliageAttachment::new(
+                    BlockPos::new(tx, y, tz),
+                    0,
+                    TrunkWidth::Single,
+                ));
             }
         }
 
@@ -565,7 +598,7 @@ impl Trunk {
         vec![FoliageAttachment::new(
             origin + IVec3::Y * tree_height,
             0,
-            true,
+            TrunkWidth::Double,
         )]
     }
 
@@ -594,7 +627,7 @@ impl Trunk {
             attachments.push(FoliageAttachment::new(
                 origin + IVec3::new(bx, branch_height, bz),
                 -2,
-                false,
+                TrunkWidth::Single,
             ));
             branch_height -= 2 + rng.next_i32_bound(4);
         }
@@ -644,7 +677,7 @@ impl Trunk {
         attachments.push(FoliageAttachment::new(
             BlockPos::new(tx, end_y, tz),
             0,
-            true,
+            TrunkWidth::Double,
         ));
 
         for ox in -1..=2 {
@@ -663,7 +696,7 @@ impl Trunk {
                     attachments.push(FoliageAttachment::new(
                         BlockPos::new(origin.x + ox, end_y, origin.z + oz),
                         0,
-                        false,
+                        TrunkWidth::Single,
                     ));
                 }
             }
@@ -686,7 +719,7 @@ impl Trunk {
         let trunk_top = origin.y + trunk_height;
 
         let mut foliage_coords = vec![(
-            FoliageAttachment::new(origin + IVec3::Y * (height - 5), 0, false),
+            FoliageAttachment::new(origin + IVec3::Y * (height - 5), 0, TrunkWidth::Single),
             trunk_top,
         )];
 
@@ -703,7 +736,7 @@ impl Trunk {
                 let check_start =
                     origin + IVec3::new(x.floor() as i32, relative_y - 1, z.floor() as i32);
                 let check_end = check_start + IVec3::Y * 5;
-                if !self.make_limb(cx, rng, check_start, check_end, false) {
+                if !self.make_limb(cx, rng, check_start, check_end, Limb::Probe) {
                     continue;
                 }
                 let dx = origin.x - check_start.x;
@@ -716,19 +749,27 @@ impl Trunk {
                     branch_height as i32
                 };
                 let check_branch_base = BlockPos::new(origin.x, branch_top, origin.z);
-                if self.make_limb(cx, rng, check_branch_base, check_start, false) {
-                    foliage_coords
-                        .push((FoliageAttachment::new(check_start, 0, false), branch_top));
+                if self.make_limb(cx, rng, check_branch_base, check_start, Limb::Probe) {
+                    foliage_coords.push((
+                        FoliageAttachment::new(check_start, 0, TrunkWidth::Single),
+                        branch_top,
+                    ));
                 }
             }
         }
 
-        self.make_limb(cx, rng, origin, origin + IVec3::Y * trunk_height, true);
+        self.make_limb(
+            cx,
+            rng,
+            origin,
+            origin + IVec3::Y * trunk_height,
+            Limb::Place,
+        );
 
         for &(attachment, branch_base) in &foliage_coords {
             let base = BlockPos::new(origin.x, branch_base, origin.z);
             if base != attachment.pos && trim_branches(height, branch_base - origin.y) {
-                self.make_limb(cx, rng, base, attachment.pos, true);
+                self.make_limb(cx, rng, base, attachment.pos, Limb::Place);
             }
         }
 
@@ -745,9 +786,9 @@ impl Trunk {
         rng: &mut WorldgenRandom,
         start: BlockPos,
         end: BlockPos,
-        do_place: bool,
+        limb: Limb,
     ) -> bool {
-        if !do_place && start == end {
+        if limb == Limb::Probe && start == end {
             return true;
         }
         let delta = end - start;
@@ -763,10 +804,15 @@ impl Trunk {
                     (0.5 + i as f32 * step_y).floor() as i32,
                     (0.5 + i as f32 * step_z).floor() as i32,
                 );
-            if do_place {
-                self.place_log(cx, rng, at, Some(log_axis(start, at)));
-            } else if !self.is_free(cx, at) {
-                return false;
+            match limb {
+                Limb::Place => {
+                    self.place_log(cx, rng, at, Some(log_axis(start, at)));
+                }
+                Limb::Probe => {
+                    if !self.is_free(cx, at) {
+                        return false;
+                    }
+                }
             }
         }
 
@@ -799,7 +845,7 @@ impl Trunk {
                 self.place_log(cx, rng, at, None);
             }
             if i >= min_height_for_leaves.0 {
-                points.push(FoliageAttachment::new(at, 0, false));
+                points.push(FoliageAttachment::new(at, 0, TrunkWidth::Single));
             }
             at += IVec3::Y;
         }
@@ -809,7 +855,7 @@ impl Trunk {
             if cx.is_valid_tree_pos(at) {
                 self.place_log(cx, rng, at, None);
             }
-            points.push(FoliageAttachment::new(at, 0, false));
+            points.push(FoliageAttachment::new(at, 0, TrunkWidth::Single));
             at += direction.normal();
         }
 
@@ -859,7 +905,7 @@ impl Trunk {
                 attachments.push(FoliageAttachment::new(
                     BlockPos::new(origin.x, current_height + 1, origin.z),
                     0,
-                    false,
+                    TrunkWidth::Single,
                 ));
             }
         }
@@ -898,7 +944,7 @@ impl Trunk {
                 if self.place_log(cx, rng, at, None) {
                     height_along_branch = placement_height + 1;
                 }
-                attachments.push(FoliageAttachment::new(at, 0, false));
+                attachments.push(FoliageAttachment::new(at, 0, TrunkWidth::Single));
             }
             index += 1;
             branch_steps -= 1;
@@ -906,8 +952,12 @@ impl Trunk {
 
         if height_along_branch - current_height > 1 {
             let foliage_pos = BlockPos::new(log_x, height_along_branch, log_z);
-            attachments.push(FoliageAttachment::new(foliage_pos, 0, false));
-            attachments.push(FoliageAttachment::new(foliage_pos - IVec3::Y * 2, 0, false));
+            attachments.push(FoliageAttachment::new(foliage_pos, 0, TrunkWidth::Single));
+            attachments.push(FoliageAttachment::new(
+                foliage_pos - IVec3::Y * 2,
+                0,
+                TrunkWidth::Single,
+            ));
         }
     }
 
@@ -958,7 +1008,7 @@ impl Trunk {
             attachments.push(FoliageAttachment::new(
                 origin + IVec3::Y * trunk_height,
                 0,
-                false,
+                TrunkWidth::Single,
             ));
         }
 
@@ -1030,7 +1080,7 @@ impl Trunk {
         loop {
             let distance = (*log_pos - *branch_end_pos).abs().element_sum();
             if distance == 0 {
-                return FoliageAttachment::new(branch_end_pos + IVec3::Y, 0, false);
+                return FoliageAttachment::new(branch_end_pos + IVec3::Y, 0, TrunkWidth::Single);
             }
             let chance = (branch_end_pos.y - log_pos.y).abs() as f32 / distance as f32;
             let grow_vertically = rng.next_f32() < chance;
@@ -1080,7 +1130,7 @@ impl Trunk {
         vec![FoliageAttachment::new(
             origin + IVec3::Y * trunk_height_up_to_branches,
             0,
-            false,
+            TrunkWidth::Single,
         )]
     }
 }
@@ -1311,9 +1361,10 @@ mod tests {
     #[test]
     fn a_wide_straight_trunk_fills_a_square_hung_from_its_north_west_corner() {
         let origin = BlockPos::new(8, 64, 8);
-        for (width, corner, double_trunk) in
-            [(2, origin, true), (3, origin - IVec3::new(1, 0, 1), false)]
-        {
+        for (width, corner, trunk_width) in [
+            (2, origin, TrunkWidth::Double),
+            (3, origin - IVec3::new(1, 0, 1), TrunkWidth::Single),
+        ] {
             let trunk = placer(
                 "straight",
                 &format!(r#"{},"trunk_width":{width}"#, base(4, 0, 0)),
@@ -1328,7 +1379,7 @@ mod tests {
                 vec![FoliageAttachment::new(
                     corner + IVec3::Y * 4,
                     0,
-                    double_trunk
+                    trunk_width
                 )],
                 "width {width}"
             );
