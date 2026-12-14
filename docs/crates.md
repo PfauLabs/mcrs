@@ -21,7 +21,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
-- `mcrs_minecraft_numeric`: Bit-exact numeric operations: integer division, comparisons, powers and interpolation
+- `mcrs_minecraft_numeric`: Bit-exact numeric operations and panic-free helpers: integer and NonZero division, hex digits, comparisons, powers, interpolation, exact chunks and sorted Vec edits
 - `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle and the worldgen random splitters
 - `mcrs_minecraft_trig`: Bit-exact trigonometry: the sine tables and their three index paths, the arctangent and angle wrap
 - `mcrs_voxel`: Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos
