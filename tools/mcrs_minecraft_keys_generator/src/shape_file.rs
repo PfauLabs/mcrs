@@ -1130,6 +1130,46 @@ pub(crate) enum Scalar<'a> {
     Str(&'a str),
 }
 
+impl<'a> Scalar<'a> {
+    pub(crate) fn int<T: TryFrom<i64> + TryFrom<u64>, E: de::Error>(self) -> Result<T, E> {
+        let int = match self {
+            Self::Signed(value) => T::try_from(value).ok(),
+            Self::Unsigned(value) => T::try_from(value).ok(),
+            Self::Bool(_) | Self::Float(_) | Self::Str(_) => return Err(mismatch()),
+        };
+        int.ok_or_else(|| E::custom("a number out of the range of its kind"))
+    }
+
+    pub(crate) fn single<E: de::Error>(self) -> Result<f32, E> {
+        match self {
+            Self::Signed(value) => Ok(value as f32),
+            Self::Unsigned(value) => Ok(value as f32),
+            Self::Float(value) => Ok(value as f32),
+            Self::Bool(_) | Self::Str(_) => Err(mismatch()),
+        }
+    }
+
+    pub(crate) fn double<E: de::Error>(self) -> Result<f64, E> {
+        match self {
+            Self::Signed(value) => Ok(value as f64),
+            Self::Unsigned(value) => Ok(value as f64),
+            Self::Float(value) => Ok(value),
+            Self::Bool(_) | Self::Str(_) => Err(mismatch()),
+        }
+    }
+
+    pub(crate) fn text<E: de::Error>(self) -> Result<&'a str, E> {
+        match self {
+            Self::Str(text) => Ok(text),
+            Self::Bool(_) | Self::Signed(_) | Self::Unsigned(_) | Self::Float(_) => Err(mismatch()),
+        }
+    }
+}
+
+pub(crate) fn mismatch<E: de::Error>() -> E {
+    E::custom("a value of a form that the shape does not take")
+}
+
 pub(crate) trait ReadConstant: Copy {
     fn scalar<E: de::Error>(self, shape: NodeId, scalar: Scalar<'_>) -> Result<FieldDefault, E>;
 
