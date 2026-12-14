@@ -1,13 +1,15 @@
 use crate::section::{SectionOrder, bytes, section_order, table_bytes};
 use crate::tick_queue::Queued;
-use mcrs_minecraft_numeric::insert_after_equal;
+use mcrs_minecraft_numeric::{
+    insert_after_equal, insert_after_equal_deque, insert_before_equal_deque,
+};
 use mcrs_minecraft_random_tick::SubTick;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashSet;
 use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::hash::Hash;
-use std::mem::{swap, take};
+use std::mem::take;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockEvent<B> {
@@ -77,11 +79,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         if !self.undelivered.insert(event.event) {
             return Queued::Duplicate;
         }
-        let order = event.order();
-        let at = self
-            .pending
-            .partition_point(|queued| queued.order() <= order);
-        insert_at(&mut self.pending, at, event);
+        insert_after_equal_deque(&mut self.pending, event, QueuedEvent::order);
         Queued::Accepted
     }
 
@@ -106,11 +104,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         };
         self.taken_this_drain = 0;
         for event in self.deferred.drain(..).rev() {
-            let order = event.order();
-            let at = self
-                .pending
-                .partition_point(|queued| queued.order() < order);
-            insert_at(&mut self.pending, at, event);
+            insert_before_equal_deque(&mut self.pending, event, QueuedEvent::order);
         }
         Drained::Done(end)
     }
@@ -195,14 +189,6 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         .into_iter()
         .fold(0, usize::saturating_add)
     }
-}
-
-fn insert_at<T>(queue: &mut VecDeque<T>, at: usize, item: T) {
-    let mut carried = item;
-    for slot in queue.iter_mut().skip(at) {
-        swap(&mut carried, slot);
-    }
-    queue.push_back(carried);
 }
 
 fn merge<T, K, L, R, O>(a: L, b: R, order: O) -> impl Iterator<Item = T>
