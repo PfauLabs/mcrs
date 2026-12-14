@@ -1,12 +1,13 @@
 use crate::section::{SectionOrder, bytes, section_order, table_bytes};
 use crate::tick_queue::Queued;
+use mcrs_minecraft_numeric::insert_after_equal;
 use mcrs_minecraft_random_tick::SubTick;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashSet;
 use std::collections::VecDeque;
 use std::fmt::Debug;
 use std::hash::Hash;
-use std::mem::take;
+use std::mem::{swap, take};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BlockEvent<B> {
@@ -72,10 +73,6 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         Self::default()
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length"
-    )]
     pub fn queue(&mut self, event: QueuedEvent<B>) -> Queued {
         if !self.undelivered.insert(event.event) {
             return Queued::Duplicate;
@@ -84,14 +81,10 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         let at = self
             .pending
             .partition_point(|queued| queued.order() <= order);
-        self.pending.insert(at, event);
+        insert_at(&mut self.pending, at, event);
         Queued::Accepted
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length"
-    )]
     pub fn next_eligible<E>(&mut self, bound: u32, mut eligible: E) -> Drained<B>
     where
         E: FnMut(SectionPos) -> bool,
@@ -105,11 +98,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 self.undelivered.remove(&event.event);
                 return Drained::Event(event);
             }
-            let order = event.order();
-            let at = self
-                .deferred
-                .partition_point(|deferred| deferred.order() <= order);
-            self.deferred.insert(at, event);
+            insert_after_equal(&mut self.deferred, event, QueuedEvent::order);
         }
         let end = DrainEnd {
             deferred: u32::try_from(self.deferred.len()).unwrap_or(u32::MAX),
@@ -121,7 +110,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
             let at = self
                 .pending
                 .partition_point(|queued| queued.order() < order);
-            self.pending.insert(at, event);
+            insert_at(&mut self.pending, at, event);
         }
         Drained::Done(end)
     }
@@ -139,7 +128,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 continue;
             }
             if was_deferred {
-                self.deferred.push(event);
+                insert_after_equal(&mut self.deferred, event, QueuedEvent::order);
             } else {
                 self.pending.push_back(event);
             }
@@ -206,6 +195,14 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         .into_iter()
         .fold(0, usize::saturating_add)
     }
+}
+
+fn insert_at<T>(queue: &mut VecDeque<T>, at: usize, item: T) {
+    let mut carried = item;
+    for slot in queue.iter_mut().skip(at) {
+        swap(&mut carried, slot);
+    }
+    queue.push_back(carried);
 }
 
 fn merge<T, K, L, R, O>(a: L, b: R, order: O) -> impl Iterator<Item = T>

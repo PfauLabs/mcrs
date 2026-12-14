@@ -369,3 +369,64 @@ fn an_older_event_deferred_after_a_newer_one_still_wins_its_duplicate_on_absorb(
         [vec![(r, stamp(2))], vec![(x, stamp(1)), (Q, stamp(5))]]
     );
 }
+
+#[test]
+fn drains_deliver_in_stamp_order_with_ties_in_queue_order() {
+    let mut seed = 0x9e37_79b9_u32;
+    let mut next = move |bound: u32| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 16) % bound
+    };
+    for _ in 0..200 {
+        let mut queue = EventQueue::new();
+        let mut model: Vec<(u32, i32, i32)> = Vec::new();
+        let mut serial = 0;
+        for _ in 0..24 {
+            let section = next(2);
+            let stamp_counter = next(4) * 2 + section;
+            let pos = if section == 0 { P } else { Q };
+            serial += 1;
+            queue.queue(QueuedEvent {
+                sequence: stamp(stamp_counter),
+                event: BlockEvent {
+                    pos,
+                    block: A,
+                    a: i32::try_from(stamp_counter).unwrap(),
+                    b: serial,
+                },
+            });
+            model.push((stamp_counter, serial, section as i32));
+        }
+        model.sort_by_key(|&(stamp, _, _)| stamp);
+        let blocked = next(2);
+        let bound = next(30) + 1;
+        let blocked_pos = if blocked == 0 { P } else { Q };
+        let (first, _) = drain(&mut queue, bound, not_in(blocked_pos));
+        let eligible: Vec<_> = model
+            .iter()
+            .filter(|&&(_, _, section)| section != blocked as i32)
+            .collect();
+        let expected_first: Vec<_> = eligible
+            .iter()
+            .take(bound as usize)
+            .map(|&&(stamp, serial, _)| (stamp, serial))
+            .collect();
+        let got_first: Vec<_> = first
+            .iter()
+            .map(|&(_, a, b)| (u32::try_from(a).unwrap(), b))
+            .collect();
+        assert_eq!(got_first, expected_first);
+        let (rest, _) = drain(&mut queue, u32::MAX, |_| true);
+        let got_rest: Vec<_> = rest
+            .iter()
+            .map(|&(_, a, b)| (u32::try_from(a).unwrap(), b))
+            .collect();
+        let mut expected_rest: Vec<_> = model
+            .iter()
+            .map(|&(stamp, serial, _)| (stamp, serial))
+            .filter(|key| !expected_first.contains(key))
+            .collect();
+        expected_rest.sort_by_key(|&(stamp, _)| stamp);
+        assert_eq!(got_rest, expected_rest);
+    }
+}
