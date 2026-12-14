@@ -18,7 +18,10 @@ fn packing_and_unpacking_are_inverses() {
             .map(|i| (i as u16).wrapping_mul(2654) & ((1u32 << bits) - 1) as u16)
             .collect();
         let packed = PackedArray::pack_from(bits_of(bits), &cells, |&c| u32::from(c));
-        assert_eq!(packed.len(), PackedArray::packed_len(bits_of(bits), cells.len()));
+        assert_eq!(
+            packed.len(),
+            PackedArray::packed_len(bits_of(bits), cells.len())
+        );
 
         let mut out = vec![0u16; Section16::ENTRY_COUNT];
         PackedArray::new(bits_of(bits), &packed, cells.len())
@@ -35,7 +38,10 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
         found: 3,
         expected: 4,
     };
-    assert_eq!(PackedArray::new(bits_of(4), &[0i64; 3], 64).err(), Some(short));
+    assert_eq!(
+        PackedArray::new(bits_of(4), &[0i64; 3], 64).err(),
+        Some(short)
+    );
 
     let mut out = [0u16; 64];
     let fits_48 = PackedArray::new(bits_of(4), &[0i64; 3], 48).unwrap();
@@ -96,7 +102,8 @@ fn the_word_wise_bound_test_matches_a_cell_by_cell_scan() {
 #[test]
 fn padding_past_the_last_cell_is_not_an_entry() {
     let entry_count = 10;
-    let mut packed = PackedArray::pack_from(bits_of(3), &vec![1u16; entry_count], |&c| u32::from(c));
+    let mut packed =
+        PackedArray::pack_from(bits_of(3), &vec![1u16; entry_count], |&c| u32::from(c));
     let last = packed.len() - 1;
     packed[last] |= 0b111 << (3 * (entry_count % bits_of(3).entries_per_long().get()));
     let array = PackedArray::new(bits_of(3), &packed, entry_count).unwrap();
