@@ -8,27 +8,18 @@ pub(crate) fn fixed_text(value: f64) -> String {
     if value.is_infinite() {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
     }
-    let shortest = format!("{:e}", value.abs());
-    let (mantissa, exponent) = shortest.split_once('e').unwrap_or((&shortest, "0"));
-    let exponent: i64 = exponent.parse().unwrap_or(0);
-    let digits: Vec<u8> = mantissa
-        .bytes()
-        .filter(u8::is_ascii_digit)
-        .map(|digit| digit - b'0')
-        .collect();
-    let integer_len = usize::try_from(exponent.saturating_add(1).max(1)).unwrap_or(1);
-    let total = integer_len + FRACTION_DIGITS;
-    let shift = exponent + 1 - i64::try_from(integer_len).unwrap_or(1);
-    let digit_at = |position: usize| -> u8 {
-        i64::try_from(position)
-            .ok()
-            .and_then(|position| usize::try_from(position + shift).ok())
-            .and_then(|index| digits.get(index))
-            .copied()
-            .unwrap_or(0)
+    let positional = format!("{}", value.abs());
+    let (integer, fraction) = positional.split_once('.').unwrap_or((&positional, ""));
+    let digits = |text: &str| {
+        text.bytes()
+            .filter(u8::is_ascii_digit)
+            .map(|digit| digit - b'0')
+            .collect::<Vec<u8>>()
     };
-    let mut shown: Vec<u8> = (0..total).map(digit_at).collect();
-    if digit_at(total) >= 5 {
+    let fraction = digits(fraction);
+    let mut shown = digits(integer);
+    shown.extend((0..FRACTION_DIGITS).map(|index| fraction.get(index).copied().unwrap_or(0)));
+    if fraction.get(FRACTION_DIGITS).is_some_and(|&next| next >= 5) {
         let mut carry = true;
         for digit in shown.iter_mut().rev() {
             if !carry {
