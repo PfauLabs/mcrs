@@ -18,4 +18,4 @@ pub use digits::{hex_value, parse_hex_u32};
 #[cfg(feature = "std")]
 pub use exponential::pow_f32;
 pub use interpolation::{Float, lerp, remap, remap_clamped};
-pub use sorted::{Itself, SortKey, SortedVec};
+pub use sorted::{Inserted, Itself, OnEqual, SortKey, SortValue, SortedVec};

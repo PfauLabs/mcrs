@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_atomic_file::{force_directory, temp_path};
+use mcrs_minecraft_numeric::OnEqual;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
@@ -128,7 +129,7 @@ impl RegionFile {
                     Some(Record { sector, count })
                 })
                 .ok_or_else(|| self.error(RegionErrorKind::Io(region_full())))?;
-            self.used.insert_after_equal(record);
+            self.used.insert(record, OnEqual::After);
             self.placed.push(PlacedRecord {
                 slot: slot_index(pos),
                 pos,

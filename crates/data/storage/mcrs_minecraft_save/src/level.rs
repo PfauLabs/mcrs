@@ -8,7 +8,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
 };
@@ -231,7 +231,7 @@ impl GameRules {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),
             GameRuleValueType::Int { min, max, .. } => value.clamp(min, max),
         };
-        self.0.upsert((rule, value));
+        self.0.insert((rule, value), OnEqual::Replace);
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (GameRule, i32)> + '_ {

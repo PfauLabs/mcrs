@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 
 use crate::PatchEntry;
 use crate::Prototype;
@@ -54,7 +54,7 @@ impl Patch {
             .and_then(|index| self.0.get(index))
             .is_some_and(|present| *present == entry);
         if !unchanged {
-            self.0.upsert(entry);
+            self.0.insert(entry, OnEqual::Replace);
         }
         !unchanged
     }

@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{MobState, record};
 use mcrs_voxel::BlockPos;
@@ -71,7 +71,7 @@ impl Entries {
             return;
         };
         for entry in entries {
-            custom.upsert(entry.clone());
+            custom.insert(entry.clone(), OnEqual::Replace);
         }
     }
 

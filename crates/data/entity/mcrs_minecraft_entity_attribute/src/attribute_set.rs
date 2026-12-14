@@ -1,6 +1,6 @@
 use core::mem::size_of;
 
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::attribute_error::AttributeError;
@@ -163,19 +163,10 @@ impl AttributeSet {
         type_base: f64,
         edit: impl FnOnce(&mut Instance) -> R,
     ) -> R {
-        if let Some(instance) = self
+        let mut instance = self
             .instances
-            .as_mut_slice()
-            .iter_mut()
-            .find(|instance| instance.attribute == attribute)
-        {
-            let result = edit(instance);
-            self.instances.retain(|instance| {
-                instance.attribute != attribute || !instance.is_new_of_type(type_base)
-            });
-            return result;
-        }
-        let mut instance = Instance::new_of_type(attribute, type_base);
+            .remove(&attribute.id().number())
+            .unwrap_or_else(|| Instance::new_of_type(attribute, type_base));
         let result = edit(&mut instance);
         if !instance.is_new_of_type(type_base) {
             self.insert(instance);
@@ -184,7 +175,7 @@ impl AttributeSet {
     }
 
     fn insert(&mut self, instance: Instance) {
-        self.instances.insert(instance);
+        self.instances.insert(instance, OnEqual::Keep);
     }
 }
 

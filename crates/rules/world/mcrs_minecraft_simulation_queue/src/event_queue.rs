@@ -1,6 +1,6 @@
 use crate::section::{SectionOrder, bytes, section_order, table_bytes};
 use crate::tick_queue::Queued;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_minecraft_random_tick::SubTick;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashSet;
@@ -104,7 +104,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 self.undelivered.remove(&event.event);
                 return Drained::Event(event);
             }
-            self.deferred.insert_after_equal(event);
+            self.deferred.insert(event, OnEqual::After);
         }
         let end = DrainEnd {
             deferred: u32::try_from(self.deferred.len()).unwrap_or(u32::MAX),
@@ -130,7 +130,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 continue;
             }
             if was_deferred {
-                self.deferred.insert_after_equal(event);
+                self.deferred.insert(event, OnEqual::After);
             } else {
                 self.pending.push_back(event);
             }
@@ -191,7 +191,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
     pub fn heap_bytes(&self) -> usize {
         [
             bytes::<QueuedEvent<B>>(self.pending.capacity()),
-            bytes::<QueuedEvent<B>>(self.deferred.capacity()),
+            bytes::<QueuedEvent<B>>(self.deferred.len()),
             table_bytes::<BlockEvent<B>>(self.undelivered.capacity()),
         ]
         .into_iter()

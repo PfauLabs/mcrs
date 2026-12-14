@@ -627,9 +627,7 @@ impl Host {
     }
 
     pub fn random_ticking(&self, section: SectionPos) -> &[u16] {
-        self.ticking
-            .get(&section)
-            .map_or(&[], TickingPositions::as_slice)
+        self.ticking.get(&section).map_or(&[], |ticking| ticking)
     }
 
     pub fn draw_hits(&self, sections: &[SectionPos], speed: u32, now: i64) -> Vec<RandomHit> {

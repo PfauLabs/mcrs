@@ -12,7 +12,7 @@ use rustc_hash::FxHashMap;
 
 use crate::block_tile::BlockTile;
 use crate::entity_ticking::EntityTicking;
-use crate::indexed_section::IndexedSection;
+use crate::indexed_section::{IndexedSection, SectionTicks};
 use crate::random_listing::RandomListing;
 use crate::tile_batch::TileBatch;
 
@@ -58,8 +58,10 @@ impl RandomTickIndex {
             .or_default()
             .upsert(IndexedSection {
                 pos,
-                random_ticked,
-                ticking,
+                ticks: SectionTicks {
+                    random_ticked,
+                    ticking,
+                },
             });
     }
 

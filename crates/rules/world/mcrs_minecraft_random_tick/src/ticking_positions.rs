@@ -1,7 +1,8 @@
 use crate::random_tick_table::RandomTickTable;
-use mcrs_minecraft_numeric::{Itself, SortedVec};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 use mcrs_voxel::{BlockStateId, LocalPos};
+use std::ops::Deref;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TickingPositions {
@@ -21,7 +22,7 @@ impl TickingPositions {
         }
         section.for_each(|at, state| {
             if table.ticks(state) {
-                self.positions.insert(local_index(at));
+                self.positions.insert(local_index(at), OnEqual::Keep);
             }
         });
     }
@@ -36,7 +37,7 @@ impl TickingPositions {
         let index = local_index(at);
         match (table.ticks(old), table.ticks(new)) {
             (false, true) => {
-                self.positions.insert(index);
+                self.positions.insert(index, OnEqual::Keep);
             }
             (true, false) => {
                 self.positions.remove(&index);
@@ -44,10 +45,13 @@ impl TickingPositions {
             _ => {}
         }
     }
+}
 
-    #[must_use]
-    pub fn as_slice(&self) -> &[u16] {
-        self.positions.as_slice()
+impl Deref for TickingPositions {
+    type Target = [u16];
+
+    fn deref(&self) -> &[u16] {
+        &self.positions
     }
 }
 

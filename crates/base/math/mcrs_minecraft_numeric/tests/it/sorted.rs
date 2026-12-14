@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{Inserted, OnEqual, SortKey, SortedVec};
 
 type Entry = (u8, char);
 
@@ -17,81 +17,64 @@ fn sorted(entries: &[Entry]) -> SortedVec<Entry, ByFirst> {
 }
 
 #[test]
-fn sorted_insert_keeps_order_and_set_semantics() {
-    let cases: [(&[Entry], Entry, bool, &[Entry]); 5] = [
-        (&[], (5, 'a'), true, &[(5, 'a')]),
+fn sorted_insert_places_the_item_and_settles_an_equal_key_as_asked() {
+    let start: &[Entry] = &[(2, 'a'), (5, 'b'), (5, 'c'), (8, 'd')];
+    let cases: [(Entry, OnEqual, Inserted<Entry>, &[Entry]); 7] = [
         (
-            &[(2, 'a'), (8, 'b')],
-            (1, 'c'),
-            true,
-            &[(1, 'c'), (2, 'a'), (8, 'b')],
+            (1, 'z'),
+            OnEqual::Keep,
+            Inserted::Added,
+            &[(1, 'z'), (2, 'a'), (5, 'b'), (5, 'c'), (8, 'd')],
         ),
         (
-            &[(2, 'a'), (8, 'b')],
-            (5, 'c'),
-            true,
-            &[(2, 'a'), (5, 'c'), (8, 'b')],
+            (9, 'z'),
+            OnEqual::Replace,
+            Inserted::Added,
+            &[(2, 'a'), (5, 'b'), (5, 'c'), (8, 'd'), (9, 'z')],
         ),
         (
-            &[(2, 'a'), (8, 'b')],
-            (9, 'c'),
-            true,
-            &[(2, 'a'), (8, 'b'), (9, 'c')],
+            (3, 'z'),
+            OnEqual::After,
+            Inserted::Added,
+            &[(2, 'a'), (3, 'z'), (5, 'b'), (5, 'c'), (8, 'd')],
         ),
         (
-            &[(2, 'a'), (8, 'b')],
-            (2, 'z'),
-            false,
-            &[(2, 'a'), (8, 'b')],
-        ),
-    ];
-    for (start, item, inserted, after) in cases {
-        let mut items = sorted(start);
-        assert_eq!(items.insert(item), inserted, "{item:?}");
-        assert_eq!(*items, *after, "{item:?}");
-    }
-}
-
-#[test]
-fn sorted_upsert_replaces_the_equal_key_and_returns_the_old_entry() {
-    let cases: [(&[Entry], Entry, Option<Entry>, &[Entry]); 4] = [
-        (&[], (5, 'a'), None, &[(5, 'a')]),
-        (
-            &[(2, 'a'), (8, 'b')],
-            (5, 'c'),
-            None,
-            &[(2, 'a'), (5, 'c'), (8, 'b')],
+            (5, 'z'),
+            OnEqual::Keep,
+            Inserted::Kept((5, 'z')),
+            &[(2, 'a'), (5, 'b'), (5, 'c'), (8, 'd')],
         ),
         (
-            &[(2, 'a'), (8, 'b')],
+            (5, 'z'),
+            OnEqual::Replace,
+            Inserted::Replaced((5, 'b')),
+            &[(2, 'a'), (5, 'z'), (5, 'c'), (8, 'd')],
+        ),
+        (
             (8, 'z'),
-            Some((8, 'b')),
-            &[(2, 'a'), (8, 'z')],
+            OnEqual::Replace,
+            Inserted::Replaced((8, 'd')),
+            &[(2, 'a'), (5, 'b'), (5, 'c'), (8, 'z')],
         ),
         (
-            &[(2, 'a'), (8, 'b')],
-            (2, 'z'),
-            Some((2, 'a')),
-            &[(2, 'z'), (8, 'b')],
+            (5, 'z'),
+            OnEqual::After,
+            Inserted::Added,
+            &[(2, 'a'), (5, 'b'), (5, 'c'), (5, 'z'), (8, 'd')],
         ),
     ];
-    for (start, item, old, after) in cases {
+    for (item, on_equal, inserted, after) in cases {
         let mut items = sorted(start);
-        assert_eq!(items.upsert(item), old, "{item:?}");
-        assert_eq!(*items, *after, "{item:?}");
+        assert_eq!(
+            items.insert(item, on_equal),
+            inserted,
+            "{item:?} {on_equal:?}"
+        );
+        assert_eq!(*items, *after, "{item:?} {on_equal:?}");
     }
-}
-
-#[test]
-fn insert_after_equal_is_first_in_first_out_among_equal_keys() {
-    let mut items = SortedVec::<Entry, ByFirst>::default();
-    for item in [(3, 'a'), (1, 'b'), (3, 'c'), (2, 'd'), (3, 'e'), (1, 'f')] {
-        items.insert_after_equal(item);
-    }
-    assert_eq!(
-        *items,
-        [(1, 'b'), (1, 'f'), (2, 'd'), (3, 'a'), (3, 'c'), (3, 'e')]
-    );
+    let mut empty = SortedVec::<Entry, ByFirst>::new();
+    assert_eq!(empty.insert((5, 'a'), OnEqual::Keep), Inserted::Added);
+    assert_eq!(*empty, [(5, 'a')]);
 }
 
 #[test]

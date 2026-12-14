@@ -13,6 +13,12 @@ pub trait SortKey<'a, T> {
     fn key(item: &'a T) -> Self::Key;
 }
 
+pub trait SortValue<T> {
+    type Value;
+
+    fn value_mut(item: &mut T) -> &mut Self::Value;
+}
+
 pub struct Itself;
 
 impl<T: Ord + Copy> SortKey<'_, T> for Itself {
@@ -38,38 +44,43 @@ impl<T, K> SortedVec<T, K> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnEqual {
+    Keep,
+    Replace,
+    After,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Inserted<T> {
+    Added,
+    Kept(T),
+    Replaced(T),
+}
+
 impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
-    pub fn insert(&mut self, item: T) -> bool {
-        let at = self.first_not_below(&item);
-        if self
+    pub fn insert(&mut self, item: T, on_equal: OnEqual) -> Inserted<T> {
+        let at = match on_equal {
+            OnEqual::After => self
+                .items
+                .partition_point(|present| ordered::<T, K>(present, &item).is_le()),
+            OnEqual::Keep | OnEqual::Replace => self
+                .items
+                .partition_point(|present| ordered::<T, K>(present, &item).is_lt()),
+        };
+        let equal = self
             .items
-            .get(at)
-            .is_some_and(|present| ordered::<T, K>(present, &item).is_eq())
-        {
-            return false;
+            .get_mut(at)
+            .filter(|present| ordered::<T, K>(present, &item).is_eq());
+        match (on_equal, equal) {
+            (OnEqual::Keep, Some(_)) => return Inserted::Kept(item),
+            (OnEqual::Replace, Some(present)) => {
+                return Inserted::Replaced(mem::replace(present, item));
+            }
+            _ => {}
         }
         carry_in(&mut self.items, at, item);
-        true
-    }
-
-    pub fn upsert(&mut self, item: T) -> Option<T> {
-        let at = self.first_not_below(&item);
-        match self.items.get_mut(at) {
-            Some(present) if ordered::<T, K>(present, &item).is_eq() => {
-                Some(mem::replace(present, item))
-            }
-            _ => {
-                carry_in(&mut self.items, at, item);
-                None
-            }
-        }
-    }
-
-    pub fn insert_after_equal(&mut self, item: T) {
-        let at = self
-            .items
-            .partition_point(|present| ordered::<T, K>(present, &item).is_le());
-        carry_in(&mut self.items, at, item);
+        Inserted::Added
     }
 
     pub fn remove<Q: Ord>(&mut self, wanted: &Q) -> Option<T>
@@ -101,18 +112,11 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         self.items.clear();
     }
 
-    #[must_use]
-    pub fn capacity(&self) -> usize {
-        self.items.capacity()
-    }
-
-    #[must_use]
-    pub fn as_slice(&self) -> &[T] {
-        &self.items
-    }
-
-    pub fn as_mut_slice(&mut self) -> &mut [T] {
-        &mut self.items
+    pub fn value_mut(&mut self, at: usize) -> Option<&mut K::Value>
+    where
+        K: SortValue<T>,
+    {
+        self.items.get_mut(at).map(K::value_mut)
     }
 
     fn restore_order(&mut self) {
@@ -122,11 +126,6 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         {
             self.items.sort_unstable_by(ordered::<T, K>);
         }
-    }
-
-    fn first_not_below(&self, item: &T) -> usize {
-        self.items
-            .partition_point(|present| ordered::<T, K>(present, item).is_lt())
     }
 }
 

@@ -1,5 +1,5 @@
 use core::num::NonZeroU16;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -188,31 +188,33 @@ impl SortKey<'_, PaletteEntry> for ByState {
 impl PaletteBuffer {
     pub fn collect<S: SectionBlocks + ?Sized>(&mut self, section: &S) -> Palette<'_> {
         self.entries.clear();
-        let mut last: Option<(BlockStateId, usize)> = None;
-        section.for_each(|_, state| {
-            let slot = match last {
-                Some((previous, slot)) if previous == state => slot,
-                _ => {
-                    let Ok(slot) = self
-                        .entries
-                        .binary_search_by_key(&state, |entry| entry.state)
-                    else {
-                        let entry = PaletteEntry {
-                            state,
-                            count: NonZeroU16::MIN,
-                        };
-                        self.entries.insert(entry);
-                        last = None;
-                        return;
-                    };
-                    slot
+        let mut run: Option<PaletteEntry> = None;
+        section.for_each(|_, state| match &mut run {
+            Some(entry) if entry.state == state => entry.count = entry.count.saturating_add(1),
+            _ => {
+                let started = PaletteEntry {
+                    state,
+                    count: NonZeroU16::MIN,
+                };
+                if let Some(ended) = run.replace(started) {
+                    add_run(&mut self.entries, ended);
                 }
-            };
-            last = Some((state, slot));
-            if let Some(entry) = self.entries.as_mut_slice().get_mut(slot) {
-                entry.count = entry.count.saturating_add(1);
             }
         });
+        if let Some(ended) = run {
+            add_run(&mut self.entries, ended);
+        }
         Palette(Entries::Collected(&self.entries))
     }
+}
+
+fn add_run(entries: &mut SortedVec<PaletteEntry, ByState>, run: PaletteEntry) {
+    let count = entries
+        .binary_search_by_key(&run.state, |entry| entry.state)
+        .ok()
+        .and_then(|slot| entries.get(slot))
+        .map_or(run.count, |present| {
+            present.count.saturating_add(run.count.get())
+        });
+    entries.insert(PaletteEntry { count, ..run }, OnEqual::Replace);
 }

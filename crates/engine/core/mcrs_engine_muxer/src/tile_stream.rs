@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 use crate::subscription::layer_ranks;
 use mcrs_engine_tile_delta::{Tier, ViewerId};
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_numeric::{Itself, SortKey, SortedVec};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortKey, SortedVec};
 
 #[derive(Debug, Default)]
 pub(crate) struct TileStream {
@@ -24,7 +24,8 @@ impl TileStream {
     }
 
     pub(crate) fn insert_ranged(&mut self, subject: EntityId, range: u32) {
-        self.ranged.upsert(RangedSubject { subject, range });
+        self.ranged
+            .insert(RangedSubject { subject, range }, OnEqual::Replace);
     }
 
     pub(crate) fn remove_ranged(&mut self, subject: EntityId) {
@@ -42,7 +43,7 @@ impl TileStream {
     }
 
     pub(crate) fn insert(&mut self, subject: EntityId) {
-        self.subjects.insert(subject);
+        self.subjects.insert(subject, OnEqual::Keep);
     }
 
     pub(crate) fn remove(&mut self, subject: EntityId) {

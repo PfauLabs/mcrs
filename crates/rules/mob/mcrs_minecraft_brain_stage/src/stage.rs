@@ -8,7 +8,7 @@ use crate::Replica;
 use crate::StageConfig;
 use crate::TileBrains;
 use crate::WakeMode;
-use crate::tile_brains::BrainRow;
+use crate::tile_brains::{BrainRow, BrainState};
 use glam::DVec3;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::MobBrain;
@@ -73,11 +73,13 @@ impl<B> Stage<B> {
         self.despawn(mob);
         let wake = cadence.next_evaluation(0);
         self.tiles.entry(tile).or_default().insert(BrainRow {
-            mob,
             key,
-            cadence,
-            wake,
-            brain,
+            state: BrainState {
+                mob,
+                cadence,
+                wake,
+                brain,
+            },
         });
         self.locations.insert(mob, Location { tile, key });
     }
@@ -89,7 +91,7 @@ impl<B> Stage<B> {
         if tiles.is_empty() {
             self.tiles.remove(&location.tile);
         }
-        removed.map(|removed| removed.brain)
+        removed.map(|removed| removed.state.brain)
     }
 
     pub fn relocate(&mut self, mob: EntityId, to: TileKey) {
@@ -209,9 +211,9 @@ impl<B> TileWork<'_, B> {
         brains.near_players.clear();
         for fact in cx.replica.facts(self.tile, tick) {
             if let Some(at) = brains.position(fact.mob)
-                && let Some(row) = brains.rows.as_mut_slice().get_mut(at)
+                && let Some(state) = brains.rows.value_mut(at)
             {
-                row.wake = row.wake.min(row.cadence.next_evaluation(tick));
+                state.wake = state.wake.min(state.cadence.next_evaluation(tick));
             }
         }
         let views = cx.replica.views(self.tile, tick);
@@ -222,14 +224,19 @@ impl<B> TileWork<'_, B> {
             decisions,
             evaluations,
         } = brains;
-        for (index, row) in rows.as_mut_slice().iter_mut().enumerate() {
-            let BrainRow {
+        for index in 0..rows.len() {
+            let Some(key) = rows.get(index).map(|row| row.key) else {
+                continue;
+            };
+            let Some(BrainState {
                 mob,
-                key,
                 cadence,
                 wake,
                 brain,
-            } = row;
+            }) = rows.value_mut(index)
+            else {
+                continue;
+            };
             if *wake > tick {
                 continue;
             }
@@ -237,7 +244,7 @@ impl<B> TileWork<'_, B> {
                 *wake = cadence.next_evaluation(tick);
                 continue;
             }
-            let Some(view) = view_of(views, index, *mob, key) else {
+            let Some(view) = view_of(views, index, *mob, &key) else {
                 *wake = cadence.next_evaluation(tick.saturating_add(1));
                 continue;
             };
@@ -266,7 +273,7 @@ impl<B> TileWork<'_, B> {
             if !intents.is_empty() {
                 decisions.push(Decision {
                     mob: *mob,
-                    key: *key,
+                    key,
                     issue_tick: tick,
                     intents,
                 });

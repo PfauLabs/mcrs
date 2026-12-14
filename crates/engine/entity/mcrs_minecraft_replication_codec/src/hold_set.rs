@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_numeric::{Itself, SortedVec};
+use mcrs_minecraft_numeric::{Itself, OnEqual, SortedVec};
 
 #[derive(Debug, Default)]
 pub(crate) struct HoldSet {
@@ -14,7 +14,7 @@ impl HoldSet {
     pub(crate) fn insert(&mut self, viewer: ViewerId, subject: EntityId) {
         if self.by_viewer.entry(viewer).or_default().insert(subject) {
             let holders = self.by_subject.entry(subject).or_default();
-            holders.insert(viewer);
+            holders.insert(viewer, OnEqual::Keep);
         }
     }
 

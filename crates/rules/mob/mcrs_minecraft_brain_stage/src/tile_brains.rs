@@ -5,7 +5,7 @@ use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_numeric::{SortKey, SortedVec};
+use mcrs_minecraft_numeric::{OnEqual, SortKey, SortValue, SortedVec};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileBrains<B> {
@@ -17,8 +17,13 @@ pub struct TileBrains<B> {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BrainRow<B> {
-    pub(crate) mob: EntityId,
     pub(crate) key: EntityUuid,
+    pub(crate) state: BrainState<B>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BrainState<B> {
+    pub(crate) mob: EntityId,
     pub(crate) cadence: Cadence,
     pub(crate) wake: u64,
     pub(crate) brain: B,
@@ -31,6 +36,14 @@ impl<B> SortKey<'_, BrainRow<B>> for ByUuid {
 
     fn key(row: &BrainRow<B>) -> EntityUuid {
         row.key
+    }
+}
+
+impl<B> SortValue<BrainRow<B>> for ByUuid {
+    type Value = BrainState<B>;
+
+    fn value_mut(row: &mut BrainRow<B>) -> &mut BrainState<B> {
+        &mut row.state
     }
 }
 
@@ -72,16 +85,16 @@ impl<B> TileBrains<B> {
 
     pub fn iter(&self) -> impl Iterator<Item = BrainEntry<'_, B>> {
         self.rows.iter().map(|row| BrainEntry {
-            mob: row.mob,
+            mob: row.state.mob,
             key: row.key,
-            cadence: row.cadence,
-            wake: row.wake,
-            brain: &row.brain,
+            cadence: row.state.cadence,
+            wake: row.state.wake,
+            brain: &row.state.brain,
         })
     }
 
     pub(crate) fn insert(&mut self, row: BrainRow<B>) {
-        self.rows.insert(row);
+        self.rows.insert(row, OnEqual::Keep);
     }
 
     pub(crate) fn remove(&mut self, key: &EntityUuid) -> Option<BrainRow<B>> {
@@ -99,6 +112,6 @@ impl<B> TileBrains<B> {
     }
 
     pub(crate) fn position(&self, mob: EntityId) -> Option<usize> {
-        self.rows.iter().position(|row| row.mob == mob)
+        self.rows.iter().position(|row| row.state.mob == mob)
     }
 }
