@@ -10,9 +10,7 @@ pub(crate) fn fixed_text(value: f64) -> String {
     }
     let shortest = format!("{:e}", value.abs());
     let (mantissa, exponent) = shortest.split_once('e').unwrap_or((&shortest, "0"));
-    let Ok(exponent) = exponent.parse::<i64>() else {
-        return shortest;
-    };
+    let exponent: i64 = exponent.parse().unwrap_or(0);
     let digits: Vec<u8> = mantissa
         .bytes()
         .filter(u8::is_ascii_digit)
