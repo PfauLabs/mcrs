@@ -116,16 +116,20 @@ pub fn excluded_in_range(
         .any(|x| (pos.z - range..=pos.z + range).any(|z| excluded(ColumnPos::new(x, z))))
 }
 
-pub(crate) fn remove_at<T>(items: &mut Vec<T>, index: usize) -> Option<T> {
-    if index >= items.len() {
-        return None;
-    }
+pub(crate) fn take_random<T>(items: &mut Vec<T>, rng: &mut LegacyRandom) -> Option<T> {
+    let bound = i32::try_from(items.len()).ok().filter(|&len| len > 0)?;
+    let index = rng.next_i32_bound(bound) as usize;
     #[expect(
         clippy::disallowed_methods,
-        reason = "the guard above keeps the index below the length"
+        reason = "next_i32_bound of a bound in 1..=i32::MAX returns a value in 0..bound, and bound is the length"
     )]
-    let removed = items.remove(index);
-    Some(removed)
+    let taken = items.remove(index);
+    Some(taken)
+}
+
+pub(crate) fn remove_index<T>(items: &mut Vec<T>, index: usize) {
+    let mut positions = 0..;
+    items.retain(|_| positions.next() != Some(index));
 }
 
 pub fn select_with_removal<T: Copy>(
@@ -153,7 +157,7 @@ pub fn select_with_removal<T: Copy>(
         if try_start(selected) {
             return Some(selected);
         }
-        remove_at(&mut options, index);
+        remove_index(&mut options, index);
         total -= weight;
     }
     None
@@ -218,7 +222,8 @@ pub fn scan_biome_window(
     fork: &mut LegacyRandom,
     admits: impl FnOnce(i32, i32, i32) -> Vec<bool>,
 ) -> Option<ColumnPos> {
-    let side = 2 * BIOME_SEARCH_QUARTS + 1;
+    const SIDE: usize = (2 * BIOME_SEARCH_QUARTS + 1) as usize;
+    let side = SIDE as i32;
     let middle = initial.middle_block(0);
     let first_x = (middle.x >> 2) - BIOME_SEARCH_QUARTS;
     let first_z = (middle.z >> 2) - BIOME_SEARCH_QUARTS;
@@ -226,11 +231,7 @@ pub fn scan_biome_window(
     debug_assert_eq!(cells.len(), (side * side) as usize);
     let mut result = None;
     let mut found = 0;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "side is the positive constant 2 * BIOME_SEARCH_QUARTS + 1"
-    )]
-    let lines = cells.chunks_exact(side as usize);
+    let (lines, _) = cells.as_chunks::<SIDE>();
     for (row, line) in (0..side).zip(lines) {
         for (column, &admitted) in (0..side).zip(line) {
             if !admitted {

@@ -309,7 +309,7 @@ impl NoiseStack<Octave> {
         out: &mut [f32],
         plane: &SampleGrid,
         scale: PlaneScale,
-        coords: &mut Vec<f64>,
+        coords: &mut [Vec<f64>; 3],
     ) {
         let PlaneScale {
             xz_scale,
@@ -317,21 +317,16 @@ impl NoiseStack<Octave> {
             amplitude,
         } = scale;
         let size = plane.size();
-        let count = out.len();
-        coords.clear();
-        for _ in 0..size.z {
-            coords.extend((0..size.x).map(|ix| f64::from(plane.block_x(ix))));
-        }
-        coords.extend((0..count).map(|_| f64::from(plane.block_y(0))));
+        let [xs, ys, zs] = coords;
+        xs.clear();
+        ys.clear();
+        zs.clear();
         for iz in 0..size.z {
-            coords.extend((0..size.x).map(|_| f64::from(plane.block_z(iz))));
+            xs.extend((0..size.x).map(|ix| f64::from(plane.block_x(ix))));
+            ys.extend((0..size.x).map(|_| f64::from(plane.block_y(0))));
+            zs.extend((0..size.x).map(|_| f64::from(plane.block_z(iz))));
         }
-        let Some((xs, rest)) = coords.split_at_checked(count) else {
-            return;
-        };
-        let Some((ys, zs)) = rest.split_at_checked(count) else {
-            return;
-        };
+        let (xs, ys, zs) = (xs.as_slice(), ys.as_slice(), zs.as_slice());
         for layer in &self.layers {
             let layer_xz = xz_scale * layer.frequency;
             let layer_y = y_scale * layer.frequency;

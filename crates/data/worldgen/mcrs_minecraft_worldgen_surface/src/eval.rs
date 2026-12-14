@@ -10,7 +10,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::ColumnScratch;
-use mcrs_minecraft_numeric::remap;
+use mcrs_minecraft_numeric::{floor_div, remap};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CHUNK_SURFACE_LEVEL;
@@ -470,16 +470,11 @@ where
                 break;
             };
             let cell_of = |y: i32| {
-                (y - min_y)
-                    .checked_div_euclid(layout.grid.cell().y)
-                    .map(|cell| cell.clamp(0, layout.grid.size().y - 1))
-            };
-            let (Some(bottom_cell), Some(top_cell)) = (cell_of(bottom), cell_of(top)) else {
-                break;
+                floor_div(y - min_y, layout.grid.cell().y).clamp(0, layout.grid.size().y - 1)
             };
             cells_known &= (top - min_y) / layout.grid.cell().y < layout.grid.size().y;
-            let first = bottom_cell.max(layout.open_rows.first);
-            let last = top_cell.min(layout.open_rows.last);
+            let first = cell_of(bottom).max(layout.open_rows.first);
+            let last = cell_of(top).min(layout.open_rows.last);
             for cy in first..=last {
                 if self.vein_cell_open(vein, cy) {
                     let cell_bottom = min_y + cy * layout.grid.cell().y;

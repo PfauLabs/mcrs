@@ -113,11 +113,7 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
         previous: None,
     };
     layout.add_children(0, rng);
-    while !layout.pending.is_empty() {
-        let index = rng.next_i32_bound(layout.pending.len() as i32) as usize;
-        let Some(piece) = crate::placement::remove_at(&mut layout.pending, index) else {
-            break;
-        };
+    while let Some(piece) = crate::placement::take_random(&mut layout.pending, rng) {
         layout.add_children(piece, rng);
     }
     move_inside_heights(&mut layout.pieces, rng, 48, 70);

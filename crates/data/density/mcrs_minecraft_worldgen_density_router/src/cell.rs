@@ -82,7 +82,8 @@ impl CellBounds {
         let first = geometries.next();
         let cell_size = geometries
             .all(|g| Some(g) == first)
-            .then(|| first.unwrap_or(DEFAULT_CELL));
+            .then(|| first.unwrap_or(DEFAULT_CELL))
+            .filter(|cell| cell.cmpgt(IVec3::ZERO).all());
 
         let mut slot = vec![NO_SLOT; program.len()];
         for (index, &id) in terms.iter().enumerate() {

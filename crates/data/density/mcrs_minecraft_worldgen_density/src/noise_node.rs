@@ -12,7 +12,7 @@ const SHIFT_B_VALUE_FACTOR: f32 = 4.0;
 
 #[derive(Default)]
 pub struct ShiftedScratch {
-    coords: Vec<f64>,
+    coords: [Vec<f64>; 3],
     column: ColumnScratch,
 }
 
@@ -130,14 +130,12 @@ impl NoiseFunctionParams {
         ext: &SampleGrid,
         scratch: &mut ShiftedScratch,
     ) {
-        let ShiftedScratch {
-            coords: scaled_ys,
-            column,
-        } = scratch;
+        let ShiftedScratch { coords, column } = scratch;
         if ext.size().y == 1 {
-            self.eval_shifted_plane(noise, out, [xs, ys, zs], ext, scaled_ys);
+            self.eval_shifted_plane(noise, out, [xs, ys, zs], ext, coords);
             return;
         }
+        let [scaled_ys, _, _] = coords;
         each_column(out, ext, |run, ix, iz| {
             let (xs, ys, zs) = (xs.col(ix, iz), ys.col(ix, iz), zs.col(ix, iz));
             let base_x = f64::from(ext.block_x(ix as i32)) * self.xz_scale;
@@ -167,27 +165,19 @@ impl NoiseFunctionParams {
         out: &mut [f32],
         [xs, ys, zs]: [Runs<'_>; 3],
         ext: &SampleGrid,
-        coords: &mut Vec<f64>,
+        [x_coords, y_coords, z_coords]: &mut [Vec<f64>; 3],
     ) {
         let xz_scale = self.xz_scale;
-        coords.clear();
-        push_axis(coords, ext, xs, |ix, _| {
+        push_axis(x_coords, ext, xs, |ix, _| {
             f64::from(ext.block_x(ix)) * xz_scale
         });
-        push_axis(coords, ext, ys, |_, _| {
+        push_axis(y_coords, ext, ys, |_, _| {
             f64::from(ext.block_y(0)) * self.y_scale
         });
-        push_axis(coords, ext, zs, |_, iz| {
+        push_axis(z_coords, ext, zs, |_, iz| {
             f64::from(ext.block_z(iz)) * xz_scale
         });
-        let count = out.len();
-        let Some((xs, rest)) = coords.split_at_checked(count) else {
-            return;
-        };
-        let Some((ys, zs)) = rest.split_at_checked(count) else {
-            return;
-        };
-        noise.fill_points(out, xs, ys, zs);
+        noise.fill_points(out, x_coords, y_coords, z_coords);
     }
 }
 
@@ -197,6 +187,7 @@ fn push_axis(
     shift: Runs<'_>,
     block: impl Fn(i32, i32) -> f64,
 ) {
+    coords.clear();
     let size = ext.size();
     for iz in 0..size.z {
         for ix in 0..size.x {

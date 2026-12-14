@@ -358,7 +358,7 @@ mod point_batch {
             y_scale: 0.11,
             amplitude: 1.5,
         };
-        let mut coords = Vec::new();
+        let mut coords = Default::default();
         for plane in &planes {
             let mut batched = vec![0.25f32; plane.len()];
             stack.add_to_plane(&mut batched, plane, scale, &mut coords);

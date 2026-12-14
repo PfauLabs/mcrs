@@ -554,6 +554,12 @@ impl<'a> Compiler<'a> {
         }
         let cell_size_xz = x.cell_size;
         let cell_size_y = y.cell_size;
+        let (Ok(cell_xz), Ok(cell_y)) = (
+            i32::try_from(cell_size_xz.get()),
+            i32::try_from(cell_size_y.get()),
+        ) else {
+            return Err(CompileError::UnsupportedUpscale(axes));
+        };
         let input = self.compile(input)?;
         let key = Key::Interpolated(input, cell_size_xz.get(), cell_size_y.get());
         if let Some(&id) = self.interned.get(&key) {
@@ -565,8 +571,8 @@ impl<'a> Compiler<'a> {
             key,
             Node::Interpolated {
                 input,
-                cell_xz: cell_size_xz.get() as i32,
-                cell_y: cell_size_y.get() as i32,
+                cell_xz,
+                cell_y,
                 cell,
             },
         ))

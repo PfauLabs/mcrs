@@ -733,16 +733,10 @@ fn plane_admits(
 }
 
 fn target_points(values: &[f32], cells: usize) -> impl Iterator<Item = TargetPoint> + '_ {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "max(1) keeps the chunk length above zero"
-    )]
-    let mut rows = values.chunks_exact(cells.max(1));
-    let mut row = || rows.next().unwrap_or_default();
+    let row = |root: usize| values.iter().skip(root * cells).take(cells);
     let (temperature, humidity, continentalness, erosion, depth, weirdness) =
-        (row(), row(), row(), row(), row(), row());
+        (row(0), row(1), row(2), row(3), row(4), row(5));
     temperature
-        .iter()
         .zip(humidity)
         .zip(continentalness)
         .zip(erosion)

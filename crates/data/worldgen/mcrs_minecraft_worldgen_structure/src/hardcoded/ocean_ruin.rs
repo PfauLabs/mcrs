@@ -86,11 +86,7 @@ fn add_cluster(
     let mut positions = all_positions(rng, bottom_left);
     let ruins = next_int_between(rng, 4, 8);
     for _ in 0..ruins {
-        if positions.is_empty() {
-            continue;
-        }
-        let index = rng.next_i32_bound(positions.len() as i32) as usize;
-        let Some(position) = crate::placement::remove_at(&mut positions, index) else {
+        let Some(position) = crate::placement::take_random(&mut positions, rng) else {
             continue;
         };
         let next_rotation = random_rotation(rng);

@@ -1,5 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, NoiseRouter, RouterKey};
 use std::collections::HashMap;
@@ -24,12 +25,11 @@ impl ProbeLattice {
             return;
         }
         let rows = height / cell.y + 1;
-        let (Some(cell_x), Some(cell_z)) =
-            (x.checked_div_euclid(cell.x), z.checked_div_euclid(cell.z))
-        else {
-            return;
-        };
-        let base = IVec3::new(cell_x * cell.x, min_y, cell_z * cell.z);
+        let base = IVec3::new(
+            floor_div(x, cell.x) * cell.x,
+            min_y,
+            floor_div(z, cell.z) * cell.z,
+        );
         let lattice = SampleGrid::new(IVec3::new(2, rows, 2), base, cell);
         router.reset_cell_lattice(&mut self.lattice, &lattice);
         if self.lattice.is_empty() {
