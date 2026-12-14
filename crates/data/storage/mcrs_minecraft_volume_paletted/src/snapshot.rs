@@ -15,7 +15,13 @@ pub type SharedSection = Arc<VoxelPalette<BlockStateId, { SectionPos::SIZE }>>;
 pub struct Snapshot {
     area: SectionBox,
     layout: Option<ColumnLayout>,
+    width: usize,
+    depth: usize,
     sections: Box<[Result<SharedSection, Unavailable>]>,
+}
+
+fn extent(lo: i32, hi: i32) -> usize {
+    usize::try_from(i64::from(hi).wrapping_sub(i64::from(lo)).wrapping_add(1)).unwrap_or(0)
 }
 
 impl Snapshot {
@@ -26,6 +32,8 @@ impl Snapshot {
         Self {
             area,
             layout,
+            width: extent(area.min.x, area.max.x),
+            depth: extent(area.min.z, area.max.z),
             sections: area.iter(VisitOrder::SectionMajor).map(section).collect(),
         }
     }
@@ -47,16 +55,14 @@ impl Snapshot {
         }
         let offset =
             |at: i32, min: i32| usize::try_from(i64::from(at).wrapping_sub(i64::from(min))).ok();
-        let width = offset(self.area.max.x, self.area.min.x)?.checked_add(1)?;
-        let depth = offset(self.area.max.z, self.area.min.z)?.checked_add(1)?;
         let (x, y, z) = (
             offset(at.x, self.area.min.x)?,
             offset(at.y, self.area.min.y)?,
             offset(at.z, self.area.min.z)?,
         );
-        y.checked_mul(depth)?
+        y.checked_mul(self.depth)?
             .checked_add(z)?
-            .checked_mul(width)?
+            .checked_mul(self.width)?
             .checked_add(x)
     }
 }
