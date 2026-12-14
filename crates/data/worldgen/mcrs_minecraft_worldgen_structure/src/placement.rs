@@ -21,8 +21,11 @@ pub struct SpreadPlacement {
     pub spread_type: SpreadType,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NonPositiveSpacing(pub i32);
+
 impl SpreadPlacement {
-    pub fn of(placement: &StructurePlacement) -> Option<Self> {
+    pub fn of(placement: &StructurePlacement) -> Result<Option<Self>, NonPositiveSpacing> {
         let StructurePlacement::RandomSpread {
             spreading,
             spacing,
@@ -30,9 +33,10 @@ impl SpreadPlacement {
             spread_type,
         } = placement
         else {
-            return None;
+            return Ok(None);
         };
-        Some(Self {
+        let spacing = Divisor::positive(spacing.0).ok_or(NonPositiveSpacing(spacing.0))?;
+        Ok(Some(Self {
             salt: spreading.salt.0,
             frequency: spreading.frequency.0 as f32,
             reduction: spreading.frequency_reduction_method,
@@ -40,10 +44,10 @@ impl SpreadPlacement {
                 .exclusion_zone
                 .as_ref()
                 .map(|zone| zone.chunk_count.0),
-            spacing: Divisor::positive(spacing.0)?,
+            spacing,
             separation: separation.0,
             spread_type: *spread_type,
-        })
+        }))
     }
 
     pub fn potential_chunk(&self, seed: i64, pos: ColumnPos) -> ColumnPos {
@@ -280,6 +284,19 @@ mod tests {
                 "a bound of {len} draws inside the list"
             );
         }
+    }
+
+    #[test]
+    fn spacing_zero_is_an_error_and_a_ring_is_not_a_spread() {
+        let spread: StructurePlacement = serde_json::from_str(
+            r#"{"type":"minecraft:random_spread","salt":1,"spacing":0,"separation":0}"#,
+        )
+        .unwrap();
+        assert_eq!(SpreadPlacement::of(&spread), Err(NonPositiveSpacing(0)));
+        assert_eq!(
+            SpreadPlacement::of(&StructurePlacement::DimensionOrigin {}),
+            Ok(None)
+        );
     }
 
     fn linear(spacing: i32, separation: i32, spread_type: SpreadType) -> SpreadPlacement {

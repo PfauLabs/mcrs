@@ -8,6 +8,7 @@ use std::sync::Arc;
 use super::{
     JigsawConfig, MineshaftType, RuinedPortalSetup, StructurePlacement, TerrainAdaptation,
 };
+use crate::placement::SpreadPlacement;
 use crate::spawn_condition::VariantTables;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_value_provider::HeightProvider;
@@ -30,6 +31,7 @@ pub struct TemplateId(pub u32);
 pub struct FrozenSet {
     pub id: ResourceLocationBuf,
     pub placement: StructurePlacement,
+    pub spread: Option<SpreadPlacement>,
     pub exclusion: Option<(SetId, i32)>,
     pub preferred_biomes: Option<BiomeMask>,
     pub entries: Vec<(StructureId, i32)>,

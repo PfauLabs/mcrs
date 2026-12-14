@@ -90,6 +90,7 @@ impl Placements {
     fn spread(&self, id: &str) -> (SpreadPlacement, Option<SpreadPlacement>) {
         let set = &self.sets[&ResourceLocationBuf::read(id).unwrap()];
         let placement = SpreadPlacement::of(&set.placement)
+            .unwrap()
             .unwrap_or_else(|| panic!("{id} is not a random-spread set"));
         let excluded = match &set.placement {
             mcrs_minecraft_worldgen_structure::StructurePlacement::RandomSpread {
@@ -97,6 +98,7 @@ impl Placements {
                 ..
             } => spreading.exclusion_zone.as_ref().map(|zone| {
                 let other = SpreadPlacement::of(&self.sets[&zone.other_set].placement)
+                    .unwrap()
                     .unwrap_or_else(|| panic!("{} is not a random-spread set", zone.other_set));
                 assert!(
                     other.exclusion_chunks.is_none(),

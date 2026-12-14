@@ -10,6 +10,7 @@ pub const MAX_SEARCH_RADIUS: i32 = 100;
 pub struct LocatePlacement<'a> {
     pub set: SetId,
     pub placement: &'a StructurePlacement,
+    pub spread: Option<SpreadPlacement>,
     pub structures: Vec<StructureId>,
 }
 
@@ -25,6 +26,10 @@ pub fn locate<'r>(
     let mut distance_sqr = f64::MAX;
     let mut spread = Vec::with_capacity(placements.len());
     for entry in placements {
+        if let Some(config) = entry.spread {
+            spread.push((entry, config));
+            continue;
+        }
         match entry.placement {
             StructurePlacement::ConcentricRings { .. } => {
                 let Some(positions) = rings(entry.set) else {
@@ -50,10 +55,7 @@ pub fn locate<'r>(
                     }
                 }
             }
-            StructurePlacement::RandomSpread { .. } => {
-                spread.extend(SpreadPlacement::of(entry.placement).map(|config| (entry, config)));
-            }
-            StructurePlacement::DimensionOrigin {} => {}
+            StructurePlacement::RandomSpread { .. } | StructurePlacement::DimensionOrigin {} => {}
         }
     }
     if spread.is_empty() {
@@ -173,12 +175,14 @@ mod tests {
         LocatePlacement {
             set,
             placement,
+            spread: SpreadPlacement::of(placement).unwrap(),
             structures: vec![S],
         }
     }
 
     fn cell(placement: &StructurePlacement, sector: ColumnPos) -> ColumnPos {
         SpreadPlacement::of(placement)
+            .unwrap()
             .unwrap()
             .potential_chunk(SEED, sector)
     }
@@ -278,6 +282,7 @@ mod tests {
         let ring_entry = LocatePlacement {
             set: RINGS,
             placement: &rings,
+            spread: None,
             structures: vec![S],
         };
         let placements = [spread_entry(A, &wide), ring_entry];

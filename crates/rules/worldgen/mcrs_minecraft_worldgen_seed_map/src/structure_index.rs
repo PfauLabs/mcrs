@@ -25,8 +25,8 @@ use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, WorldStates};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_structure::placement::{
-    SpreadPlacement, excluded_in_range, fixed_biome_window, frequency_gate, ring_starts,
-    scan_biome_window, select_with_removal,
+    excluded_in_range, fixed_biome_window, frequency_gate, ring_starts, scan_biome_window,
+    select_with_removal,
 };
 use mcrs_minecraft_worldgen_structure::{StructurePlacement, TerrainAdaptation};
 use rayon::prelude::*;
@@ -254,7 +254,8 @@ impl StructureIndex {
         let excluding = frozen_set.exclusion.map(|(other, _)| other);
         let excluded = |test| excluding.is_some_and(|other| self.gate(other, test));
         match &frozen_set.placement {
-            StructurePlacement::RandomSpread { .. } => SpreadPlacement::of(&frozen_set.placement)
+            StructurePlacement::RandomSpread { .. } => frozen_set
+                .spread
                 .is_some_and(|spread| spread.is_structure_chunk(self.inputs.seed, pos, excluded)),
             StructurePlacement::ConcentricRings { spreading, .. } => {
                 self.rings(set)
@@ -337,7 +338,7 @@ impl StructureIndex {
             };
             let placement = &frozen_set.placement;
             match placement {
-                StructurePlacement::RandomSpread { .. } => match SpreadPlacement::of(placement) {
+                StructurePlacement::RandomSpread { .. } => match frozen_set.spread {
                     Some(spread) => {
                         let step = spread.spacing;
                         for grid_x in step.floor_div(min.x)..=step.floor_div(max.x) {
@@ -624,6 +625,7 @@ impl StructureIndex {
                         |frozen_set| LocatePlacement {
                             set: *set,
                             placement: &frozen_set.placement,
+                            spread: frozen_set.spread,
                             structures: vec![structure],
                         },
                     )),

@@ -22,6 +22,7 @@ use mcrs_minecraft_worldgen_structure::frozen::{
     OceanRuinConfig, PoolId, SetId, StructureId, StructureKind, TemplateId,
 };
 use mcrs_minecraft_worldgen_structure::piece::TERRAIN_MARGIN;
+use mcrs_minecraft_worldgen_structure::placement::{NonPositiveSpacing, SpreadPlacement};
 use mcrs_minecraft_worldgen_structure::spawn_condition::{
     IdSet, VariantFreezeError, VariantTable, VariantTables,
 };
@@ -645,6 +646,13 @@ fn freeze_sets<T, R>(
             })?;
             entries.push((structure, entry.weight.0));
         }
+        let spread =
+            SpreadPlacement::of(&set.placement).map_err(|NonPositiveSpacing(spacing)| {
+                StructureFreezeError::SpacingNotPositive {
+                    owner: id.clone(),
+                    spacing,
+                }
+            })?;
         let (spreading, preferred_biomes) = match &set.placement {
             StructurePlacement::RandomSpread {
                 spreading,
@@ -683,6 +691,7 @@ fn freeze_sets<T, R>(
         frozen.sets.push(FrozenSet {
             id: id.clone(),
             placement: set.placement.clone(),
+            spread,
             exclusion,
             preferred_biomes,
             entries,
@@ -814,6 +823,11 @@ pub enum StructureFreezeError {
         position: [i32; 3],
         template: String,
         pool: ResourceLocationBuf,
+    },
+    #[error("{owner}: spacing {spacing} is not positive")]
+    SpacingNotPositive {
+        owner: ResourceLocationBuf,
+        spacing: i32,
     },
     #[error("{owner}: spacing {spacing} is not larger than separation {separation}")]
     Spacing {
