@@ -52,7 +52,7 @@ impl OptionSource<'_> {
             language: &self.language,
             font: &self.font,
             options: &self.options,
-            max_gui_scale: GuiSize::auto_scale(self.size.framebuffer),
+            max_gui_scale: GuiSize::auto_scale(self.size.framebuffer).get(),
         }
     }
 
@@ -122,7 +122,7 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
     mut changes: Local<Vec<WidgetEvent>>,
 ) {
     let input = OptionInput {
-        max_gui_scale: GuiSize::auto_scale(size.framebuffer),
+        max_gui_scale: GuiSize::auto_scale(size.framebuffer).get(),
         modifiers: modifiers(&keys),
     };
     let mut next = *options;

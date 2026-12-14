@@ -197,7 +197,7 @@ pub(crate) fn notice_lines(screen: GuiExtent, font: &Font) -> Vec<TitleText> {
 }
 
 const FADE_DELAY_MS: u64 = 1000;
-const FADE_MS: u64 = 1000;
+const FADE_MS: u32 = 1000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TitleScreenState {
@@ -212,7 +212,9 @@ impl TitleScreenState {
     pub(crate) fn at(self, now_ms: u64) -> Self {
         match self {
             Self::Waiting => Self::FadingSince(now_ms),
-            Self::FadingSince(start) if now_ms.saturating_sub(start) > FADE_DELAY_MS + FADE_MS => {
+            Self::FadingSince(start)
+                if now_ms.saturating_sub(start) > FADE_DELAY_MS + u64::from(FADE_MS) =>
+            {
                 Self::Shown
             }
             Self::FadingSince(_) | Self::Shown => self,
@@ -225,9 +227,14 @@ impl TitleScreenState {
             return 255;
         };
         let elapsed = now_ms.saturating_sub(start);
-        let shown = elapsed.saturating_sub(FADE_DELAY_MS).min(FADE_MS);
+        let fading = u32::try_from(elapsed.saturating_sub(FADE_DELAY_MS))
+            .ok()
+            .filter(|&shown| shown < FADE_MS);
+        let Some(shown) = fading else {
+            return 255;
+        };
         let scaled = shown * 255;
-        u32::try_from(scaled / FADE_MS + u64::from(!scaled.is_multiple_of(FADE_MS))).unwrap_or(255)
+        scaled / FADE_MS + u32::from(!scaled.is_multiple_of(FADE_MS))
     }
 }
 

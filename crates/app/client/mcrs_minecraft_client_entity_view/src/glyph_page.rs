@@ -1,3 +1,4 @@
+use core::num::NonZero;
 use std::collections::HashMap;
 
 use crate::sign_text_layout::SignQuad;
@@ -41,6 +42,10 @@ pub(crate) struct TextAssets {
     pub(crate) image: Handle<Image>,
 }
 
+const CELL_WIDTH: NonZero<u32> = NonZero::new(CELL as u32).unwrap();
+const MISSING_WIDTH: NonZero<u32> = NonZero::new(MISSING_GLYPH_SIZE.0).unwrap();
+const REGION_WIDTH: NonZero<u32> = NonZero::new((COLUMNS * CELL) as u32).unwrap();
+
 pub(crate) struct GlyphPage {
     width: u32,
     pub(crate) size: Vec2,
@@ -53,14 +58,14 @@ pub(crate) struct GlyphPage {
 
 impl GlyphPage {
     pub(crate) fn new(font: &Font) -> (Self, Vec<u8>, u32) {
-        let region = UVec2::new((COLUMNS * CELL) as u32, (ROWS * CELL) as u32);
+        let region = UVec2::new(REGION_WIDTH.get(), (ROWS * CELL) as u32);
         let missing = UVec2::from(MISSING_GLYPH_SIZE);
         let bitmaps: Vec<_> = font.bitmap_pages().collect();
         let width = bitmaps
             .iter()
             .map(|(_, page)| {
                 let (width, _) = page.size();
-                width
+                width.get()
             })
             .chain([region.x, missing.x])
             .max()
@@ -69,28 +74,36 @@ impl GlyphPage {
             .iter()
             .map(|(_, page)| {
                 let (_, height) = page.size();
-                height
+                height.get()
             })
             .sum::<u32>()
             + missing.y
             + region.y;
         let mut pixels = vec![0; (width * height * 4) as usize];
         let mut y = 0;
-        let mut place = |pixels: &mut Vec<u8>, source: &[u8], size: UVec2| {
+        let mut place = |pixels: &mut Vec<u8>, source: &[u8], size_x: NonZero<u32>, size_y: u32| {
             let at = UVec2::new(0, y);
-            blit(pixels, width, at, source, size.x);
-            y += size.y;
+            blit(pixels, width, at, source, size_x);
+            y += size_y;
             at.as_vec2()
         };
         let bitmaps = bitmaps
             .into_iter()
             .map(|(index, page)| {
-                let size = UVec2::from(page.size());
-                (index, place(&mut pixels, page.pixels(), size))
+                let (size_x, size_y) = page.size();
+                (
+                    index,
+                    place(&mut pixels, page.pixels(), size_x, size_y.get()),
+                )
             })
             .collect();
-        let missing = place(&mut pixels, &missing_glyph_pixels(), missing);
-        let unifont = place(&mut pixels, &[], region);
+        let missing = place(
+            &mut pixels,
+            &missing_glyph_pixels(),
+            MISSING_WIDTH,
+            missing.y,
+        );
+        let unifont = place(&mut pixels, &[], REGION_WIDTH, region.y);
         let page = Self {
             width,
             size: Vec2::new(width as f32, height as f32),
@@ -145,21 +158,14 @@ impl GlyphPage {
             };
             let (x, y) = cell_origin(cell);
             let at = self.unifont.as_uvec2() + UVec2::new(x, y);
-            blit(pixels, self.width, at, &cell_pixels, CELL as u32);
+            blit(pixels, self.width, at, &cell_pixels, CELL_WIDTH);
         }
     }
 }
 
-fn blit(target: &mut [u8], stride: u32, at: UVec2, source: &[u8], width: u32) {
-    let row = width as usize * 4;
-    if row == 0 {
-        return;
-    }
-    for (line, source_row) in source
-        .chunks(row)
-        .take_while(|chunk| chunk.len() == row)
-        .enumerate()
-    {
+fn blit(target: &mut [u8], stride: u32, at: UVec2, source: &[u8], width: NonZero<u32>) {
+    let row = width.get() as usize * 4;
+    for (line, source_row) in source.chunks(row).take(source.len() / row).enumerate() {
         let start = ((at.y as usize + line) * stride as usize + at.x as usize) * 4;
         if let Some(target) = target.get_mut(start..start + row) {
             target.copy_from_slice(source_row);

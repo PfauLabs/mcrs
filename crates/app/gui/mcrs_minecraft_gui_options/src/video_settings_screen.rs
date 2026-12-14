@@ -474,9 +474,11 @@ pub(crate) fn ctrl_wheel_gui_scale(
         return;
     }
     let y = std::mem::take(&mut scroll.delta.y);
-    if let Some(scale) =
-        wheel_gui_scale(options.gui_scale, GuiSize::auto_scale(size.framebuffer), y)
-    {
+    if let Some(scale) = wheel_gui_scale(
+        options.gui_scale,
+        GuiSize::auto_scale(size.framebuffer).get(),
+        y,
+    ) {
         options
             .reborrow()
             .map_unchanged(|options| &mut options.gui_scale)

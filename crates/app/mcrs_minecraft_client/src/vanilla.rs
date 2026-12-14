@@ -486,8 +486,8 @@ fn font_pages(files: Files) -> Result<(Font, Vec<(usize, Image)>), String> {
             let (width, height) = page.size();
             let mut image = Image::new(
                 Extent3d {
-                    width,
-                    height,
+                    width: width.get(),
+                    height: height.get(),
                     depth_or_array_layers: 1,
                 },
                 TextureDimension::D2,
