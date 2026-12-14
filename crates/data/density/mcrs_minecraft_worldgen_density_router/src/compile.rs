@@ -776,7 +776,9 @@ impl<'a> Compiler<'a> {
     fn sub(&mut self, left: NodeId, right: NodeId) -> NodeId {
         match (self.as_constant(left), self.as_constant(right)) {
             (Some(a), Some(b)) => self.constant(a - b),
-            (Some(value), None) => self.const_binary(BinaryOp::Sub, right, value, true),
+            (Some(value), None) => {
+                self.const_binary(BinaryOp::Sub, right, value, Operands::Swapped)
+            }
             (None, Some(c)) => self.affine(left, 1.0, -c),
             (None, None) => self.binary(BinaryOp::Sub, left, right),
         }
@@ -794,7 +796,9 @@ impl<'a> Compiler<'a> {
     fn div(&mut self, left: NodeId, right: NodeId) -> NodeId {
         match (self.as_constant(left), self.as_constant(right)) {
             (Some(a), Some(b)) => self.constant(a / b),
-            (Some(value), None) => self.const_binary(BinaryOp::Div, right, value, true),
+            (Some(value), None) => {
+                self.const_binary(BinaryOp::Div, right, value, Operands::Swapped)
+            }
             (None, Some(c)) => self.affine(left, 1.0 / c, 0.0),
             (None, None) => self.binary(BinaryOp::Div, left, right),
         }
@@ -831,13 +835,20 @@ impl<'a> Compiler<'a> {
             return if left_wins { left } else { right };
         }
         match constants {
-            (Some(value), None) => self.const_binary(op, right, value, false),
-            (None, Some(value)) => self.const_binary(op, left, value, false),
+            (Some(value), None) => self.const_binary(op, right, value, Operands::Direct),
+            (None, Some(value)) => self.const_binary(op, left, value, Operands::Direct),
             _ => self.binary(op, left, right),
         }
     }
 
-    fn const_binary(&mut self, op: BinaryOp, input: NodeId, value: f32, swapped: bool) -> NodeId {
+    fn const_binary(
+        &mut self,
+        op: BinaryOp,
+        input: NodeId,
+        value: f32,
+        operands: Operands,
+    ) -> NodeId {
+        let swapped = operands == Operands::Swapped;
         self.intern(
             Key::ConstBinary(op, input, value.to_bits(), swapped),
             Node::ConstBinary {
@@ -852,7 +863,9 @@ impl<'a> Compiler<'a> {
     fn pow(&mut self, base: NodeId, exponent: NodeId) -> NodeId {
         match (self.as_constant(base), self.as_constant(exponent)) {
             (Some(a), Some(b)) => self.constant(numeric::pow_f32(a, b)),
-            (Some(value), None) => self.const_binary(BinaryOp::Pow, exponent, value, true),
+            (Some(value), None) => {
+                self.const_binary(BinaryOp::Pow, exponent, value, Operands::Swapped)
+            }
             (None, Some(value)) => self.const_exponent_pow(base, value),
             (None, None) => self.binary(BinaryOp::Pow, base, exponent),
         }
@@ -874,7 +887,7 @@ impl<'a> Compiler<'a> {
         match special {
             Some(id) if exponent >= 0.0 => id,
             Some(id) => self.unary(UnaryOp::Reciprocal, id),
-            None => self.const_binary(BinaryOp::Pow, base, exponent, false),
+            None => self.const_binary(BinaryOp::Pow, base, exponent, Operands::Direct),
         }
     }
 
@@ -1145,6 +1158,12 @@ impl NoiseKey {
             y_scale: y_scale.to_bits(),
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Operands {
+    Direct,
+    Swapped,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
