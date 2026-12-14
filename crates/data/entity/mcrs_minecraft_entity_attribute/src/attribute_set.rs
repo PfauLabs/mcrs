@@ -93,17 +93,10 @@ impl AttributeSet {
         modifier: InstanceModifier,
     ) -> Result<InstanceChange, AttributeError> {
         self.change(bases, attribute, |instance| {
-            let present = instance
-                .modifiers
-                .iter()
-                .find(|present| present.id() == modifier.id());
-            if present.is_some_and(|present| present.same_as(&modifier)) {
+            if holds_same(instance, &modifier) {
                 return InstanceChange::Unchanged;
             }
-            instance
-                .modifiers
-                .retain(|present| present.id() != modifier.id());
-            instance.modifiers.push(modifier);
+            replace_modifier(instance, modifier);
             InstanceChange::Changed
         })
     }
@@ -151,6 +144,15 @@ impl AttributeSet {
         edit: impl FnOnce(&mut Instance) -> R,
     ) -> Result<R, AttributeError> {
         let type_base = bases.base(attribute).ok_or(AttributeError::NotInSet)?;
+        Ok(self.edit_of_type(attribute, type_base, edit))
+    }
+
+    pub(crate) fn edit_of_type<R>(
+        &mut self,
+        attribute: Attribute,
+        type_base: f64,
+        edit: impl FnOnce(&mut Instance) -> R,
+    ) -> R {
         if let Some(instance) = self
             .instances
             .iter_mut()
@@ -160,14 +162,14 @@ impl AttributeSet {
             self.instances.retain(|instance| {
                 instance.attribute != attribute || !instance.is_new_of_type(type_base)
             });
-            return Ok(result);
+            return result;
         }
         let mut instance = Instance::new_of_type(attribute, type_base);
         let result = edit(&mut instance);
         if !instance.is_new_of_type(type_base) {
             self.insert(instance);
         }
-        Ok(result)
+        result
     }
 
     fn insert(&mut self, instance: Instance) {
@@ -182,6 +184,21 @@ impl AttributeSet {
     }
 }
 
-fn has_modifier(instance: &Instance, id: ResourceLocation<'_>) -> bool {
+pub(crate) fn holds_same(instance: &Instance, modifier: &InstanceModifier) -> bool {
+    instance
+        .modifiers
+        .iter()
+        .find(|present| present.id() == modifier.id())
+        .is_some_and(|present| present.same_as(modifier))
+}
+
+pub(crate) fn replace_modifier(instance: &mut Instance, modifier: InstanceModifier) {
+    instance
+        .modifiers
+        .retain(|present| present.id() != modifier.id());
+    instance.modifiers.push(modifier);
+}
+
+pub(crate) fn has_modifier(instance: &Instance, id: ResourceLocation<'_>) -> bool {
     instance.modifiers.iter().any(|present| present.id() == id)
 }

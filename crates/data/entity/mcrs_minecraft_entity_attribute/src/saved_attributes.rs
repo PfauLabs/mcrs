@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::attribute_instances::AttributeInstances;
-use crate::attribute_set::AttributeSet;
+use crate::attribute_set::{AttributeSet, holds_same, replace_modifier};
 use crate::instance::Instance;
 use crate::saved_attribute::SavedAttribute;
 use crate::saved_modifier::SavedModifier;
@@ -32,17 +32,18 @@ impl SavedAttributes {
     pub fn into_instances(self, bases: AttributeBases) -> AttributeInstances {
         let mut set = AttributeSet::new();
         for compound in self.attributes {
-            if set.set_base(bases, compound.id, compound.base).is_err() {
+            let Some(type_base) = bases.base(compound.id) else {
                 continue;
-            }
-            for modifier in compound.modifiers {
-                if set
-                    .set_modifier(bases, compound.id, modifier.into_modifier())
-                    .is_err()
-                {
-                    break;
+            };
+            set.edit_of_type(compound.id, type_base, |instance| {
+                instance.base = compound.base;
+                for modifier in compound.modifiers {
+                    let modifier = modifier.into_modifier();
+                    if !holds_same(instance, &modifier) {
+                        replace_modifier(instance, modifier);
+                    }
                 }
-            }
+            });
         }
         AttributeInstances::with_set(bases, set)
     }

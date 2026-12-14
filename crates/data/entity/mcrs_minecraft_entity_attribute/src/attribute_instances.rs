@@ -1,8 +1,8 @@
 use core::mem;
 
-#[cfg(feature = "wire")]
-use crate::attribute_error::AttributeError;
 use crate::attribute_set::AttributeSet;
+#[cfg(feature = "wire")]
+use crate::attribute_set::has_modifier;
 #[cfg(feature = "wire")]
 use crate::attribute_snapshot::AttributeSnapshot;
 use crate::instance_change::InstanceChange;
@@ -109,24 +109,17 @@ impl AttributeInstances {
         if holds(base, modifiers, snapshot) {
             return Ok(InstanceChange::Unchanged);
         }
-        if self
-            .set
-            .set_base(self.bases, attribute, snapshot.base)
-            .is_err()
-            || self.set.clear_modifiers(self.bases, attribute).is_err()
-        {
-            return Ok(InstanceChange::Unchanged);
-        }
-        for modifier in &snapshot.modifiers {
-            match self.set.add_modifier(
-                self.bases,
-                attribute,
-                InstanceModifier::transient(modifier),
-            ) {
-                Ok(()) | Err(AttributeError::ModifierPresent) => {}
-                Err(AttributeError::NotInSet) => return Ok(InstanceChange::Unchanged),
+        self.set.edit_of_type(attribute, type_base, |instance| {
+            instance.base = snapshot.base;
+            instance.modifiers.clear();
+            for modifier in &snapshot.modifiers {
+                if !has_modifier(instance, modifier.id) {
+                    instance
+                        .modifiers
+                        .push(InstanceModifier::transient(modifier));
+                }
             }
-        }
+        });
         self.dirty = self.dirty.with(attribute);
         Ok(InstanceChange::Changed)
     }
