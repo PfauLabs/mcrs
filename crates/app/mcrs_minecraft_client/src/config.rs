@@ -155,9 +155,9 @@ impl Knobs {
                 format_args!("expected a render distance from 2 to {MAX_VIEW_DISTANCE} columns"),
             )
             .or(options.view_distance);
-        options.vsync = self.flag("VSYNC", options.vsync);
+        options.vsync = self.flag("VSYNC").unwrap_or(options.vsync);
         options.fullscreen =
-            self.flag("FULLSCREEN", options.fullscreen) && self.resolution().is_none();
+            self.flag("FULLSCREEN").unwrap_or(options.fullscreen) && self.resolution().is_none();
         options
     }
 
@@ -246,15 +246,14 @@ impl Knobs {
         }
     }
 
-    pub(crate) fn flag(&self, name: &str, default: bool) -> bool {
-        match self.knob(name).map(str::trim) {
-            Some("0" | "false" | "off" | "no") => false,
-            Some("1" | "true" | "on" | "yes") => true,
-            Some(other) => {
+    pub(crate) fn flag(&self, name: &str) -> Option<bool> {
+        match self.knob(name).map(str::trim)? {
+            "0" | "false" | "off" | "no" => Some(false),
+            "1" | "true" | "on" | "yes" => Some(true),
+            other => {
                 eprintln!("MCRS_{name}={other} takes 0 or 1");
-                default
+                None
             }
-            None => default,
         }
     }
 
@@ -264,7 +263,7 @@ impl Knobs {
 
     #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
     pub fn open_to_lan(&self) -> bool {
-        self.flag("OPEN_TO_LAN", false)
+        self.flag("OPEN_TO_LAN") == Some(true)
     }
 
     #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
@@ -300,11 +299,11 @@ impl Knobs {
     }
 
     pub fn chunk_map(&self) -> bool {
-        self.flag("CHUNK_MAP", false)
+        self.flag("CHUNK_MAP") == Some(true)
     }
 
     pub fn light_levels(&self) -> bool {
-        self.flag("LIGHT_LEVELS", false)
+        self.flag("LIGHT_LEVELS") == Some(true)
     }
 
     pub fn async_threads(&self) -> usize {
@@ -372,11 +371,11 @@ impl Knobs {
     }
 
     pub fn occlusion(&self) -> bool {
-        self.flag("OCCLUSION", true)
+        self.flag("OCCLUSION") != Some(false)
     }
 
     pub fn cave(&self) -> bool {
-        self.flag("CAVE", true)
+        self.flag("CAVE") != Some(false)
     }
 
     pub(crate) fn parsed<T: std::str::FromStr>(
@@ -517,7 +516,7 @@ impl Knobs {
 impl Knobs {
     pub fn dev(&self) -> DevKnobs {
         DevKnobs {
-            play_at_start: self.flag("PLAY", false),
+            play_at_start: self.flag("PLAY") == Some(true),
             raster_fraction: self.raster_fraction(),
             draw_mask: self.draw_mask(),
             sky_draws_only: self.sky_draws_only(),
@@ -528,14 +527,14 @@ impl Knobs {
             #[cfg(not(target_family = "wasm"))]
             chunk_guard: guard(self.knob("CHUNK_GUARD")),
             #[cfg(not(target_family = "wasm"))]
-            hot_clocks: self.flag("HOT", false),
+            hot_clocks: self.flag("HOT") == Some(true),
             #[cfg(not(target_family = "wasm"))]
             monitor_primary: self.knob("MONITOR").map(str::trim) == Some("primary"),
             census_interval: self
                 .knob("CENSUS")
                 .map(|spec| spec.trim().parse().unwrap_or(1.0)),
             #[cfg(feature = "telemetry-tracy")]
-            tracy_preview: self.flag("TRACY_PREVIEW", false),
+            tracy_preview: self.flag("TRACY_PREVIEW") == Some(true),
             upload_budget: self.upload_budget(),
         }
     }

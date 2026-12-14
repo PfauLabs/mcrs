@@ -248,12 +248,19 @@ enum EntityDraw {
     Split,
 }
 
+/// What a gbuffer pass does with the contents of its targets.
+#[derive(Clone, Copy)]
+enum Targets {
+    Clear,
+    Load,
+}
+
 /// A gbuffer render pass on `targets`, cleared or loaded.
 fn gbuffer_pass<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
     targets: &'a [wgpu::TextureView],
     label: &str,
-    clear: bool,
+    load: Targets,
 ) -> wgpu::RenderPass<'a> {
     let colors: Vec<Option<wgpu::RenderPassColorAttachment<'_>>> = targets[..3]
         .iter()
@@ -263,10 +270,9 @@ fn gbuffer_pass<'a>(
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: if clear {
-                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
-                    } else {
-                        wgpu::LoadOp::Load
+                    load: match load {
+                        Targets::Clear => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        Targets::Load => wgpu::LoadOp::Load,
                     },
                     store: wgpu::StoreOp::Store,
                 },
@@ -279,10 +285,9 @@ fn gbuffer_pass<'a>(
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view: &targets[3],
             depth_ops: Some(wgpu::Operations {
-                load: if clear {
-                    wgpu::LoadOp::Clear(0.0)
-                } else {
-                    wgpu::LoadOp::Load
+                load: match load {
+                    Targets::Clear => wgpu::LoadOp::Clear(0.0),
+                    Targets::Load => wgpu::LoadOp::Load,
                 },
                 store: wgpu::StoreOp::Store,
             }),
@@ -303,10 +308,10 @@ fn draw_gbuffer(
 ) {
     match draw {
         EntityDraw::None => {
-            gbuffer_pass(encoder, targets, "gbuffer no entities", true);
+            gbuffer_pass(encoder, targets, "gbuffer no entities", Targets::Clear);
         }
         EntityDraw::All => {
-            let mut pass = gbuffer_pass(encoder, targets, "gbuffer entities", true);
+            let mut pass = gbuffer_pass(encoder, targets, "gbuffer entities", Targets::Clear);
             match std::env::var("MCRS_DRAW_ONLY").as_deref() {
                 Ok("full_rigs") => entity_gpu.encode_draw_full_rigs(&mut pass),
                 Ok("impostors") => entity_gpu.encode_draw_impostors(&mut pass),
@@ -318,13 +323,13 @@ fn draw_gbuffer(
                 encoder,
                 targets,
                 "gbuffer full rigs",
-                true,
+                Targets::Clear,
             ));
             entity_gpu.encode_draw_impostors(&mut gbuffer_pass(
                 encoder,
                 targets,
                 "gbuffer impostors",
-                false,
+                Targets::Load,
             ));
         }
     }
