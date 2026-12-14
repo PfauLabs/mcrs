@@ -102,6 +102,7 @@ fn container(
     c.put_list("palette", (0..len).map(entry).collect());
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(min_bits);
+        let bits = mcrs_minecraft_chunk::Bits::new(bits).unwrap();
         let indices: Vec<u16> = (0..cells).map(|_| rng.below(len) as u16).collect();
         c.put(
             "data",

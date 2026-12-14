@@ -12,7 +12,7 @@ pub use container::{AbstractCube, HeterogeneousPaletteData, PalettedContainer};
 pub use light::{BlockLight, LightLayer, SkyLight};
 pub use light_storage::LightStorage;
 pub use nibbles::SectionNibbles;
-pub use packed_array::{DataLength, PackedArray, RemapError};
+pub use packed_array::{Bits, DataLength, PackedArray, RemapError};
 pub use section::SectionKind;
 pub use voxel_palette::{ChunkBlocks, SharedVoxelPalette, VoxelId, VoxelPalette};
 

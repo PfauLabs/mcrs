@@ -1,4 +1,3 @@
-use crate::PackedArray;
 use core::num::NonZeroU32;
 use mcrs_voxel::SectionPos;
 
@@ -14,11 +13,13 @@ pub struct ColumnHeights {
 impl ColumnHeights {
     pub fn new(height: u32, min_y: i32) -> Self {
         let bits = (u32::BITS - height.leading_zeros()).max(1);
+        let per_long = NonZeroU32::new(64 / bits).unwrap_or(NonZeroU32::MIN);
+        let area = SectionPos::AREA as u32;
+        let words = area / per_long + u32::from(area % per_long != 0);
         Self {
-            longs: vec![0; PackedArray::packed_len(bits, SectionPos::AREA)],
+            longs: vec![0; words as usize],
             bits,
-            per_long: NonZeroU32::new(PackedArray::entries_per_long(bits) as u32)
-                .unwrap_or(NonZeroU32::MIN),
+            per_long,
             height,
             min_y,
         }

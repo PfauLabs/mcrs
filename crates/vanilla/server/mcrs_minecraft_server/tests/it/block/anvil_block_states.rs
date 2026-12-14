@@ -55,6 +55,7 @@ fn section(y: i8, palette: Vec<NbtTag>) -> NbtTag {
     states.put_list("palette", palette);
     if len > 1 {
         let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(4);
+        let bits = mcrs_minecraft_chunk::Bits::new(bits).unwrap();
         let indices: Vec<u16> = (0..4096).map(|i| (i % len) as u16).collect();
         states.put(
             "data",

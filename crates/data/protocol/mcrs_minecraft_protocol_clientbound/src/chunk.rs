@@ -3,7 +3,7 @@ use bitfield_struct::bitfield;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 use mcrs_minecraft_chunk::{
-    DataLength, PackedArray, PalettedContainer, RemapError, SectionKind, VoxelId,
+    Bits, DataLength, PackedArray, PalettedContainer, RemapError, SectionKind, VoxelId,
 };
 use mcrs_minecraft_nbt::END_ID;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
@@ -273,22 +273,24 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
     match V::Section::network_form(data.palette().len(), direct_bits) {
         PaletteForm::Single => bail!("a heterogeneous container holds two values"),
         PaletteForm::Indirect { bits } => {
+            let width = Bits::new(bits).context("a palette index is wider than 32 bits")?;
             (bits as u8).encode(&mut w)?;
             VarInt(data.palette().len() as i32).encode(&mut w)?;
             for value in data.palette() {
                 encode_registry_id((*value).into(), &mut w)?;
             }
-            write_words(data.packed_index_words(bits), w)
+            write_words(data.packed_index_words(width), w)
         }
         PaletteForm::Direct { bits } => {
             ensure!(
                 (1..=16).contains(&bits),
                 "a direct container cannot be packed at {bits} bits"
             );
+            let width = Bits::new(bits).context("a direct container is wider than 32 bits")?;
             (bits as u8).encode(&mut w)?;
             let cells = data.cube().as_flattened().as_flattened();
             let words =
-                PackedArray::pack_words(bits, cells, |&value| u32::from(Into::<u16>::into(value)));
+                PackedArray::pack_words(width, cells, |&value| u32::from(Into::<u16>::into(value)));
             write_words(words, w)
         }
     }
@@ -335,7 +337,9 @@ pub fn decode_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>
     };
 
     let entry_count = V::Section::ENTRY_COUNT;
-    let words = PackedArray::packed_len(storage_bits, entry_count);
+    let width = Bits::new(storage_bits)
+        .with_context(|| format!("a container cannot be packed at {storage_bits} bits"))?;
+    let words = PackedArray::packed_len(width, entry_count);
     ensure!(
         r.len() >= words * 8,
         "container of {bits_per_entry} bits per entry needs {words} packed longs, \
@@ -352,7 +356,7 @@ pub fn decode_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>
             length.found, length.expected
         ))
     };
-    let packed = PackedArray::new(storage_bits, &packed, entry_count).map_err(wrong_length)?;
+    let packed = PackedArray::new(width, &packed, entry_count).map_err(wrong_length)?;
 
     let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
     let cells = cube.as_flattened_mut().as_flattened_mut();

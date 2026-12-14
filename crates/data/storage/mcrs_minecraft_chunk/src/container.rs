@@ -1,4 +1,4 @@
-use crate::PackedArray;
+use crate::{Bits, PackedArray};
 use mcrs_voxel::{LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::hash::Hash;
@@ -141,17 +141,18 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
         }
     }
 
-    pub fn packed_indices(&self, bits: u32) -> Box<[i64]> {
+    pub fn packed_indices(&self, bits: Bits) -> Box<[i64]> {
         self.packed_index_words(bits).collect()
     }
 
-    pub fn packed_index_words(&self, bits: u32) -> impl Iterator<Item = i64> + '_ {
+    pub fn packed_index_words(&self, bits: Bits) -> impl Iterator<Item = i64> + '_ {
         debug_assert!(
-            bits >= PackedArray::bits_for(self.counts.len()),
-            "{bits} bits do not index a palette of {} entries",
+            bits.get() >= PackedArray::bits_for(self.counts.len()),
+            "{} bits do not index a palette of {} entries",
+            bits.get(),
             self.counts.len()
         );
-        debug_assert!(bits <= 15, "a palette index is at most 15 bits wide");
+        debug_assert!(bits.get() <= 15, "a palette index is at most 15 bits wide");
 
         let cells = self.cube.as_flattened().as_flattened();
         let mut last: Option<(V, u32)> = None;

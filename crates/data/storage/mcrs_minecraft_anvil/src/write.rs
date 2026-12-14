@@ -5,7 +5,7 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
+use mcrs_minecraft_chunk::{Bits, PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
 
 use crate::chunk::{Chunk, PackedData, RawChunk, RawLight, RawPalettedContainer, RawSection};
@@ -212,8 +212,8 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
             (sole.as_slice(), None)
         }
         PalettedContainer::Heterogeneous(data) => {
-            let bits = K::storage_bits(data.palette().len());
-            let packed = (bits > 0).then(|| PackedData(data.packed_indices(bits)));
+            let packed = Bits::new(K::storage_bits(data.palette().len()))
+                .map(|bits| PackedData(data.packed_indices(bits)));
             (data.palette(), packed)
         }
     };

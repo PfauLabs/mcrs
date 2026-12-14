@@ -94,7 +94,7 @@ fn the_three_forms_are_the_ones_under_test() {
     assert_eq!(indirect[..2], [4, 9], "four bits, then a palette of nine");
     assert_eq!(
         indirect.len(),
-        2 + 9 + 8 * PackedArray::packed_len(4, Blocks::ENTRY_COUNT)
+        2 + 9 + 8 * PackedArray::packed_len(bits_of(4), Blocks::ENTRY_COUNT)
     );
 
     let direct = encoded_blocks(&blocks(&block_ids(400)));
@@ -104,7 +104,7 @@ fn the_three_forms_are_the_ones_under_test() {
     );
     assert_eq!(
         direct.len(),
-        1 + 8 * PackedArray::packed_len(16, Blocks::ENTRY_COUNT),
+        1 + 8 * PackedArray::packed_len(bits_of(16), Blocks::ENTRY_COUNT),
         "no palette list"
     );
 
@@ -116,7 +116,7 @@ fn the_three_forms_are_the_ones_under_test() {
     );
     assert_eq!(
         biome_indirect.len(),
-        2 + 40 + 8 * PackedArray::packed_len(6, Biomes::ENTRY_COUNT)
+        2 + 40 + 8 * PackedArray::packed_len(bits_of(6), Biomes::ENTRY_COUNT)
     );
 }
 
@@ -147,7 +147,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
     for id in [2, 0, 1] {
         VarInt(id).encode(&mut bytes).unwrap();
     }
-    for word in &PackedArray::pack_from(4, &indices, |&index| u32::from(index)) {
+    for word in &PackedArray::pack_from(bits_of(4), &indices, |&index| u32::from(index)) {
         word.encode(&mut bytes).unwrap();
     }
     assert!(decoded_blocks(&mut bytes.as_slice()).is_err());
@@ -156,7 +156,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
 fn a_hand_built_direct_biome_container(declared_bits: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
     declared_bits.encode(&mut bytes).unwrap();
-    for _ in 0..PackedArray::packed_len(u32::from(declared_bits), Biomes::ENTRY_COUNT) {
+    for _ in 0..PackedArray::packed_len(bits_of(u32::from(declared_bits)), Biomes::ENTRY_COUNT) {
         0i64.encode(&mut bytes).unwrap();
     }
     bytes
@@ -298,4 +298,8 @@ fn light_rows_come_back_split_by_mask() {
         ..data
     };
     assert!(unpack_light_data(overlapping, 4).is_err());
+}
+
+fn bits_of(bits: u32) -> mcrs_minecraft_chunk::Bits {
+    mcrs_minecraft_chunk::Bits::new(bits).unwrap()
 }

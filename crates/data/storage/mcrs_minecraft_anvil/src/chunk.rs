@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{
-    PackedArray, PalettedContainer, RemapError, SectionKind, SectionNibbles, VoxelId,
+    Bits, PackedArray, PalettedContainer, RemapError, SectionKind, SectionNibbles, VoxelId,
 };
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::{ArrayKind, ArrayVisitor};
@@ -352,8 +352,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
             max: u16::MAX as usize + 1,
         });
     }
-    let bits = K::storage_bits(len);
-    if bits == 0 {
+    let Some(bits) = Bits::new(K::storage_bits(len)) else {
         if raw.data.is_some() {
             return Err(ChunkError::UnexpectedData { y, field });
         }
@@ -362,10 +361,14 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
             lookup,
             0,
         )?));
-    }
+    };
 
     let Some(data) = raw.data else {
-        return Err(ChunkError::MissingData { y, field, bits });
+        return Err(ChunkError::MissingData {
+            y,
+            field,
+            bits: bits.get(),
+        });
     };
     let data = data.0;
     let packed =
@@ -374,7 +377,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
             field,
             found: e.found,
             expected: e.expected,
-            bits,
+            bits: bits.get(),
         })?;
 
     if let Some(index) = packed.first_entry_past(len) {
@@ -397,7 +400,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
             field,
             found: e.found,
             expected: e.expected,
-            bits,
+            bits: bits.get(),
         },
         RemapError::PaletteIndex(index) => ChunkError::PaletteIndex {
             y,

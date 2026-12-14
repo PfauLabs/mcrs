@@ -1,3 +1,5 @@
+use core::num::{NonZeroU8, NonZeroUsize};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DataLength {
     pub found: usize,
@@ -16,15 +18,48 @@ impl From<DataLength> for RemapError {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bits {
+    width: NonZeroU8,
+    per_long: NonZeroUsize,
+}
+
+impl Bits {
+    pub const MAX: u32 = 32;
+
+    #[must_use]
+    pub fn new(width: u32) -> Option<Self> {
+        if width > Self::MAX {
+            return None;
+        }
+        Some(Self {
+            width: NonZeroU8::new(u8::try_from(width).ok()?)?,
+            per_long: NonZeroUsize::new(usize::try_from(64u32.checked_div(width)?).ok()?)?,
+        })
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn get(self) -> u32 {
+        self.width.get() as u32
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn entries_per_long(self) -> NonZeroUsize {
+        self.per_long
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct PackedArray<'a> {
-    bits: u32,
+    bits: Bits,
     words: &'a [i64],
     entry_count: usize,
 }
 
 impl<'a> PackedArray<'a> {
-    pub fn new(bits: u32, words: &'a [i64], entry_count: usize) -> Result<Self, DataLength> {
+    pub fn new(bits: Bits, words: &'a [i64], entry_count: usize) -> Result<Self, DataLength> {
         check_len(bits, words, entry_count)?;
         Ok(Self {
             bits,
@@ -44,30 +79,22 @@ impl<'a> PackedArray<'a> {
 
     #[inline]
     #[must_use]
-    pub const fn entries_per_long(bits: u32) -> usize {
-        64 / bits as usize
+    pub fn packed_len(bits: Bits, entry_count: usize) -> usize {
+        let per_long = bits.entries_per_long();
+        entry_count / per_long + usize::from(entry_count % per_long != 0)
     }
 
-    #[inline]
-    #[must_use]
-    pub const fn packed_len(bits: u32, entry_count: usize) -> usize {
-        entry_count.div_ceil(Self::entries_per_long(bits))
-    }
-
-    pub fn pack_from<T>(bits: u32, cells: &[T], id: impl FnMut(&T) -> u32) -> Box<[i64]> {
+    pub fn pack_from<T>(bits: Bits, cells: &[T], id: impl FnMut(&T) -> u32) -> Box<[i64]> {
         Self::pack_words(bits, cells, id).collect()
     }
 
     pub fn pack_words<'c, T>(
-        bits: u32,
+        bits: Bits,
         cells: &'c [T],
         mut id: impl FnMut(&T) -> u32 + 'c,
     ) -> impl Iterator<Item = i64> + 'c {
-        debug_assert!(
-            (1..=32).contains(&bits),
-            "an entry is 1 to 32 bits wide, not {bits}"
-        );
-        let per_long = Self::entries_per_long(bits);
+        let per_long = bits.entries_per_long().get();
+        let bits = bits.get();
         cells.chunks(per_long).map(move |chunk| {
             chunk.iter().enumerate().fold(0i64, |word, (slot, cell)| {
                 let value = u64::from(id(cell));
@@ -80,11 +107,13 @@ impl<'a> PackedArray<'a> {
     pub fn unpack_into(self, out: &mut [u16]) -> Result<(), DataLength> {
         let Self { bits, words, .. } = self;
         debug_assert!(
-            (1..=16).contains(&bits),
-            "an entry that is read as u16 is 1 to 16 bits wide, not {bits}"
+            bits.get() <= 16,
+            "an entry that is read as u16 is 1 to 16 bits wide, not {}",
+            bits.get()
         );
         check_len(bits, words, out.len())?;
-        let per_long = Self::entries_per_long(bits);
+        let per_long = bits.entries_per_long().get();
+        let bits = bits.get();
         let mask = (1u64 << bits) - 1;
         for (cells, &word) in out.chunks_mut(per_long).zip(words) {
             let mut word = word as u64;
@@ -99,7 +128,8 @@ impl<'a> PackedArray<'a> {
     pub fn remap_into<T: Copy>(self, table: &[T], out: &mut [T]) -> Result<(), RemapError> {
         let Self { bits, words, .. } = self;
         check_len(bits, words, out.len())?;
-        let per_long = Self::entries_per_long(bits);
+        let per_long = bits.entries_per_long().get();
+        let bits = bits.get();
         let mask = (1u64 << bits) - 1;
         for (cells, &word) in out.chunks_mut(per_long).zip(words) {
             let mut word = word as u64;
@@ -125,7 +155,8 @@ impl<'a> PackedArray<'a> {
             words,
             entry_count,
         } = self;
-        let per_long = Self::entries_per_long(bits);
+        let per_long = bits.entries_per_long().get();
+        let bits = bits.get();
         let mask = (1u64 << bits) - 1;
         words
             .iter()
@@ -143,13 +174,15 @@ impl<'a> PackedArray<'a> {
             entry_count,
         } = self;
         debug_assert!(
-            (1..=16).contains(&bits),
-            "an entry that is read as u16 is 1 to 16 bits wide, not {bits}"
+            bits.get() <= 16,
+            "an entry that is read as u16 is 1 to 16 bits wide, not {}",
+            bits.get()
         );
+        let per_long = bits.entries_per_long().get();
+        let bits = bits.get();
         if limit >= 1usize << bits {
             return false;
         }
-        let per_long = Self::entries_per_long(bits);
         let full = entry_count / per_long;
         let (lo_lanes, lo_carries, lo_addend) = even_lanes(bits, per_long, limit as u64);
         let (hi_lanes, hi_carries, hi_addend) = even_lanes(bits, per_long - 1, limit as u64);
@@ -180,7 +213,7 @@ impl<'a> PackedArray<'a> {
     }
 }
 
-fn check_len(bits: u32, words: &[i64], entry_count: usize) -> Result<(), DataLength> {
+fn check_len(bits: Bits, words: &[i64], entry_count: usize) -> Result<(), DataLength> {
     let expected = PackedArray::packed_len(bits, entry_count);
     if words.len() == expected {
         Ok(())
