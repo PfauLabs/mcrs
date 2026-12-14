@@ -25,6 +25,8 @@ fn path(text: &str) -> NbtPath {
 
 fn selected(text: &str, root: &NbtTag) -> Vec<NbtTag> {
     let mut selected = Vec::new();
-    path(text).select(root, &mut selected);
+    if let Err(nothing) = path(text).try_select(root, &mut selected) {
+        assert!(selected.is_empty(), "{text}: {nothing}");
+    }
     selected.into_iter().map(SelectedTag::into_owned).collect()
 }

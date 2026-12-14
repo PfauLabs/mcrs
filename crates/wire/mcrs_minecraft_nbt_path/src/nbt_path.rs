@@ -21,10 +21,6 @@ impl NbtPath {
         NbtPath { nodes, ends }
     }
 
-    pub fn select<'t>(&self, root: &'t NbtTag, out: &mut Vec<SelectedTag<'t>>) {
-        self.try_select(root, out).unwrap_or_default();
-    }
-
     pub fn try_select<'t>(
         &self,
         root: &'t NbtTag,
