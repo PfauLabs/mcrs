@@ -12,7 +12,7 @@ use crate::level::{BlockColumn, LightLevel};
 use crate::region::{ErasePlan, Influence, Regions, SectionErase};
 use crate::relax::relax;
 use crate::spread_table::SpreadTable;
-use crate::world::{Edit, LightWorld, Section, SkyFloor};
+use crate::world::{Edit, LightWorld, Section, SkyFloor, holds_emitter};
 use mcrs_minecraft_chunk::LightStorage;
 use mcrs_minecraft_core::Direction;
 
@@ -679,7 +679,11 @@ impl LightWorld {
             return None;
         }
         Arc::make_mut(&mut section.blocks).set(LocalPos::from(pos), block);
-        section.emits |= !registry.emission(block.into()).is_zero();
+        if !registry.emission(block.into()).is_zero() {
+            section.emits = true;
+        } else if !registry.emission(old.into()).is_zero() {
+            section.emits = holds_emitter(&registry, &section.blocks);
+        }
         self.forget_column_surface(ColumnPos::from(pos));
 
         let column = BlockColumn { x: pos.x, z: pos.z };

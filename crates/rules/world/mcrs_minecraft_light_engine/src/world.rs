@@ -27,13 +27,7 @@ pub struct Section {
 
 impl Section {
     pub fn new(registry: &LightRegistry, entity: u64, blocks: Arc<SectionBlocks>) -> Self {
-        let emits = match &blocks.0 {
-            PalettedContainer::Homogeneous(block) => !registry.emission((*block).into()).is_zero(),
-            PalettedContainer::Heterogeneous(data) => data
-                .palette
-                .iter()
-                .any(|block| !registry.emission((*block).into()).is_zero()),
-        };
+        let emits = holds_emitter(registry, &blocks);
         Self {
             entity,
             blocks,
@@ -49,6 +43,16 @@ impl Section {
             LightLayer::Block => &self.block_light,
             LightLayer::Sky => &self.sky_light,
         }
+    }
+}
+
+pub(crate) fn holds_emitter(registry: &LightRegistry, blocks: &SectionBlocks) -> bool {
+    match &blocks.0 {
+        PalettedContainer::Homogeneous(block) => !registry.emission((*block).into()).is_zero(),
+        PalettedContainer::Heterogeneous(data) => data
+            .palette
+            .iter()
+            .any(|block| !registry.emission((*block).into()).is_zero()),
     }
 }
 

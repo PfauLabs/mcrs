@@ -550,3 +550,22 @@ mod exhaustive {
         world.check_against_reference();
     }
 }
+
+#[test]
+fn a_section_stops_emitting_when_its_last_emitter_goes() {
+    let mut world = TestWorld::new(1, 1, 1);
+    let pos = BlockPos::new(8, 8, 8);
+    let emits = |world: &TestWorld| {
+        world
+            .world
+            .section(SectionPos::new(0, 0, 0))
+            .expect("a loaded section")
+            .emits
+    };
+    world.set(pos, TORCH);
+    assert!(emits(&world), "the torch emits");
+
+    world.set(pos, AIR);
+
+    assert!(!emits(&world), "no emitter is left in the section");
+}
