@@ -5,6 +5,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_registry_fixtures::workspace_root;
 
 const FRAME_TIMEOUT: Duration = Duration::from_secs(180);
 
@@ -91,8 +92,4 @@ impl Drop for McrsClient {
 fn client_binary() -> OsString {
     std::env::var_os("MCRS_SCENE_CLIENT")
         .unwrap_or_else(|| env!("CARGO_BIN_EXE_mcrs_minecraft_client").into())
-}
-
-pub fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }

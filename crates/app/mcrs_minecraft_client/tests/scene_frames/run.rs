@@ -2,9 +2,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use mcrs_minecraft_fixtures::{Fixture, fixture};
+use mcrs_minecraft_registry_fixtures::workspace_root;
 use serde::Deserialize;
 
-use crate::client::{McrsClient, workspace_root};
+use crate::client::McrsClient;
 use crate::options;
 use crate::scene::{Action, CameraPose, Scene};
 use crate::server::VanillaServer;
