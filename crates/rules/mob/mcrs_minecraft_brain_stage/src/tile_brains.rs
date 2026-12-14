@@ -8,24 +8,26 @@ use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileBrains<B> {
-    pub(crate) ids: Vec<EntityId>,
     pub(crate) keys: Vec<EntityUuid>,
-    pub(crate) cadences: Vec<Cadence>,
-    pub(crate) wakes: Vec<u64>,
-    pub(crate) brains: Vec<B>,
+    pub(crate) rows: Vec<BrainRow<B>>,
     pub(crate) near_players: Vec<PlayerRow>,
     pub(crate) decisions: Vec<Decision>,
     pub(crate) evaluations: u64,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BrainRow<B> {
+    pub(crate) mob: EntityId,
+    pub(crate) cadence: Cadence,
+    pub(crate) wake: u64,
+    pub(crate) brain: B,
+}
+
 impl<B> Default for TileBrains<B> {
     fn default() -> Self {
         Self {
-            ids: Vec::new(),
             keys: Vec::new(),
-            cadences: Vec::new(),
-            wakes: Vec::new(),
-            brains: Vec::new(),
+            rows: Vec::new(),
             near_players: Vec::new(),
             decisions: Vec::new(),
             evaluations: 0,
@@ -45,12 +47,12 @@ pub struct BrainEntry<'a, B> {
 impl<B> TileBrains<B> {
     #[must_use]
     pub fn len(&self) -> usize {
-        self.ids.len()
+        self.rows.len()
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.ids.is_empty()
+        self.rows.is_empty()
     }
 
     #[must_use]
@@ -59,24 +61,21 @@ impl<B> TileBrains<B> {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = BrainEntry<'_, B>> {
-        self.ids
+        self.keys
             .iter()
-            .zip(&self.keys)
-            .zip(&self.cadences)
-            .zip(&self.wakes)
-            .zip(&self.brains)
-            .map(|((((&mob, &key), &cadence), &wake), brain)| BrainEntry {
-                mob,
+            .zip(&self.rows)
+            .map(|(&key, row)| BrainEntry {
+                mob: row.mob,
                 key,
-                cadence,
-                wake,
-                brain,
+                cadence: row.cadence,
+                wake: row.wake,
+                brain: &row.brain,
             })
     }
 
     #[expect(
         clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length, and the five arrays have the same length"
+        reason = "partition_point returns an index of at most the length, and keys and rows have the same length"
     )]
     pub(crate) fn insert(
         &mut self,
@@ -87,28 +86,28 @@ impl<B> TileBrains<B> {
         brain: B,
     ) {
         let at = self.keys.partition_point(|other| *other < key);
-        self.ids.insert(at, mob);
         self.keys.insert(at, key);
-        self.cadences.insert(at, cadence);
-        self.wakes.insert(at, wake);
-        self.brains.insert(at, brain);
+        self.rows.insert(
+            at,
+            BrainRow {
+                mob,
+                cadence,
+                wake,
+                brain,
+            },
+        );
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "binary_search returned an index inside keys, and the five arrays have the same length"
-    )]
     pub(crate) fn remove(&mut self, key: &EntityUuid) -> Option<Removed<B>> {
         let at = self.keys.binary_search(key).ok()?;
-        if at >= self.ids.len() {
-            return None;
-        }
+        let row = self.rows.extract_if(at..=at, |_| true).next()?;
+        let key = self.keys.extract_if(at..=at, |_| true).next()?;
         Some(Removed {
-            mob: self.ids.remove(at),
-            key: self.keys.remove(at),
-            cadence: self.cadences.remove(at),
-            wake: self.wakes.remove(at),
-            brain: self.brains.remove(at),
+            mob: row.mob,
+            key,
+            cadence: row.cadence,
+            wake: row.wake,
+            brain: row.brain,
         })
     }
 
@@ -118,39 +117,29 @@ impl<B> TileBrains<B> {
             .iter()
             .map(|key| keys.binary_search(key).is_ok())
             .collect();
-        let mut ids = extract(&mut self.ids, &leaves).into_iter();
-        let mut cadences = extract(&mut self.cadences, &leaves).into_iter();
-        let mut wakes = extract(&mut self.wakes, &leaves).into_iter();
-        let mut brains = extract(&mut self.brains, &leaves).into_iter();
-        let mut removed = Vec::new();
-        for key in extract(&mut self.keys, &leaves) {
-            let (Some(mob), Some(cadence), Some(wake), Some(brain)) =
-                (ids.next(), cadences.next(), wakes.next(), brains.next())
-            else {
-                break;
-            };
-            removed.push(Removed {
-                mob,
+        let rows = extract(&mut self.rows, &leaves);
+        let removed_keys = extract(&mut self.keys, &leaves);
+        removed_keys
+            .into_iter()
+            .zip(rows)
+            .map(|(key, row)| Removed {
+                mob: row.mob,
                 key,
-                cadence,
-                wake,
-                brain,
-            });
-        }
-        removed
+                cadence: row.cadence,
+                wake: row.wake,
+                brain: row.brain,
+            })
+            .collect()
     }
 
     pub(crate) fn insert_all(&mut self, entries: Vec<Removed<B>>) {
         if entries.is_empty() {
             return;
         }
-        let count = self.ids.len().saturating_add(entries.len());
+        let count = self.rows.len().saturating_add(entries.len());
         let mut merged = TileBrains {
-            ids: Vec::with_capacity(count),
             keys: Vec::with_capacity(count),
-            cadences: Vec::with_capacity(count),
-            wakes: Vec::with_capacity(count),
-            brains: Vec::with_capacity(count),
+            rows: Vec::with_capacity(count),
             near_players: core::mem::take(&mut self.near_players),
             decisions: core::mem::take(&mut self.decisions),
             evaluations: self.evaluations,
@@ -166,33 +155,32 @@ impl<B> TileBrains<B> {
             let Some(entry) = next else {
                 break;
             };
-            merged.ids.push(entry.mob);
             merged.keys.push(entry.key);
-            merged.cadences.push(entry.cadence);
-            merged.wakes.push(entry.wake);
-            merged.brains.push(entry.brain);
+            merged.rows.push(BrainRow {
+                mob: entry.mob,
+                cadence: entry.cadence,
+                wake: entry.wake,
+                brain: entry.brain,
+            });
         }
         *self = merged;
     }
 
     fn into_entries(self) -> impl Iterator<Item = Removed<B>> {
-        self.ids
+        self.keys
             .into_iter()
-            .zip(self.keys)
-            .zip(self.cadences)
-            .zip(self.wakes)
-            .zip(self.brains)
-            .map(|((((mob, key), cadence), wake), brain)| Removed {
-                mob,
+            .zip(self.rows)
+            .map(|(key, row)| Removed {
+                mob: row.mob,
                 key,
-                cadence,
-                wake,
-                brain,
+                cadence: row.cadence,
+                wake: row.wake,
+                brain: row.brain,
             })
     }
 
     pub(crate) fn position(&self, mob: EntityId) -> Option<usize> {
-        self.ids.iter().position(|id| *id == mob)
+        self.rows.iter().position(|row| row.mob == mob)
     }
 }
 

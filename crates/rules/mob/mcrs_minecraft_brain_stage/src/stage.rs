@@ -8,6 +8,7 @@ use crate::Replica;
 use crate::StageConfig;
 use crate::TileBrains;
 use crate::WakeMode;
+use crate::tile_brains::BrainRow;
 use crate::tile_brains::Removed;
 use glam::DVec3;
 use mcrs_minecraft_brain::Cadence;
@@ -212,29 +213,27 @@ impl<B> TileWork<'_, B> {
         brains.near_players.clear();
         for fact in cx.replica.facts(self.tile, tick) {
             if let Some(at) = brains.position(fact.mob)
-                && let (Some(wake), Some(cadence)) =
-                    (brains.wakes.get_mut(at), brains.cadences.get(at))
+                && let Some(row) = brains.rows.get_mut(at)
             {
-                *wake = (*wake).min(cadence.next_evaluation(tick));
+                row.wake = row.wake.min(row.cadence.next_evaluation(tick));
             }
         }
         let views = cx.replica.views(self.tile, tick);
         let mut loaded_range: Option<f64> = None;
         let TileBrains {
-            ids,
             keys,
-            cadences,
-            wakes,
-            brains: states,
+            rows,
             near_players,
             decisions,
             evaluations,
         } = brains;
-        let rows = ids.iter().zip(keys.iter()).zip(cadences.iter());
-        for (index, (((mob, key), cadence), (wake, brain))) in rows
-            .zip(wakes.iter_mut().zip(states.iter_mut()))
-            .enumerate()
-        {
+        for (index, (key, row)) in keys.iter().zip(rows.iter_mut()).enumerate() {
+            let BrainRow {
+                mob,
+                cadence,
+                wake,
+                brain,
+            } = row;
             if *wake > tick {
                 continue;
             }
