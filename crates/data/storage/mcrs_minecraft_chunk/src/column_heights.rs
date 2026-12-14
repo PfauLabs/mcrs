@@ -1,32 +1,28 @@
-use core::num::NonZeroU32;
+use crate::{Bits, PackedArray};
 use mcrs_voxel::SectionPos;
 
 #[derive(Debug, Clone)]
 pub struct ColumnHeights {
     longs: Vec<u64>,
-    bits: u32,
-    per_long: NonZeroU32,
+    bits: Bits,
     height: u32,
     min_y: i32,
 }
 
 impl ColumnHeights {
-    pub fn new(height: u32, min_y: i32) -> Self {
-        let bits = (u32::BITS - height.leading_zeros()).max(1);
-        let per_long = NonZeroU32::new(64 / bits).unwrap_or(NonZeroU32::MIN);
-        let area = SectionPos::AREA as u32;
-        let words = area / per_long + u32::from(area % per_long != 0);
-        Self {
-            longs: vec![0; words as usize],
+    pub fn new(height: u32, min_y: i32) -> Option<Self> {
+        let bits = Bits::new(u32::BITS - height.leading_zeros())?;
+        let words = PackedArray::packed_len(bits, SectionPos::AREA);
+        Some(Self {
+            longs: vec![0; words],
             bits,
-            per_long,
             height,
             min_y,
-        }
+        })
     }
 
     pub fn from_raw(height: u32, min_y: i32, longs: &[i64]) -> Option<Self> {
-        let mut heights = Self::new(height, min_y);
+        let mut heights = Self::new(height, min_y)?;
         if longs.len() != heights.longs.len() {
             return None;
         }
@@ -57,10 +53,11 @@ impl ColumnHeights {
 
     #[inline]
     fn slot(&self, x: usize, z: usize) -> (usize, u32, u64) {
-        let index = Self::index(x, z) as u32;
-        let word = index / self.per_long;
-        let shift = (index - word * self.per_long.get()) * self.bits;
-        (word as usize, shift, (1u64 << self.bits) - 1)
+        let index = Self::index(x, z);
+        let per_long = self.bits.entries_per_long();
+        let word = index / per_long;
+        let shift = (index - word * per_long.get()) as u32 * self.bits.get();
+        (word, shift, (1u64 << self.bits.get()) - 1)
     }
 
     pub fn get(&self, x: usize, z: usize) -> i32 {
@@ -89,6 +86,6 @@ impl ColumnHeights {
     }
 
     pub fn bits(&self) -> u32 {
-        self.bits
+        self.bits.get()
     }
 }

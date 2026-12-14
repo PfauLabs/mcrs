@@ -96,7 +96,13 @@ pub fn prime_column_heightmaps(
             merge_max(&mut motion.0, &built.motion.0);
             merge_max(&mut no_leaves.0, &built.no_leaves.0);
         } else {
-            let mut set = ColumnHeightmapSet::new(config.height, config.min_y);
+            let Some(mut set) = ColumnHeightmapSet::new(config.height, config.min_y) else {
+                tracing::error!(
+                    height = config.height,
+                    "dimension height has no heightmap width"
+                );
+                continue;
+            };
             merge_max(&mut set.surface.0, &built.surface.0);
             merge_max(&mut set.solid.0, &built.solid.0);
             merge_max(&mut set.motion.0, &built.motion.0);

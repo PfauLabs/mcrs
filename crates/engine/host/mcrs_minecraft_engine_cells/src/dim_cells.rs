@@ -1425,7 +1425,11 @@ mod tests {
     }
 
     fn column(inhabited_time: i64) -> StoredColumn {
-        let mut column = StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(0, 0));
+        let mut column = StoredColumn::new(
+            ChunkStatus::Full,
+            0,
+            ColumnHeightmapSet::new(16, 0).unwrap(),
+        );
         column.inhabited_time = inhabited_time;
         column
     }

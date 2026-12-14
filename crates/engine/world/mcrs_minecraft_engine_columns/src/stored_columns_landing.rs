@@ -389,7 +389,7 @@ pub(crate) mod tests {
         StoredColumn::new(
             mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
             0,
-            mcrs_minecraft_heightmap::ColumnHeightmapSet::new(0, 0),
+            mcrs_minecraft_heightmap::ColumnHeightmapSet::new(16, 0).unwrap(),
         )
     }
 
@@ -475,7 +475,7 @@ pub(crate) mod tests {
         assert_eq!(world.query::<&ColumnStructures>().iter(&world).count(), 1);
         assert_eq!(world.query::<&ColumnRecord>().iter(&world).count(), 1);
         let entity = world.get::<ColumnIndex>(dim).unwrap()[&column].entity;
-        let maps = mcrs_minecraft_heightmap::ColumnHeightmapSet::new(0, 0);
+        let maps = mcrs_minecraft_heightmap::ColumnHeightmapSet::new(16, 0).unwrap();
         world
             .entity_mut(entity)
             .insert((maps.surface, maps.solid, maps.motion, maps.no_leaves));

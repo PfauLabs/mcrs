@@ -96,13 +96,13 @@ pub struct ColumnHeightmapSet {
 }
 
 impl ColumnHeightmapSet {
-    pub fn new(height: u32, min_y: i32) -> Self {
-        Self {
-            surface: SurfaceHeightmap(ColumnHeights::new(height, min_y)),
-            solid: SolidHeightmap(ColumnHeights::new(height, min_y)),
-            motion: MotionHeightmap(ColumnHeights::new(height, min_y)),
-            no_leaves: NoLeavesHeightmap(ColumnHeights::new(height, min_y)),
-        }
+    pub fn new(height: u32, min_y: i32) -> Option<Self> {
+        Some(Self {
+            surface: SurfaceHeightmap(ColumnHeights::new(height, min_y)?),
+            solid: SolidHeightmap(ColumnHeights::new(height, min_y)?),
+            motion: MotionHeightmap(ColumnHeights::new(height, min_y)?),
+            no_leaves: NoLeavesHeightmap(ColumnHeights::new(height, min_y)?),
+        })
     }
 
     pub fn set(&mut self, kinds: HeightmapKinds, x: usize, z: usize, y: i32) {
@@ -276,7 +276,7 @@ fn descend<'a>(
     let min_y = first * SectionPos::SIZE as i32;
     let height = ((last - first + 1) * SectionPos::SIZE as i32) as u32;
 
-    let mut set = ColumnHeightmapSet::new(height, min_y);
+    let mut set = ColumnHeightmapSet::new(height, min_y)?;
     let mut open = [wanted; SectionPos::AREA];
     scan_down(
         &mut set,

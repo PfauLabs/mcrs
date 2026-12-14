@@ -686,7 +686,7 @@ mod tests {
     }
 
     fn full_maps() -> ColumnHeightmapSet {
-        let mut maps = ColumnHeightmapSet::new(16, 0);
+        let mut maps = ColumnHeightmapSet::new(16, 0).unwrap();
         for map in [
             &mut maps.surface.0,
             &mut maps.solid.0,
@@ -868,7 +868,10 @@ mod tests {
         for key in keys {
             heightmaps.put(
                 key,
-                NbtTag::LongArray(vec![0; ColumnHeights::new(16, 0).raw_longs().len()]),
+                NbtTag::LongArray(vec![
+                    0;
+                    ColumnHeights::new(16, 0).unwrap().raw_longs().len()
+                ]),
             );
         }
         root.put_component("Heightmaps", heightmaps);
@@ -1634,7 +1637,7 @@ mod tests {
         let (dirt, _) = section_at(Block::Dirt, 2);
         let (stone, mut chunk) = section_at(Block::Stone, 0);
         chunk.sections = vec![dirt, stone];
-        chunk.heightmaps = heightmaps_of(&ColumnHeightmapSet::new(48, 0));
+        chunk.heightmaps = heightmaps_of(&ColumnHeightmapSet::new(48, 0).unwrap());
 
         let read = stored(chunk).unwrap();
 

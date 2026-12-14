@@ -147,7 +147,8 @@ pub fn flat_snapshot(
     top: Option<i32>,
 ) -> FilledSnapshot {
     let terrain = top.map(|top| {
-        let mut heights = ColumnHeights::new(y_sections.len() as u32 * 16, y_sections[0] * 16);
+        let mut heights =
+            ColumnHeights::new(y_sections.len() as u32 * 16, y_sections[0] * 16).unwrap();
         for x in 0..16 {
             for z in 0..16 {
                 heights.set(x, z, top);

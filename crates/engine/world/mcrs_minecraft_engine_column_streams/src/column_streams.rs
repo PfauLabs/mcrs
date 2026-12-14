@@ -842,7 +842,10 @@ mod tests {
             .generate_through_world();
         let column = app
             .world_mut()
-            .spawn((ColumnSections::new(0, 0), ColumnHeightmapSet::new(16, 0)))
+            .spawn((
+                ColumnSections::new(0, 0),
+                ColumnHeightmapSet::new(16, 0).unwrap(),
+            ))
             .id();
         let dim = spawn_waiting_dimension(&mut app, waiting, column);
         app.add_systems(

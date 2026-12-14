@@ -177,9 +177,9 @@ mod tests {
         use mcrs_minecraft_protocol_clientbound::chunk::ChunkData;
         use std::borrow::Cow;
 
-        let mut surface = SurfaceHeightmap(ColumnHeights::new(384, -64));
-        let motion = MotionHeightmap(ColumnHeights::new(384, -64));
-        let no_leaves = NoLeavesHeightmap(ColumnHeights::new(384, -64));
+        let mut surface = SurfaceHeightmap(ColumnHeights::new(384, -64).unwrap());
+        let motion = MotionHeightmap(ColumnHeights::new(384, -64).unwrap());
+        let no_leaves = NoLeavesHeightmap(ColumnHeights::new(384, -64).unwrap());
         surface.0.set(3, 5, 70);
 
         let maps = client_heightmaps(&surface, &motion, &no_leaves);

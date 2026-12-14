@@ -99,7 +99,7 @@ fn naive_heightmaps(
     let first = *y_sections.first()?;
     let last = *y_sections.last()?;
     let min_y = first * 16;
-    let mut set = ColumnHeightmapSet::new(((last - first + 1) * 16) as u32, min_y);
+    let mut set = ColumnHeightmapSet::new(((last - first + 1) * 16) as u32, min_y)?;
     for kind in [
         HeightmapKinds::SURFACE,
         HeightmapKinds::SOLID,
@@ -269,7 +269,7 @@ fn spawn_column(
 
     let other_column = app
         .world_mut()
-        .spawn(ColumnHeightmapSet::new(height, min_y))
+        .spawn(ColumnHeightmapSet::new(height, min_y)?)
         .id();
     let mut other_index = ColumnIndex::default();
     other_index.insert(ColumnPos::new(0, 0), slot(other_column));
@@ -304,7 +304,7 @@ fn spawn_column(
     }
     let column = app
         .world_mut()
-        .spawn((chunks, ColumnHeightmapSet::new(height, min_y)))
+        .spawn((chunks, ColumnHeightmapSet::new(height, min_y)?))
         .id();
     let mut index = ColumnIndex::default();
     index.insert(ColumnPos::new(0, 0), slot(column));
@@ -427,10 +427,10 @@ fn priming_merges_partial_ranges_with_max() {
         .unwrap()
         .insert(ColumnPos::new(2, -3), slot(column));
 
-    let mut upper = ColumnHeightmapSet::new(64, 64);
+    let mut upper = ColumnHeightmapSet::new(64, 64).unwrap();
     upper.surface.0.set(1, 1, 90);
     upper.solid.0.set(1, 1, 64);
-    let mut lower = ColumnHeightmapSet::new(64, 0);
+    let mut lower = ColumnHeightmapSet::new(64, 0).unwrap();
     lower.surface.0.set(1, 1, 30);
     lower.solid.0.set(1, 1, 12);
 
@@ -463,7 +463,7 @@ fn priming_merges_partial_ranges_with_max() {
 
 #[test]
 fn heightmap_set_get_round_trip() {
-    let mut h = ColumnHeights::new(384, -64);
+    let mut h = ColumnHeights::new(384, -64).unwrap();
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let y = (z * SectionPos::SIZE + x) as i32 - 64;
@@ -480,7 +480,7 @@ fn heightmap_set_get_round_trip() {
 
 #[test]
 fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
-    let mut h = ColumnHeights::new(384, 0);
+    let mut h = ColumnHeights::new(384, 0).unwrap();
     h.set(0, 0, 5);
     h.set(1, 0, 10);
     h.set(2, 0, 15);

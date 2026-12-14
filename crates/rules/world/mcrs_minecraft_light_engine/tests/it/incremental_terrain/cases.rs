@@ -42,7 +42,7 @@ fn section_blocks(pos: SectionPos) -> SectionBlocks {
 }
 
 fn surface_of(column: ColumnPos) -> Arc<ColumnHeights> {
-    let mut surface = ColumnHeights::new((SECTIONS_Y * 16) as u32, 0);
+    let mut surface = ColumnHeights::new((SECTIONS_Y * 16) as u32, 0).unwrap();
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let top = surface_height(column.x * 16 + x as i32, column.z * 16 + z as i32);
