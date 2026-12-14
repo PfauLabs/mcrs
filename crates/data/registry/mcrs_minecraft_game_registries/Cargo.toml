@@ -49,3 +49,6 @@ mcrs_minecraft_world_preset.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_worldgen_fixtures.workspace = true
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_resource_id"]

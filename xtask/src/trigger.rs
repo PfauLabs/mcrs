@@ -17,6 +17,7 @@ pub enum Check {
     Keys,
     CrateMap,
     Debt,
+    UnusedDependencies,
 }
 
 impl Check {
@@ -39,6 +40,7 @@ impl Check {
             Check::Keys => "keys",
             Check::CrateMap => "crate-map",
             Check::Debt => "debt",
+            Check::UnusedDependencies => "unused-dependencies",
         }
     }
 
@@ -110,7 +112,7 @@ impl Trigger {
                 "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy, the tests and the builds"
             }
             Trigger::Lint => {
-                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no more expectations of clippy and the ECS lints than on the base, and deslop-please must report no finding"
+                "in CI on every pull request and every push to main: the commit checks over the whole branch, the crate map, the key sources regenerated when an input of the generator changed, then the ECS lints of the workspace, then the lint baseline: no unused dependency of a manifest, no more expectations of clippy and the ECS lints than on the base, and deslop-please must report no finding"
             }
             Trigger::Clippy => "in CI on every pull request and every push to main: clippy",
             Trigger::Test => {
@@ -152,7 +154,8 @@ impl Trigger {
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
     use Check::{
         Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
-        LayerDependencies, Layers, NoBevy, NoStd, Parity, Profiles, RegistryModel, Test, Wasm32,
+        LayerDependencies, Layers, NoBevy, NoStd, Parity, Profiles, RegistryModel, Test,
+        UnusedDependencies, Wasm32,
     };
     match trigger {
         Trigger::Edit => &[Fmt],
@@ -167,6 +170,7 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
             CrateMap,
             EcsLint,
             Debt,
+            UnusedDependencies,
         ],
         Trigger::Clippy => &[Clippy],
         Trigger::Test | Trigger::Full | Trigger::Gpu => &[Test],

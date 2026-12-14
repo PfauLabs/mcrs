@@ -76,3 +76,6 @@ default = ["client-jar"]
 client-jar = ["dep:mcrs_minecraft_client_jar"]
 world-access = ["mcrs_minecraft_engine_cells/world-access", "mcrs_minecraft_engine_edge/world-access"]
 telemetry-tracy = ["bevy_ecs/trace", "mcrs_minecraft_engine_connection/telemetry-tracy", "mcrs_minecraft_engine_world/telemetry-tracy", "mcrs_minecraft_engine_player/telemetry-tracy", "mcrs_minecraft_engine_bridge/telemetry-tracy"]
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_engine_player"]

@@ -55,7 +55,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint` |
+| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint`, `debt`, `unused-dependencies` |
 | `clippy` | `clippy` |
 | `test` | The tests of changed crates and their dependents, plus doctests when core, resource or voxel is selected. |
 | `portability` | `no-bevy`, `layers`, `example-dependencies`, `wasm32`, `no-std` |
@@ -69,6 +69,7 @@ Each trigger runs a fixed set of checks. Run `scripts/hooks/run-checks` with no 
 | `comments` | No comments in checked source and config files outside `examples/`, except `// SAFETY:` notes around Rust `unsafe` code. Files on the generated-file exemption list are skipped. `cargo run -p xtask -- strip-comments` removes prohibited comments. |
 | `parity` | Tests in parity files must load game fixtures; literal expectations fail the check. Vanilla claims against literals outside parity files give warnings when they load no fixture. [Specs and parity](/docs/en/contributing/specs-and-parity/) explains parity tests. |
 | `crate-map` | `docs/crates.md` must match the descriptions in all manifests under `crates/`. This is the package map to read before adding a helper or a type. |
+| `unused-dependencies` | `cargo-machete` must find no dependency that a crate does not use. A dependency that a macro expansion or a feature needs goes in `[package.metadata.cargo-machete] ignored` of its manifest. CI installs the version in `CARGO_MACHETE_VERSION` of `xtask/src/checks.rs`. |
 | `ecs-lint` | Build the rustc driver in `lints/`, check its fixture, then check all workspace targets with warnings denied and the driver selected explicitly. |
 | `keys` | When generator inputs or outputs change, the generated registry key sources must match what the generator writes from the stored reports. Never edit a generated file by hand. |
 | `no-bevy` | {fact('crates_no_bevy')} packages must build without Bevy. |

@@ -14,6 +14,8 @@ fn is_actions(value: Option<&str>) -> bool {
     value == Some("true")
 }
 
+pub const CARGO_MACHETE_VERSION: &str = "0.10.1";
+
 const WASM32_PACKAGES: [&str; 18] = [
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_protocol_clientbound",
@@ -468,6 +470,7 @@ impl Context {
             Check::Debt => {
                 crate::debt::check(&self.root, &self.head, self.base()?, &WASM32_PACKAGES)
             }
+            Check::UnusedDependencies => self.unused_dependencies(),
             Check::NoStd => self.build_for(
                 "wasm32v1-none",
                 &NO_STD_PACKAGES,
@@ -476,6 +479,29 @@ impl Context {
             ),
             Check::Wasm32 => self.wasm32(),
         }
+    }
+
+    fn unused_dependencies(&self) -> Outcome {
+        let version = Command::new("cargo-machete")
+            .arg("--version")
+            .output()
+            .map_err(|e| {
+                format!(
+                    "could not run cargo machete: {e}; run cargo install cargo-machete --locked --version {CARGO_MACHETE_VERSION}"
+                )
+            })?;
+        let version = String::from_utf8_lossy(&version.stdout);
+        if version.trim() != CARGO_MACHETE_VERSION {
+            return Err(format!(
+                "cargo machete reports {:?}, the check needs {CARGO_MACHETE_VERSION}; run cargo install cargo-machete --locked --version {CARGO_MACHETE_VERSION}",
+                version.trim()
+            ));
+        }
+        verdict(
+            self.exec("cargo-machete", &[])?,
+            "a manifest lists a dependency that its crate does not use",
+            "remove it, or list it under [package.metadata.cargo-machete] ignored when a macro or a feature needs it",
+        )
     }
 
     fn wasm32(&self) -> Outcome {

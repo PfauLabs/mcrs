@@ -20,3 +20,6 @@ libm.workspace = true
 [features]
 default = []
 bevy = ["dep:bevy_ecs"]
+
+[package.metadata.cargo-machete]
+ignored = ["md-5"]

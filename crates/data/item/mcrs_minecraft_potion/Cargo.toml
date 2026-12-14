@@ -16,3 +16,6 @@ mcrs_minecraft_mob_effect_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_registries.workspace = true
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_resource_id"]

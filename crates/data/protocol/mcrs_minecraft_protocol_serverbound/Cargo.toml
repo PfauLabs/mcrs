@@ -24,3 +24,6 @@ mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde"] }
 uuid = { workspace = true, features = ["serde"] }
 bitfield-struct.workspace = true
 derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mut", "as_ref"] }
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_wire"]

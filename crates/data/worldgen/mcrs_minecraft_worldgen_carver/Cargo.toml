@@ -27,3 +27,6 @@ mcrs_minecraft_worldgen_fixtures.workspace = true
 
 [features]
 bevy = ["dep:bevy_reflect"]
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_resource_id"]

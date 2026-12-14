@@ -18,7 +18,7 @@ import Status from '~/components/Status.astro';
 |---|---|
 | `commit` | `comments`, `parity`, `fmt` |
 | `push` | `comments`, `parity`, `fmt` |
-| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint` |
+| `lint` | `comments`, `parity`, `fmt`, `keys`, `crate-map`, `ecs-lint`, `debt`, `unused-dependencies` |
 | `clippy` | `clippy` |
 | `test` | Тесты измененных крейтов и тех, что от них зависят, а также doctest, если выбраны core, resource или voxel. |
 | `portability` | `no-bevy`, `layers`, `example-dependencies`, `wasm32`, `no-std` |
@@ -32,6 +32,7 @@ import Status from '~/components/Status.astro';
 | `comments` | Никаких комментариев в проверяемых исходниках и конфигах вне `examples/`, кроме заметок `// SAFETY:` рядом с Rust-кодом `unsafe`. Файлы из списка исключений для сгенерированных файлов пропускаются. Команда `cargo run -p xtask -- strip-comments` удаляет запрещенные комментарии. |
 | `parity` | Тесты в parity-файлах должны загружать фикстуры игры; ожидаемые значения из литералов вызывают ошибку проверки. За сравнение ванильного поведения с литералами вне parity-файлов проверка выдает предупреждения, если тест не загружает фикстуру. О parity-тестах рассказывает страница [Спецификации и parity-тесты](/docs/ru/contributing/specs-and-parity/). |
 | `crate-map` | `docs/crates.md` должен совпадать с описаниями всех манифестов в `crates/`. Эту карту пакетов читают перед тем, как добавить вспомогательную функцию или тип. |
+| `unused-dependencies` | `cargo-machete` не должен найти зависимость, которую крейт не использует. Зависимость, нужная раскрытию макроса или фиче, идёт в `[package.metadata.cargo-machete] ignored` её манифеста. CI ставит версию из `CARGO_MACHETE_VERSION` в `xtask/src/checks.rs`. |
 | `ecs-lint` | Собирает драйвер rustc в `lints/`, проверяет его фикстуру, затем проверяет все таргеты workspace: предупреждения запрещены, драйвер выбран явно. |
 | `keys` | Если изменились входные или выходные файлы генератора, сгенерированные исходники ключей реестров должны совпадать с тем, что генератор пишет по сохраненным отчетам. Никогда не правьте сгенерированный файл руками. |
 | `no-bevy` | Пакеты из списка (их {fact('crates_no_bevy')}) должны собираться без Bevy. |

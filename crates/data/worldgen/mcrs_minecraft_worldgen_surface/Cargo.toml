@@ -38,3 +38,6 @@ serde_json.workspace = true
 default = ["fast"]
 bevy = ["dep:bevy_asset", "dep:bevy_reflect"]
 fast = ["mcrs_minecraft_worldgen_density/fast"]
+
+[package.metadata.cargo-machete]
+ignored = ["mcrs_minecraft_resource_id"]
