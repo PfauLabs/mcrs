@@ -19,20 +19,19 @@ pub struct Property<S = String> {
 
 pub const MAX_PROPERTIES: usize = 16;
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "rposition plus one is at most the length"
-)]
 pub fn grouped_by_name(properties: Vec<Property>) -> Vec<Property> {
-    let mut grouped: Vec<Property> = Vec::with_capacity(properties.len());
-    for property in properties {
-        let end = grouped
-            .iter()
-            .rposition(|p| p.name == property.name)
-            .map_or(grouped.len(), |i| i + 1);
-        grouped.insert(end, property);
-    }
-    grouped
+    let firsts: Vec<usize> = properties
+        .iter()
+        .map(|property| {
+            properties
+                .iter()
+                .take_while(|other| other.name != property.name)
+                .count()
+        })
+        .collect();
+    let mut keyed: Vec<(usize, Property)> = firsts.into_iter().zip(properties).collect();
+    keyed.sort_by_key(|&(first, _)| first);
+    keyed.into_iter().map(|(_, property)| property).collect()
 }
 
 pub(crate) fn is_grouped_by_name(properties: &[Property]) -> bool {
