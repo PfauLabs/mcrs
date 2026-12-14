@@ -1,7 +1,7 @@
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack_hash::HashScratch;
 use mcrs_minecraft_item_stack_hash::matches_hashed;
+use mcrs_minecraft_item_stack_hash::{HashError, HashScratch};
 use mcrs_minecraft_item_stack_wire::HashedStack;
 
 #[derive(Clone, Debug, Default)]
@@ -13,23 +13,21 @@ pub enum SlotView {
 }
 
 impl SlotView {
-    #[must_use]
     pub fn matches<L: NameLookup>(
         &self,
         stack: Option<&ItemStack>,
         names: &L,
         scratch: &mut HashScratch,
-    ) -> bool {
+    ) -> Result<bool, HashError> {
         match self {
-            Self::Unknown => false,
-            Self::Stack(sent) => sent.as_ref() == stack,
+            Self::Unknown => Ok(false),
+            Self::Stack(sent) => Ok(sent.as_ref() == stack),
             Self::Hashed(hashed) => matches_hashed(
                 hashed.as_ref(),
                 stack.map(ItemStack::as_template),
                 names,
                 scratch,
-            )
-            .unwrap_or(false),
+            ),
         }
     }
 }
