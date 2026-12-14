@@ -201,23 +201,29 @@ impl Decoration for FeatureDecoration {
             {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
-            report_denied_writes(region, col, step, Placer::Structures);
+            report_structures(region, col, step);
             decorate(
                 program.rows(&present, step..step + 1),
-                |node| &node.placement,
+                |feature| &feature.nested.placement,
                 |biome, step, index| program.carries(biome, step, index),
                 region,
                 placer,
                 origin,
                 seed,
-                |(step, index), node, region, rng, at| match &node.generator {
+                |(step, index), feature, region, rng, at| match &feature.nested.generator {
                     Some(generator) => {
                         let carries = |biome: u16| program.carries(biome, step, index);
-                        let placed = generator.place(&mut run, region, rng, at, &carries);
-                        report_denied_writes(region, col, step, Placer::Feature(index));
-                        placed
+                        generator.place(&mut run, region, rng, at, &carries)
                     }
                     None => false,
+                },
+                |(step, _), feature, first, count| {
+                    error!(
+                        column = ?col, step, feature = %feature.name, count, at = %first.at,
+                        kind = ?first.kind, why = %first.why,
+                        "a placed feature reached outside its placement area; \
+                         those reads give the far value and those writes are dropped"
+                    );
                 },
             );
         }
@@ -226,33 +232,19 @@ impl Decoration for FeatureDecoration {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Placer {
-    Structures,
-    Feature(usize),
-}
-
-fn report_denied_writes(
+fn report_structures(
     region: &mut ColumnRegion<'_, FeatureDecoration>,
     column: ColumnPos,
     step: usize,
-    placer: Placer,
 ) {
-    let denied = std::mem::take(region.denied_writes());
+    let denied = std::mem::take(region.denied_accesses());
     let Some(first) = denied.first() else {
         return;
     };
-    let count = denied.count();
-    match placer {
-        Placer::Structures => error!(
-            ?column, step, count, at = %first.at, why = %first.why,
-            "the structures of this step wrote outside the region they may write; those writes are dropped"
-        ),
-        Placer::Feature(feature) => error!(
-            ?column, step, feature, count, at = %first.at, why = %first.why,
-            "a feature wrote outside the region it may write; those writes are dropped"
-        ),
-    }
+    error!(
+        ?column, step, count = denied.count(), at = %first.at, kind = ?first.kind, why = %first.why,
+        "the structures of this step reached outside the region they may access; those reads give the far value and those writes are dropped"
+    );
 }
 
 fn log_missing(missing: &MissingTable) {

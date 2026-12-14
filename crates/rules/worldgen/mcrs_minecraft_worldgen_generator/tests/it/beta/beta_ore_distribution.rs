@@ -10,7 +10,7 @@ use mcrs_voxel::{BlockPos, BoundingBox};
 use super::counting_rng::CountingRng;
 use crate::fault::Checked;
 use crate::fault::OrFault;
-use mcrs_minecraft_worldgen_feature::placer::DeniedWrites;
+use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 use mcrs_minecraft_worldgen_generator::{BetaOreBlockIds, place_all_ores};
 
 fn stone_volume(stone: VoxelId) -> Checked<BoxVolume> {
@@ -55,7 +55,7 @@ fn drive(seed: i64, ids: &BetaOreBlockIds) -> Checked<(BoxVolume, u64)> {
     let mut volume = stone_volume(ids.stone.number().into())?;
     place_all_ores(
         &mut volume,
-        &mut DeniedWrites::default(),
+        &mut DeniedAccesses::default(),
         0,
         0,
         &mut rng,
@@ -145,7 +145,7 @@ fn the_region_takes_the_veins_the_box_takes() {
     );
     apply_beta_ores_in(
         &mut region,
-        &mut DeniedWrites::default(),
+        &mut DeniedAccesses::default(),
         center.x,
         center.z,
         12345,
@@ -231,7 +231,7 @@ fn the_populate_feature_is_the_populate_step() {
     let direct = writes(&|region| {
         apply_beta_ores_in(
             region,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             center.x,
             center.z,
             seed,

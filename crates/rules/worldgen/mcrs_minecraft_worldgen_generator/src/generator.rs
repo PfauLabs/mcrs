@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedWrites, Modifier, PlacerScratch, WorldGenVolume, WorldStates, place,
+    DeniedAccesses, Modifier, PlacerScratch, WorldGenVolume, WorldStates, place,
 };
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
@@ -194,6 +194,11 @@ pub struct BetaPopulate {
 pub struct Nested {
     pub placement: Vec<Modifier>,
     pub generator: Option<Generator>,
+}
+
+pub struct StepFeature {
+    pub name: String,
+    pub nested: Nested,
 }
 
 pub struct Run<'a> {
@@ -423,7 +428,7 @@ impl Generator {
             Generator::EndSpikes(config) => place_end_spike(config, region, rng, at),
             Generator::FillLayer(config) => place_fill_layer(config, region, at),
             Generator::BetaPopulate(populate) => {
-                let mut denied = DeniedWrites::default();
+                let mut denied = DeniedAccesses::default();
                 apply_beta_ores_in(
                     region,
                     &mut denied,
@@ -432,7 +437,7 @@ impl Generator {
                     populate.world_seed,
                     &populate.ids,
                 );
-                region.denied_writes().merge(denied);
+                region.denied_accesses().merge(denied);
                 true
             }
             Generator::ReplaceSingleBlock(config) => config.place_single(region, rng, at),

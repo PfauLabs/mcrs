@@ -141,14 +141,14 @@ fn veins_of(
     let present = program.present(&[0]);
     decorate(
         program.rows(&present, 0..1),
-        |node| &node.placement,
+        |feature| &feature.nested.placement,
         |biome, step, index| program.carries(biome, step, index),
         &mut region,
         &mut scratch,
         origin,
         seed,
-        |(_, index), node, region, rng, at| {
-            let Some(Generator::Ore(ore)) = &node.generator else {
+        |(_, index), feature, region, rng, at| {
+            let Some(Generator::Ore(ore)) = &feature.nested.generator else {
                 return false;
             };
             let placed = place_modern_ore(ore, region, rng, at, &mut ore_scratch);
@@ -160,6 +160,7 @@ fn veins_of(
             }
             placed
         },
+        |_, _, _, _| {},
     );
 
     let written = region

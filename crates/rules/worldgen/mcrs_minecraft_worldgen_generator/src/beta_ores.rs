@@ -5,7 +5,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_worldgen_feature::placer::DeniedWrites;
+use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 use mcrs_minecraft_worldgen_feature_place::ore_beta::{OreConfig, place_beta_ore};
 
 pub struct BetaOreBlockIds {
@@ -48,7 +48,7 @@ fn place_ore<V: BlockVolumeMut, R: Random>(
     y_bound: i32,
     chunk: ColumnPos,
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     for _ in 0..count {
@@ -65,7 +65,7 @@ fn place_clay<V: BlockVolumeMut, R: Random>(
     origin_z: i32,
     ids: &BetaOreBlockIds,
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     for _ in 0..count {
@@ -80,7 +80,7 @@ fn place_clay_vein<V: BlockVolumeMut, R: Random>(
     origin: BlockPos,
     ids: &BetaOreBlockIds,
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     if volume.block(origin) != Ok(ids.water) {
@@ -101,7 +101,7 @@ fn place_clay_vein<V: BlockVolumeMut, R: Random>(
 
 pub fn apply_beta_ores_in<V: BlockVolumeMut>(
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     chunk_x: i32,
     chunk_z: i32,
     world_seed: i64,
@@ -114,7 +114,7 @@ pub fn apply_beta_ores_in<V: BlockVolumeMut>(
 
 pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     chunk_x: i32,
     chunk_z: i32,
     rng: &mut R,
@@ -197,7 +197,7 @@ mod tests {
             origin,
             &ids,
             &mut shore,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             &mut LegacyRandom::new(7),
         );
         assert!(
@@ -217,7 +217,7 @@ mod tests {
             origin,
             &ids,
             &mut rock,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             &mut LegacyRandom::new(7),
         );
         assert!(
@@ -232,7 +232,7 @@ mod tests {
             origin,
             &ids,
             &mut dry,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             &mut rng,
         );
         assert!(

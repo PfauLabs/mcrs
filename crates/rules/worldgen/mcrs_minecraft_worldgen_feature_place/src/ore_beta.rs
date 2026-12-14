@@ -1,7 +1,7 @@
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_minecraft_worldgen_feature::placer::DeniedWrites;
+use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccesses};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Debug)]
@@ -15,7 +15,7 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
     config: &OreConfig,
     origin: BlockPos,
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     rng: &mut R,
 ) {
     let (origin_x, origin_y, origin_z) = (origin.x, origin.y, origin.z);
@@ -53,7 +53,7 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
 fn fill_blob<V: BlockVolumeMut>(
     config: &OreConfig,
     volume: &mut V,
-    denied: &mut DeniedWrites,
+    denied: &mut DeniedAccesses,
     [d6, d7, d8]: [f64; 3],
     [d10, d11]: [f64; 2],
 ) {
@@ -81,7 +81,7 @@ fn fill_blob<V: BlockVolumeMut>(
                     if volume.block(at) == Ok(config.target)
                         && let Err(why) = volume.set_block(at, config.state)
                     {
-                        denied.record(at, why);
+                        denied.record(at, AccessKind::Write, why);
                     }
                 }
             }
@@ -139,7 +139,7 @@ mod tests {
             &config,
             BlockPos::new(0, 50, 0),
             &mut world,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             &mut LegacyRandom::new(12345),
         );
 
@@ -168,7 +168,7 @@ mod tests {
                 &config,
                 BlockPos::new(16, origin_y, 16),
                 &mut world,
-                &mut DeniedWrites::default(),
+                &mut DeniedAccesses::default(),
                 &mut LegacyRandom::new(seed),
             );
 
@@ -202,7 +202,7 @@ mod tests {
             &config,
             BlockPos::new(8, 40, 8),
             &mut world,
-            &mut DeniedWrites::default(),
+            &mut DeniedAccesses::default(),
             &mut rng,
         );
 

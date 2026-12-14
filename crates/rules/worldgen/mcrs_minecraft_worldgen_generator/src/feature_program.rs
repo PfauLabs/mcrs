@@ -1,6 +1,6 @@
 use crate::feature_compile::{compile_generator, compile_nested, compile_placed};
 use crate::features::FeatureTables;
-use crate::generator::{Generator, Nested, Run, RunScratch};
+use crate::generator::{Generator, Nested, Run, RunScratch, StepFeature};
 use crate::resolver::{Compiled, Resolver, block_tag};
 use crate::trees::build_tree_tables;
 use fixedbitset::FixedBitSet;
@@ -71,7 +71,7 @@ pub enum CompiledStructure {
 }
 
 pub struct FeatureProgram {
-    features: Vec<Vec<Nested>>,
+    features: Vec<Vec<StepFeature>>,
     token: Vec<Vec<usize>>,
     slots: Vec<SlotTables>,
     biome_slot: [Option<u16>; 256],
@@ -92,7 +92,7 @@ const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 
 
 const RUNG_STARTS: [usize; 3] = [6, 9, 10];
 
-fn rungs_of(steps: &[Vec<Nested>], structures: &[FrozenStructure]) -> Arc<[Range<usize>]> {
+fn rungs_of(steps: &[Vec<StepFeature>], structures: &[FrozenStructure]) -> Arc<[Range<usize>]> {
     let bounds = std::iter::once(0)
         .chain(RUNG_STARTS)
         .chain(std::iter::once(steps.len()))
@@ -114,7 +114,7 @@ fn compile_steps(
     resolver: &Resolver<'_>,
     world: &WorldStates,
     corpus: &LoadedFeatures,
-) -> Compiled<Vec<Vec<Nested>>> {
+) -> Compiled<Vec<Vec<StepFeature>>> {
     let mut steps = Vec::with_capacity(tables.features.steps.len());
 
     for (step, features) in tables.features.steps.iter().enumerate() {
@@ -124,17 +124,18 @@ fn compile_steps(
                 || format!("step {step} index {index}"),
                 std::string::ToString::to_string,
             );
-            match compile_placed(&feature.placed, trees, resolver, world, corpus) {
-                Ok(nested) => compiled.push(nested),
+            let nested = match compile_placed(&feature.placed, trees, resolver, world, corpus) {
+                Ok(nested) => nested,
                 Err(error) if error.is_unsupported() => {
                     tracing::warn!(feature = %name, %error, "the feature places nothing");
-                    compiled.push(Nested {
+                    Nested {
                         placement: Vec::new(),
                         generator: None,
-                    });
+                    }
                 }
                 Err(error) => return Err(error.within(name)),
-            }
+            };
+            compiled.push(StepFeature { name, nested });
         }
         steps.push(compiled);
     }
@@ -255,7 +256,7 @@ impl FeatureProgram {
         &'a self,
         present: &'a [FixedBitSet],
         steps: Range<usize>,
-    ) -> impl Iterator<Item = FeatureRow<'a, Nested>> {
+    ) -> impl Iterator<Item = FeatureRow<'a, StepFeature>> {
         let rows = self.features.iter().zip(present).enumerate();
         rows.skip(steps.start)
             .take(steps.len())
@@ -326,7 +327,12 @@ impl FeatureProgram {
     }
 
     pub fn generator_at(&self, step: usize, index: usize) -> Option<&Generator> {
-        self.features.get(step)?.get(index)?.generator.as_ref()
+        self.features
+            .get(step)?
+            .get(index)?
+            .nested
+            .generator
+            .as_ref()
     }
 
     pub fn would_survive(

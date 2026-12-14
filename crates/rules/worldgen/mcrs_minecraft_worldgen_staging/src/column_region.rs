@@ -18,8 +18,8 @@ use mcrs_minecraft_volume::{
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedWrites, GenerationKinds, Reach, WorldGenVolume, WorldStates, scan_height_at_least,
-    set_held,
+    AccessKind, DeniedAccesses, GenerationKinds, Reach, WorldGenVolume, WorldStates,
+    scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -161,7 +161,7 @@ pub struct ColumnRegion<'a, D: Decoration> {
     block_entities: Vec<GeneratedBlockEntity>,
     entities: Vec<GeneratedEntity>,
     ticks: Vec<PendingTick<GenerationKinds>>,
-    denied_writes: DeniedWrites,
+    denied_accesses: DeniedAccesses,
 }
 
 impl<'a, D: Decoration> ColumnRegion<'a, D> {
@@ -194,7 +194,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),
-            denied_writes: DeniedWrites::default(),
+            denied_accesses: DeniedAccesses::default(),
         }
     }
 
@@ -522,15 +522,20 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         self.world
     }
 
-    fn denied_writes(&mut self) -> &mut DeniedWrites {
-        &mut self.denied_writes
+    fn denied_accesses(&mut self) -> &mut DeniedAccesses {
+        &mut self.denied_accesses
     }
 
     fn get(&mut self, p: BlockPos) -> VoxelId {
-        if self.reach(p) == Reach::OutsideExtent {
-            return self.world.void_air;
+        match self.reach(p) {
+            Reach::Area => VoxelId(self.voxel(p).number()),
+            Reach::OutsideExtent => self.world.void_air,
+            Reach::OutsideArea => {
+                self.denied_accesses
+                    .record(p, AccessKind::Read, Denied::Outside);
+                self.world.air
+            }
         }
-        VoxelId(self.voxel(p).number())
     }
 
     fn any_height_at_least(
@@ -577,7 +582,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
             Ok(()) => {
                 self.set_voxel(p, state);
             }
-            Err(why) => self.denied_writes.record(p, why),
+            Err(why) => self.denied_accesses.record(p, AccessKind::Write, why),
         }
     }
 

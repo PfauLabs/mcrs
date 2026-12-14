@@ -2,24 +2,31 @@ use mcrs_minecraft_volume::Denied;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DeniedWrite {
+pub enum AccessKind {
+    Read,
+    Write,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DeniedAccess {
     pub at: BlockPos,
+    pub kind: AccessKind,
     pub why: Denied,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DeniedWrites {
+pub struct DeniedAccesses {
     count: u32,
-    first: Option<DeniedWrite>,
+    first: Option<DeniedAccess>,
 }
 
-impl DeniedWrites {
-    pub fn record(&mut self, at: BlockPos, why: Denied) {
+impl DeniedAccesses {
+    pub fn record(&mut self, at: BlockPos, kind: AccessKind, why: Denied) {
         self.count = self.count.saturating_add(1);
-        self.first.get_or_insert(DeniedWrite { at, why });
+        self.first.get_or_insert(DeniedAccess { at, kind, why });
     }
 
-    pub fn merge(&mut self, other: DeniedWrites) {
+    pub fn merge(&mut self, other: DeniedAccesses) {
         self.count = self.count.saturating_add(other.count);
         if self.first.is_none() {
             self.first = other.first;
@@ -30,7 +37,7 @@ impl DeniedWrites {
         self.count
     }
 
-    pub fn first(&self) -> Option<DeniedWrite> {
+    pub fn first(&self) -> Option<DeniedAccess> {
         self.first
     }
 }

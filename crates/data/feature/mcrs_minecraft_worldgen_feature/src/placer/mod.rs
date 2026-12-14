@@ -12,13 +12,15 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_scheduled_tick::{Kinds, PendingTick, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_volume::{BiomeVolume, BlockEntityVolumeMut, BlockVolumeMut, HeightVolume};
+use mcrs_minecraft_volume::{
+    BiomeVolume, BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume,
+};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
 #[cfg(any(test, feature = "test-support"))]
 mod box_region;
-mod denied_writes;
+mod denied_accesses;
 mod modifier;
 mod predicate;
 mod reach;
@@ -26,7 +28,7 @@ mod states;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
-pub use denied_writes::{DeniedWrite, DeniedWrites};
+pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
@@ -49,18 +51,24 @@ pub trait WorldGenVolume:
 {
     fn world(&self) -> &WorldStates;
 
-    fn denied_writes(&mut self) -> &mut DeniedWrites;
+    fn denied_accesses(&mut self) -> &mut DeniedAccesses;
 
     fn reach(&self, p: BlockPos) -> Reach {
         Reach::of(self.bounds(), p)
     }
 
     fn get(&mut self, p: BlockPos) -> VoxelId {
-        if self.reach(p) == Reach::OutsideExtent {
-            return self.world().void_air;
+        match self.reach(p) {
+            Reach::Area => self
+                .block(p)
+                .map_or(VoxelId::default(), |state| VoxelId(state.number())),
+            Reach::OutsideExtent => self.world().void_air,
+            Reach::OutsideArea => {
+                self.denied_accesses()
+                    .record(p, AccessKind::Read, Denied::Outside);
+                self.world().air
+            }
         }
-        self.block(p)
-            .map_or(VoxelId::default(), |state| VoxelId(state.number()))
     }
 
     fn set(&mut self, p: BlockPos, state: VoxelId) {
@@ -70,7 +78,7 @@ pub trait WorldGenVolume:
         if let Some(state) = BlockStateId::checked(state.0, self.world().state_count.0)
             && let Err(why) = self.set_block(p, state)
         {
-            self.denied_writes().record(p, why);
+            self.denied_accesses().record(p, AccessKind::Write, why);
         }
     }
 
@@ -80,7 +88,7 @@ pub trait WorldGenVolume:
             return;
         }
         if let Err(why) = self.set_block_entity(at, entity) {
-            self.denied_writes().record(at, why);
+            self.denied_accesses().record(at, AccessKind::Write, why);
         }
     }
 
@@ -90,7 +98,7 @@ pub trait WorldGenVolume:
             return;
         }
         if let Err(why) = self.schedule_tick(tick) {
-            self.denied_writes().record(at, why);
+            self.denied_accesses().record(at, AccessKind::Write, why);
         }
     }
 
@@ -126,6 +134,10 @@ pub trait WorldGenVolume:
     }
 
     fn biome(&mut self, p: BlockPos) -> u16 {
+        if self.reach(p) == Reach::OutsideArea {
+            self.denied_accesses()
+                .record(p, AccessKind::Read, Denied::Outside);
+        }
         self.biome_at(p).unwrap_or(0)
     }
 
@@ -214,6 +226,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     origin: BlockPos,
     decoration_seed: i64,
     mut generate: impl FnMut((usize, usize), &N, &mut W, &mut WorldgenRandom, BlockPos) -> bool,
+    mut report: impl FnMut((usize, usize), &N, DeniedAccess, u32),
 ) {
     for FeatureRow {
         step,
@@ -240,6 +253,10 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
                 &carry,
                 |volume, rng, at| generate((step, index), node, volume, rng, at),
             );
+            let denied = std::mem::take(volume.denied_accesses());
+            if let Some(first) = denied.first() {
+                report((step, index), node, first, denied.count());
+            }
         }
     }
 }
@@ -602,6 +619,7 @@ mod tests {
                         hits.push(at);
                         true
                     },
+                    |_, _, _, _| {},
                 );
             }
             hits

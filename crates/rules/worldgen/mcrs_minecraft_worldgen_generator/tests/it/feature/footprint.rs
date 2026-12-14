@@ -39,9 +39,25 @@ fn empty_region() -> RegionSnapshots {
 }
 
 #[test]
-#[cfg(debug_assertions)]
-#[should_panic = "left the region"]
-fn a_read_past_the_ring_is_a_debug_assertion() {
+fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
+    use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccess};
+
+    enum Read {
+        Block,
+        Biome,
+    }
+    let cases = [
+        ("FEA-BND-003 block", Read::Block, [0, 8, -17], 1),
+        ("in the area", Read::Block, [31, 8, -16], 1),
+        ("FEA-BND-003 biome", Read::Biome, [32, 4, 0], 2),
+        (
+            "a biome above the top in the area",
+            Read::Biome,
+            [0, 40, 0],
+            2,
+        ),
+    ];
+
     let snapshots = empty_region();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     let ctx = bare_fill_context(build_beta_router().unwrap());
@@ -57,7 +73,28 @@ fn a_read_past_the_ring_is_a_debug_assertion() {
         &decoration,
         &mut cubes,
     );
-    let _ = region.get(BlockPos::new(0, 8, -17));
+    for (name, read, [x, y, z], recorded) in cases {
+        let at = BlockPos::new(x, y, z);
+        match read {
+            Read::Block => assert_eq!(region.get(at), world_states().air, "{name} at {at}"),
+            Read::Biome => {
+                region.biome(at);
+            }
+        }
+        assert_eq!(region.denied_accesses().count(), recorded, "{name} at {at}");
+    }
+    let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
+    region.set(BlockPos::new(-33, 4, 0), dirt);
+    assert_eq!(region.denied_accesses().count(), 3);
+    assert_eq!(
+        region.denied_accesses().first(),
+        Some(DeniedAccess {
+            at: BlockPos::new(0, 8, -17),
+            kind: AccessKind::Read,
+            why: Denied::Outside
+        }),
+        "FEA-BND-005 names the first read or write outside the area"
+    );
 }
 
 #[test]
@@ -174,7 +211,7 @@ fn a_rewrite_answers_the_earlier_write() {
 fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_area_is_recorded() {
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-    use mcrs_minecraft_worldgen_feature::placer::DeniedWrite;
+    use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccess};
 
     enum Write {
         Block,
@@ -220,7 +257,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
                 priority: TickUrgency::Normal,
             }),
         }
-        assert_eq!(region.denied_writes().count(), recorded, "{name} at {at}");
+        assert_eq!(region.denied_accesses().count(), recorded, "{name} at {at}");
     }
     let void_air = world_states().void_air;
     assert_ne!(void_air, world_states().air);
@@ -244,9 +281,10 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     region.set(near, dirt);
     assert_eq!(region.get(near), dirt, "the placement goes on");
     assert_eq!(
-        region.denied_writes().first(),
-        Some(DeniedWrite {
+        region.denied_accesses().first(),
+        Some(DeniedAccess {
             at: BlockPos::new(32, 4, 0),
+            kind: AccessKind::Write,
             why: Denied::Outside
         }),
         "FEA-BND-005 names the first write outside the area"
