@@ -38,7 +38,7 @@ fn overworld() -> Checked<StructureIndex> {
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::possible_biome_mask(&source);
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
-        live: live_sets(frozen, &mask),
+        live: live_sets(frozen, &mask)?,
     };
     let biomes = MultiNoiseBiomeTable::of_preset(
         Preset::Overworld,
@@ -69,7 +69,7 @@ fn plains_villages() -> Checked<StructureIndex> {
     mask.insert(plains.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
-        live: live_sets(frozen, &mask)
+        live: live_sets(frozen, &mask)?
             .into_iter()
             .filter(|(set, _)| *set == villages)
             .collect(),

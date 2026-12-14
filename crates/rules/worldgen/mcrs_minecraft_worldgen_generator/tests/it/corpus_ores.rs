@@ -139,16 +139,17 @@ fn veins_of(
     let mut scratch = PlacerScratch::default();
     let mut ore_scratch = OreScratch::default();
     decorate(
+        program.steps(),
         &program.present(&[0]),
         0..1,
-        |step, index| program.chain(step, index),
+        |node| &node.placement,
         |biome, step, index| program.carries(biome, step, index),
         &mut region,
         &mut scratch,
         origin,
         seed,
-        |(_, index), region, rng, at| {
-            let Some(Generator::Ore(ore)) = program.generator_at(0, index) else {
+        |(_, index), node, region, rng, at| {
+            let Some(Generator::Ore(ore)) = &node.generator else {
                 return false;
             };
             let placed = place_modern_ore(ore, region, rng, at, &mut ore_scratch);

@@ -188,7 +188,7 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> Checked<Structure
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::possible_biome_mask(source);
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
-        live: live_sets(frozen, &mask),
+        live: live_sets(frozen, &mask)?,
     };
     let biomes = match source {
         BiomeSource::MultiNoise(multi) => BiomeLookup::MultiNoise(

@@ -277,7 +277,7 @@ fn live_set_names(source: &BiomeSource) -> Checked<Vec<String>> {
     let frozen = frozen();
     let mask =
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::possible_biome_mask(source);
-    let names: Checked<Vec<String>> = live_sets(frozen, &mask)
+    let names: Checked<Vec<String>> = live_sets(frozen, &mask)?
         .into_iter()
         .map(|(set, _)| {
             let set = frozen.sets.get(usize::from(set.0)).or_fault("a live set")?;

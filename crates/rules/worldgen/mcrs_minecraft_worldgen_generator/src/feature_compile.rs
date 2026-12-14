@@ -968,8 +968,8 @@ pub(crate) fn compile_generator(
                     let rotations = entry
                         .data
                         .rotations
-                        .clone()
-                        .unwrap_or_else(|| Rotation::ALL.to_vec());
+                        .as_ref()
+                        .map_or_else(|| Rotation::ALL.to_vec(), |rotations| rotations.0.clone());
                     Ok((entry.weight.0, frozen, rotations))
                 })
                 .collect::<Compiled<Vec<_>>>()?;

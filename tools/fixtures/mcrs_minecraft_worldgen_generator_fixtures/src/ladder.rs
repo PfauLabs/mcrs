@@ -103,7 +103,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
     mask.insert(biome.index());
     let tables = DimensionStructureTables {
         frozen: Arc::clone(frozen),
-        live: live_sets(frozen, &mask),
+        live: live_sets(frozen, &mask).expect("every set names a frozen structure"),
     };
     let tables = Arc::new(tables);
     let index = StructureIndex::new(IndexInputs {

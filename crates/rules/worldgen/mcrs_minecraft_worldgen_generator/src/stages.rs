@@ -75,14 +75,16 @@ impl Decoration for FeatureDecoration {
             blocks,
             seed,
         };
-        let structures = structure_tables(&inputs, dimension, source);
+        let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
+            .ok_or(PlanError::UnknownBiomeSource)?;
+        let structures = structure_tables(&inputs, dimension, &biome_order)?;
         let (features, world) = if let Some(sources) = &tables.features {
             let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
             let program = feature_program(
                 &inputs,
                 sources,
                 dimension,
-                source,
+                biome_order,
                 structures.as_deref(),
                 &world,
             )?;
@@ -171,8 +173,10 @@ impl Decoration for FeatureDecoration {
         };
         if starts.is_empty()
             && present
-                .get(steps.clone())
-                .is_none_or(|rows| rows.iter().all(FixedBitSet::is_clear))
+                .iter()
+                .skip(steps.start)
+                .take(steps.len())
+                .all(FixedBitSet::is_clear)
         {
             return;
         }
@@ -183,8 +187,8 @@ impl Decoration for FeatureDecoration {
         let DecorationScratch { placer, pool } = decoration;
         let mut run = program.run(std::mem::take(pool));
         for step in steps {
-            if let Some(tables) = &self.structures {
-                place_structures(
+            if let Some(tables) = &self.structures
+                && let Err(error) = place_structures(
                     &tables.frozen,
                     program,
                     &mut run,
@@ -193,18 +197,21 @@ impl Decoration for FeatureDecoration {
                     step,
                     clip,
                     seed,
-                );
+                )
+            {
+                error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
             decorate(
+                program.steps(),
                 &present,
                 step..step + 1,
-                |step, index| program.chain(step, index),
+                |node| &node.placement,
                 |biome, step, index| program.carries(biome, step, index),
                 region,
                 placer,
                 origin,
                 seed,
-                |(step, index), region, rng, at| match program.generator_at(step, index) {
+                |(step, index), node, region, rng, at| match &node.generator {
                     Some(generator) => {
                         let carries = |biome: u16| program.carries(biome, step, index);
                         generator.place(&mut run, region, rng, at, &carries)
@@ -239,27 +246,31 @@ pub(crate) struct PlanInputs<'a> {
 pub(crate) fn structure_tables(
     inputs: &PlanInputs<'_>,
     dimension: &ResourceLocationBuf,
-    source: &BiomeSource,
-) -> Option<Arc<DimensionStructureTables>> {
-    let frozen = inputs.tables.structures.as_ref()?;
-    let biomes = inputs.registries.registry::<BiomeFile>()?;
+    biome_order: &[ResourceLocationBuf],
+) -> Result<Option<Arc<DimensionStructureTables>>, PlanError> {
+    let Some(frozen) = inputs.tables.structures.as_ref() else {
+        return Ok(None);
+    };
+    let Some(biomes) = inputs.registries.registry::<BiomeFile>() else {
+        return Ok(None);
+    };
     let mut mask = FixedBitSet::with_capacity(biomes.len());
-    for name in possible_biomes(source, inputs.registries, &inputs.tables.parameter_lists)? {
-        if let Some(id) = biomes.by_name(&name) {
+    for name in biome_order {
+        if let Some(id) = biomes.by_name(name) {
             mask.insert(id.index());
         }
     }
-    let live = live_sets(frozen, &mask);
+    let live = live_sets(frozen, &mask).map_err(PlanError::StructureSets)?;
     tracing::info!(
         %dimension,
         live_sets = live.len(),
         candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
         "resolved the structure sets"
     );
-    Some(Arc::new(DimensionStructureTables {
+    Ok(Some(Arc::new(DimensionStructureTables {
         frozen: Arc::clone(frozen),
         live,
-    }))
+    })))
 }
 
 fn decoration_steps(
@@ -281,13 +292,11 @@ pub(crate) fn feature_program(
     inputs: &PlanInputs<'_>,
     sources: &FeatureSources,
     dimension: &ResourceLocationBuf,
-    source: &BiomeSource,
+    biome_order: Vec<ResourceLocationBuf>,
     structures: Option<&DimensionStructureTables>,
     world: &WorldStates,
 ) -> Result<FeatureProgram, PlanError> {
     let registries = inputs.registries;
-    let biome_order = possible_biomes(source, registries, &inputs.tables.parameter_lists)
-        .ok_or(PlanError::UnknownBiomeSource)?;
     let biome_files = registries.registry::<BiomeFile>();
     let steps = biome_order
         .iter()

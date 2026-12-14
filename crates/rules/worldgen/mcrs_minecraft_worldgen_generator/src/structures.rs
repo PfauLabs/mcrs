@@ -713,24 +713,25 @@ fn freeze_sets<T, R>(
 pub fn live_sets(
     frozen: &FrozenStructures,
     biomes: &FixedBitSet,
-) -> Vec<(SetId, Vec<StructureId>)> {
-    (0..=u16::MAX)
-        .zip(&frozen.sets)
-        .filter_map(|(index, set)| {
-            let candidates: Vec<StructureId> = set
-                .entries
-                .iter()
-                .map(|(structure, _)| *structure)
-                .filter(|structure| {
-                    frozen
-                        .structures
-                        .get(usize::from(structure.0))
-                        .is_some_and(|found| !found.biomes.is_disjoint(biomes))
-                })
-                .collect();
-            (!candidates.is_empty()).then_some((SetId(index), candidates))
-        })
-        .collect()
+) -> Result<Vec<(SetId, Vec<StructureId>)>, SetResolveError> {
+    let mut live = Vec::new();
+    for (index, set) in (0..=u16::MAX).zip(&frozen.sets) {
+        let mut candidates = Vec::new();
+        for &(structure, _) in &set.entries {
+            let found = frozen
+                .structure(structure)
+                .ok_or(SetResolveError::StructureNumber {
+                    number: structure.0,
+                })?;
+            if !found.biomes.is_disjoint(biomes) {
+                candidates.push(structure);
+            }
+        }
+        if !candidates.is_empty() {
+            live.push((SetId(index), candidates));
+        }
+    }
+    Ok(live)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

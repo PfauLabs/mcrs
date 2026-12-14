@@ -12,7 +12,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
-use mcrs_minecraft_worldgen_feature::placer::{Modifier, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::frozen::{
@@ -72,9 +72,8 @@ pub enum CompiledStructure {
 
 pub struct FeatureProgram {
     features: Vec<Vec<Nested>>,
-    per_biome: Vec<Vec<FixedBitSet>>,
     token: Vec<Vec<usize>>,
-    carried: Vec<FixedBitSet>,
+    slots: Vec<SlotTables>,
     biome_slot: [Option<u16>; 256],
     trees: Arc<TreeTables>,
     moss_patch: Option<Box<Generator>>,
@@ -82,6 +81,11 @@ pub struct FeatureProgram {
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
     climate: Arc<[BiomeClimate]>,
+}
+
+struct SlotTables {
+    per_step: Vec<FixedBitSet>,
+    carried: FixedBitSet,
 }
 
 const DECORATION_STEPS: usize = DecorationStep::TopLayerModification as usize + 1;
@@ -174,31 +178,29 @@ impl FeatureProgram {
         let mut steps = compile_steps(tables, &trees, &resolver, world, corpus)?;
         steps.resize_with(steps.len().max(DECORATION_STEPS), Vec::new);
 
+        let tokens = tables.features.token.iter().flatten().count();
         let mut biome_slot = [None; 256];
-        for (slot, id) in tables.biome_order.iter().enumerate() {
+        let mut slots = Vec::with_capacity(tables.biome_order.len());
+        for (id, per_step) in tables.biome_order.iter().zip(&tables.features.per_biome) {
             if let Some(id) = biomes.by_name(id)
                 && let Ok(byte) = id.narrow::<u8>()
             {
-                biome_slot[usize::from(byte)] = Some(slot as u16);
+                biome_slot[usize::from(byte)] = Some(slots.len() as u16);
             }
+            let mut carried = FixedBitSet::with_capacity(tokens);
+            for (row, present) in tables.features.token.iter().zip(per_step) {
+                carried.extend(
+                    row.iter()
+                        .enumerate()
+                        .filter(|(index, _)| present.contains(*index))
+                        .map(|(_, token)| *token),
+                );
+            }
+            slots.push(SlotTables {
+                per_step: per_step.clone(),
+                carried,
+            });
         }
-
-        let tokens = tables.features.token.iter().flatten().count();
-        let carried: Vec<FixedBitSet> =
-            tables
-                .features
-                .per_biome
-                .iter()
-                .map(|per_step| {
-                    let mut bits = FixedBitSet::with_capacity(tokens);
-                    for (step, present) in per_step.iter().enumerate() {
-                        bits.extend(present.ones().filter_map(|index| {
-                            tables.features.token.get(step)?.get(index).copied()
-                        }));
-                    }
-                    bits
-                })
-                .collect();
 
         let moss_id = mcrs_minecraft_worldgen_feature::feature_keys::PALE_MOSS_PATCH
             .location()
@@ -228,9 +230,8 @@ impl FeatureProgram {
                 structures.map_or(&[][..], |f| f.structures.as_slice()),
             ),
             features: steps,
-            per_biome: tables.features.per_biome.clone(),
             token: tables.features.token.clone(),
-            carried,
+            slots,
             biome_slot,
             moss_patch,
             elements,
@@ -250,11 +251,8 @@ impl FeatureProgram {
             .and_then(Option::as_ref)
     }
 
-    pub fn chain(&self, step: usize, index: usize) -> Option<&[Modifier]> {
-        self.features
-            .get(step)?
-            .get(index)
-            .map(|node| node.placement.as_slice())
+    pub fn steps(&self) -> &[Vec<Nested>] {
+        &self.features
     }
 
     #[must_use]
@@ -278,32 +276,33 @@ impl FeatureProgram {
     }
 
     pub fn carries(&self, palette_biome: u16, step: usize, index: usize) -> bool {
-        self.slot_of(palette_biome).is_some_and(|slot| {
-            self.token
-                .get(step)
-                .and_then(|row| row.get(index))
-                .is_some_and(|token| {
-                    self.carried
-                        .get(slot)
-                        .is_some_and(|bits| bits.contains(*token))
-                })
-        })
+        self.slot_of(palette_biome)
+            .and_then(|slot| self.slots.get(slot))
+            .is_some_and(|slot| {
+                self.token
+                    .get(step)
+                    .and_then(|row| row.get(index))
+                    .is_some_and(|token| slot.carried.contains(*token))
+            })
     }
 
     pub fn present(&self, slots: &[usize]) -> Vec<FixedBitSet> {
-        self.features
+        let mut present: Vec<FixedBitSet> = self
+            .features
+            .iter()
+            .map(|features| FixedBitSet::with_capacity(features.len()))
+            .collect();
+        let selected = self
+            .slots
             .iter()
             .enumerate()
-            .map(|(step, features)| {
-                let mut wanted = FixedBitSet::with_capacity(features.len());
-                for &slot in slots {
-                    if let Some(bits) = self.per_biome.get(slot).and_then(|row| row.get(step)) {
-                        wanted.union_with(bits);
-                    }
-                }
-                wanted
-            })
-            .collect()
+            .filter(|(slot, _)| slots.contains(slot));
+        for (_, slot) in selected {
+            for (wanted, bits) in present.iter_mut().zip(&slot.per_step) {
+                wanted.union_with(bits);
+            }
+        }
+        present
     }
 
     pub fn run(&self, scratch: RunScratch) -> Run<'_> {

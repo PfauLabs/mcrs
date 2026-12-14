@@ -129,35 +129,41 @@ fn boolean_mask(blocks: &BlockDefinitions, property: &str, wanted: bool) -> Stat
     Arc::new(mask)
 }
 
+fn property_rows<'a, const N: usize>(
+    blocks: &'a BlockDefinitions,
+    property: &'a str,
+    values: [&'a str; N],
+) -> impl Iterator<Item = (VoxelId, &'a PropertyValue, [VoxelId; N])> + 'a {
+    with_property(blocks, property).filter_map(move |(state, value)| {
+        let id = voxel_state(blocks, state)?;
+        let entry = blocks.owner(id)?;
+        Some((
+            state,
+            value,
+            values.map(|wanted| {
+                entry
+                    .with_text(id, property, wanted)
+                    .map_or(state, |set| VoxelId::from(set.number()))
+            }),
+        ))
+    })
+}
+
 fn property_table<const N: usize>(
     blocks: &BlockDefinitions,
     property: &str,
     values: [&str; N],
 ) -> HashMap<u16, [VoxelId; N]> {
-    with_property(blocks, property)
-        .filter_map(|(state, _)| {
-            let id = voxel_state(blocks, state)?;
-            let entry = blocks.owner(id)?;
-            Some((
-                state.0,
-                values.map(|value| {
-                    entry
-                        .with_text(id, property, value)
-                        .map_or(state, |set| VoxelId::from(set.number()))
-                }),
-            ))
-        })
+    property_rows(blocks, property, values)
+        .map(|(state, _, row)| (state.0, row))
         .collect()
 }
 
 fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compiled<LeafDistances> {
     let mut table = LeafDistances::default();
-    let by_distance = property_table(blocks, "distance", ["1", "2", "3", "4", "5", "6", "7"]);
-    for (state, value) in with_property(blocks, "distance") {
+    let distances = ["1", "2", "3", "4", "5", "6", "7"];
+    for (state, value, row) in property_rows(blocks, "distance", distances) {
         if let PropertyValue::Int(distance) = value {
-            let Some(&row) = by_distance.get(&state.0) else {
-                continue;
-            };
             table.insert(state, *distance as u8, row);
         }
     }
