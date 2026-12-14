@@ -4386,6 +4386,7 @@ version = "0.5.8"
 dependencies = [
  "bevy_tasks",
  "flume",
+ "mcrs_minecraft_numeric",
  "tracing",
 ]
 
