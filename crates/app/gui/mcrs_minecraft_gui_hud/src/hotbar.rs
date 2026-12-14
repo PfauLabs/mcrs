@@ -19,10 +19,11 @@ use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
-use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 use mcrs_minecraft_gui_session::LevelLoadingScreen;
 use mcrs_minecraft_gui_slots::MenuStacks;
+use mcrs_minecraft_gui_slots::redraws_on;
 
 pub fn hotbar(
     layer: &mut GuiLayer,

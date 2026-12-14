@@ -68,7 +68,7 @@ pub(crate) fn bake(
         baked.table.name_key = name_key(name.as_str());
         graph.push(baker, baked, name, issues);
     }
-    for (id, name, file) in load.modifier_files.iter() {
+    for (id, name, file) in load.modifiers().iter() {
         let owner = load.first_modifier.saturating_add(id.index());
         let kind = IssueOwner::ItemModifier;
         let mut baker = load.baker(ContextKeySet::Generic, owner, kind, &mut inline)?;
@@ -300,6 +300,10 @@ impl<'a> Load<'a> {
             modifier_files,
             first_modifier: files.len(),
         })
+    }
+
+    fn modifiers(&self) -> &'a Registry<ModifierFile> {
+        self.modifier_files
     }
 
     fn nodes(&self) -> usize {

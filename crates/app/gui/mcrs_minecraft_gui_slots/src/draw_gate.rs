@@ -46,3 +46,34 @@ pub fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(on_message::<SlotChanged>)
         .or_else(ItemIcons::changed())
 }
+
+fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
+    any_match_filter::<Changed<C>>.or_else(any_component_removed::<C>)
+}
+
+pub trait RedrawInputs {
+    fn changed_or_removed() -> impl SystemCondition<()>;
+}
+
+macro_rules! redraw_inputs {
+    ($first:ident $(, $rest:ident)*) => {
+        impl<$first: Component $(, $rest: Component)*> RedrawInputs for ($first, $($rest,)*) {
+            fn changed_or_removed() -> impl SystemCondition<()> {
+                changed_or_removed::<$first>()$(.or_else(changed_or_removed::<$rest>()))*
+            }
+        }
+    };
+}
+
+redraw_inputs!(A);
+redraw_inputs!(A, B);
+redraw_inputs!(A, B, C);
+redraw_inputs!(A, B, C, D);
+redraw_inputs!(A, B, C, D, E);
+redraw_inputs!(A, B, C, D, E, F);
+redraw_inputs!(A, B, C, D, E, F, G);
+redraw_inputs!(A, B, C, D, E, F, G, H);
+
+pub fn redraws_on<Inputs: RedrawInputs>() -> impl SystemCondition<()> {
+    Inputs::changed_or_removed()
+}

@@ -28,8 +28,9 @@ use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::gui_clock;
-use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
+use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_session::LevelLoadingScreen;
+use mcrs_minecraft_gui_slots::redraws_on;
 
 const INPUT_FILL: u32 = 0x8000_0000;
 const INPUT_TEXT: u32 = 0xFFE0_E0E0;

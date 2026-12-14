@@ -30,7 +30,8 @@ use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::inverted_sprite;
-use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
+use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_slots::redraws_on;
 
 use crate::attack_indicator::{
     Aim, AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL,

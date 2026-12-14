@@ -13,8 +13,9 @@ use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
+use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
-use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
+use mcrs_minecraft_gui_slots::redraws_on;
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use mcrs_minecraft_gui_screen::HidesHud;
