@@ -1,0 +1,27 @@
+# Console commands of the experiments on the bounds of a placement, docs/spec/worldgen-feature.md.
+# Send each line that does not start with "#" to the server console, one line each 0.3 seconds.
+# Wait 10 seconds after the forceload line. "Test passed" means that the block is there.
+execute in t:low run forceload add 0 0 31 31
+execute in t:low if block 16 40 16 minecraft:dirt
+execute in t:low if block 16 41 16 minecraft:oak_log
+execute in t:low if block 16 46 16 minecraft:oak_log
+execute in t:low if block 16 47 16 minecraft:oak_leaves
+execute in t:low if block 19 47 16 minecraft:oak_leaves
+execute in t:low if block 16 47 19 minecraft:oak_leaves
+execute in t:low if block 18 47 18 minecraft:oak_leaves
+execute in t:low if block 19 47 19 minecraft:air
+execute in t:low if block 20 47 16 minecraft:air
+execute in t:low if block 16 46 19 minecraft:air
+execute in t:low if block 16 45 19 minecraft:air
+execute in t:low if block 24 44 24 minecraft:gold_block
+execute in t:low if block 22 44 22 minecraft:air
+execute in t:low if block 26 10 26 minecraft:emerald_block
+execute in t:low if block 28 10 28 minecraft:stone
+execute in t:low if block 20 47 20 minecraft:air
+execute in t:low if block 20 41 20 minecraft:air
+execute in t:low if block 30 45 30 minecraft:air
+execute in t:low if block 30 41 30 minecraft:sand
+execute in t:low if block 23 47 23 minecraft:air
+execute in t:low if block 23 41 23 minecraft:air
+execute in t:low if block 29 45 18 minecraft:water
+execute in t:low if block 29 41 18 minecraft:water

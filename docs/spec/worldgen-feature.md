@@ -157,7 +157,8 @@ data of the game does not change.
   `minecraft:matching_blocks` with only `minecraft:air` fails there.
 - FEA-BND-004 states a write outside the placement area.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. FEA-DEV-002 records the
+Provenance: `source_suggested_black_box_confirmed` by FEA-E1. Kind: semantic. Confidence: medium.
+FEA-E1 does not observe the random draws or the cells of a tree. FEA-DEV-002 records the
 difference from the game.
 
 ### FEA-BND-002: A scheduled tick outside the vertical extent
@@ -170,8 +171,9 @@ difference from the game.
 - The column can keep the tick and save it. When such a tick runs, it reads `minecraft:void_air`
   and has no effect, as `block-simulation.md`, SIM-SCH-005, states for a live dimension.
 
-Provenance: `source_suggested`. Kind: semantic. The retention of the tick is unspecified, and a
-parity test must not compare it. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` by FEA-E1. FEA-E1 does not observe a fluid tick
+below the bottom. Kind: semantic. The retention of the tick is unspecified, and a parity test must
+not compare it. Confidence: medium.
 
 ### FEA-BND-003: A read outside the placement area
 
@@ -221,6 +223,40 @@ difference from the game.
 
 ---
 
+## Experiments
+
+Each experiment runs the server jar that `tools/vanilla-server/run.sh fetch` gets, with a new
+world, the seed `42` and no player. The property `pause-when-empty-seconds` is 0. The script
+`tools/vanilla-server/experiments/feature-bounds/make_pack.py` writes the data pack
+`feature-bounds`. Run it as
+`python3 -I tools/vanilla-server/experiments/feature-bounds/make_pack.py <root> <folder>`.
+
+The pack adds the dimension `t:low`. Its dimension type has `min_y` 0 and `height` 48, thus the
+top is y 47. The terrain is `minecraft:grass_block` at y 40 over `minecraft:stone`. The biome
+`t:low` has only the placed features of the table. In a column with the north-west corner
+(`x0`, `z0`), they put these blocks:
+
+| Placed feature | Position | Content |
+|----------------|----------|---------|
+| `t:tree` | (`x0`, 41, `z0`) | A tree with `minecraft:straight_trunk_placer` (`base_height` 6, no random height) and `minecraft:blob_foliage_placer` (`radius` 4, `height` 3, `offset` 3). The trunk is at y 41 to 46. The foliage rows are at y 47 to 50. Only the lowest row, at y 47, is in the vertical extent. That row has the radius 3 and no corner cells. |
+| `t:read_top_void_air` | (`x0` + 8, 44, `z0` + 8) | `minecraft:gold_block` when the block at (`x0`, 50, `z0`) is `minecraft:void_air` |
+| `t:read_top_air` | (`x0` + 6, 44, `z0` + 6) | `minecraft:diamond_block` when the block at (`x0`, 50, `z0`) is `minecraft:air` |
+| `t:read_bottom_void_air` | (`x0` + 10, 10, `z0` + 10) | `minecraft:emerald_block` when the block at (`x0`, −3, `z0`) is `minecraft:void_air` |
+| `t:read_bottom_air` | (`x0` + 12, 10, `z0` + 12) | `minecraft:lapis_block` when the block at (`x0`, −3, `z0`) is `minecraft:air` |
+| `t:write_top_sand` | (`x0` + 4, 48, `z0` + 4) | A `minecraft:simple_block` with `minecraft:sand` and `schedule_tick`. It sets the sand, and then it schedules a block tick at its position, for the block that it reads back there. |
+| `t:write_bottom_sand` | (`x0` + 2, −1, `z0` + 2) | The same feature |
+| `t:control_sand` | (`x0` + 14, 45, `z0` + 14) | The same feature, in the vertical extent |
+| `t:write_top_spring` | (`x0` + 7, 48, `z0` + 7) | A `minecraft:spring_feature` with a water source. Its `valid_blocks` are `minecraft:void_air` and `minecraft:air`, with `rock_count` 5 and `hole_count` 5. It sets the water and schedules a fluid tick at its position. |
+| `t:control_spring` | (`x0` + 13, 45, `z0` + 2) | The same spring, in the vertical extent |
+| `t:write_top_chest` | (`x0` + 5, 49, `z0` + 5) | `minecraft:chest` |
+| `t:write_bottom_chest` | (`x0` + 3, −1, `z0` + 3) | `minecraft:chest` |
+
+| Experiment | Rules | Steps | Result |
+|------------|-------|-------|--------|
+| FEA-E1 | FEA-BND-001, FEA-BND-002 | Put the pack `feature-bounds` in the folder `datapacks` of the world. Start the server. Send the lines of `tools/vanilla-server/experiments/feature-bounds/queries.commands` to the console. Wait 10 seconds after the line with `forceload`. | Each test passes. In the column at `x0` = 16, `z0` = 16, `minecraft:dirt` is at y 40 and `minecraft:oak_log` is at y 41 and y 46. `minecraft:oak_leaves` is at (16, 47, 16), (19, 47, 16), (16, 47, 19) and (18, 47, 18). Air is at (19, 47, 19), (20, 47, 16), (16, 46, 19) and (16, 45, 19). Thus the tree is cut at the top, and it does not move down. The gold block and the emerald block are present. The diamond block and the lapis block are not present. The read at (16, 50, 16) is at a foliage cell of the tree. The control sand falls to (30, 41, 30), and (30, 45, 30) is air. Below the sand above the top, (20, 47, 20) and (20, 41, 20) are air. The control spring puts water at (29, 45, 18) and (29, 41, 18). Below the spring above the top, (23, 47, 23) and (23, 41, 23) are air. The log has no error. FEA-DEV-002 states the warnings for the chests. |
+
+---
+
 ## Unresolved
 
 None.
@@ -246,7 +282,7 @@ None.
 - **Reference:** the column ignores the block. A block with a block entity still leaves a
   placeholder record of a block entity at that position. A save of the column below
   `minecraft:full` holds that record. At `minecraft:full`, the game discards the record and logs a
-  warning.
+  warning. FEA-E1 shows these warnings for a chest above the top and a chest below the bottom.
 - **Reason:** the record has no block, and it has no meaning for a player.
 - **Visible to the client:** no.
 - **Bug reference:** `none`.
