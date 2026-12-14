@@ -5,17 +5,7 @@ const RADIANS_PER_DEGREE: f32 = (PI / 180.0) as f32;
 #[inline]
 #[must_use]
 pub fn wrap_degrees(degrees: f32) -> f32 {
-    if (-180.0..180.0).contains(&degrees) {
-        return degrees;
-    }
-    let mut wrapped = degrees % 360.0;
-    if wrapped >= 180.0 {
-        wrapped -= 360.0;
-    }
-    if wrapped < -180.0 {
-        wrapped += 360.0;
-    }
-    wrapped
+    wrap_degrees_f64(f64::from(degrees)) as f32
 }
 
 #[inline]
