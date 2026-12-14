@@ -1,10 +1,8 @@
 use bevy::prelude::*;
 use mcrs_molang::string_hash;
 
-use crate::entity_assets::EntityAssets;
-use mcrs_minecraft_entity_library::{SKIN_SIDE, SkinImage, TextureImage, VariantEntry};
-
-pub const SKIN_SLOTS: u16 = 256;
+use crate::entity_assets::{EntityAssets, SKIN_SLOTS, skin_identifier};
+use mcrs_minecraft_entity_library::{SkinImage, VariantEntry};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayerModel {
@@ -47,19 +45,6 @@ impl SkinSlots {
             })
         })
     }
-}
-
-pub(crate) fn skin_identifier(slot: u16) -> String {
-    format!("mcrs:skin/{slot}")
-}
-
-pub(crate) fn skin_textures() -> impl Iterator<Item = TextureImage> {
-    (0..SKIN_SLOTS).map(|slot| TextureImage {
-        identifier: skin_identifier(slot),
-        width: SKIN_SIDE,
-        height: SKIN_SIDE,
-        rgba: Vec::new(),
-    })
 }
 
 pub(crate) fn skin_entry(
@@ -156,6 +141,7 @@ pub(crate) fn release_skin(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_entity_library::{SKIN_SIDE, TextureImage};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual_frame::EntityLight;
 
