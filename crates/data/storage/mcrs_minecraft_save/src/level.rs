@@ -215,23 +215,12 @@ impl GameRules {
         self.0.get(index).map(|&(_, value)| value)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "binary_search returns an Err index of at most the length"
-    )]
     pub fn set(&mut self, rule: GameRule, value: i32) {
         let value = match GameRuleDefinition::of(rule).value {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),
             GameRuleValueType::Int { min, max, .. } => value.clamp(min, max),
         };
-        match self.0.binary_search_by_key(&rule, |&(set, _)| set) {
-            Ok(index) => {
-                if let Some(slot) = self.0.get_mut(index) {
-                    slot.1 = value;
-                }
-            }
-            Err(index) => self.0.insert(index, (rule, value)),
-        }
+        mcrs_minecraft_numeric::upsert_by_key(&mut self.0, (rule, value), |&(set, _)| set);
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (GameRule, i32)> + '_ {
