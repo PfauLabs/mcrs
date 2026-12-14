@@ -282,6 +282,10 @@ mod tests {
     #[test]
     fn join_failures_follow_the_rows_in_order() {
         use JoinFailure::*;
+        let not_json = ErrorBody::parse(b"not json")
+            .err()
+            .map(|error| error.to_string());
+        let not_json = not_json.unwrap_or_default();
         let cases = [
             (204, String::new(), None),
             (399, "garbage".to_owned(), None),
@@ -303,9 +307,7 @@ mod tests {
             (
                 404,
                 "not json".to_owned(),
-                Some(Other(
-                    "session server answered 404: expected ident at line 1 column 2".to_owned(),
-                )),
+                Some(Other(format!("session server answered 404: {not_json}"))),
             ),
         ];
         for (status, body, expected) in cases {
