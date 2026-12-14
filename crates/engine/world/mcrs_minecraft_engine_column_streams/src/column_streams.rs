@@ -32,6 +32,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::num::NonZeroUsize;
 use tracing::warn;
 
 use crate::column_packet::{DirectBits, StoredLight, encode_stored_column};
@@ -598,6 +599,8 @@ pub(crate) struct ReadyColumn {
     packet: Option<Bytes>,
 }
 
+const CHUNKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
 fn encode_ready(
     ready: &mut Vec<ReadyColumn>,
     direct_bits: DirectBits,
@@ -610,11 +613,15 @@ fn encode_ready(
         }
     };
     let pool = ComputeTaskPool::try_get();
-    let threads = pool.map_or(1, |pool| pool.thread_num()).max(1);
     let mut columns = ready.as_mut_slice();
-    match pool.filter(|_| columns.len() > 1 && threads > 1) {
-        Some(pool) => {
-            let chunk = columns.len().div_ceil(threads * 4).max(1);
+    let parallel = pool
+        .and_then(|pool| NonZeroUsize::new(pool.thread_num()).map(|threads| (pool, threads)))
+        .filter(|(_, threads)| columns.len() > 1 && threads.get() > 1);
+    match parallel {
+        Some((pool, threads)) => {
+            let per_thread = columns.len() / threads + usize::from(columns.len() % threads != 0);
+            let chunk =
+                per_thread / CHUNKS_PER_THREAD + usize::from(per_thread % CHUNKS_PER_THREAD != 0);
             columns.par_chunk_map_mut(pool, chunk, encode_all);
         }
         None => encode_all(0, columns),

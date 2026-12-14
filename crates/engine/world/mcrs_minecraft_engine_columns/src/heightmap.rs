@@ -170,9 +170,9 @@ pub fn update_column_heightmaps(
 }
 
 fn block_at(index: &SectionIndex, col: ColumnPos, x: usize, y: i32, z: usize) -> VoxelId {
-    let section = SectionPos::new(col.x, y.div_euclid(SectionPos::SIZE as i32), col.z);
+    let section = SectionPos::new(col.x, y >> SectionPos::BITS, col.z);
     index
         .blocks(section)
-        .and_then(|blocks| blocks.get_cell(x, y.rem_euclid(SectionPos::SIZE as i32) as usize, z))
+        .and_then(|blocks| blocks.get_cell(x, (y & SectionPos::MASK as i32) as usize, z))
         .map_or_else(VoxelId::default, Into::into)
 }

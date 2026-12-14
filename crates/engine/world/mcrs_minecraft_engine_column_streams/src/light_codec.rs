@@ -1,6 +1,7 @@
 use mcrs_minecraft_chunk::{LightLayer, LightStorage, SectionNibbles as LightNibbles};
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use std::borrow::Cow;
+use std::num::NonZeroUsize;
 
 use mcrs_minecraft_anvil::StoredColumn;
 
@@ -109,8 +110,10 @@ fn set_bit(mask: &mut Vec<u64>, bit_idx: usize) {
     }
 }
 
+const MASK_WORD_BITS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
+
 pub fn build_fullbright_light_data(rows: usize) -> LightData<'static> {
-    let words = rows.div_ceil(64);
+    let words = rows / MASK_WORD_BITS + usize::from(rows % MASK_WORD_BITS != 0);
     let all_rows: Vec<u64> = (0..words)
         .map(|word| u64::MAX >> (64 - (rows - word * 64).min(64)))
         .collect();

@@ -134,11 +134,8 @@ impl ColumnLoading {
                 .iter()
                 .map(|&pos| PendingSpawn::nearest(pos, centers)),
         );
-        if limit < taken.len() {
-            taken.select_nth_unstable_by_key(limit, PendingSpawn::distance_sq);
-            taken.truncate(limit);
-        }
         taken.sort_unstable_by_key(PendingSpawn::distance_sq);
+        taken.truncate(limit);
         for pending in taken.iter() {
             self.pending_spawn.swap_remove(&pending.pos());
         }
