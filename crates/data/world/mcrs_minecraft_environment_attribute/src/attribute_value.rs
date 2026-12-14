@@ -43,12 +43,18 @@ pub enum Interpolation {
     PartialTick,
 }
 
-fn bed_rule(can_set_spawn: BedRuleCondition, destroy_on_leave: bool) -> BedRule {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OnLeave {
+    Keep,
+    Destroy,
+}
+
+fn bed_rule(can_set_spawn: BedRuleCondition, on_leave: OnLeave) -> BedRule {
     BedRule {
         can_sleep: BedRuleCondition::WhenDark,
         can_set_spawn,
         destroy_on_use: false,
-        destroy_on_leave,
+        destroy_on_leave: on_leave == OnLeave::Destroy,
         error_message: Some(Text::translate("block.minecraft.bed.no_sleep", Vec::new())),
     }
 }
@@ -117,8 +123,8 @@ pub fn default_value(attribute: EnvironmentAttribute) -> AttributeValue {
         VisualAmbientParticles => V::AmbientParticles(Vec::new()),
         AudioBackgroundMusic => V::BackgroundMusic(BackgroundMusic::default()),
         AudioAmbientSounds => V::AmbientSounds(AmbientSounds::default()),
-        GameplayBedRule => V::BedRule(bed_rule(BedRuleCondition::Always, false)),
-        GameplayStrawBedRule => V::BedRule(bed_rule(BedRuleCondition::Never, true)),
+        GameplayBedRule => V::BedRule(bed_rule(BedRuleCondition::Always, OnLeave::Keep)),
+        GameplayStrawBedRule => V::BedRule(bed_rule(BedRuleCondition::Never, OnLeave::Destroy)),
         GameplayEyeblossomOpen => V::TriState(TriState::Default),
         GameplayNaturalMobSpawns => V::MobSpawnSettings(MobSpawnSettings::default()),
         GameplayVillagerActivity | GameplayBabyVillagerActivity => V::Activity(Activity::Idle),

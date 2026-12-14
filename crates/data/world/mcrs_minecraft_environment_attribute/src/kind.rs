@@ -58,19 +58,21 @@ pub struct AttributeInfo {
     pub spatially_interpolated: bool,
 }
 
-const fn row(
-    kind: AttributeType,
-    range: Option<Bounds>,
-    syncable: bool,
-    positional: bool,
-    spatially_interpolated: bool,
-) -> AttributeInfo {
+#[derive(Clone, Copy)]
+enum Scope {
+    ServerOnly,
+    Global,
+    Positional,
+    Blended,
+}
+
+const fn row(kind: AttributeType, range: Option<Bounds>, scope: Scope) -> AttributeInfo {
     AttributeInfo {
         kind,
         range,
-        syncable,
-        positional,
-        spatially_interpolated,
+        syncable: !matches!(scope, Scope::ServerOnly),
+        positional: !matches!(scope, Scope::Global),
+        spatially_interpolated: matches!(scope, Scope::Blended),
     }
 }
 
@@ -105,41 +107,39 @@ pub const fn info(attribute: EnvironmentAttribute) -> AttributeInfo {
         | VisualBlockLightTint
         | VisualSkyLightColor
         | VisualNightVisionColor
-        | VisualAmbientLightColor => row(T::RgbColor, ANY, true, true, true),
-        VisualSunriseSunsetColor | VisualCloudColor => row(T::ArgbColor, ANY, true, true, true),
+        | VisualAmbientLightColor => row(T::RgbColor, ANY, Scope::Blended),
+        VisualSunriseSunsetColor | VisualCloudColor => row(T::ArgbColor, ANY, Scope::Blended),
         VisualFogStartDistance | VisualWaterFogStartDistance | VisualCloudHeight => {
-            row(T::Float, ANY, true, true, true)
+            row(T::Float, ANY, Scope::Blended)
         }
         VisualFogEndDistance
         | VisualSkyFogEndDistance
         | VisualCloudFogEndDistance
-        | VisualWaterFogEndDistance => row(T::Float, NON_NEGATIVE, true, true, true),
+        | VisualWaterFogEndDistance => row(T::Float, NON_NEGATIVE, Scope::Blended),
         VisualSunAngle | VisualMoonAngle | VisualStarAngle => {
-            row(T::AngleDegrees, ANY, true, true, true)
+            row(T::AngleDegrees, ANY, Scope::Blended)
         }
-        VisualMoonPhase => row(T::MoonPhase, ANY, true, true, false),
-        VisualStarBrightness | VisualSkyLightFactor => row(T::Float, UNIT, true, true, true),
+        VisualMoonPhase => row(T::MoonPhase, ANY, Scope::Positional),
+        VisualStarBrightness | VisualSkyLightFactor => row(T::Float, UNIT, Scope::Blended),
         VisualHasSkyOccluder
         | AudioFireflyBushSounds
         | GameplayWaterEvaporates
         | GameplayPiglinsZombify
-        | GameplayCreakingActive => row(T::Boolean, ANY, true, true, false),
-        VisualDefaultDripstoneParticle => row(T::Particle, ANY, true, true, false),
-        VisualAmbientParticles => row(T::AmbientParticles, ANY, true, true, false),
-        AudioBackgroundMusic => row(T::BackgroundMusic, ANY, true, true, false),
-        AudioMusicVolume => row(T::Float, UNIT, true, true, false),
-        AudioAmbientSounds => row(T::AmbientSounds, ANY, true, true, false),
+        | GameplayCreakingActive => row(T::Boolean, ANY, Scope::Positional),
+        VisualDefaultDripstoneParticle => row(T::Particle, ANY, Scope::Positional),
+        VisualAmbientParticles => row(T::AmbientParticles, ANY, Scope::Positional),
+        AudioBackgroundMusic => row(T::BackgroundMusic, ANY, Scope::Positional),
+        AudioMusicVolume => row(T::Float, UNIT, Scope::Positional),
+        AudioAmbientSounds => row(T::AmbientSounds, ANY, Scope::Positional),
         GameplaySkyLightLevel => row(
             T::Float,
             Some(Bounds {
                 min: 0.0,
                 max: 15.0,
             }),
-            true,
-            false,
-            false,
+            Scope::Global,
         ),
-        GameplayFastLava => row(T::Boolean, ANY, true, false, false),
+        GameplayFastLava => row(T::Boolean, ANY, Scope::Global),
         GameplayCanStartRaid
         | GameplayRespawnAnchorWorks
         | GameplayNetherPortalSpawnsPiglin
@@ -147,25 +147,23 @@ pub const fn info(attribute: EnvironmentAttribute) -> AttributeInfo {
         | GameplaySnowGolemMelts
         | GameplayBeesStayInHive
         | GameplayMonstersBurn
-        | GameplayCanPillagerPatrolSpawn => row(T::Boolean, ANY, false, true, false),
-        GameplayBedRule | GameplayStrawBedRule => row(T::BedRule, ANY, false, true, false),
-        GameplayEyeblossomOpen => row(T::TriState, ANY, false, true, false),
+        | GameplayCanPillagerPatrolSpawn => row(T::Boolean, ANY, Scope::ServerOnly),
+        GameplayBedRule | GameplayStrawBedRule => row(T::BedRule, ANY, Scope::ServerOnly),
+        GameplayEyeblossomOpen => row(T::TriState, ANY, Scope::ServerOnly),
         GameplayTurtleEggHatchChance
         | GameplaySurfaceSlimeSpawnChance
-        | GameplayCatWakingUpGiftChance => row(T::Float, UNIT, false, true, false),
-        GameplayNaturalMobSpawns => row(T::MobSpawnSettings, ANY, false, true, false),
+        | GameplayCatWakingUpGiftChance => row(T::Float, UNIT, Scope::ServerOnly),
+        GameplayNaturalMobSpawns => row(T::MobSpawnSettings, ANY, Scope::ServerOnly),
         GameplayCreatureWorldGenSpawnProbability => row(
             T::Float,
             Some(Bounds {
                 min: 0.0,
                 max: 0.9999999,
             }),
-            false,
-            true,
-            false,
+            Scope::ServerOnly,
         ),
         GameplayVillagerActivity | GameplayBabyVillagerActivity => {
-            row(T::Activity, ANY, false, true, false)
+            row(T::Activity, ANY, Scope::ServerOnly)
         }
     }
 }
