@@ -36,8 +36,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
-    let _ = force_directory(parent.unwrap_or(Path::new(".")));
-    Ok(())
+    force_directory(parent.unwrap_or(Path::new(".")))
 }
 
 #[cfg(test)]

@@ -38,14 +38,15 @@ impl<K: Kinds> BlockBehaviour<K> for BlockSupport {
         _neighbour: BlockPos,
         _neighbour_state: BlockStateId,
     ) -> BlockStateId {
-        let mut unavailable = false;
-        let read = |pos| {
-            world.state(pos).unwrap_or_else(|_| {
-                unavailable = true;
+        let mut unavailable = None;
+        let read = |pos| match world.state(pos) {
+            Ok(state) => state,
+            Err(why) => {
+                unavailable = Some(why);
                 self.void_air
-            })
+            }
         };
-        if self.stays_after_update(state, at, from, read) || unavailable {
+        if self.stays_after_update(state, at, from, read) || unavailable.is_some() {
             state
         } else {
             self.air
