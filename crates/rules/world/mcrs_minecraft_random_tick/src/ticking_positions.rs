@@ -1,4 +1,5 @@
 use crate::random_tick_table::RandomTickTable;
+use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key};
 use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 use mcrs_voxel::{BlockStateId, LocalPos};
 
@@ -25,10 +26,6 @@ impl TickingPositions {
         });
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "binary_search returns an index of at most the length, and Ok an index inside"
-    )]
     pub fn record(
         &mut self,
         at: LocalPos,
@@ -36,11 +33,13 @@ impl TickingPositions {
         new: BlockStateId,
         table: &RandomTickTable,
     ) {
-        let found = self.positions.binary_search(&local_index(at));
-        match (table.ticks(old), table.ticks(new), found) {
-            (false, true, Err(slot)) => self.positions.insert(slot, local_index(at)),
-            (true, false, Ok(slot)) => {
-                self.positions.remove(slot);
+        let index = local_index(at);
+        match (table.ticks(old), table.ticks(new)) {
+            (false, true) => {
+                insert_sorted_by_key(&mut self.positions, index, |&position| position);
+            }
+            (true, false) => {
+                remove_by_key(&mut self.positions, &index, |&position| position);
             }
             _ => {}
         }
