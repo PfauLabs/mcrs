@@ -266,11 +266,17 @@ fn turn_z(degrees: f64) -> DMat4 {
     DMat4::from_rotation_z(degrees.to_radians())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Faces {
+    FrontOnly,
+    BothSides,
+}
+
 fn shape(
     geometry: &str,
     texture: String,
     surface: &'static str,
-    back_faces: bool,
+    faces: Faces,
     placement: DMat4,
 ) -> Shape {
     Shape {
@@ -278,7 +284,7 @@ fn shape(
         texture,
         tint: None,
         surface,
-        back_faces,
+        back_faces: faces == Faces::BothSides,
         placement,
         artefact_placement: None,
     }
@@ -333,7 +339,7 @@ fn chests(blocks: &mut Vec<BlockShapes>) {
                 cases.push(Case {
                     conditions,
                     shapes: vec![from_artefact(
-                        shape(geometry, texture, "cutout", false, placement),
+                        shape(geometry, texture, "cutout", Faces::FrontOnly, placement),
                         "chest",
                         facing,
                     )],
@@ -400,7 +406,7 @@ fn shulker_boxes(blocks: &mut Vec<BlockShapes>) {
                 Case {
                     conditions: vec![("facing", Literal::Text(facing))],
                     shapes: vec![from_artefact(
-                        shape("shulker_box", texture.clone(), "cutout", true, placement),
+                        shape("shulker_box", texture.clone(), "cutout", Faces::BothSides, placement),
                         "shulker_box",
                         facing,
                     )],
@@ -427,14 +433,14 @@ fn banner_shapes(
         geometry,
         "minecraft:entity/banner/banner_base".to_owned(),
         "opaque",
-        false,
+        Faces::FrontOnly,
         placement,
     );
     let mut flag = shape(
         &format!("{geometry}.flag"),
         "minecraft:entity/banner/base".to_owned(),
         "opaque",
-        false,
+        Faces::FrontOnly,
         placement,
     );
     flag.tint = Some(dye);
@@ -523,7 +529,7 @@ fn heads(blocks: &mut Vec<BlockShapes>) {
     ];
     for (standing, wall, geometry, texture) in kinds {
         let texture = format!("minecraft:entity/{texture}");
-        let head = |placement| shape(geometry, texture.clone(), "blend", true, placement);
+        let head = |placement| shape(geometry, texture.clone(), "blend", Faces::BothSides, placement);
         let standing_cases = (0u8..16)
             .map(|rotation| {
                 let placement = translation(0.5, 0.0, 0.5)
@@ -576,7 +582,7 @@ fn decorated_pot(blocks: &mut Vec<BlockShapes>) {
                         geometry,
                         format!("minecraft:entity/decorated_pot/{texture}"),
                         "opaque",
-                        false,
+                        Faces::FrontOnly,
                         placement,
                     ),
                     "decorated_pot",
@@ -608,7 +614,7 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
                 "book.enchanting_table_book",
                 book_texture.to_owned(),
                 "opaque",
-                false,
+                Faces::FrontOnly,
                 translation(0.5, 0.85, 0.5) * turn_z(80.0),
             )],
         }],
@@ -624,7 +630,7 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
                 "book.lectern_book",
                 book_texture.to_owned(),
                 "opaque",
-                false,
+                Faces::FrontOnly,
                 translation(0.5, 1.0625, 0.5)
                     * turn_y(-yaw(clockwise(facing)))
                     * turn_z(67.5)
@@ -644,7 +650,7 @@ fn books_and_bell(blocks: &mut Vec<BlockShapes>) {
                 "bell",
                 "minecraft:entity/bell/bell_body".to_owned(),
                 "opaque",
-                false,
+                Faces::FrontOnly,
                 DMat4::IDENTITY,
             )],
         }],
