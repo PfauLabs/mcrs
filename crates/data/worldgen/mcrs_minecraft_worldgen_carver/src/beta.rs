@@ -1,7 +1,7 @@
 use crate::CarveShape;
 use crate::mask::CarvingMask;
 use crate::target::{SOURCE_RADIUS, SingleColumn};
-use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
+use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -53,7 +53,7 @@ pub fn carve_beta_caves<R: Random>(
                 0.0,
                 total_steps / 2,
                 total_steps,
-                true,
+                TunnelKind::Room,
                 SplitSeeding::FromParent,
                 shape_kind,
                 &mut room_rng,
@@ -79,7 +79,7 @@ pub fn carve_beta_caves<R: Random>(
                 pitch,
                 0,
                 total_steps,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromParent,
                 shape_kind,
                 &mut tunnel_rng,

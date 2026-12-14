@@ -3,7 +3,7 @@ use crate::canyon::carve_canyon_into;
 use crate::config::{CarverConfig, RANGE};
 use crate::mask::CarvingMask;
 use crate::target::{CarveTarget, SingleColumn};
-use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
+use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -138,7 +138,7 @@ pub fn carve_caves_into<T: CarveTarget, R: Random>(
                 pitch,
                 0,
                 distance,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 shape_kind,
                 &mut tunnel_rng,
@@ -320,7 +320,7 @@ mod tests {
                 pitch,
                 0,
                 distance,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 shape_kind,
                 &mut tunnel_rng,

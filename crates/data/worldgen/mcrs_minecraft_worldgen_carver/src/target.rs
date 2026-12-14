@@ -376,7 +376,7 @@ mod tests {
     use super::*;
     use crate::config::CarverConfig;
     use crate::modern::carve_source_into;
-    use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
+    use crate::tunnel::{SplitSeeding, TunnelKind, TunnelShape, walk_tunnel_into};
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -535,7 +535,7 @@ mod tests {
                 0.0,
                 0,
                 300,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 CarveShape::Cave { floor_level: -0.7 },
                 &mut tunnel_rng,
@@ -593,7 +593,7 @@ mod tests {
                 0.0,
                 0,
                 100,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 CarveShape::Cave { floor_level: -0.7 },
                 &mut a_rng,
@@ -614,7 +614,7 @@ mod tests {
                 0.0,
                 0,
                 100,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 CarveShape::Cave { floor_level: -0.7 },
                 &mut b_rng,
@@ -655,7 +655,7 @@ mod tests {
                 0.0,
                 0,
                 total_steps,
-                false,
+                TunnelKind::Corridor,
                 SplitSeeding::FromTunnel,
                 CarveShape::Cave { floor_level: -0.7 },
                 &mut tunnel_rng,

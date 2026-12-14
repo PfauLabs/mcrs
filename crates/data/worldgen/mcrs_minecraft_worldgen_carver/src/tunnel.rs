@@ -14,6 +14,12 @@ pub struct TunnelShape {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TunnelKind {
+    Corridor,
+    Room,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum SplitSeeding {
     FromTunnel,
     FromParent,
@@ -37,7 +43,7 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
     mut pitch: f32,
     step: i32,
     total_steps: i32,
-    room: bool,
+    kind: TunnelKind,
     split_seeding: SplitSeeding,
     shape_kind: CarveShape<'_>,
     rng: &mut LegacyRandom,
@@ -71,7 +77,7 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
         pitch_velocity += (rng.next_f32() - rng.next_f32()) * rng.next_f32() * 2.0;
         yaw_velocity += (rng.next_f32() - rng.next_f32()) * rng.next_f32() * 4.0;
 
-        if !room && step == split_at && shape.thickness > 1.0 {
+        if kind == TunnelKind::Corridor && step == split_at && shape.thickness > 1.0 {
             for side in [-std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2] {
                 let seed = match split_seeding {
                     SplitSeeding::FromTunnel => rng.next_java_long(),
@@ -94,7 +100,7 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
                     pitch / 3.0,
                     step,
                     total_steps,
-                    false,
+                    TunnelKind::Corridor,
                     split_seeding,
                     shape_kind,
                     &mut split_rng,
@@ -104,7 +110,7 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
             return;
         }
 
-        if room || rng.next_i32_bound(4) != 0 {
+        if kind == TunnelKind::Room || rng.next_i32_bound(4) != 0 {
             let Some(reached) = target.reach(live, x, z, step, total_steps, shape.thickness) else {
                 return;
             };
@@ -118,7 +124,7 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
                 vertical_radius * shape.vertical_radius_multiplier,
                 shape_kind,
             );
-            if room && carved {
+            if kind == TunnelKind::Room && carved {
                 break;
             }
         }
