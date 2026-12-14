@@ -209,7 +209,7 @@ impl<B> TileWork<'_, B> {
         brains.near_players.clear();
         for fact in cx.replica.facts(self.tile, tick) {
             if let Some(at) = brains.position(fact.mob)
-                && let Some(row) = brains.rows.get_mut(at)
+                && let Some(row) = brains.rows.as_mut_slice().get_mut(at)
             {
                 row.wake = row.wake.min(row.cadence.next_evaluation(tick));
             }
@@ -222,7 +222,7 @@ impl<B> TileWork<'_, B> {
             decisions,
             evaluations,
         } = brains;
-        for (index, row) in rows.iter_mut().enumerate() {
+        for (index, row) in rows.as_mut_slice().iter_mut().enumerate() {
             let BrainRow {
                 mob,
                 key,

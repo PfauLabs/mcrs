@@ -5,11 +5,11 @@ use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key};
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileBrains<B> {
-    pub(crate) rows: Vec<BrainRow<B>>,
+    pub(crate) rows: SortedVec<BrainRow<B>, ByUuid>,
     pub(crate) near_players: Vec<PlayerRow>,
     pub(crate) decisions: Vec<Decision>,
     pub(crate) evaluations: u64,
@@ -24,10 +24,20 @@ pub(crate) struct BrainRow<B> {
     pub(crate) brain: B,
 }
 
+pub(crate) struct ByUuid;
+
+impl<B> SortKey<'_, BrainRow<B>> for ByUuid {
+    type Key = EntityUuid;
+
+    fn key(row: &BrainRow<B>) -> EntityUuid {
+        row.key
+    }
+}
+
 impl<B> Default for TileBrains<B> {
     fn default() -> Self {
         Self {
-            rows: Vec::new(),
+            rows: SortedVec::new(),
             near_players: Vec::new(),
             decisions: Vec::new(),
             evaluations: 0,
@@ -71,22 +81,21 @@ impl<B> TileBrains<B> {
     }
 
     pub(crate) fn insert(&mut self, row: BrainRow<B>) {
-        insert_sorted_by_key(&mut self.rows, row, |row| row.key);
+        self.rows.insert(row);
     }
 
     pub(crate) fn remove(&mut self, key: &EntityUuid) -> Option<BrainRow<B>> {
-        remove_by_key(&mut self.rows, key, |row| row.key)
+        self.rows.remove(key)
     }
 
     pub(crate) fn remove_all(&mut self, keys: &[EntityUuid]) -> Vec<BrainRow<B>> {
         self.rows
-            .extract_if(.., |row| keys.binary_search(&row.key).is_ok())
+            .extract_if(|row| keys.binary_search(&row.key).is_ok())
             .collect()
     }
 
     pub(crate) fn insert_all(&mut self, entries: Vec<BrainRow<B>>) {
         self.rows.extend(entries);
-        self.rows.sort_by_key(|row| row.key);
     }
 
     pub(crate) fn position(&self, mob: EntityId) -> Option<usize> {

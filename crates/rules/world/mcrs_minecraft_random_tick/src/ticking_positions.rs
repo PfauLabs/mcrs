@@ -1,11 +1,11 @@
 use crate::random_tick_table::RandomTickTable;
-use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key};
+use mcrs_minecraft_numeric::{Itself, SortedVec};
 use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 use mcrs_voxel::{BlockStateId, LocalPos};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TickingPositions {
-    positions: Vec<u16>,
+    positions: SortedVec<u16, Itself>,
 }
 
 impl TickingPositions {
@@ -21,7 +21,7 @@ impl TickingPositions {
         }
         section.for_each(|at, state| {
             if table.ticks(state) {
-                self.positions.push(local_index(at));
+                self.positions.insert(local_index(at));
             }
         });
     }
@@ -36,10 +36,10 @@ impl TickingPositions {
         let index = local_index(at);
         match (table.ticks(old), table.ticks(new)) {
             (false, true) => {
-                insert_sorted_by_key(&mut self.positions, index, |&position| position);
+                self.positions.insert(index);
             }
             (true, false) => {
-                remove_by_key(&mut self.positions, &index, |&position| position);
+                self.positions.remove(&index);
             }
             _ => {}
         }

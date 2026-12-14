@@ -1,10 +1,10 @@
 use crate::section::{SectionOrder, bytes, section_order, table_bytes};
 use crate::tick_queue::Queued;
-use mcrs_minecraft_numeric::insert_after_equal;
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 use mcrs_minecraft_random_tick::SubTick;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashSet;
-use std::collections::VecDeque;
+use std::cmp::Reverse;
 use std::fmt::Debug;
 use std::hash::Hash;
 use std::mem::take;
@@ -37,6 +37,26 @@ impl<B> QueuedEvent<B> {
     }
 }
 
+struct Earliest;
+
+impl<B> SortKey<'_, QueuedEvent<B>> for Earliest {
+    type Key = (SubTick, SectionOrder, usize);
+
+    fn key(event: &QueuedEvent<B>) -> (SubTick, SectionOrder, usize) {
+        event.order()
+    }
+}
+
+struct LatestFirst;
+
+impl<B> SortKey<'_, QueuedEvent<B>> for LatestFirst {
+    type Key = Reverse<(SubTick, SectionOrder, usize)>;
+
+    fn key(event: &QueuedEvent<B>) -> Reverse<(SubTick, SectionOrder, usize)> {
+        Reverse(event.order())
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DrainEnd {
     pub deferred: u32,
@@ -51,18 +71,18 @@ pub enum Drained<B> {
 
 #[derive(Clone, Debug)]
 pub struct EventQueue<B> {
-    pending: VecDeque<QueuedEvent<B>>,
+    pending: SortedVec<QueuedEvent<B>, LatestFirst>,
     undelivered: FxHashSet<BlockEvent<B>>,
-    deferred: Vec<QueuedEvent<B>>,
+    deferred: SortedVec<QueuedEvent<B>, Earliest>,
     taken_this_drain: u32,
 }
 
 impl<B> Default for EventQueue<B> {
     fn default() -> Self {
         Self {
-            pending: VecDeque::new(),
+            pending: SortedVec::new(),
             undelivered: FxHashSet::default(),
-            deferred: Vec::new(),
+            deferred: SortedVec::new(),
             taken_this_drain: 0,
         }
     }
@@ -77,7 +97,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         if !self.undelivered.insert(event.event) {
             return Queued::Duplicate;
         }
-        insert_after_equal_deque(&mut self.pending, event, QueuedEvent::order);
+        self.pending.insert_before_equal(event);
         Queued::Accepted
     }
 
@@ -86,7 +106,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         E: FnMut(SectionPos) -> bool,
     {
         while self.taken_this_drain < bound {
-            let Some(event) = self.pending.pop_front() else {
+            let Some(event) = self.pending.pop() else {
                 break;
             };
             if eligible(event.section()) {
@@ -94,22 +114,27 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 self.undelivered.remove(&event.event);
                 return Drained::Event(event);
             }
-            insert_after_equal(&mut self.deferred, event, QueuedEvent::order);
+            self.deferred.insert_after_equal(event);
         }
         let end = DrainEnd {
             deferred: u32::try_from(self.deferred.len()).unwrap_or(u32::MAX),
             left_by_bound: u32::try_from(self.pending.len()).unwrap_or(u32::MAX),
         };
         self.taken_this_drain = 0;
-        for event in self.deferred.drain(..).rev() {
-            insert_before_equal_deque(&mut self.pending, event, QueuedEvent::order);
+        while let Some(event) = self.deferred.pop() {
+            self.pending.insert_after_equal(event);
         }
         Drained::Done(end)
     }
 
     pub fn absorb(&mut self, other: EventQueue<B>) {
         let deferred = merge(take(&mut self.deferred), other.deferred, QueuedEvent::order);
-        let pending = merge(take(&mut self.pending), other.pending, QueuedEvent::order);
+        let pending = merge(
+            take(&mut self.pending).into_iter().rev(),
+            other.pending.into_iter().rev(),
+            QueuedEvent::order,
+        );
+        let mut kept = Vec::new();
         self.undelivered.clear();
         for (was_deferred, event) in merge(
             deferred.map(|event| (true, event)),
@@ -120,11 +145,13 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
                 continue;
             }
             if was_deferred {
-                insert_after_equal(&mut self.deferred, event, QueuedEvent::order);
+                self.deferred.insert_after_equal(event);
             } else {
-                self.pending.push_back(event);
+                kept.push(event);
             }
         }
+        kept.reverse();
+        self.pending = SortedVec::from(kept);
     }
 
     pub fn split_off<M>(&mut self, mut moves: M) -> EventQueue<B>
@@ -148,7 +175,7 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         let moved_deferred = deferred.saturating_sub(self.deferred.len());
         self.pending.retain(&mut keep);
         split.pending = moved.drain(moved_deferred.min(moved.len())..).collect();
-        split.deferred = moved;
+        split.deferred = SortedVec::from(moved);
         split
     }
 
@@ -203,74 +230,4 @@ where
         (Some(_), _) => a.next(),
         (None, _) => b.next(),
     })
-}
-
-fn insert_after_equal_deque<T, K: Ord>(items: &mut VecDeque<T>, item: T, key: impl Fn(&T) -> K) {
-    let wanted = key(&item);
-    let at = items.partition_point(|present| key(present) <= wanted);
-    carry_in_deque(items, at, item);
-}
-
-fn insert_before_equal_deque<T, K: Ord>(items: &mut VecDeque<T>, item: T, key: impl Fn(&T) -> K) {
-    let wanted = key(&item);
-    let at = items.partition_point(|present| key(present) < wanted);
-    carry_in_deque(items, at, item);
-}
-
-fn carry_in_deque<T>(items: &mut VecDeque<T>, at: usize, item: T) {
-    let mut carried = item;
-    for slot in items.iter_mut().skip(at) {
-        std::mem::swap(&mut carried, slot);
-    }
-    items.push_back(carried);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{insert_after_equal_deque, insert_before_equal_deque};
-    use std::collections::VecDeque;
-
-    type Entry = (u8, char);
-
-    fn key(entry: &Entry) -> u8 {
-        entry.0
-    }
-
-    #[test]
-    fn deque_inserts_place_the_item_around_equal_keys() {
-        let start = [(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')];
-        let cases: [(Entry, &[Entry], &[Entry]); 4] = [
-            (
-                (3, 'z'),
-                &[(1, 'a'), (3, 'b'), (3, 'c'), (3, 'z'), (5, 'd')],
-                &[(1, 'a'), (3, 'z'), (3, 'b'), (3, 'c'), (5, 'd')],
-            ),
-            (
-                (0, 'z'),
-                &[(0, 'z'), (1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')],
-                &[(0, 'z'), (1, 'a'), (3, 'b'), (3, 'c'), (5, 'd')],
-            ),
-            (
-                (9, 'z'),
-                &[(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd'), (9, 'z')],
-                &[(1, 'a'), (3, 'b'), (3, 'c'), (5, 'd'), (9, 'z')],
-            ),
-            (
-                (4, 'z'),
-                &[(1, 'a'), (3, 'b'), (3, 'c'), (4, 'z'), (5, 'd')],
-                &[(1, 'a'), (3, 'b'), (3, 'c'), (4, 'z'), (5, 'd')],
-            ),
-        ];
-        for (item, after_equal, before_equal) in cases {
-            let mut items: VecDeque<Entry> = start.into_iter().collect();
-            insert_after_equal_deque(&mut items, item, key);
-            assert_eq!(items, after_equal, "after {item:?}");
-            let mut items: VecDeque<Entry> = start.into_iter().collect();
-            insert_before_equal_deque(&mut items, item, key);
-            assert_eq!(items, before_equal, "before {item:?}");
-        }
-        let mut empty = VecDeque::new();
-        insert_after_equal_deque(&mut empty, (2, 'a'), key);
-        assert_eq!(empty, [(2, 'a')]);
-    }
 }
