@@ -1,6 +1,7 @@
 use bevy::math::{DVec3, Vec3};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_model_file::face_bake::{self, VariantTransform};
+use mcrs_minecraft_model_file::face_bake_error::FaceBakeError;
 use mcrs_minecraft_model_file::model_file::{Element, FaceEntry};
 
 use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
@@ -20,9 +21,8 @@ pub(crate) fn element_quads(
     element: Element,
     sprite: u16,
     atlas: SpriteAtlas,
-) -> Result<Vec<ItemQuad>, String> {
-    let faces = face_bake::bake_elements(&[element], VariantTransform::default())
-        .map_err(|error| error.to_string())?;
+) -> Result<Vec<ItemQuad>, FaceBakeError> {
+    let faces = face_bake::bake_elements(&[element], VariantTransform::default())?;
     Ok(faces
         .into_iter()
         .map(|face| ItemQuad {

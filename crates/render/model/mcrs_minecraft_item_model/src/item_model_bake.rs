@@ -13,6 +13,7 @@ use crate::item_model_asset::{
     ClientItem, ComponentKind, ComponentMatches, ComponentSwitch, ConditionProperty, RangeProperty,
     SelectSwitch, SpecialModel, TintSource, UnbakedItemModel,
 };
+use crate::item_model_error::{ItemBakeError, ModelBakeError};
 use crate::item_model_generator;
 use crate::item_model_transform::compose;
 use crate::model_id::ModelId;
@@ -123,11 +124,12 @@ struct Baker<'a> {
     conditions: Vec<PendingCondition>,
 }
 
-pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<ItemModels, String> {
-    sprites
-        .load_atlases(pack)
-        .map_err(|error| error.to_string())?;
-    let missing = missing_model(pack, sprites)?;
+pub fn bake_all(
+    pack: &ResourceSet,
+    sprites: &mut SpriteRegistry,
+) -> Result<ItemModels, ItemBakeError> {
+    sprites.load_atlases(pack).map_err(ItemBakeError::Atlas)?;
+    let missing = missing_model(pack, sprites).map_err(ItemBakeError::Missing)?;
     let mut baker = Baker {
         pack,
         resolver: ModelResolver::new(pack.files()),
@@ -141,16 +143,23 @@ pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<Item
     };
     let mut by_id = hashbrown::HashMap::new();
     for (id, bytes) in pack.entries("items", "json") {
-        let item = ClientItem::parse(bytes).map_err(|error| format!("items/{id}: {error}"))?;
-        let root = baker
-            .node(&item.model, Mat4::IDENTITY)
-            .map_err(|error| format!("items/{id}: {error}"))?;
-        let location = ResourceLocationBuf::read(&id).map_err(|error| format!("{id}: {error}"))?;
+        let item = ClientItem::parse(bytes).map_err(|error| ItemBakeError::Asset {
+            id: id.clone(),
+            error,
+        })?;
+        let root =
+            baker
+                .node(&item.model, Mat4::IDENTITY)
+                .map_err(|error| ItemBakeError::Item {
+                    id: id.clone(),
+                    error,
+                })?;
+        let location = ResourceLocationBuf::read(&id).map_err(ItemBakeError::InvalidId)?;
         by_id.insert(location, root);
     }
     Ok(ItemModels {
         by_id,
-        grass_colormap: Some(load_colormap(pack, "grass").map_err(|error| error.to_string())?),
+        grass_colormap: Some(load_colormap(pack, "grass").map_err(ItemBakeError::Colormap)?),
         missing: BakedNode::Model {
             model: baker.missing,
             tints: Vec::new(),
@@ -162,7 +171,11 @@ pub fn bake_all(pack: &ResourceSet, sprites: &mut SpriteRegistry) -> Result<Item
 }
 
 impl Baker<'_> {
-    fn node(&mut self, unbaked: &UnbakedItemModel, parent: Mat4) -> Result<BakedNode, String> {
+    fn node(
+        &mut self,
+        unbaked: &UnbakedItemModel,
+        parent: Mat4,
+    ) -> Result<BakedNode, ModelBakeError> {
         Ok(match unbaked {
             UnbakedItemModel::Empty => BakedNode::Empty,
             UnbakedItemModel::BundleSelectedItem => BakedNode::BundleSelectedItem,
@@ -290,13 +303,13 @@ impl Baker<'_> {
         base: &str,
         model: &SpecialModel,
         transform: Mat4,
-    ) -> Result<BakedNode, String> {
+    ) -> Result<BakedNode, ModelBakeError> {
         let base = self.model(base)?;
         let (display, gui_light) = base
             .index()
             .and_then(|index| self.models.get(index))
             .map(|baked| (baked.display, baked.gui_light))
-            .ok_or_else(|| format!("{base:?} is not baked"))?;
+            .ok_or(ModelBakeError::NotBaked(base))?;
         Ok(BakedNode::Special {
             model: model.clone(),
             properties: self.push(BakedItemModel {
@@ -312,7 +325,7 @@ impl Baker<'_> {
         &mut self,
         fallback: Option<&UnbakedItemModel>,
         transform: Mat4,
-    ) -> Result<BakedNode, String> {
+    ) -> Result<BakedNode, ModelBakeError> {
         match fallback {
             Some(fallback) => self.node(fallback, transform),
             None => Ok(BakedNode::Model {
@@ -322,7 +335,7 @@ impl Baker<'_> {
         }
     }
 
-    fn model(&mut self, id: &str) -> Result<ModelId, String> {
+    fn model(&mut self, id: &str) -> Result<ModelId, ModelBakeError> {
         if let Some(model) = self.ids.get(id) {
             return Ok(*model);
         }
@@ -334,7 +347,7 @@ impl Baker<'_> {
         Ok(model)
     }
 
-    fn layer(&mut self, plain: ModelId, transform: Mat4) -> Result<ModelId, String> {
+    fn layer(&mut self, plain: ModelId, transform: Mat4) -> Result<ModelId, ModelBakeError> {
         if transform == Mat4::IDENTITY {
             return Ok(plain);
         }
@@ -349,14 +362,14 @@ impl Baker<'_> {
             .index()
             .and_then(|index| self.models.get(index))
             .map(|model| transformed(model, transform))
-            .ok_or_else(|| format!("{plain:?} is not baked"))?;
+            .ok_or(ModelBakeError::NotBaked(plain))?;
         let model = self.push(folded)?;
         self.folded.insert(key, model);
         Ok(model)
     }
 
-    fn push(&mut self, model: BakedItemModel) -> Result<ModelId, String> {
-        let id = u32::try_from(self.models.len()).map_err(|error| error.to_string())?;
+    fn push(&mut self, model: BakedItemModel) -> Result<ModelId, ModelBakeError> {
+        let id = u32::try_from(self.models.len()).map_err(|_| ModelBakeError::TooManyModels)?;
         self.models.push(model);
         Ok(ModelId(id))
     }
@@ -414,19 +427,17 @@ fn bake_model(
     pack: &ResourceSet,
     sprites: &mut SpriteRegistry,
     model: &MergedModel,
-) -> Result<BakedItemModel, String> {
+) -> Result<BakedItemModel, ModelBakeError> {
     let mut quads = Vec::new();
     if model.generated {
         for layer in 0..5u32 {
             let Some(texture) = model.textures.get(&format!("layer{layer}")) else {
                 break;
             };
-            let sprite = sprites
-                .intern(pack, &texture.sprite)
-                .map_err(|error| error.to_string())?;
+            let sprite = sprites.intern(pack, &texture.sprite)?;
             let side = sprites
                 .side(sprite)
-                .ok_or_else(|| format!("{} names no texture array", texture.sprite))?;
+                .ok_or_else(|| ModelBakeError::NoTextureArray(texture.sprite.clone()))?;
             let frames = sprites.frames(sprite);
             quads.extend(item_model_generator::extrude(
                 sprite,
@@ -437,12 +448,8 @@ fn bake_model(
             )?);
         }
     } else {
-        for face in face_bake::bake_elements(&model.elements, VariantTransform::default())
-            .map_err(|error| error.to_string())?
-        {
-            let sprite = sprites
-                .intern(pack, &model.sprite(&face.texture).sprite)
-                .map_err(|error| error.to_string())?;
+        for face in face_bake::bake_elements(&model.elements, VariantTransform::default())? {
+            let sprite = sprites.intern(pack, &model.sprite(&face.texture).sprite)?;
             quads.push(ItemQuad {
                 positions: face.positions,
                 uvs: face.uvs,
@@ -466,10 +473,8 @@ fn bake_model(
 fn missing_model(
     pack: &ResourceSet,
     sprites: &mut SpriteRegistry,
-) -> Result<BakedItemModel, String> {
-    let sprite = sprites
-        .intern(pack, MISSING_SPRITE)
-        .map_err(|error| error.to_string())?;
+) -> Result<BakedItemModel, ModelBakeError> {
+    let sprite = sprites.intern(pack, MISSING_SPRITE)?;
     let face = FaceEntry {
         texture: MISSING_SPRITE.to_string(),
         uv: None,

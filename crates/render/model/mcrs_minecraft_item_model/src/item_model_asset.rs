@@ -3,6 +3,8 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_codec::{RgbInt, Validate, default_true, is_default, is_true};
+
+use crate::item_model_error::ClientItemError;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::{DyeColor, ScratchNames};
@@ -42,9 +44,9 @@ pub struct ClientItem {
 }
 
 impl ClientItem {
-    pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-        let item: ClientItem = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
-        item.validate()?;
+    pub fn parse(bytes: &[u8]) -> Result<Self, ClientItemError> {
+        let item: ClientItem = serde_json::from_slice(bytes).map_err(ClientItemError::Json)?;
+        item.validate().map_err(ClientItemError::Invalid)?;
         Ok(item)
     }
 }
@@ -963,7 +965,7 @@ mod tests {
     }
 
     fn parse(json: &str) -> Result<ClientItem, String> {
-        ClientItem::parse(json.as_bytes())
+        ClientItem::parse(json.as_bytes()).map_err(|error| error.to_string())
     }
 
     fn model(json: &str) -> Result<ClientItem, String> {

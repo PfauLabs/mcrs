@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use bevy::math::DVec3;
 use mcrs_minecraft_core::Direction;
 
+use crate::item_model_error::ModelBakeError;
 use crate::item_quad::{ItemQuad, element_quads, plain_element};
 use mcrs_minecraft_model_file::model_file::FaceEntry;
 use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
@@ -49,7 +50,7 @@ pub fn extrude(
     side: u32,
     frames: &[&[u8]],
     layer: u32,
-) -> Result<Vec<ItemQuad>, String> {
+) -> Result<Vec<ItemQuad>, ModelBakeError> {
     let mut quads = vec![
         quad(
             [0.0, 0.0, MIN_Z],
@@ -160,7 +161,7 @@ fn quad(
     sprite: u16,
     atlas: SpriteAtlas,
     layer: u32,
-) -> Result<ItemQuad, String> {
+) -> Result<ItemQuad, ModelBakeError> {
     let face = FaceEntry {
         texture: String::new(),
         uv: Some(uv.map(f64::from)),
@@ -179,7 +180,7 @@ fn quad(
     );
     element_quads(element, sprite, atlas)?
         .pop()
-        .ok_or_else(|| format!("a {} side of an item layer draws no face", dir.name()))
+        .ok_or(ModelBakeError::NoFace(dir))
 }
 
 #[cfg(test)]

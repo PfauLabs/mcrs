@@ -8,6 +8,7 @@ use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::inflate_zip;
 use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all as bake_items};
+use mcrs_minecraft_item_model::item_model_error::ItemBakeError;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_render_layout::SpriteEntry;
 use mcrs_minecraft_render_sprites::{Animation, AtlasUpdate, STILL, SpriteUpload};
@@ -46,7 +47,7 @@ struct Baked {
 enum ItemBake {
     Skipped,
     Baked(Box<ItemModels>),
-    Failed(String),
+    Failed(ItemBakeError),
 }
 
 pub fn load_gui_atlas(

@@ -9,6 +9,7 @@ mod custom_model_data;
 pub mod item_model_asset;
 pub mod item_model_bake;
 pub mod item_model_context;
+pub mod item_model_error;
 pub mod item_model_eval;
 pub mod item_model_generator;
 pub mod item_model_transform;
