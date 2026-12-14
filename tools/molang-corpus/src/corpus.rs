@@ -132,7 +132,16 @@ fn parse_entry(occurrence: Occurrence) -> Entry {
 
 fn parse_value(occurrence: &Occurrence) -> Result<Syntax, ParseFailure> {
     let value = match occurrence.form {
-        ValueForm::Number => occurrence.text.parse::<f32>().unwrap_or(0.0),
+        ValueForm::Number => match occurrence.text.parse::<f32>() {
+            Ok(number) => number,
+            Err(error) => {
+                return Err(ParseFailure {
+                    offset: 0,
+                    kind: "number",
+                    message: error.to_string(),
+                });
+            }
+        },
         ValueForm::Bool if occurrence.text == "true" => 1.0,
         ValueForm::Bool => 0.0,
         _ => {
