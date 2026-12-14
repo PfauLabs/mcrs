@@ -59,8 +59,9 @@ fn main() -> anyhow::Result<()> {
                 edit.attribute.as_static_str()
             );
         }
-        let _change: InstanceChange =
-            instances.apply(edit.attribute, &InstanceEdit::SetBase(edit.base));
+        let _change: InstanceChange = instances
+            .apply(edit.attribute, &InstanceEdit::SetBase(edit.base))
+            .with_context(|| edit.attribute.as_static_str())?;
     }
     let changed = instances.take_dirty();
     let edited = SavedAttributes::from_instances(&instances);
