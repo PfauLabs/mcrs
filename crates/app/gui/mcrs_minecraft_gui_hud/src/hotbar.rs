@@ -120,16 +120,18 @@ impl Plugin for HotbarPlugin {
                         .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
                         .or_else(any_component_removed::<LevelLoadingScreen>)
                         .or_else(resource_exists_and_changed::<HudVisibility>)
-                        .or_else(redraws_on::<(
-                            PlayerHolders,
-                            Menus,
-                            Selected,
-                            PlayerGameMode,
-                            MenuLayout,
-                            MenuParts,
-                            Slots,
-                            SlotIcon,
-                        )>()),
+                        .or_else(
+                            redraws_on::<(
+                                PlayerHolders,
+                                Menus,
+                                Selected,
+                                PlayerGameMode,
+                                MenuLayout,
+                                MenuParts,
+                                Slots,
+                                SlotIcon,
+                            )>,
+                        ),
                 )
                 .in_set(GuiPhase::Draw),
         );

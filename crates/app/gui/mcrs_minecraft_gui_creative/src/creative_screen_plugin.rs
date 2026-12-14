@@ -106,7 +106,7 @@ impl Plugin for CreativeScreenPlugin {
                     .in_set(GuiPhase::Draw)
                     .run_if(
                         layer_stale::<CreativeLayer>()
-                            .or_else(redraws_on::<(CreativeScreen, TopScreen, ShowsFigure)>())
+                            .or_else(redraws_on::<(CreativeScreen, TopScreen, ShowsFigure)>)
                             .or_else(resource_changed::<CreativeScreenState>)
                             .or_else(resource_changed::<CreativeTabContent>)
                             .or_else(resource_changed::<CreativeTextTooltip>)

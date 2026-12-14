@@ -70,7 +70,7 @@ impl Plugin for CrosshairPlugin {
                 draw_crosshair
                     .run_if(
                         layer_stale::<CrosshairLayer>()
-                            .or_else(redraws_on::<(HidesHud,)>())
+                            .or_else(redraws_on::<(HidesHud,)>)
                             .or_else(resource_exists_and_changed::<DebugOverlay>)
                             .or_else(resource_exists_and_changed::<HudVisibility>)
                             .or_else(resource_exists_and_changed::<CameraMode>)

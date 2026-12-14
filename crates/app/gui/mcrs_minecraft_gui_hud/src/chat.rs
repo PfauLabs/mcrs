@@ -399,7 +399,7 @@ impl Plugin for ChatDrawPlugin {
             PostUpdate,
             draw.in_set(GuiPhase::Draw).run_if(
                 layer_stale::<ChatLayer>()
-                    .or_else(redraws_on::<(LevelLoadingScreen, ChatScreen)>())
+                    .or_else(redraws_on::<(LevelLoadingScreen, ChatScreen)>)
                     .or_else(resource_changed::<Chat>)
                     .or_else(resource_changed::<crate::chat_input::ChatLines>)
                     .or_else(resource_changed::<GuiPointer>)

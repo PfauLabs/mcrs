@@ -1,3 +1,4 @@
+use bevy::ecs::system::{StaticSystemParam, SystemParam, SystemParamItem};
 use bevy::prelude::*;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, MenuTitle, Menus};
 use mcrs_minecraft_engine_slots::{SlotChanged, Slots};
@@ -47,33 +48,46 @@ pub fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(ItemIcons::changed())
 }
 
-fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
-    any_match_filter::<Changed<C>>.or_else(any_component_removed::<C>)
+#[derive(SystemParam)]
+pub struct Redrawn<'w, 's, C: Component> {
+    changed: Query<'w, 's, (), Changed<C>>,
+    removed: RemovedComponents<'w, 's, C>,
+}
+
+impl<C: Component> Redrawn<'_, '_, C> {
+    fn any(&mut self) -> bool {
+        !self.changed.is_empty() || !self.removed.is_empty()
+    }
 }
 
 pub trait RedrawInputs {
-    fn changed_or_removed() -> impl SystemCondition<()>;
+    type Param: SystemParam + 'static;
+
+    fn any(param: &mut SystemParamItem<Self::Param>) -> bool;
 }
 
 macro_rules! redraw_inputs {
-    ($first:ident $(, $rest:ident)*) => {
-        impl<$first: Component $(, $rest: Component)*> RedrawInputs for ($first, $($rest,)*) {
-            fn changed_or_removed() -> impl SystemCondition<()> {
-                changed_or_removed::<$first>()$(.or_else(changed_or_removed::<$rest>()))*
+    ($($ty:ident $index:tt),+) => {
+        impl<$($ty: Component),+> RedrawInputs for ($($ty,)+) {
+            type Param = ($(Redrawn<'static, 'static, $ty>,)+);
+
+            fn any(param: &mut SystemParamItem<Self::Param>) -> bool {
+                false $(|| param.$index.any())+
             }
         }
     };
 }
 
-redraw_inputs!(A);
-redraw_inputs!(A, B);
-redraw_inputs!(A, B, C);
-redraw_inputs!(A, B, C, D);
-redraw_inputs!(A, B, C, D, E);
-redraw_inputs!(A, B, C, D, E, F);
-redraw_inputs!(A, B, C, D, E, F, G);
-redraw_inputs!(A, B, C, D, E, F, G, H);
+redraw_inputs!(A 0);
+redraw_inputs!(A 0, B 1);
+redraw_inputs!(A 0, B 1, C 2);
+redraw_inputs!(A 0, B 1, C 2, D 3);
+redraw_inputs!(A 0, B 1, C 2, D 3, E 4);
+redraw_inputs!(A 0, B 1, C 2, D 3, E 4, F 5);
+redraw_inputs!(A 0, B 1, C 2, D 3, E 4, F 5, G 6);
+redraw_inputs!(A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7);
 
-pub fn redraws_on<Inputs: RedrawInputs>() -> impl SystemCondition<()> {
-    Inputs::changed_or_removed()
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+pub fn redraws_on<Inputs: RedrawInputs>(mut param: StaticSystemParam<Inputs::Param>) -> bool {
+    Inputs::any(&mut param)
 }

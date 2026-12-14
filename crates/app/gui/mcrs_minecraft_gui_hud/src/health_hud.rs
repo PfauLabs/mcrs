@@ -40,7 +40,7 @@ impl Plugin for HealthHudPlugin {
             draw_health_hud
                 .run_if(
                     layer_stale::<HealthLayer>()
-                        .or_else(redraws_on::<(HidesHud,)>())
+                        .or_else(redraws_on::<(HidesHud,)>)
                         .or_else(resource_exists_and_changed::<HudVisibility>)
                         .or_else(resource_changed::<GuiTick>.and_then(hearts_shaking))
                         .or_else(

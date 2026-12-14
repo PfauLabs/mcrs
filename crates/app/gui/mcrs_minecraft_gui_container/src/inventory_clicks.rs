@@ -89,12 +89,14 @@ impl Plugin for InventoryClicksPlugin {
                         .in_set(GuiPhase::Draw)
                         .run_if(
                             layer_stale::<ContainerLayer>()
-                                .or_else(redraws_on::<(
-                                    ContainerScreen,
-                                    TopScreen,
-                                    ShowsFigure,
-                                    MenuTitle,
-                                )>())
+                                .or_else(
+                                    redraws_on::<(
+                                        ContainerScreen,
+                                        TopScreen,
+                                        ShowsFigure,
+                                        MenuTitle,
+                                    )>,
+                                )
                                 .or_else(slot_view_changed()),
                         ),
                 ),
