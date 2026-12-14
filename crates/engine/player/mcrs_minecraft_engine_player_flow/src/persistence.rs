@@ -17,6 +17,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
     PlayerDat, player_dat_path, read_player_dat, uuid_to_int_array, write_player_dat,
 };
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tracing::error;
@@ -400,9 +401,31 @@ fn capture_dimension(
 
 #[derive(Resource, Default)]
 pub struct PlayerSaveQueue {
-    writer: BackgroundWriter<PlayerBatch>,
+    writers: FxHashMap<Uuid, BackgroundWriter<PlayerBatch>>,
     released: Vec<PlayerSession>,
     failed: bool,
+}
+
+pub(crate) struct HandedPlayerWrite {
+    uuid: Uuid,
+    writer: Option<BackgroundWriter<PlayerBatch>>,
+}
+
+impl Drop for HandedPlayerWrite {
+    fn drop(&mut self) {
+        if let Some(writer) = self.writer.take() {
+            writer.detach();
+        }
+    }
+}
+
+impl std::fmt::Debug for HandedPlayerWrite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HandedPlayerWrite")
+            .field("uuid", &self.uuid)
+            .field("running", &self.writer.is_some())
+            .finish()
+    }
 }
 
 struct PendingPlayerSave {
@@ -456,11 +479,11 @@ impl PlayerSaveQueue {
         release: Option<PlayerSession>,
     ) {
         let Self {
-            writer,
+            writers,
             released,
             failed,
         } = self;
-        writer.submit(
+        writers.entry(uuid).or_default().submit(
             PlayerBatch(vec![PendingPlayerSave {
                 world,
                 uuid,
@@ -473,20 +496,26 @@ impl PlayerSaveQueue {
 
     fn reap(&mut self) {
         let Self {
-            writer,
+            writers,
             released,
             failed,
         } = self;
-        writer.reap(|done| Self::finish(released, failed, done));
+        writers.retain(|_, writer| {
+            writer.reap(|done| Self::finish(released, failed, done));
+            !writer.is_idle()
+        });
     }
 
     fn flush(&mut self) {
         let Self {
-            writer,
+            writers,
             released,
             failed,
         } = self;
-        writer.flush(|done| Self::finish(released, failed, done));
+        for writer in writers.values_mut() {
+            writer.flush(|done| Self::finish(released, failed, done));
+        }
+        writers.clear();
     }
 
     fn finish(released: &mut Vec<PlayerSession>, failed: &mut bool, done: Vec<SavedPlayer>) {
@@ -496,8 +525,23 @@ impl PlayerSaveQueue {
         }
     }
 
+    pub(crate) fn hand_over(&mut self, uuid: Uuid) -> HandedPlayerWrite {
+        HandedPlayerWrite {
+            uuid,
+            writer: self.writers.remove(&uuid),
+        }
+    }
+
+    pub(crate) fn take_over(&mut self, mut handed: HandedPlayerWrite) {
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.writers.entry(handed.uuid)
+            && let Some(writer) = handed.writer.take()
+        {
+            entry.insert(writer);
+        }
+    }
+
     pub fn is_idle(&self) -> bool {
-        self.writer.is_idle() && self.released.is_empty()
+        self.writers.is_empty() && self.released.is_empty()
     }
 
     pub fn take_failed(&mut self) -> bool {
@@ -1176,7 +1220,7 @@ mod tests {
         let mut app = App::new();
         app.add_message::<OutboundPlayerReleased>();
         app.insert_resource(PlayerSaveQueue {
-            writer: BackgroundWriter::running(task),
+            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
             ..Default::default()
         });
         app.add_systems(
@@ -1252,7 +1296,18 @@ mod tests {
             .id()
     }
 
-    fn hold_a_running_write(world: &mut World) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+    struct RunningWrite {
+        open: std::sync::mpsc::Sender<()>,
+        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl RunningWrite {
+        fn is_done(&self) -> bool {
+            self.done.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    fn hold_a_running_write(world: &mut World, opens_after: std::time::Duration) -> RunningWrite {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1261,19 +1316,33 @@ mod tests {
         let finished = done.clone();
         let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
         let task = pool.spawn(async move {
-            let _ = gate.recv();
+            while let Err(std::sync::mpsc::TryRecvError::Empty) = gate.try_recv() {
+                bevy_tasks::futures_lite::future::yield_now().await;
+            }
             finished.store(true, Ordering::SeqCst);
             Vec::new()
         });
         world.insert_resource(PlayerSaveQueue {
-            writer: BackgroundWriter::running(task),
+            writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
             ..Default::default()
         });
+        let valve = open.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            let _ = open.send(());
+            std::thread::sleep(opens_after);
+            let _ = valve.send(());
         });
-        done
+        RunningWrite { open, done }
+    }
+
+    fn wait_until(mut ready: impl FnMut() -> bool) -> bool {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !ready() {
+            if std::time::Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        true
     }
 
     #[test]
@@ -1293,27 +1362,24 @@ mod tests {
             ),
             transform: Transform::default(),
         });
-        let done = hold_a_running_write(world);
+        let write = hold_a_running_write(world, std::time::Duration::from_millis(100));
 
         let mut departures = Vec::new();
         crate::player_dimension_change::depart_players(world, &mut departures);
 
         assert_eq!(departures.len(), 1);
-        assert!(
-            done.load(std::sync::atomic::Ordering::SeqCst),
-            "the write finished first"
-        );
+        assert!(write.is_done(), "the write finished first");
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    #[test]
-    fn a_crossing_player_waits_for_the_running_write_of_its_file() {
+    fn cross_during_a_running_write(
+        dir: &std::path::Path,
+    ) -> (Vec<crate::cell_crossing::Crossing>, RunningWrite) {
         use mcrs_engine_cell::CellIndex;
         use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, region_partition};
         use mcrs_voxel::ColumnPos;
 
-        let dir = temp_world_dir().unwrap();
-        let mut app = persistence_test_app(&dir);
+        let mut app = persistence_test_app(dir);
         let world = app.world_mut();
         spawn_carriable_player(world);
         let partition = region_partition(std::num::NonZeroU32::new(2).unwrap());
@@ -1322,16 +1388,64 @@ mod tests {
             .find(|owned| !owned.owns(ColumnPos::new(0, 0)))
             .unwrap();
         world.insert_resource(elsewhere);
-        let done = hold_a_running_write(world);
+        let write = hold_a_running_write(world, std::time::Duration::from_secs(5));
 
         let mut crossings = Vec::new();
         crate::cell_crossing::cross_players(world, &mut crossings);
+        (crossings, write)
+    }
+
+    #[test]
+    fn a_crossing_player_leaves_in_the_same_tick_while_its_file_is_written() {
+        let dir = temp_world_dir().unwrap();
+
+        let (crossings, write) = cross_during_a_running_write(&dir);
 
         assert_eq!(crossings.len(), 1);
+        assert!(!write.is_done(), "the crossing did not wait for the write");
+        let _ = write.open.send(());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_new_cell_writes_a_crossed_player_only_after_the_running_write_of_its_file() {
+        let dir = temp_world_dir().unwrap();
+        let (crossings, write) = cross_during_a_running_write(&dir);
+        let mut cell = persistence_test_app(&dir);
+        let world = cell.world_mut();
+        world.spawn(mcrs_minecraft_engine_dimension::Dimension);
+        let mut arrived = Vec::new();
+        for crossing in crossings {
+            arrived.push(crate::cell_crossing::arrive(world, crossing).unwrap());
+        }
+
+        queue_player_save(world, arrived[0], None, CaptureCause::Autosave);
+        std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(
-            done.load(std::sync::atomic::Ordering::SeqCst),
-            "the write finished first"
+            read_player_dat(&dir, test_profile().id).unwrap().is_none(),
+            "the new write waits for the running one"
         );
+
+        write.open.send(()).unwrap();
+        assert!(wait_until(|| {
+            let mut queue = world.resource_mut::<PlayerSaveQueue>();
+            queue.reap();
+            queue.is_idle()
+        }));
+        assert!(write.is_done());
+        assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_dropped_crossing_lets_the_running_write_of_its_file_finish() {
+        let dir = temp_world_dir().unwrap();
+        let (crossings, write) = cross_during_a_running_write(&dir);
+
+        drop(crossings);
+        write.open.send(()).unwrap();
+
+        assert!(wait_until(|| write.is_done()), "the write was cancelled");
         let _ = std::fs::remove_dir_all(dir);
     }
 

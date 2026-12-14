@@ -12,15 +12,15 @@ use rustc_hash::FxHashMap;
 
 use crate::departure::{Carriable, CarriedPlayer};
 use crate::dimension_change::DimensionChangeError;
-use crate::persistence;
+use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_dimension_change;
 use mcrs_minecraft_engine_column_streams::{
     CellCrossing, HotTicket, RemoteTicket, move_remote_ticket,
 };
 use mcrs_minecraft_engine_player_state::UnloadedClient;
-use mcrs_minecraft_engine_shared::{CaptureCause, Replicated};
+use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, Replicated};
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Crossing {
     pub session: PlayerSession,
     pub carried: CarriedPlayer,
@@ -28,6 +28,7 @@ pub struct Crossing {
     pub(crate) unloaded: Option<UnloadedClient>,
     pub(crate) view: SentChunkView,
     pub(crate) ticket: Option<HotTicket>,
+    pub(crate) write: Option<HandedPlayerWrite>,
 }
 
 #[derive(Resource, Debug, Default)]
@@ -47,15 +48,11 @@ pub fn cross_players(world: &mut World, crossings: &mut Vec<Crossing>) {
         .filter(|(_, transform)| !owned.owns(ColumnPos::from(transform.translation)))
         .map(|(player, _)| player)
         .collect();
-    let before = crossings.len();
     for player in leaving {
         match cross(world, player) {
             Ok(crossing) => crossings.push(crossing),
             Err(error) => tracing::error!(?player, "a player did not cross to its cell: {error}"),
         }
-    }
-    if crossings.len() > before {
-        persistence::flush_player_saves(world);
     }
 }
 
@@ -78,7 +75,11 @@ fn cross(world: &mut World, player: Entity) -> Result<Crossing, DimensionChangeE
     let unloaded = leaving.take::<UnloadedClient>();
     let view = leaving.take::<SentChunkView>().unwrap_or_default();
     let ticket = leaving.take::<HotTicket>();
+    let file = leaving.get::<GameProfile>().map(|profile| profile.id);
     world.despawn(player);
+    let write = file
+        .zip(world.get_resource_mut::<PlayerSaveQueue>())
+        .map(|(uuid, mut queue)| queue.hand_over(uuid));
     if let Some(ticket) = ticket {
         hold_remote(world, session, ticket);
     }
@@ -89,6 +90,7 @@ fn cross(world: &mut World, player: Entity) -> Result<Crossing, DimensionChangeE
         unloaded,
         view,
         ticket,
+        write,
     })
 }
 
@@ -100,10 +102,16 @@ pub fn arrive(world: &mut World, crossing: Crossing) -> Result<Entity, Dimension
         unloaded,
         view,
         ticket,
+        write,
     } = crossing;
     let transform = carried.transform();
     let player = player_dimension_change::place(world, session, transform, carried, view)?;
     release_remote(world, session);
+    if let Some(write) = write {
+        world
+            .get_resource_or_init::<PlayerSaveQueue>()
+            .take_over(write);
+    }
     let mut arrived = world.entity_mut(player);
     let Some(&InDimension(dimension)) = arrived.get::<InDimension>() else {
         return Err(DimensionChangeError::NoDimension);
