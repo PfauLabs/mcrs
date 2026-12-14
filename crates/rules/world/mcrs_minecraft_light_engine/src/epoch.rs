@@ -6,10 +6,10 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, Secti
 use rustc_hash::FxHashSet;
 
 use crate::block::LightRegistry;
-use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LightField, block_in};
+use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LightField, SectionSource, block_in};
 use crate::field_area::FieldArea;
 use crate::level::{BlockColumn, LightLevel};
-use crate::region::{ErasePlan, Influence, Regions, SectionErase};
+use crate::region::{ErasePlan, Influence, Insertion, Regions, SectionErase};
 use crate::relax::relax;
 use crate::spread_table::SpreadTable;
 use crate::world::{Edit, LightWorld, Section, SkyFloor, holds_emitter};
@@ -132,14 +132,6 @@ impl LightJob {
         self.layout.area()
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "erasing must finish before anything is filled"
-    )]
-    #[expect(
-        clippy::excessive_nesting,
-        reason = "erasing must finish before anything is filled"
-    )]
     pub fn run(self) -> LightUpdate {
         let LightJob {
             registry,
@@ -152,19 +144,150 @@ impl LightJob {
         } = self;
 
         let fill = tracing::info_span!("light_fill").entered();
-        let mut block_field = LightField::new(layout.clone());
-        let mut sky_field = LightField::new(layout.clone());
-        for (section_index, light) in published.iter().enumerate() {
-            let Some((block_light, sky_light)) = light else {
-                continue;
-            };
-            block_field.fill_section(section_index, block_light);
-            sky_field.fill_section(section_index, sky_light);
-        }
-
+        let (block_field, sky_field) = fill_fields(&layout, &published);
         drop(fill);
-        let seed = tracing::info_span!("light_seed").entered();
 
+        let seed = tracing::info_span!("light_seed").entered();
+        let seeder = Seeder::new(SeederInput {
+            registry: &registry,
+            layout: &layout,
+            blocks: &blocks,
+            published: &published,
+            erase_plan: &erase_plan,
+            sky_floors: &sky_floors,
+            block_field: &block_field,
+            sky_field: &sky_field,
+            dark,
+        });
+        let (block_seeds, sky_seeds) = seeder.seeds();
+        drop(seed);
+
+        let relax_span = tracing::info_span!("light_relax").entered();
+        let table = SpreadTable::new(&layout, &blocks, &registry);
+        let (block_rounds, sky_rounds) = rayon::join(
+            || relax(&block_field, &table, &blocks, &registry, block_seeds),
+            || relax(&sky_field, &table, &blocks, &registry, sky_seeds),
+        );
+        drop(relax_span);
+
+        let _read_back = tracing::info_span!("light_read_back").entered();
+        let sections = read_back(&layout, &blocks, published, &block_field, &sky_field, dark);
+
+        LightUpdate {
+            sections,
+            stats: EpochStats {
+                block_rounds,
+                sky_rounds,
+                area_cells: layout.cell_count(),
+            },
+        }
+    }
+}
+
+fn fill_fields(
+    layout: &FieldLayout,
+    published: &[Option<(LightStorage, LightStorage)>],
+) -> (LightField, LightField) {
+    let mut block_field = LightField::new(layout.clone());
+    let mut sky_field = LightField::new(layout.clone());
+    for (section_index, light) in published.iter().enumerate() {
+        let Some((block_light, sky_light)) = light else {
+            continue;
+        };
+        block_field.fill_section(section_index, block_light);
+        sky_field.fill_section(section_index, sky_light);
+    }
+    (block_field, sky_field)
+}
+
+fn read_back(
+    layout: &FieldLayout,
+    blocks: &BlockSnapshot,
+    published: Vec<Option<(LightStorage, LightStorage)>>,
+    block_field: &LightField,
+    sky_field: &LightField,
+    dark: bool,
+) -> Vec<SectionLight> {
+    let read_back = |(section_index, was): (usize, Option<(LightStorage, LightStorage)>)| {
+        if !blocks.section_loaded(section_index) {
+            return None;
+        }
+        let (was_block, was_sky) = was.unzip();
+        let block_light = if dark {
+            was_block.is_none().then_some(LightStorage::Empty)
+        } else {
+            block_field.section_light_if_changed(section_index, was_block.as_ref())
+        };
+        let sky_light = sky_field.section_light_if_changed(section_index, was_sky.as_ref());
+        if block_light.is_none() && sky_light.is_none() {
+            return None;
+        }
+        Some(SectionLight {
+            pos: layout.section_pos(section_index),
+            block_light,
+            sky_light,
+        })
+    };
+    if layout.cell_count() >= PARALLEL_SECTION_LIMIT {
+        published
+            .into_par_iter()
+            .enumerate()
+            .filter_map(read_back)
+            .collect()
+    } else {
+        published
+            .into_iter()
+            .enumerate()
+            .filter_map(read_back)
+            .collect()
+    }
+}
+
+#[derive(Default)]
+struct SectionSeeds {
+    block: Vec<CellIndex>,
+    sky: Vec<CellIndex>,
+}
+
+struct Seeder<'a> {
+    registry: &'a LightRegistry,
+    layout: &'a FieldLayout,
+    blocks: &'a BlockSnapshot,
+    published: &'a [Option<(LightStorage, LightStorage)>],
+    erase_plan: &'a ErasePlan,
+    sky_floors: &'a [Option<Arc<SkyFloor>>],
+    block_field: &'a LightField,
+    sky_field: &'a LightField,
+    dark: bool,
+    sky_frontiers: Vec<Option<SkyFrontier>>,
+    new_sections: Vec<bool>,
+}
+
+struct SeederInput<'a> {
+    registry: &'a LightRegistry,
+    layout: &'a FieldLayout,
+    blocks: &'a BlockSnapshot,
+    published: &'a [Option<(LightStorage, LightStorage)>],
+    erase_plan: &'a ErasePlan,
+    sky_floors: &'a [Option<Arc<SkyFloor>>],
+    block_field: &'a LightField,
+    sky_field: &'a LightField,
+    dark: bool,
+}
+
+impl<'a> Seeder<'a> {
+    fn new(input: SeederInput<'a>) -> Self {
+        let SeederInput {
+            registry,
+            layout,
+            blocks,
+            published,
+            erase_plan,
+            sky_floors,
+            block_field,
+            sky_field,
+            dark,
+        } = input;
         let sky_frontiers: Vec<Option<SkyFrontier>> = (0..layout.column_count())
             .into_par_iter()
             .map(|column_index| {
@@ -180,340 +303,418 @@ impl LightJob {
                 ))
             })
             .collect();
-
-        let new_sections: Vec<bool> = match &erase_plan {
+        let new_sections: Vec<bool> = match erase_plan {
             ErasePlan::Inserted(_) => layout
                 .sections()
                 .map(|(_, pos)| erase_plan.meets(pos.blocks()) == SectionErase::All)
                 .collect(),
             _ => Vec::new(),
         };
+        Self {
+            registry,
+            layout,
+            blocks,
+            published,
+            erase_plan,
+            sky_floors,
+            block_field,
+            sky_field,
+            dark,
+            sky_frontiers,
+            new_sections,
+        }
+    }
 
-        let seed_section = |section_index: usize| {
-            let mut block_seeds = Vec::new();
-            let mut sky_seeds = Vec::new();
-
-            if !blocks.section_holds_light(section_index) {
-                return (block_seeds, sky_seeds);
-            }
-            let Some(source) = blocks.section(section_index) else {
-                return (block_seeds, sky_seeds);
-            };
-
-            let section_base = layout.section_base(section_index);
-            let section_pos = layout.section_pos(section_index);
-            let column_index = layout.column_index(section_index);
-            let floors = sky_floors.get(column_index).and_then(Option::as_deref);
-            let sky_frontier = sky_frontiers.get(column_index).and_then(Option::as_ref);
-            let erase = erase_plan.meets(section_pos.blocks());
-
-            if let ErasePlan::Inserted(insertion) = &erase_plan
-                && erase == SectionErase::None
-            {
-                let base_y = section_pos.y << SectionPos::BITS;
-                if let Some(floors) = floors
-                    && insertion.raises(section_pos.blocks())
-                {
-                    if sky_frontier.is_some_and(|frontier| frontier.clears(base_y)) {
-                        sky_field.set_section(section_index, LightLevel::MAX);
-                    } else {
-                        let base_x = section_pos.x << SectionPos::BITS;
-                        let base_z = section_pos.z << SectionPos::BITS;
-                        for column in 0..SectionPos::AREA {
-                            let floor = floors.get(BlockColumn {
-                                x: base_x + (column & SectionPos::MASK) as i32,
-                                z: base_z + (column >> SectionPos::BITS) as i32,
-                            });
-                            for ly in 0..SectionPos::SIZE {
-                                let y = base_y + ly as i32;
-                                if y < floor {
-                                    continue;
-                                }
-                                let local_index = (ly << (2 * SectionPos::BITS)) | column;
-                                let index = section_base | local_index as u32;
-                                if sky_field.get(index) == Some(LightLevel::MAX) {
-                                    continue;
-                                }
-                                sky_field.set(index, LightLevel::MAX);
-                                if sky_frontier
-                                    .is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
-                                {
-                                    sky_seeds.push(index);
-                                }
-                            }
-                        }
-                    }
-                }
-                for dir in Direction::ALL {
-                    if !layout
-                        .section_neighbour(section_index, dir)
-                        .is_some_and(|next| new_sections.get(next).copied().unwrap_or(false))
-                    {
-                        continue;
-                    }
-                    let fixed = if dir as usize & 1 == 1 {
-                        SectionPos::MASK
-                    } else {
-                        0
-                    };
-                    for a in 0..SectionPos::SIZE {
-                        for b in 0..SectionPos::SIZE {
-                            let local_index = match dir as usize >> 1 {
-                                0 => (fixed << 8) | (a << 4) | b,
-                                1 => (a << 8) | (fixed << 4) | b,
-                                _ => (a << 8) | (b << 4) | fixed,
-                            };
-                            let index = section_base | local_index as u32;
-                            if !dark && block_field.get(index).is_some_and(|level| !level.is_zero())
-                            {
-                                block_seeds.push(index);
-                            }
-                            let y = base_y + (local_index >> 8) as i32;
-                            if sky_field.get(index).is_some_and(|level| !level.is_zero())
-                                && sky_frontier
-                                    .is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
-                            {
-                                sky_seeds.push(index);
-                            }
-                        }
-                    }
-                }
-                return (block_seeds, sky_seeds);
-            }
-
-            if dark
-                && erase == SectionErase::All
-                && sky_frontier
-                    .is_some_and(|frontier| frontier.clears(section_pos.y << SectionPos::BITS))
-            {
-                sky_field.set_section(section_index, LightLevel::MAX);
-                return (block_seeds, sky_seeds);
-            }
-
-            let uniform_emission = source.uniform_block().map(|block| registry.emission(block));
-            let has_emitter = !dark && source.emits_light(&registry);
-            let emission_at = |local: LocalPos| {
-                if !has_emitter {
-                    return LightLevel::ZERO;
-                }
-                uniform_emission.unwrap_or_else(|| registry.emission(source.block_at(local)))
-            };
-
-            let boxed = match (&erase_plan, erase) {
-                (_, SectionErase::All) => Some(None),
-                (ErasePlan::Everything(bounds), SectionErase::Partial) => Some(Some(*bounds)),
-                _ => None,
-            };
-            if let Some(bounds) = boxed {
-                let fresh = published.get(section_index).is_none_or(Option::is_none);
-                let base_x = section_pos.x << SectionPos::BITS;
-                let base_y = section_pos.y << SectionPos::BITS;
-                let base_z = section_pos.z << SectionPos::BITS;
-                let mut erased_xz = [true; SectionPos::AREA];
-                let (mut erased_lo, mut erased_hi) = (i32::MIN, i32::MAX);
-                if let Some(bounds) = bounds {
-                    for (column, erased) in erased_xz.iter_mut().enumerate() {
-                        let x = base_x + (column & SectionPos::MASK) as i32;
-                        let z = base_z + (column >> SectionPos::BITS) as i32;
-                        *erased = (bounds.min.x..=bounds.max.x).contains(&x)
-                            && (bounds.min.z..=bounds.max.z).contains(&z);
-                    }
-                    (erased_lo, erased_hi) = (bounds.min.y, bounds.max.y);
-                }
-                let partial = bounds.is_some();
-                let emits = !dark && (partial || has_emitter);
-                let mut floor = [i32::MAX; SectionPos::AREA];
-                if let Some(floors) = floors {
-                    for (column, floor) in floor.iter_mut().enumerate() {
-                        *floor = floors.get(BlockColumn {
-                            x: base_x + (column & SectionPos::MASK) as i32,
-                            z: base_z + (column >> SectionPos::BITS) as i32,
-                        });
-                    }
-                }
-                if !partial && !dark && !emits && !fresh {
-                    block_field.set_section(section_index, LightLevel::ZERO);
-                }
-                if !partial
-                    && floors.is_some()
-                    && sky_frontier.is_some_and(|frontier| frontier.clears(base_y))
-                {
-                    if emits {
-                        for local in LocalPos::all() {
-                            let index = section_base | local.index() as u32;
-                            let emission = emission_at(local);
-                            block_field.set(index, emission);
-                            if !emission.is_zero() {
-                                block_seeds.push(index);
-                            }
-                        }
-                    }
-                    sky_field.set_section(section_index, LightLevel::MAX);
-                    return (block_seeds, sky_seeds);
-                }
-                let lowest = floor.iter().copied().min().unwrap_or(i32::MAX);
-                if !partial && !emits && fresh && lowest > base_y + SectionPos::MASK as i32 {
-                    return (block_seeds, sky_seeds);
-                }
-                for ly in 0..SectionPos::SIZE {
-                    let y = base_y + ly as i32;
-                    let erased_y = (erased_lo..=erased_hi).contains(&y);
-                    for (column, (&floor, &erased_column)) in
-                        floor.iter().zip(&erased_xz).enumerate()
-                    {
-                        let local_index = (ly << (2 * SectionPos::BITS)) | column;
-                        let index = section_base | local_index as u32;
-                        let holds = || {
-                            sky_frontier
-                                .is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
-                        };
-                        if erased_y && erased_column {
-                            if emits {
-                                let emission = emission_at(LocalPos::from_index(local_index));
-                                block_field.set(index, emission);
-                                if !emission.is_zero() {
-                                    block_seeds.push(index);
-                                }
-                            }
-                            if y >= floor {
-                                sky_field.set(index, LightLevel::MAX);
-                                if holds() {
-                                    sky_seeds.push(index);
-                                }
-                            } else if !fresh {
-                                sky_field.set(index, LightLevel::ZERO);
-                            }
-                        } else {
-                            if !dark && block_field.get(index).is_some_and(|level| !level.is_zero())
-                            {
-                                block_seeds.push(index);
-                            }
-                            if sky_field.get(index).is_some_and(|level| !level.is_zero()) && holds()
-                            {
-                                sky_seeds.push(index);
-                            }
-                        }
-                    }
-                }
-                return (block_seeds, sky_seeds);
-            }
-
-            let capacity = match erase {
-                SectionErase::None => 0,
-                _ => LocalPos::COUNT / 8,
-            };
-            block_seeds.reserve(capacity);
-            sky_seeds.reserve(capacity);
-
-            for local in LocalPos::all() {
-                let index = section_base | local.index() as u32;
-                let pos = block_in(section_pos, local);
-
-                let erased = match erase {
-                    SectionErase::All => true,
-                    SectionErase::None => false,
-                    SectionErase::Partial => erase_plan.covers(pos),
-                };
-                if erased {
-                    if !dark {
-                        let emission = emission_at(local);
-                        block_field.set(index, emission);
-                        if !emission.is_zero() {
-                            block_seeds.push(index);
-                        }
-                    }
-
-                    let sky = if floors.is_some_and(|f| f.is_source(pos.x, pos.y, pos.z)) {
-                        LightLevel::MAX
-                    } else {
-                        LightLevel::ZERO
-                    };
-                    sky_field.set(index, sky);
-                    if !sky.is_zero() && sky_frontier.is_none_or(|f| f.holds(local, pos.y)) {
-                        sky_seeds.push(index);
-                    }
-                } else {
-                    if !dark && block_field.get(index).is_some_and(|level| !level.is_zero()) {
-                        block_seeds.push(index);
-                    }
-                    if sky_field.get(index).is_some_and(|level| !level.is_zero())
-                        && sky_frontier.is_none_or(|f| f.holds(local, pos.y))
-                    {
-                        sky_seeds.push(index);
-                    }
-                }
-            }
-
-            (block_seeds, sky_seeds)
-        };
-
-        let per_section: Vec<(Vec<CellIndex>, Vec<CellIndex>)> =
-            if layout.cell_count() >= PARALLEL_SECTION_LIMIT {
-                (0..layout.section_count())
-                    .into_par_iter()
-                    .map(seed_section)
-                    .collect()
-            } else {
-                (0..layout.section_count()).map(seed_section).collect()
-            };
-
-        let (block_seeds, sky_seeds): (Vec<Vec<CellIndex>>, Vec<Vec<CellIndex>>) =
-            per_section.into_iter().unzip();
-        let (block_seeds, sky_seeds) = (block_seeds.concat(), sky_seeds.concat());
-
-        drop(seed);
-        let relax_span = tracing::info_span!("light_relax").entered();
-
-        let table = SpreadTable::new(&layout, &blocks, &registry);
-        let (block_rounds, sky_rounds) = rayon::join(
-            || relax(&block_field, &table, &blocks, &registry, block_seeds),
-            || relax(&sky_field, &table, &blocks, &registry, sky_seeds),
-        );
-
-        drop(relax_span);
-        let _read_back = tracing::info_span!("light_read_back").entered();
-
-        let read_back = |(section_index, was): (usize, Option<(LightStorage, LightStorage)>)| {
-            if !blocks.section_loaded(section_index) {
-                return None;
-            }
-            let (was_block, was_sky) = was.unzip();
-            let block_light = if dark {
-                was_block.is_none().then_some(LightStorage::Empty)
-            } else {
-                block_field.section_light_if_changed(section_index, was_block.as_ref())
-            };
-            let sky_light = sky_field.section_light_if_changed(section_index, was_sky.as_ref());
-            if block_light.is_none() && sky_light.is_none() {
-                return None;
-            }
-            Some(SectionLight {
-                pos: layout.section_pos(section_index),
-                block_light,
-                sky_light,
-            })
-        };
-        let sections: Vec<SectionLight> = if layout.cell_count() >= PARALLEL_SECTION_LIMIT {
-            published
+    fn seeds(&self) -> (Vec<CellIndex>, Vec<CellIndex>) {
+        let section_count = self.layout.section_count();
+        let per_section: Vec<SectionSeeds> = if self.layout.cell_count() >= PARALLEL_SECTION_LIMIT {
+            (0..section_count)
                 .into_par_iter()
-                .enumerate()
-                .filter_map(read_back)
+                .map(|section_index| self.seed_section(section_index))
                 .collect()
         } else {
-            published
-                .into_iter()
-                .enumerate()
-                .filter_map(read_back)
+            (0..section_count)
+                .map(|section_index| self.seed_section(section_index))
                 .collect()
         };
+        let (block, sky): (Vec<Vec<CellIndex>>, Vec<Vec<CellIndex>>) = per_section
+            .into_iter()
+            .map(|seeds| (seeds.block, seeds.sky))
+            .unzip();
+        (block.concat(), sky.concat())
+    }
 
-        LightUpdate {
-            sections,
-            stats: EpochStats {
-                block_rounds,
-                sky_rounds,
-                area_cells: layout.cell_count(),
-            },
+    fn seed_section(&self, section_index: usize) -> SectionSeeds {
+        let mut section = SectionSeeder::new(self, section_index);
+        if !self.blocks.section_holds_light(section_index) {
+            return section.seeds;
+        }
+        let Some(source) = self.blocks.section(section_index) else {
+            return section.seeds;
+        };
+
+        if let ErasePlan::Inserted(insertion) = self.erase_plan
+            && section.erase == SectionErase::None
+        {
+            section.seed_inserted(insertion);
+            return section.seeds;
+        }
+
+        if self.dark
+            && section.erase == SectionErase::All
+            && section
+                .frontier
+                .is_some_and(|frontier| frontier.clears(section.base_y()))
+        {
+            self.sky_field.set_section(section_index, LightLevel::MAX);
+            return section.seeds;
+        }
+
+        let uniform_emission = source
+            .uniform_block()
+            .map(|block| self.registry.emission(block));
+        let emission = Emission {
+            registry: self.registry,
+            source,
+            uniform: uniform_emission,
+            has_emitter: !self.dark && source.emits_light(self.registry),
+        };
+
+        let boxed = match (self.erase_plan, section.erase) {
+            (_, SectionErase::All) => Some(None),
+            (ErasePlan::Everything(bounds), SectionErase::Partial) => Some(Some(*bounds)),
+            _ => None,
+        };
+        if let Some(bounds) = boxed {
+            section.seed_boxed(bounds, &emission);
+        } else {
+            section.seed_cells(&emission);
+        }
+        section.seeds
+    }
+}
+
+struct Emission<'a> {
+    registry: &'a LightRegistry,
+    source: &'a SectionSource,
+    uniform: Option<LightLevel>,
+    has_emitter: bool,
+}
+
+impl Emission<'_> {
+    fn at(&self, local: LocalPos) -> LightLevel {
+        if !self.has_emitter {
+            return LightLevel::ZERO;
+        }
+        self.uniform
+            .unwrap_or_else(|| self.registry.emission(self.source.block_at(local)))
+    }
+}
+
+struct ErasedCell {
+    index: CellIndex,
+    local_index: usize,
+    y: i32,
+    above_floor: bool,
+    fresh: bool,
+}
+
+struct SectionSeeder<'a> {
+    seeder: &'a Seeder<'a>,
+    index: usize,
+    base: CellIndex,
+    pos: SectionPos,
+    floors: Option<&'a SkyFloor>,
+    frontier: Option<&'a SkyFrontier>,
+    erase: SectionErase,
+    seeds: SectionSeeds,
+}
+
+impl<'a> SectionSeeder<'a> {
+    fn new(seeder: &'a Seeder<'a>, index: usize) -> Self {
+        let pos = seeder.layout.section_pos(index);
+        let column_index = seeder.layout.column_index(index);
+        Self {
+            seeder,
+            index,
+            base: seeder.layout.section_base(index),
+            pos,
+            floors: seeder
+                .sky_floors
+                .get(column_index)
+                .and_then(Option::as_deref),
+            frontier: seeder
+                .sky_frontiers
+                .get(column_index)
+                .and_then(Option::as_ref),
+            erase: seeder.erase_plan.meets(pos.blocks()),
+            seeds: SectionSeeds::default(),
+        }
+    }
+
+    fn base_y(&self) -> i32 {
+        self.pos.y << SectionPos::BITS
+    }
+
+    fn base_x(&self) -> i32 {
+        self.pos.x << SectionPos::BITS
+    }
+
+    fn base_z(&self) -> i32 {
+        self.pos.z << SectionPos::BITS
+    }
+
+    fn holds(&self, local_index: usize, y: i32) -> bool {
+        self.frontier
+            .is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
+    }
+
+    fn seed_kept(&mut self, index: CellIndex, sky_holds: impl FnOnce() -> bool) {
+        let Seeder {
+            block_field,
+            sky_field,
+            dark,
+            ..
+        } = *self.seeder;
+        if !dark && block_field.get(index).is_some_and(|level| !level.is_zero()) {
+            self.seeds.block.push(index);
+        }
+        if sky_field.get(index).is_some_and(|level| !level.is_zero()) && sky_holds() {
+            self.seeds.sky.push(index);
+        }
+    }
+
+    fn seed_inserted(&mut self, insertion: &Insertion) {
+        if let Some(floors) = self.floors
+            && insertion.raises(self.pos.blocks())
+        {
+            self.raise_sky(floors);
+        }
+        self.seed_seams();
+    }
+
+    fn raise_sky(&mut self, floors: &SkyFloor) {
+        let base_y = self.base_y();
+        let sky_field = self.seeder.sky_field;
+        if self
+            .frontier
+            .is_some_and(|frontier| frontier.clears(base_y))
+        {
+            sky_field.set_section(self.index, LightLevel::MAX);
+            return;
+        }
+        let (base_x, base_z) = (self.base_x(), self.base_z());
+        for column in 0..SectionPos::AREA {
+            let floor = floors.get(BlockColumn {
+                x: base_x + (column & SectionPos::MASK) as i32,
+                z: base_z + (column >> SectionPos::BITS) as i32,
+            });
+            for ly in 0..SectionPos::SIZE {
+                let y = base_y + ly as i32;
+                let local_index = (ly << (2 * SectionPos::BITS)) | column;
+                let index = self.base | local_index as u32;
+                if y < floor || sky_field.get(index) == Some(LightLevel::MAX) {
+                    continue;
+                }
+                sky_field.set(index, LightLevel::MAX);
+                if self.holds(local_index, y) {
+                    self.seeds.sky.push(index);
+                }
+            }
+        }
+    }
+
+    fn seed_seams(&mut self) {
+        let base_y = self.base_y();
+        for dir in Direction::ALL {
+            if !self
+                .seeder
+                .layout
+                .section_neighbour(self.index, dir)
+                .is_some_and(|next| self.seeder.new_sections.get(next).copied().unwrap_or(false))
+            {
+                continue;
+            }
+            let fixed = if dir as usize & 1 == 1 {
+                SectionPos::MASK
+            } else {
+                0
+            };
+            for a in 0..SectionPos::SIZE {
+                for b in 0..SectionPos::SIZE {
+                    let local_index = match dir as usize >> 1 {
+                        0 => (fixed << 8) | (a << 4) | b,
+                        1 => (a << 8) | (fixed << 4) | b,
+                        _ => (a << 8) | (b << 4) | fixed,
+                    };
+                    let index = self.base | local_index as u32;
+                    let y = base_y + (local_index >> 8) as i32;
+                    let frontier = self.frontier;
+                    self.seed_kept(index, || {
+                        frontier.is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
+                    });
+                }
+            }
+        }
+    }
+
+    fn seed_boxed(&mut self, bounds: Option<BoundingBox>, emission: &Emission<'_>) {
+        let Seeder {
+            block_field,
+            sky_field,
+            dark,
+            ..
+        } = *self.seeder;
+        let fresh = self
+            .seeder
+            .published
+            .get(self.index)
+            .is_none_or(Option::is_none);
+        let (base_x, base_y, base_z) = (self.base_x(), self.base_y(), self.base_z());
+        let mut erased_xz = [true; SectionPos::AREA];
+        let (mut erased_lo, mut erased_hi) = (i32::MIN, i32::MAX);
+        if let Some(bounds) = bounds {
+            for (column, erased) in erased_xz.iter_mut().enumerate() {
+                let x = base_x + (column & SectionPos::MASK) as i32;
+                let z = base_z + (column >> SectionPos::BITS) as i32;
+                *erased = (bounds.min.x..=bounds.max.x).contains(&x)
+                    && (bounds.min.z..=bounds.max.z).contains(&z);
+            }
+            (erased_lo, erased_hi) = (bounds.min.y, bounds.max.y);
+        }
+        let partial = bounds.is_some();
+        let emits = !dark && (partial || emission.has_emitter);
+        let mut floor = [i32::MAX; SectionPos::AREA];
+        if let Some(floors) = self.floors {
+            for (column, floor) in floor.iter_mut().enumerate() {
+                *floor = floors.get(BlockColumn {
+                    x: base_x + (column & SectionPos::MASK) as i32,
+                    z: base_z + (column >> SectionPos::BITS) as i32,
+                });
+            }
+        }
+        if !partial && !dark && !emits && !fresh {
+            block_field.set_section(self.index, LightLevel::ZERO);
+        }
+        if !partial
+            && self.floors.is_some()
+            && self
+                .frontier
+                .is_some_and(|frontier| frontier.clears(base_y))
+        {
+            if emits {
+                for local in LocalPos::all() {
+                    let index = self.base | local.index() as u32;
+                    let level = emission.at(local);
+                    block_field.set(index, level);
+                    if !level.is_zero() {
+                        self.seeds.block.push(index);
+                    }
+                }
+            }
+            sky_field.set_section(self.index, LightLevel::MAX);
+            return;
+        }
+        let lowest = floor.iter().copied().min().unwrap_or(i32::MAX);
+        if !partial && !emits && fresh && lowest > base_y + SectionPos::MASK as i32 {
+            return;
+        }
+        for ly in 0..SectionPos::SIZE {
+            let y = base_y + ly as i32;
+            let erased_y = (erased_lo..=erased_hi).contains(&y);
+            for (column, (&floor, &erased_column)) in floor.iter().zip(&erased_xz).enumerate() {
+                let local_index = (ly << (2 * SectionPos::BITS)) | column;
+                let index = self.base | local_index as u32;
+                if erased_y && erased_column {
+                    let erased = ErasedCell {
+                        index,
+                        local_index,
+                        y,
+                        above_floor: y >= floor,
+                        fresh,
+                    };
+                    self.seed_erased(&erased, emits.then_some(emission));
+                } else {
+                    let frontier = self.frontier;
+                    self.seed_kept(index, || {
+                        frontier.is_none_or(|f| f.holds(LocalPos::from_index(local_index), y))
+                    });
+                }
+            }
+        }
+    }
+
+    fn seed_erased(&mut self, cell: &ErasedCell, emission: Option<&Emission<'_>>) {
+        let Seeder {
+            block_field,
+            sky_field,
+            ..
+        } = *self.seeder;
+        if let Some(emission) = emission {
+            let level = emission.at(LocalPos::from_index(cell.local_index));
+            block_field.set(cell.index, level);
+            if !level.is_zero() {
+                self.seeds.block.push(cell.index);
+            }
+        }
+        if cell.above_floor {
+            sky_field.set(cell.index, LightLevel::MAX);
+            if self.holds(cell.local_index, cell.y) {
+                self.seeds.sky.push(cell.index);
+            }
+        } else if !cell.fresh {
+            sky_field.set(cell.index, LightLevel::ZERO);
+        }
+    }
+
+    fn seed_cells(&mut self, emission: &Emission<'_>) {
+        let Seeder {
+            block_field,
+            sky_field,
+            dark,
+            ..
+        } = *self.seeder;
+        let capacity = match self.erase {
+            SectionErase::None => 0,
+            _ => LocalPos::COUNT / 8,
+        };
+        self.seeds.block.reserve(capacity);
+        self.seeds.sky.reserve(capacity);
+
+        for local in LocalPos::all() {
+            let index = self.base | local.index() as u32;
+            let pos = block_in(self.pos, local);
+
+            let erased = match self.erase {
+                SectionErase::All => true,
+                SectionErase::None => false,
+                SectionErase::Partial => self.seeder.erase_plan.covers(pos),
+            };
+            if erased {
+                if !dark {
+                    let level = emission.at(local);
+                    block_field.set(index, level);
+                    if !level.is_zero() {
+                        self.seeds.block.push(index);
+                    }
+                }
+
+                let sky = if self
+                    .floors
+                    .is_some_and(|f| f.is_source(pos.x, pos.y, pos.z))
+                {
+                    LightLevel::MAX
+                } else {
+                    LightLevel::ZERO
+                };
+                sky_field.set(index, sky);
+                if !sky.is_zero() && self.frontier.is_none_or(|f| f.holds(local, pos.y)) {
+                    self.seeds.sky.push(index);
+                }
+            } else {
+                let frontier = self.frontier;
+                self.seed_kept(index, || frontier.is_none_or(|f| f.holds(local, pos.y)));
+            }
         }
     }
 }
