@@ -231,13 +231,13 @@ fn crosshair_shows(view: CrosshairView) -> bool {
 
 fn push_crosshair(size: GuiSize, indicator: Indicator, quads: &mut impl QuadSink) {
     let crosshair_at = IVec2::new(
-        (size.width - CROSSHAIR.x).div_euclid(2),
-        (size.height - CROSSHAIR.y).div_euclid(2),
+        (size.width - CROSSHAIR.x) >> 1,
+        (size.height - CROSSHAIR.y) >> 1,
     );
     quads.push(inverted_sprite(crosshair_at, CROSSHAIR, "hud/crosshair"));
     let at = IVec2::new(
-        size.width.div_euclid(2) - INDICATOR_LEFT_OF_CENTRE,
-        size.height.div_euclid(2) + INDICATOR_BELOW_CENTRE,
+        (size.width >> 1) - INDICATOR_LEFT_OF_CENTRE,
+        (size.height >> 1) + INDICATOR_BELOW_CENTRE,
     );
     match indicator {
         Indicator::Hidden => {}

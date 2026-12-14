@@ -226,7 +226,8 @@ impl TitleScreenState {
         };
         let elapsed = now_ms.saturating_sub(start);
         let shown = elapsed.saturating_sub(FADE_DELAY_MS).min(FADE_MS);
-        u32::try_from((shown * 255).div_ceil(FADE_MS)).unwrap_or(255)
+        let scaled = shown * 255;
+        u32::try_from(scaled / FADE_MS + u64::from(!scaled.is_multiple_of(FADE_MS))).unwrap_or(255)
     }
 }
 

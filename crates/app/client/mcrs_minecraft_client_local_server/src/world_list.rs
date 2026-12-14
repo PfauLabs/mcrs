@@ -119,30 +119,26 @@ fn queue_jobs(
     mut creates: MessageReader<CreateWorld>,
     mut deletes: MessageReader<DeleteWorld>,
 ) {
-    let reads = reads.read().map(|_| Job::Read);
+    let reads: Vec<Job> = reads.read().map(|_| Job::Read).collect();
     let creates = creates.read().map(|create| Job::Create(create.0.clone()));
     let deletes = deletes
         .read()
         .filter(|delete| listed(&list, &delete.folder_id).is_some())
         .map(|delete| Job::Delete(delete.folder_id.clone()));
-    let mut jobs: Vec<Job> = reads.chain(creates).chain(deletes).collect();
-    let needs_registries = jobs
-        .iter()
-        .any(|job| matches!(job, Job::Read | Job::Create(_)));
+    let rest: Vec<Job> = creates.chain(deletes).collect();
+    let needs_registries =
+        !reads.is_empty() || rest.iter().any(|job| matches!(job, Job::Create(_)));
     let unloaded = matches!(
         *registries,
         DataPackRegistries::Unloaded | DataPackRegistries::Failed(_)
     );
+    store.pending.extend(reads);
     if needs_registries && unloaded {
-        let at = jobs
-            .iter()
-            .take_while(|job| matches!(job, Job::Read))
-            .count();
-        jobs.insert(at, Job::LoadRegistries);
+        store.pending.push_back(Job::LoadRegistries);
         *registries = DataPackRegistries::Loading;
         types.set_if_neq(WorldTypes::Loading);
     }
-    store.pending.extend(jobs);
+    store.pending.extend(rest);
     if read_pending(&store) {
         list.set_if_neq(WorldList::Reading);
     }

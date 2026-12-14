@@ -50,7 +50,7 @@ impl Plugin for ScreenshotPlugin {
             .add_systems(
                 Update,
                 capture.run_if(
-                    on_timer(Duration::from_secs_f32(TRIGGER_POLL_SECONDS))
+                    on_timer(Duration::from_millis(TRIGGER_POLL_MILLIS))
                         .or_else(input_just_pressed(KeyCode::F2)),
                 ),
             );
@@ -71,7 +71,7 @@ fn prepare_dir(dir: Res<ScreenshotDir>) {
     info!(dir = %dir.0.display(), trigger = %dir.trigger().display(), "screenshots");
 }
 
-const TRIGGER_POLL_SECONDS: f32 = 0.25;
+const TRIGGER_POLL_MILLIS: u64 = 250;
 
 fn capture(
     mut commands: Commands,

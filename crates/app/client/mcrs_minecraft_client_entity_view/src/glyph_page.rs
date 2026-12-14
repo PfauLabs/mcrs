@@ -152,7 +152,14 @@ impl GlyphPage {
 
 fn blit(target: &mut [u8], stride: u32, at: UVec2, source: &[u8], width: u32) {
     let row = width as usize * 4;
-    for (line, source_row) in source.chunks_exact(row).enumerate() {
+    if row == 0 {
+        return;
+    }
+    for (line, source_row) in source
+        .chunks(row)
+        .take_while(|chunk| chunk.len() == row)
+        .enumerate()
+    {
         let start = ((at.y as usize + line) * stride as usize + at.x as usize) * 4;
         if let Some(target) = target.get_mut(start..start + row) {
             target.copy_from_slice(source_row);

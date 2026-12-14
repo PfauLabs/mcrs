@@ -58,10 +58,7 @@ impl MenuLabelText {
         let title = match positions.title {
             TitlePosition::Left(at) => Some(at.ivec2()),
             TitlePosition::Centred { y } => Some(IVec2::new(
-                geometry
-                    .width()
-                    .saturating_sub(font.width(&self.title))
-                    .div_euclid(2),
+                geometry.width().saturating_sub(font.width(&self.title)) >> 1,
                 y,
             )),
             _ => None,

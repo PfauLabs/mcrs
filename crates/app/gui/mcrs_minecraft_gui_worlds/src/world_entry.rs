@@ -130,6 +130,7 @@ fn game_mode(level: &ListedLevel, language: &ClientLanguage) -> Span {
 fn entry_date(millis: i64, offset: UtcOffset) -> Option<String> {
     let utc = OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000).ok()?;
     let at = utc.checked_to_offset(offset)?;
+    let year = at.year().checked_rem_euclid(100)?;
     let hour = match at.hour() % 12 {
         0 => 12,
         hour => hour,
@@ -139,7 +140,7 @@ fn entry_date(millis: i64, offset: UtcOffset) -> Option<String> {
         "{}/{}/{:02}, {hour}:{:02} {half}",
         u8::from(at.month()),
         at.day(),
-        at.year().rem_euclid(100),
+        year,
         at.minute(),
     ))
 }

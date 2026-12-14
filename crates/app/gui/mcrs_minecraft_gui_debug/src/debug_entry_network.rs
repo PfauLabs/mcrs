@@ -64,6 +64,10 @@ fn hop_medians(
             continue;
         }
         let at = hops.len() / 2;
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "hops is not empty, so len / 2 < len"
+        )]
         let median = *hops.select_nth_unstable_by(at, f32::total_cmp).1;
         line.push_str(&format!(" {} {median:.0}", stage.label()));
     }

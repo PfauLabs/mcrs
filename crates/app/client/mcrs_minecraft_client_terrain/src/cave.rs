@@ -173,7 +173,8 @@ impl CaveCull {
     pub fn new(slots: usize, enabled: bool) -> Self {
         Self {
             enabled,
-            bits: vec![u32::MAX; slots.div_ceil(32)].into_boxed_slice(),
+            bits: vec![u32::MAX; slots / 32 + usize::from(!slots.is_multiple_of(32))]
+                .into_boxed_slice(),
             generation: 0,
             laid: HashMap::new(),
             corner: [0; 3],
@@ -361,7 +362,8 @@ impl Walker {
             conn: vec![OPEN; WALK_CELLS],
             slot: vec![NO_SLOT; WALK_CELLS],
             queue: Vec::with_capacity(WALK_CELLS),
-            bits: vec![u32::MAX; slots.div_ceil(32)].into_boxed_slice(),
+            bits: vec![u32::MAX; slots / 32 + usize::from(!slots.is_multiple_of(32))]
+                .into_boxed_slice(),
             took_us: 0,
         }
     }

@@ -53,7 +53,7 @@ impl DebugScreenDisplayer {
         }
 
         if !self.lines.is_empty() {
-            let middle = self.lines.len().div_ceil(2);
+            let middle = self.lines.len() / 2 + self.lines.len() % 2;
             let (first, second) = self
                 .lines
                 .split_at_checked(middle)
@@ -66,7 +66,7 @@ impl DebugScreenDisplayer {
             }
         }
 
-        let middle = self.groups.len().div_ceil(2);
+        let middle = self.groups.len() / 2 + self.groups.len() % 2;
         for (index, (_, lines)) in self.groups.iter().enumerate() {
             if lines.is_empty() {
                 continue;
