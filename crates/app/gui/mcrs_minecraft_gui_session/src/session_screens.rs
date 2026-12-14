@@ -1,27 +1,21 @@
 use std::time::Duration;
 
-use bevy::ecs::system::{SystemParam, SystemParamItem};
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_column_cache::CameraSectionReady;
 use mcrs_minecraft_client_connection::{ConnectionEnd, ConnectionEnded};
 use mcrs_minecraft_client_local_world::{
-    LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
-    WorldStoreError,
+    LocalServer, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
 };
 use mcrs_minecraft_client_session::{JoinedGame, LevelChunksLoadStarted};
-use mcrs_minecraft_client_widget::Widget;
-use mcrs_minecraft_gui_geometry::GuiExtent;
 
-use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
+use crate::disconnected_screen::{DisconnectReason, DisconnectedScreen, Reason};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{MessageScreen, ScreenMessage, spawn_message_screen};
 use crate::title_screen::TitleScreen;
-use mcrs_minecraft_font::{ClientLanguage, Font, Span};
-use mcrs_minecraft_gui_menu::WidgetScreen;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
-use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenStack, TopScreen};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,43 +29,6 @@ const CREATED_WORLD_DELAY: Duration = Duration::from_millis(500);
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SessionSystems;
-
-#[derive(Resource, Default)]
-pub struct DisconnectReason(pub Option<Reason>);
-
-#[derive(Clone, Debug)]
-pub enum Reason {
-    Connection(ConnectionEnd),
-    LocalServer(LocalServerError),
-    WorldStore(WorldStoreError),
-}
-
-impl Reason {
-    pub(crate) fn title_key(&self) -> &'static str {
-        match self {
-            Self::Connection(ConnectionEnd::JoinFailed(_)) => "connect.failed",
-            Self::Connection(_) => "disconnect.lost",
-            Self::LocalServer(_) | Self::WorldStore(_) => "selectWorld.access_failure",
-        }
-    }
-
-    pub(crate) fn text(&self, language: &ClientLanguage) -> String {
-        match self {
-            Self::Connection(ConnectionEnd::Kicked(text)) => language.plain_text(text),
-            Self::Connection(ConnectionEnd::JoinFailed(cause)) => language.plain_text(cause),
-            Self::Connection(ConnectionEnd::Lost(cause)) => cause.clone(),
-            Self::Connection(ConnectionEnd::PacketError { .. }) => {
-                language.get("disconnect.packetError").to_owned()
-            }
-            Self::Connection(end) => end.to_string(),
-            Self::LocalServer(LocalServerError::Held) | Self::WorldStore(WorldStoreError::Held) => {
-                language.get("selectWorld.locked").to_owned()
-            }
-            Self::LocalServer(error) => error.to_string(),
-            Self::WorldStore(error) => error.to_string(),
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SessionScreen {
@@ -292,33 +249,11 @@ fn level_loading_closes(session: &SessionState, loading: &mut LoadingTimes) -> b
     now.saturating_sub(ready_at) >= delay
 }
 
-impl WidgetScreen for DisconnectedScreen {
-    type Source = Res<'static, DisconnectReason>;
-
-    fn build_widgets(
-        &self,
-        extent: GuiExtent,
-        language: &ClientLanguage,
-        font: &Font,
-        source: &SystemParamItem<'_, '_, Self::Source>,
-    ) -> Option<impl IntoIterator<Item = Widget>> {
-        let title_key = source
-            .0
-            .as_ref()
-            .map_or("disconnect.lost", Reason::title_key);
-        let spans: Vec<Span> = source
-            .0
-            .iter()
-            .map(|reason| Span::new(reason.text(language), WHITE))
-            .collect();
-        disconnected_screen(extent, language, font, title_key, &spans)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     mod jar {
         use bevy::window::CursorGrabMode;
+        use mcrs_minecraft_client_local_world::LocalServerError;
         use mcrs_minecraft_client_session::Player;
         use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_widget_kernel::WidgetId;

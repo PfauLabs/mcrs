@@ -12,10 +12,10 @@ use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems, layer_stale};
 use mcrs_minecraft_gui_screen::{GuiFade, ScreenStack, TopScreen, despawn_without_entry};
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::disconnected_screen::{self, DisconnectedScreen};
+use crate::disconnected_screen::{self, DisconnectReason, DisconnectedScreen};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::message_screen::{self, MessageLayer, MessageScreen};
-use crate::session_screens::{DisconnectReason, SessionSystems, follow_session};
+use crate::session_screens::{SessionSystems, follow_session};
 use crate::title_draw::{self, TitleLayer};
 use crate::title_plugin::show_title_screen;
 use crate::title_screen::TitleScreen;
