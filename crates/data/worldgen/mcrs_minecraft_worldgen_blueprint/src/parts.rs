@@ -151,25 +151,39 @@ pub fn wall_joined(wall: &str, low: &[Direction], tall: &[Direction]) -> Cell {
     ))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DoorState {
+    Closed,
+    Open,
+}
+
 impl Canvas {
-    fn door_half(&mut self, door: &str, at: [i32; 3], facing: Direction, hinge: Hinge, open: bool) {
+    fn door_half(
+        &mut self,
+        door: &str,
+        at: [i32; 3],
+        facing: Direction,
+        hinge: Hinge,
+        state: DoorState,
+    ) {
         let hinge = match hinge {
             Hinge::Left => "left",
             Hinge::Right => "right",
         };
         let lower = block(&format!(
-            "{door}[facing={},half=lower,hinge={hinge},open={open},powered=false]",
-            facing.name()
+            "{door}[facing={},half=lower,hinge={hinge},open={},powered=false]",
+            facing.name(),
+            state == DoorState::Open
         ));
         self.place(&lower, at[0], at[1], at[2]);
     }
 
     pub fn door(&mut self, door: &str, at: [i32; 3], facing: Direction, hinge: Hinge) {
-        self.door_half(door, at, facing, hinge, false);
+        self.door_half(door, at, facing, hinge, DoorState::Closed);
     }
 
     pub fn open_door(&mut self, door: &str, at: [i32; 3], facing: Direction, hinge: Hinge) {
-        self.door_half(door, at, facing, hinge, true);
+        self.door_half(door, at, facing, hinge, DoorState::Open);
     }
 
     pub fn bed(&mut self, bed: &str, foot: [i32; 3], facing: Direction) {

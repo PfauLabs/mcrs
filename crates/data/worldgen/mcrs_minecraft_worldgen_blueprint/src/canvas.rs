@@ -16,6 +16,12 @@ use crate::turn::Turn;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Alignment {
+    Free,
+    Aligned,
+}
+
 pub struct Canvas {
     size: Pos,
     world: HashMap<Pos, Cell>,
@@ -316,11 +322,11 @@ impl Canvas {
     }
 
     pub fn jigsaw(&mut self, at: [i32; 3], name: &str, pool: &str, final_state: &str) {
-        self.jigsaw_data(at, name, pool, final_state, false);
+        self.jigsaw_data(at, name, pool, final_state, Alignment::Free);
     }
 
     pub fn jigsaw_aligned(&mut self, at: [i32; 3], name: &str, pool: &str, final_state: &str) {
-        self.jigsaw_data(at, name, pool, final_state, true);
+        self.jigsaw_data(at, name, pool, final_state, Alignment::Aligned);
     }
 
     fn jigsaw_data(
@@ -329,13 +335,13 @@ impl Canvas {
         name: &str,
         pool: &str,
         final_state: &str,
-        aligned: bool,
+        alignment: Alignment,
     ) {
         let data = BlockData::Jigsaw {
             name: name.to_owned(),
             pool: pool.to_owned(),
             final_state: final_state.to_owned(),
-            aligned,
+            aligned: alignment == Alignment::Aligned,
         };
         self.block_data.insert((at[0], at[1], at[2]), data);
     }
