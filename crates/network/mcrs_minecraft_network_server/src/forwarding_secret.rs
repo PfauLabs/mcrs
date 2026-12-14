@@ -144,6 +144,8 @@ fn read_player(r: &mut &[u8]) -> Option<ForwardedPlayer> {
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_fixtures::unhex as hex;
+
     use super::*;
     use mcrs_minecraft_protocol::Encode;
 
@@ -152,14 +154,6 @@ mod tests {
         99aabbccddeeff0553746576650108746578747572657304653330 3d00";
     const SIGNATURE_V4: &str = "0be13f34759c06934e5a85851568731bf3aa5267c3f7511e0b33d16ea4b81459";
     const SIGNATURE_V1: &str = "cfdf311b41db160b1ca01c1816a055ec6cc71769186b966f94ff5d56447060cb";
-
-    fn hex(text: &str) -> Vec<u8> {
-        let digits: Vec<u8> = text.bytes().filter(u8::is_ascii_hexdigit).collect();
-        digits
-            .chunks(2)
-            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-            .collect()
-    }
 
     fn signature(key: &str, data: &[u8]) -> Vec<u8> {
         let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).unwrap();

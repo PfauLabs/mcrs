@@ -38,6 +38,7 @@ bevy = ["dep:bevy_ecs"]
 
 [dev-dependencies]
 glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_move_report.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 proptest.workspace = true

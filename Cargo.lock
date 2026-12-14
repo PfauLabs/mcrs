@@ -9687,6 +9687,7 @@ dependencies = [
  "glam",
  "hmac",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
  "mcrs_minecraft_move_report",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_network",

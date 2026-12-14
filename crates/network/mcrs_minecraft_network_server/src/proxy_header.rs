@@ -123,13 +123,9 @@ fn parse_v2(version_command: u8, family: u8, rest: &[u8]) -> Option<Option<Socke
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use mcrs_minecraft_fixtures::unhex as hex;
 
-    fn hex(text: &str) -> Vec<u8> {
-        text.split_whitespace()
-            .map(|pair| u8::from_str_radix(pair, 16).unwrap())
-            .collect()
-    }
+    use super::*;
 
     const BLOCK_A: &str = "0d 0a 0d 0a 00 0d 0a 51 55 49 54 0a 21 11 00 13
         cb 00 71 07 c0 00 02 0a c8 22 63 dd 03 00 04 00 00 00 00";
