@@ -35,6 +35,7 @@ pub struct Muxer<C> {
     ranges: BTreeMap<EntityId, u32>,
     range_bounds: Option<RangeBounds>,
     touches: Vec<TileTouch>,
+    spare_touches: Vec<TileTouch>,
     departed: Vec<EntityId>,
 }
 
@@ -106,6 +107,7 @@ impl<C: ReplicationCodec> Muxer<C> {
             ranges: BTreeMap::new(),
             range_bounds: None,
             touches: Vec::new(),
+            spare_touches: Vec::new(),
             departed: Vec::new(),
         }
     }
@@ -237,11 +239,12 @@ impl<C: ReplicationCodec> Muxer<C> {
         let stream = self.tiles.entry(tile).or_default();
         let mut before: Option<Vec<EntityId>> = None;
         let mut crossed = Vec::new();
-        let mut touch = TileTouch {
+        let mut touch = self.spare_touches.pop().unwrap_or_else(|| TileTouch {
             tile,
             crossed: Vec::new(),
             moved: Vec::new(),
-        };
+        });
+        touch.tile = tile;
         let mut planned_events = false;
         for SubjectEvent { subject, event } in &delta.events {
             let subject = *subject;
@@ -313,7 +316,9 @@ impl<C: ReplicationCodec> Muxer<C> {
             stream.unsent = [true; Tier::ALL.len()];
             self.unsent.insert(tile);
         }
-        if !touch.crossed.is_empty() || !touch.moved.is_empty() {
+        if touch.crossed.is_empty() && touch.moved.is_empty() {
+            self.spare_touches.push(touch);
+        } else {
             self.touches.push(touch);
         }
         crossed.sort_unstable();
@@ -368,15 +373,20 @@ impl<C: ReplicationCodec> Muxer<C> {
                 }
             }
         }
-        for touch in touches.drain(..) {
+        for mut touch in touches.drain(..) {
             self.forget_if_empty(touch.tile);
+            touch.crossed.clear();
+            touch.moved.clear();
+            self.spare_touches.push(touch);
         }
         self.touches = touches;
-        for subject in mem::take(&mut self.departed) {
+        let mut departed = mem::take(&mut self.departed);
+        for subject in departed.drain(..) {
             if !self.homes.contains_key(&subject) {
                 self.ranges.remove(&subject);
             }
         }
+        self.departed = departed;
         self.send_settled(settled);
     }
 

@@ -4395,6 +4395,7 @@ dependencies = [
  "bytes",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_entity_key",
+ "mcrs_test_alloc",
 ]
 
 [[package]]

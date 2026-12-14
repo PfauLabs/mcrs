@@ -14,3 +14,6 @@ workspace = true
 mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 bytes.workspace = true
+
+[dev-dependencies]
+mcrs_test_alloc.workspace = true
