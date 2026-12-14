@@ -11,7 +11,10 @@ mod quad_sink;
 mod scene_icon;
 
 pub use debug_chord::{DebugModifier, DebugOverlay, DebugOverlayToggle};
-pub use draw_gate::{gui_clock, gui_frame_changed, layer_due, layer_stale};
+pub use draw_gate::{
+    RedrawInputs, changed_or_removed, gui_clock, gui_frame_changed, layer_due, layer_stale,
+    redraws_on,
+};
 pub use gui_config::GuiConfig;
 pub use gui_layer::{GuiBand, GuiLayer, GuiLayerOrder};
 pub use gui_phase::GuiPhase;

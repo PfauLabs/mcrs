@@ -19,11 +19,10 @@ use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
+use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 use mcrs_minecraft_gui_session::LevelLoadingScreen;
 use mcrs_minecraft_gui_slots::MenuStacks;
-use mcrs_minecraft_gui_slots::changed_or_removed;
 
 pub fn hotbar(
     layer: &mut GuiLayer,
@@ -120,14 +119,16 @@ impl Plugin for HotbarPlugin {
                         .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
                         .or_else(any_component_removed::<LevelLoadingScreen>)
                         .or_else(resource_exists_and_changed::<HudVisibility>)
-                        .or_else(changed_or_removed::<PlayerHolders>())
-                        .or_else(changed_or_removed::<Menus>())
-                        .or_else(changed_or_removed::<Selected>())
-                        .or_else(changed_or_removed::<PlayerGameMode>())
-                        .or_else(changed_or_removed::<MenuLayout>())
-                        .or_else(changed_or_removed::<MenuParts>())
-                        .or_else(changed_or_removed::<Slots>())
-                        .or_else(changed_or_removed::<SlotIcon>()),
+                        .or_else(redraws_on::<(
+                            PlayerHolders,
+                            Menus,
+                            Selected,
+                            PlayerGameMode,
+                            MenuLayout,
+                            MenuParts,
+                            Slots,
+                            SlotIcon,
+                        )>()),
                 )
                 .in_set(GuiPhase::Draw),
         );

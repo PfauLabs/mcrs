@@ -13,8 +13,8 @@ use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
-use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
+use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use mcrs_minecraft_gui_screen::HidesHud;
@@ -39,8 +39,7 @@ impl Plugin for HealthHudPlugin {
             draw_health_hud
                 .run_if(
                     layer_stale::<HealthLayer>()
-                        .or_else(any_match_filter::<Added<HidesHud>>)
-                        .or_else(any_component_removed::<HidesHud>)
+                        .or_else(redraws_on::<(HidesHud,)>())
                         .or_else(resource_exists_and_changed::<HudVisibility>)
                         .or_else(resource_changed::<GuiTick>.and_then(hearts_shaking))
                         .or_else(

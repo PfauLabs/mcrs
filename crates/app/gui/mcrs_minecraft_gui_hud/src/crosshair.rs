@@ -30,7 +30,7 @@ use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::inverted_sprite;
-use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 
 use crate::attack_indicator::{
     Aim, AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL,
@@ -69,8 +69,7 @@ impl Plugin for CrosshairPlugin {
                 draw_crosshair
                     .run_if(
                         layer_stale::<CrosshairLayer>()
-                            .or_else(any_match_filter::<Added<HidesHud>>)
-                            .or_else(any_component_removed::<HidesHud>)
+                            .or_else(redraws_on::<(HidesHud,)>())
                             .or_else(resource_exists_and_changed::<DebugOverlay>)
                             .or_else(resource_exists_and_changed::<HudVisibility>)
                             .or_else(resource_exists_and_changed::<CameraMode>)

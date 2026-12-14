@@ -5,7 +5,8 @@
 
 use std::sync::LazyLock;
 
-use bevy::prelude::World;
+use bevy::app::Plugins;
+use bevy::prelude::{App, World};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
@@ -30,6 +31,20 @@ pub const GUI: GuiExtent = GuiExtent::new(427, 240);
 #[must_use]
 pub fn gui_atlas(requests: &StitchRequests) -> GuiAtlasParts {
     build_gui_atlas(ResourceSet::corpus().files(), corpus_font(), requests).unwrap()
+}
+
+#[must_use]
+pub fn stitch_requests_of<Marker>(plugins: impl Plugins<Marker>) -> StitchRequests {
+    let mut app = App::new();
+    app.add_plugins(plugins);
+    app.world_mut()
+        .remove_resource::<StitchRequests>()
+        .unwrap_or_default()
+}
+
+#[must_use]
+pub fn atlas_for<Marker>(plugins: impl Plugins<Marker>) -> GuiAtlasParts {
+    gui_atlas(&stitch_requests_of(plugins))
 }
 
 #[must_use]

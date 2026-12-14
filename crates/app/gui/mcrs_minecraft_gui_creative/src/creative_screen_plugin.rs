@@ -30,7 +30,7 @@ use mcrs_minecraft_gui_menu::capture_key;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
-use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ShowsFigure;
@@ -105,11 +105,7 @@ impl Plugin for CreativeScreenPlugin {
                     .in_set(GuiPhase::Draw)
                     .run_if(
                         layer_stale::<CreativeLayer>()
-                            .or_else(any_match_filter::<Added<CreativeScreen>>)
-                            .or_else(any_component_removed::<CreativeScreen>)
-                            .or_else(any_match_filter::<Added<TopScreen>>)
-                            .or_else(any_component_removed::<TopScreen>)
-                            .or_else(any_match_filter::<Changed<ShowsFigure>>)
+                            .or_else(redraws_on::<(CreativeScreen, TopScreen, ShowsFigure)>())
                             .or_else(resource_changed::<CreativeScreenState>)
                             .or_else(resource_changed::<CreativeTabContent>)
                             .or_else(resource_changed::<CreativeTextTooltip>)

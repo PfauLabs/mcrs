@@ -27,7 +27,7 @@ use crate::menu_screen_kind::{self, MenuScreenKind, MenuScreenMarkers, MenuScree
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_scene::{layer_stale, redraws_on};
 use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
@@ -88,13 +88,13 @@ impl Plugin for InventoryClicksPlugin {
                         .in_set(GuiPhase::Draw)
                         .run_if(
                             layer_stale::<ContainerLayer>()
-                                .or_else(any_match_filter::<Added<ContainerScreen>>)
-                                .or_else(any_component_removed::<ContainerScreen>)
-                                .or_else(any_match_filter::<Added<TopScreen>>)
-                                .or_else(any_component_removed::<TopScreen>)
-                                .or_else(any_match_filter::<Changed<ShowsFigure>>)
-                                .or_else(slot_view_changed())
-                                .or_else(any_component_removed::<MenuTitle>),
+                                .or_else(redraws_on::<(
+                                    ContainerScreen,
+                                    TopScreen,
+                                    ShowsFigure,
+                                    MenuTitle,
+                                )>())
+                                .or_else(slot_view_changed()),
                         ),
                 ),
             );
