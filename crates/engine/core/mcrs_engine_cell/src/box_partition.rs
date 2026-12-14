@@ -1,7 +1,5 @@
 use core::num::NonZeroU32;
 
-use mcrs_minecraft_numeric::floor_div_by;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ChunkKey {
     pub x: i32,
@@ -133,6 +131,14 @@ fn along(coordinate: i32, extent: NonZeroU32) -> u32 {
     }
 }
 
+fn floor_div_by(value: i32, divisor: NonZeroU32) -> i32 {
+    if value >= 0 {
+        (value.cast_unsigned() / divisor).cast_signed()
+    } else {
+        !((!value).cast_unsigned() / divisor).cast_signed()
+    }
+}
+
 fn box_coordinate(coordinate: i32, leaf: Leaf) -> i32 {
     match leaf {
         Leaf::Size(size) => floor_div_by(coordinate, size),
@@ -172,6 +178,28 @@ mod tests {
 
     fn key(x: i32, z: i32) -> ChunkKey {
         ChunkKey { x, y: 0, z }
+    }
+
+    #[test]
+    fn floor_division_rounds_toward_negative_infinity() {
+        let cases: [(i32, u32, i32); 12] = [
+            (0, 16, 0),
+            (15, 16, 0),
+            (16, 16, 1),
+            (-1, 16, -1),
+            (-16, 16, -1),
+            (-17, 16, -2),
+            (7, 1, 7),
+            (-7, 1, -7),
+            (i32::MIN, 16, -(1 << 27)),
+            (i32::MIN, 1, i32::MIN),
+            (i32::MAX, 1, i32::MAX),
+            (-5, 3_000_000_000, -1),
+        ];
+        for (value, divisor, quotient) in cases {
+            let divisor = NonZeroU32::new(divisor).unwrap();
+            assert_eq!(floor_div_by(value, divisor), quotient, "{value}/{divisor}");
+        }
     }
 
     #[test]
