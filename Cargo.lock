@@ -10956,7 +10956,6 @@ name = "mcrs_minecraft_simulation_queue"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_core",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_scheduled_tick",
@@ -12046,7 +12045,6 @@ dependencies = [
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_noise",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -12227,7 +12225,6 @@ dependencies = [
  "cranelift-jit",
  "cranelift-module",
  "cranelift-native",
- "glam",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_worldgen_density",
 ]

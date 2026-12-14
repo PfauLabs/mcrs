@@ -21,7 +21,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
-- `mcrs_minecraft_numeric`: Bit-exact numeric operations and panic-free helpers: integer and NonZero division, hex digits, comparisons, powers, interpolation, checked Vec removal and sorted Vec edits
+- `mcrs_minecraft_numeric`: Bit-exact numeric operations and panic-free helpers: integer and NonZero division, comparisons, powers, interpolation, checked Vec removal and sorted Vec edits
 - `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle and the worldgen random splitters
 - `mcrs_minecraft_trig`: Bit-exact trigonometry: the sine tables and their three index paths, the arctangent and angle wrap
 - `mcrs_voxel`: Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos
@@ -46,7 +46,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### wire
 
-- `mcrs_minecraft_wire`: Encode and decode traits, variable-length integers and primitive codecs for the Minecraft: Java Edition protocol
+- `mcrs_minecraft_wire`: Encode and decode traits, variable-length integers, hex digits and primitive codecs for the Minecraft: Java Edition protocol
 - `mcrs_minecraft_wire_macros`: Derive macros for the codec traits of mcrs_minecraft_wire
 
 ### Other

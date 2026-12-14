@@ -158,7 +158,10 @@ fn splitting_a_homogeneous_cube_matches_a_full_scan() {
             PalettedContainer::Homogeneous(v) => (vec![v], vec![V as u16]),
             PalettedContainer::Heterogeneous(d) => (
                 d.entries().iter().map(|e| e.value).collect::<Vec<_>>(),
-                d.entries().iter().map(|e| e.count.get()).collect::<Vec<_>>(),
+                d.entries()
+                    .iter()
+                    .map(|e| e.count.get())
+                    .collect::<Vec<_>>(),
             ),
         }
     };
@@ -166,7 +169,10 @@ fn splitting_a_homogeneous_cube_matches_a_full_scan() {
         PalettedContainer::Homogeneous(v) => (vec![*v], vec![V as u16]),
         PalettedContainer::Heterogeneous(d) => (
             d.entries().iter().map(|e| e.value).collect::<Vec<_>>(),
-            d.entries().iter().map(|e| e.count.get()).collect::<Vec<_>>(),
+            d.entries()
+                .iter()
+                .map(|e| e.count.get())
+                .collect::<Vec<_>>(),
         ),
     };
 

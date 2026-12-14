@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true
 cranelift-codegen = "0.138"
