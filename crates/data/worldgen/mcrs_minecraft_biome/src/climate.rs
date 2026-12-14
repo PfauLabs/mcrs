@@ -745,13 +745,22 @@ fn sort_by_total_magnitude(nodes: &mut [Node]) {
     });
 }
 
-fn sort_nodes(nodes: &mut [Node], dimension: usize, absolute: bool) {
+#[derive(Clone, Copy)]
+enum Bounds {
+    Relative,
+    Absolute,
+}
+
+fn sort_nodes(nodes: &mut [Node], dimension: usize, bounds: Bounds) {
     let key = |node: &Node| -> [i64; 7] {
         let space = node.space();
         let mut out = [0i64; 7];
         for (slot, parameter) in out.iter_mut().zip(space.iter().cycle().skip(dimension)) {
             let centre = (parameter.min + parameter.max) / 2;
-            *slot = if absolute { centre.abs() } else { centre };
+            *slot = match bounds {
+                Bounds::Absolute => centre.abs(),
+                Bounds::Relative => centre,
+            };
         }
         out
     };
@@ -795,7 +804,7 @@ fn build_node(mut children: Vec<Node>, children_per_node: usize) -> Option<Node>
     let mut best_dimension = 0;
     let mut lowest_cost = i64::MAX;
     for dimension in 0..7 {
-        sort_nodes(&mut children, dimension, false);
+        sort_nodes(&mut children, dimension, Bounds::Relative);
         let cost = bucketed_cost(&children, per_bucket);
         if cost < lowest_cost {
             lowest_cost = cost;
@@ -803,7 +812,7 @@ fn build_node(mut children: Vec<Node>, children_per_node: usize) -> Option<Node>
         }
     }
 
-    sort_nodes(&mut children, best_dimension, false);
+    sort_nodes(&mut children, best_dimension, Bounds::Relative);
     let mut buckets: Vec<Node> = Vec::new();
     let mut rest = children;
     while !rest.is_empty() {
@@ -814,7 +823,7 @@ fn build_node(mut children: Vec<Node>, children_per_node: usize) -> Option<Node>
             children: bucket,
         });
     }
-    sort_nodes(&mut buckets, best_dimension, true);
+    sort_nodes(&mut buckets, best_dimension, Bounds::Absolute);
     let subtrees: Vec<Node> = buckets
         .into_iter()
         .map(|bucket| match bucket {
