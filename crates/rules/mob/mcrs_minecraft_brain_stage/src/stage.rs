@@ -9,7 +9,6 @@ use crate::StageConfig;
 use crate::TileBrains;
 use crate::WakeMode;
 use crate::tile_brains::BrainRow;
-use crate::tile_brains::Removed;
 use glam::DVec3;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::MobBrain;
@@ -73,10 +72,13 @@ impl<B> Stage<B> {
     ) {
         self.despawn(mob);
         let wake = cadence.next_evaluation(0);
-        self.tiles
-            .entry(tile)
-            .or_default()
-            .insert(mob, key, cadence, wake, brain);
+        self.tiles.entry(tile).or_default().insert(BrainRow {
+            mob,
+            key,
+            cadence,
+            wake,
+            brain,
+        });
         self.locations.insert(mob, Location { tile, key });
     }
 
@@ -107,13 +109,7 @@ impl<B> Stage<B> {
             self.tiles.remove(&from);
         }
         if let Some(removed) = removed {
-            self.tiles.entry(to).or_default().insert(
-                removed.mob,
-                removed.key,
-                removed.cadence,
-                removed.wake,
-                removed.brain,
-            );
+            self.tiles.entry(to).or_default().insert(removed);
         }
     }
 
@@ -131,7 +127,7 @@ impl<B> Stage<B> {
             leaving.entry(from).or_default().push(location.key);
             targets.insert(location.key, to);
         }
-        let mut entering: BTreeMap<TileKey, Vec<Removed<B>>> = BTreeMap::new();
+        let mut entering: BTreeMap<TileKey, Vec<BrainRow<B>>> = BTreeMap::new();
         for (from, mut keys) in leaving {
             let Some(tiles) = self.tiles.get_mut(&from) else {
                 continue;
@@ -221,15 +217,15 @@ impl<B> TileWork<'_, B> {
         let views = cx.replica.views(self.tile, tick);
         let mut loaded_range: Option<f64> = None;
         let TileBrains {
-            keys,
             rows,
             near_players,
             decisions,
             evaluations,
         } = brains;
-        for (index, (key, row)) in keys.iter().zip(rows.iter_mut()).enumerate() {
+        for (index, row) in rows.iter_mut().enumerate() {
             let BrainRow {
                 mob,
+                key,
                 cadence,
                 wake,
                 brain,
