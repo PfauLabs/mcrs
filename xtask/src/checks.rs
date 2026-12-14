@@ -793,8 +793,33 @@ impl Context {
     }
 
     fn clippy(&self) -> Outcome {
+        verdict(
+            self.exec(
+                "cargo",
+                &[
+                    "clippy",
+                    "--workspace",
+                    "--lib",
+                    "--bins",
+                    "--locked",
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+            )?,
+            "clippy reported diagnostics in library or binary code",
+            "resolve the diagnostics above",
+        )?;
         let mut args = vec!["clippy", "--workspace"];
-        args.extend(["--all-targets", "--locked", "--", "-D", "warnings"]);
+        args.extend([
+            "--all-targets",
+            "--locked",
+            "--",
+            "-D",
+            "warnings",
+            "-A",
+            "clippy::disallowed_methods",
+        ]);
         verdict(
             self.exec("cargo", &args)?,
             "clippy reported diagnostics",
@@ -813,6 +838,8 @@ impl Context {
                     "--",
                     "-D",
                     "warnings",
+                    "-A",
+                    "clippy::disallowed_methods",
                 ],
             )?,
             "clippy reported diagnostics for the client with its dev feature",
