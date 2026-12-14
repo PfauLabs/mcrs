@@ -12531,7 +12531,6 @@ dependencies = [
  "glam",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
- "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
  "mcrs_minecraft_heightmap",
@@ -12563,7 +12562,6 @@ dependencies = [
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
- "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
  "mcrs_minecraft_heightmap",
@@ -12793,7 +12791,6 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_minecraft_block_key",
- "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
  "mcrs_minecraft_random",
