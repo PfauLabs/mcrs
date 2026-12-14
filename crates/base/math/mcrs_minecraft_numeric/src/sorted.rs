@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use core::mem;
 
 pub fn insert_sorted_by_key<T, K: Ord>(items: &mut Vec<T>, item: T, key: impl Fn(&T) -> K) -> bool {

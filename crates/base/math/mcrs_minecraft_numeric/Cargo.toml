@@ -10,4 +10,8 @@ doctest = false
 [lints]
 workspace = true
 
+[features]
+default = ["std"]
+std = []
+
 [dependencies]
