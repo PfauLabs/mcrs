@@ -5,6 +5,8 @@ use std::path::Path;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::ReportError;
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Registry {
@@ -22,10 +24,12 @@ pub struct Entry {
 
 pub type Report = BTreeMap<String, Registry>;
 
-pub fn ordered<'r>(registries: &'r Report, registry: &str) -> Result<Vec<&'r str>, String> {
+pub fn ordered<'r>(registries: &'r Report, registry: &str) -> Result<Vec<&'r str>, ReportError> {
     let report = registries
         .get(registry)
-        .ok_or_else(|| format!("registries.json: no registry {registry}"))?;
+        .ok_or_else(|| ReportError::NoRegistry {
+            registry: registry.to_owned(),
+        })?;
     let mut names: Vec<(u16, &str)> = report
         .entries
         .iter()
@@ -35,9 +39,15 @@ pub fn ordered<'r>(registries: &'r Report, registry: &str) -> Result<Vec<&'r str
     Ok(names.into_iter().map(|(_, name)| name).collect())
 }
 
-pub fn read(path: &Path) -> Result<Report, String> {
-    let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+pub fn read(path: &Path) -> Result<Report, ReportError> {
+    let text = fs::read_to_string(path).map_err(|source| ReportError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    serde_json::from_str(&text).map_err(|source| ReportError::Parse {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 pub fn check_definition_keys(
@@ -45,9 +55,12 @@ pub fn check_definition_keys(
     registry: &str,
     definitions: &str,
     json: &str,
-) -> Result<(), String> {
+) -> Result<(), ReportError> {
     let table: BTreeMap<String, IgnoredAny> =
-        serde_json::from_str(json).map_err(|error| format!("{definitions}: {error}"))?;
+        serde_json::from_str(json).map_err(|source| ReportError::Definitions {
+            definitions: definitions.to_owned(),
+            source,
+        })?;
     check_keys(report, registry, definitions, table.keys())
 }
 
@@ -56,11 +69,13 @@ pub fn check_keys<'k>(
     registry: &str,
     definitions: &str,
     keys: impl IntoIterator<Item = &'k String>,
-) -> Result<(), String> {
+) -> Result<(), ReportError> {
     let table: BTreeSet<&String> = keys.into_iter().collect();
     let entries = &report
         .get(registry)
-        .ok_or_else(|| format!("registries.json: no registry {registry}"))?
+        .ok_or_else(|| ReportError::NoRegistry {
+            registry: registry.to_owned(),
+        })?
         .entries;
     let missing: Vec<&String> = entries.keys().filter(|key| !table.contains(key)).collect();
     let extra: Vec<&&String> = table
@@ -70,9 +85,12 @@ pub fn check_keys<'k>(
     if missing.is_empty() && extra.is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "{definitions}: the keys differ from the registry {registry}: missing {missing:?}, extra {extra:?}"
-    ))
+    Err(ReportError::KeysDiffer {
+        definitions: definitions.to_owned(),
+        registry: registry.to_owned(),
+        missing: missing.into_iter().cloned().collect(),
+        extra: extra.into_iter().map(|key| (**key).clone()).collect(),
+    })
 }
 
 #[cfg(test)]
@@ -87,7 +105,10 @@ mod tests {
     fn a_missing_previous_report_is_an_error_naming_the_path() {
         let path = std::env::temp_dir().join("mcrs-update-no-such-report.json");
         let error = read(&path).unwrap_err();
-        assert!(error.contains(&path.display().to_string()), "{error}");
+        assert!(
+            error.to_string().contains(&path.display().to_string()),
+            "{error}"
+        );
     }
 
     #[test]

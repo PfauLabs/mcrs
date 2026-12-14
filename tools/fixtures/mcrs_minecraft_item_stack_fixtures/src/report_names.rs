@@ -5,13 +5,31 @@ use std::sync::LazyLock;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_reports::Names;
+use mcrs_minecraft_reports::ReportError;
 use mcrs_minecraft_reports::registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use thiserror::Error;
 
 const REPORTS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/reports");
 
-static REPORT_NAMES: LazyLock<Result<ReportNames, String>> = LazyLock::new(ReportNames::read);
+static REPORT_NAMES: LazyLock<Result<ReportNames, ReportNamesError>> =
+    LazyLock::new(ReportNames::read);
+
+#[derive(Debug, Error)]
+pub enum ReportNamesError {
+    #[error("registries.json is unusable: {0}")]
+    Registries(ReportError),
+    #[error("names.json is unusable: {0}")]
+    Names(ReportError),
+    #[error("{registry} has no order: {source}")]
+    Order {
+        registry: String,
+        source: ReportError,
+    },
+    #[error("{name} is not a location")]
+    NotALocation { name: String },
+}
 
 pub struct ReportNames {
     tables: Vec<ReportTable>,
@@ -23,17 +41,19 @@ struct ReportTable {
     tags: Vec<ResourceLocationBuf>,
 }
 
-pub fn report_names() -> Result<&'static ReportNames, &'static str> {
-    REPORT_NAMES.as_ref().map_err(String::as_str)
+pub fn report_names() -> Result<&'static ReportNames, &'static ReportNamesError> {
+    REPORT_NAMES.as_ref()
 }
 
 fn locations<'a>(
     names: impl IntoIterator<Item = &'a str>,
-) -> Result<Vec<ResourceLocationBuf>, String> {
+) -> Result<Vec<ResourceLocationBuf>, ReportNamesError> {
     names
         .into_iter()
         .map(|name| {
-            ResourceLocationBuf::read(name).map_err(|_| format!("{name} is not a location"))
+            ResourceLocationBuf::read(name).map_err(|_| ReportNamesError::NotALocation {
+                name: name.to_owned(),
+            })
         })
         .collect()
 }
@@ -51,20 +71,24 @@ fn listed<'a>(
 }
 
 impl ReportNames {
-    fn read() -> Result<Self, String> {
+    fn read() -> Result<Self, ReportNamesError> {
         let root = Path::new(REPORTS);
         let report = registries::read(&root.join("registries.json"))
-            .map_err(|error| format!("registries.json is unusable: {error}"))?;
+            .map_err(ReportNamesError::Registries)?;
         let names = Names::read(&root.join("names.json"))
-            .map_err(|error| format!("names.json is unusable: {error}"))?;
+            .map_err(ReportNamesError::Names)?;
         let tables = NameTable::ALL
             .iter()
             .map(|&table| {
                 let key = table.registry().to_string();
                 let entries = match report.get(&key) {
                     Some(_) => locations(
-                        registries::ordered(&report, &key)
-                            .map_err(|error| format!("{key} has no order: {error}"))?,
+                        registries::ordered(&report, &key).map_err(|source| {
+                            ReportNamesError::Order {
+                                registry: key.clone(),
+                                source,
+                            }
+                        })?,
                     )?,
                     None => locations(listed(&names.entries, &key))?,
                 };
@@ -75,7 +99,7 @@ impl ReportNames {
                     tags,
                 })
             })
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, ReportNamesError>>()?;
         Ok(Self { tables })
     }
 

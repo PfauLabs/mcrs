@@ -8996,6 +8996,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_reports",
  "mcrs_minecraft_resource",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -10608,6 +10609,7 @@ version = "0.5.8"
 dependencies = [
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

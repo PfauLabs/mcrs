@@ -5,6 +5,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ReportError;
+
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Names {
@@ -13,13 +15,17 @@ pub struct Names {
 }
 
 impl Names {
-    pub fn read(path: &Path) -> Result<Self, String> {
+    pub fn read(path: &Path) -> Result<Self, ReportError> {
         match fs::read_to_string(path) {
-            Ok(text) => {
-                serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
-            }
+            Ok(text) => serde_json::from_str(&text).map_err(|source| ReportError::Parse {
+                path: path.to_path_buf(),
+                source,
+            }),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Names::default()),
-            Err(error) => Err(format!("{}: {error}", path.display())),
+            Err(source) => Err(ReportError::Read {
+                path: path.to_path_buf(),
+                source,
+            }),
         }
     }
 }

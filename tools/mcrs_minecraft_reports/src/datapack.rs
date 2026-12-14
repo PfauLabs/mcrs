@@ -5,6 +5,8 @@ use std::path::Path;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
+use crate::ReportError;
+
 #[expect(
     dead_code,
     reason = "the datapack listing is read with deny_unknown_fields, so its other registries key is declared and never read"
@@ -29,10 +31,12 @@ pub struct Flags {
 }
 
 impl Datapack {
-    pub fn read(stored: &Path) -> Result<Self, String> {
+    pub fn read(stored: &Path) -> Result<Self, ReportError> {
         let path = stored.join("datapack.json");
-        let text =
-            fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+        let text = fs::read_to_string(&path).map_err(|source| ReportError::Read {
+            path: path.clone(),
+            source,
+        })?;
+        serde_json::from_str(&text).map_err(|source| ReportError::Parse { path, source })
     }
 }
