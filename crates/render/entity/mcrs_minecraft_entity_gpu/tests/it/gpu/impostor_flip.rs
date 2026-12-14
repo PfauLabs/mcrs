@@ -195,7 +195,7 @@ fn jar_textures() -> Option<Vec<TextureImage>> {
                 let path = &name[prefix.len()..name.len() - ".png".len()];
                 TextureImage {
                     identifier: format!("minecraft:{path}"),
-                    width: image.width(),
+                    width: std::num::NonZero::new(image.width()).unwrap(),
                     height: image.height(),
                     rgba: image.into_raw(),
                 }

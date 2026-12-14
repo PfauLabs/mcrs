@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::num::NonZero;
 use std::ops::Range;
 
 use bevy::log::warn;
@@ -94,13 +95,17 @@ pub(crate) fn skin_identifier(slot: u16) -> String {
 pub(crate) fn skin_textures() -> impl Iterator<Item = TextureImage> {
     (0..SKIN_SLOTS).map(|slot| TextureImage {
         identifier: skin_identifier(slot),
-        width: SKIN_SIDE,
+        width: SKIN_WIDTH,
         height: SKIN_SIDE,
         rgba: Vec::new(),
     })
 }
 
 const MAX_ARRAY_LAYERS: u32 = 2048;
+
+const SKIN_WIDTH: NonZero<u32> = NonZero::new(SKIN_SIDE).unwrap();
+
+const MISSING_WIDTH: NonZero<u32> = NonZero::new(MISSING_SIZE).unwrap();
 
 impl EntityAssets {
     #[must_use]
@@ -240,7 +245,7 @@ fn add_equipment(
 fn textures(resources: &ResourceSet, identifiers: BTreeSet<String>) -> Vec<TextureImage> {
     let mut textures = vec![TextureImage {
         identifier: MISSING_TEXTURE.to_owned(),
-        width: MISSING_SIZE,
+        width: MISSING_WIDTH,
         height: MISSING_SIZE,
         rgba: missing_pixels(),
     }];
@@ -257,12 +262,18 @@ fn textures(resources: &ResourceSet, identifiers: BTreeSet<String>) -> Vec<Textu
             continue;
         };
         match RgbaImage::decode_png(bytes) {
-            Ok(image) => textures.push(TextureImage {
-                identifier,
-                width: image.width,
-                height: image.height,
-                rgba: image.rgba,
-            }),
+            Ok(image) => {
+                if let Some(width) = NonZero::new(image.width) {
+                    textures.push(TextureImage {
+                        identifier,
+                        width,
+                        height: image.height,
+                        rgba: image.rgba,
+                    });
+                } else {
+                    warn!("{path} is an entity texture of zero width");
+                }
+            }
             Err(error) => warn!("cannot decode {path}: {error}"),
         }
     }

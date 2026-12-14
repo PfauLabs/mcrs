@@ -26,7 +26,7 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
     let pack = support::pack();
     let steve = TextureImage {
         identifier: "minecraft:entity/player/wide/steve".into(),
-        width: SIDE,
+        width: std::num::NonZero::new(SIDE).unwrap(),
         height: SIDE,
         rgba: SKIN.repeat((SIDE * SIDE) as usize),
     };

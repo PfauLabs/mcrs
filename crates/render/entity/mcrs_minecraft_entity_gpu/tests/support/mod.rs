@@ -109,7 +109,7 @@ pub fn pack() -> EntityPack {
 pub fn white_texture() -> TextureImage {
     TextureImage {
         identifier: "test:white".into(),
-        width: 16,
+        width: std::num::NonZero::new(16).unwrap(),
         height: 16,
         rgba: vec![255; 16 * 16 * 4],
     }

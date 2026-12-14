@@ -31,7 +31,7 @@ pub struct DefinitionSource<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextureImage {
     pub identifier: String,
-    pub width: u32,
+    pub width: NonZero<u32>,
     pub height: u32,
     pub rgba: Vec<u8>,
 }
@@ -276,13 +276,7 @@ impl EntityLibrary {
     ) {
         let slots = self.cuboids.len() / 32;
         for image in textures {
-            let Some(width) = NonZero::new(image.width) else {
-                self.diagnostics.push(format!(
-                    "{}: an entity texture of zero width",
-                    image.identifier
-                ));
-                continue;
-            };
+            let width = image.width;
             let side = NonZero::new(image.height).map_or(width, |height| width.max(height));
             let array = match self.arrays.iter().position(|array| {
                 array.side == side.get() && (array.layers.len() as u32) < layer_limit
@@ -324,7 +318,7 @@ impl EntityLibrary {
             self.variants.push(VariantRecord {
                 array_layer: layer | ((array as u32) << 16),
                 uv_scale: [
-                    image.width as f32 / side.get() as f32,
+                    image.width.get() as f32 / side.get() as f32,
                     image.height as f32 / side.get() as f32,
                 ],
                 cutout_first,
@@ -409,18 +403,19 @@ fn cutout_faces(image: &TextureImage, cube: &BakedCube) -> u8 {
 }
 
 fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
-    let (width, height) = (image.width as f32, image.height as f32);
+    let image_width = image.width.get();
+    let (width, height) = (image_width as f32, image.height as f32);
     let min = uvs.iter().fold(glam::Vec2::INFINITY, |a, b| a.min(*b));
     let max = uvs.iter().fold(glam::Vec2::NEG_INFINITY, |a, b| a.max(*b));
     let x0 = (min.x * width).floor().max(0.0) as u32;
     let y0 = (min.y * height).floor().max(0.0) as u32;
-    let x1 = ((max.x * width).ceil() as u32).min(image.width);
+    let x1 = ((max.x * width).ceil() as u32).min(image_width);
     let y1 = ((max.y * height).ceil() as u32).min(image.height);
     for y in y0..y1 {
         for x in x0..x1 {
             let alpha = image
                 .rgba
-                .get(((y * image.width + x) * 4 + 3) as usize)
+                .get(((y * image_width + x) * 4 + 3) as usize)
                 .copied()
                 .unwrap_or(0);
             if f32::from(alpha) / 255.0 < 0.1 {

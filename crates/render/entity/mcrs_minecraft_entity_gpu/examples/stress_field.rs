@@ -79,7 +79,7 @@ fn random(state: &mut u64) -> f32 {
 fn texture(identifier: &str, side: u32) -> TextureImage {
     TextureImage {
         identifier: identifier.into(),
-        width: side,
+        width: std::num::NonZero::new(side).unwrap(),
         height: side,
         rgba: (0..side * side)
             .flat_map(|texel| [200, 120 + (texel % 7) as u8, 130, 255])

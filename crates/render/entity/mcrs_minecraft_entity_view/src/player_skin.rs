@@ -153,7 +153,7 @@ mod tests {
     fn texture(identifier: &str) -> TextureImage {
         TextureImage {
             identifier: identifier.into(),
-            width: SKIN_SIDE,
+            width: std::num::NonZero::new(SKIN_SIDE).unwrap(),
             height: SKIN_SIDE,
             rgba: vec![255; (SKIN_SIDE * SKIN_SIDE * 4) as usize],
         }
