@@ -5,7 +5,6 @@ extern crate alloc;
 extern crate std;
 
 mod comparison;
-mod conversion;
 mod divisor;
 #[cfg(feature = "std")]
 mod exponential;
@@ -13,7 +12,6 @@ mod interpolation;
 mod sorted;
 
 pub use comparison::{clamp_f32, max_f32, min_f32};
-pub use conversion::{div_ceil_usize, floor_div, floor_mod};
 pub use divisor::Divisor;
 #[cfg(feature = "std")]
 pub use exponential::pow_f32;
