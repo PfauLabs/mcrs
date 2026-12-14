@@ -47,7 +47,7 @@ impl TickingPositions {
 
     #[must_use]
     pub fn as_slice(&self) -> &[u16] {
-        &self.positions
+        self.positions.as_slice()
     }
 }
 

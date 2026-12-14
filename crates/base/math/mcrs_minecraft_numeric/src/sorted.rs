@@ -100,6 +100,11 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         self.items.capacity()
     }
 
+    #[must_use]
+    pub fn as_slice(&self) -> &[T] {
+        &self.items
+    }
+
     pub fn as_mut_slice(&mut self) -> &mut [T] {
         &mut self.items
     }
