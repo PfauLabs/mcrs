@@ -7,6 +7,12 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 
+pub(crate) fn log_failure<T, E: std::fmt::Display>(what: &str, result: Result<T, E>) {
+    if let Err(error) = result {
+        eprintln!("{what}: {error}");
+    }
+}
+
 pub(crate) struct Line {
     pub at: Instant,
     pub text: String,
@@ -88,6 +94,10 @@ impl ServerProcess {
         Ok(self.console.flush()?)
     }
 
+    pub fn send_or_log(&mut self, line: &str) {
+        log_failure("server console", self.send(line));
+    }
+
     pub fn counted_lines(&self) -> u64 {
         self.counted_lines
     }
@@ -137,13 +147,16 @@ impl ServerProcess {
     pub fn stop(mut self, stop: Stop, grace: Duration) -> Vec<Line> {
         match stop {
             Stop::Console => {
-                let _ = self.send("stop");
+                self.send_or_log("stop");
             }
             Stop::Interrupt => {
-                let _ = Command::new("kill")
-                    .arg("-INT")
-                    .arg(self.pid().to_string())
-                    .status();
+                log_failure(
+                    "kill -INT",
+                    Command::new("kill")
+                        .arg("-INT")
+                        .arg(self.pid().to_string())
+                        .status(),
+                );
             }
         }
         let deadline = Instant::now() + grace;
@@ -151,8 +164,8 @@ impl ServerProcess {
             self.pump();
             std::thread::sleep(Duration::from_millis(200));
         }
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        log_failure("server kill", self.child.kill());
+        log_failure("server wait", self.child.wait());
         std::thread::sleep(Duration::from_millis(200));
         self.pump();
         if let Some(raw) = &mut self.raw {

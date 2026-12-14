@@ -79,7 +79,13 @@ impl Watcher {
     pub fn placed(&self, runtime: &tokio::runtime::Runtime) -> bool {
         let (reply, answer) = oneshot::channel();
         self.requests.send(Request::Placed(reply)).is_ok()
-            && runtime.block_on(answer).unwrap_or(false)
+            && match runtime.block_on(answer) {
+                Ok(placed) => placed,
+                Err(error) => {
+                    eprintln!("watcher placed: {error}");
+                    false
+                }
+            }
     }
 
     pub fn finished(&self) -> bool {

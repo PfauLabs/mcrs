@@ -11,6 +11,7 @@ use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows, un
 
 use crate::bench::adapter::LaunchOptions;
 use crate::bench::args::{Args, Client};
+use crate::bench::log_failure;
 use crate::bench::phase::Phase;
 use crate::bench::probe;
 use crate::bench::report::{
@@ -32,6 +33,12 @@ const WARMUP_TICKS: i64 = 120;
 const PANIC_SPREAD: f64 = 0.8;
 const ROAM_STIR_MARGIN: i32 = 32;
 const STIR_QUERY_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Round {
+    First,
+    Later,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Population {
@@ -298,7 +305,7 @@ impl Bench<'_> {
         let command = self.answered(&scene::game_mode(&player, self.args.player_mode));
         let spectators = if self.console {
             let sent = Instant::now();
-            let _ = self.server.send(scene::COUNT_SPECTATORS);
+            self.server.send_or_log(scene::COUNT_SPECTATORS);
             self.server
                 .wait_for(sent, CONSOLE_TIMEOUT, probe::count_or_zero)
         } else {
@@ -343,7 +350,7 @@ impl Bench<'_> {
             let Some(line) = self.panic.lines.pop_front() else {
                 break;
             };
-            let _ = self.server.send(&line);
+            self.server.send_or_log(&line);
             self.panic.sent += 1;
         }
     }
@@ -368,7 +375,7 @@ impl Bench<'_> {
                     .max(now + 1 - stir::PERIOD);
                 for tick in next..=now {
                     for line in stir.lines(tick) {
-                        let _ = self.server.send(&line);
+                        self.server.send_or_log(&line);
                         self.stir.lines_sent += 1;
                     }
                     self.stir.ticks_served += 1;
@@ -380,7 +387,7 @@ impl Bench<'_> {
         }
         if self.stir.query.is_none() {
             self.stir.query = Some(Instant::now());
-            let _ = self.server.send("time query gametime");
+            self.server.send_or_log("time query gametime");
         }
     }
 
@@ -532,7 +539,7 @@ impl Bench<'_> {
             PEN_WATCH
         };
         if let Some(player) = self.player.clone() {
-            let _ = self.server.send(&scene::teleport(&player, watch));
+            self.server.send_or_log(&scene::teleport(&player, watch));
         }
         let pigs_before = self.count_pigs();
         let setup_seconds = round(setup_start.elapsed().as_secs_f64());
@@ -564,7 +571,7 @@ impl Bench<'_> {
         (report, Some(window))
     }
 
-    fn probe_round(&mut self, first: bool) {
+    fn probe_round(&mut self, which: Round) {
         if !self.console {
             return;
         }
@@ -588,12 +595,12 @@ impl Bench<'_> {
         for sample in 0..samples {
             let line =
                 scene::sample_query(self.generation, self.args.pigs, self.args.samples, sample);
-            let _ = self.server.send(&line);
+            self.server.send_or_log(&line);
         }
-        if !first && self.metric == TickMetric::TickQuery {
-            let _ = self.server.send("tick query");
+        if which == Round::Later && self.metric == TickMetric::TickQuery {
+            self.server.send_or_log("tick query");
         }
-        let _ = self.server.send("time query gametime");
+        self.server.send_or_log("time query gametime");
     }
 
     fn measure(&mut self, phase: Phase) -> (PhaseReport, Window) {
@@ -606,15 +613,15 @@ impl Bench<'_> {
         let mut next_sample = from;
         let mut rss = Vec::new();
         let mut load_max = load_average_start[0];
-        let mut first = true;
+        let mut which = Round::First;
         self.probe_sent = None;
         self.probe_rounds_skipped = 0;
         let stir_start = self.stir_counts();
         while Instant::now() < until {
             let now = Instant::now();
             if now >= next_probe {
-                self.probe_round(first);
-                first = false;
+                self.probe_round(which);
+                which = Round::Later;
                 next_probe += self.args.probe_interval;
             }
             self.stir_when_due();
@@ -629,7 +636,7 @@ impl Bench<'_> {
             self.server.pump();
             std::thread::sleep(Duration::from_millis(20));
         }
-        self.probe_round(false);
+        self.probe_round(Round::Later);
         self.server.pump();
         let stir_end = self.stir_counts();
         let end_os = os::snapshot();
@@ -770,8 +777,8 @@ impl Bench<'_> {
 
     fn finish(mut self, report: &mut RunReport, windows: &[Option<Window>]) {
         if let Some(mut bot) = self.bot.take() {
-            let _ = bot.kill();
-            let _ = bot.wait();
+            log_failure("bot kill", bot.kill());
+            log_failure("bot wait", bot.wait());
         }
         let log = self
             .watcher
@@ -806,17 +813,24 @@ fn sysctl(name: &str) -> String {
 }
 
 fn machine() -> Machine {
-    let os = Command::new("uname")
+    let os = match Command::new("uname")
         .args(["-srm"])
         .output()
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
-        .context("uname");
+        .context("uname")
+    {
+        Ok(os) => os,
+        Err(error) => {
+            eprintln!("{error:#}");
+            String::new()
+        }
+    };
     Machine {
         cpu: sysctl("machdep.cpu.brand_string"),
         logical_cpus: sysctl("hw.logicalcpu"),
         performance_cpus: sysctl("hw.perflevel0.logicalcpu"),
         efficiency_cpus: sysctl("hw.perflevel1.logicalcpu"),
         memory_bytes: sysctl("hw.memsize"),
-        os: os.unwrap_or_default(),
+        os,
     }
 }

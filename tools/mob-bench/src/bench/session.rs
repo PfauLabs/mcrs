@@ -41,7 +41,7 @@ pub(crate) fn idle(server: &mut ServerProcess, duration: Duration) {
 
 pub(crate) fn answered(server: &mut ServerProcess, line: &str) -> Option<String> {
     let sent = Instant::now();
-    let _ = server.send(line);
+    server.send_or_log(line);
     server.wait_for(sent, Duration::from_secs(1), |text| {
         mcrs_tick_millis(text).is_none().then(|| text.to_owned())
     })
