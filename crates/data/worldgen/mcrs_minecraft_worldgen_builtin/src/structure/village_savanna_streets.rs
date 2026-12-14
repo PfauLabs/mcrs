@@ -64,12 +64,12 @@ pub fn crossroad_03_of(c: &mut Canvas, v: Village) {
 }
 
 pub fn crossroad_05_of(c: &mut Canvas, v: Village) {
-    village_plains::crossroad_05_of(c, v);
+    village_plains_streets::crossroad_05_of(c, v);
     c.place(&S.air, 0, 1, 0);
 }
 
 pub fn crossroad_06_of(c: &mut Canvas, v: Village) {
-    village_plains::crossroad_05_of(c, v);
+    village_plains_streets::crossroad_05_of(c, v);
     decorations(c, v, GRASS, &[[2, 2]]);
 }
 

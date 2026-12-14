@@ -1557,22 +1557,22 @@ templates! {
         "houses/taiga_temple_1" [13, 14, 11] |c, _| temple_1(c);
         "houses/taiga_tool_smith_1" [11, 6, 8] tool_smith_1;
         "houses/taiga_weaponsmith_2" [6, 5, 7] weaponsmith_2;
-        "streets/corner_01" [16, 2, 16] village_plains::corner_01_of;
+        "streets/corner_01" [16, 2, 16] village_plains_streets::corner_01_of;
         "streets/corner_02" [16, 2, 16] corner_02_of;
-        "streets/corner_03" [4, 2, 4] village_plains::corner_03_of;
-        "streets/crossroad_01" [16, 2, 16] village_plains::crossroad_01_of;
-        "streets/crossroad_02" [16, 2, 16] village_plains::crossroad_02_of;
-        "streets/crossroad_03" [16, 2, 16] village_plains::crossroad_03_of;
+        "streets/corner_03" [4, 2, 4] village_plains_streets::corner_03_of;
+        "streets/crossroad_01" [16, 2, 16] village_plains_streets::crossroad_01_of;
+        "streets/crossroad_02" [16, 2, 16] village_plains_streets::crossroad_02_of;
+        "streets/crossroad_03" [16, 2, 16] village_plains_streets::crossroad_03_of;
         "streets/crossroad_04" [4, 2, 5] crossroad_04_of;
-        "streets/crossroad_05" [5, 2, 5] village_plains::crossroad_05_of;
-        "streets/crossroad_06" [5, 2, 5] village_plains::crossroad_06_of;
-        "streets/straight_01" [16, 2, 16] village_plains::straight_01_of;
+        "streets/crossroad_05" [5, 2, 5] village_plains_streets::crossroad_05_of;
+        "streets/crossroad_06" [5, 2, 5] village_plains_streets::crossroad_06_of;
+        "streets/straight_01" [16, 2, 16] village_plains_streets::straight_01_of;
         "streets/straight_02" [16, 2, 16] |c, v| straight_with_houses(c, v, 16, [8, 8], &[2, 13]);
-        "streets/straight_03" [13, 2, 11] |c, v| village_plains::straight_with_houses(c, v, 11, [3, 7]);
+        "streets/straight_03" [13, 2, 11] |c, v| village_plains_streets::straight_with_houses(c, v, 11, [3, 7]);
         "streets/straight_04" [11, 2, 9] straight_04_of;
         "streets/straight_05" [20, 2, 17] |c, v| straight_with_houses(c, v, 17, [7, 10], &[3, 13]);
-        "streets/straight_06" [21, 2, 18] village_plains::straight_06_of;
-        "streets/turn_01" [18, 2, 8] village_plains::turn_01_of;
+        "streets/straight_06" [21, 2, 18] village_plains_streets::straight_06_of;
+        "streets/turn_01" [18, 2, 8] village_plains_streets::turn_01_of;
         "town_centers/taiga_meeting_point_2" [9, 7, 9] meeting_point_2;
     }
     single {

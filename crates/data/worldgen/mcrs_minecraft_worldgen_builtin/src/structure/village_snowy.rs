@@ -175,24 +175,24 @@ fn square_01(c: &mut Canvas, v: Village) {
 }
 
 fn straight_03(c: &mut Canvas, v: Village) {
-    village_plains::straight_with_houses(c, v, 11, [3, 7]);
+    village_plains_streets::straight_with_houses(c, v, 11, [3, 7]);
     decorations(c, v, GRASS, &[[0, 2], [0, 8]]);
 }
 
 fn straight_04(c: &mut Canvas, v: Village) {
     c.jigsaw_layer(1);
-    village_plains::straight_with_houses(c, v, 9, [4, 4]);
+    village_plains_streets::straight_with_houses(c, v, 9, [4, 4]);
     decorations(c, v, GRASS, &[[0, 3]]);
     c.spot([1, 0, 6], CATS, PATH);
 }
 
 fn straight_08(c: &mut Canvas, v: Village) {
-    village_plains::straight_with_houses(c, v, 17, [7, 10]);
+    village_plains_streets::straight_with_houses(c, v, 17, [7, 10]);
     decorations(c, v, GRASS, &[[1, 3], [1, 13]]);
 }
 
 fn turn_01(c: &mut Canvas, v: Village) {
-    village_plains::turn_01_of(c, v);
+    village_plains_streets::turn_01_of(c, v);
     decorations(c, v, GRASS, &[[8, 1]]);
 }
 
@@ -1643,20 +1643,20 @@ templates! {
         "houses/snowy_small_house_6" [7, 9, 7] small_house_6;
         "houses/snowy_small_house_7" [6, 7, 7] small_house_7;
         "streets/corner_01" [13, 2, 16] corner_01;
-        "streets/corner_02" [16, 2, 16] village_plains::corner_02_of;
-        "streets/corner_03" [4, 2, 4] village_plains::corner_03_of;
-        "streets/crossroad_01" [16, 2, 16] village_plains::crossroad_01_of;
+        "streets/corner_02" [16, 2, 16] village_plains_streets::corner_02_of;
+        "streets/corner_03" [4, 2, 4] village_plains_streets::corner_03_of;
+        "streets/crossroad_01" [16, 2, 16] village_plains_streets::crossroad_01_of;
         "streets/crossroad_02" [16, 2, 16] crossroad_02;
         "streets/crossroad_03" [16, 2, 17] crossroad_03;
-        "streets/crossroad_04" [4, 2, 5] village_plains::crossroad_04_of;
-        "streets/crossroad_05" [5, 2, 5] village_plains::crossroad_05_of;
-        "streets/crossroad_06" [5, 2, 5] village_plains::crossroad_06_of;
+        "streets/crossroad_04" [4, 2, 5] village_plains_streets::crossroad_04_of;
+        "streets/crossroad_05" [5, 2, 5] village_plains_streets::crossroad_05_of;
+        "streets/crossroad_06" [5, 2, 5] village_plains_streets::crossroad_06_of;
         "streets/square_01" [20, 2, 17] square_01;
-        "streets/straight_01" [16, 2, 16] village_plains::straight_01_of;
-        "streets/straight_02" [16, 2, 16] |c, v| village_plains::straight_with_houses(c, v, 16, [8, 8]);
+        "streets/straight_01" [16, 2, 16] village_plains_streets::straight_01_of;
+        "streets/straight_02" [16, 2, 16] |c, v| village_plains_streets::straight_with_houses(c, v, 16, [8, 8]);
         "streets/straight_03" [13, 2, 11] straight_03;
         "streets/straight_04" [11, 2, 9] straight_04;
-        "streets/straight_06" [21, 2, 18] village_plains::straight_06_of;
+        "streets/straight_06" [21, 2, 18] village_plains_streets::straight_06_of;
         "streets/straight_08" [16, 2, 17] straight_08;
         "streets/turn_01" [18, 2, 8] turn_01;
         "town_centers/snowy_meeting_point_1" [12, 8, 8] meeting_point_1;

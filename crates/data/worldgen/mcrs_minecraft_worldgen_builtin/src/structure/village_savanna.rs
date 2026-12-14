@@ -1773,7 +1773,7 @@ templates! {
         "streets/corner_03" [4, 2, 4] village_savanna_streets::corner_03_of;
         "streets/crossroad_02" [7, 2, 10] village_savanna_streets::crossroad_02_of;
         "streets/crossroad_03" [16, 2, 16] village_savanna_streets::crossroad_03_of;
-        "streets/crossroad_04" [4, 2, 5] village_plains::crossroad_04_of;
+        "streets/crossroad_04" [4, 2, 5] village_plains_streets::crossroad_04_of;
         "streets/crossroad_05" [5, 2, 5] village_savanna_streets::crossroad_05_of;
         "streets/crossroad_06" [5, 2, 5] village_savanna_streets::crossroad_06_of;
         "streets/crossroad_07" [15, 2, 14] village_savanna_streets::crossroad_07_of;

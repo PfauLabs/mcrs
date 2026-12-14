@@ -219,177 +219,6 @@ fn small_house_4(c: &mut Canvas, v: Village) {
     }
 }
 
-fn path_fan(c: &mut Canvas) {
-    for z in 0..3 {
-        c.solid(&S.path, [2 - z, 0, z], [3, 0, z]);
-    }
-}
-
-pub(super) fn corner_01_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[7, 0], [0, 8]]);
-    path(c, Z, 7, [0, 7]);
-    for step in 0..3 {
-        c.solid(&S.path, [0, 0, 7 + step], [8 - step, 0, 7 + step]);
-    }
-    houses(c, v, East, 8, [6, 6]);
-    decorations(c, v, GRASS, &[[10, 3], [3, 4], [13, 9], [8, 12], [3, 13]]);
-}
-
-pub(super) fn corner_02_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[1, 0], [15, 14]]);
-    c.place(&S.air, 9, 1, 13);
-    path(c, Z, 1, [0, 12]);
-    c.solid(&S.path, [1, 0, 13], [15, 0, 14]);
-    c.solid(&S.path, [3, 0, 15], [15, 0, 15]);
-    c.place(&S.path, 9, 0, 12);
-    houses(c, v, North, 12, [9, 9]);
-}
-
-pub(super) fn corner_03_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[3, 1], [1, 3]]);
-    path_fan(c);
-    c.solid(&S.path, [0, 0, 3], [2, 0, 3]);
-}
-
-pub(super) fn crossroad_01_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[8, 0], [15, 8], [8, 15]]);
-    c.each(&S.air, &[[6, 1, 6], [8, 1, 12]]);
-    path(c, Z, 8, [0, 15]);
-    path(c, X, 8, [7, 15]);
-    houses(c, v, West, 7, [3, 7]);
-    houses(c, v, West, 7, [11, 12]);
-    houses(c, v, East, 9, [3, 4]);
-    decorations(c, v, DIRT, &[[13, 12]]);
-}
-
-pub(super) fn crossroad_02_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[8, 0], [0, 8], [15, 8], [8, 15]]);
-    path(c, Z, 8, [0, 15]);
-    path(c, X, 8, [0, 15]);
-    decorations(c, v, GRASS, &[[5, 1], [14, 2], [3, 5], [11, 5], [13, 12]]);
-}
-
-pub(super) fn crossroad_03_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[4, 0], [0, 8], [15, 8], [11, 15]]);
-    path(c, Z, 4, [0, 6]);
-    path(c, X, 8, [0, 15]);
-    path(c, Z, 11, [10, 15]);
-    houses(c, v, North, 7, [11, 11]);
-    decorations(c, v, GRASS, &[[8, 11], [3, 13]]);
-}
-
-pub(super) fn crossroad_04_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[2, 0], [0, 2], [2, 4]]);
-    path(c, Z, 2, [0, 4]);
-    c.solid(&S.path, [0, 0, 1], [0, 0, 3]);
-}
-
-pub(super) fn crossroad_05_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[2, 0], [0, 2], [4, 2], [2, 4]]);
-    path(c, Z, 2, [0, 4]);
-    path(c, X, 2, [0, 4]);
-}
-
-pub(super) fn crossroad_06_of(c: &mut Canvas, v: Village) {
-    crossroad_05_of(c, v);
-    decorations(c, v, GRASS, &[[2, 2]]);
-    c.place(&S.air, 2, 1, 2);
-}
-
-pub(super) fn straight_01_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[7, 0], [7, 15]]);
-    path(c, Z, 7, [0, 15]);
-    decorations(c, v, GRASS, &[[12, 4], [11, 6], [4, 7], [2, 13], [11, 13]]);
-}
-
-pub(super) fn straight_with_houses(c: &mut Canvas, v: Village, length: i32, sockets: [i32; 2]) {
-    street(c, v, &[[1, 0], [1, length - 1]]);
-    path(c, Z, 1, [0, length - 1]);
-    houses(c, v, East, 2, sockets);
-}
-
-pub(super) fn straight_06_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[8, 0], [9, 17]]);
-    c.boxes(&S.air, &[([0, 1, 0], [7, 1, 0]), ([9, 1, 0], [20, 1, 0])]);
-    c.scatter(
-        &S.air,
-        1,
-        &[
-            [6, 8],
-            [7, 8],
-            [7, 9],
-            [7, 10],
-            [7, 14],
-            [7, 15],
-            [7, 16],
-            [8, 3],
-            [8, 4],
-        ],
-    );
-    c.scatter(
-        &S.air,
-        1,
-        &[
-            [8, 6],
-            [8, 17],
-            [9, 8],
-            [9, 9],
-            [9, 10],
-            [9, 14],
-            [9, 15],
-            [11, 14],
-        ],
-    );
-    path(c, Z, 8, [0, 5]);
-    path(c, Z, 9, [6, 17]);
-    houses(c, v, West, 7, [3, 4]);
-    houses(c, v, East, 9, [2, 4]);
-    for range in [[8, 9], [14, 15]] {
-        houses(c, v, West, 8, range);
-    }
-    houses(c, v, East, 10, [8, 10]);
-    houses(c, v, East, 10, [14, 15]);
-    decorations(c, v, DIRT, &[[8, 3]]);
-    decorations(c, v, GRASS, &[[9, 9], [9, 15]]);
-}
-
-pub(super) fn turn_01_of(c: &mut Canvas, v: Village) {
-    street(c, v, &[[5, 0], [8, 7]]);
-    for z in 0..3 {
-        path(c, Z, 5 + z, [z, z]);
-    }
-    path(c, Z, 8, [3, 7]);
-    houses(c, v, East, 9, [4, 4]);
-    houses(c, v, West, 7, [6, 6]);
-}
-
-fn terminator_01(c: &mut Canvas) {
-    c.jigsaw_layer(1);
-    c.solid(&S.path, [1, 0, 0], [1, 0, 2]);
-    c.place(&S.path, 0, 0, 1);
-    c.dead_end([1, 1, 1]);
-}
-
-fn terminator_02(c: &mut Canvas) {
-    c.jigsaw_layer(1);
-    c.place(&S.path, 0, 0, 0);
-    c.dead_end([0, 1, 0]);
-}
-
-fn terminator_03(c: &mut Canvas) {
-    c.jigsaw_layer(1);
-    c.boxes(&S.path, &[([0, 0, 0], [0, 0, 1]), ([2, 0, 0], [2, 0, 2])]);
-    c.solid(&S.path, [1, 0, 1], [1, 0, 2]);
-    c.dead_end([2, 1, 1]);
-}
-
-fn terminator_04(c: &mut Canvas) {
-    c.jigsaw_layer(1);
-    path_fan(c);
-    c.solid(&S.path, [0, 0, 3], [1, 0, 3]);
-    c.dead_end([3, 1, 1]);
-}
-
 pub fn plains_lamp_1(c: &mut Canvas) {
     c.socket_facing([1, 0, 1], "down_south", BOTTOM, EMPTY, FENCE);
     c.solid(&K.fence, [1, 1, 1], [1, 2, 1]);
@@ -2008,22 +1837,22 @@ templates! {
         "houses/plains_small_house_7" [7, 7, 8] small_house_7;
         "houses/plains_small_house_8" [8, 9, 9] small_house_8;
         "houses/plains_stable_1" [9, 7, 16] stable_1;
-        "streets/corner_01" [16, 2, 16] corner_01_of;
-        "streets/corner_02" [16, 2, 16] corner_02_of;
-        "streets/corner_03" [4, 2, 4] corner_03_of;
-        "streets/crossroad_01" [16, 2, 16] crossroad_01_of;
-        "streets/crossroad_02" [16, 2, 16] crossroad_02_of;
-        "streets/crossroad_03" [16, 2, 16] crossroad_03_of;
-        "streets/crossroad_04" [4, 2, 5] crossroad_04_of;
-        "streets/crossroad_05" [5, 2, 5] crossroad_05_of;
-        "streets/crossroad_06" [5, 2, 5] crossroad_06_of;
-        "streets/straight_01" [16, 2, 16] straight_01_of;
-        "streets/straight_02" [16, 2, 16] |c, v| straight_with_houses(c, v, 16, [8, 8]);
-        "streets/straight_03" [13, 2, 11] |c, v| straight_with_houses(c, v, 11, [3, 7]);
-        "streets/straight_04" [11, 2, 9] |c, v| straight_with_houses(c, v, 9, [4, 4]);
-        "streets/straight_05" [20, 2, 17] |c, v| straight_with_houses(c, v, 17, [7, 10]);
-        "streets/straight_06" [21, 2, 18] straight_06_of;
-        "streets/turn_01" [18, 2, 8] turn_01_of;
+        "streets/corner_01" [16, 2, 16] village_plains_streets::corner_01_of;
+        "streets/corner_02" [16, 2, 16] village_plains_streets::corner_02_of;
+        "streets/corner_03" [4, 2, 4] village_plains_streets::corner_03_of;
+        "streets/crossroad_01" [16, 2, 16] village_plains_streets::crossroad_01_of;
+        "streets/crossroad_02" [16, 2, 16] village_plains_streets::crossroad_02_of;
+        "streets/crossroad_03" [16, 2, 16] village_plains_streets::crossroad_03_of;
+        "streets/crossroad_04" [4, 2, 5] village_plains_streets::crossroad_04_of;
+        "streets/crossroad_05" [5, 2, 5] village_plains_streets::crossroad_05_of;
+        "streets/crossroad_06" [5, 2, 5] village_plains_streets::crossroad_06_of;
+        "streets/straight_01" [16, 2, 16] village_plains_streets::straight_01_of;
+        "streets/straight_02" [16, 2, 16] |c, v| village_plains_streets::straight_with_houses(c, v, 16, [8, 8]);
+        "streets/straight_03" [13, 2, 11] |c, v| village_plains_streets::straight_with_houses(c, v, 11, [3, 7]);
+        "streets/straight_04" [11, 2, 9] |c, v| village_plains_streets::straight_with_houses(c, v, 9, [4, 4]);
+        "streets/straight_05" [20, 2, 17] |c, v| village_plains_streets::straight_with_houses(c, v, 17, [7, 10]);
+        "streets/straight_06" [21, 2, 18] village_plains_streets::straight_06_of;
+        "streets/turn_01" [18, 2, 8] village_plains_streets::turn_01_of;
         "town_centers/plains_meeting_point_1" [10, 7, 10] meeting_point_1;
         "town_centers/plains_meeting_point_2" [8, 5, 15] meeting_point_2;
         "town_centers/plains_meeting_point_3" [11, 9, 11] meeting_point_3;
@@ -2048,10 +1877,10 @@ templates! {
         "houses/plains_tool_smith_1" [9, 6, 12] plains_tool_smith_1;
         "houses/plains_weaponsmith_1" [9, 8, 11] plains_weaponsmith_1;
         "plains_lamp_1" [3, 4, 3] plains_lamp_1;
-        "terminators/terminator_01" [2, 2, 3] terminator_01;
-        "terminators/terminator_02" [1, 2, 1] terminator_02;
-        "terminators/terminator_03" [3, 2, 3] terminator_03;
-        "terminators/terminator_04" [4, 2, 4] terminator_04;
+        "terminators/terminator_01" [2, 2, 3] village_plains_streets::terminator_01;
+        "terminators/terminator_02" [1, 2, 1] village_plains_streets::terminator_02;
+        "terminators/terminator_03" [3, 2, 3] village_plains_streets::terminator_03;
+        "terminators/terminator_04" [4, 2, 4] village_plains_streets::terminator_04;
         "town_centers/plains_fountain_01" [9, 4, 9] |c| fountain_01(c, LIVING);
         "zombie/town_centers/plains_fountain_01" [9, 6, 9] |c| fountain_01(c, ZOMBIE);
     }
