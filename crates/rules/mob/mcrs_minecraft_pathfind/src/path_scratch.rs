@@ -9,6 +9,7 @@ pub struct PathScratch<S> {
     pub(crate) safe_columns: FxHashMap<BlockPos, bool>,
     pub(crate) sections: [Option<(SectionPos, SectionLookup<S>)>; 64],
     pub(crate) next_section: usize,
+    pub(crate) last_section: usize,
 }
 
 impl<S> Default for PathScratch<S> {
@@ -19,6 +20,7 @@ impl<S> Default for PathScratch<S> {
             safe_columns: FxHashMap::default(),
             sections: core::array::from_fn(|_| None),
             next_section: 0,
+            last_section: 0,
         }
     }
 }
@@ -30,5 +32,6 @@ impl<S> PathScratch<S> {
         self.safe_columns.clear();
         self.sections.fill_with(|| None);
         self.next_section = 0;
+        self.last_section = 0;
     }
 }

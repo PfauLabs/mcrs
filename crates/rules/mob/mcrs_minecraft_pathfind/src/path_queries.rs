@@ -42,19 +42,23 @@ impl<'a, 'w, W: CollisionWorld> PathQueries<'a, 'w, W> {
     }
 
     pub(crate) fn load_section(&mut self, at: SectionPos) -> usize {
-        if let Some(slot) = self
-            .scratch
-            .sections
-            .iter()
-            .position(|entry| entry.as_ref().is_some_and(|(pos, _)| *pos == at))
-        {
-            return slot;
+        let holds =
+            |entry: &Option<(SectionPos, _)>| entry.as_ref().is_some_and(|(pos, _)| *pos == at);
+        let last = self.scratch.last_section;
+        if self.scratch.sections.get(last).is_some_and(holds) {
+            return last;
         }
-        let slot = self.scratch.next_section;
-        self.scratch.next_section = (slot + 1) % 64;
-        if let Some(entry) = self.scratch.sections.get_mut(slot) {
-            *entry = Some((at, self.world.section(at)));
-        }
+        let slot = if let Some(slot) = self.scratch.sections.iter().position(holds) {
+            slot
+        } else {
+            let slot = self.scratch.next_section;
+            self.scratch.next_section = (slot + 1) % 64;
+            if let Some(entry) = self.scratch.sections.get_mut(slot) {
+                *entry = Some((at, self.world.section(at)));
+            }
+            slot
+        };
+        self.scratch.last_section = slot;
         slot
     }
 
