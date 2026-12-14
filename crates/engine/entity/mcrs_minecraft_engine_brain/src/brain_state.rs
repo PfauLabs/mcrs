@@ -20,8 +20,8 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -170,7 +170,7 @@ impl BrainState {
         let input = ControlInput {
             tick,
             position,
-            rotations: turned.unwrap_or_else(|| living.orientation),
+            rotations: turned.unwrap_or(living.orientation),
             body: BodyData {
                 width: self.kind.width,
                 eye_height: self.kind.eye_height,

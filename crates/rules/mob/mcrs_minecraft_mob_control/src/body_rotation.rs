@@ -1,5 +1,5 @@
-use mcrs_minecraft_motion_state::Orientation;
 use crate::angles;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_trig as trig;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
