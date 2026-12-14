@@ -33,36 +33,25 @@ pub struct DecoratorContext<'a, W, S> {
 }
 
 pub fn java_set_order(positions: &[BlockPos]) -> Vec<BlockPos> {
-    let mut table: Vec<Vec<(u32, BlockPos)>> = vec![Vec::new(); 16];
-    let mut size = 0usize;
+    let mut seen = HashSet::default();
+    let mut entries: Vec<(u32, BlockPos)> = Vec::with_capacity(positions.len());
     for &pos in positions {
+        if !seen.insert(pos) {
+            continue;
+        }
         let hash = pos
             .y
             .wrapping_add(pos.z.wrapping_mul(31))
             .wrapping_mul(31)
             .wrapping_add(pos.x) as u32;
-        let hash = hash ^ (hash >> 16);
-        let index = (hash as usize) & (table.len() - 1);
-        let Some(bucket) = table.get_mut(index) else {
-            continue;
-        };
-        if bucket.iter().any(|(_, seen)| *seen == pos) {
-            continue;
-        }
-        bucket.push((hash, pos));
-        size += 1;
-        if size > table.len() * 3 / 4 {
-            let capacity = table.len() * 2;
-            let mut grown: Vec<Vec<(u32, BlockPos)>> = vec![Vec::new(); capacity];
-            for entry in table.into_iter().flatten() {
-                if let Some(bucket) = grown.get_mut((entry.0 as usize) & (capacity - 1)) {
-                    bucket.push(entry);
-                }
-            }
-            table = grown;
-        }
+        entries.push((hash ^ (hash >> 16), pos));
     }
-    table.into_iter().flatten().map(|(_, pos)| pos).collect()
+    let mut capacity = 16usize;
+    while entries.len() > capacity * 3 / 4 {
+        capacity *= 2;
+    }
+    entries.sort_by_key(|&(hash, _)| hash as usize & (capacity - 1));
+    entries.into_iter().map(|(_, pos)| pos).collect()
 }
 
 impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
@@ -244,10 +233,8 @@ fn exclude_around(excluded: &mut HashSet<BlockPos>, at: BlockPos, radius_xz: i32
 
 impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
     fn place_trunk_vines(&mut self, rng: &mut WorldgenRandom) {
-        for index in 0..self.logs.len() {
-            let Some(&pos) = self.logs.get(index) else {
-                break;
-            };
+        let logs = std::mem::take(&mut self.logs);
+        for &pos in &logs {
             for side in VINE_SIDES {
                 if rng.next_i32_bound(3) <= 0 {
                     continue;
@@ -258,13 +245,12 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
+        self.logs = logs;
     }
 
     fn place_leave_vines(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
-        for index in 0..self.leaves.len() {
-            let Some(&pos) = self.leaves.get(index) else {
-                break;
-            };
+        let leaves = std::mem::take(&mut self.leaves);
+        for &pos in &leaves {
             for side in VINE_SIDES {
                 if rng.next_f32() >= probability.0 as f32 {
                     continue;
@@ -275,6 +261,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
+        self.leaves = leaves;
     }
 
     fn hang_vine(&mut self, pos: BlockPos, side: Direction) {
@@ -303,10 +290,8 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
             self.sink
                 .moss_patch(self.volume, rng, ground_origin + IVec3::Y);
         }
-        for index in 0..self.logs.len() {
-            let Some(&pos) = self.logs.get(index) else {
-                break;
-            };
+        let logs = std::mem::take(&mut self.logs);
+        for &pos in &logs {
             if rng.next_f32() < trunk_probability.0 as f32 {
                 let below = pos + IVec3::NEG_Y;
                 if self.is_air(below) {
@@ -314,10 +299,9 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
-        for index in 0..self.leaves.len() {
-            let Some(&pos) = self.leaves.get(index) else {
-                break;
-            };
+        self.logs = logs;
+        let leaves = std::mem::take(&mut self.leaves);
+        for &pos in &leaves {
             if rng.next_f32() < leaves_probability.0 as f32 {
                 let below = pos + IVec3::NEG_Y;
                 if self.is_air(below) {
@@ -325,6 +309,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
+        self.leaves = leaves;
     }
 
     fn place_cocoa(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
@@ -335,10 +320,8 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
             return;
         };
         let cocoa = &self.tables.palette.cocoa;
-        for index in 0..self.logs.len() {
-            let Some(&pos) = self.logs.get(index) else {
-                break;
-            };
+        let logs = std::mem::take(&mut self.logs);
+        for &pos in &logs {
             if pos.y - base_y > 2 {
                 continue;
             }
@@ -359,6 +342,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
+        self.logs = logs;
     }
 
     fn alter_ground(&mut self, rng: &mut WorldgenRandom, provider: &StateProvider) {
@@ -585,10 +569,8 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
             .copied()
             .unwrap_or(Direction::North);
         let sides = [first, Rotation::Clockwise90.rotate(first)];
-        for index in 0..self.logs.len() {
-            let Some(&log) = self.logs.get(index) else {
-                break;
-            };
+        let logs = std::mem::take(&mut self.logs);
+        for &log in &logs {
             if !(1..=4).contains(&(log.y - base_y)) {
                 continue;
             }
@@ -606,6 +588,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 break;
             }
         }
+        self.logs = logs;
     }
 
     fn place_mushrooms_on_fallen_log(
@@ -619,10 +602,8 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         } else {
             [Direction::East, Direction::West]
         };
-        for index in 0..self.logs.len() {
-            let Some(&log) = self.logs.get(index) else {
-                break;
-            };
+        let logs = std::mem::take(&mut self.logs);
+        for &log in &logs {
             for side in sides {
                 if rng.next_f32() > 0.25 {
                     continue;
@@ -636,6 +617,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
                 }
             }
         }
+        self.logs = logs;
     }
 
     fn replaceable_with_shelf_mushroom(&self, pos: BlockPos) -> bool {
