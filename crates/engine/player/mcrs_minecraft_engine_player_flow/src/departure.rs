@@ -11,7 +11,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::error;
 
 use crate::dimension_change::{Arrival, DimensionChangeError};
-use crate::persistence::{self, PersistedSnapshotExt, UnreadablePlayerDat};
+use crate::persistence::{self, HandedPlayerWrite, PersistedSnapshotExt, UnreadablePlayerDat};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
@@ -19,15 +19,16 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
 };
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Departure {
     pub session: PlayerSession,
     pub to: ResourceKeyBuf<DimensionKey>,
     pub arrival: Arrival,
     pub carried: CarriedPlayer,
+    pub(crate) write: Option<HandedPlayerWrite>,
 }
 
-#[derive(Message, Clone, Debug)]
+#[derive(Message, Debug)]
 pub enum PlayerTransfer {
     Arrive(Departure),
     Return(Departure),

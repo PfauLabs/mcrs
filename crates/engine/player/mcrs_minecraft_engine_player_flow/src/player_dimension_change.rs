@@ -14,10 +14,12 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::{Arrival, DimensionChangeError};
 use crate::minecraft_entity::EntityBundle;
-use crate::persistence;
+use crate::persistence::{HandedPlayerWrite, PlayerSaveQueue};
 use crate::player_order::{DepartureRequest, DepartureRequests};
 use mcrs_minecraft_engine_player_state::ListedGameMode;
-use mcrs_minecraft_engine_shared::{CaptureCause, OpLevelAnnounced, Replicated, TileEvents};
+use mcrs_minecraft_engine_shared::{
+    CaptureCause, GameProfile, OpLevelAnnounced, Replicated, TileEvents,
+};
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
     let ordered = world
@@ -45,7 +47,6 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
             })
         })
         .collect();
-    let before = departures.len();
     for DepartureRequest {
         player,
         to,
@@ -58,9 +59,6 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 tracing::error!(?player, "a player did not change dimension: {error}");
             }
         }
-    }
-    if departures.len() > before {
-        persistence::flush_player_saves(world);
     }
 }
 
@@ -95,6 +93,7 @@ fn depart(
         .zip(leaving.get::<ListedGameMode>())
         .filter(|(replicated, listed)| replicated.game_mode != listed.0)
         .map(|(replicated, listed)| (replicated.tile, replicated.id, listed.0));
+    let file = leaving.get::<GameProfile>().map(|profile| profile.id);
     let carried = CarriedPlayer::take(&mut leaving, CaptureCause::DimensionChange)?;
     if let Some((tile, id, mode)) = listed
         && let Some(mut events) = world.get_resource_mut::<TileEvents>()
@@ -106,11 +105,15 @@ fn depart(
         );
     }
     world.despawn(player);
+    let write = file
+        .zip(world.get_resource_mut::<PlayerSaveQueue>())
+        .map(|(uuid, mut queue)| queue.hand_over(uuid));
     Ok(Departure {
         session,
         to,
         arrival,
         carried,
+        write,
     })
 }
 
@@ -134,18 +137,27 @@ pub(crate) fn receive_transfers(world: &mut World) {
                 }
             }
             PlayerTransfer::Return(departure) => {
-                let transform = departure.carried.transform();
-                if let Err(error) = place(
-                    world,
-                    departure.session,
-                    transform,
-                    departure.carried,
-                    SentChunkView::default(),
-                ) {
-                    tracing::error!("a player did not return: {error}");
+                let Departure {
+                    session,
+                    carried,
+                    write,
+                    ..
+                } = departure;
+                let transform = carried.transform();
+                match place(world, session, transform, carried, SentChunkView::default()) {
+                    Ok(_) => take_over_write(world, write),
+                    Err(error) => tracing::error!("a player did not return: {error}"),
                 }
             }
         }
+    }
+}
+
+fn take_over_write(world: &mut World, write: Option<HandedPlayerWrite>) {
+    if let Some(write) = write {
+        world
+            .get_resource_or_init::<PlayerSaveQueue>()
+            .take_over(write);
     }
 }
 
@@ -154,6 +166,7 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         session,
         arrival,
         carried,
+        write,
         ..
     } = departure;
     let level = carried.op_level();
@@ -164,6 +177,7 @@ fn arrive(world: &mut World, departure: Departure) -> Result<Entity, DimensionCh
         carried,
         SentChunkView::default(),
     )?;
+    take_over_write(world, write);
     world.write_message(OpLevelAnnounced {
         player: arrived,
         session,

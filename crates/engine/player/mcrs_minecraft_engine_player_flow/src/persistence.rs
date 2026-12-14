@@ -1341,7 +1341,7 @@ mod tests {
     }
 
     #[test]
-    fn a_departing_player_waits_for_the_running_write_of_its_file() {
+    fn a_departing_player_hands_the_running_write_of_its_file_to_the_destination() {
         use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 
         let dir = temp_world_dir().unwrap();
@@ -1358,17 +1358,47 @@ mod tests {
             transform: Transform::default(),
         });
         let write = hold_a_running_write(world);
-        let valve = write.open.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            let _ = valve.send(());
-        });
 
         let mut departures = Vec::new();
         crate::player_dimension_change::depart_players(world, &mut departures);
 
         assert_eq!(departures.len(), 1);
-        assert!(write.is_done(), "the write finished first");
+        assert!(!write.is_done(), "the departure did not wait for the write");
+        assert!(world.resource::<PlayerSaveQueue>().writers.is_empty());
+
+        let mut destination = persistence_test_app(&dir);
+        destination.add_message::<crate::PlayerTransfer>();
+        let world = destination.world_mut();
+        world.spawn(mcrs_minecraft_engine_dimension::Dimension);
+        for departure in departures {
+            world.write_message(crate::PlayerTransfer::Arrive(departure));
+        }
+        crate::player_dimension_change::receive_transfers(world);
+        let arrived = world
+            .query_filtered::<Entity, With<Player>>()
+            .single(world)
+            .unwrap();
+
+        queue_player_save(world, arrived, None, CaptureCause::Autosave);
+        let mut queue = world.resource_mut::<PlayerSaveQueue>();
+        queue.reap();
+        assert!(
+            !write.is_done()
+                && queue
+                    .writers
+                    .get(&test_profile().id)
+                    .is_some_and(BackgroundWriter::has_pending),
+            "the new write waits for the running one"
+        );
+
+        write.open.send(()).unwrap();
+        assert!(wait_until(|| {
+            let mut queue = world.resource_mut::<PlayerSaveQueue>();
+            queue.reap();
+            queue.is_idle()
+        }));
+        assert!(write.is_done());
+        assert!(read_player_dat(&dir, test_profile().id).unwrap().is_some());
         let _ = std::fs::remove_dir_all(dir);
     }
 

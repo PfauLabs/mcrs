@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_player_flow::PlayerTransfer;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum ToDim {
     Spawn(InboundPlayerSpawn),
     Despawn(InboundPlayerDespawn),
