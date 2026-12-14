@@ -19,6 +19,7 @@ use mcrs_minecraft_worldgen_density_function::{
 use mcrs_minecraft_worldgen_density_jit::{BlockJit, CellJit};
 #[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
+use std::num::NonZeroUsize;
 
 #[cfg(feature = "jit")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,14 +128,11 @@ impl NoiseRouter {
         roots: &[usize],
         out: &mut [f32],
     ) {
-        let n = volume.len();
-        if roots.len().checked_mul(n) != Some(out.len()) {
+        let Some(rows) = NonZeroUsize::new(volume.len()) else {
             return;
-        }
-        for (k, &root) in roots.iter().enumerate() {
-            if let Some(row) = out.get_mut(k * n..(k + 1) * n) {
-                self.program.fill(ws, volume, root, row);
-            }
+        };
+        for (row, &root) in out.chunks_exact_mut(rows.get()).zip(roots) {
+            self.program.fill(ws, volume, root, row);
         }
     }
 
