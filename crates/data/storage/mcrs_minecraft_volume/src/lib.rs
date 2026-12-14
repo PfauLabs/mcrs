@@ -9,19 +9,17 @@ mod columns;
 mod cursor;
 mod dense;
 mod light;
-mod visit;
 mod voxels;
 
-pub use access::{Access, Denied, Unavailable, Volume};
+pub use access::{Access, ColumnLayout, Denied, Unavailable, Volume};
 pub use block::{
     BlockVolume, BlockVolumeMut, Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut,
 };
 pub use block_entity::{BlockEntityVolume, BlockEntityVolumeMut};
-pub use bounds::{ColumnLayout, SectionBox, VisitOrder};
+pub use bounds::{Missing, SectionBox, SectionVolume, VisitOptions, VisitOrder};
 pub use box_volume::BoxVolume;
 pub use columns::{BiomeVolume, HeightVolume};
 pub use cursor::Cursor;
 pub use dense::DenseSection;
 pub use light::LightVolume;
-pub use visit::{Missing, SectionVolume, VisitOptions};
 pub use voxels::{VoxelSection, VoxelSectionMut, VoxelStore, VoxelStoreMut};

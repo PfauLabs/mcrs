@@ -1,4 +1,9 @@
+use std::ops::ControlFlow;
+
 use mcrs_voxel::{BoundingBox, SectionPos};
+
+use crate::access::Unavailable;
+use crate::block::BlockVolume;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum VisitOrder {
@@ -58,27 +63,41 @@ impl SectionBox {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ColumnLayout {
-    pub min_section_y: i32,
-    pub sections: u32,
-}
-
-impl ColumnLayout {
-    pub const fn min_y(self) -> i32 {
-        self.min_section_y.saturating_mul(SectionPos::SIZE as i32)
-    }
-
-    pub const fn height(self) -> u32 {
-        self.sections.saturating_mul(SectionPos::SIZE as u32)
-    }
-
-    pub const fn contains_section_y(self, section_y: i32) -> bool {
-        let offset = (section_y as i64).wrapping_sub(self.min_section_y as i64);
-        offset >= 0 && offset < self.sections as i64
-    }
-}
-
 pub(crate) fn span(lo: i32, hi: i32) -> u64 {
     u64::try_from(i64::from(hi).wrapping_sub(i64::from(lo)).wrapping_add(1)).unwrap_or(0)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Missing {
+    Skip,
+    Report,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct VisitOptions {
+    pub order: VisitOrder,
+    pub missing: Missing,
+}
+
+pub trait SectionVolume: BlockVolume {
+    fn visit_sections<B, F>(&self, area: SectionBox, options: VisitOptions, f: F) -> ControlFlow<B>
+    where
+        F: FnMut(SectionPos, Result<Self::Section<'_>, Unavailable>) -> ControlFlow<B>,
+    {
+        area.visit(self, options, f)
+    }
+}
+
+impl SectionBox {
+    pub fn visit<V, B, F>(&self, volume: &V, options: VisitOptions, mut f: F) -> ControlFlow<B>
+    where
+        V: BlockVolume + ?Sized,
+        F: FnMut(SectionPos, Result<V::Section<'_>, Unavailable>) -> ControlFlow<B>,
+    {
+        let mut visit = |at: SectionPos| match volume.section(at) {
+            Err(_) if options.missing == Missing::Skip => ControlFlow::Continue(()),
+            section => f(at, section),
+        };
+        self.iter(options.order).try_for_each(&mut visit)
+    }
 }

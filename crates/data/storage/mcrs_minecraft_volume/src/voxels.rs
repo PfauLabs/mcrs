@@ -3,7 +3,7 @@ use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 use crate::access::{Denied, Unavailable, Volume};
 use crate::block::{BlockVolume, BlockVolumeMut, SectionBlocks, SectionBlocksMut};
-use crate::visit::SectionVolume;
+use crate::bounds::SectionVolume;
 
 pub trait VoxelStore: Volume {
     fn voxel(&self, at: BlockPos) -> BlockStateId;

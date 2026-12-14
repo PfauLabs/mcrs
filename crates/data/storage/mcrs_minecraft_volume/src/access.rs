@@ -1,7 +1,5 @@
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
-use crate::bounds::ColumnLayout;
-
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Access {
@@ -92,4 +90,25 @@ pub trait Volume {
 
 pub(crate) fn within(bounds: BoundingBox, pos: BlockPos) -> bool {
     (bounds.min.cmple(*pos) & pos.cmple(*bounds.max)).all()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ColumnLayout {
+    pub min_section_y: i32,
+    pub sections: u32,
+}
+
+impl ColumnLayout {
+    pub const fn min_y(self) -> i32 {
+        self.min_section_y.saturating_mul(SectionPos::SIZE as i32)
+    }
+
+    pub const fn height(self) -> u32 {
+        self.sections.saturating_mul(SectionPos::SIZE as u32)
+    }
+
+    pub const fn contains_section_y(self, section_y: i32) -> bool {
+        let offset = (section_y as i64).wrapping_sub(self.min_section_y as i64);
+        offset >= 0 && offset < self.sections as i64
+    }
 }
