@@ -25,7 +25,7 @@ pub use crate::writer_wakes::WriterWakes;
 
 use bytes::Bytes;
 use mcrs_minecraft_move_validate::Verdict;
-use mcrs_minecraft_numeric::hex_value;
+use mcrs_minecraft_wire::Hex;
 
 #[derive(Clone, Debug)]
 pub struct ReceivedPacket {
@@ -45,7 +45,7 @@ pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
     }
     let mut hash = [0u8; 32];
     for (byte, &[high, low]) in hash.iter_mut().zip(hex.as_bytes().as_chunks::<2>().0) {
-        let (Some(high), Some(low)) = (hex_value(high), hex_value(low)) else {
+        let (Some(high), Some(low)) = (Hex::digit(high), Hex::digit(low)) else {
             anyhow::bail!("a SHA-256 certificate hash holds hex digits only");
         };
         *byte = high << 4 | low;

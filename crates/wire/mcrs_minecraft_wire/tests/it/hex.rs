@@ -1,7 +1,7 @@
-use mcrs_minecraft_numeric::{hex_value, parse_hex_u32};
+use mcrs_minecraft_wire::Hex;
 
 #[test]
-fn hex_value_reads_both_cases_and_rejects_other_bytes() {
+fn a_digit_reads_both_cases_and_rejects_other_bytes() {
     let cases = [
         (b'0', Some(0)),
         (b'9', Some(9)),
@@ -19,12 +19,12 @@ fn hex_value_reads_both_cases_and_rejects_other_bytes() {
         (b'-', None),
     ];
     for (byte, value) in cases {
-        assert_eq!(hex_value(byte), value, "{}", byte as char);
+        assert_eq!(Hex::digit(byte), value, "{}", byte as char);
     }
 }
 
 #[test]
-fn parse_hex_u32_rejects_empty_input_signs_and_overflow() {
+fn a_u32_rejects_empty_input_signs_and_overflow() {
     let cases = [
         ("", None),
         ("0", Some(0)),
@@ -39,6 +39,6 @@ fn parse_hex_u32_rejects_empty_input_signs_and_overflow() {
         (" 1", None),
     ];
     for (text, value) in cases {
-        assert_eq!(parse_hex_u32(text), value, "{text:?}");
+        assert_eq!(Hex::parse_u32(text), value, "{text:?}");
     }
 }

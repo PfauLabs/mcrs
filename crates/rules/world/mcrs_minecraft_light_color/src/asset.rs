@@ -1,5 +1,5 @@
-use mcrs_minecraft_numeric::parse_hex_u32;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_wire::Hex;
 use std::fmt;
 use std::str::FromStr;
 
@@ -16,7 +16,7 @@ impl<'de> Deserialize<'de> for LightColor {
             .strip_prefix('#')
             .filter(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
             .ok_or_else(invalid)?;
-        let [_, r, g, b] = parse_hex_u32(hex).ok_or_else(invalid)?.to_be_bytes();
+        let [_, r, g, b] = Hex::parse_u32(hex).ok_or_else(invalid)?.to_be_bytes();
         Ok(LightColor([r, g, b]))
     }
 }

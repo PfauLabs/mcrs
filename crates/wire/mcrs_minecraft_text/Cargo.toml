@@ -16,7 +16,6 @@ mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
-mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["resource"] }
 serde = { workspace = true, features = ["derive"] }

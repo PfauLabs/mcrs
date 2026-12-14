@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::hex_value;
+use mcrs_minecraft_wire::Hex;
 
 pub fn unhex(hex: &str) -> Vec<u8> {
     let digits: Vec<u8> = hex
@@ -10,8 +10,8 @@ pub fn unhex(hex: &str) -> Vec<u8> {
     pairs
         .iter()
         .map(|&[high, low]| {
-            let high = hex_value(high).expect("a hex fixture holds hex digits");
-            let low = hex_value(low).expect("a hex fixture holds hex digits");
+            let high = Hex::digit(high).expect("a hex fixture holds hex digits");
+            let low = Hex::digit(low).expect("a hex fixture holds hex digits");
             high << 4 | low
         })
         .collect()

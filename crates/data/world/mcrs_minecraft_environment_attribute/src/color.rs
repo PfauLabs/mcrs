@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_numeric::parse_hex_u32;
+use mcrs_minecraft_wire::Hex;
 
 use crate::read_error::AttributeReadError;
 
@@ -69,7 +69,7 @@ pub(crate) fn float(tag: &NbtTag) -> Option<f32> {
 
 fn packed(text: &str, digits: usize) -> Option<u32> {
     let hex = text.strip_prefix('#').filter(|hex| hex.len() == digits)?;
-    parse_hex_u32(hex)
+    Hex::parse_u32(hex)
 }
 
 fn channels<const N: usize>(tag: &NbtTag) -> Option<[f32; N]> {

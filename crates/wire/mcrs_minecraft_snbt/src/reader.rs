@@ -1,7 +1,7 @@
 use core::ops::Range;
 
 use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_numeric::hex_value;
+use mcrs_minecraft_wire::Hex;
 
 use crate::build::{ArrayKind, Build, Scalar};
 use crate::error::IntegerType;
@@ -639,7 +639,7 @@ fn canonical_uuid(text: StrText<'_>) -> Option<[i32; 4]> {
             }
             continue;
         }
-        value = (value << 4) | u128::from(hex_value(u8::try_from(c).ok()?)?);
+        value = (value << 4) | u128::from(Hex::digit(u8::try_from(c).ok()?)?);
     }
     if length != 36 {
         return None;

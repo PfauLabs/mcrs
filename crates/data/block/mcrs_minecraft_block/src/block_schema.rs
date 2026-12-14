@@ -1,5 +1,5 @@
-use mcrs_minecraft_numeric::parse_hex_u32;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_wire::Hex;
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -453,7 +453,7 @@ impl<'de> Deserialize<'de> for MapColor {
         let s = <&str>::deserialize(d)?;
         s.strip_prefix('#')
             .filter(|hex| hex.len() == 6)
-            .and_then(parse_hex_u32)
+            .and_then(Hex::parse_u32)
             .map(MapColor::from_u32)
             .ok_or_else(|| de::Error::custom(format!("expected a `#rrggbb` colour, got `{s}`")))
     }

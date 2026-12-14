@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_wire"
-description = "Encode and decode traits, variable-length integers and primitive codecs for the Minecraft: Java Edition protocol"
+description = "Encode and decode traits, variable-length integers, hex digits and primitive codecs for the Minecraft: Java Edition protocol"
 readme = "README.md"
 version.workspace = true
 edition.workspace = true

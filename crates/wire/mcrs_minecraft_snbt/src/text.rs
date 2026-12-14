@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::parse_hex_u32;
+use mcrs_minecraft_wire::Hex;
 
 pub(crate) const fn is_whitespace(c: char) -> bool {
     c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
@@ -52,7 +52,7 @@ pub(crate) const fn is_low_surrogate(code: u32) -> bool {
 
 pub(crate) fn hex_digits(text: &str, length: usize) -> Option<u32> {
     let digits = text.get(..length)?;
-    parse_hex_u32(digits)
+    Hex::parse_u32(digits)
 }
 
 const LONGEST_NAME: usize = 128;

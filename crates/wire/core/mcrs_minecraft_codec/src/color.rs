@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::parse_hex_u32;
+use mcrs_minecraft_wire::Hex;
 use serde::de::{self, Error as _, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -105,7 +105,7 @@ impl<'de> Deserialize<'de> for HexRgb {
                 v.strip_prefix('#')
                     .filter(|hex| hex.len() == 6)
                     .map(|hex| hex.strip_prefix('+').unwrap_or(hex))
-                    .and_then(parse_hex_u32)
+                    .and_then(Hex::parse_u32)
                     .map(HexRgb)
                     .ok_or_else(|| E::custom(format!("{v} is not a `#rrggbb` colour")))
             }

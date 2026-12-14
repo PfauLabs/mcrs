@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_numeric"
-description = "Bit-exact numeric operations and panic-free helpers: integer and NonZero division, hex digits, comparisons, powers, interpolation, checked Vec removal and sorted Vec edits"
+description = "Bit-exact numeric operations and panic-free helpers: integer and NonZero division, comparisons, powers, interpolation, checked Vec removal and sorted Vec edits"
 version.workspace = true
 edition.workspace = true
 

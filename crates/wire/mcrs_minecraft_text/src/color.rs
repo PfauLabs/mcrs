@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::Hash;
 
-use mcrs_minecraft_numeric::parse_hex_u32;
+use mcrs_minecraft_wire::Hex;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use thiserror::Error;
@@ -231,7 +231,7 @@ impl TryFrom<&str> for RgbColor {
             Some(digits) => (true, digits),
             None => (false, digits.strip_prefix('+').unwrap_or(digits)),
         };
-        let rgb = parse_hex_u32(digits)
+        let rgb = Hex::parse_u32(digits)
             .filter(|&rgb| rgb <= 0xFF_FFFF && (!negative || rgb == 0))
             .ok_or(ColorError)?;
         Ok(RgbColor {

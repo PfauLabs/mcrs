@@ -12,7 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_registries.workspace = true

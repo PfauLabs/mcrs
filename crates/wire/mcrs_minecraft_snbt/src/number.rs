@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_numeric::hex_value;
+use mcrs_minecraft_wire::Hex;
 
 use crate::build::{ArrayKind, Scalar};
 use crate::error::{IntegerType, SnbtErrorKind};
@@ -22,7 +22,7 @@ impl Radix {
     }
 
     fn digit(self, c: char) -> Option<u32> {
-        let value = u32::from(hex_value(u8::try_from(c).ok()?)?);
+        let value = u32::from(Hex::digit(u8::try_from(c).ok()?)?);
         (value < self.base()).then_some(value)
     }
 }

@@ -23,6 +23,7 @@ mod codec;
 mod error;
 #[cfg(feature = "resource")]
 mod from_wire;
+mod hex;
 mod nested;
 mod raw;
 mod registry_id;
@@ -39,6 +40,7 @@ pub use bounded::Bounded;
 pub use error::{Context, Error, ErrorKind, Result};
 #[cfg(feature = "resource")]
 pub use from_wire::{BlockStates, FromWire, WireNames};
+pub use hex::Hex;
 pub use mcrs_minecraft_wire_macros::{Decode, Encode};
 pub use nested::{MAX_NESTING, nested};
 pub use raw::RawBytes;
