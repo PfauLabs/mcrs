@@ -45,7 +45,7 @@ struct Digits {
 }
 
 impl Digits {
-    fn parse(scientific: &str) -> Self {
+    fn parse(scientific: &str) -> Result<Self, fmt::Error> {
         let (mantissa, exponent) = scientific.split_once('e').unwrap_or((scientific, "0"));
         let mut text = Fixed::new();
         for digit in mantissa.chars().filter(char::is_ascii_digit) {
@@ -54,10 +54,8 @@ impl Digits {
         while text.len > 1 && text.as_str().ends_with('0') {
             text.pop();
         }
-        Self {
-            text,
-            exponent: exponent.parse().unwrap_or(0),
-        }
+        let exponent = exponent.parse().map_err(|_| fmt::Error)?;
+        Ok(Self { text, exponent })
     }
 }
 
@@ -81,9 +79,9 @@ where
     let mut two_digits = Fixed::<16>::new();
     write!(shortest, "{v:e}")?;
     write!(two_digits, "{v:.1e}")?;
-    let mut digits = Digits::parse(shortest.as_str());
+    let mut digits = Digits::parse(shortest.as_str())?;
     if digits.text.len == 1 && two_digits.as_str().parse::<T>().ok() == Some(v) {
-        digits = Digits::parse(two_digits.as_str());
+        digits = Digits::parse(two_digits.as_str())?;
     }
     write_number(out, v.into(), &digits)
 }
