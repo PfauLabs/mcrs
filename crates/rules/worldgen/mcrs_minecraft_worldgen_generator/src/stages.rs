@@ -202,9 +202,7 @@ impl Decoration for FeatureDecoration {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
             decorate(
-                program.steps(),
-                &present,
-                step..step + 1,
+                program.rows(&present, step..step + 1),
                 |node| &node.placement,
                 |biome, step, index| program.carries(biome, step, index),
                 region,

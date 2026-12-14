@@ -165,10 +165,8 @@ pub fn place<W: WorldGenVolume, R: Random>(
         reason = "independent inputs of one decoration pass"
     )
 )]
-pub fn decorate<N, W: WorldGenVolume>(
-    features: &[Vec<N>],
-    present: &[FixedBitSet],
-    steps: Range<usize>,
+pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
+    rows: impl IntoIterator<Item = (usize, &'a [N], &'a FixedBitSet)>,
     placement: impl Fn(&N) -> &[Modifier],
     carries: impl Fn(u16, usize, usize) -> bool,
     volume: &mut W,
@@ -177,8 +175,7 @@ pub fn decorate<N, W: WorldGenVolume>(
     decoration_seed: i64,
     mut generate: impl FnMut((usize, usize), &N, &mut W, &mut WorldgenRandom, BlockPos) -> bool,
 ) {
-    let rows = features.iter().zip(present).enumerate();
-    for (step, (row, bits)) in rows.skip(steps.start).take(steps.len()) {
+    for (step, row, bits) in rows {
         for (index, node) in row
             .iter()
             .enumerate()
@@ -542,10 +539,10 @@ mod tests {
             let mut scratch = PlacerScratch::default();
             let mut hits = Vec::new();
             for range in ranges {
+                let rows = steps.iter().zip(&present).enumerate();
+                let rows = rows.skip(range.start).take(range.len());
                 decorate(
-                    &steps,
-                    &present,
-                    range.clone(),
+                    rows.map(|(step, (row, bits))| (step, row.as_slice(), bits)),
                     Vec::as_slice,
                     |_, _, _| true,
                     &mut volume,

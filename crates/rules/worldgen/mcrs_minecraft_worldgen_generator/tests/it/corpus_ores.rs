@@ -138,10 +138,9 @@ fn veins_of(
     let mut unnamed: Option<usize> = None;
     let mut scratch = PlacerScratch::default();
     let mut ore_scratch = OreScratch::default();
+    let present = program.present(&[0]);
     decorate(
-        program.steps(),
-        &program.present(&[0]),
-        0..1,
+        program.rows(&present, 0..1),
         |node| &node.placement,
         |biome, step, index| program.carries(biome, step, index),
         &mut region,

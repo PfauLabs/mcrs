@@ -251,8 +251,15 @@ impl FeatureProgram {
             .and_then(Option::as_ref)
     }
 
-    pub fn steps(&self) -> &[Vec<Nested>] {
-        &self.features
+    pub fn rows<'a>(
+        &'a self,
+        present: &'a [FixedBitSet],
+        steps: Range<usize>,
+    ) -> impl Iterator<Item = (usize, &'a [Nested], &'a FixedBitSet)> {
+        let rows = self.features.iter().zip(present).enumerate();
+        rows.skip(steps.start)
+            .take(steps.len())
+            .map(|(step, (row, bits))| (step, row.as_slice(), bits))
     }
 
     #[must_use]
