@@ -333,6 +333,10 @@ pub(crate) fn saved_data(
 
 const SHOWN_DECIMALS: usize = 2;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "index 0 never exceeds len; split is at most len by saturating_sub"
+)]
 pub(crate) fn scale_text(scale: f64) -> String {
     let printed = java_double(scale);
     let (sign, magnitude) = match printed.strip_prefix('-') {
@@ -387,6 +391,7 @@ impl Decimal {
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "index 0 never exceeds len")]
 fn round_up(digits: &mut Vec<u8>) {
     for digit in digits.iter_mut().rev() {
         if *digit < 9 {

@@ -123,6 +123,10 @@ pub fn spawn_server_thread(
         .spawn(move || run(app.into_inner()))
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the value is finite and positive because the rate is NonZero"
+)]
 pub fn run_server_loop(
     mut app: App,
     tick_rate: NonZeroU32,

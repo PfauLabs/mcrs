@@ -430,6 +430,10 @@ struct Ranked {
     player: EntityId,
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the branch runs only when limit is below len"
+)]
 fn nearest(
     viewer: EntityId,
     position: DVec3,

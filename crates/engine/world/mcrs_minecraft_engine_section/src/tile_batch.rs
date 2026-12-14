@@ -21,6 +21,10 @@ pub(crate) struct TileBatch {
 }
 
 impl TileBatch {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the divisor is the nonzero constant TILES_IN_BATCH"
+    )]
     pub(crate) fn split(batches: &mut Vec<Self>, tile_count: usize) {
         batches.resize_with(tile_count.div_ceil(TILES_IN_BATCH), Self::default);
         for (index, batch) in batches.iter_mut().enumerate() {

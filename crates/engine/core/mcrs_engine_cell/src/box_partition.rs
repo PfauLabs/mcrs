@@ -113,6 +113,10 @@ impl BoxPartition {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the extent is at least 1 after max"
+    )]
     fn owner_of_box(&self, boxed: ChunkKey) -> CellIndex {
         let along = |coordinate: i32, extent: u32| {
             let extent = i64::from(extent.max(1));
@@ -125,6 +129,7 @@ impl BoxPartition {
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "the size is NonZero")]
 fn box_coordinate(coordinate: i32, leaf: Leaf) -> i32 {
     match leaf {
         Leaf::Size(size) => {

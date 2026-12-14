@@ -27,6 +27,10 @@ impl<P, H> InFlight<P, H> {
         });
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the index comes from position over the same vec"
+    )]
     pub fn retire(&mut self, id: TaskId) -> Option<P> {
         let at = self.tasks.iter().position(|task| task.id == id)?;
         Some(self.tasks.swap_remove(at).payload)

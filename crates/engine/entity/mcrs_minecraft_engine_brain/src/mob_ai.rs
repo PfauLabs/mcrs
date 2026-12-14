@@ -332,6 +332,10 @@ impl<B, V: BlockVolume> Pass<'_, B, V> {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the divisor is at least 1 after max"
+)]
 pub(crate) fn run_tiles<B, W>(
     pool: &TaskPool,
     work: &mut [TileWork<'_, B>],

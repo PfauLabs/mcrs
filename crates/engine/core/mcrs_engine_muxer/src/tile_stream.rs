@@ -22,6 +22,10 @@ impl TileStream {
             && self.watchers.is_empty()
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the rank comes from binary_search and is at most len"
+    )]
     pub(crate) fn insert_ranged(&mut self, subject: EntityId, range: u32) {
         match self.ranged_at(subject) {
             Ok(at) => {
@@ -33,6 +37,10 @@ impl TileStream {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the rank comes from binary_search Ok and is below len"
+    )]
     pub(crate) fn remove_ranged(&mut self, subject: EntityId) {
         if let Ok(at) = self.ranged_at(subject) {
             self.ranged.remove(at);
@@ -49,12 +57,20 @@ impl TileStream {
             .binary_search_by_key(&subject, |entry| entry.subject)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the rank comes from binary_search and is at most len"
+    )]
     pub(crate) fn insert(&mut self, subject: EntityId) {
         if let Err(rank) = self.subjects.binary_search(&subject) {
             self.subjects.insert(rank, subject);
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the rank comes from binary_search Ok and is below len"
+    )]
     pub(crate) fn remove(&mut self, subject: EntityId) {
         if let Ok(rank) = self.subjects.binary_search(&subject) {
             self.subjects.remove(rank);

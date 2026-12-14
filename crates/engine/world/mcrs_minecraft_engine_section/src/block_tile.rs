@@ -29,6 +29,10 @@ fn is_listed(sections: &[IndexedSection], slot: u16) -> bool {
         .is_some_and(IndexedSection::is_listed)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the divisor is the nonzero constant PRECIPITATION_TILE"
+)]
 fn column_in_tile(pos: SectionPos) -> usize {
     (pos.x.rem_euclid(PRECIPITATION_TILE) * PRECIPITATION_TILE
         + pos.z.rem_euclid(PRECIPITATION_TILE)) as usize
@@ -105,6 +109,10 @@ impl BlockTile {
         listed.retain(|&slot| is_listed(sections, slot));
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the position comes from binary_search and is at most len"
+    )]
     fn list(&mut self, slot: usize) {
         let Ok(slot) = u16::try_from(slot) else {
             return;
@@ -114,6 +122,10 @@ impl BlockTile {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the position comes from slot and is at most len"
+    )]
     pub(crate) fn upsert(&mut self, section: IndexedSection) {
         match self.slot(section.pos) {
             Ok(slot) => {
@@ -126,6 +138,10 @@ impl BlockTile {
         self.relist();
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the position comes from slot Ok and is below len"
+    )]
     pub(crate) fn remove(&mut self, pos: SectionPos) {
         if let Ok(slot) = self.slot(pos) {
             self.sections.remove(slot);

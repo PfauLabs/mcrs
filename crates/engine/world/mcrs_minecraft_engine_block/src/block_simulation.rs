@@ -639,6 +639,10 @@ fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(wor
 pub struct PoolSpread<'p>(pub Option<&'p TaskPool>);
 
 impl Spread for PoolSpread<'_> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the pool has more than one thread, so the divisor is nonzero"
+    )]
     fn spread<T: Send, R: Fn(&mut T) + Sync>(&self, items: &mut [T], run: &R) {
         let Some(pool) = self
             .0

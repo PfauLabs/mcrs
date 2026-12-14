@@ -121,6 +121,10 @@ impl Motion {
         Ok(Some(state.spawn.insert(packet).clone()))
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the divisor is the nonzero constant STEP_TICKS"
+    )]
     fn path(&self, tier: Tier, tick: u64) -> Vec<Waypoint> {
         let sent = self
             .tiers

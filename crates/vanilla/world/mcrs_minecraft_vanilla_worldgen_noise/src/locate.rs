@@ -108,11 +108,12 @@ fn found(
         ResourceOrTag::Tag(_) => format!("{value} ({entry})"),
     };
     let offset = (at - origin).as_i64vec3();
+    let square = |component: i64| component.unsigned_abs().pow(2);
     let vertical = match distance {
         Distance::Horizontal => 0,
-        Distance::Spatial => offset.y * offset.y,
+        Distance::Spatial => square(offset.y),
     };
-    let squared = offset.x * offset.x + offset.z * offset.z + vertical;
+    let squared = square(offset.x) + square(offset.z) + vertical;
     let length = i32::try_from(squared.isqrt()).unwrap_or(i32::MAX);
     let y = match distance {
         Distance::Horizontal => "~".to_owned(),

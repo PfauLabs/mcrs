@@ -195,6 +195,10 @@ impl PartWork {
         self.filled = 0;
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns at most len"
+    )]
     pub(crate) fn build(&mut self, grid: &BodyGrid) {
         let Self {
             incoming,

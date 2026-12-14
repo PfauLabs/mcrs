@@ -432,6 +432,7 @@ impl<D: Decoration> GenerationStage<D> {
             .retain(|col, _| col.square(reach).any(|u| wanted.contains_key(&u)));
     }
 
+    #[expect(clippy::disallowed_methods, reason = "get(at) just returned Some")]
     pub(crate) fn wake_parked(&mut self) {
         let inputs = self
             .ctx
@@ -934,6 +935,10 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the index comes from enumerate over the same vec"
+    )]
     fn warmest_fill_scratch(&mut self, fills: &[GroupFill<D>]) -> TerrainScratch {
         let columns = || fills.iter().map(|fill| fill.col);
         let warmest = self
@@ -1030,6 +1035,10 @@ impl<D: Decoration> GenerationStage<D> {
         Pass::Going
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the divisor is at least 1 after max"
+    )]
     fn spawn_fills(&mut self, step: &mut Step<'_, Self>, batch: &mut DispatchBatch<'_, D>) {
         let ctx = batch.ctx;
         let rungs = ctx.decoration.rung_count();

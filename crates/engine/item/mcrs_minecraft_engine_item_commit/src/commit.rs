@@ -257,6 +257,10 @@ fn planned(stacks: &Stacks, stack: Entity) -> Option<Planned<Entity>> {
     })
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the index comes from position over the same vec"
+)]
 fn settle(plan: &Plan<SlotRef, Entity>, settlement: &mut Settlement) {
     for (index, entry) in plan.changes().enumerate() {
         settlement.changed.push(entry.slot);

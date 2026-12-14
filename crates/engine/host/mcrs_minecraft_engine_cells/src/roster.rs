@@ -18,6 +18,10 @@ impl PlayerRoster {
         self.0.remove(&cell);
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the index comes from position over the same vec"
+    )]
     pub(crate) fn move_row(&mut self, session: PlayerSession, from: CellId, to: CellId) {
         let Some(rows) = self.0.get_mut(&from) else {
             return;

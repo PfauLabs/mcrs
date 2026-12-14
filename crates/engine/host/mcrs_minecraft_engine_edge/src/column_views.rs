@@ -487,6 +487,10 @@ impl ColumnViews {
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the branch runs only when count is below len"
+)]
 fn keep_nearest(columns: &mut Vec<ColumnPos>, center: ColumnPos, count: usize) {
     if count < columns.len() {
         columns.select_nth_unstable_by_key(count, |column| column.distance_squared(center));

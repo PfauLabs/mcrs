@@ -55,6 +55,10 @@ impl Entries {
         custom
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the position comes from binary_search and is at most len"
+    )]
     pub(crate) fn merge(&mut self, entries: &[MetadataEntry<'static>]) {
         let Self::Custom(custom) = self else {
             return;

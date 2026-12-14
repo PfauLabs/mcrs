@@ -19,6 +19,10 @@ pub struct Slots {
 
 impl Slots {
     #[must_use]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the divisor is the nonzero constant WORD"
+    )]
     pub fn new(size: usize) -> Self {
         let size = size.min(usize::from(u16::MAX) + 1);
         Self {
