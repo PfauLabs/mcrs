@@ -4,7 +4,7 @@ use mcrs_minecraft_loot_condition::ContextParams;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;
-use crate::loot_issue::{LootIssue, LootProblem};
+use crate::loot_issue::{LootIssue, LootProblem, MAX_NESTING};
 use mcrs_minecraft_loot_table::Table;
 
 #[derive(Debug, Clone)]
@@ -29,8 +29,6 @@ pub(crate) struct Edge {
     pub(crate) slot: usize,
     pub(crate) path: String,
 }
-
-pub(crate) const MAX_NESTING: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mark {

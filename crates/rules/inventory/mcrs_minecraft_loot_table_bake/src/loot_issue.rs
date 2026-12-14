@@ -7,7 +7,8 @@ use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;
-use crate::table_links::MAX_NESTING;
+
+pub(crate) const MAX_NESTING: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LootIssue {

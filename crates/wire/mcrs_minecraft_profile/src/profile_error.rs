@@ -3,7 +3,7 @@ use core::fmt;
 
 use mcrs_minecraft_codec::StringTooLong;
 
-use crate::MAX_PROPERTIES;
+pub const MAX_PROPERTIES: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]

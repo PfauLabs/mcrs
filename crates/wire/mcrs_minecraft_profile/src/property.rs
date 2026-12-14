@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use mcrs_minecraft_codec::BoundedString;
 use mcrs_minecraft_wire::{Decode, Encode};
 
-use crate::ProfileError;
+use crate::{MAX_PROPERTIES, ProfileError};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Property<S = String> {
@@ -16,8 +16,6 @@ pub struct Property<S = String> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<S>,
 }
-
-pub const MAX_PROPERTIES: usize = 16;
 
 pub fn grouped_by_name(properties: Vec<Property>) -> Vec<Property> {
     let firsts: Vec<usize> = properties
