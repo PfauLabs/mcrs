@@ -3,6 +3,7 @@ use crate::resource_set::ResourceSet;
 use crate::sprite_atlas::SpriteAtlas;
 use crate::sprite_error::SpriteError;
 use bevy::prelude::*;
+use core::num::NonZero;
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -348,7 +349,9 @@ impl SpriteRegistry {
                 height: frame_height,
             });
         }
-        let side = frame_width;
+        let Some(side) = NonZero::new(frame_width) else {
+            return Err(SpriteError::EmptyFrame { path });
+        };
 
         let sequence = match &animation {
             Some(animation) => animation.unroll(id, image_size),
@@ -362,18 +365,19 @@ impl SpriteRegistry {
         } else {
             &sequence.frames
         };
-        let mut pixels = Vec::with_capacity(frames.len() * (side * side * 4) as usize);
+        let mut pixels = Vec::with_capacity(frames.len() * (side.get() * side.get() * 4) as usize);
         for &frame in frames {
-            let cut =
-                cut(&data, image_size.0, side, frame).ok_or_else(|| SpriteError::NoFrame {
+            let cut = cut(&data, image_size.0, side.get(), frame).ok_or_else(|| {
+                SpriteError::NoFrame {
                     path: path.clone(),
                     frame,
-                })?;
+                }
+            })?;
             pixels.extend_from_slice(&cut);
         }
         let opacity = opacity_of(&pixels);
 
-        let index = self.array_with_room(id, side, frames.len())?;
+        let index = self.array_with_room(id, side.get(), frames.len())?;
         let array = self
             .arrays
             .get_mut(index)
@@ -385,7 +389,7 @@ impl SpriteRegistry {
         array
             .layers
             .extend(std::iter::repeat_n(opacity, frames.len()));
-        if array.size == side {
+        if array.size == side.get() {
             array.pixels.extend_from_slice(&pixels);
         } else {
             array
@@ -431,28 +435,24 @@ fn entity_square(id: &str, source: Source) -> Source {
     if !entity || source.animation.is_some() || source.width == source.height {
         return source;
     }
-    let side = source.width.max(source.height);
+    let Some(width) = NonZero::new(source.width) else {
+        return source;
+    };
+    let side = NonZero::new(source.height).map_or(width, |height| width.max(height));
     Source {
-        data: pad_square(&source.data, source.width, source.height),
-        width: side,
-        height: side,
+        data: pad_square(&source.data, width, side),
+        width: side.get(),
+        height: side.get(),
         animation: None,
     }
 }
 
-fn exact_chunks<T>(data: &[T], len: usize) -> impl Iterator<Item = &[T]> + Clone {
-    data.chunks(len.max(1))
-        .take_while(move |chunk| chunk.len() == len)
-}
-
-fn pad_square(data: &[u8], width: u32, height: u32) -> Vec<u8> {
-    let side = width.max(height) as usize;
-    let row = width as usize * 4;
-    let mut out = vec![0; side * side * 4];
-    for (target, line) in out
-        .chunks_mut((side * 4).max(1))
-        .zip(exact_chunks(data, row))
-    {
+fn pad_square(data: &[u8], width: NonZero<u32>, side: NonZero<u32>) -> Vec<u8> {
+    let side_row = side.get() as usize * 4;
+    let row = width.get() as usize * 4;
+    let mut out = vec![0; side_row * side.get() as usize];
+    let lines = data.chunks(row).take(data.len() / row);
+    for (target, line) in out.chunks_mut(side_row).zip(lines) {
         if let Some(start) = target.get_mut(..row) {
             start.copy_from_slice(line);
         }
@@ -623,17 +623,21 @@ fn opacity_of(pixels: &[u8]) -> Opacity {
     }
 }
 
-fn scale_up(pixels: &[u8], side: u32, factor: u32) -> impl Iterator<Item = u8> + '_ {
-    let (side, factor) = (side as usize, factor as usize);
-    exact_chunks(pixels, side * 4).flat_map(move |row| {
-        let wide = row
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .flat_map(move |texel| std::iter::repeat_n(texel, factor))
-            .flatten();
-        std::iter::repeat_n(wide, factor).flatten().copied()
-    })
+fn scale_up(pixels: &[u8], side: NonZero<u32>, factor: u32) -> impl Iterator<Item = u8> + '_ {
+    let factor = factor as usize;
+    let row = side.get() as usize * 4;
+    pixels
+        .chunks(row)
+        .take(pixels.len() / row)
+        .flat_map(move |row| {
+            let wide = row
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(move |texel| std::iter::repeat_n(texel, factor))
+                .flatten();
+            std::iter::repeat_n(wide, factor).flatten().copied()
+        })
 }
 
 impl SpriteArray {
@@ -656,12 +660,17 @@ impl SpriteArray {
     }
 }
 
-fn mip_levels(pixels: &[u8], opacities: &[Opacity], mut size: usize) -> Vec<Vec<u8>> {
-    if size == 0 {
+fn mip_levels(pixels: &[u8], opacities: &[Opacity], size: usize) -> Vec<Vec<u8>> {
+    let Some(mut side) = NonZero::new(size) else {
         return Vec::new();
-    }
+    };
     let layers = opacities.len();
-    let first_layers = exact_chunks(pixels, size * size * 4).zip(opacities);
+    let size = side.get();
+    let layer = size * size * 4;
+    let first_layers = pixels
+        .chunks(layer)
+        .take(pixels.len() / layer)
+        .zip(opacities);
     let targets: Vec<Option<f32>> = first_layers
         .clone()
         .map(|(layer, &opacity)| {
@@ -671,13 +680,13 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], mut size: usize) -> Vec<Vec<
 
     let first: Vec<u8> = first_layers.flat_map(|(layer, _)| layer).copied().collect();
     let mut levels = vec![first];
-    while size > 1 {
-        let half = size / 2;
+    while let Some(half_side) = NonZero::new(side.get() / 2) {
+        let (size, half) = (side.get(), half_side.get());
         let Some(previous) = levels.last() else {
             break;
         };
         let mut level = vec![0u8; half * half * 4 * layers];
-        let sources = exact_chunks(previous, size * size * 4);
+        let sources = previous.chunks(size * size * 4);
         let targets_by_layer = level.chunks_mut(half * half * 4).zip(&targets);
         for (src, (dst, target)) in sources.zip(targets_by_layer) {
             for (index, texel) in dst.as_chunks_mut::<4>().0.iter_mut().enumerate() {
@@ -689,7 +698,7 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], mut size: usize) -> Vec<Vec<
             }
         }
         levels.push(level);
-        size = half;
+        side = half_side;
     }
     levels
 }
@@ -816,7 +825,9 @@ mod tests {
     #[test]
     fn scaling_up_repeats_every_texel_on_both_axes() {
         let pixels: Vec<u8> = (0..4u8).flat_map(|texel| [texel; 4]).collect();
-        let scaled: Vec<u8> = scale_up(&pixels, 2, 2).step_by(4).collect();
+        let scaled: Vec<u8> = scale_up(&pixels, NonZero::new(2).unwrap(), 2)
+            .step_by(4)
+            .collect();
         assert_eq!(scaled, [0, 0, 1, 1, 0, 0, 1, 1, 2, 2, 3, 3, 2, 2, 3, 3]);
     }
 

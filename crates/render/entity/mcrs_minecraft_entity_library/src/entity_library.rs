@@ -1,3 +1,4 @@
+use core::num::NonZero;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -275,32 +276,38 @@ impl EntityLibrary {
     ) {
         let slots = self.cuboids.len() / 32;
         for image in textures {
-            let side = image.width.max(image.height).max(1);
-            let array =
-                match self.arrays.iter().position(|array| {
-                    array.side == side && (array.layers.len() as u32) < layer_limit
-                }) {
-                    Some(array) => array,
-                    None if self.arrays.len() < MAX_ARRAYS => {
-                        self.arrays.push(TextureArray {
-                            side,
-                            layers: Vec::new(),
-                        });
-                        self.arrays.len() - 1
-                    }
-                    None => {
-                        self.diagnostics.push(format!(
-                            "{}: more than {MAX_ARRAYS} entity texture arrays",
-                            image.identifier
-                        ));
-                        continue;
-                    }
-                };
+            let Some(width) = NonZero::new(image.width) else {
+                self.diagnostics.push(format!(
+                    "{}: an entity texture of zero width",
+                    image.identifier
+                ));
+                continue;
+            };
+            let side = NonZero::new(image.height).map_or(width, |height| width.max(height));
+            let array = match self.arrays.iter().position(|array| {
+                array.side == side.get() && (array.layers.len() as u32) < layer_limit
+            }) {
+                Some(array) => array,
+                None if self.arrays.len() < MAX_ARRAYS => {
+                    self.arrays.push(TextureArray {
+                        side: side.get(),
+                        layers: Vec::new(),
+                    });
+                    self.arrays.len() - 1
+                }
+                None => {
+                    self.diagnostics.push(format!(
+                        "{}: more than {MAX_ARRAYS} entity texture arrays",
+                        image.identifier
+                    ));
+                    continue;
+                }
+            };
             let Some(target) = self.arrays.get_mut(array) else {
                 continue;
             };
             let layer = target.layers.len() as u32;
-            target.layers.push(pad(image, side));
+            target.layers.push(pad(image, width, side));
             let Ok(variant) = u16::try_from(self.variants.len()) else {
                 continue;
             };
@@ -317,8 +324,8 @@ impl EntityLibrary {
             self.variants.push(VariantRecord {
                 array_layer: layer | ((array as u32) << 16),
                 uv_scale: [
-                    image.width as f32 / side as f32,
-                    image.height as f32 / side as f32,
+                    image.width as f32 / side.get() as f32,
+                    image.height as f32 / side.get() as f32,
                 ],
                 cutout_first,
             });
@@ -378,15 +385,16 @@ fn rest_corners(geometry: &BakedGeometry) -> impl Iterator<Item = Vec3> + '_ {
     })
 }
 
-fn pad(image: &TextureImage, side: u32) -> Vec<u8> {
-    let side = side as usize;
-    if image.rgba.is_empty() || side == 0 {
+fn pad(image: &TextureImage, width: NonZero<u32>, side: NonZero<u32>) -> Vec<u8> {
+    if image.rgba.is_empty() {
         return Vec::new();
     }
-    let row = image.width as usize * 4;
-    let mut out = vec![0; side * side * 4];
-    for (target, line) in out.chunks_mut(side * 4).zip(image.rgba.chunks(row.max(4))) {
-        if let (Some(start), Some(line)) = (target.get_mut(..row), line.get(..row)) {
+    let side_row = side.get() as usize * 4;
+    let row = width.get() as usize * 4;
+    let mut out = vec![0; side_row * side.get() as usize];
+    let lines = image.rgba.chunks(row).take(image.rgba.len() / row);
+    for (target, line) in out.chunks_mut(side_row).zip(lines) {
+        if let Some(start) = target.get_mut(..row) {
             start.copy_from_slice(line);
         }
     }

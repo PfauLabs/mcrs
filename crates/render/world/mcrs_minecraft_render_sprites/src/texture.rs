@@ -62,11 +62,6 @@ pub(crate) fn atlas_staging(bytes: u64, device: &RenderDevice) -> Buffer {
     })
 }
 
-fn exact_chunks(data: &[u8], len: usize) -> impl Iterator<Item = &[u8]> {
-    data.chunks(len.max(1))
-        .take_while(move |chunk| chunk.len() == len)
-}
-
 fn pitch(width: u32) -> u32 {
     let bytes = width * 4;
     (bytes / ROW_ALIGNMENT + u32::from(!bytes.is_multiple_of(ROW_ALIGNMENT))) * ROW_ALIGNMENT
@@ -173,9 +168,10 @@ impl AtlasWriter<'_> {
             let mut view = self
                 .belt
                 .write_buffer(self.encoder, self.staging, offset, size);
-            let layer_rows = exact_chunks(data, row * side as usize).take(layers as usize);
-            for (layer, src) in layer_rows.enumerate() {
-                for (y, src) in exact_chunks(src, row).enumerate() {
+            let layer_len = row * side as usize;
+            let whole_layers = (data.len() / layer_len).min(layers as usize);
+            for (layer, src) in data.chunks(layer_len).take(whole_layers).enumerate() {
+                for (y, src) in src.chunks(row).enumerate() {
                     let at = layer * image + y * pitch as usize;
                     view.slice(at..at + row).copy_from_slice(src);
                 }
@@ -266,11 +262,12 @@ pub fn stage_tint_square(
     let row = (size * 4) as usize;
     let pitch = pitch(size);
     let image = pitch as usize * size as usize;
-    let Some(layer_len) = NonZero::new(row * size as usize) else {
+    let (Some(row), Some(layer_len)) = (NonZero::new(row), NonZero::new(row * size as usize))
+    else {
         return;
     };
     let count = (data.len() / layer_len).min(TINT_LAYERS as usize);
-    let layers = exact_chunks(data, layer_len.get()).take(count);
+    let layers = data.chunks(layer_len.get()).take(count);
     let Some(bytes) = BufferSize::new((image * count) as u64) else {
         return;
     };
@@ -279,9 +276,9 @@ pub fn stage_tint_square(
         .belt
         .write_buffer(staged.encoder, buffer, offset, bytes);
     for (layer, src) in layers.enumerate() {
-        for (y, src) in exact_chunks(src, row).enumerate() {
+        for (y, src) in src.chunks(row.get()).enumerate() {
             let at = layer * image + y * pitch as usize;
-            view.slice(at..at + row).copy_from_slice(src);
+            view.slice(at..at + row.get()).copy_from_slice(src);
         }
     }
     drop(view);

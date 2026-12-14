@@ -36,6 +36,9 @@ pub enum SpriteError {
         path: String,
         frame: u32,
     },
+    EmptyFrame {
+        path: String,
+    },
     TooManyArrays {
         id: String,
         needed: usize,
@@ -79,6 +82,7 @@ impl fmt::Display for SpriteError {
                 "{path} has {width}x{height} frames, and every layer of an array is square"
             ),
             SpriteError::NoFrame { path, frame } => write!(f, "{path} has no frame {frame}"),
+            SpriteError::EmptyFrame { path } => write!(f, "{path} has frames of zero size"),
             SpriteError::TooManyArrays { id, needed, limit } => write!(
                 f,
                 "{id} needs a {needed}th texture array, but the shaders bind {limit}"

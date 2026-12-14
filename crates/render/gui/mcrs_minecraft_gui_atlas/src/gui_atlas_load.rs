@@ -9,6 +9,7 @@ use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::{IRect, IVec2, UVec2};
 use bevy::prelude::*;
+use core::num::NonZero;
 use mcrs_minecraft_font::{CELL, COLUMNS, Font, MISSING_GLYPH_SIZE, ROWS, missing_glyph_pixels};
 use mcrs_minecraft_resource_pack::{MISSING_SIZE, PackFiles, RgbaImage, missing_pixels};
 use std::collections::HashMap;
@@ -207,7 +208,12 @@ pub fn build_gui_atlas(
     }
     for (source, page) in font.bitmap_pages() {
         let (width, height) = page.size();
-        images.push((Packed::Page(source), page.pixels().to_vec(), width, height));
+        images.push((
+            Packed::Page(source),
+            page.pixels().to_vec(),
+            width.get(),
+            height.get(),
+        ));
     }
     images.push((Packed::Named(BLANK), vec![255; 16], 2, 2));
     images.push((
@@ -255,18 +261,14 @@ pub fn build_gui_atlas(
     let mut regions = HashMap::new();
     let mut page_origins = Vec::new();
     for (name, source, rect) in placed {
-        let width = rect.width() as usize;
-        if width == 0 {
+        let Some(row) = NonZero::new(rect.width() as usize * 4) else {
             continue;
-        }
-        for (line, source_row) in source
-            .chunks(width * 4)
-            .take_while(|chunk| chunk.len() == width * 4)
-            .enumerate()
-        {
+        };
+        let rows = source.chunks(row.get()).take(source.len() / row);
+        for (line, source_row) in rows.enumerate() {
             let start =
                 ((rect.min.y as usize + line) * atlas_width as usize + rect.min.x as usize) * 4;
-            if let Some(target) = pixels.get_mut(start..start + width * 4) {
+            if let Some(target) = pixels.get_mut(start..start + row.get()) {
                 target.copy_from_slice(source_row);
             }
         }

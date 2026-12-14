@@ -4,6 +4,8 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use core::num::NonZero;
 
+const SMALLEST_SCALE: NonZero<u32> = NonZero::<u32>::MIN;
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiSize {
     pub width: i32,
@@ -13,12 +15,12 @@ pub struct GuiSize {
 }
 
 impl GuiSize {
-    pub fn auto_scale(framebuffer: UVec2) -> u32 {
-        (framebuffer.x / 320).min(framebuffer.y / 240).max(1)
+    pub fn auto_scale(framebuffer: UVec2) -> NonZero<u32> {
+        NonZero::new((framebuffer.x / 320).min(framebuffer.y / 240)).unwrap_or(SMALLEST_SCALE)
     }
 
     pub fn of(framebuffer: UVec2, scale: u32) -> Self {
-        let auto = NonZero::new(Self::auto_scale(framebuffer)).unwrap_or(NonZero::<u32>::MIN);
+        let auto = Self::auto_scale(framebuffer);
         let scale = NonZero::new(scale).map_or(auto, |scale| scale.min(auto));
         let ceil = |extent: u32| extent / scale + u32::from(extent % scale != 0);
         Self {
@@ -60,9 +62,9 @@ mod tests {
                 framebuffer: UVec2::new(855, 480),
             }
         );
-        assert_eq!(GuiSize::auto_scale(UVec2::new(854, 480)), 2);
-        assert_eq!(GuiSize::auto_scale(UVec2::new(1920, 1080)), 4);
-        assert_eq!(GuiSize::auto_scale(UVec2::new(300, 200)), 1);
+        assert_eq!(GuiSize::auto_scale(UVec2::new(854, 480)).get(), 2);
+        assert_eq!(GuiSize::auto_scale(UVec2::new(1920, 1080)).get(), 4);
+        assert_eq!(GuiSize::auto_scale(UVec2::new(300, 200)).get(), 1);
         assert_eq!(GuiSize::of(UVec2::new(1920, 1080), 0).scale, 4);
         assert_eq!(
             GuiSize::of(UVec2::new(854, 480), 3),

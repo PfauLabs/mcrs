@@ -1,5 +1,6 @@
 use crate::font_glyph::{Glyph, GlyphImage, ImageSource};
 use crate::unihex_error::UnihexError;
+use core::num::NonZero;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InflatedFile {
@@ -171,19 +172,16 @@ fn read_lines(
             .ok()
             .filter(|&value| value <= 0x10_FFFF)
             .ok_or_else(bad_code_point)?;
-        let columns = match data.len() {
-            32 => 8,
-            64 => 16,
-            96 => 24,
-            128 => 32,
-            other => {
-                return Err(UnihexError::DigitCount {
-                    file: file.to_owned(),
-                    line: number,
-                    digits: other,
-                });
-            }
+        let Some(bytes) =
+            NonZero::new(data.len() / 32).filter(|_| matches!(data.len(), 32 | 64 | 96 | 128))
+        else {
+            return Err(UnihexError::DigitCount {
+                file: file.to_owned(),
+                line: number,
+                digits: data.len(),
+            });
         };
+        let columns = bytes.get() as u32 * 8;
         if !is_upper_hex(data) {
             return Err(UnihexError::BadDigit {
                 file: file.to_owned(),
@@ -198,7 +196,7 @@ fn read_lines(
                 .iter()
                 .map(|[high, low]| (nibble(*high) << 4) | nibble(*low)),
         );
-        let (left, right) = bounds(rows.get(offset..).unwrap_or_default(), columns);
+        let (left, right) = bounds(rows.get(offset..).unwrap_or_default(), bytes);
         entries.push(Entry {
             code_point,
             offset,
@@ -223,14 +221,14 @@ fn nibble(digit: u8) -> u8 {
     }
 }
 
-fn bounds(rows: &[u8], columns: u32) -> (i32, i32) {
-    let bytes = (columns / 8) as usize;
+fn bounds(rows: &[u8], bytes: NonZero<usize>) -> (i32, i32) {
+    let columns = bytes.get() as u32 * 8;
     let any = rows
-        .chunks(bytes.max(1))
-        .take(CELL)
+        .chunks(bytes.get())
+        .take((rows.len() / bytes).min(CELL))
         .flat_map(|row| row.iter().enumerate())
         .fold(0u32, |any, (at, byte)| {
-            any | (u32::from(*byte) << (8 * (bytes - 1 - at)))
+            any | (u32::from(*byte) << (8 * (bytes.get() - 1 - at)))
         });
     if any == 0 {
         return (0, columns as i32);

@@ -1,3 +1,4 @@
+use core::num::NonZero;
 use std::collections::{BTreeMap, HashMap};
 
 use bevy_math::{Rect, URect, UVec2};
@@ -332,8 +333,8 @@ struct Cell {
 #[derive(Clone, Debug)]
 pub struct BitmapPage {
     pixels: Vec<u8>,
-    width: u32,
-    height: u32,
+    width: NonZero<u32>,
+    height: NonZero<u32>,
     scale: f32,
     top: f32,
     cells: BTreeMap<char, Cell>,
@@ -349,11 +350,14 @@ impl BitmapPage {
         let columns = spec.chars.first().map_or(0, |row| row.chars().count()) as u32;
         let rows = spec.chars.len() as u32;
         let (cell_width, cell_height) = (width / columns, height / rows);
-        if cell_width == 0 || cell_height == 0 || spec.height <= 0 {
+        let Some((page_width, page_height)) = NonZero::new(width)
+            .zip(NonZero::new(height))
+            .filter(|_| cell_width != 0 && cell_height != 0 && spec.height > 0)
+        else {
             return Err(FontError::Grid {
                 texture: spec.file.clone(),
             });
-        }
+        };
         let scale = spec.height as f32 / cell_height as f32;
         let mut cells = BTreeMap::new();
         for (row, line) in spec.chars.iter().enumerate() {
@@ -370,8 +374,8 @@ impl BitmapPage {
         }
         Ok(Self {
             pixels,
-            width,
-            height,
+            width: page_width,
+            height: page_height,
             scale,
             top: (BASELINE - spec.ascent) as f32,
             cells,
@@ -382,7 +386,7 @@ impl BitmapPage {
         &self.pixels
     }
 
-    pub fn size(&self) -> (u32, u32) {
+    pub fn size(&self) -> (NonZero<u32>, NonZero<u32>) {
         (self.width, self.height)
     }
 

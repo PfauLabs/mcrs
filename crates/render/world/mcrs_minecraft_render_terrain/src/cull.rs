@@ -87,13 +87,14 @@ pub const MODEL_DEPTH_BIAS: DepthBiasState = DepthBiasState {
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TerrainCullSystems;
 
-pub(crate) const CULL_THREADS: u32 = 32;
-pub(crate) const GROUP_THREADS: u32 = 256;
+pub(crate) const CULL_THREADS: NonZero<u32> = NonZero::new(32).unwrap();
+pub(crate) const GROUP_THREADS: NonZero<u32> = NonZero::new(256).unwrap();
 const GROUPS_PER_STEP: u32 = 2;
 const PYRAMID_GROUP: u32 = 2;
 
 const _: () = assert!(
-    mcrs_minecraft_mesh_format::pack::GROUP_QUADS <= CULL_THREADS as usize && CULL_THREADS <= 32
+    mcrs_minecraft_mesh_format::pack::GROUP_QUADS <= CULL_THREADS.get() as usize
+        && CULL_THREADS.get() <= 32
 );
 
 struct Pipelines {
@@ -144,7 +145,7 @@ pub(crate) struct Cull {
 }
 
 fn batch_bytes(groups: usize) -> u64 {
-    const THREADS: usize = CULL_THREADS as usize;
+    const THREADS: usize = CULL_THREADS.get() as usize;
     ((groups / THREADS + usize::from(!groups.is_multiple_of(THREADS))) * 4) as u64
 }
 
@@ -190,8 +191,8 @@ impl Pipelines {
         ];
         let quad = vec![view_layout.clone(), layouts.quad.clone(), pyramid];
         let mut shader_defs = vec![
-            ShaderDefVal::UInt("CULL_THREADS".into(), CULL_THREADS),
-            ShaderDefVal::UInt("GROUP_THREADS".into(), GROUP_THREADS),
+            ShaderDefVal::UInt("CULL_THREADS".into(), CULL_THREADS.get()),
+            ShaderDefVal::UInt("GROUP_THREADS".into(), GROUP_THREADS.get()),
             ShaderDefVal::UInt("GROUPS_PER_STEP".into(), GROUPS_PER_STEP),
             ShaderDefVal::UInt("SECTION_SLOTS".into(), section_slots as u32),
             ShaderDefVal::UInt(
@@ -341,8 +342,8 @@ impl Cull {
                 mapped_at_creation: false,
             }),
             layouts,
-            cull_grid: cull_grid(&limits, CULL_THREADS),
-            group_grid: cull_grid(&limits, GROUP_THREADS),
+            cull_grid: cull_grid(&limits, CULL_THREADS.get()),
+            group_grid: cull_grid(&limits, GROUP_THREADS.get()),
         }
     }
 
@@ -431,7 +432,7 @@ impl Cull {
             hiz.bind(&mut pass, PYRAMID_GROUP);
             pass.dispatch_workgroups(
                 ((section_slots as u32) / CULL_THREADS
-                    + u32::from(!(section_slots as u32).is_multiple_of(CULL_THREADS)))
+                    + u32::from(!(section_slots as u32).is_multiple_of(CULL_THREADS.get())))
                 .min(self.cull_grid),
                 1,
                 1,
@@ -447,7 +448,7 @@ impl Cull {
             hiz.bind(&mut pass, PYRAMID_GROUP);
             let blended = LayerGroup::Translucent;
             let batched = Dispatch {
-                per_workgroup: NonZero::new(CULL_THREADS).unwrap_or(NonZero::<u32>::MIN),
+                per_workgroup: CULL_THREADS,
                 grid: self.cull_grid,
             };
             cull_group(&mut pass, binds, list, blended, count, mask, batched);
@@ -464,7 +465,7 @@ impl Cull {
             pass.set_bind_group(1, &self.binds.quad, &[]);
             hiz.bind(&mut pass, PYRAMID_GROUP);
             let grouped = Dispatch {
-                per_workgroup: NonZero::new(GROUP_THREADS).unwrap_or(NonZero::<u32>::MIN),
+                per_workgroup: GROUP_THREADS,
                 grid: self.group_grid,
             };
             cull_group(
@@ -919,7 +920,7 @@ mod tests {
             },
         ] {
             for threads in [CULL_THREADS, GROUP_THREADS] {
-                let grid = cull_grid(&limits, threads);
+                let grid = cull_grid(&limits, threads.get());
                 assert!(grid >= 1);
                 assert!(grid <= limits.max_compute_workgroups_per_dimension.max(1));
             }
