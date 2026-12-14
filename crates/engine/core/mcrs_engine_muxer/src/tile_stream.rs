@@ -4,6 +4,7 @@ use std::ops::RangeInclusive;
 use crate::subscription::layer_ranks;
 use mcrs_engine_tile_delta::{Tier, ViewerId};
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key, upsert_by_key};
 
 #[derive(Debug, Default)]
 pub(crate) struct TileStream {
@@ -22,29 +23,16 @@ impl TileStream {
             && self.watchers.is_empty()
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the rank comes from binary_search and is at most len"
-    )]
     pub(crate) fn insert_ranged(&mut self, subject: EntityId, range: u32) {
-        match self.ranged_at(subject) {
-            Ok(at) => {
-                if let Some(entry) = self.ranged.get_mut(at) {
-                    entry.range = range;
-                }
-            }
-            Err(at) => self.ranged.insert(at, RangedSubject { subject, range }),
-        }
+        upsert_by_key(
+            &mut self.ranged,
+            RangedSubject { subject, range },
+            |entry| entry.subject,
+        );
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the rank comes from binary_search Ok and is below len"
-    )]
     pub(crate) fn remove_ranged(&mut self, subject: EntityId) {
-        if let Ok(at) = self.ranged_at(subject) {
-            self.ranged.remove(at);
-        }
+        remove_by_key(&mut self.ranged, &subject, |entry| entry.subject);
     }
 
     pub(crate) fn range_of(&self, subject: EntityId) -> Option<u32> {
@@ -57,24 +45,12 @@ impl TileStream {
             .binary_search_by_key(&subject, |entry| entry.subject)
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the rank comes from binary_search and is at most len"
-    )]
     pub(crate) fn insert(&mut self, subject: EntityId) {
-        if let Err(rank) = self.subjects.binary_search(&subject) {
-            self.subjects.insert(rank, subject);
-        }
+        insert_sorted_by_key(&mut self.subjects, subject, |present| *present);
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the rank comes from binary_search Ok and is below len"
-    )]
     pub(crate) fn remove(&mut self, subject: EntityId) {
-        if let Ok(rank) = self.subjects.binary_search(&subject) {
-            self.subjects.remove(rank);
-        }
+        remove_by_key(&mut self.subjects, &subject, |present| *present);
     }
 
     pub(crate) fn rank(&self, subject: EntityId) -> Option<usize> {
