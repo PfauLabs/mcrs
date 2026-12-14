@@ -165,38 +165,38 @@ pub fn place<W: WorldGenVolume, R: Random>(
         reason = "independent inputs of one decoration pass"
     )
 )]
-pub fn decorate<'a, W: WorldGenVolume>(
+pub fn decorate<N, W: WorldGenVolume>(
+    features: &[Vec<N>],
     present: &[FixedBitSet],
     steps: Range<usize>,
-    chain: impl Fn(usize, usize) -> Option<&'a [Modifier]>,
+    placement: impl Fn(&N) -> &[Modifier],
     carries: impl Fn(u16, usize, usize) -> bool,
     volume: &mut W,
     scratch: &mut PlacerScratch,
     origin: BlockPos,
     decoration_seed: i64,
-    mut generate: impl FnMut((usize, usize), &mut W, &mut WorldgenRandom, BlockPos) -> bool,
+    mut generate: impl FnMut((usize, usize), &N, &mut W, &mut WorldgenRandom, BlockPos) -> bool,
 ) {
-    for step in steps {
-        let Some(bits) = present.get(step) else {
-            continue;
-        };
-        for index in bits.ones() {
+    let rows = features.iter().zip(present).enumerate();
+    for (step, (row, bits)) in rows.skip(steps.start).take(steps.len()) {
+        for (index, node) in row
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| bits.contains(*index))
+        {
             let seed = decoration_seed
                 .wrapping_add(index as i64)
                 .wrapping_add(10_000 * step as i64);
             let mut rng = WorldgenRandom::new(seed as u64);
-            let Some(modifiers) = chain(step, index) else {
-                continue;
-            };
             let carry = |biome: u16| carries(biome, step, index);
             place(
-                modifiers,
+                placement(node),
                 volume,
                 scratch,
                 origin,
                 &mut rng,
                 &carry,
-                |volume, rng, at| generate((step, index), volume, rng, at),
+                |volume, rng, at| generate((step, index), node, volume, rng, at),
             );
         }
     }
@@ -543,15 +543,16 @@ mod tests {
             let mut hits = Vec::new();
             for range in ranges {
                 decorate(
+                    &steps,
                     &present,
                     range.clone(),
-                    |step, index| steps.get(step)?.get(index).map(Vec::as_slice),
+                    Vec::as_slice,
                     |_, _, _| true,
                     &mut volume,
                     &mut scratch,
                     ORIGIN,
                     777,
-                    |_, _, _, at| {
+                    |_, _, _, _, at| {
                         hits.push(at);
                         true
                     },

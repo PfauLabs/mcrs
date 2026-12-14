@@ -663,7 +663,7 @@ pub struct VegetationPatchConfig {
 pub struct TemplateEntry {
     pub id: ResourceLocationBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rotations: Option<Vec<Rotation>>,
+    pub rotations: Option<NonEmpty<Rotation>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -863,5 +863,33 @@ mod tests {
         assert_eq!(round_trips::<Feature>("feature"), 262);
         assert_eq!(round_trips::<PlacedFeature>("placed_feature"), 300);
         assert_eq!(round_trips::<ProcessorList>("processor_list"), 40);
+    }
+
+    #[test]
+    fn a_template_or_fossil_list_without_entries_fails_at_load() {
+        let template = |rotations: &str| {
+            format!(
+                r#"{{"type":"minecraft:template","templates":[{{"weight":1,"data":{{"id":"minecraft:fossil/spine_1","rotations":{rotations}}}}}]}}"#
+            )
+        };
+        let fossil = |structures: &str| {
+            format!(
+                r#"{{"type":"minecraft:fossil","fossil_structures":{structures},"overlay_structures":{structures},"fossil_processors":"minecraft:fossil_rot","overlay_processors":"minecraft:fossil_coal","max_empty_corners_allowed":4}}"#
+            )
+        };
+        let cases = [
+            (template(r#"["none"]"#), template("[]")),
+            (fossil(r#"["minecraft:fossil/spine_1"]"#), fossil("[]")),
+        ];
+        for (filled, empty) in cases {
+            serde_json::from_str::<Feature>(&filled).expect("the filled list loads");
+            let error = serde_json::from_str::<Feature>(&empty)
+                .expect_err("an empty list is rejected")
+                .to_string();
+            assert!(
+                error.contains("List must have contents"),
+                "{empty}: {error}"
+            );
+        }
     }
 }
