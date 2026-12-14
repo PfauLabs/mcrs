@@ -65,7 +65,7 @@ impl<W: PieceWeight> WeightTable<W> {
         };
         entry.place_count += 1;
         if !entry.valid() {
-            crate::placement::remove_index(&mut self.available, position);
+            mcrs_minecraft_numeric::try_remove(&mut self.available, position);
         }
     }
 }

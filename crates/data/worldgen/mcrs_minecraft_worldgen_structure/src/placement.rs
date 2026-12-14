@@ -5,7 +5,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::{FrequencyReduction, SpreadType, StructurePlacement};
-use mcrs_minecraft_numeric::floor_div;
+use mcrs_minecraft_numeric::{floor_div, try_remove};
 
 pub const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
 
@@ -119,17 +119,7 @@ pub fn excluded_in_range(
 pub(crate) fn take_random<T>(items: &mut Vec<T>, rng: &mut LegacyRandom) -> Option<T> {
     let bound = i32::try_from(items.len()).ok().filter(|&len| len > 0)?;
     let index = rng.next_i32_bound(bound) as usize;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "next_i32_bound of a bound in 1..=i32::MAX returns a value in 0..bound, and bound is the length"
-    )]
-    let taken = items.remove(index);
-    Some(taken)
-}
-
-pub(crate) fn remove_index<T>(items: &mut Vec<T>, index: usize) {
-    let mut positions = 0..;
-    items.retain(|_| positions.next() != Some(index));
+    try_remove(items, index)
 }
 
 pub fn select_with_removal<T: Copy>(
@@ -146,18 +136,19 @@ pub fn select_with_removal<T: Copy>(
     let mut total: i32 = options.iter().map(|(_, weight)| weight).sum();
     while !options.is_empty() {
         let mut choice = rng.next_i32_bound(total);
-        let Some((index, &(selected, weight))) =
-            options.iter().enumerate().find(|(_, (_, weight))| {
+        let Some((selected, weight)) = options
+            .iter()
+            .position(|(_, weight)| {
                 choice -= weight;
                 choice < 0
             })
+            .and_then(|index| try_remove(&mut options, index))
         else {
             break;
         };
         if try_start(selected) {
             return Some(selected);
         }
-        remove_index(&mut options, index);
         total -= weight;
     }
     None
@@ -257,8 +248,25 @@ pub fn fixed_biome_window(initial: ColumnPos, fork: &mut LegacyRandom) -> Column
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::iter;
 
     const SEED: i64 = -4_172_144_997_902_289_642;
+
+    #[test]
+    fn take_random_drains_every_item_exactly_once() {
+        let mut rng = LegacyRandom::large_feature(SEED, 3, -7);
+        for len in [1usize, 2, 7, 64] {
+            let mut items: Vec<usize> = (0..len).collect();
+            let mut taken: Vec<usize> =
+                iter::from_fn(|| take_random(&mut items, &mut rng)).collect();
+            taken.sort_unstable();
+            assert_eq!(
+                taken,
+                (0..len).collect::<Vec<_>>(),
+                "a bound of {len} draws inside the list"
+            );
+        }
+    }
 
     fn linear(spacing: i32, separation: i32, spread_type: SpreadType) -> SpreadPlacement {
         SpreadPlacement {
