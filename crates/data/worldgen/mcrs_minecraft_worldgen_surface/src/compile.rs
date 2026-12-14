@@ -12,7 +12,7 @@ use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_noise::registry_keys;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
-use mcrs_minecraft_numeric::floor_mod;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::{PositionalRandom, Random, RandomSource};
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf, rl};
@@ -27,8 +27,10 @@ use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, RouterBlocks};
 use std::collections::{BTreeMap, HashMap};
+use std::num::NonZeroU32;
 
 pub const CLAY_BAND_COUNT: usize = 192;
+const CLAY_BANDS: Divisor<NonZeroU32> = Divisor::positive(CLAY_BAND_COUNT as i32).unwrap();
 
 pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
     mcrs_minecraft_noise::noise_keys::SURFACE,
@@ -117,6 +119,7 @@ pub struct MaterialProgram {
     surface_noises: [InternedNoise; 9],
     vein_bounds: Box<[CellBounds]>,
     vein_grids: Box<[Option<VeinGrid>]>,
+    vein_column: VeinGrid,
     noise_bands: NoiseBands,
     #[cfg(test)]
     noise_ids: HashMap<(ResourceLocationBuf, NoiseDims), NoiseId>,
@@ -212,6 +215,11 @@ impl MaterialProgram {
         self.vein_grids.get(vein).copied().flatten()
     }
 
+    #[inline]
+    pub(crate) fn vein_column(&self) -> VeinGrid {
+        self.vein_column
+    }
+
     pub fn noise<'p>(
         &self,
         router: &'p NoiseRouter,
@@ -278,7 +286,7 @@ impl MaterialProgram {
     #[inline]
     pub fn clay_band(&self, height: i32) -> Option<VoxelId> {
         self.clay_bands
-            .get(floor_mod(height, CLAY_BAND_COUNT as i32) as usize)
+            .get(CLAY_BANDS.floor_mod(height) as usize)
             .copied()
     }
 
@@ -748,6 +756,9 @@ where
                     .and_then(|cell| VeinGrid::cells(cell, terrain.router.noise.height))
             })
             .collect();
+        let height = terrain.router.noise.height;
+        let vein_column =
+            VeinGrid::column(height).ok_or(CompileError::UnsupportedHeight(height))?;
         let material = MaterialProgram {
             tape: self.tape.into_boxed_slice(),
             conditions: self.conditions.into_boxed_slice(),
@@ -760,6 +771,7 @@ where
             surface_noises,
             vein_bounds,
             vein_grids,
+            vein_column,
             noise_bands,
             #[cfg(test)]
             noise_ids: self.noise_ids,

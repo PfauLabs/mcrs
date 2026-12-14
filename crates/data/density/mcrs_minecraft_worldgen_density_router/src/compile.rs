@@ -7,7 +7,7 @@ use mcrs_minecraft_noise::normal as normal_noise;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{Axes, NO_AXES, axis_bit};
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_numeric::{self as numeric, Divisor};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, RandomAlgorithm, RandomSource};
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -50,6 +50,12 @@ pub enum CompileError {
     UnsupportedCondition(&'static str),
     #[error("upscale with axes {0:?} cannot be evaluated by this build")]
     UnsupportedUpscale([UpscaleAxis; 3]),
+    #[error("find_top_surface with cell height {0} cannot be evaluated by this build")]
+    UnsupportedCellHeight(NonZeroU32),
+    #[error("noise height {0} cannot be evaluated by this build")]
+    UnsupportedHeight(NonZeroU32),
+    #[error("gradient from {from} to {to} has no extent at single precision")]
+    GradientExtent { from: i32, to: i32 },
     #[error(transparent)]
     ProgramShape(#[from] ProgramShapeError),
 }
@@ -379,14 +385,18 @@ impl<'a> Compiler<'a> {
     }
 
     fn compile_gradient(&mut self, g: &GradientArguments) -> Result<NodeId, CompileError> {
-        let params = GradientParams {
-            axis: g.axis,
-            tiling: g.tiling,
-            from: g.from_coordinate as f32,
-            to: g.to_coordinate as f32,
-            from_value: g.from_value.0 as f32,
-            to_value: g.to_value.0 as f32,
-        };
+        let params = GradientParams::new(
+            g.axis,
+            g.tiling,
+            g.from_coordinate as f32,
+            g.to_coordinate as f32,
+            g.from_value.0 as f32,
+            g.to_value.0 as f32,
+        )
+        .ok_or(CompileError::GradientExtent {
+            from: g.from_coordinate,
+            to: g.to_coordinate,
+        })?;
         let key = Key::Gradient(
             g.axis,
             g.tiling,
@@ -554,9 +564,9 @@ impl<'a> Compiler<'a> {
         }
         let cell_size_xz = x.cell_size;
         let cell_size_y = y.cell_size;
-        let (Ok(cell_xz), Ok(cell_y)) = (
-            i32::try_from(cell_size_xz.get()),
-            i32::try_from(cell_size_y.get()),
+        let (Some(cell_xz), Some(cell_y)) = (
+            positive_divisor(cell_size_xz),
+            positive_divisor(cell_size_y),
         ) else {
             return Err(CompileError::UnsupportedUpscale(axes));
         };
@@ -588,14 +598,16 @@ impl<'a> Compiler<'a> {
         let density = self.compile(density)?;
         let upper_bound = self.compile(upper_bound)?;
         let lower_bound = lower_bound.0;
-        let cell_height = cell_height.get();
+        let Some(divisor) = positive_divisor(cell_height) else {
+            return Err(CompileError::UnsupportedCellHeight(cell_height));
+        };
         Ok(self.intern(
-            Key::FindTopSurface(density, upper_bound, lower_bound, cell_height),
+            Key::FindTopSurface(density, upper_bound, lower_bound, cell_height.get()),
             Node::FindTopSurface {
                 density,
                 upper_bound,
                 lower_bound,
-                cell_height: cell_height as i32,
+                cell_height: divisor,
                 hoisted: Box::new([]),
             },
         ))
@@ -1193,6 +1205,10 @@ enum Key {
     Interpolated(NodeId, u32, u32),
     Slice(NodeId, Axis, i32),
     FindTopSurface(NodeId, NodeId, i32, u32),
+}
+
+fn positive_divisor(value: NonZeroU32) -> Option<Divisor<NonZeroU32>> {
+    Divisor::positive(i32::try_from(value.get()).ok()?)
 }
 
 #[cfg(test)]

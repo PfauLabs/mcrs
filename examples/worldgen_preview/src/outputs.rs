@@ -10,7 +10,7 @@ use glam::IVec3;
 use mcrs_minecraft_anvil::{Chunk, Heightmaps, PaletteNames, Section, write_chunk};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionFile, SynchronousWrites};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{
@@ -247,10 +247,13 @@ pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow
         bail!("the dimension has no noise router, so it has no climate");
     };
     let indices = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
+    let Some(step) = GridStep::of(IVec3::splat(grid.step)) else {
+        bail!("the climate step {} is not positive", grid.step);
+    };
     let volume = SampleGrid::new(
         IVec3::new(grid.nx, 1, grid.nz),
         IVec3::new(grid.x0, router.sea_level, grid.z0),
-        IVec3::splat(grid.step),
+        step,
     );
     let points = volume.len();
     let mut values = vec![0.0f32; indices.len() * points];

@@ -6,6 +6,7 @@ use crate::router_key::{RouterBuild, RouterKey};
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 #[cfg(feature = "jit")]
@@ -237,7 +238,7 @@ impl NoiseRouter {
     }
 
     #[inline]
-    pub fn cell_size(&self) -> Option<IVec3> {
+    pub fn cell_size(&self) -> Option<GridStep> {
         self.cell_bounds.cell_size()
     }
 
@@ -297,7 +298,7 @@ impl NoiseRouter {
         let volume = SampleGrid::new(
             IVec3::new(16, 1, 16),
             IVec3::new(block_x, 0, block_z),
-            IVec3::ONE,
+            GridStep::ONE,
         );
         let mut values = [0.0f32; 2 * 256];
         self.fill_roots(ws, &volume, &[TEMPERATURE, VEGETATION], &mut values);

@@ -1,12 +1,13 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::kernel::{Runs, at, each_column};
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_noise::stack::ColumnScratch;
 #[cfg(feature = "fast")]
 use mcrs_minecraft_noise::stack::PlaneScale;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, AXIS_Z, Axes};
+use mcrs_minecraft_numeric::Divisor;
 
 const SHIFT_B_VALUE_FACTOR: f32 = 4.0;
 
@@ -105,12 +106,16 @@ impl NoiseFunctionParams {
     }
 
     pub fn eval_shift_b(&self, noise: &NoiseStack<Octave>, out: &mut [f32], ext: &SampleGrid) {
-        let (size, min, step) = (ext.size(), ext.min_block(), ext.step_block());
+        let (size, min, step) = (ext.size(), ext.min_block(), ext.step());
         debug_assert_eq!(size.y, 1, "shift_b does not vary along Y");
         let transposed = SampleGrid::new(
             IVec3::new(size.z, size.x, 1),
             IVec3::new(min.z, min.x, 0),
-            IVec3::new(step.z, step.x, 1),
+            GridStep {
+                x: step.z,
+                y: step.x,
+                z: Divisor::ONE,
+            },
         );
         out.fill(0.0);
         noise.add_to_volume(
@@ -200,6 +205,7 @@ fn push_axis(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, NO_AXES};
     use mcrs_minecraft_random::{RandomAlgorithm, RandomSource};
 
@@ -219,7 +225,7 @@ mod tests {
         SampleGrid::new(
             IVec3::new(1, sy as i32, 1),
             IVec3::new(bx, min_y, bz),
-            IVec3::new(1, step_y, 1),
+            GridStep::of(IVec3::new(1, step_y, 1)).unwrap(),
         )
     }
 
@@ -272,7 +278,7 @@ mod tests {
         let ext = SampleGrid::new(
             IVec3::new(3, 5, 2),
             IVec3::new(-9, -8, 13),
-            IVec3::new(2, 4, 3),
+            GridStep::of(IVec3::new(2, 4, 3)).unwrap(),
         );
         let mut box_out = vec![0.0f32; ext.len()];
         p.eval_plain(&n, &mut box_out, &ext, &mut ShiftedScratch::default());
@@ -319,7 +325,7 @@ mod tests {
         let ext = SampleGrid::new(
             IVec3::new(4, 1, 3),
             IVec3::new(-36, 64, 120),
-            IVec3::splat(4),
+            GridStep::of(IVec3::splat(4)).unwrap(),
         );
         let shift = |k: usize| (k as f32 * 0.37).sin() * 3.0;
         let xs: Vec<f32> = (0..ext.len()).map(shift).collect();
@@ -440,7 +446,7 @@ mod tests {
         let ext = SampleGrid::new(
             IVec3::new(3, 1, 2),
             IVec3::new(11, -64, -4),
-            IVec3::new(4, 1, 4),
+            GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );
         let mut out = vec![0.0f32; 6];
         p.eval_shift_b(&n, &mut out, &ext);

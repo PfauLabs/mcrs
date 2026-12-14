@@ -20,7 +20,7 @@ use glam::IVec3;
 
 use crate::fault::Checked;
 use crate::fault::OrFault;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
@@ -396,7 +396,7 @@ fn column_quarts_sampled_alone(
     let volume = SampleGrid::new(
         IVec3::new(6, height, 6),
         IVec3::new(col.x * 16 - 4, first * 16, col.z * 16 - 4),
-        IVec3::splat(4),
+        GridStep::of(IVec3::splat(4)).unwrap(),
     );
     let roots = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
     let points = volume.len();

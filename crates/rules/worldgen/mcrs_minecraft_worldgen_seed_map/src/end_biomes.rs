@@ -1,5 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -71,7 +71,7 @@ impl EndBiomes {
             let volume = SampleGrid::new(
                 IVec3::ONE,
                 IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
-                IVec3::ONE,
+                GridStep::ONE,
             );
             let mut erosion = [0.0f32];
             router.fill_roots(ws, &volume, &[EROSION], &mut erosion);

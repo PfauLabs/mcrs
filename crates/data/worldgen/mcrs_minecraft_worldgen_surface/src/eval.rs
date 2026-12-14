@@ -10,7 +10,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::ColumnScratch;
-use mcrs_minecraft_numeric::{floor_div, remap};
+use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CHUNK_SURFACE_LEVEL;
@@ -470,7 +470,12 @@ where
                 break;
             };
             let cell_of = |y: i32| {
-                floor_div(y - min_y, layout.grid.cell().y).clamp(0, layout.grid.size().y - 1)
+                layout
+                    .grid
+                    .step()
+                    .y
+                    .floor_div(y - min_y)
+                    .clamp(0, layout.grid.size().y - 1)
             };
             cells_known &= (top - min_y) / layout.grid.cell().y < layout.grid.size().y;
             let first = cell_of(bottom).max(layout.open_rows.first);
@@ -1316,7 +1321,7 @@ where
         let cell_min = min + IVec3::new(cx, cy, cz) * layout.grid.cell();
         let cell_max = cell_min + layout.grid.cell() - 1;
 
-        let lattice = SampleGrid::new(layout.grid.size() + IVec3::ONE, min, layout.grid.cell());
+        let lattice = SampleGrid::new(layout.grid.size() + IVec3::ONE, min, layout.grid.step());
         self.pin_vein_lattice(vein, bounds, lattice);
         if self.vein_row_closed(layout, bounds, &lattice, cy) {
             if let Some(cell) = self.scratch.vein_cells.get_mut(slot) {
@@ -1679,7 +1684,7 @@ fn plan_veins(
         scratch.vein_strip.push(at);
         let Some(grid) = program.vein_grid(index) else {
             scratch.vein_layout.push(VeinCells {
-                grid: VeinGrid::column(router.noise.height),
+                grid: program.vein_column(),
                 at,
                 rows_at: scratch.vein_rows.len(),
                 open_rows: OpenRows { first: 0, last: 0 },
@@ -1757,6 +1762,7 @@ mod tests {
         MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
     };
     use mcrs_minecraft_block_predicate::block_state::BlockState;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_value_provider::VerticalAnchor;
     use mcrs_minecraft_worldgen_density_router::RouterBuild;
@@ -1880,7 +1886,7 @@ mod tests {
                 let grid = SampleGrid::new(
                     IVec3::new(8, height, 8),
                     IVec3::new(block_x, min_y, block_z),
-                    IVec3::new(2, 1, 2),
+                    GridStep::of(IVec3::new(2, 1, 2)).unwrap(),
                 );
                 density.clear();
                 density.resize(grid.len(), 0.0);

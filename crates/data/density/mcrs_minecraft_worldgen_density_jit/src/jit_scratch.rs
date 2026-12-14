@@ -23,7 +23,7 @@ impl JitScratch {
         self.plane = Some(SampleGrid::new(
             IVec3::new(size.x, 1, size.z),
             min,
-            volume.step_block(),
+            volume.step(),
         ));
         self.xz.clear();
         self.column_xz.clear();

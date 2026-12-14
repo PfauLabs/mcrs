@@ -1,5 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
@@ -76,7 +77,7 @@ fn a_surface_level_does_not_depend_on_the_volume_around_it() {
         let grid = SampleGrid::new(
             IVec3::new(27, 1, 19),
             IVec3::new(chunk_x * 16 - 48, 0, chunk_z * 16 - 16),
-            IVec3::new(4, 1, 4),
+            GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
         );
         let mut together = vec![0.0f32; grid.len()];
         terrain
@@ -222,7 +223,8 @@ fn zxy(min: IVec3, max: IVec3) -> impl Iterator<Item = IVec3> {
 
 fn check_parity(terrain: &NoiseTerrain) {
     let mut ws = Workspace::new();
-    let cell = terrain.router.cell_size().unwrap();
+    let step = terrain.router.cell_size().unwrap();
+    let cell = step.to_ivec3();
     let mut checked = 0usize;
     let mut settled_cells = 0usize;
     for (chunk_x, chunk_z) in COLUMNS {

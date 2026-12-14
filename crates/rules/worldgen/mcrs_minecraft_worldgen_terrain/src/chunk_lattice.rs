@@ -100,7 +100,8 @@ pub(crate) fn chunk_cells(
     block_x: i32,
     block_z: i32,
 ) -> Option<SampleGrid> {
-    let cell = noise_router.cell_size()?;
+    let step = noise_router.cell_size()?;
+    let cell = step.to_ivec3();
     if 16 % cell.x != 0 || 16 % cell.y != 0 || 16 % cell.z != 0 {
         return None;
     }
@@ -111,7 +112,7 @@ pub(crate) fn chunk_cells(
     Some(SampleGrid::new(
         IVec3::new(16 / cell.x, height / cell.y, 16 / cell.z),
         IVec3::new(block_x, noise_router.noise.min_y, block_z),
-        cell,
+        step,
     ))
 }
 
@@ -119,7 +120,7 @@ pub(crate) fn cell_nodes(cells: &SampleGrid, rows: i32) -> SampleGrid {
     SampleGrid::new(
         IVec3::new(cells.size().x + 1, rows, cells.size().z + 1),
         cells.min_block(),
-        cells.step_block(),
+        cells.step(),
     )
 }
 
@@ -361,7 +362,7 @@ impl LatticeBlocks<'_> {
                 volume.block_y(origin.y),
                 volume.block_z(origin.z),
             ),
-            volume.step_block(),
+            volume.step(),
         );
         self.noise_router
             .fill_cell_inputs(ws, &part, self.columns, block);
@@ -401,7 +402,8 @@ mod tests {
         use glam::IVec3;
 
         let router = build_settings_router("overworld", 777).unwrap().router;
-        let cell = router.cell_size().expect("the router has a cell lattice");
+        let step = router.cell_size().expect("the router has a cell lattice");
+        let cell = step.to_ivec3();
         let mut fill = FillBuffers::default();
         let mut planes = LatticePlanes::default();
         let min_y = router.noise.min_y;
@@ -414,7 +416,7 @@ mod tests {
         let part = SampleGrid::new(
             IVec3::new(4, rows, 4),
             IVec3::new(cell.x, min_y, cell.z),
-            cell,
+            step,
         );
         let mut alone = CellLattice::default();
         router.fill_cell_inputs(ws, &part, &ColumnSeeds::default(), &mut alone);
@@ -546,7 +548,8 @@ mod tests {
 
             let terrain = build_settings_router("overworld", 845).unwrap();
             let router = &terrain.router;
-            let cell = router.cell_size().expect("the router has a cell lattice");
+            let step = router.cell_size().expect("the router has a cell lattice");
+            let cell = step.to_ivec3();
             let mut fill = FillBuffers::default();
             let mut planes = LatticePlanes::default();
             let mut memory = AquiferMemory::default();

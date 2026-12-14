@@ -7,6 +7,7 @@ use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_c
 use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache, obfuscate_seed};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::NarrowError;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -213,7 +214,7 @@ pub fn beta_biome_grid(
     let volume = SampleGrid::new(
         IVec3::new(6, 1, 6),
         IVec3::new(block_x - 4, 0, block_z - 4),
-        IVec3::new(4, 1, 4),
+        const { GridStep::of(IVec3::new(4, 1, 4)).unwrap() },
     );
     let points = volume.len();
     let mut values = vec![0.0f32; 2 * points];
@@ -276,7 +277,7 @@ fn end_biome_grid(
     let volume = SampleGrid::new(
         IVec3::new(6, rows, 6),
         IVec3::new(block_x - 4, first * 16, block_z - 4),
-        IVec3::splat(4),
+        const { GridStep::of(IVec3::splat(4)).unwrap() },
     );
     let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
@@ -287,7 +288,7 @@ fn end_biome_grid(
     let centres = SampleGrid::new(
         IVec3::new(3, rows, 3),
         IVec3::new(chunk_x * 16 - 8, first * 16, chunk_z * 16 - 8),
-        IVec3::new(16, 4, 16),
+        const { GridStep::of(IVec3::new(16, 4, 16)).unwrap() },
     );
     let mut erosion = vec![0.0f32; centres.len()];
     noise_router.fill_roots(&mut Workspace::new(), &centres, &[EROSION], &mut erosion);
@@ -526,6 +527,7 @@ mod tests {
     use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
     use mcrs_minecraft_heightmap::heightmap_predicates;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_registry_fixtures::biomes_of;
     use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
@@ -545,7 +547,7 @@ mod tests {
     type Container = VoxelPalette<u8, 16>;
 
     fn grid_of(size: IVec3, min_block: IVec3, id: impl Fn(i32, i32, i32) -> u8) -> BiomeGrid {
-        let volume = SampleGrid::new(size, min_block, IVec3::splat(4));
+        let volume = SampleGrid::new(size, min_block, GridStep::of(IVec3::splat(4)).unwrap());
         let mut ids = vec![0u8; volume.len()];
         for x in 0..size.x {
             for y in 0..size.y {

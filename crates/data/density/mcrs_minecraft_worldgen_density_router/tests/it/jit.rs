@@ -1,6 +1,7 @@
 use crate::lattice_values::lattice_values;
 use crate::vanilla_parity::dimension_router;
 use glam::IVec3;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
@@ -21,11 +22,12 @@ fn routers(dimension: &str, seed: u64) -> (NoiseRouter, NoiseRouter, [bool; 2]) 
 }
 
 fn lattice(router: &NoiseRouter, chunk_x: i32, chunk_z: i32) -> SampleGrid {
-    let cell = router.cell_size().unwrap();
+    let step = router.cell_size().unwrap();
+    let cell = step.to_ivec3();
     let rows = i32::try_from(router.noise.height.get()).unwrap() / cell.y + 1;
     let columns = 16 / cell.x + 1;
     let min = IVec3::new(chunk_x * 16, router.noise.min_y, chunk_z * 16);
-    SampleGrid::new(IVec3::new(columns, rows, columns), min, cell)
+    SampleGrid::new(IVec3::new(columns, rows, columns), min, step)
 }
 
 fn differing(want: &[f32], got: &[f32]) -> usize {
@@ -81,7 +83,11 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
                 (IVec3::new(1, size.y, 1), IVec3::ZERO, true),
             ];
             for (part, offset, served) in parts {
-                let volume = SampleGrid::new(part, full.min_block() + offset * cell, cell);
+                let volume = SampleGrid::new(
+                    part,
+                    full.min_block() + offset * cell,
+                    GridStep::of(cell).unwrap(),
+                );
                 plain.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut want_cells);
                 let interpreted = ws.take_count().evaluated;
                 let want = lattice_values(&want_cells, &volume);

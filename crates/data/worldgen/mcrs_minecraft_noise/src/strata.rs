@@ -46,13 +46,14 @@ pub fn stratum(axes: Axes, volume: &SampleGrid) -> SampleGrid {
             min.y,
             if axes & AXIS_Z != 0 { min.z } else { 0 },
         ),
-        volume.step_block(),
+        volume.step(),
     )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sample_grid::GridStep;
 
     fn cell() -> SampleGrid {
         SampleGrid::dense(IVec3::new(4, 8, 4), IVec3::ZERO)
@@ -72,7 +73,7 @@ mod tests {
         let v = SampleGrid::new(
             IVec3::new(4, 8, 4),
             IVec3::new(3, -64, -7),
-            IVec3::new(2, 4, 2),
+            GridStep::of(IVec3::new(2, 4, 2)).unwrap(),
         );
         let s = stratum(ALL_AXES, &v);
         assert_eq!(s, v);
@@ -90,7 +91,7 @@ mod tests {
         let v = SampleGrid::new(
             IVec3::new(4, 8, 4),
             IVec3::new(3, -64, -7),
-            IVec3::new(2, 4, 2),
+            GridStep::of(IVec3::new(2, 4, 2)).unwrap(),
         );
         let s = stratum(AXIS_Y, &v);
         assert_eq!(s.size(), IVec3::new(1, 8, 1));

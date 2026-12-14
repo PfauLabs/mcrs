@@ -1,5 +1,6 @@
 use crate::vanilla_parity::dimension_router;
 use glam::IVec3;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -12,18 +13,18 @@ fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {
         SampleGrid::new(
             IVec3::new(57, 1, 57),
             IVec3::new(-1_812, 0, 3_100),
-            IVec3::splat(4),
+            GridStep::of(IVec3::splat(4)).unwrap(),
         ),
         SampleGrid::new(
             IVec3::new(1, 30, 1),
             IVec3::new(400, -64, -9_000),
-            IVec3::splat(4),
+            GridStep::of(IVec3::splat(4)).unwrap(),
         ),
-        SampleGrid::new(IVec3::ONE, IVec3::new(-33, 72, 51), IVec3::ONE),
+        SampleGrid::new(IVec3::ONE, IVec3::new(-33, 72, 51), GridStep::ONE),
         SampleGrid::new(
             IVec3::new(18, 96, 10),
             IVec3::new(-36, -64, 124),
-            IVec3::splat(4),
+            GridStep::of(IVec3::splat(4)).unwrap(),
         ),
     ];
     let mut ws = Workspace::new();

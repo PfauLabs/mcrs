@@ -1,7 +1,9 @@
+use core::num::NonZeroI32;
+
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::jmath::mul_add;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_numeric::{floor_div, floor_mod};
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_worldgen_density_function::Tiling;
 
 #[derive(Clone, Copy, Debug)]
@@ -12,9 +14,31 @@ pub struct GradientParams {
     pub to: f32,
     pub from_value: f32,
     pub to_value: f32,
+    range: Divisor<NonZeroI32>,
 }
 
 impl GradientParams {
+    #[must_use]
+    pub fn new(
+        axis: Axis,
+        tiling: Tiling,
+        from: f32,
+        to: f32,
+        from_value: f32,
+        to_value: f32,
+    ) -> Option<Self> {
+        let range = Divisor::signed((to as i32).checked_sub(from as i32)?)?;
+        Some(Self {
+            axis,
+            tiling,
+            from,
+            to,
+            from_value,
+            to_value,
+            range,
+        })
+    }
+
     pub fn eval(&self, out: &mut [f32], ext: &SampleGrid) {
         let coordinate: fn(&SampleGrid, i32) -> i32 = match self.axis {
             Axis::X => SampleGrid::block_x,
@@ -32,8 +56,8 @@ impl GradientParams {
     fn fill(&self, out: &mut [f32], coordinate: impl Fn(usize) -> i32) {
         let from_coordinate = self.from as i32;
         let to_coordinate = self.to as i32;
-        let range = to_coordinate - from_coordinate;
-        debug_assert_ne!(range, 0, "from_coordinate cannot be equal to to_coordinate");
+        let divisor = self.range;
+        let range = divisor.get();
         let factor = (self.to_value - self.from_value) / range as f32;
         let base = self.from_value;
 
@@ -46,13 +70,15 @@ impl GradientParams {
                 });
             }
             Tiling::Repeat => self.fill_with(out, coordinate, |c| {
-                mul_add(floor_mod(c - from_coordinate, range) as f32, factor, base)
+                mul_add(divisor.floor_mod(c - from_coordinate) as f32, factor, base)
             }),
             Tiling::MirroredRepeat => self.fill_with(out, coordinate, |c| {
                 let relative = c - from_coordinate;
-                let tile = floor_div(relative, range);
-                let local = relative - tile * range;
-                let offset = if tile & 1 == 0 { local } else { range - local };
+                let local = divisor.floor_mod(relative);
+                let odd_tile = divisor
+                    .checked_floor_div(relative)
+                    .is_some_and(|tile| tile & 1 != 0);
+                let offset = if odd_tile { range - local } else { local };
                 mul_add(offset as f32, factor, base)
             }),
         }
@@ -74,6 +100,7 @@ impl GradientParams {
 mod tests {
     use super::*;
     use glam::IVec3;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
 
     fn gradient(
         axis: Axis,
@@ -83,14 +110,7 @@ mod tests {
         fv: f32,
         tv: f32,
     ) -> GradientParams {
-        GradientParams {
-            axis,
-            tiling,
-            from,
-            to,
-            from_value: fv,
-            to_value: tv,
-        }
+        GradientParams::new(axis, tiling, from, to, fv, tv).unwrap()
     }
 
     fn run(g: &GradientParams, ext: SampleGrid) -> Vec<f32> {
@@ -109,7 +129,7 @@ mod tests {
         let ext = SampleGrid::new(
             IVec3::new(1, 6, 1),
             IVec3::new(0, -2, 0),
-            IVec3::new(1, 2, 1),
+            GridStep::of(IVec3::new(1, 2, 1)).unwrap(),
         );
         assert_eq!(run(&g, ext), vec![0.0, 0.0, 2.0, 4.0, 6.0, 8.0]);
     }
@@ -117,7 +137,7 @@ mod tests {
     #[test]
     fn a_horizontal_gradient_walks_its_own_axis() {
         let g = gradient(Axis::X, Tiling::ClampToEdge, -8.0, 8.0, -1.0, 1.0);
-        let ext = SampleGrid::new(IVec3::new(4, 1, 1), IVec3::new(-3, 40, 0), IVec3::ONE);
+        let ext = SampleGrid::new(IVec3::new(4, 1, 1), IVec3::new(-3, 40, 0), GridStep::ONE);
         assert_eq!(run(&g, ext), vec![-0.375, -0.25, -0.125, 0.0]);
     }
 
@@ -160,8 +180,14 @@ mod tests {
         let g = gradient(Axis::Y, Tiling::MirroredRepeat, -9.0, 6.0, 0.5, 2.0);
         let step = IVec3::new(1, 4, 1);
         let min = IVec3::new(3, -21, -7);
-        let full = run(&g, SampleGrid::new(IVec3::new(1, 6, 1), min, step));
-        let head = run(&g, SampleGrid::new(IVec3::ONE, min, step));
+        let full = run(
+            &g,
+            SampleGrid::new(IVec3::new(1, 6, 1), min, GridStep::of(step).unwrap()),
+        );
+        let head = run(
+            &g,
+            SampleGrid::new(IVec3::ONE, min, GridStep::of(step).unwrap()),
+        );
         assert_eq!(head[0], full[0]);
     }
 }

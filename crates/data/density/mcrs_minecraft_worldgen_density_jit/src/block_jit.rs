@@ -90,7 +90,7 @@ impl BlockJit {
     ) -> bool {
         let min = volume.min_block();
         let geometry = self.geometry;
-        let one_cell = volume.size() == geometry.step()
+        let one_cell = volume.size() == geometry.step().to_ivec3()
             && volume.step_block() == glam::IVec3::ONE
             && min.x.checked_rem_euclid(geometry.cell_xz) == Some(0)
             && min.y.checked_rem_euclid(geometry.cell_y) == Some(0)
@@ -126,7 +126,7 @@ fn supported(node: &Node, geometry: CellGeometry) -> bool {
         Node::Binary { op, .. } => *op != BinaryOp::Pow,
         Node::Interpolated {
             cell_xz, cell_y, ..
-        } => *cell_xz == geometry.cell_xz && *cell_y == geometry.cell_y,
+        } => cell_xz.get() == geometry.cell_xz && cell_y.get() == geometry.cell_y,
         _ => false,
     }
 }

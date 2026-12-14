@@ -1,13 +1,15 @@
 use crate::aquifer_memory::AquiferMemory;
 use crate::fluid_status::FluidStatus;
 use glam::IVec3;
-use mcrs_minecraft_numeric::floor_div;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random::{Random, RandomSource};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_density_router::RouterKey;
+use std::num::NonZeroU32;
 
 pub(crate) const X_SPACING_SHIFT: i32 = 4;
 pub(crate) const Y_SPACING: i32 = 12;
+const Y_CELLS: Divisor<NonZeroU32> = Divisor::positive(Y_SPACING).unwrap();
 const SAMPLE_OFFSET_X: i32 = -5;
 const SAMPLE_OFFSET_Y: i32 = 1;
 const SAMPLE_OFFSET_Z: i32 = -5;
@@ -115,7 +117,7 @@ fn cells_between(min: IVec3, max: IVec3) -> impl Iterator<Item = IVec3> {
 pub(crate) fn anchor(x: i32, y: i32, z: i32) -> IVec3 {
     IVec3::new(
         (x + SAMPLE_OFFSET_X) >> X_SPACING_SHIFT,
-        floor_div(y + SAMPLE_OFFSET_Y, Y_SPACING),
+        Y_CELLS.floor_div(y + SAMPLE_OFFSET_Y),
         (z + SAMPLE_OFFSET_Z) >> X_SPACING_SHIFT,
     )
 }

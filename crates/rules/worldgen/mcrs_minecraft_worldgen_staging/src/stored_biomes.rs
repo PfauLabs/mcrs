@@ -1,10 +1,12 @@
 use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_minecraft_numeric::floor_mod;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_voxel::SectionPos;
+use std::num::NonZeroU32;
 
 type Container = VoxelPalette<u8, { SectionPos::SIZE }>;
 
 const EDGE: i32 = SectionPos::SIZE as i32;
+const EDGE_CELLS: Divisor<NonZeroU32> = Divisor::positive(EDGE).unwrap();
 
 pub(crate) fn column_cell(first_section_y: i32, section_count: usize, y: i32) -> (usize, usize) {
     if section_count == 0 {
@@ -26,9 +28,9 @@ pub fn stored_biome(sections: &[Container], first_section_y: i32, x: i32, y: i32
         .get(section)
         .and_then(|biomes| {
             biomes.get_cell(
-                floor_mod(x, EDGE) as usize,
+                EDGE_CELLS.floor_mod(x) as usize,
                 local_y,
-                floor_mod(z, EDGE) as usize,
+                EDGE_CELLS.floor_mod(z) as usize,
             )
         })
         .unwrap_or(0)

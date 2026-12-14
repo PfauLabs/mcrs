@@ -101,13 +101,14 @@ fn check_root(
     root: usize,
     mut eval: impl FnMut(&[Interval], IVec3, IVec3) -> Option<Interval>,
 ) -> Option<usize> {
-    let cell = match bounds {
+    let step = match bounds {
         None => router.cell_size()?,
         Some(bounds) => bounds.cell_size()?,
     };
+    let cell = step.to_ivec3();
     let height = router.noise.height.get() as i32;
     let size = lattice_size(cell, height);
-    let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), cell);
+    let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), step);
     let mut lattice = CellLattice::default();
     let mut ws = Workspace::new();
     match bounds {

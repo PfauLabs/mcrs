@@ -4,11 +4,15 @@ use crate::fluid_status::{AIR, FluidStatus};
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_numeric::{floor_div, remap, remap_clamped};
+use mcrs_minecraft_numeric::{Divisor, remap, remap_clamped};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{AquiferConfig, NoiseTerrain};
+use std::num::NonZeroU32;
 
 pub const WAY_BELOW_MIN_Y: i32 = -2032 << 4;
+const SPREAD_CELL_XZ: Divisor<NonZeroU32> = Divisor::positive(16).unwrap();
+const FLUID_CELL_Y: Divisor<NonZeroU32> = Divisor::positive(40).unwrap();
+const LAVA_CELL_XZ: Divisor<NonZeroU32> = Divisor::positive(64).unwrap();
 
 const SURFACE_SAMPLING_OFFSETS_IN_CHUNKS: [[i32; 2]; 13] = [
     [0, 0],
@@ -286,9 +290,9 @@ impl<'a> FluidField<'a> {
             global.level
         } else if partially > 0.0 {
             let (cell_x, cell_y, cell_z) = (
-                floor_div(centre.x, 16),
-                floor_div(centre.y, 40),
-                floor_div(centre.z, 16),
+                SPREAD_CELL_XZ.floor_div(centre.x),
+                FLUID_CELL_Y.floor_div(centre.y),
+                SPREAD_CELL_XZ.floor_div(centre.z),
             );
             let noise = self.sample(spread, IVec3::new(cell_x, cell_y, cell_z));
             let spread = f64::from(noise * 10.0f32);
@@ -308,9 +312,9 @@ impl<'a> FluidField<'a> {
         };
         let root = config.lava;
         let at = IVec3::new(
-            floor_div(centre.x, 64),
-            floor_div(centre.y, 40),
-            floor_div(centre.z, 64),
+            LAVA_CELL_XZ.floor_div(centre.x),
+            FLUID_CELL_Y.floor_div(centre.y),
+            LAVA_CELL_XZ.floor_div(centre.z),
         );
         let noise = self.sample(root, at);
         if f64::from(noise.abs()) > 0.3 {

@@ -1,11 +1,12 @@
 use mcrs_voxel::ColumnPos;
 use std::f64::consts::PI;
+use std::num::NonZeroU32;
 
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::{FrequencyReduction, SpreadType, StructurePlacement};
-use mcrs_minecraft_numeric::floor_div;
+use mcrs_minecraft_numeric::Divisor;
 
 pub const BIOME_SEARCH_QUARTS: i32 = 112 >> 2;
 
@@ -15,7 +16,7 @@ pub struct SpreadPlacement {
     pub frequency: f32,
     pub reduction: FrequencyReduction,
     pub exclusion_chunks: Option<i32>,
-    pub spacing: i32,
+    pub spacing: Divisor<NonZeroU32>,
     pub separation: i32,
     pub spread_type: SpreadType,
 }
@@ -39,17 +40,17 @@ impl SpreadPlacement {
                 .exclusion_zone
                 .as_ref()
                 .map(|zone| zone.chunk_count.0),
-            spacing: spacing.0,
+            spacing: Divisor::positive(spacing.0)?,
             separation: separation.0,
             spread_type: *spread_type,
         })
     }
 
     pub fn potential_chunk(&self, seed: i64, pos: ColumnPos) -> ColumnPos {
-        let grid_x = floor_div(pos.x, self.spacing);
-        let grid_z = floor_div(pos.z, self.spacing);
+        let grid_x = self.spacing.floor_div(pos.x);
+        let grid_z = self.spacing.floor_div(pos.z);
         let mut rng = LegacyRandom::large_feature_with_salt(seed, grid_x, grid_z, self.salt);
-        let limit = self.spacing - self.separation;
+        let limit = self.spacing.get() - self.separation;
         let spread = |rng: &mut LegacyRandom| match self.spread_type {
             SpreadType::Linear => rng.next_i32_bound(limit),
             SpreadType::Triangular => (rng.next_i32_bound(limit) + rng.next_i32_bound(limit)) / 2,
@@ -57,8 +58,8 @@ impl SpreadPlacement {
         let offset_x = spread(&mut rng);
         let offset_z = spread(&mut rng);
         ColumnPos::new(
-            grid_x * self.spacing + offset_x,
-            grid_z * self.spacing + offset_z,
+            grid_x * self.spacing.get() + offset_x,
+            grid_z * self.spacing.get() + offset_z,
         )
     }
 
@@ -287,7 +288,7 @@ mod tests {
             frequency: 1.0,
             reduction: FrequencyReduction::Default,
             exclusion_chunks: None,
-            spacing,
+            spacing: Divisor::positive(spacing).unwrap(),
             separation,
             spread_type,
         }

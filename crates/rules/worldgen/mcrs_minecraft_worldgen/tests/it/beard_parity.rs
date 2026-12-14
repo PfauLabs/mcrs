@@ -2,6 +2,7 @@ use bytes::{Buf, Bytes};
 use glam::IVec3;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_noise::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_worldgen::beard::{
     Beard, BeardScratch, JunctionPoint, KERNEL, KERNEL_LEN, Rigid,
 };
@@ -80,7 +81,7 @@ fn read_dump() -> Result<(Vec<f32>, Vec<Case>), String> {
             let min = read_ivec3(&mut r);
             let size = read_ivec3(&mut r);
             let step = read_ivec3(&mut r);
-            let grid = SampleGrid::new(size, min, step);
+            let grid = SampleGrid::new(size, min, GridStep::of(step).unwrap());
             let expected = (0..grid.len()).map(|_| r.get_f32_le()).collect();
             Ok(Case {
                 name,

@@ -1,9 +1,11 @@
 use crate::cell_interpolation::CellInterpolation;
+use core::num::NonZeroU32;
 use glam::IVec3;
 use mcrs_minecraft_noise::kernel::each_column;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_noise::strata::{AXIS_Y, Axes};
-use mcrs_minecraft_numeric as numeric;
+
+use mcrs_minecraft_numeric::Divisor;
 
 const CELL_CORNERS: [IVec3; 8] = [
     IVec3::new(0, 0, 0),
@@ -30,8 +32,8 @@ impl Lattice {
         &mut self,
         volume: &SampleGrid,
         axes: Axes,
-        cell_xz: i32,
-        cell_y: i32,
+        cell_xz: Divisor<NonZeroU32>,
+        cell_y: Divisor<NonZeroU32>,
         fill: impl FnOnce(&SampleGrid, &mut [f32]),
     ) {
         let direct = is_lattice_volume(volume, cell_xz, cell_y);
@@ -60,7 +62,13 @@ impl Lattice {
     }
 
     #[inline]
-    pub(crate) fn fill(&self, out: &mut [f32], ext: &SampleGrid, cell_xz: i32, cell_y: i32) {
+    pub(crate) fn fill(
+        &self,
+        out: &mut [f32],
+        ext: &SampleGrid,
+        cell_xz: Divisor<NonZeroU32>,
+        cell_y: Divisor<NonZeroU32>,
+    ) {
         let Some(lattice) = &self.volume else {
             out.fill(0.0);
             return;
@@ -93,11 +101,11 @@ impl Lattice {
     #[inline]
     pub(crate) fn corners(&self, min: IVec3) -> Option<[f32; 8]> {
         let lattice = self.volume.filter(|_| !self.direct)?;
-        let step = lattice.step_block();
+        let step = lattice.step();
         let offset = min - lattice.min_block();
-        let x = numeric::floor_div(offset.x, step.x);
-        let y = numeric::floor_div(offset.y, step.y);
-        let z = numeric::floor_div(offset.z, step.z);
+        let x = step.x.floor_div(offset.x);
+        let y = step.y.floor_div(offset.y);
+        let z = step.z.floor_div(offset.z);
         Some(CELL_CORNERS.map(|corner| {
             let index = lattice.index_unchecked(x + corner.x, y + corner.y, z + corner.z);
             self.values.get(index).copied().unwrap_or_default()
@@ -114,33 +122,50 @@ impl Lattice {
     }
 }
 
-fn is_lattice_volume(volume: &SampleGrid, cell_xz: i32, cell_y: i32) -> bool {
-    let (size, min, step) = (volume.size(), volume.min_block(), volume.step_block());
+fn is_lattice_volume(
+    volume: &SampleGrid,
+    cell_xz: Divisor<NonZeroU32>,
+    cell_y: Divisor<NonZeroU32>,
+) -> bool {
+    let (size, min, step) = (volume.size(), volume.min_block(), volume.step());
     (step.x == cell_xz || size.x == 1)
         && (step.y == cell_y || size.y == 1)
         && (step.z == cell_xz || size.z == 1)
-        && numeric::floor_mod(min.x, cell_xz) == 0
-        && numeric::floor_mod(min.y, cell_y) == 0
-        && numeric::floor_mod(min.z, cell_xz) == 0
+        && cell_xz.floor_mod(min.x) == 0
+        && cell_y.floor_mod(min.y) == 0
+        && cell_xz.floor_mod(min.z) == 0
 }
 
-fn lattice_volume(volume: &SampleGrid, axes: Axes, cell_xz: i32, cell_y: i32) -> SampleGrid {
+fn lattice_volume(
+    volume: &SampleGrid,
+    axes: Axes,
+    cell_xz: Divisor<NonZeroU32>,
+    cell_y: Divisor<NonZeroU32>,
+) -> SampleGrid {
     let (size, min, step) = (volume.size(), volume.min_block(), volume.step_block());
     let last_y = if axes & AXIS_Y != 0 {
         min.y + (size.y - 1) * step.y
     } else {
         min.y
     };
-    let cell = IVec3::new(cell_xz, cell_y, cell_xz);
+    let cell = GridStep {
+        x: cell_xz,
+        y: cell_y,
+        z: cell_xz,
+    };
     let first = IVec3::new(
-        numeric::floor_div(min.x, cell_xz),
-        numeric::floor_div(min.y, cell_y),
-        numeric::floor_div(min.z, cell_xz),
+        cell_xz.floor_div(min.x),
+        cell_y.floor_div(min.y),
+        cell_xz.floor_div(min.z),
     );
     let last = IVec3::new(
-        numeric::floor_div(min.x + (size.x - 1) * step.x, cell_xz),
-        numeric::floor_div(last_y, cell_y),
-        numeric::floor_div(min.z + (size.z - 1) * step.z, cell_xz),
+        cell_xz.floor_div(min.x + (size.x - 1) * step.x),
+        cell_y.floor_div(last_y),
+        cell_xz.floor_div(min.z + (size.z - 1) * step.z),
     );
-    SampleGrid::new(last - first + IVec3::splat(2), first * cell, cell)
+    SampleGrid::new(
+        last - first + IVec3::splat(2),
+        first * cell.to_ivec3(),
+        cell,
+    )
 }

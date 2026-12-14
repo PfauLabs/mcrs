@@ -83,7 +83,7 @@ impl CellJit {
         let min = volume.min_block();
         let geometry = self.geometry;
         let above = min.y - geometry.min_y;
-        let aligned = volume.step_block() == geometry.step()
+        let aligned = volume.step() == geometry.step()
             && size.cmpgt(IVec3::ZERO).all()
             && above >= 0
             && above % geometry.cell_y == 0;

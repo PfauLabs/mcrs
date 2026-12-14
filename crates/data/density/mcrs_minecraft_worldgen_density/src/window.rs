@@ -29,7 +29,7 @@ impl Window {
                 volume.block_y(rows.start as i32),
                 volume.block_z(z as i32),
             ),
-            volume.step_block(),
+            volume.step(),
         );
         Self {
             grid,

@@ -157,7 +157,7 @@ impl ColumnBound {
         let plane = SampleGrid::new(
             IVec3::new(size.x, 1, size.z),
             lattice.min_block(),
-            lattice.step_block(),
+            lattice.step(),
         );
         seeds.fill(self.key, program, ws, plane, self.gather.as_ref());
 
@@ -360,7 +360,9 @@ mod tests {
     use super::*;
     use crate::router_key::RouterBuild;
     use mcrs_minecraft_core::Axis;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::strata::ALL_AXES;
+    use mcrs_minecraft_numeric::Divisor;
     use mcrs_minecraft_worldgen_density::density_node::BinaryOp;
     use mcrs_minecraft_worldgen_density::gradient::GradientParams;
     use mcrs_minecraft_worldgen_density_function::Tiling;
@@ -369,19 +371,14 @@ mod tests {
     fn a_top_surface_probe_is_not_bounded_by_the_band_of_its_upper_bound() {
         let nodes = vec![
             Node::Constant(1.0),
-            Node::Gradient(GradientParams {
-                axis: Axis::Y,
-                tiling: Tiling::ClampToEdge,
-                from: 0.0,
-                to: 16.0,
-                from_value: 16.0,
-                to_value: 0.0,
-            }),
+            Node::Gradient(
+                GradientParams::new(Axis::Y, Tiling::ClampToEdge, 0.0, 16.0, 16.0, 0.0).unwrap(),
+            ),
             Node::FindTopSurface {
                 density: 0,
                 upper_bound: 1,
                 lower_bound: -64,
-                cell_height: 8,
+                cell_height: Divisor::positive(8).unwrap(),
                 hoisted: Box::new([]),
             },
             Node::Constant(-8.0),
@@ -392,8 +389,8 @@ mod tests {
             },
             Node::Interpolated {
                 input: 4,
-                cell_xz: 4,
-                cell_y: 8,
+                cell_xz: Divisor::positive(4).unwrap(),
+                cell_y: Divisor::positive(8).unwrap(),
                 cell: 0,
             },
         ];
@@ -407,7 +404,11 @@ mod tests {
         )
         .expect("one axis set and one range per node");
         let cells = CellBounds::new(&program, 5);
-        let lattice = SampleGrid::new(IVec3::new(2, 5, 2), IVec3::ZERO, IVec3::new(4, 8, 4));
+        let lattice = SampleGrid::new(
+            IVec3::new(2, 5, 2),
+            IVec3::ZERO,
+            GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
+        );
         let top = lattice.size().y - 1;
         let first_air = cells
             .chain_input()

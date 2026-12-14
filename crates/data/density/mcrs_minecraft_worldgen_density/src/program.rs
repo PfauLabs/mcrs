@@ -5,7 +5,7 @@ use crate::lattice::Lattice;
 use crate::noise_node::{SamplerId, ShiftedScratch};
 use crate::program_shape_error::ProgramShapeError;
 use crate::window::{Window, element};
-use core::num::NonZeroUsize;
+use core::num::{NonZeroU32, NonZeroUsize};
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_core::Axis;
@@ -15,12 +15,12 @@ use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::kernel::{
     Runs, at, each_column, map_columns, zip2_columns, zip3_columns,
 };
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_noise::strata::{
     ALL_AXES, AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES, extent, run_len, stratum,
 };
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_numeric::{self as numeric, Divisor};
 
 pub const FAST_PROFILE: bool = cfg!(feature = "fast");
 
@@ -63,7 +63,7 @@ struct Descent<'a> {
     density: NodeId,
     upper_bound: NodeId,
     lower_bound: i32,
-    cell_height: i32,
+    cell_height: Divisor<NonZeroU32>,
     hoisted: &'a [NodeId],
     seeded: Option<SeededPlan>,
 }
@@ -916,7 +916,7 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
         Axis::Y => (size.y, min.y) = (1, coordinate),
         Axis::Z => (size.z, min.z) = (1, coordinate),
     }
-    SampleGrid::new(size, min, ext.step_block())
+    SampleGrid::new(size, min, ext.step())
 }
 
 impl Gather {
@@ -1270,6 +1270,11 @@ impl Descent<'_> {
             hoisted,
             seeded,
         } = self;
+        let step = GridStep {
+            y: cell_height,
+            ..GridStep::ONE
+        };
+        let cell_height = cell_height.get();
 
         let upper = if program.axes_of(upper_bound) & AXIS_Y == 0 {
             let buf = ws.read(program, upper_bound, volume);
@@ -1326,7 +1331,7 @@ impl Descent<'_> {
             let span = SampleGrid::new(
                 IVec3::new(1, count as i32, 1),
                 IVec3::new(bx, min_y, bz),
-                IVec3::new(1, cell_height, 1),
+                step,
             );
             let filled = seeded.is_some_and(|seeded| {
                 program.fill_seeded(&mut nested, &span, seeded, &seed, &mut probe)
@@ -1448,14 +1453,9 @@ mod tests {
     use mcrs_minecraft_worldgen_density_function::{DistanceMetric, Tiling};
 
     fn gradient(axis: Axis, from: f32, to: f32, from_value: f32, to_value: f32) -> Node {
-        Node::Gradient(GradientParams {
-            axis,
-            tiling: Tiling::ClampToEdge,
-            from,
-            to,
-            from_value,
-            to_value,
-        })
+        Node::Gradient(
+            GradientParams::new(axis, Tiling::ClampToEdge, from, to, from_value, to_value).unwrap(),
+        )
     }
 
     fn program(nodes: Vec<Node>, axes: Vec<Axes>, roots: Vec<NodeId>) -> Program {
@@ -1594,8 +1594,8 @@ mod tests {
             },
             Node::Interpolated {
                 input: 1,
-                cell_xz,
-                cell_y: 4,
+                cell_xz: Divisor::positive(cell_xz).unwrap(),
+                cell_y: Divisor::positive(4).unwrap(),
                 cell: 0,
             },
         ];
@@ -1605,7 +1605,11 @@ mod tests {
     #[test]
     fn a_volume_that_is_the_cell_lattice_passes_the_input_through() {
         let p = squared_gradient_interpolated(4);
-        let v = SampleGrid::new(IVec3::new(3, 1, 1), IVec3::ZERO, IVec3::new(4, 4, 4));
+        let v = SampleGrid::new(
+            IVec3::new(3, 1, 1),
+            IVec3::ZERO,
+            GridStep::of(IVec3::new(4, 4, 4)).unwrap(),
+        );
         assert_eq!(run(&p, &v, 0), vec![0.0, 16.0, 64.0]);
     }
 
@@ -1670,7 +1674,7 @@ mod tests {
                 density: 0,
                 upper_bound: 1,
                 lower_bound,
-                cell_height: 8,
+                cell_height: Divisor::positive(8).unwrap(),
                 hoisted: Box::new([]),
             },
         ];

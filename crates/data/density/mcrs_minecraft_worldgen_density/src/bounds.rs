@@ -286,14 +286,7 @@ mod tests {
     use super::*;
 
     fn gradient(tiling: Tiling) -> GradientParams {
-        GradientParams {
-            axis: Axis::Y,
-            tiling,
-            from: -64.0,
-            to: 320.0,
-            from_value: -64.0,
-            to_value: 320.0,
-        }
+        GradientParams::new(Axis::Y, tiling, -64.0, 320.0, -64.0, 320.0).unwrap()
     }
 
     fn over(g: &GradientParams, lo: i32, hi: i32) -> Interval {

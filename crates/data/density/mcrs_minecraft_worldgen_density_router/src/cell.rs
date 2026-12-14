@@ -1,7 +1,7 @@
 use crate::cell_lattice::CellLattice;
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
 use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId, UnaryOp};
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, SeededPlan, Workspace};
@@ -10,7 +10,7 @@ use mcrs_minecraft_worldgen_density_jit::CellJit;
 #[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
 
-const DEFAULT_CELL: IVec3 = IVec3::new(4, 8, 4);
+const DEFAULT_CELL: GridStep = GridStep::of(IVec3::new(4, 8, 4)).unwrap();
 
 pub const CELL_BOUNDS_SLACK: f32 = 1e-5;
 
@@ -32,7 +32,7 @@ pub struct CellBounds {
     terms: Box<[NodeId]>,
     slot: Box<[u32]>,
     root: NodeId,
-    cell_size: Option<IVec3>,
+    cell_size: Option<GridStep>,
     boundable: bool,
 }
 
@@ -76,14 +76,17 @@ impl CellBounds {
         let mut geometries = wrappers.iter().filter_map(|&id| match program.node(id) {
             Node::Interpolated {
                 cell_xz, cell_y, ..
-            } => Some(IVec3::new(*cell_xz, *cell_y, *cell_xz)),
+            } => Some(GridStep {
+                x: *cell_xz,
+                y: *cell_y,
+                z: *cell_xz,
+            }),
             _ => None,
         });
         let first = geometries.next();
         let cell_size = geometries
             .all(|g| Some(g) == first)
-            .then(|| first.unwrap_or(DEFAULT_CELL))
-            .filter(|cell| cell.cmpgt(IVec3::ZERO).all());
+            .then(|| first.unwrap_or(DEFAULT_CELL));
 
         let mut slot = vec![NO_SLOT; program.len()];
         for (index, &id) in terms.iter().enumerate() {
@@ -110,7 +113,7 @@ impl CellBounds {
     }
 
     #[inline]
-    pub fn cell_size(&self) -> Option<IVec3> {
+    pub fn cell_size(&self) -> Option<GridStep> {
         self.cell_size
     }
 

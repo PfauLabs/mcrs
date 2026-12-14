@@ -1,41 +1,52 @@
 use core::num::NonZeroU32;
 use glam::IVec3;
+use mcrs_minecraft_noise::sample_grid::GridStep;
+use mcrs_minecraft_numeric::Divisor;
 
-const COLUMN_WIDTH: i32 = 16;
+const COLUMN_WIDTH: Divisor<NonZeroU32> = Divisor::positive(16).unwrap();
 
 #[derive(Clone, Copy)]
 pub(crate) struct VeinGrid {
-    cell: IVec3,
+    step: GridStep,
     size: IVec3,
 }
 
 impl VeinGrid {
-    pub(crate) fn cells(cell: IVec3, height: NonZeroU32) -> Option<Self> {
+    pub(crate) fn cells(step: GridStep, height: NonZeroU32) -> Option<Self> {
         let height = i32::try_from(height.get()).ok()?;
-        if cell.cmple(IVec3::ZERO).any()
-            || COLUMN_WIDTH % cell.x != 0
-            || COLUMN_WIDTH % cell.z != 0
-            || height % cell.y != 0
+        let width = COLUMN_WIDTH.get();
+        if step.x.floor_mod(width) != 0
+            || step.z.floor_mod(width) != 0
+            || step.y.floor_mod(height) != 0
         {
             return None;
         }
         Some(Self {
-            cell,
-            size: IVec3::new(COLUMN_WIDTH, height, COLUMN_WIDTH) / cell,
+            step,
+            size: IVec3::new(width, height, width) / step.to_ivec3(),
         })
     }
 
-    pub(crate) fn column(height: NonZeroU32) -> Self {
-        let height = i32::try_from(height.get()).unwrap_or(i32::MAX);
-        Self {
-            cell: IVec3::new(COLUMN_WIDTH, height, COLUMN_WIDTH),
+    pub(crate) fn column(height: NonZeroU32) -> Option<Self> {
+        let height = Divisor::positive(i32::try_from(height.get()).ok()?)?;
+        Some(Self {
+            step: GridStep {
+                x: COLUMN_WIDTH,
+                y: height,
+                z: COLUMN_WIDTH,
+            },
             size: IVec3::ONE,
-        }
+        })
     }
 
     #[inline]
     pub(crate) fn cell(&self) -> IVec3 {
-        self.cell
+        self.step.to_ivec3()
+    }
+
+    #[inline]
+    pub(crate) fn step(&self) -> GridStep {
+        self.step
     }
 
     #[inline]
@@ -61,7 +72,9 @@ mod tests {
         for (cell, height, size) in cases {
             let height = NonZeroU32::new(height).unwrap();
             assert_eq!(
-                VeinGrid::cells(cell, height).map(|grid| grid.size()),
+                GridStep::of(cell)
+                    .and_then(|step| VeinGrid::cells(step, height))
+                    .map(|grid| grid.size()),
                 size,
                 "{cell} over {height}"
             );

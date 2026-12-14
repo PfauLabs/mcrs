@@ -1,6 +1,5 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, NoiseRouter, RouterKey};
 use std::collections::HashMap;
@@ -17,20 +16,21 @@ pub struct ProbeLattice {
 
 impl ProbeLattice {
     pub(crate) fn pin(&mut self, router: &NoiseRouter, ws: &mut Workspace, x: i32, z: i32) {
-        let Some(cell) = router.cell_size() else {
+        let Some(step) = router.cell_size() else {
             return;
         };
+        let cell = step.to_ivec3();
         let (min_y, height) = (router.noise.min_y, router.noise.height.get() as i32);
         if min_y % cell.y != 0 || height % cell.y != 0 {
             return;
         }
         let rows = height / cell.y + 1;
         let base = IVec3::new(
-            floor_div(x, cell.x) * cell.x,
+            step.x.floor_div(x) * cell.x,
             min_y,
-            floor_div(z, cell.z) * cell.z,
+            step.z.floor_div(z) * cell.z,
         );
-        let lattice = SampleGrid::new(IVec3::new(2, rows, 2), base, cell);
+        let lattice = SampleGrid::new(IVec3::new(2, rows, 2), base, step);
         router.reset_cell_lattice(&mut self.lattice, &lattice);
         if self.lattice.is_empty() {
             return;
@@ -46,7 +46,7 @@ impl ProbeLattice {
                 let column = match self.columns.entry((at.x, at.z)) {
                     Entry::Occupied(entry) => entry.into_mut(),
                     Entry::Vacant(entry) => {
-                        let nodes = SampleGrid::new(IVec3::new(1, rows, 1), at, cell);
+                        let nodes = SampleGrid::new(IVec3::new(1, rows, 1), at, step);
                         router.fill_cell_inputs(
                             ws,
                             &nodes,

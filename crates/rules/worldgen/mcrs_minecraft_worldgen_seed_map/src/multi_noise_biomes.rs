@@ -3,7 +3,7 @@ use mcrs_minecraft_biome::climate::{ClimateCursor, ParameterList, ParameterPoint
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::{Id, NarrowError};
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -131,7 +131,7 @@ pub fn climate_target_at(
     let volume = SampleGrid::new(
         IVec3::ONE,
         IVec3::new(quart_x * 4, quart_y * 4, quart_z * 4),
-        IVec3::ONE,
+        GridStep::ONE,
     );
     let mut values = [0.0f32; 6];
     router.fill_climate(ws, &volume, &mut values);

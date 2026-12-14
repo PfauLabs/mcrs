@@ -3,6 +3,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_fixtures::{FixtureFile, fixture};
 use mcrs_minecraft_noise::proto::NoiseParam;
+use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
@@ -114,7 +115,7 @@ fn fill(router: &NoiseRouter, root: usize, v: &DumpVolume) -> Vec<f32> {
     let volume = SampleGrid::new(
         IVec3::from_array(v.size),
         IVec3::from_array(v.min),
-        IVec3::from_array(v.step),
+        GridStep::of(IVec3::from_array(v.step)).unwrap(),
     );
     let mut out = vec![f32::NAN; volume.len()];
     let mut ws = Workspace::new();

@@ -1,7 +1,9 @@
-use mcrs_minecraft_numeric::floor_div;
+use mcrs_minecraft_noise::sample_grid::GridStep;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::HashMap;
+use std::num::NonZeroU32;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -72,6 +74,7 @@ impl BiomeLookup {
 }
 
 pub const MAX_STRUCTURE_DISTANCE: i32 = 8;
+const QUART_STEP: GridStep = GridStep::splat(Divisor::positive(4).unwrap());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StartTile {
@@ -83,11 +86,12 @@ const _: () = assert!(StartTile::SIDE == 2 * MAX_STRUCTURE_DISTANCE);
 
 impl StartTile {
     pub const SIDE: i32 = 16;
+    const SIDE_STEP: Divisor<NonZeroU32> = Divisor::positive(Self::SIDE).unwrap();
 
     pub fn containing(chunk: ColumnPos) -> StartTile {
         StartTile {
-            x: floor_div(chunk.x, Self::SIDE),
-            z: floor_div(chunk.z, Self::SIDE),
+            x: Self::SIDE_STEP.floor_div(chunk.x),
+            z: Self::SIDE_STEP.floor_div(chunk.z),
         }
     }
 
@@ -334,24 +338,18 @@ impl StructureIndex {
             let placement = &frozen_set.placement;
             match placement {
                 StructurePlacement::RandomSpread { .. } => match SpreadPlacement::of(placement) {
-                    Some(spread) if spread.spacing > 0 => {
-                        for grid_x in
-                            floor_div(min.x, spread.spacing)..=floor_div(max.x, spread.spacing)
-                        {
-                            for grid_z in
-                                floor_div(min.z, spread.spacing)..=floor_div(max.z, spread.spacing)
-                            {
+                    Some(spread) => {
+                        let step = spread.spacing;
+                        for grid_x in step.floor_div(min.x)..=step.floor_div(max.x) {
+                            for grid_z in step.floor_div(min.z)..=step.floor_div(max.z) {
                                 candidates.push(spread.potential_chunk(
                                     self.inputs.seed,
-                                    ColumnPos::new(
-                                        grid_x * spread.spacing,
-                                        grid_z * spread.spacing,
-                                    ),
+                                    ColumnPos::new(grid_x * step.get(), grid_z * step.get()),
                                 ));
                             }
                         }
                     }
-                    _ => {
+                    None => {
                         for x in min.x..=max.x {
                             for z in min.z..=max.z {
                                 candidates.push(ColumnPos::new(x, z));
@@ -718,7 +716,7 @@ fn plane_admits(
     let volume = SampleGrid::new(
         IVec3::new(side, 1, side),
         IVec3::new(quart_x * 4, 0, quart_z * 4),
-        IVec3::splat(4),
+        QUART_STEP,
     );
     let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
     router.fill_climate(ws, &volume, &mut values);
@@ -814,7 +812,7 @@ impl SiteWorld for View<'_> {
         let volume = SampleGrid::new(
             IVec3::new(1, cells as i32, 1),
             IVec3::new((x >> 2) * 4, min_quart_y * 4, (z >> 2) * 4),
-            IVec3::splat(4),
+            QUART_STEP,
         );
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
@@ -853,7 +851,7 @@ impl SiteWorld for View<'_> {
         };
         let size = hi - lo + IVec3::ONE;
         let cells = (size.x * size.y * size.z) as usize;
-        let volume = SampleGrid::new(size, lo * 4, IVec3::splat(4));
+        let volume = SampleGrid::new(size, lo * 4, QUART_STEP);
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
             .inputs

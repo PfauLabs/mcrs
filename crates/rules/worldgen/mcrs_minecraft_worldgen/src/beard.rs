@@ -1,5 +1,4 @@
 use mcrs_minecraft_noise::SampleGrid;
-use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_trig::inverse_sqrt_estimate;
 use mcrs_minecraft_worldgen_density_function::{DensityFunctionHolder, ProtoDensityFunction};
@@ -175,13 +174,13 @@ impl Beard {
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
             return;
         };
-        let (min, step, size) = (grid.min_block(), grid.step_block(), grid.size());
-        let lo_x = floor_div(0.max(affected.min.x - min.x), step.x);
-        let lo_y = floor_div(0.max(affected.min.y - min.y), step.y);
-        let lo_z = floor_div(0.max(affected.min.z - min.z), step.z);
-        let hi_x = (size.x - 1).min(floor_div(affected.max.x - min.x, step.x));
-        let hi_y = (size.y - 1).min(floor_div(affected.max.y - min.y, step.y));
-        let hi_z = (size.z - 1).min(floor_div(affected.max.z - min.z, step.z));
+        let (min, step, size) = (grid.min_block(), grid.step(), grid.size());
+        let lo_x = step.x.floor_div(0.max(affected.min.x - min.x));
+        let lo_y = step.y.floor_div(0.max(affected.min.y - min.y));
+        let lo_z = step.z.floor_div(0.max(affected.min.z - min.z));
+        let hi_x = (size.x - 1).min(step.x.floor_div(affected.max.x - min.x));
+        let hi_y = (size.y - 1).min(step.y.floor_div(affected.max.y - min.y));
+        let hi_z = (size.z - 1).min(step.z.floor_div(affected.max.z - min.z));
 
         let kernel = &*KERNEL;
         for z in lo_z..=hi_z {
@@ -485,6 +484,7 @@ fn contains_beardifier(
 mod tests {
     use super::*;
     use glam::IVec3;
+    use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_density_function::Df;
 
@@ -691,7 +691,7 @@ mod tests {
         let grid = SampleGrid::new(
             IVec3::new(5, 49, 5),
             IVec3::new(0, -64, 0),
-            IVec3::new(4, 8, 4),
+            GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
         let mut out = vec![-0.0f32; grid.len()];
         beard.fill(&grid, &mut out, &mut BeardScratch::default());
@@ -727,7 +727,7 @@ mod tests {
         let grid = SampleGrid::new(
             IVec3::new(5, 49, 5),
             IVec3::new(-4, -64, -4),
-            IVec3::new(4, 8, 4),
+            GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
         let mut out = vec![0.0f32; grid.len()];
         beard.fill(&grid, &mut out, &mut BeardScratch::default());

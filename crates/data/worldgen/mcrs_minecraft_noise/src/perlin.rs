@@ -293,6 +293,7 @@ mod modern {
 #[cfg(all(test, feature = "fast"))]
 mod point_batch {
     use crate::normal::create_parity;
+    use crate::sample_grid::GridStep;
     use crate::sample_grid::SampleGrid;
     use crate::stack::PlaneScale;
     use glam::IVec3;
@@ -344,13 +345,17 @@ mod point_batch {
             SampleGrid::new(
                 IVec3::new(5, 1, 3),
                 IVec3::new(-37, 9, 1_204),
-                IVec3::new(4, 1, 4),
+                GridStep::of(IVec3::new(4, 1, 4)).unwrap(),
             ),
-            SampleGrid::new(IVec3::ONE, IVec3::new(1 << 26, -64, -(1 << 25)), IVec3::ONE),
+            SampleGrid::new(
+                IVec3::ONE,
+                IVec3::new(1 << 26, -64, -(1 << 25)),
+                GridStep::ONE,
+            ),
             SampleGrid::new(
                 IVec3::new(9, 1, 2),
                 IVec3::new(30_000_000, 0, -7),
-                IVec3::new(16, 1, 16),
+                GridStep::of(IVec3::new(16, 1, 16)).unwrap(),
             ),
         ];
         let scale = PlaneScale {

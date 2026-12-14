@@ -252,23 +252,26 @@ pub(crate) fn interpolation_hull(corners: Interval, cell_y: i32) -> Interval {
 mod tests {
     use super::*;
     use mcrs_minecraft_core::Axis;
-    use mcrs_minecraft_noise::sample_grid::SampleGrid;
+    use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
     use mcrs_minecraft_worldgen_density::density_node::{Node, UnaryOp};
     use mcrs_minecraft_worldgen_density::gradient::GradientParams;
     use mcrs_minecraft_worldgen_density::program::{Program, Workspace};
     use mcrs_minecraft_worldgen_density_function::Tiling;
 
-    fn interpolated_program(cell: IVec3) -> Program {
+    fn interpolated_program(cell: GridStep) -> Program {
         let gradient = |axis: Axis, from_value: f32, to_value: f32| {
-            Node::Gradient(GradientParams {
-                axis,
-                tiling: Tiling::ClampToEdge,
-                from: -128.0,
-                to: 128.0,
-                from_value,
-                to_value,
-            })
+            Node::Gradient(
+                GradientParams::new(
+                    axis,
+                    Tiling::ClampToEdge,
+                    -128.0,
+                    128.0,
+                    from_value,
+                    to_value,
+                )
+                .unwrap(),
+            )
         };
         let nodes = vec![
             gradient(Axis::X, -3.0, 5.0),
@@ -298,7 +301,8 @@ mod tests {
     #[test]
     fn a_sampled_range_contains_every_value_the_fill_writes() {
         const CELL: IVec3 = IVec3::new(4, 8, 4);
-        let program = interpolated_program(CELL);
+        const STEP: GridStep = GridStep::of(CELL).unwrap();
+        let program = interpolated_program(STEP);
         let mut ws = Workspace::new();
         let (mut checked, mut tighter) = (0, 0);
 
@@ -307,7 +311,7 @@ mod tests {
                 for base_y in [-64, -8, 0, 24, 56] {
                     let origin = IVec3::new(base_x, base_y, base_z);
 
-                    let lattice = SampleGrid::new(IVec3::splat(2), origin, CELL);
+                    let lattice = SampleGrid::new(IVec3::splat(2), origin, STEP);
                     let mut corners = vec![0.0f32; lattice.len()];
                     program.fill(&mut ws, &lattice, 0, &mut corners);
                     let bound = sampled_range(CELL, |dx, dy, dz| {
@@ -347,19 +351,23 @@ mod tests {
     #[test]
     fn a_corner_hull_contains_every_value_the_fill_writes_at_a_large_magnitude() {
         const CELL: IVec3 = IVec3::new(4, 8, 4);
+        const STEP: GridStep = GridStep::of(CELL).unwrap();
         let nodes = vec![
-            Node::Gradient(GradientParams {
-                axis: Axis::Y,
-                tiling: Tiling::ClampToEdge,
-                from: 0.0,
-                to: 8.0,
-                from_value: 16_777_238.0,
-                to_value: 16_777_248.0,
-            }),
+            Node::Gradient(
+                GradientParams::new(
+                    Axis::Y,
+                    Tiling::ClampToEdge,
+                    0.0,
+                    8.0,
+                    16_777_238.0,
+                    16_777_248.0,
+                )
+                .unwrap(),
+            ),
             Node::Interpolated {
                 input: 0,
-                cell_xz: CELL.x,
-                cell_y: CELL.y,
+                cell_xz: STEP.x,
+                cell_y: STEP.y,
                 cell: 0,
             },
         ];
@@ -373,7 +381,7 @@ mod tests {
         .expect("one axis set and one range per node");
         let mut ws = Workspace::new();
 
-        let lattice = SampleGrid::new(IVec3::splat(2), IVec3::ZERO, CELL);
+        let lattice = SampleGrid::new(IVec3::splat(2), IVec3::ZERO, STEP);
         let mut corners = vec![0.0f32; lattice.len()];
         program.fill(&mut ws, &lattice, 0, &mut corners);
         let mut hull = Vec::new();

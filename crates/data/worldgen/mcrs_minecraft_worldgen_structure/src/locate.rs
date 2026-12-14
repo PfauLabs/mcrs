@@ -96,8 +96,12 @@ fn perimeter_hit(
             if !(x_edge || z_edge) {
                 continue;
             }
-            let sector_x = chunk_origin.x.wrapping_add(config.spacing.wrapping_mul(x));
-            let sector_z = chunk_origin.z.wrapping_add(config.spacing.wrapping_mul(z));
+            let sector_x = chunk_origin
+                .x
+                .wrapping_add(config.spacing.get().wrapping_mul(x));
+            let sector_z = chunk_origin
+                .z
+                .wrapping_add(config.spacing.get().wrapping_mul(z));
             let target = config.potential_chunk(seed, ColumnPos::new(sector_x, sector_z));
             if let Some(hit) = generating_at(entry, target, present) {
                 return Some(hit);

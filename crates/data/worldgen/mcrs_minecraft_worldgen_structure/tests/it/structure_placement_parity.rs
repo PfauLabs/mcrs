@@ -129,7 +129,7 @@ mod exhaustive {
             for set in seed.dims.iter().flat_map(|dim| &dim.sets) {
                 let (placement, _) = placements.spread(&set.id);
                 assert_eq!(
-                    (placement.spacing, placement.separation),
+                    (placement.spacing.get(), placement.separation),
                     (set.spacing, set.separation),
                     "{}",
                     set.id

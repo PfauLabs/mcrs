@@ -1,21 +1,23 @@
+use core::num::NonZeroU32;
+
 use glam::IVec3;
 use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_numeric::Divisor;
 
 pub(crate) struct CellInterpolation<'a> {
     lattice: &'a SampleGrid,
     values: &'a [f32],
-    cell_xz: i32,
-    cell_y: i32,
+    cell_xz: Divisor<NonZeroU32>,
+    cell_y: Divisor<NonZeroU32>,
 }
 
 impl<'a> CellInterpolation<'a> {
     pub(crate) fn new(
         lattice: &'a SampleGrid,
         values: &'a [f32],
-        cell_xz: i32,
-        cell_y: i32,
+        cell_xz: Divisor<NonZeroU32>,
+        cell_y: Divisor<NonZeroU32>,
     ) -> Self {
         Self {
             lattice,
@@ -29,25 +31,26 @@ impl<'a> CellInterpolation<'a> {
         let Self {
             lattice,
             values,
-            cell_xz,
-            cell_y,
+            cell_xz: xz,
+            cell_y: cy,
         } = *self;
+        let (cell_xz, cell_y) = (xz.get(), cy.get());
         let inv_xz = 1.0 / cell_xz as f32;
         let inv_y = 1.0 / cell_y as f32;
-        let x_in_cell = numeric::floor_mod(bx, cell_xz);
-        let z_in_cell = numeric::floor_mod(bz, cell_xz);
+        let x_in_cell = xz.floor_mod(bx);
+        let z_in_cell = xz.floor_mod(bz);
         let alpha_x = x_in_cell as f32 * inv_xz;
         let alpha_z = z_in_cell as f32 * inv_xz;
         let ix = (bx - x_in_cell - lattice.min_block().x) / cell_xz;
         let iz = (bz - z_in_cell - lattice.min_block().z) / cell_xz;
-        let first_cell_y = numeric::floor_div(lattice.min_block().y, cell_y);
+        let first_cell_y = cy.floor_div(lattice.min_block().y);
         let min_y = ext.min_block().y;
         let step_y = ext.step_block().y;
 
         let mut i = 0usize;
         while i < out.len() {
             let mut block_y = min_y + i as i32 * step_y;
-            let cell_base = numeric::floor_div(block_y, cell_y) * cell_y;
+            let cell_base = cy.floor_div(block_y) * cell_y;
             let iy = cell_base / cell_y - first_cell_y;
             let corner = |dx, dy, dz| {
                 let index = lattice.index_unchecked(ix + dx, iy + dy, iz + dz);
@@ -74,14 +77,13 @@ impl<'a> CellInterpolation<'a> {
     }
 
     pub(crate) fn fill_cells(&self, out: &mut [f32], ext: &SampleGrid) {
-        let (cell_xz, cell_y) = (self.cell_xz, self.cell_y);
+        let (xz, cy) = (self.cell_xz, self.cell_y);
+        let (cell_xz, cell_y) = (xz.get(), cy.get());
         let min = ext.min_block();
         let max = min + ext.size() - IVec3::ONE;
-        for cell_z in numeric::floor_div(min.z, cell_xz)..=numeric::floor_div(max.z, cell_xz) {
-            for cell_x in numeric::floor_div(min.x, cell_xz)..=numeric::floor_div(max.x, cell_xz) {
-                for cell_y_index in
-                    numeric::floor_div(min.y, cell_y)..=numeric::floor_div(max.y, cell_y)
-                {
+        for cell_z in xz.floor_div(min.z)..=xz.floor_div(max.z) {
+            for cell_x in xz.floor_div(min.x)..=xz.floor_div(max.x) {
+                for cell_y_index in cy.floor_div(min.y)..=cy.floor_div(max.y) {
                     let base =
                         IVec3::new(cell_x * cell_xz, cell_y_index * cell_y, cell_z * cell_xz);
                     self.fill_cell(out, ext, base);
@@ -94,21 +96,22 @@ impl<'a> CellInterpolation<'a> {
         let Self {
             lattice,
             values,
-            cell_xz,
-            cell_y,
+            cell_xz: xz,
+            cell_y: cy,
         } = *self;
+        let (cell_xz, cell_y) = (xz.get(), cy.get());
         let inv_xz = 1.0 / cell_xz as f32;
         let inv_y = 1.0 / cell_y as f32;
         let min = ext.min_block();
         let max = min + ext.size() - IVec3::ONE;
         let lattice_min = lattice.min_block();
-        let lz = numeric::floor_div(base.z - lattice_min.z, cell_xz);
+        let lz = xz.floor_div(base.z - lattice_min.z);
         let dz0 = (min.z - base.z).max(0);
         let dz1 = (max.z - base.z).min(cell_xz - 1);
-        let lx = numeric::floor_div(base.x - lattice_min.x, cell_xz);
+        let lx = xz.floor_div(base.x - lattice_min.x);
         let dx0 = (min.x - base.x).max(0);
         let dx1 = (max.x - base.x).min(cell_xz - 1);
-        let ly = numeric::floor_div(base.y - lattice_min.y, cell_y);
+        let ly = cy.floor_div(base.y - lattice_min.y);
         let dy0 = (min.y - base.y).max(0);
         let dy1 = (max.y - base.y).min(cell_y - 1);
         let rows = (dy1 - dy0 + 1) as usize;
