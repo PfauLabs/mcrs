@@ -98,6 +98,11 @@ impl Parser<'_> {
     }
 
     fn unexpected<T>(&mut self, wanted: &str) -> Parsed<T> {
+        self.report_unexpected(wanted);
+        Err(Failed)
+    }
+
+    fn report_unexpected(&mut self, wanted: &str) {
         let token = self.peek().clone();
         let found = match &token.kind {
             TokenKind::Number(_) => "a number".into(),
@@ -106,11 +111,11 @@ impl Parser<'_> {
             TokenKind::Punct(punct) => format!("`{}`", punct.text()),
             TokenKind::End => "the end of the expression".into(),
         };
-        self.fail(
+        self.diagnostics.push(Diagnostic::new(
             ErrorKind::Syntax,
             token.span,
             format!("{found} where {wanted} is expected"),
-        )
+        ));
     }
 
     fn expect(&mut self, punct: Punct) -> Parsed<()> {
@@ -166,7 +171,7 @@ impl Parser<'_> {
                     Terminator::End => "`;`",
                     Terminator::Brace => "`;` or `}`",
                 };
-                let _: Parsed<()> = self.unexpected(wanted);
+                self.report_unexpected(wanted);
                 self.recover(terminator);
                 self.eat(Punct::Semicolon);
             }
@@ -828,7 +833,17 @@ fn lex(source: &str, diagnostics: &mut Vec<Diagnostic>) -> Vec<Token> {
         }
         let text = source.get(start..at).unwrap_or_default();
         let digits = text.strip_suffix(['f', 'F']).unwrap_or(text);
-        let value: f32 = digits.parse().unwrap_or(0.0);
+        let value: f32 = match digits.parse() {
+            Ok(value) => value,
+            Err(error) => {
+                diagnostics.push(Diagnostic::new(
+                    ErrorKind::Syntax,
+                    Span::new(start..at),
+                    format!("a number that cannot be read: {error}"),
+                ));
+                0.0
+            }
+        };
         tokens.push(Token {
             kind: TokenKind::Number(value),
             span: Span::new(start..at),
