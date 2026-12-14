@@ -1,5 +1,6 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
+use crate::attribute_error::AttributeError;
 use crate::attribute_set::AttributeSet;
 use crate::instance_change::InstanceChange;
 use crate::instance_modifier::InstanceModifier;
@@ -20,12 +21,11 @@ impl InstanceEdit {
         set: &mut AttributeSet,
         bases: AttributeBases,
         attribute: Attribute,
-    ) -> InstanceChange {
-        let result = match self {
+    ) -> Result<InstanceChange, AttributeError> {
+        match self {
             Self::SetBase(base) => set.set_base(bases, attribute, *base),
             Self::Put(modifier) => set.set_modifier(bases, attribute, modifier.clone()),
             Self::Remove(id) => set.remove_modifier(bases, attribute, id.as_location()),
-        };
-        result.unwrap_or(InstanceChange::Unchanged)
+        }
     }
 }

@@ -226,11 +226,15 @@ fn give_sprint_modifier(
         } else {
             InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
         };
-        let change = instances
+        match instances
             .bypass_change_detection()
-            .apply(Attribute::MovementSpeed, &edit);
-        if change == InstanceChange::Changed {
-            instances.set_changed();
+            .apply(Attribute::MovementSpeed, &edit)
+        {
+            Ok(InstanceChange::Changed) => instances.set_changed(),
+            Ok(_) => {}
+            Err(error) => {
+                warn!(%error, "a sprint modifier edit failed and the instance is unchanged");
+            }
         }
     }
 }

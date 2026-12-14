@@ -22,3 +22,4 @@ mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+tracing.workspace = true

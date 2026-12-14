@@ -1,5 +1,6 @@
 use core::mem;
 
+use crate::attribute_error::AttributeError;
 use crate::attribute_set::AttributeSet;
 #[cfg(feature = "wire")]
 use crate::attribute_set::has_modifier;
@@ -60,12 +61,16 @@ impl AttributeInstances {
         self.set.base(self.bases, attribute)
     }
 
-    pub fn apply(&mut self, attribute: Attribute, edit: &InstanceEdit) -> InstanceChange {
-        let change = edit.apply(&mut self.set, self.bases, attribute);
+    pub fn apply(
+        &mut self,
+        attribute: Attribute,
+        edit: &InstanceEdit,
+    ) -> Result<InstanceChange, AttributeError> {
+        let change = edit.apply(&mut self.set, self.bases, attribute)?;
         if change == InstanceChange::Changed {
             self.dirty = self.dirty.with(attribute);
         }
-        change
+        Ok(change)
     }
 
     pub fn clear_modifiers(&mut self) -> InstanceChange {

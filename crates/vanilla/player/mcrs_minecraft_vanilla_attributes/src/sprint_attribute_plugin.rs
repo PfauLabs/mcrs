@@ -36,12 +36,16 @@ fn give_sprint_modifier(
         } else {
             InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
         };
-        if instances
+        match instances
             .bypass_change_detection()
             .apply(Attribute::MovementSpeed, &edit)
-            == InstanceChange::Changed
         {
-            instances.set_changed();
+            Ok(InstanceChange::Changed) => instances.set_changed(),
+            Ok(_) => {}
+            Err(error) => tracing::warn!(
+                %error,
+                "a sprint modifier edit failed and the instance is unchanged",
+            ),
         }
     }
 }

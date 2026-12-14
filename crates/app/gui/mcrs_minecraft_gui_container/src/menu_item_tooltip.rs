@@ -523,7 +523,9 @@ mod tests {
         let (mut app, player) = chest_app();
         let sword = stack(app.world().resource::<ItemTable>(), "minecraft:iron_sword");
         let mut instances = AttributeInstances::new(attribute_bases(EntityType::Player).unwrap());
-        let _ = instances.apply(Attribute::AttackDamage, &InstanceEdit::SetBase(3.0));
+        let _change = instances
+            .apply(Attribute::AttackDamage, &InstanceEdit::SetBase(3.0))
+            .unwrap();
         let world = app.world_mut();
         let chest = world.get::<Menus>(player).unwrap().open().unwrap();
         let first = MenuLayout::of(MenuType::Generic9x3)

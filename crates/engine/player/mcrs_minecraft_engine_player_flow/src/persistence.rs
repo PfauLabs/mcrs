@@ -1516,15 +1516,17 @@ mod tests {
         let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player).unwrap();
         let mut attributes = AttributeInstances::new(bases);
-        let _ = attributes.apply(
-            Attribute::MaxHealth,
-            &InstanceEdit::Put(InstanceModifier::new(
-                ResourceLocationBuf::new("mcrs", "test_boost").unwrap(),
-                20.0,
-                ModifierOperation::AddValue,
-                ModifierKind::Transient,
-            )),
-        );
+        let _change = attributes
+            .apply(
+                Attribute::MaxHealth,
+                &InstanceEdit::Put(InstanceModifier::new(
+                    ResourceLocationBuf::new("mcrs", "test_boost").unwrap(),
+                    20.0,
+                    ModifierOperation::AddValue,
+                    ModifierKind::Transient,
+                )),
+            )
+            .unwrap();
         let mut vitals = Vitals::new(40.0);
         vitals.health = 30.0;
         let traveller = app

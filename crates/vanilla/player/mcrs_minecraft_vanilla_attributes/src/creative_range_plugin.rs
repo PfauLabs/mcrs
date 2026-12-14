@@ -62,12 +62,17 @@ fn give_creative_ranges(
             } else {
                 InstanceEdit::Remove(range.id.to_buf())
             };
-            if instances
+            match instances
                 .bypass_change_detection()
                 .apply(range.attribute, &edit)
-                == InstanceChange::Changed
             {
-                instances.set_changed();
+                Ok(InstanceChange::Changed) => instances.set_changed(),
+                Ok(_) => {}
+                Err(error) => tracing::warn!(
+                    attribute = ?range.attribute,
+                    %error,
+                    "a creative range edit failed and the instance is unchanged",
+                ),
             }
         }
     }

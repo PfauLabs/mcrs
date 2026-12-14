@@ -11178,6 +11178,7 @@ dependencies = [
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_resource",
+ "tracing",
 ]
 
 [[package]]

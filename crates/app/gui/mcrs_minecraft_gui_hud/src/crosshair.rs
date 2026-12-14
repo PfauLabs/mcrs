@@ -414,7 +414,9 @@ mod tests {
             .insert_resource(GuiTick(0))
             .init_resource::<Time<Real>>();
         let mut attributes = AttributeInstances::new(attribute_bases(EntityType::Player).unwrap());
-        let _ = attributes.apply(Attribute::AttackSpeed, &InstanceEdit::SetBase(1.6));
+        let _change = attributes
+            .apply(Attribute::AttackSpeed, &InstanceEdit::SetBase(1.6))
+            .unwrap();
         let player = app
             .world_mut()
             .spawn((
