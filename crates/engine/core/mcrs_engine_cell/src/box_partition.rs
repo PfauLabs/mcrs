@@ -1,5 +1,7 @@
 use core::num::NonZeroU32;
 
+use mcrs_minecraft_numeric::floor_div_by;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ChunkKey {
     pub x: i32,
@@ -131,13 +133,9 @@ fn along(coordinate: i32, extent: NonZeroU32) -> u32 {
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "the size is NonZero")]
 fn box_coordinate(coordinate: i32, leaf: Leaf) -> i32 {
     match leaf {
-        Leaf::Size(size) => {
-            let size = i64::from(size.get());
-            i32::try_from(i64::from(coordinate).div_euclid(size)).unwrap_or(0)
-        }
+        Leaf::Size(size) => floor_div_by(coordinate, size),
         Leaf::Whole => 0,
     }
 }

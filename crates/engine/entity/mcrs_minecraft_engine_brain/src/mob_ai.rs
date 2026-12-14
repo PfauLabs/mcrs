@@ -9,6 +9,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::world::Mut;
 use bevy_tasks::TaskPool;
 use bevy_utils::Parallel;
+use core::num::NonZeroUsize;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::MobBrain;
@@ -32,6 +33,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_view::MobView;
+use mcrs_minecraft_numeric::{div_ceil_usize, exact_chunks_mut};
 use mcrs_minecraft_volume::BlockVolume;
 use std::time::Instant;
 
@@ -332,10 +334,8 @@ impl<B, V: BlockVolume> Pass<'_, B, V> {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the divisor is at least 1 after max"
-)]
+const TASKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
 pub(crate) fn run_tiles<B, W>(
     pool: &TaskPool,
     work: &mut [TileWork<'_, B>],
@@ -344,14 +344,29 @@ pub(crate) fn run_tiles<B, W>(
     B: MobBrain<W> + Send,
     W: GoalWorld + Sync,
 {
-    let per_task = work
-        .len()
-        .div_ceil(pool.thread_num().saturating_mul(4).max(1))
-        .max(1);
+    let Some(threads) = NonZeroUsize::new(pool.thread_num()) else {
+        for task in work {
+            task.run(cx);
+        }
+        return;
+    };
+    let per_thread = div_ceil_usize(work.len(), threads);
+    let Some(per_task) = NonZeroUsize::new(div_ceil_usize(per_thread, TASKS_PER_THREAD)) else {
+        return;
+    };
     pool.scope(|scope| {
-        for chunk in work.chunks_mut(per_task) {
+        let mut chunks = exact_chunks_mut(work, per_task);
+        for chunk in chunks.by_ref() {
             scope.spawn(async move {
                 for task in chunk {
+                    task.run(cx);
+                }
+            });
+        }
+        let rest = chunks.into_remainder();
+        if !rest.is_empty() {
+            scope.spawn(async move {
+                for task in rest {
                     task.run(cx);
                 }
             });

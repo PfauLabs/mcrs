@@ -1,6 +1,8 @@
+use core::num::NonZeroUsize;
 use core::ops::Range;
 use std::vec::Drain;
 
+use mcrs_minecraft_numeric::div_ceil_usize;
 use mcrs_minecraft_random_tick::{PRECIPITATION_TILE, RandomPick, SectionStreams};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
@@ -8,7 +10,7 @@ use rustc_hash::FxHashMap;
 use crate::block_tile::{BlockTile, Listing};
 use crate::random_listing::RandomListing;
 
-const TILES_IN_BATCH: usize = 32;
+const TILES_IN_BATCH: NonZeroUsize = NonZeroUsize::new(32).unwrap();
 
 #[derive(Debug, Default)]
 pub(crate) struct TileBatch {
@@ -21,14 +23,11 @@ pub(crate) struct TileBatch {
 }
 
 impl TileBatch {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the divisor is the nonzero constant TILES_IN_BATCH"
-    )]
     pub(crate) fn split(batches: &mut Vec<Self>, tile_count: usize) {
-        batches.resize_with(tile_count.div_ceil(TILES_IN_BATCH), Self::default);
+        let per_batch = TILES_IN_BATCH.get();
+        batches.resize_with(div_ceil_usize(tile_count, TILES_IN_BATCH), Self::default);
         for (index, batch) in batches.iter_mut().enumerate() {
-            batch.tiles = index * TILES_IN_BATCH..tile_count.min((index + 1) * TILES_IN_BATCH);
+            batch.tiles = index * per_batch..tile_count.min((index + 1) * per_batch);
         }
     }
 

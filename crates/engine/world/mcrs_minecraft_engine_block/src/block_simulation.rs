@@ -1,4 +1,5 @@
 use std::mem;
+use std::num::NonZeroUsize;
 
 use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
@@ -28,6 +29,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_numeric::div_ceil_usize;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
@@ -641,22 +643,22 @@ fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(wor
     simulation.footprints = footprints;
 }
 
+const TASKS_PER_THREAD: NonZeroUsize = NonZeroUsize::new(4).unwrap();
+
 #[derive(Clone, Copy, Debug)]
 pub struct PoolSpread<'p>(pub Option<&'p TaskPool>);
 
 impl Spread for PoolSpread<'_> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the pool has more than one thread, so the divisor is nonzero"
-    )]
     fn spread<T: Send, R: Fn(&mut T) + Sync>(&self, items: &mut [T], run: &R) {
-        let Some(pool) = self
+        let Some((pool, threads)) = self
             .0
-            .filter(|pool| pool.thread_num() > 1 && items.len() > 1)
+            .and_then(|pool| Some((pool, NonZeroUsize::new(pool.thread_num())?)))
+            .filter(|(_, threads)| threads.get() > 1 && items.len() > 1)
         else {
             return Serial.spread(items, run);
         };
-        let chunk = items.len().div_ceil(pool.thread_num() * 4);
+        let per_thread = div_ceil_usize(items.len(), threads);
+        let chunk = div_ceil_usize(per_thread, TASKS_PER_THREAD);
         let mut items = items;
         items.par_chunk_map_mut(pool, chunk, |_, chunk| {
             for item in chunk {

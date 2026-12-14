@@ -2,13 +2,15 @@ use alloc::boxed::Box;
 use alloc::vec;
 use core::iter;
 use core::mem;
+use core::num::NonZeroUsize;
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
+use mcrs_minecraft_numeric::div_ceil_usize;
 
-const WORD: usize = u64::BITS as usize;
+const WORD: NonZeroUsize = NonZeroUsize::new(u64::BITS as usize).unwrap();
 
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 #[component(on_discard = despawn_stacks)]
@@ -19,15 +21,11 @@ pub struct Slots {
 
 impl Slots {
     #[must_use]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the divisor is the nonzero constant WORD"
-    )]
     pub fn new(size: usize) -> Self {
         let size = size.min(usize::from(u16::MAX) + 1);
         Self {
             stacks: vec![None; size].into_boxed_slice(),
-            occupied: vec![0; size.div_ceil(WORD)].into_boxed_slice(),
+            occupied: vec![0; div_ceil_usize(size, WORD)].into_boxed_slice(),
         }
     }
 
@@ -57,7 +55,7 @@ impl Slots {
     #[must_use]
     pub fn first_free(&self) -> Option<u16> {
         let index = (self.occupied.iter().enumerate())
-            .find_map(|(word, &bits)| set_bits(!bits).next().map(|bit| word * WORD + bit))?;
+            .find_map(|(word, &bits)| set_bits(!bits).next().map(|bit| word * WORD.get() + bit))?;
         if index >= self.len() {
             return None;
         }
@@ -80,7 +78,7 @@ impl Slots {
 
     fn occupied_indices(&self) -> impl Iterator<Item = usize> + '_ {
         (self.occupied.iter().enumerate())
-            .flat_map(|(word, &bits)| set_bits(bits).map(move |bit| word * WORD + bit))
+            .flat_map(|(word, &bits)| set_bits(bits).map(move |bit| word * WORD.get() + bit))
     }
 }
 

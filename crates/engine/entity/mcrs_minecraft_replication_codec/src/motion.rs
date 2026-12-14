@@ -1,3 +1,4 @@
+use core::num::NonZeroU64;
 use std::collections::VecDeque;
 
 use bytes::{Bytes, BytesMut};
@@ -5,11 +6,12 @@ use mcrs_engine_tile_delta::Tier;
 use mcrs_minecraft_protocol::{Result, VarInt};
 
 use crate::delta_base::{DeltaBase, Path, Waypoint};
+use mcrs_minecraft_numeric::div_ceil_u64;
 use mcrs_minecraft_replication::Pose;
 
 const MAX_PATH_TICKS: u64 = 20;
 
-const STEP_TICKS: u64 = 4;
+const STEP_TICKS: NonZeroU64 = NonZeroU64::new(4).unwrap();
 
 #[derive(Debug)]
 pub(crate) struct Motion {
@@ -121,10 +123,6 @@ impl Motion {
         Ok(Some(state.spawn.insert(packet).clone()))
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the divisor is the nonzero constant STEP_TICKS"
-    )]
     fn path(&self, tier: Tier, tick: u64) -> Vec<Waypoint> {
         let sent = self
             .tiers
@@ -132,7 +130,7 @@ impl Motion {
             .map_or(tick, |state| state.sent_tick);
         let from = sent.max(tick.saturating_sub(MAX_PATH_TICKS));
         let span = tick.saturating_sub(from);
-        let steps = span.div_ceil(STEP_TICKS).max(1);
+        let steps = div_ceil_u64(span, STEP_TICKS).max(1);
         let mut waypoints = Vec::new();
         let mut previous = from;
         for step in 1..=steps {

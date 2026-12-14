@@ -11,4 +11,5 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_numeric.workspace = true
 bevy_ecs.workspace = true
