@@ -654,7 +654,7 @@ pub struct TerrainLimits {
     pub arena_scale: usize,
     pub groups: usize,
     pub sections: usize,
-    pub tint_span: u32,
+    pub tint_span: std::num::NonZero<u32>,
 }
 
 #[cfg(test)]

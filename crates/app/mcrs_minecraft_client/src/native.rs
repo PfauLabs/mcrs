@@ -1,4 +1,5 @@
 use std::net::{SocketAddr, ToSocketAddrs};
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 
 use bevy::app::ScheduleRunnerPlugin;
@@ -507,12 +508,16 @@ fn log_monitors(monitors: Query<(&Monitor, Has<PrimaryMonitor>)>) {
     }
 }
 
+const SECTION_SPAN: NonZero<u32> = NonZero::new(SECTION_SIZE as u32).unwrap();
+
 fn terrain_limits(view_distance: u8) -> TerrainLimits {
     TerrainLimits {
         arena_scale: 4,
         groups: 1 << 23,
         sections: 1 << 19,
-        tint_span: (2 * (u32::from(view_distance) + 2) + 1) * SECTION_SIZE as u32,
+        tint_span: NonZero::<u32>::MIN
+            .saturating_add(2 * (u32::from(view_distance) + 2))
+            .saturating_mul(SECTION_SPAN),
     }
 }
 

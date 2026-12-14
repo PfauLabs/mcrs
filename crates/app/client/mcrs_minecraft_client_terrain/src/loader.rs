@@ -955,6 +955,9 @@ pub(crate) mod tests {
     use mcrs_minecraft_mesh_format::SectionDraw;
     use mcrs_minecraft_render_sprites::SpriteBudget;
 
+    pub(crate) const TINT_SIZE: [std::num::NonZero<u32>; 2] =
+        [std::num::NonZero::new(512).unwrap(); 2];
+
     #[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub(crate) enum PackState {
         #[default]
@@ -972,7 +975,7 @@ pub(crate) mod tests {
             sections: 1 << 8,
             upload_time: Duration::ZERO,
             sprites: SpriteBudget {
-                tint_size: [512; 2],
+                tint_size: TINT_SIZE,
                 upload: 0,
             },
         }
@@ -984,7 +987,7 @@ pub(crate) mod tests {
 
     fn adopt(loader: &mut Loader, store: &mut ColumnStore, drawn: &mut Messages<SectionDrawn>) {
         let mut catalog = BlockCatalog::new();
-        let mut tints = ColumnTints::new([512; 2]);
+        let mut tints = ColumnTints::new(TINT_SIZE);
         let mut changes = Vec::new();
         store.drain_changes(&mut changes);
         catalog.cover(&mcrs_minecraft_registry_fixtures::test_corpus().0.0);
@@ -1252,7 +1255,7 @@ pub(crate) mod tests {
             sections: 1 << 10,
             upload_time: Duration::ZERO,
             sprites: SpriteBudget {
-                tint_size: [512; 2],
+                tint_size: TINT_SIZE,
                 upload: 0,
             },
         });
@@ -1406,7 +1409,7 @@ pub(crate) mod tests {
             sections: 1 << 8,
             upload_time: Duration::ZERO,
             sprites: SpriteBudget {
-                tint_size: [512; 2],
+                tint_size: TINT_SIZE,
                 upload: 0,
             },
         });
@@ -1592,7 +1595,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_column_wraps_into_the_tint_window_wherever_it_is() {
-        let tints = ColumnTints::new([512; 2]);
+        let tints = ColumnTints::new(TINT_SIZE);
         assert_eq!(tints.corner(ColumnPos::new(0, 0)), [0, 0]);
         assert_eq!(tints.corner(ColumnPos::new(31, 1)), [496, 16]);
         assert_eq!(tints.corner(ColumnPos::new(32, 0)), [0, 0]);
@@ -1731,7 +1734,7 @@ pub(crate) mod tests {
                 sections: 1 << 13,
                 upload_time: Duration::ZERO,
                 sprites: SpriteBudget {
-                    tint_size: [512; 2],
+                    tint_size: TINT_SIZE,
                     upload: 0,
                 },
             });

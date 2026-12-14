@@ -1,3 +1,5 @@
+use std::num::NonZero;
+
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_client_column_cache::ColumnStore;
@@ -5,17 +7,20 @@ use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_voxel::ColumnPos;
 
 use crate::tint::{self, BiomeTints};
+use mcrs_minecraft_render_sprites::tint_texel;
 use mcrs_minecraft_render_terrain::{Upload, Uploads};
 
 #[derive(Resource)]
 pub struct ColumnTints {
     to_tint: Vec<ColumnPos>,
     tinting: Vec<([u32; 2], Task<Vec<u8>>)>,
-    size: [u32; 2],
+    size: [NonZero<u32>; 2],
 }
 
+const TINT_SQUARE: NonZero<u32> = NonZero::new(SECTION_SIZE as u32).unwrap();
+
 impl ColumnTints {
-    pub fn new(size: [u32; 2]) -> Self {
+    pub fn new(size: [NonZero<u32>; 2]) -> Self {
         Self {
             to_tint: Vec::new(),
             tinting: Vec::new(),
@@ -47,7 +52,7 @@ impl ColumnTints {
                 Some(data) => {
                     uploads.push(Upload::Tints {
                         origin: *origin,
-                        size: SECTION_SIZE as u32,
+                        size: TINT_SQUARE,
                         data,
                     });
                     false
@@ -70,10 +75,10 @@ impl ColumnTints {
     }
 
     pub(crate) fn corner(&self, pos: ColumnPos) -> [u32; 2] {
-        let wrapped = |axis: i32, size: u32| (axis * SECTION_SIZE as i32).rem_euclid(size as i32);
+        let [size_x, size_z] = self.size;
         [
-            wrapped(pos.x, self.size[0]) as u32,
-            wrapped(pos.z, self.size[1]) as u32,
+            tint_texel(pos.x * SECTION_SIZE as i32, size_x),
+            tint_texel(pos.z * SECTION_SIZE as i32, size_z),
         ]
     }
 }

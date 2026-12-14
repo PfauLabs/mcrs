@@ -23,6 +23,8 @@ const FIRST_CAPACITY: u32 = 64;
 
 const ROW_ALIGNMENT: u32 = 256;
 
+const TEXEL_BYTES: NonZero<u32> = NonZero::new(4).unwrap();
+
 fn atlas_texture(index: usize, size: u32, capacity: u32, device: &RenderDevice) -> Texture {
     device.create_texture(&TextureDescriptor {
         label: Some(&format!("terrain atlas {index}")),
@@ -252,33 +254,52 @@ pub(crate) fn create_tints([width, height]: [u32; 2], device: &RenderDevice) -> 
     (texture, sampler)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShortTints {
+    pub len: usize,
+    pub layer: u32,
+}
+
+impl std::fmt::Display for ShortTints {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} bytes of tints hold no whole layer of {} bytes",
+            self.len, self.layer
+        )
+    }
+}
+
+impl std::error::Error for ShortTints {}
+
 pub fn stage_tint_square(
     tints: &Texture,
     origin: [u32; 2],
-    size: u32,
+    size: NonZero<u32>,
     data: &[u8],
     staged: &mut Staged,
-) {
-    let row = (size * 4) as usize;
+) -> Result<(), ShortTints> {
+    let row = size.saturating_mul(TEXEL_BYTES);
+    let layer_len = row.saturating_mul(size);
+    let size = size.get();
     let pitch = pitch(size);
     let image = pitch as usize * size as usize;
-    let (Some(row), Some(layer_len)) = (NonZero::new(row), NonZero::new(row * size as usize))
-    else {
-        return;
-    };
-    let count = (data.len() / layer_len).min(TINT_LAYERS as usize);
-    let layers = data.chunks(layer_len.get()).take(count);
+    let count = (data.len() / layer_len.get() as usize).min(TINT_LAYERS as usize);
+    let layers = data.chunks(layer_len.get() as usize).take(count);
     let Some(bytes) = BufferSize::new((image * count) as u64) else {
-        return;
+        return Err(ShortTints {
+            len: data.len(),
+            layer: layer_len.get(),
+        });
     };
     let (buffer, offset) = staged.texels.place(bytes.get(), staged.device);
     let mut view = staged
         .belt
         .write_buffer(staged.encoder, buffer, offset, bytes);
     for (layer, src) in layers.enumerate() {
-        for (y, src) in src.chunks(row.get()).enumerate() {
+        for (y, src) in src.chunks(row.get() as usize).enumerate() {
             let at = layer * image + y * pitch as usize;
-            view.slice(at..at + row.get()).copy_from_slice(src);
+            view.slice(at..at + row.get() as usize).copy_from_slice(src);
         }
     }
     drop(view);
@@ -307,4 +328,5 @@ pub fn stage_tint_square(
             depth_or_array_layers: count as u32,
         },
     );
+    Ok(())
 }

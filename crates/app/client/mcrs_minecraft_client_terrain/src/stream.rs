@@ -410,8 +410,8 @@ mod tests {
     use crate::cave::NO_SLOT;
     use crate::loader::Status;
     use crate::loader::tests::{
-        HYSTERESIS, PackState, budget, finish_meshes, resident, start_mesh, stone_column,
-        waits_for_room,
+        HYSTERESIS, PackState, TINT_SIZE, budget, finish_meshes, resident, start_mesh,
+        stone_column, waits_for_room,
     };
     use crate::streaming::Streaming;
     use mcrs_minecraft_biome_file::BiomeFile;
@@ -443,7 +443,7 @@ mod tests {
         app.add_message::<mcrs_minecraft_client_connection::ConnectionEnded>()
             .add_systems(Update, clear_biome_tints.run_if(session_boundary));
         app.insert_resource(BiomeTints::default())
-            .insert_resource(ColumnTints::new([512; 2]));
+            .insert_resource(ColumnTints::new(TINT_SIZE));
         let connection = app.world_mut().spawn(ConnectionState::Game).id();
         app.update();
         assert!(app.world().get_resource::<BiomeTints>().is_some());
@@ -760,7 +760,7 @@ mod tests {
         let mut app = stream_app(budget, ONE_AT_A_TIME);
         app.world().resource::<Uploads>().push(Upload::Tints {
             origin: [0, 0],
-            size: 1,
+            size: std::num::NonZero::<u32>::MIN,
             data: vec![0; 65],
         });
         insert_columns(&mut app, around_origin(), 1);
