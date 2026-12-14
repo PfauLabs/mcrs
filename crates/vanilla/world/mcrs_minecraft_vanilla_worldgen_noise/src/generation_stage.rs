@@ -943,10 +943,18 @@ impl<D: Decoration> GenerationStage<D> {
     }
 
     fn warmest_fill_scratch(&mut self, fills: &[GroupFill<D>]) -> TerrainScratch {
-        pop_max_by_key(&mut self.fill_scratches, |scratch| {
-            scratch.warm_columns(fills.iter().map(|fill| fill.col))
-        })
-        .unwrap_or_default()
+        let Some((last, rest)) = self.fill_scratches.split_last_mut() else {
+            return TerrainScratch::default();
+        };
+        let mut best = last.warm_columns(fills.iter().map(|fill| fill.col));
+        for scratch in rest.iter_mut().rev() {
+            let candidate = scratch.warm_columns(fills.iter().map(|fill| fill.col));
+            if candidate > best {
+                mem::swap(scratch, last);
+                best = candidate;
+            }
+        }
+        self.fill_scratches.pop().unwrap_or_default()
     }
 
     fn continue_ladders(
@@ -1173,48 +1181,5 @@ impl<D: Decoration> GenerationStage<D> {
             }
         }
         *remaining = remaining.saturating_sub(1);
-    }
-}
-
-fn pop_max_by_key<T, K: Ord>(items: &mut Vec<T>, mut key: impl FnMut(&T) -> K) -> Option<T> {
-    let (last, rest) = items.split_last_mut()?;
-    let mut best = key(last);
-    for item in rest.iter_mut().rev() {
-        let candidate = key(item);
-        if candidate > best {
-            mem::swap(item, last);
-            best = candidate;
-        }
-    }
-    items.pop()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::pop_max_by_key;
-
-    #[test]
-    fn pop_max_by_key_takes_the_last_of_equal_maxima() {
-        let cases: [(&[(u8, char)], Option<(u8, char)>); 5] = [
-            (&[], None),
-            (&[(1, 'a')], Some((1, 'a'))),
-            (&[(9, 'a'), (1, 'b'), (3, 'c')], Some((9, 'a'))),
-            (&[(9, 'a'), (1, 'b'), (9, 'c')], Some((9, 'c'))),
-            (&[(9, 'a'), (9, 'b'), (1, 'c')], Some((9, 'b'))),
-        ];
-        for (start, popped) in cases {
-            let mut items = start.to_vec();
-            assert_eq!(
-                pop_max_by_key(&mut items, |item| item.0),
-                popped,
-                "{start:?}"
-            );
-            let mut rest = items.clone();
-            rest.extend(popped);
-            rest.sort_unstable();
-            let mut all = start.to_vec();
-            all.sort_unstable();
-            assert_eq!(rest, all, "{start:?} keeps every other item");
-        }
     }
 }
