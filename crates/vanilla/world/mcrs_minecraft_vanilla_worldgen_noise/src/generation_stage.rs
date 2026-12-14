@@ -7,7 +7,6 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, Generat
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
-use mcrs_minecraft_numeric::pop_max_by_key;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
@@ -1174,5 +1173,48 @@ impl<D: Decoration> GenerationStage<D> {
             }
         }
         *remaining = remaining.saturating_sub(1);
+    }
+}
+
+fn pop_max_by_key<T, K: Ord>(items: &mut Vec<T>, mut key: impl FnMut(&T) -> K) -> Option<T> {
+    let (last, rest) = items.split_last_mut()?;
+    let mut best = key(last);
+    for item in rest.iter_mut().rev() {
+        let candidate = key(item);
+        if candidate > best {
+            mem::swap(item, last);
+            best = candidate;
+        }
+    }
+    items.pop()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pop_max_by_key;
+
+    #[test]
+    fn pop_max_by_key_takes_the_last_of_equal_maxima() {
+        let cases: [(&[(u8, char)], Option<(u8, char)>); 5] = [
+            (&[], None),
+            (&[(1, 'a')], Some((1, 'a'))),
+            (&[(9, 'a'), (1, 'b'), (3, 'c')], Some((9, 'a'))),
+            (&[(9, 'a'), (1, 'b'), (9, 'c')], Some((9, 'c'))),
+            (&[(9, 'a'), (9, 'b'), (1, 'c')], Some((9, 'b'))),
+        ];
+        for (start, popped) in cases {
+            let mut items = start.to_vec();
+            assert_eq!(
+                pop_max_by_key(&mut items, |item| item.0),
+                popped,
+                "{start:?}"
+            );
+            let mut rest = items.clone();
+            rest.extend(popped);
+            rest.sort_unstable();
+            let mut all = start.to_vec();
+            all.sort_unstable();
+            assert_eq!(rest, all, "{start:?} keeps every other item");
+        }
     }
 }

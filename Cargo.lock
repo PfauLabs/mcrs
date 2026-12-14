@@ -11921,7 +11921,6 @@ dependencies = [
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
