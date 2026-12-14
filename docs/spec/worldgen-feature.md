@@ -1,10 +1,11 @@
-# Feature placement: the update shape of a tree and the randomized integer provider
+# Feature placement: the update shape of a tree, the randomized integer provider and the bounds of a placement
 
 Version: see `assets/minecraft/version.json`.
 
 This document states what a tree feature does after it placed its blocks, and how the block state
-provider `minecraft:randomized_int` chooses a state. It does not state the shape of a trunk or of
-foliage, the selection of positions, or the order of features in a step.
+provider `minecraft:randomized_int` chooses a state. It also states the result of a write outside
+the vertical extent, and of a read or a write outside the placement area. It does not state the
+shape of a trunk or of foliage, the selection of positions, or the order of features in a step.
 
 ## 0. Conventions
 
@@ -24,6 +25,13 @@ foliage, the selection of positions, or the order of features in a step.
 - **Shape update**: the call that gives a block state the change of a neighbour, in a direction.
   It returns a new state of the block. A leaf block returns its own state, and can schedule a tick.
 - **Property range**: the integers from the lowest to the highest value of an integer property.
+- **Vertical extent**: the `y` values from `min_y` to `min_y + height − 1`. `min_y` and `height`
+  are the fields of the dimension type.
+- **Column**, **distance**: as `generation-stages.md`, section 0.1, defines them.
+- **Placement**: the work of one placed feature in the step `minecraft:features` of one column, at
+  each position that its placement modifiers give. That column is the **placement column**.
+- **Placement area**: the positions whose `x` and `z` are in a column within 1 of the placement
+  column. The `y` of such a position can be outside the vertical extent.
 
 ### 0.2 Provenance and confidence
 
@@ -36,6 +44,7 @@ section "Semantics, not accidents".
 |--------|---------|
 | `FEA-TRE` | the update shape of a tree |
 | `FEA-BSP` | block state providers |
+| `FEA-BND` | the bounds of a placement |
 | `FEA-DEV` | intentional deviations of this document |
 
 ---
@@ -131,6 +140,87 @@ data of the game does not change.
 
 ---
 
+## 3. The bounds of a placement
+
+### FEA-BND-001: A block write outside the vertical extent
+
+- **Observer:** a player and a data pack. A dimension type with a small `height` uses the same
+  placed features, and a feature can reach above the top or below the bottom.
+- **Behavior:** a placement sets a block at a position in the placement area whose `y` is outside
+  the vertical extent. Then:
+  - The column does not change. The write leaves no block, no block entity and no other record.
+  - The placement reports no error.
+  - The feature continues as after a write that changes a block. Its later random draws are the
+    same. A tree feature keeps the position as a cell.
+- A read of a block at a position in the placement area whose `y` is outside the vertical extent
+  gives `minecraft:void_air`, with no fluid. This state is not `minecraft:air`. Thus a predicate
+  `minecraft:matching_blocks` with only `minecraft:air` fails there.
+- FEA-BND-004 states a write outside the placement area.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. FEA-DEV-002 records the
+difference from the game.
+
+### FEA-BND-002: A scheduled tick outside the vertical extent
+
+- **Observer:** a player and a save file.
+- **Behavior:** a placement schedules a block tick or a fluid tick at a position in the placement
+  area whose `y` is outside the vertical extent. Then:
+  - The tick changes no block and no fluid, at any time.
+  - The placement reports no error.
+- The column can keep the tick and save it. When such a tick runs, it reads `minecraft:void_air`
+  and has no effect, as `block-simulation.md`, SIM-SCH-005, states for a live dimension.
+
+Provenance: `source_suggested`. Kind: semantic. The retention of the tick is unspecified, and a
+parity test must not compare it. Confidence: medium.
+
+### FEA-BND-003: A read outside the placement area
+
+- **Observer:** a data pack and a user of the library. The placed features of the game read only
+  in the placement area. A feature of a data pack can read farther.
+- **Behavior:** a placement reads at a position outside the placement area. The value depends only
+  on the seed, the data pack and the position. The rule applies at each `y`:
+
+| Read | Value |
+|------|-------|
+| a block | `minecraft:air`, with no fluid |
+| a heightmap, of each type | `min_y`, the value of a block column with only air (`heightmap.md`, HM-003) |
+| a biome | the zoom of `section-biomes.md`, BIO-SEC-004, over source biomes, as BIO-SEC-008 states for a position with no held chunk. This value applies also when the server holds that chunk. |
+
+- The placement continues with these values.
+- The placement reports an error by FEA-BND-005.
+- A biome read in the placement area at a `y` outside the vertical extent is not such a read. Its
+  `y` clamps to the vertical extent (BIO-SEC-008), and it reports no error.
+
+Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 records the difference from
+the game.
+
+### FEA-BND-004: A write outside the placement area
+
+- **Observer:** a data pack and a user of the library. The placed features of the game write only
+  in the placement area. A feature of a data pack can write farther.
+- **Behavior:** a placement sets a block or schedules a tick at a position outside the placement
+  area. Then:
+  - No column changes. The write leaves no block, no block entity, no tick and no other record.
+  - The feature continues as after a write that changes a block. Its later random draws are the
+    same.
+  - The placement reports an error by FEA-BND-005.
+
+Provenance: `source_suggested` for a block. `design` for a tick. Kind: semantic for a block,
+deviation for a tick. Confidence: medium. FEA-DEV-004 records the difference from the game.
+
+### FEA-BND-005: The error of a placement
+
+- **Observer:** a user of the library.
+- **Behavior:** a placement that makes one or more reads of FEA-BND-003 or writes of FEA-BND-004
+  reports one error. A placement with reads and writes of this kind also reports one error.
+- The error names the placed feature and the position of the first such read or write.
+- A write of FEA-BND-001 or FEA-BND-002 is not such a write. It gives no error.
+
+Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 and FEA-DEV-004 record the
+difference from the game.
+
+---
+
 ## Unresolved
 
 None.
@@ -149,3 +239,48 @@ None.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not use a range that reaches 2 or more below the lowest value
   of the property.
+
+### FEA-DEV-002: A record at a position outside the vertical extent
+
+- **Rule:** FEA-BND-001.
+- **Reference:** the column ignores the block. A block with a block entity still leaves a
+  placeholder record of a block entity at that position. A save of the column below
+  `minecraft:full` holds that record. At `minecraft:full`, the game discards the record and logs a
+  warning.
+- **Reason:** the record has no block, and it has no meaning for a player.
+- **Visible to the client:** no.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not compare a block entity record outside the vertical
+  extent.
+
+### FEA-DEV-003: A read outside the placement area
+
+- **Rule:** FEA-BND-003.
+- **Reference:** the game holds each column within 8 of the placement column, at the status
+  `minecraft:structure_starts` or a later status. A block read or a heightmap read at a distance
+  from 2 to 8 logs an error. It gives the content of that column at that moment, and that content
+  depends on the order of the steps of the two columns (`generation-stages.md`, GEN-DEV-004). A biome read at a distance of
+  2 or more makes the generation of the column fail. A block read or a heightmap read at a distance
+  of more than 8 also makes the generation fail.
+- **Reason:** the content of a column must depend only on the seed, the data pack and the position
+  (`generation-stages.md`, GEN-STG-009). An error in a data pack must not stop the generation of
+  a column.
+- **Visible to the client:** yes, only for a data pack with a feature that reads outside the
+  placement area.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use a feature that reads outside the placement area.
+
+### FEA-DEV-004: A write outside the placement area
+
+- **Rules:** FEA-BND-004 and FEA-BND-005.
+- **Reference:** the game refuses a block write outside the placement area, and it logs an error
+  for each such write. A tick at a distance from 2 to 8 goes into the far column, at the status
+  that column has at that moment. A tick at a distance of more than 8 makes the generation of the
+  column fail.
+- **Reason:** the content of a column must depend only on the seed, the data pack and the position
+  (`generation-stages.md`, GEN-STG-009). One error for each placement gives the user the same
+  facts with less output.
+- **Visible to the client:** yes, only for a data pack with a feature that schedules a tick
+  outside the placement area.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not use a feature that writes outside the placement area.

@@ -84,8 +84,11 @@ the same),
 and the reference refuses any write beyond one column from it
 (with the radius set at). A write outside the footprint is a data
 error: the corpus never does it, because the reference would have logged it. A
-write that lands outside the window is dropped and asserted in debug builds,
-never deferred and never applied later.
+write that lands outside the window is dropped, never deferred and never
+applied later, and the placement reports one error
+(`spec/worldgen-feature.md`, FEA-BND-004, FEA-BND-005). A write outside the
+vertical extent is not a footprint error: it changes nothing and reports nothing
+(`spec/worldgen-feature.md`, FEA-BND-001, FEA-BND-002).
 
 **S5. What is observable and what is not.** Observable: every block after the
 stage; hence the rank (S1), the seed chain (S2), the read rule (S3), the draw
@@ -303,9 +306,11 @@ for it.
 
 **Wn2. The read rule.** A read at position `p` answers, in this order: the
 unit's own earlier write to `p` if there is one, anywhere in the 3×3; else the
-`Filled` block of the snapshot that holds `p`; else, outside the 3×3, air, with
-a debug assertion. The reference logs a read outside the write zone as unsafe
-, so the corpus does not do it; the fixed
+`Filled` block of the snapshot that holds `p`; else, outside the 3×3, air, and
+the placement reports one error. A heightmap read and a biome read outside the
+3×3 also answer fixed values (`spec/worldgen-feature.md`, FEA-BND-003,
+FEA-BND-005). The
+reference logs a read outside the write zone as unsafe, so the corpus does not do it; the fixed
 answer keeps the rule a pure function should a datapack do it anyway. Own
 writes are found through a written-mask of one bit per cell over the 3×3
 (nine times 12 KB per worker, cleared per unit) and, for the ring, the delta
@@ -340,7 +345,7 @@ the ring in hand.
 **Wn5. The writer.** `set(p, state)`: in the centre, store into the dense
 buffer, set the mask bit, update the live maps; in the ring, append
 `(target column, cell index, state)` to that column's delta and set the mask
-bit; outside the 3×3, drop and assert (S4). A delta is a `Vec` of packed
+bit; outside the 3×3, drop and report (S4). A delta is a `Vec` of packed
 entries per target column; a tree at a border contributes tens, an ore vein
 tens, so the eight deltas of a column are small and their exact structure is
 not a design decision. The mask over the centre is kept into `Merged`: a
