@@ -93,21 +93,44 @@ impl<'de> Deserialize<'de> for BorderField {
     }
 }
 
-fn size(width: u32, height: u32) -> Result<IVec2, String> {
-    let int = |value: u32| i32::try_from(value).map_err(|_| format!("{value} is too large"));
+#[derive(Debug)]
+pub enum ScalingError {
+    Json(serde_json::Error),
+    TooLarge(u32),
+    EmptySize,
+    NegativeBorder,
+    BorderTooWide,
+}
+
+impl fmt::Display for ScalingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Json(error) => write!(f, "{error}"),
+            Self::TooLarge(value) => write!(f, "{value} is too large"),
+            Self::EmptySize => f.write_str("the width and the height must be greater than 0"),
+            Self::NegativeBorder => f.write_str("a side of the border is less than 0"),
+            Self::BorderTooWide => f.write_str("the border is as wide or as high as the sprite"),
+        }
+    }
+}
+
+impl std::error::Error for ScalingError {}
+
+fn size(width: u32, height: u32) -> Result<IVec2, ScalingError> {
+    let int = |value: u32| i32::try_from(value).map_err(|_| ScalingError::TooLarge(value));
     let size = IVec2::new(int(width)?, int(height)?);
     if size.min_element() <= 0 {
-        return Err("the width and the height must be greater than 0".to_owned());
+        return Err(ScalingError::EmptySize);
     }
     Ok(size)
 }
 
 impl Scaling {
-    pub fn read(mcmeta: Option<&[u8]>) -> Result<Self, String> {
+    pub fn read(mcmeta: Option<&[u8]>) -> Result<Self, ScalingError> {
         let Some(bytes) = mcmeta else {
             return Ok(Self::Stretch);
         };
-        let meta: Meta = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+        let meta: Meta = serde_json::from_slice(bytes).map_err(ScalingError::Json)?;
         let Some(scaling) = meta.gui.and_then(|gui| gui.scaling) else {
             return Ok(Self::Stretch);
         };
@@ -126,12 +149,12 @@ impl Scaling {
                 let BorderField(border) = border;
                 let sides = [border.left, border.top, border.right, border.bottom];
                 if sides.iter().any(|&side| side < 0) {
-                    return Err("a side of the border is less than 0".to_owned());
+                    return Err(ScalingError::NegativeBorder);
                 }
                 let across = i64::from(border.left) + i64::from(border.right);
                 let down = i64::from(border.top) + i64::from(border.bottom);
                 if across >= i64::from(size.x) || down >= i64::from(size.y) {
-                    return Err("the border is as wide or as high as the sprite".to_owned());
+                    return Err(ScalingError::BorderTooWide);
                 }
                 Self::NineSlice {
                     size,
@@ -180,22 +203,20 @@ mod tests {
             right,
             bottom,
         };
-        let nine = |border, stretch_inner| {
-            Ok(Scaling::NineSlice {
-                size: IVec2::new(100, 20),
-                border,
-                stretch_inner,
-            })
+        let nine = |border, stretch_inner| Scaling::NineSlice {
+            size: IVec2::new(100, 20),
+            border,
+            stretch_inner,
         };
         for (json, scaling) in [
-            (None, Ok(Scaling::Stretch)),
-            (Some(r#"{"animation": {}}"#), Ok(Scaling::Stretch)),
-            (Some(r#"{"gui": {"extra": 1}}"#), Ok(Scaling::Stretch)),
+            (None, Scaling::Stretch),
+            (Some(r#"{"animation": {}}"#), Scaling::Stretch),
+            (Some(r#"{"gui": {"extra": 1}}"#), Scaling::Stretch),
             (
                 Some(r#"{"gui": {"scaling": {"type": "tile", "width": 16, "height": 8}}}"#),
-                Ok(Scaling::Tile {
+                Scaling::Tile {
                     size: IVec2::new(16, 8),
-                }),
+                },
             ),
             (
                 Some(
@@ -211,7 +232,11 @@ mod tests {
                 nine(sides(20, 0, 79, 19), true),
             ),
         ] {
-            assert_eq!(Scaling::read(json.map(str::as_bytes)), scaling, "{json:?}");
+            assert_eq!(
+                Scaling::read(json.map(str::as_bytes)).ok(),
+                Some(scaling),
+                "{json:?}"
+            );
         }
         for json in [
             "{",

@@ -3,7 +3,7 @@ use crate::gui_atlas_layout::GuiAtlasLayout;
 use crate::gui_images::GuiImages;
 use crate::gui_sprite_id::GuiSpriteId;
 use crate::gui_texture_id::GuiTextureId;
-use crate::sprite::{GuiSprite, Scaling};
+use crate::sprite::{GuiSprite, Scaling, ScalingError};
 use crate::stitch_request::{StitchRequest, StitchRequests};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
@@ -90,7 +90,7 @@ pub fn load_gui_atlas(
     requests: &StitchRequests,
     mut commands: Commands,
 ) -> Result<(), GuiAtlasError> {
-    let parts = build_gui_atlas(pack, font, requests).map_err(GuiAtlasError::Textures)?;
+    let parts = build_gui_atlas(pack, font, requests)?;
     let GuiAtlasParts {
         layout,
         atlas,
@@ -149,7 +149,7 @@ pub fn build_gui_atlas(
     pack: &PackFiles,
     font: &Font,
     requests: &StitchRequests,
-) -> Result<GuiAtlasParts, String> {
+) -> Result<GuiAtlasParts, GuiAtlasError> {
     let mut images = Vec::new();
     let mut glint = None;
     let sprite_scalings = load_widget_images(pack, &mut images);
@@ -159,8 +159,7 @@ pub fn build_gui_atlas(
             rgba: pixels,
             width,
             height,
-        } = RgbaImage::decode_png(pack.read(&path).map_err(|error| error.to_string())?)
-            .map_err(|error| format!("cannot decode {path}: {error}"))?;
+        } = decode(pack, &path)?;
         match name {
             "misc/enchanted_glint_item" => glint = Some((width, height, pixels)),
             "container/gamemode_switcher" => images.push((
@@ -194,8 +193,7 @@ pub fn build_gui_atlas(
                     rgba: pixels,
                     width,
                     height,
-                } = RgbaImage::decode_png(pack.read(&path).map_err(|error| error.to_string())?)
-                    .map_err(|error| format!("cannot decode {path}: {error}"))?;
+                } = decode(pack, &path)?;
                 let extent = extent.min(UVec2::new(width, height));
                 images.push((
                     Packed::Named(region),
@@ -317,11 +315,18 @@ pub fn build_gui_atlas(
         glyph_origin,
         chat_modified,
     };
-    let (glint_width, glint_height, glint_pixels) = glint.ok_or("the GUI atlas lists no glint")?;
+    let (glint_width, glint_height, glint_pixels) = glint.ok_or(GuiAtlasError::NoGlint)?;
     Ok(GuiAtlasParts {
         layout,
         atlas: srgb_image(atlas_width, atlas_height, pixels),
         glint: glint_image(glint_width, glint_height, glint_pixels),
+    })
+}
+
+fn decode(pack: &PackFiles, path: &str) -> Result<RgbaImage, GuiAtlasError> {
+    RgbaImage::decode_png(pack.read(path)?).map_err(|error| GuiAtlasError::Png {
+        path: path.to_owned(),
+        error,
     })
 }
 
@@ -344,22 +349,24 @@ pub(crate) fn load_image(
     pack: &PackFiles,
     name: &'static str,
     path: &str,
-    scaling: Result<Scaling, String>,
+    scaling: Result<Scaling, ScalingError>,
     images: &mut Vec<(Packed, Vec<u8>, u32, u32)>,
 ) -> Option<Scaling> {
     let bytes = pack.get(path)?;
-    let loaded = scaling.and_then(|scaling| {
-        let image = RgbaImage::decode_png(bytes)
-            .map_err(|error| format!("cannot decode {path}: {error}"))?;
-        Ok((scaling, image))
-    });
-    match loaded {
-        Ok((scaling, image)) => {
+    let scaling = match scaling {
+        Ok(scaling) => scaling,
+        Err(error) => {
+            error!("GUI image minecraft:{name}: {error}");
+            return None;
+        }
+    };
+    match RgbaImage::decode_png(bytes) {
+        Ok(image) => {
             images.push((Packed::Named(name), image.rgba, image.width, image.height));
             Some(scaling)
         }
-        Err(reason) => {
-            error!("GUI image minecraft:{name}: {reason}");
+        Err(error) => {
+            error!("GUI image minecraft:{name}: cannot decode {path}: {error}");
             None
         }
     }

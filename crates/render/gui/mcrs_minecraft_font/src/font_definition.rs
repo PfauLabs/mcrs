@@ -1,3 +1,4 @@
+use core::fmt;
 use core::num::NonZero;
 use std::collections::{BTreeMap, HashMap};
 
@@ -175,7 +176,7 @@ pub(crate) struct Loading<'a, F> {
     notices: Vec<FontNotice>,
 }
 
-impl<'a, F: Fn(&[u8]) -> Result<Vec<InflatedFile>, String>> Loading<'a, F> {
+impl<'a, E: fmt::Display, F: Fn(&[u8]) -> Result<Vec<InflatedFile>, E>> Loading<'a, F> {
     pub(crate) fn new(pack: &'a PackFiles, inflate: F) -> Self {
         Self {
             pack,
@@ -270,7 +271,9 @@ impl<'a, F: Fn(&[u8]) -> Result<Vec<InflatedFile>, String>> Loading<'a, F> {
         let files =
             (self.inflate)(self.pack.read(&archive)?).map_err(|reason| FontError::Unihex {
                 archive: archive.clone(),
-                error: UnihexError::Inflate { reason },
+                error: UnihexError::Inflate {
+                    reason: reason.to_string(),
+                },
             })?;
         Unihex::new(&files, &spec.overrides()).map_err(|error| FontError::Unihex { archive, error })
     }
@@ -439,7 +442,9 @@ mod tests {
     }
 
     fn load(pack: &PackFiles) -> (Vec<Source>, Vec<FontNotice>) {
-        let mut loading = Loading::new(pack, |_: &[u8]| Ok(Vec::new()));
+        let mut loading = Loading::new(pack, |_: &[u8]| {
+            Ok::<_, core::convert::Infallible>(Vec::new())
+        });
         let sources = loading.sources("minecraft:default").unwrap();
         (sources, loading.into_notices())
     }

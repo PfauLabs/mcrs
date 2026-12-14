@@ -25,14 +25,31 @@ pub struct SceneRecord {
     frames: HashMap<String, Vec<RecordEntity>>,
 }
 
+#[derive(Debug)]
+pub enum SceneRecordError {
+    Read(std::io::Error),
+    Json(serde_json::Error),
+}
+
+impl std::fmt::Display for SceneRecordError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Read(error) => write!(f, "{error}"),
+            Self::Json(error) => write!(f, "invalid JSON: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for SceneRecordError {}
+
 impl SceneRecord {
-    pub fn read(path: &Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+    pub fn read(path: &Path) -> Result<Self, SceneRecordError> {
+        let text = std::fs::read_to_string(path).map_err(SceneRecordError::Read)?;
         Self::parse(&text)
     }
 
-    fn parse(text: &str) -> Result<Self, String> {
-        let record: Record = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    fn parse(text: &str) -> Result<Self, SceneRecordError> {
+        let record: Record = serde_json::from_str(text).map_err(SceneRecordError::Json)?;
         let frames = record
             .frames
             .into_iter()

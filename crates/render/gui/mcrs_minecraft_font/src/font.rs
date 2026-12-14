@@ -27,10 +27,10 @@ pub struct Font {
 }
 
 impl Font {
-    pub fn load(
+    pub fn load<E: fmt::Display>(
         pack: &PackFiles,
         options: FontOptions,
-        inflate: impl Fn(&[u8]) -> Result<Vec<InflatedFile>, String>,
+        inflate: impl Fn(&[u8]) -> Result<Vec<InflatedFile>, E>,
     ) -> Result<LoadedFont, FontLoadFailure> {
         let mut loading = Loading::new(pack, inflate);
         match loading.sources(DEFAULT_FONT) {

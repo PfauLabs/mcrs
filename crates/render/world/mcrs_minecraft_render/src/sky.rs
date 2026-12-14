@@ -33,15 +33,26 @@ bitflags! {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownSkyDraw(pub String);
+
+impl std::fmt::Display for UnknownSkyDraw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "no sky draw is called {}", self.0)
+    }
+}
+
+impl std::error::Error for UnknownSkyDraw {}
+
 impl SkyEffects {
-    pub fn parse(list: &str) -> Result<Self, String> {
+    pub fn parse(list: &str) -> Result<Self, UnknownSkyDraw> {
         list.split(',')
             .map(str::trim)
             .filter(|name| !name.is_empty())
             .try_fold(Self::empty(), |effects, name| {
                 Self::from_name(&name.to_ascii_uppercase())
                     .map(|bit| effects | bit)
-                    .ok_or_else(|| format!("no sky draw is called {name}"))
+                    .ok_or_else(|| UnknownSkyDraw(name.to_owned()))
             })
     }
 }
