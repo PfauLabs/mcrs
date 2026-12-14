@@ -361,7 +361,7 @@ impl Graph {
             path,
             problem,
         }));
-        let (table, links) = baked.links(baker.owner, baker.kind, baker.key_set, false);
+        let (table, links) = baked.links(baker.owner, baker.kind, baker.key_set, Origin::File);
         self.links.push(links);
         self.tables.push(table);
         self.names.push(name.clone());
@@ -409,19 +409,25 @@ struct Baked {
     chains: Vec<ChainPlace>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    File,
+    Inline,
+}
+
 impl Baked {
     fn links(
         self,
         owner: usize,
         kind: IssueOwner,
         checked_against: ContextKeySet,
-        inline: bool,
+        origin: Origin,
     ) -> (Table, TableLinks) {
         let links = TableLinks {
             owner,
             kind,
             checked_against,
-            inline,
+            inline: origin == Origin::Inline,
             reads: self.reads,
             edges: self.edges,
             chains: self.chains,
@@ -655,7 +661,8 @@ impl Baker<'_, '_> {
             ElementFile::Inline(file) => {
                 let baked = self.table(file, &format!("{path}."));
                 let index = self.inline.first.saturating_add(self.inline.tables.len());
-                let (table, links) = baked.links(self.owner, self.kind, self.key_set, true);
+                let (table, links) =
+                    baked.links(self.owner, self.kind, self.key_set, Origin::Inline);
                 self.inline.tables.push(table);
                 self.inline.links.push(links);
                 self.nest(Some(index), path);

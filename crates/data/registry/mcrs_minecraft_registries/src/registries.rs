@@ -240,7 +240,7 @@ impl Resolver for Registries {
         let name = key.location();
         table.names.id(name.as_location()).ok_or_else(|| {
             let message = format!("unknown entry {name} of {}", table.key);
-            miss(table, name, false, message)
+            miss(table, name, Lookup::Entry, message)
         })
     }
 
@@ -249,7 +249,7 @@ impl Resolver for Registries {
         let name = tag.location();
         table.tags.id(name.as_location()).ok_or_else(|| {
             let message = format!("unknown tag #{name} of {}", table.key);
-            miss(table, name, true, message)
+            miss(table, name, Lookup::Tag, message)
         })
     }
 
@@ -266,11 +266,22 @@ impl Resolver for Registries {
     }
 }
 
-fn miss(table: &Table, name: &ResourceLocationBuf, tag: bool, message: String) -> ResolveError {
+#[derive(Clone, Copy)]
+enum Lookup {
+    Entry,
+    Tag,
+}
+
+fn miss(
+    table: &Table,
+    name: &ResourceLocationBuf,
+    lookup: Lookup,
+    message: String,
+) -> ResolveError {
     let missing = MissingRef {
         registry: table.key.clone(),
         name: name.clone(),
-        tag,
+        tag: matches!(lookup, Lookup::Tag),
     };
     ResolveError::missing(missing, message)
 }
