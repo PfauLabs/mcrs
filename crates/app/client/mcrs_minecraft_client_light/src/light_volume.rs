@@ -406,16 +406,8 @@ impl LightVolumeFeed {
             .copied()
             .filter(|section| !self.building.contains_key(section))
             .collect();
-        if next.len() > per_frame {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the enclosing condition proves per_frame < next.len()"
-            )]
-            next.select_nth_unstable_by_key(per_frame, |&section| {
-                (section - scope.camera).length_squared()
-            });
-            next.truncate(per_frame);
-        }
+        next.sort_unstable_by_key(|&section| (section - scope.camera).length_squared());
+        next.truncate(per_frame);
         let bounds = LightBounds::new(scope.extent.min_section_y, scope.max_y());
         let pool = AsyncComputeTaskPool::get();
         for section in next {

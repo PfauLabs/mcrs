@@ -60,15 +60,10 @@ fn hop_medians(
                 .map(|hop| hop.as_secs_f32() * 1000.0),
         );
         meshed = hops.len();
-        if hops.is_empty() {
+        hops.sort_unstable_by(f32::total_cmp);
+        let Some(median) = hops.get(hops.len() / 2) else {
             continue;
-        }
-        let at = hops.len() / 2;
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "hops is not empty, so len / 2 < len"
-        )]
-        let median = *hops.select_nth_unstable_by(at, f32::total_cmp).1;
+        };
         line.push_str(&format!(" {} {median:.0}", stage.label()));
     }
     line.push_str(&format!(" over {meshed}"));

@@ -490,17 +490,8 @@ impl VolumeBook {
             true
         });
         let distance = |&section: &IVec3| (section - camera).length_squared();
-        if n < near.len() {
-            if let Some(last) = n.checked_sub(1) {
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "last is n - 1 and the enclosing condition proves n < near.len()"
-                )]
-                near.select_nth_unstable_by_key(last, distance);
-            }
-            near.truncate(n);
-        }
         near.sort_unstable_by_key(distance);
+        near.truncate(n);
         for &section in &near {
             let Some(lanes) = self.pending.get(&section) else {
                 continue;
