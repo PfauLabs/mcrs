@@ -1,8 +1,9 @@
+use super::criteria::{Criteria, KINDS, SORTS, Target};
 use super::error::EntityError;
 use super::invertible::Invertible;
 use super::option_key::KEYS;
 use super::options::read_options;
-use super::selector::{Criteria, KINDS, SORTS, Selector, Target};
+use super::selector::Selector;
 use super::state::{Next, SelectorResult, State, error, rewind};
 use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};

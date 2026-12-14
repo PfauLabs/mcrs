@@ -1,7 +1,7 @@
+use super::criteria::{Criteria, Order, SelectorKind, Target};
 use super::error::EntityError;
 use super::invertible::Invertible;
 use super::option_key::Key;
-use super::selector::{Criteria, Order, SelectorKind, Target};
 use mcrs_command_reader::Reader;
 use mcrs_command_syntax::SyntaxError;
 

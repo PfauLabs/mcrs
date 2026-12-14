@@ -1,58 +1,14 @@
-use mcrs_command_reader::StringValue;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
-use uuid::Uuid;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Order {
-    Arbitrary,
-    Nearest,
-    Furthest,
-    Random,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SelectorKind {
-    NearestPlayer,
-    AllPlayers,
-    RandomPlayer,
-    SelfEntity,
-    AllEntities,
-    NearestEntity,
-}
-
-impl SelectorKind {
-    const fn players_only(self) -> bool {
-        matches!(
-            self,
-            SelectorKind::NearestPlayer | SelectorKind::AllPlayers | SelectorKind::RandomPlayer
-        )
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub enum Target<'a> {
-    Name(StringValue<'a>),
-    Uuid(Uuid),
-    Kind(SelectorKind),
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Criteria {
-    pub(crate) max_results: Option<u32>,
-    pub(crate) includes_entities: bool,
-    pub(crate) world_limited: bool,
-    pub(crate) order: Order,
-    pub(crate) type_limit: Option<EntityType>,
-    pub(crate) current_entity: bool,
-    pub(crate) alive: bool,
-    pub(crate) origin: [Option<f64>; 3],
-    pub(crate) size: [Option<f64>; 3],
-    pub(crate) distance: Option<MinMaxBounds<f64>>,
-    pub(crate) level: Option<MinMaxBounds<i32>>,
-    pub(crate) x_rotation: Option<MinMaxBounds<f32>>,
-    pub(crate) y_rotation: Option<MinMaxBounds<f32>>,
-}
+use super::criteria::{Candidate, Criteria, Order, SelectorKind, Target};
+use super::error::EntityError;
+use super::list_option::ListOption;
+use super::options::visit_options;
+use super::state::State;
+use glam::DVec3;
+use mcrs_command_reader::Reader;
+use mcrs_command_syntax::Span;
+use mcrs_minecraft_command::{Lookup, ResourceError, Source};
+use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
+use mcrs_minecraft_loot::registry_keys::PREDICATE;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Selector<'a> {
@@ -69,78 +25,142 @@ impl Selector<'_> {
     }
 }
 
-pub(crate) struct KindEntry {
-    pub(crate) text: &'static str,
-    pub(crate) tooltip: &'static str,
-    pub(crate) kind: SelectorKind,
-    max_results: Option<u32>,
-    order: Order,
-}
+impl<'a> Selector<'a> {
+    fn list_options(&self, mut each: impl FnMut(ListOption<'a>)) {
+        let Some(at) = self.options else {
+            return;
+        };
+        let mut reader = Reader::at(self.input, at);
+        visit_options(&mut reader, &mut State::new(), &mut each);
+    }
 
-impl KindEntry {
-    pub(crate) fn applied_to(&self, criteria: Criteria) -> Criteria {
-        let players = self.kind.players_only();
-        let current_entity = self.kind == SelectorKind::SelfEntity;
-        Criteria {
-            max_results: self.max_results,
-            includes_entities: !players,
-            order: self.order,
-            type_limit: players.then_some(EntityType::Player),
-            alive: !players && !current_entity,
-            current_entity,
-            ..criteria
+    fn retain_listed<C: Candidate, L: Lookup>(&self, found: &mut Vec<&C>, lookup: &L) {
+        self.list_options(|option| {
+            found.retain(|candidate| match option {
+                ListOption::Name { name, negated } => (name == candidate.name()) != negated,
+                ListOption::GameMode { mode, negated } => candidate
+                    .game_mode()
+                    .is_some_and(|actual| (actual == mode) != negated),
+                ListOption::Team { team, negated } => {
+                    (candidate.team().unwrap_or_default() == team) != negated
+                }
+                ListOption::Type {
+                    entity_type,
+                    negated,
+                } => (candidate.entity_type() == entity_type) != negated,
+                ListOption::TypeTag { tag, negated } => {
+                    lookup.tag_contains(
+                        ENTITY_TYPE.location(),
+                        tag,
+                        candidate.entity_type().location(),
+                    ) != negated
+                }
+                ListOption::Tag { tag, negated } => {
+                    let has = if tag.is_empty() {
+                        !candidate.has_any_tag()
+                    } else {
+                        candidate.has_tag(tag)
+                    };
+                    has != negated
+                }
+                ListOption::Scores { empty } | ListOption::Advancements { empty } => empty,
+                ListOption::Nbt { negated } => negated,
+                ListOption::Predicate { .. } => false,
+            });
+        });
+    }
+
+    fn missing_predicate<L: Lookup>(&self, lookup: &L) -> Option<Span> {
+        let mut missing = None;
+        self.list_options(|option| {
+            if let ListOption::Predicate { id, span } = option
+                && missing.is_none()
+                && !lookup.has_entry(PREDICATE.location(), id)
+            {
+                missing = Some(span);
+            }
+        });
+        missing
+    }
+
+    pub fn select<'c, C: Candidate, L: Lookup>(
+        &self,
+        source: &Source<'_, L>,
+        source_entity: Option<&'c C>,
+        candidates: impl IntoIterator<Item = &'c C>,
+        random: &mut impl FnMut(usize) -> usize,
+        out: &mut Vec<&'c C>,
+    ) -> Result<(), EntityError> {
+        out.clear();
+        if matches!(self.target, Target::Kind(_)) && !source.level.can_use_selectors() {
+            return Err(EntityError::SelectorNotAllowed);
         }
+        if let Some(span) = self.missing_predicate(source.lookup) {
+            let registry = PREDICATE.location();
+            return Err(EntityError::Resource(ResourceError::ResourceNotFound {
+                span,
+                registry,
+            }));
+        }
+        let candidates = candidates.into_iter();
+        let criteria = &self.criteria;
+        let [x, y, z] = criteria.origin;
+        let origin = DVec3::new(
+            x.unwrap_or(source.position.x),
+            y.unwrap_or(source.position.y),
+            z.unwrap_or(source.position.z),
+        );
+        match self.target {
+            Target::Name(name) => {
+                out.extend(candidates.filter(|c| c.is_player()).find(|c| {
+                    let fold = |c: char| c.to_lowercase();
+                    name.chars()
+                        .flat_map(fold)
+                        .eq(c.name().chars().flat_map(fold))
+                }));
+                return Ok(());
+            }
+            Target::Uuid(uuid) => {
+                out.extend(
+                    candidates
+                        .filter(|c| criteria.includes_entities || c.is_player())
+                        .find(|c| c.uuid() == uuid),
+                );
+                return Ok(());
+            }
+            Target::Kind(SelectorKind::SelfEntity) => {
+                out.extend(source_entity.filter(|entity| {
+                    (criteria.includes_entities || entity.is_player())
+                        && criteria.passes(*entity, origin)
+                }));
+                self.retain_listed(out, source.lookup);
+                return Ok(());
+            }
+            Target::Kind(_) => {}
+        }
+        out.extend(candidates.filter(|c| {
+            (criteria.includes_entities || c.is_player())
+                && (!criteria.world_limited || c.dimension() == source.dimension)
+                && criteria.passes(*c, origin)
+        }));
+        self.retain_listed(out, source.lookup);
+        if criteria.includes_entities && !criteria.world_limited {
+            out.sort_by_key(|c| c.dimension());
+        }
+        let distance = |c: &&C| origin.distance_squared(c.position());
+        match criteria.order {
+            Order::Arbitrary => {}
+            Order::Nearest => out.sort_by(|a, b| distance(a).total_cmp(&distance(b))),
+            Order::Furthest => out.sort_by(|a, b| distance(b).total_cmp(&distance(a))),
+            Order::Random => {
+                for index in (1..out.len()).rev() {
+                    out.swap(index, random(index + 1).min(index));
+                }
+            }
+        }
+        if let Some(max) = criteria.max_results {
+            out.truncate(max as usize);
+        }
+        Ok(())
     }
 }
-
-pub(crate) const KINDS: [KindEntry; 6] = [
-    KindEntry {
-        text: "@p",
-        tooltip: "argument.entity.selector.nearestPlayer",
-        kind: SelectorKind::NearestPlayer,
-        max_results: Some(1),
-        order: Order::Nearest,
-    },
-    KindEntry {
-        text: "@a",
-        tooltip: "argument.entity.selector.allPlayers",
-        kind: SelectorKind::AllPlayers,
-        max_results: None,
-        order: Order::Arbitrary,
-    },
-    KindEntry {
-        text: "@r",
-        tooltip: "argument.entity.selector.randomPlayer",
-        kind: SelectorKind::RandomPlayer,
-        max_results: Some(1),
-        order: Order::Random,
-    },
-    KindEntry {
-        text: "@s",
-        tooltip: "argument.entity.selector.self",
-        kind: SelectorKind::SelfEntity,
-        max_results: Some(1),
-        order: Order::Arbitrary,
-    },
-    KindEntry {
-        text: "@e",
-        tooltip: "argument.entity.selector.allEntities",
-        kind: SelectorKind::AllEntities,
-        max_results: None,
-        order: Order::Arbitrary,
-    },
-    KindEntry {
-        text: "@n",
-        tooltip: "argument.entity.selector.nearestEntity",
-        kind: SelectorKind::NearestEntity,
-        max_results: Some(1),
-        order: Order::Nearest,
-    },
-];
-
-pub(crate) const SORTS: [(&str, Order); 4] = [
-    ("nearest", Order::Nearest),
-    ("furthest", Order::Furthest),
-    ("random", Order::Random),
-    ("arbitrary", Order::Arbitrary),
-];

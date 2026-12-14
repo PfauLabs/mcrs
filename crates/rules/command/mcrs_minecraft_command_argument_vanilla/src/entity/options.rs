@@ -1,8 +1,8 @@
+use super::criteria::SORTS;
 use super::error::EntityError;
 use super::invertible::{Invertible, read_negation};
 use super::list_option::{ListOption, TypeTag};
 use super::option_key::{KEYS, Key};
-use super::selector::SORTS;
 use super::state::{Next, SelectorResult, State, error, rewind};
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt};
 use mcrs_command_reader::{
