@@ -5,8 +5,8 @@ mod image;
 mod outputs;
 
 use std::env;
-use std::num::NonZeroU32;
 use std::fs;
+use std::num::NonZeroU32;
 use std::process::ExitCode;
 
 use anyhow::Context;
