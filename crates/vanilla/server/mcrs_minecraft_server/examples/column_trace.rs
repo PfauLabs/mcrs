@@ -217,7 +217,9 @@ fn main() -> anyhow::Result<()> {
     let ticks = WARMUP_TICKS + seconds * 20;
     let trace = runtime.block_on(fly(address, ticks, speed, view_distance));
     stop.store(true, Ordering::Relaxed);
-    server.join().ok();
+    server
+        .join()
+        .map_err(|panic| anyhow::anyhow!("the server thread panicked: {panic:?}"))?;
     trace?.report();
     Ok(())
 }

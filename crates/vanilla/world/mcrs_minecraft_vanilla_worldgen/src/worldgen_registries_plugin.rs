@@ -119,7 +119,7 @@ async fn walk_files(
             continue;
         };
         while let Some(path) = entries.next().await {
-            if reader.is_directory(&path).await.unwrap_or(false) {
+            if mcrs_minecraft_assets::packs::is_directory(reader, &path).await {
                 stack.push(path);
             } else {
                 files.push(path);
