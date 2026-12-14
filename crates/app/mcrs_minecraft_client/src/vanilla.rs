@@ -98,17 +98,12 @@ fn spawn(
                 let _ = sender.send(client_jar::index_assets(&objects));
             });
             let resolved = client_jar::resolve(&progress, is_resource, |files| {
-                *fonts
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(files);
+                *fonts.lock().unwrap() = Some(files);
             });
             let (files, rest) = match resolved {
                 Ok(resolved) => resolved,
                 Err(error) => {
-                    *progress
-                        .status
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) = error.to_string();
+                    *progress.status.lock().unwrap() = error.to_string();
                     return;
                 }
             };
@@ -152,9 +147,7 @@ fn spawn_web(
     wasm_bindgen_futures::spawn_local(async move {
         let (files, layer) = futures_lite::future::zip(
             client_jar::fetch(&progress, is_resource, |files| {
-                *fonts
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(files);
+                *fonts.lock().unwrap() = Some(files);
             }),
             client_jar::index_assets(&objects),
         )
@@ -210,12 +203,7 @@ struct LoadingFont {
 }
 
 fn load_font(fetch: Res<Fetch>, mut images: ResMut<Assets<Image>>, mut commands: Commands) {
-    let Some(files) = fetch
-        .fonts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take()
-    else {
+    let Some(files) = fetch.fonts.lock().unwrap().take() else {
         return;
     };
     match font_pages(files) {
@@ -272,6 +260,21 @@ struct ProgressFill;
 enum Line {
     Amount,
     Status,
+}
+
+#[derive(Default)]
+struct Shown {
+    amount: String,
+    status: String,
+}
+
+impl Shown {
+    fn line(&mut self, line: Line) -> &mut String {
+        match line {
+            Line::Amount => &mut self.amount,
+            Line::Status => &mut self.status,
+        }
+    }
 }
 
 fn spawn_overlay(mut commands: Commands) {
@@ -367,7 +370,7 @@ fn draw_progress(
     fill: Single<&mut Node, With<ProgressFill>>,
     lines: Query<(Entity, &Line)>,
     mut rate: Local<Rate>,
-    mut shown: Local<[String; 2]>,
+    mut shown: Local<Shown>,
     mut text: Local<String>,
     mut glyphs: Local<Vec<GuiQuad>>,
     mut commands: Commands,
@@ -410,19 +413,11 @@ fn draw_progress(
                 WHITE
             }
             Line::Status => {
-                text.push_str(
-                    &fetch
-                        .progress
-                        .status
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner),
-                );
+                text.push_str(&fetch.progress.status.lock().unwrap());
                 GRAY
             }
         };
-        let Some(shown_line) = shown.get_mut(line as usize) else {
-            continue;
-        };
+        let shown_line = shown.line(line);
         if *shown_line == *text {
             continue;
         }
