@@ -21,7 +21,6 @@ serde_json.workspace = true
 fixedbitset.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_block_entity.workspace = true
-mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_scheduled_tick.workspace = true
 mcrs_minecraft_value_provider.workspace = true

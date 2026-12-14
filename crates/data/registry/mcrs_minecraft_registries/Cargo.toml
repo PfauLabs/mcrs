@@ -17,7 +17,6 @@ mcrs_minecraft_resource_id.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 derive-where.workspace = true
 fixedbitset.workspace = true
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
