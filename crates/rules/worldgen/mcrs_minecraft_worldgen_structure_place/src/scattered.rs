@@ -265,7 +265,6 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         &b.sandstone,
         AirPolicy::Place,
     );
-    c.generate_box([1, 1, 5], [4, 4, 11], &b.sandstone, &b.sandstone, false);
     c.generate_box(
         [W - 5, 1, 5],
         [W - 2, 4, 11],
@@ -280,7 +279,6 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         &b.sandstone,
         AirPolicy::Place,
     );
-    c.generate_box([6, 7, 9], [6, 7, 11], &b.sandstone, &b.sandstone, false);
     c.generate_box(
         [W - 7, 7, 9],
         [W - 7, 7, 11],
@@ -730,8 +728,6 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
         &b.stairs_west,
         AirPolicy::Place,
     );
-    c.generate_box([0, 4, 2], [0, 4, 7], &b.stairs_east, &b.stairs_east, false);
-    c.generate_box([6, 4, 2], [6, 4, 7], &b.stairs_west, &b.stairs_west, false);
     c.generate_box(
         [0, 4, 8],
         [6, 4, 8],
