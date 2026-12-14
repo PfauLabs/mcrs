@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use mcrs_minecraft_core::Version;
 use mcrs_minecraft_fixtures::{Entry, Files, MANIFEST, Output};
 
+use crate::error::UpdateError;
 use crate::gradle;
 use crate::release;
 
@@ -14,40 +15,42 @@ pub const ORACLE: &str = "tools/vanilla-oracle";
 
 pub type Manifest = BTreeMap<String, String>;
 
-pub fn corpus_id(root: &Path) -> Result<String, String> {
+pub fn corpus_id(root: &Path) -> Result<String, UpdateError> {
     let path = root.join(VERSION_FILE);
-    let bytes = fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let version: Version<String> =
-        serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+    let bytes = fs::read(&path).map_err(|error| UpdateError::io(&path, error))?;
+    let version: Version<String> = serde_json::from_slice(&bytes)
+        .map_err(|error| UpdateError::json(path.display().to_string(), error))?;
     Ok(version.id)
 }
 
-pub fn read_manifest(path: &Path) -> Result<Manifest, String> {
+pub fn read_manifest(path: &Path) -> Result<Manifest, UpdateError> {
     match fs::read(path) {
-        Ok(bytes) => {
-            serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))
-        }
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| UpdateError::json(path.display().to_string(), error)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Manifest::new()),
-        Err(error) => Err(format!("{}: {error}", path.display())),
+        Err(error) => Err(UpdateError::io(path, error)),
     }
 }
 
-pub fn record(path: &Path, name: &str, id: &str) -> Result<(), String> {
+pub fn record(path: &Path, name: &str, id: &str) -> Result<(), UpdateError> {
     let mut manifest = read_manifest(path)?;
     manifest.insert(name.to_owned(), id.to_owned());
-    fs::write(path, release::pretty(&manifest)?)
-        .map_err(|error| format!("{}: {error}", path.display()))
+    fs::write(path, release::pretty(&manifest)?).map_err(|error| UpdateError::io(path, error))
 }
 
-fn read_non_empty(path: &Path) -> Result<Vec<u8>, String> {
-    let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+fn read_non_empty(path: &Path) -> Result<Vec<u8>, UpdateError> {
+    let bytes = fs::read(path).map_err(|error| UpdateError::io(path, error))?;
     if bytes.is_empty() {
-        return Err(format!("{}: the task wrote an empty file", path.display()));
+        return Err(UpdateError::EmptyOutput(path.to_path_buf()));
     }
     Ok(bytes)
 }
 
-fn collect(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+fn collect(
+    root: &Path,
+    fixture: &Entry,
+    out: &Path,
+) -> Result<Vec<(PathBuf, Vec<u8>)>, UpdateError> {
     let mut found = Vec::new();
     for output in &fixture.outputs {
         let to = root.join(&output.to);
@@ -55,23 +58,21 @@ fn collect(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<(PathBuf, Vec
             Files::Named(name) => found.push((to.join(name), read_non_empty(&out.join(name))?)),
             Files::Matching(pattern) => {
                 let mut names = Vec::new();
-                for entry in
-                    fs::read_dir(out).map_err(|error| format!("{}: {error}", out.display()))?
-                {
-                    let entry = entry.map_err(|error| format!("{}: {error}", out.display()))?;
+                for entry in fs::read_dir(out).map_err(|error| UpdateError::io(out, error))? {
+                    let entry = entry.map_err(|error| UpdateError::io(out, error))?;
                     if entry.path().is_file() {
                         let name = entry.file_name();
                         if !output.files.matches(&name.to_string_lossy()) {
-                            return Err(format!(
-                                "{}: the file does not match {pattern}; widen the fixture's pattern and its .gitattributes line together",
-                                entry.path().display()
-                            ));
+                            return Err(UpdateError::UnmatchedOutput {
+                                path: entry.path(),
+                                pattern: pattern.to_string(),
+                            });
                         }
                         names.push(name);
                     }
                 }
                 if names.is_empty() {
-                    return Err(format!("{}: the task wrote no file", out.display()));
+                    return Err(UpdateError::NoOutput(out.to_path_buf()));
                 }
                 names.sort();
                 for name in names {
@@ -83,7 +84,7 @@ fn collect(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<(PathBuf, Vec
     Ok(found)
 }
 
-pub fn store(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<PathBuf>, String> {
+pub fn store(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<PathBuf>, UpdateError> {
     let files = collect(root, fixture, out)?;
     let staged: Vec<PathBuf> = files
         .iter()
@@ -96,40 +97,56 @@ pub fn store(root: &Path, fixture: &Entry, out: &Path) -> Result<Vec<PathBuf>, S
     for (stage, (_, bytes)) in staged.iter().zip(&files) {
         if let Err(error) = fs::write(stage, bytes) {
             for stage in &staged {
-                let _ = fs::remove_file(stage);
+                remove_stage(stage);
             }
-            return Err(format!("{}: {error}", stage.display()));
+            return Err(UpdateError::io(stage, error));
         }
     }
     for (stage, (to, _)) in staged.iter().zip(&files) {
-        fs::rename(stage, to).map_err(|error| format!("{}: {error}", to.display()))?;
+        fs::rename(stage, to).map_err(|error| UpdateError::io(to, error))?;
     }
     Ok(files.into_iter().map(|(to, _)| to).collect())
 }
 
+fn remove_stage(stage: &Path) {
+    if let Err(error) = fs::remove_file(stage)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!("{}: {error}", stage.display());
+    }
+}
+
+fn remove_scratch(out: &Path) {
+    if let Err(error) = fs::remove_dir_all(out)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        eprintln!("{}: {error}", out.display());
+    }
+}
+
 pub fn with_scratch<T>(
     name: &str,
-    then: impl FnOnce(&Path) -> Result<T, String>,
-) -> Result<T, String> {
+    then: impl FnOnce(&Path) -> Result<T, UpdateError>,
+) -> Result<T, UpdateError> {
     static RUNS: AtomicUsize = AtomicUsize::new(0);
     let out = std::env::temp_dir().join(format!(
         "mcrs-update-{}-{}-{name}",
         std::process::id(),
         RUNS.fetch_add(1, Ordering::Relaxed)
     ));
-    let _ = fs::remove_dir_all(&out);
+    remove_scratch(&out);
     let result = fs::create_dir_all(&out)
-        .map_err(|error| format!("{}: {error}", out.display()))
+        .map_err(|error| UpdateError::io(&out, error))
         .and_then(|()| then(&out));
-    let _ = fs::remove_dir_all(&out);
+    remove_scratch(&out);
     result
 }
 
 pub fn capture(
     root: &Path,
     fixture: &Entry,
-    run: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<Vec<PathBuf>, String> {
+    run: impl FnOnce(&Path) -> Result<(), UpdateError>,
+) -> Result<Vec<PathBuf>, UpdateError> {
     let id = corpus_id(root)?;
     with_scratch(&fixture.name, |out| {
         run(out)?;
@@ -139,16 +156,15 @@ pub fn capture(
     })
 }
 
-fn current_file(root: &Path, fixture: &Entry) -> Result<PathBuf, String> {
+fn current_file(root: &Path, fixture: &Entry) -> Result<PathBuf, UpdateError> {
     match fixture.outputs.first() {
         Some(Output {
             files: Files::Named(file),
             to,
         }) => Ok(root.join(to).join(file)),
-        _ => Err(format!(
-            "{}: a golden is rewritten from one named file",
-            fixture.name
-        )),
+        _ => Err(UpdateError::GoldenNotNamed {
+            fixture: fixture.name.clone(),
+        }),
     }
 }
 
@@ -156,7 +172,7 @@ fn properties<'a>(
     root: &Path,
     fixture: &'a Entry,
     out: &'a Path,
-) -> Result<Vec<(&'static str, String)>, String> {
+) -> Result<Vec<(&'static str, String)>, UpdateError> {
     let out = gradle::utf8(out)?.to_owned();
     if !fixture.is_golden() {
         return Ok(vec![("oracleOut", out)]);
@@ -169,7 +185,7 @@ fn properties<'a>(
     ])
 }
 
-pub fn recapture(root: &Path, fixture: &Entry) -> Result<Vec<PathBuf>, String> {
+pub fn recapture(root: &Path, fixture: &Entry) -> Result<Vec<PathBuf>, UpdateError> {
     capture(root, fixture, |out| {
         gradle::run(
             &root.join(ORACLE),
@@ -305,7 +321,7 @@ mod tests {
 
         let out = produce(&[("structure_cells.bin", b"new cells")]);
         let error = store(&root, fixture, &out).unwrap_err();
-        assert!(error.contains("structure_sites.bin"), "{error}");
+        assert!(error.to_string().contains("structure_sites.bin"), "{error}");
         assert_eq!(fs::read(cells).unwrap(), b"old cells");
         assert_eq!(fs::read(sites).unwrap(), b"old sites");
     }
@@ -341,8 +357,9 @@ mod tests {
         let root = root_for(fixture);
         let out = produce(&[("overworld_s1_c0_0.bin", b"a"), ("notes.txt", b"b")]);
         let error = store(&root, fixture, &out).unwrap_err();
-        assert!(error.contains("notes.txt"), "{error}");
-        assert!(error.contains("overworld_s*_c*.bin"), "{error}");
+        let text = error.to_string();
+        assert!(text.contains("notes.txt"), "{error}");
+        assert!(text.contains("overworld_s*_c*.bin"), "{error}");
         let to = root.join(
             "crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
         );
@@ -388,7 +405,7 @@ mod tests {
         let fixture = fixture("beard");
         let root = root_for(fixture);
         let copied = capture(&root, fixture, |out| {
-            fs::write(out.join("beard.bin"), b"MC").map_err(|e| e.to_string())
+            fs::write(out.join("beard.bin"), b"MC").map_err(|e| UpdateError::io("beard.bin", e))
         })
         .unwrap();
         assert_eq!(copied.len(), 1);
@@ -399,7 +416,12 @@ mod tests {
     fn a_failing_task_records_nothing() {
         let fixture = fixture("beard");
         let root = root_for(fixture);
-        assert!(capture(&root, fixture, |_| Err("task failed".into())).is_err());
+        assert!(
+            capture(&root, fixture, |_| Err(UpdateError::NoOutput(
+                PathBuf::from("task")
+            )))
+            .is_err()
+        );
         assert!(!root.join(MANIFEST).exists());
     }
 
@@ -407,7 +429,7 @@ mod tests {
         let fixture = fixture("beard");
         let root = root_for(fixture);
         let result = capture(&root, fixture, |out| {
-            fs::write(out.join("beard.bin"), b"").map_err(|e| e.to_string())
+            fs::write(out.join("beard.bin"), b"").map_err(|e| UpdateError::io("beard.bin", e))
         });
         assert!(result.is_err());
         assert!(!root.join(MANIFEST).exists());
@@ -420,8 +442,10 @@ mod tests {
         let fixture = fixture("structure_placement");
         let root = root_for(fixture);
         capture(&root, fixture, |out| {
-            fs::write(out.join("structure_cells.bin"), b"c").map_err(|e| e.to_string())?;
-            fs::write(out.join("structure_sites.bin"), b"s").map_err(|e| e.to_string())
+            fs::write(out.join("structure_cells.bin"), b"c")
+                .map_err(|e| UpdateError::io("beard.bin", e))?;
+            fs::write(out.join("structure_sites.bin"), b"s")
+                .map_err(|e| UpdateError::io("beard.bin", e))
         })
         .unwrap();
         let manifest = read_manifest(&root.join(MANIFEST)).unwrap();

@@ -9,6 +9,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_fixtures::fixture;
+
+use crate::error::UpdateError;
 use serde::Serialize;
 
 use mcrs_minecraft_block_entity_oracle::artefact::{
@@ -382,14 +384,14 @@ fn generate() -> BTreeMap<PathBuf, String> {
     files
 }
 
-fn checked_in(assets: &Path) -> Result<Vec<PathBuf>, String> {
+fn checked_in(assets: &Path) -> Result<Vec<PathBuf>, UpdateError> {
     let mut found = Vec::new();
     for directory in [GEOMETRY_DIRECTORY, DATA_DIRECTORY] {
         let Ok(entries) = fs::read_dir(assets.join(directory)) else {
             continue;
         };
         for entry in entries {
-            let entry = entry.map_err(|error| format!("{directory}: {error}"))?;
+            let entry = entry.map_err(|error| UpdateError::io(directory, error))?;
             found.push(Path::new(directory).join(entry.file_name()));
         }
     }
@@ -399,7 +401,7 @@ fn checked_in(assets: &Path) -> Result<Vec<PathBuf>, String> {
 fn differences(
     assets: &Path,
     generated: &BTreeMap<PathBuf, String>,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, UpdateError> {
     let mut found = Vec::new();
     for path in checked_in(assets)? {
         if !generated.contains_key(&path) {
@@ -416,37 +418,33 @@ fn differences(
     Ok(found)
 }
 
-pub fn check(root: &Path) -> Result<(), String> {
+pub fn check(root: &Path) -> Result<(), UpdateError> {
     let found = differences(&root.join("assets"), &generate())?;
     if found.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "{}; run cargo run -p mcrs_minecraft_update -- block-entities",
-            found.join("; ")
-        ))
+        Err(UpdateError::BlockEntitiesDiffer(found))
     }
 }
 
-pub fn write(root: &Path) -> Result<(), String> {
+pub fn write(root: &Path) -> Result<(), UpdateError> {
     let assets = root.join("assets");
     let generated = generate();
     for path in checked_in(&assets)? {
         if !generated.contains_key(&path) {
-            fs::remove_file(assets.join(&path))
-                .map_err(|error| format!("{}: {error}", path.display()))?;
+            fs::remove_file(assets.join(&path)).map_err(|error| UpdateError::io(&path, error))?;
             println!("removed assets/{}", path.display());
         }
     }
     for (path, text) in &generated {
         let target = assets.join(path);
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|error| UpdateError::io(parent, error))?;
         }
         if fs::read_to_string(&target).is_ok_and(|held| held == *text) {
             continue;
         }
-        fs::write(&target, text).map_err(|error| format!("{}: {error}", target.display()))?;
+        fs::write(&target, text).map_err(|error| UpdateError::io(&target, error))?;
         println!("wrote assets/{}", path.display());
     }
     Ok(())

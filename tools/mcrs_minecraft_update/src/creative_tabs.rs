@@ -4,14 +4,14 @@ use std::path::Path;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_creative_report::ListKind;
 
-use crate::corpus;
+use crate::error::UpdateError;
 use crate::fixtures;
 use crate::gradle;
 
 pub const FILE: &str = "creative_tabs.json";
 const TASK: &str = "dumpCreativeTabs";
 
-pub fn write(root: &Path, reports: &Path) -> Result<(), String> {
+pub fn write(root: &Path, reports: &Path) -> Result<(), UpdateError> {
     fixtures::with_scratch(TASK, |out| {
         let generated = out.join(FILE);
         gradle::run(
@@ -19,12 +19,15 @@ pub fn write(root: &Path, reports: &Path) -> Result<(), String> {
             TASK,
             &[("creativeTabsOut", gradle::utf8(&generated)?)],
         )?;
-        let bytes = fs::read(&generated).map_err(|error| corpus::io(&generated, error))?;
-        let report = CreativeReport::read(&bytes)
-            .map_err(|error| format!("{}: {error}", generated.display()))?;
+        let bytes = fs::read(&generated).map_err(|error| UpdateError::io(&generated, error))?;
+        let report =
+            CreativeReport::read(&bytes).map_err(|source| UpdateError::CreativeReport {
+                path: generated.clone(),
+                source,
+            })?;
         println!("{FILE}: {}", summary(&report));
         let stored = reports.join(FILE);
-        fs::write(&stored, &bytes).map_err(|error| corpus::io(&stored, error))
+        fs::write(&stored, &bytes).map_err(|error| UpdateError::io(&stored, error))
     })
 }
 

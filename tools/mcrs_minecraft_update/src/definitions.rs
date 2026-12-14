@@ -6,6 +6,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use crate::corpus::{self, Report};
+use crate::error::UpdateError;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
@@ -58,35 +59,32 @@ impl Diff {
     }
 }
 
-fn listing(dir: &Path) -> Result<BTreeSet<String>, String> {
+fn listing(dir: &Path) -> Result<BTreeSet<String>, UpdateError> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
-        Err(error) => return Err(corpus::io(dir, error)),
+        Err(error) => return Err(UpdateError::io(dir, error)),
     };
     let mut names = BTreeSet::new();
     for entry in entries {
-        let entry = entry.map_err(|error| corpus::io(dir, error))?;
+        let entry = entry.map_err(|error| UpdateError::io(dir, error))?;
         let path = entry.path();
         if entry
             .file_type()
-            .map_err(|error| corpus::io(&path, error))?
+            .map_err(|error| UpdateError::io(&path, error))?
             .is_dir()
         {
-            return Err(format!(
-                "{}: a definition directory holds no directory",
-                path.display()
-            ));
+            return Err(UpdateError::DirectoryInDefinitions(path));
         }
         names.insert(entry.file_name().to_string_lossy().into_owned());
     }
     Ok(names)
 }
 
-fn dumped_listing(dumped: &Path) -> Result<BTreeSet<String>, String> {
+fn dumped_listing(dumped: &Path) -> Result<BTreeSet<String>, UpdateError> {
     let names = listing(dumped)?;
     if names.is_empty() {
-        return Err(format!("{}: the dump wrote no file", dumped.display()));
+        return Err(UpdateError::EmptyDump(dumped.to_path_buf()));
     }
     Ok(names)
 }
@@ -133,16 +131,17 @@ fn walk(file: &str, path: &str, old: Option<&Value>, new: Option<&Value>, rows: 
     }
 }
 
-fn read(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
+fn read(dir: &Path, name: &str) -> Result<Vec<u8>, UpdateError> {
     let path = dir.join(name);
-    fs::read(&path).map_err(|error| corpus::io(&path, error))
+    fs::read(&path).map_err(|error| UpdateError::io(&path, error))
 }
 
-fn parse(dir: &Path, name: &str, bytes: &[u8]) -> Result<Value, String> {
-    serde_json::from_slice(bytes).map_err(|error| format!("{}: {error}", dir.join(name).display()))
+fn parse(dir: &Path, name: &str, bytes: &[u8]) -> Result<Value, UpdateError> {
+    serde_json::from_slice(bytes)
+        .map_err(|error| UpdateError::json(dir.join(name).display().to_string(), error))
 }
 
-pub fn diff(checked_in: &Path, dumped: &Path) -> Result<Diff, String> {
+pub fn diff(checked_in: &Path, dumped: &Path) -> Result<Diff, UpdateError> {
     let old_names = listing(checked_in)?;
     let new_names = dumped_listing(dumped)?;
     let mut diff = Diff::default();
@@ -181,7 +180,7 @@ pub fn diff(checked_in: &Path, dumped: &Path) -> Result<Diff, String> {
     Ok(diff)
 }
 
-pub fn replace(checked_in: &Path, dumped: &Path) -> Result<Report, String> {
+pub fn replace(checked_in: &Path, dumped: &Path) -> Result<Report, UpdateError> {
     let wanted = dumped_listing(dumped)?;
     let mut report = Report::default();
     for name in &wanted {
@@ -191,7 +190,7 @@ pub fn replace(checked_in: &Path, dumped: &Path) -> Result<Report, String> {
     }
     for name in listing(checked_in)?.difference(&wanted) {
         let path = checked_in.join(name);
-        fs::remove_file(&path).map_err(|error| corpus::io(&path, error))?;
+        fs::remove_file(&path).map_err(|error| UpdateError::io(&path, error))?;
         report.deleted.push(name.clone());
     }
     Ok(report)
@@ -336,7 +335,7 @@ mod tests {
     fn a_json_file_that_does_not_parse_is_an_error_naming_the_file() {
         let (a, b) = pair("bad", &[("x.json", "{}")], &[("x.json", "{")]);
 
-        assert!(diff(&a, &b).unwrap_err().contains("x.json"));
+        assert!(diff(&a, &b).unwrap_err().to_string().contains("x.json"));
     }
 
     #[test]

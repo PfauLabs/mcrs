@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::process::Command;
 
-pub fn utf8(path: &Path) -> Result<&str, String> {
+use crate::error::UpdateError;
+
+pub fn utf8(path: &Path) -> Result<&str, UpdateError> {
     path.to_str()
-        .ok_or_else(|| format!("{}: not valid UTF-8", path.display()))
+        .ok_or_else(|| UpdateError::NotUtf8(path.to_path_buf()))
 }
 
 pub fn arguments(task: &str, properties: &[(&str, impl AsRef<str>)]) -> Vec<String> {
@@ -24,7 +26,7 @@ pub fn run(
     project: &Path,
     task: &str,
     properties: &[(&str, impl AsRef<str>)],
-) -> Result<(), String> {
+) -> Result<(), UpdateError> {
     let wrapper = if cfg!(windows) {
         "gradlew.bat"
     } else {
@@ -34,11 +36,17 @@ pub fn run(
         .args(arguments(task, properties))
         .current_dir(project)
         .status()
-        .map_err(|error| format!("gradle task {task}: {error}"))?;
+        .map_err(|source| UpdateError::GradleSpawn {
+            task: task.to_owned(),
+            source,
+        })?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!("gradle task {task} failed: {status}"))
+        Err(UpdateError::GradleFailed {
+            task: task.to_owned(),
+            status,
+        })
     }
 }
 

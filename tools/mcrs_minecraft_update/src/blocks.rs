@@ -6,7 +6,7 @@ use mcrs_minecraft_block::block_schema::{BlockDefinitionFile, Description};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use crate::corpus;
+use crate::error::UpdateError;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,17 +31,18 @@ struct ReportState {
 
 type Report = BTreeMap<String, ReportBlock>;
 
-fn parse<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    let bytes = fs::read(path).map_err(|error| corpus::io(path, error))?;
-    serde_json::from_slice(&bytes).map_err(|error| format!("{}: {error}", path.display()))
+fn parse<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, UpdateError> {
+    let bytes = fs::read(path).map_err(|error| UpdateError::io(path, error))?;
+    serde_json::from_slice(&bytes)
+        .map_err(|error| UpdateError::json(path.display().to_string(), error))
 }
 
-fn descriptions(directory: &Path) -> Result<Vec<Description>, String> {
+fn descriptions(directory: &Path) -> Result<Vec<Description>, UpdateError> {
     let mut paths: Vec<PathBuf> = fs::read_dir(directory)
-        .map_err(|error| corpus::io(directory, error))?
+        .map_err(|error| UpdateError::io(directory, error))?
         .map(|entry| entry.map(|entry| entry.path()))
         .collect::<Result<_, _>>()
-        .map_err(|error| corpus::io(directory, error))?;
+        .map_err(|error| UpdateError::io(directory, error))?;
     paths.retain(|path| path.extension().is_some_and(|e| e == "json"));
     paths.sort();
     paths
@@ -50,31 +51,33 @@ fn descriptions(directory: &Path) -> Result<Vec<Description>, String> {
         .collect()
 }
 
-fn state_index(description: &Description, state: &ReportState) -> Result<u32, String> {
+fn state_index(description: &Description, state: &ReportState) -> Result<u32, UpdateError> {
     let properties = &description.properties.0;
     if state.properties.len() != properties.len() {
-        return Err(format!(
-            "state {} names {} properties, the definition declares {}",
-            state.id,
-            state.properties.len(),
-            properties.len()
-        ));
+        return Err(UpdateError::StatePropertyCount {
+            id: state.id,
+            reported: state.properties.len(),
+            declared: properties.len(),
+        });
     }
     let mut index = 0u32;
     for property in properties {
-        let text = state
-            .properties
-            .get(&*property.name)
-            .ok_or_else(|| format!("state {} has no value for `{}`", state.id, property.name))?;
+        let text =
+            state
+                .properties
+                .get(&*property.name)
+                .ok_or_else(|| UpdateError::StateNoValue {
+                    id: state.id,
+                    property: property.name.to_string(),
+                })?;
         let position = property
             .values
             .iter()
             .position(|value| value.renders_to(text))
-            .ok_or_else(|| {
-                format!(
-                    "state {}: `{}` has no value `{text}` in the definition",
-                    state.id, property.name
-                )
+            .ok_or_else(|| UpdateError::StateUnknownValue {
+                id: state.id,
+                property: property.name.to_string(),
+                value: text.clone(),
             })?;
         index = index * property.values.len() as u32 + position as u32;
     }
@@ -162,18 +165,16 @@ fn mismatches(report: &Report, descriptions: &[Description]) -> Vec<String> {
     mismatches
 }
 
-pub fn check(report: &Path, definitions: &Path) -> Result<(), String> {
+pub fn check(report: &Path, definitions: &Path) -> Result<(), UpdateError> {
     let mismatches = mismatches(&parse(report)?, &descriptions(definitions)?);
     if mismatches.is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "{} disagrees with {} in {} places:\n{}",
-        definitions.display(),
-        report.display(),
-        mismatches.len(),
-        mismatches.join("\n")
-    ))
+    Err(UpdateError::BlocksDisagree {
+        definitions: definitions.to_path_buf(),
+        report: report.to_path_buf(),
+        mismatches,
+    })
 }
 
 #[cfg(test)]
@@ -295,10 +296,10 @@ mod tests {
         fs::write(definitions.join("README.md"), "not a definition").unwrap();
         fs::write(definitions.join("air.json"), definition(AIR)).unwrap();
         fs::write(definitions.join("chest.json"), definition(CHEST)).unwrap();
-        assert_eq!(check(&report, &definitions), Ok(()));
+        check(&report, &definitions).unwrap();
 
         fs::remove_file(definitions.join("chest.json")).unwrap();
-        let error = check(&report, &definitions).unwrap_err();
+        let error = check(&report, &definitions).unwrap_err().to_string();
         assert!(error.contains("blocks.json"), "{error}");
         assert!(error.contains("block_definition"), "{error}");
         assert!(

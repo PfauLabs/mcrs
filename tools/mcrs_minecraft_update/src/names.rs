@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use crate::corpus;
+use crate::error::UpdateError;
 
 const PREFIX: &str = "data/minecraft/";
 const EXPERIMENTAL_PACKS: &str = "datapacks/";
@@ -22,27 +23,26 @@ struct WorldPreset {
     dimensions: BTreeMap<String, IgnoredAny>,
 }
 
-pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, String> {
+pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, UpdateError> {
     let mut directories = HashMap::new();
     let mut names = Names::default();
     for (registry, flags) in &datapack.registries {
-        let path = registry
-            .strip_prefix(NAMESPACE)
-            .ok_or_else(|| format!("{registry}: not a registry of the minecraft namespace"))?;
+        let path =
+            registry
+                .strip_prefix(NAMESPACE)
+                .ok_or_else(|| UpdateError::ForeignRegistry {
+                    registry: registry.clone(),
+                })?;
         directories.insert(path, registry.as_str());
         if flags.elements {
             names.entries.insert(registry.clone(), BTreeSet::new());
         }
     }
 
-    let files = Directory::of(jar)
-        .map_err(|error| error.to_string())?
-        .read(jar, |name| {
-            name.strip_prefix(PREFIX).is_some_and(|path| {
-                path.ends_with(".json") && !path.starts_with(EXPERIMENTAL_PACKS)
-            })
-        })
-        .map_err(|error| error.to_string())?;
+    let files = Directory::of(jar)?.read(jar, |name| {
+        name.strip_prefix(PREFIX)
+            .is_some_and(|path| path.ends_with(".json") && !path.starts_with(EXPERIMENTAL_PACKS))
+    })?;
     let mut dimensions = BTreeSet::new();
     for (name, bytes) in files {
         let path = name
@@ -56,7 +56,7 @@ pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, String> {
         };
         let Some((registry, below)) = locate(&directories, path) else {
             if tag {
-                return Err(format!("{name}: no registry holds this tag"));
+                return Err(UpdateError::TagWithoutRegistry { name });
             }
             continue;
         };
@@ -70,8 +70,8 @@ pub fn from_jar(jar: &[u8], datapack: &Datapack) -> Result<Names, String> {
         } else if let Some(entries) = names.entries.get_mut(registry) {
             entries.insert(identifier);
             if registry == WORLD_PRESET {
-                let preset: WorldPreset =
-                    serde_json::from_slice(&bytes).map_err(|error| format!("{name}: {error}"))?;
+                let preset: WorldPreset = serde_json::from_slice(&bytes)
+                    .map_err(|error| UpdateError::json(&name, error))?;
                 for dimension in preset.dimensions.into_keys() {
                     dimensions.insert(identifier_of(&name, &dimension)?);
                 }
@@ -98,14 +98,17 @@ fn locate<'r, 'p>(
     })
 }
 
-fn identifier(file: &str, path: &str) -> Result<String, String> {
+fn identifier(file: &str, path: &str) -> Result<String, UpdateError> {
     identifier_of(file, &format!("{NAMESPACE}{path}"))
 }
 
-fn identifier_of(file: &str, text: &str) -> Result<String, String> {
+fn identifier_of(file: &str, text: &str) -> Result<String, UpdateError> {
     ResourceLocationBuf::read(text)
         .map(|identifier| identifier.as_str().to_owned())
-        .map_err(|error| format!("{file}: {error}"))
+        .map_err(|source| UpdateError::Location {
+            file: file.to_owned(),
+            source,
+        })
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -184,7 +187,10 @@ mod tests {
         serde_json::from_value(json!({"others": {}, "registries": registries})).unwrap()
     }
 
-    fn names_of(entries: &[(&str, &[u8])], registries: &[(&str, bool)]) -> Result<Names, String> {
+    fn names_of(
+        entries: &[(&str, &[u8])],
+        registries: &[(&str, bool)],
+    ) -> Result<Names, UpdateError> {
         from_jar(&zipped(entries), &datapack(registries))
     }
 
@@ -338,8 +344,9 @@ mod tests {
             "data/minecraft/worldgen/biome/back\\slash.json",
             "data/minecraft/worldgen/biome/.json",
         ] {
-            let error =
-                names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)]).unwrap_err();
+            let error = names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)])
+                .unwrap_err()
+                .to_string();
 
             assert!(error.contains(name), "{name}: {error}");
         }
@@ -353,8 +360,9 @@ mod tests {
             "data/minecraft/worldgen/biome/cave/X.json",
             "data/minecraft/worldgen/biome/a:b.json",
         ] {
-            let error =
-                names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)]).unwrap_err();
+            let error = names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)])
+                .unwrap_err()
+                .to_string();
 
             assert!(error.contains(name), "{name}: {error}");
         }
@@ -364,7 +372,9 @@ mod tests {
     fn a_tag_of_no_registry_is_refused() {
         let name = "data/minecraft/tags/worldgen/biome_extra/t.json";
 
-        let error = names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)]).unwrap_err();
+        let error = names_of(&[(name, EMPTY)], &[("minecraft:worldgen/biome", true)])
+            .unwrap_err()
+            .to_string();
 
         assert!(error.contains(name), "{error}");
     }

@@ -19,11 +19,14 @@ use std::process::Command;
 use mcrs_minecraft_client_jar::{RELEASE, official_dir};
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 
+use crate::error::UpdateError;
+
 mod block_entity_assets;
 mod blocks;
 mod corpus;
 mod creative_tabs;
 mod definitions;
+mod error;
 mod fixtures;
 mod gradle;
 mod names;
@@ -138,11 +141,11 @@ fn recapture_target(args: &[String]) -> Option<Recapture> {
     }
 }
 
-fn recapture(target: &Recapture) -> Result<(), String> {
+fn recapture(target: &Recapture) -> Result<(), UpdateError> {
     recapture_in(&workspace_root(), target)
 }
 
-fn recapture_in(root: &Path, target: &Recapture) -> Result<(), String> {
+fn recapture_in(root: &Path, target: &Recapture) -> Result<(), UpdateError> {
     match target {
         Recapture::All => {
             let failed: Vec<&str> = mcrs_minecraft_fixtures::table()
@@ -153,22 +156,23 @@ fn recapture_in(root: &Path, target: &Recapture) -> Result<(), String> {
             if failed.is_empty() {
                 Ok(())
             } else {
-                Err(format!("recapture failed for {}", failed.join(", ")))
+                Err(UpdateError::RecaptureFailed(
+                    failed.into_iter().map(str::to_owned).collect(),
+                ))
             }
         }
         Recapture::One(name) => {
-            let fixture =
-                mcrs_minecraft_fixtures::entry(name).map_err(|error| error.to_string())?;
+            let fixture = mcrs_minecraft_fixtures::entry(name)?;
             if recapture_one(root, fixture) {
                 Ok(())
             } else {
-                Err(format!("recapture failed for {name}"))
+                Err(UpdateError::RecaptureFailed(vec![name.clone()]))
             }
         }
     }
 }
 
-fn names_report() -> Result<(), String> {
+fn names_report() -> Result<(), UpdateError> {
     let root = workspace_root();
     let descriptor = &RELEASE;
     let download = release::Download {
@@ -225,11 +229,11 @@ fn usage() -> ! {
     std::process::exit(2);
 }
 
-fn get(url: &str) -> Result<Vec<u8>, String> {
-    mcrs_minecraft_client_jar::get(url).map_err(|error| error.to_string())
+fn get(url: &str) -> Result<Vec<u8>, UpdateError> {
+    Ok(mcrs_minecraft_client_jar::get(url)?)
 }
 
-fn run(options: &Options) -> Result<(), String> {
+fn run(options: &Options) -> Result<(), UpdateError> {
     let id = options.id.as_str();
     let root = workspace_root();
     release::refuse_dirty(&status(&root)?, options.allow_dirty)?;
@@ -277,11 +281,11 @@ fn run(options: &Options) -> Result<(), String> {
     write_creative_tabs(&root)
 }
 
-fn write_creative_tabs(root: &Path) -> Result<(), String> {
+fn write_creative_tabs(root: &Path) -> Result<(), UpdateError> {
     creative_tabs::write(root, &root.join(REPORTS))
 }
 
-fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), String> {
+fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), UpdateError> {
     let stored = root.join(REPORTS);
     let new = names::from_jar(jar, &Datapack::read(&stored)?)?;
     let old = Names::read(&stored.join(NAMES_FILE))?;
@@ -296,23 +300,21 @@ fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), S
     generate_keys(root)
 }
 
-fn generate_keys(root: &Path) -> Result<(), String> {
+fn generate_keys(root: &Path) -> Result<(), UpdateError> {
     let status = Command::new("cargo")
         .args(["run", "--locked", "-p", "mcrs_minecraft_keys_generator"])
         .current_dir(root)
         .status()
-        .map_err(|error| format!("cargo run -p mcrs_minecraft_keys_generator: {error}"))?;
+        .map_err(UpdateError::KeysSpawn)?;
     if status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "cargo run -p mcrs_minecraft_keys_generator failed: {status}"
-        ))
+        Err(UpdateError::KeysFailed(status))
     }
 }
 
-fn launcher_dir() -> Result<PathBuf, String> {
-    official_dir().ok_or_else(|| "the system names no home for the launcher directory".to_owned())
+fn launcher_dir() -> Result<PathBuf, UpdateError> {
+    official_dir().ok_or(UpdateError::NoLauncherDir)
 }
 
 fn workspace_root() -> PathBuf {
@@ -323,8 +325,8 @@ fn with_gradle_output(
     root: &Path,
     task: &str,
     property: &str,
-    then: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<(), String> {
+    then: impl FnOnce(&Path) -> Result<(), UpdateError>,
+) -> Result<(), UpdateError> {
     fixtures::with_scratch(task, |out| {
         gradle::run(
             &root.join(fixtures::ORACLE),
@@ -335,15 +337,19 @@ fn with_gradle_output(
     })
 }
 
-fn write_diff(diff_out: Option<&Path>, name: &str, text: &str) -> Result<(), String> {
+fn write_diff(diff_out: Option<&Path>, name: &str, text: &str) -> Result<(), UpdateError> {
     let Some(directory) = diff_out else {
         return Ok(());
     };
-    fs::create_dir_all(directory).map_err(|error| corpus::io(directory, error))?;
+    fs::create_dir_all(directory).map_err(|error| UpdateError::io(directory, error))?;
     write(&directory.join(name), text)
 }
 
-fn replace_reports(root: &Path, generated: &Path, diff_out: Option<&Path>) -> Result<(), String> {
+fn replace_reports(
+    root: &Path,
+    generated: &Path,
+    diff_out: Option<&Path>,
+) -> Result<(), UpdateError> {
     let stored = root.join(REPORTS);
     let old = registries::read(&stored.join("registries.json"))?;
     let new = registries::read(&generated.join("reports/registries.json"))?;
@@ -356,13 +362,20 @@ fn replace_reports(root: &Path, generated: &Path, diff_out: Option<&Path>) -> Re
 
     for name in REPORT_FILES {
         let (from, to) = (generated.join("reports").join(name), stored.join(name));
-        fs::copy(&from, &to)
-            .map_err(|error| format!("{} to {}: {error}", from.display(), to.display()))?;
+        fs::copy(&from, &to).map_err(|source| UpdateError::Copy {
+            from: from.clone(),
+            to: to.clone(),
+            source,
+        })?;
     }
     Ok(())
 }
 
-fn replace_definitions(root: &Path, dumped: &Path, diff_out: Option<&Path>) -> Result<(), String> {
+fn replace_definitions(
+    root: &Path,
+    dumped: &Path,
+    diff_out: Option<&Path>,
+) -> Result<(), UpdateError> {
     let stored = root.join(DEFINITIONS_ROOT);
     let mut text = String::new();
     for name in DEFINITIONS {
@@ -381,7 +394,7 @@ fn replace_definitions(root: &Path, dumped: &Path, diff_out: Option<&Path>) -> R
     Ok(())
 }
 
-fn status(root: &Path) -> Result<String, String> {
+fn status(root: &Path) -> Result<String, UpdateError> {
     let definitions = DEFINITIONS.map(|name| format!("{DEFINITIONS_ROOT}/{name}"));
     let output = Command::new("git")
         .arg("-C")
@@ -390,18 +403,17 @@ fn status(root: &Path) -> Result<String, String> {
         .args(definitions)
         .args([DESCRIPTOR, FONT_HINT, INDEX_OBJECTS])
         .output()
-        .map_err(|error| format!("git: {error}"))?;
+        .map_err(UpdateError::GitSpawn)?;
     if !output.status.success() {
-        return Err(format!(
-            "git status failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+        return Err(UpdateError::GitFailed {
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
     }
-    String::from_utf8(output.stdout).map_err(|error| format!("git status: {error}"))
+    String::from_utf8(output.stdout).map_err(UpdateError::GitOutput)
 }
 
-fn write(path: &Path, text: &str) -> Result<(), String> {
-    fs::write(path, text).map_err(|error| format!("{}: {error}", path.display()))
+fn write(path: &Path, text: &str) -> Result<(), UpdateError> {
+    fs::write(path, text).map_err(|error| UpdateError::io(path, error))
 }
 
 #[cfg(test)]
@@ -529,7 +541,7 @@ printf MC > "$out/beard.bin"
     fn a_failing_task_fails_the_recapture_of_that_fixture() {
         let root = oracle_root(ONLY_BEARD_SUCCEEDS);
         let error = recapture_in(&root, &Recapture::One("surface".to_owned())).unwrap_err();
-        assert_eq!(error, "recapture failed for surface");
+        assert_eq!(error.to_string(), "recapture failed for surface");
         assert_eq!(calls(&root), ["dumpSurface"]);
         assert!(!root.join(mcrs_minecraft_fixtures::MANIFEST).exists());
     }
@@ -544,7 +556,7 @@ printf MC > "$out/beard.bin"
             .map(|fixture| fixture.name.as_str())
             .collect();
         assert_eq!(
-            error,
+            error.to_string(),
             format!(
                 "unknown fixture no_such_fixture; known fixtures: {}",
                 names.join(", ")
@@ -566,7 +578,10 @@ printf MC > "$out/beard.bin"
             .filter(|fixture| fixture.name != "beard")
             .map(|fixture| fixture.name.as_str())
             .collect();
-        assert_eq!(error, format!("recapture failed for {}", failed.join(", ")));
+        assert_eq!(
+            error.to_string(),
+            format!("recapture failed for {}", failed.join(", "))
+        );
         assert!(
             root.join(
                 "crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin"

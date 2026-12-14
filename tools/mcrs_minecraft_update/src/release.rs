@@ -8,6 +8,8 @@ use mcrs_minecraft_client_jar::{
 use mcrs_minecraft_core::Version;
 use serde::{Deserialize, Serialize};
 
+use crate::error::UpdateError;
+
 const OBJECT_FOLDERS: [&str; 2] = [
     "minecraft/font/",
     "minecraft/textures/gui/title/background/",
@@ -49,25 +51,23 @@ pub struct Download {
     pub size: u64,
 }
 
-pub fn resolve(manifest: &[u8], id: &str) -> Result<Listing, String> {
-    let manifest: Manifest = serde_json::from_slice(manifest)
-        .map_err(|error| format!("{MANIFEST_URL} is not a version manifest: {error}"))?;
+pub fn resolve(manifest: &[u8], id: &str) -> Result<Listing, UpdateError> {
+    let manifest: Manifest =
+        serde_json::from_slice(manifest).map_err(|source| UpdateError::NotAManifest { source })?;
     manifest
         .versions
         .into_iter()
         .find(|listing| listing.id == id)
-        .ok_or_else(|| format!("{id} is not a version of {MANIFEST_URL}"))
+        .ok_or_else(|| UpdateError::NotListed { id: id.to_owned() })
 }
 
-pub fn client(package: &[u8]) -> Result<Download, String> {
-    let package: Package = serde_json::from_slice(package)
-        .map_err(|error| format!("the package descriptor has no client jar: {error}"))?;
+pub fn client(package: &[u8]) -> Result<Download, UpdateError> {
+    let package: Package = serde_json::from_slice(package).map_err(UpdateError::NoClientJar)?;
     Ok(package.downloads.client)
 }
 
-pub fn asset_index(package: &[u8]) -> Result<Download, String> {
-    let package: IndexRef = serde_json::from_slice(package)
-        .map_err(|error| format!("the package descriptor has no asset index: {error}"))?;
+pub fn asset_index(package: &[u8]) -> Result<Download, UpdateError> {
+    let package: IndexRef = serde_json::from_slice(package).map_err(UpdateError::NoAssetIndex)?;
     Ok(package.asset_index)
 }
 
@@ -82,9 +82,8 @@ struct IndexObject {
     size: u64,
 }
 
-pub fn index_objects(index: &[u8]) -> Result<String, String> {
-    let index: Index = serde_json::from_slice(index)
-        .map_err(|error| format!("the asset index is not an index: {error}"))?;
+pub fn index_objects(index: &[u8]) -> Result<String, UpdateError> {
+    let index: Index = serde_json::from_slice(index).map_err(UpdateError::NotAnIndex)?;
     let below = |folder: &'static str| {
         index
             .objects
@@ -100,7 +99,7 @@ pub fn index_objects(index: &[u8]) -> Result<String, String> {
         .iter()
         .find(|folder| below(folder).next().is_none())
     {
-        return Err(format!("the asset index has no object below {folder}"));
+        return Err(UpdateError::NoObjectBelow { folder });
     }
     let objects: Vec<AssetObject> = OBJECT_FOLDERS
         .iter()
@@ -109,7 +108,7 @@ pub fn index_objects(index: &[u8]) -> Result<String, String> {
     pretty(&objects)
 }
 
-pub fn check(url: &str, sha1: &str, size: Option<u64>, bytes: &[u8]) -> Result<(), String> {
+pub fn check(url: &str, sha1: &str, size: Option<u64>, bytes: &[u8]) -> Result<(), UpdateError> {
     let matches = match size {
         Some(size) => verify(&Artifact { url, sha1, size }, bytes),
         None => sha1_hex(bytes) == sha1,
@@ -117,7 +116,9 @@ pub fn check(url: &str, sha1: &str, size: Option<u64>, bytes: &[u8]) -> Result<(
     if matches {
         Ok(())
     } else {
-        Err(format!("{url} fails its SHA-1 or size"))
+        Err(UpdateError::DigestMismatch {
+            url: url.to_owned(),
+        })
     }
 }
 
@@ -125,8 +126,8 @@ pub fn jar(
     dir: &Path,
     id: &str,
     download: &Download,
-    fetch: impl FnOnce(&str) -> Result<Vec<u8>, String>,
-) -> Result<Vec<u8>, String> {
+    fetch: impl FnOnce(&str) -> Result<Vec<u8>, UpdateError>,
+) -> Result<Vec<u8>, UpdateError> {
     let path = dir.join("versions").join(id).join(format!("{id}.jar"));
     let verified = |bytes: &[u8]| check(&download.url, &download.sha1, Some(download.size), bytes);
     if let Some(held) = fs::read(&path).ok().filter(|held| verified(held).is_ok()) {
@@ -134,34 +135,34 @@ pub fn jar(
     }
     let bytes = fetch(&download.url)?;
     verified(&bytes)?;
-    let failed = |path: &Path, error: std::io::Error| format!("{}: {error}", path.display());
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| failed(parent, error))?;
+        fs::create_dir_all(parent).map_err(|error| UpdateError::io(parent, error))?;
     }
     let mut part = path.clone().into_os_string();
     part.push(".part");
     let part = std::path::PathBuf::from(part);
     fs::write(&part, &bytes)
         .and_then(|()| fs::rename(&part, &path))
-        .map_err(|error| failed(&path, error))?;
+        .map_err(|error| UpdateError::io(&path, error))?;
     Ok(bytes)
 }
 
-pub fn check_version(version: &[u8], id: &str) -> Result<(), String> {
-    let version: Version<String> = serde_json::from_slice(version)
-        .map_err(|error| format!("the version.json of the jar is not a version: {error}"))?;
+pub fn check_version(version: &[u8], id: &str) -> Result<(), UpdateError> {
+    let version: Version<String> =
+        serde_json::from_slice(version).map_err(UpdateError::NotAVersion)?;
     if version.id == id {
         Ok(())
     } else {
-        Err(format!(
-            "the jar states version {} but {id} was requested",
-            version.id
-        ))
+        Err(UpdateError::VersionMismatch {
+            found: version.id,
+            requested: id.to_owned(),
+        })
     }
 }
 
-pub fn pretty(value: &impl Serialize) -> Result<String, String> {
-    let mut text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;
+pub fn pretty(value: &impl Serialize) -> Result<String, UpdateError> {
+    let mut text = serde_json::to_string_pretty(value)
+        .map_err(|error| UpdateError::json("a generated document", error))?;
     text.push('\n');
     Ok(text)
 }
@@ -171,9 +172,8 @@ pub fn descriptor(
     jar: &[u8],
     listing: &Listing,
     package: &[u8],
-) -> Result<String, String> {
-    let (directory_sha1, directory_size) =
-        directory_digest(jar).map_err(|error| error.to_string())?;
+) -> Result<String, UpdateError> {
+    let (directory_sha1, directory_size) = directory_digest(jar)?;
     pretty(&Release {
         id: &listing.id,
         jar: Artifact {
@@ -195,17 +195,17 @@ pub fn descriptor(
     })
 }
 
-pub fn font_hint(jar: &[u8]) -> Result<String, String> {
-    pretty(&FontHint::of(jar, &sha1_hex(jar)).map_err(|error| error.to_string())?)
+pub fn font_hint(jar: &[u8]) -> Result<String, UpdateError> {
+    pretty(&FontHint::of(jar, &sha1_hex(jar))?)
 }
 
-pub fn refuse_dirty(status: &str, allow_dirty: bool) -> Result<(), String> {
+pub fn refuse_dirty(status: &str, allow_dirty: bool) -> Result<(), UpdateError> {
     if allow_dirty || status.trim().is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "uncommitted changes in the files this tool writes; commit or discard them, or pass --allow-dirty:\n{status}"
-    ))
+    Err(UpdateError::DirtyTree {
+        status: status.to_owned(),
+    })
 }
 
 #[cfg(test)]
@@ -321,7 +321,7 @@ mod tests {
     fn an_id_the_manifest_does_not_list_is_an_error_naming_it() {
         let error = resolve(MANIFEST.as_bytes(), "../third").unwrap_err();
 
-        assert!(error.contains("../third"), "{error}");
+        assert!(error.to_string().contains("../third"), "{error}");
     }
 
     #[test]
@@ -342,7 +342,10 @@ mod tests {
         assert!(check("https://example.test/a", &sha1, None, bytes).is_ok());
         for (sha1, size) in [(sha1.as_str(), Some(7)), ("00", Some(6)), ("00", None)] {
             let error = check("https://example.test/a", sha1, size, bytes).unwrap_err();
-            assert!(error.contains("https://example.test/a"), "{error}");
+            assert!(
+                error.to_string().contains("https://example.test/a"),
+                "{error}"
+            );
         }
     }
 
@@ -359,7 +362,9 @@ mod tests {
         })
         .unwrap();
         let again = jar(&dir, "second", &download, |_| {
-            Err("fetched again".to_owned())
+            Err(UpdateError::Jar(
+                mcrs_minecraft_client_jar::JarError::UnreadableRecord,
+            ))
         })
         .unwrap();
 
@@ -378,7 +383,7 @@ mod tests {
 
         let error = jar(&dir, "second", &download, |_| Ok(b"another jar!".to_vec())).unwrap_err();
 
-        assert!(error.contains(&download.url), "{error}");
+        assert!(error.to_string().contains(&download.url), "{error}");
         assert!(!dir.join("versions/second/second.jar").exists());
         assert!(!dir.join("versions/second/second.jar.part").exists());
     }
@@ -404,10 +409,8 @@ mod tests {
         assert!(check_version(SAMPLE_VERSION.as_bytes(), "second").is_ok());
 
         let error = check_version(SAMPLE_VERSION.as_bytes(), "first").unwrap_err();
-        assert!(
-            error.contains("first") && error.contains("second"),
-            "{error}"
-        );
+        let text = error.to_string();
+        assert!(text.contains("first") && text.contains("second"), "{error}");
         assert!(check_version(b"{}", "second").is_err());
     }
 
@@ -441,8 +444,9 @@ mod tests {
 
         let error = refuse_dirty(status, false).unwrap_err();
 
-        assert!(error.contains("assets/minecraft/version.json"), "{error}");
-        assert!(error.contains("--allow-dirty"), "{error}");
+        let text = error.to_string();
+        assert!(text.contains("assets/minecraft/version.json"), "{error}");
+        assert!(text.contains("--allow-dirty"), "{error}");
         assert!(refuse_dirty(status, true).is_ok());
         assert!(refuse_dirty("", false).is_ok());
         assert!(refuse_dirty("\n", false).is_ok());
