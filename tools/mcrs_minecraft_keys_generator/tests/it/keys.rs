@@ -2,8 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use mcrs_minecraft_keys_generator::key_writer;
-use mcrs_minecraft_keys_generator::keys::{Files, generate};
-use mcrs_minecraft_keys_generator::{Constants, Crates, Owner, ValueType};
+use mcrs_minecraft_keys_generator::keys::{Constants, Crates, Files, Owner, ValueType, generate};
 
 use crate::fixture::{
     BLOCK, CATALOG_LIB, CATALOG_MANIFEST, Data, Statics, assert_refused, dirs, food_owns,

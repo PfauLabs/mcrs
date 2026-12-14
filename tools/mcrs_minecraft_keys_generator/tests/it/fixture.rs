@@ -6,8 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use mcrs_minecraft_keys_generator::key_writer;
+use mcrs_minecraft_keys_generator::keys::{Constants, Crates, Owner, ValueType};
 use mcrs_minecraft_keys_generator::keys::{Files, generate};
-use mcrs_minecraft_keys_generator::{Constants, CrateDirs, Crates, KeysError, Owner, ValueType};
+use mcrs_minecraft_keys_generator::{CrateDirs, KeysError};
 
 pub type Statics<'a> = &'a [(&'a str, &'a [(&'a str, u16)])];
 

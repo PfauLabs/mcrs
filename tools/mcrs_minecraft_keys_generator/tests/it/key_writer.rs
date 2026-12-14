@@ -1,7 +1,7 @@
 use std::fs;
 
-use mcrs_minecraft_keys_generator::Crates;
 use mcrs_minecraft_keys_generator::key_writer;
+use mcrs_minecraft_keys_generator::keys::Crates;
 use mcrs_minecraft_keys_generator::keys::{Files, generate};
 
 use crate::fixture::{BLOCK, dirs, reports, scratch};

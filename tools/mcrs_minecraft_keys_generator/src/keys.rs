@@ -6,10 +6,48 @@ use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
 use crate::error::KeysError;
 use crate::key_module;
-use crate::owner::{Constants, Crates, Owner, ValueType};
 use crate::target::{self, CATALOG_CRATE, CrateKind, KEYS_CRATE, REGISTRY_KEYS, Target};
 
 pub type Files = BTreeMap<String, String>;
+
+pub struct Owner {
+    pub registry: &'static str,
+    pub krate: &'static str,
+    pub value: ValueType,
+    pub constants: Constants,
+}
+
+#[derive(Clone, Copy)]
+pub enum Constants {
+    None,
+    Keys,
+    Tags,
+    Both,
+}
+
+impl Constants {
+    pub(crate) fn keys(self) -> bool {
+        matches!(self, Constants::Keys | Constants::Both)
+    }
+
+    pub(crate) fn tags(self) -> bool {
+        matches!(self, Constants::Tags | Constants::Both)
+    }
+}
+
+pub enum ValueType {
+    Enum(&'static str),
+    NoStdEnum(&'static str),
+    Marker(&'static str),
+    Reported(&'static str),
+}
+
+#[derive(Default)]
+pub struct Crates {
+    pub above_catalog: BTreeSet<String>,
+    pub own_lists: BTreeSet<String>,
+    pub key_crates: BTreeSet<String>,
+}
 
 const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
 
