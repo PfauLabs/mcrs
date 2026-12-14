@@ -7,7 +7,7 @@ use std::ops::Deref;
 use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 
 use crate::check_len::check_len;
-use crate::codec::{cautious_capacity, decode_len, decode_str, encode_len, encode_str};
+use crate::codec::{decode_bounded_vec, decode_str, encode_len, encode_str};
 use crate::raw::RawBytes;
 use crate::{Decode, Encode, Result};
 #[cfg(feature = "resource")]
@@ -74,22 +74,6 @@ fn encode_bounded_slice<T: Encode>(items: &[T], max_len: usize, mut w: impl Writ
     check_len(items.len(), max_len)?;
     encode_len(items.len(), &mut w)?;
     T::encode_slice(items, w)
-}
-
-pub(crate) fn decode_bounded_vec<'a, T: Decode<'a>>(
-    r: &mut &'a [u8],
-    max_len: usize,
-) -> Result<Vec<T>> {
-    let len = decode_len(r)?;
-    check_len(len, max_len)?;
-
-    let mut vec = Vec::with_capacity(cautious_capacity::<T>(len, r));
-
-    for _ in 0..len {
-        vec.push(T::decode(r)?);
-    }
-
-    Ok(vec)
 }
 
 impl<T: Encode, const MAX_LEN: usize> Encode for Bounded<&'_ [T], MAX_LEN> {

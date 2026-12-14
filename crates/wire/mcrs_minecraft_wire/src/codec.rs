@@ -19,7 +19,6 @@ use uuid::Uuid;
 use crate::Context;
 #[cfg(feature = "resource")]
 use crate::Error;
-use crate::bounded::decode_bounded_vec;
 use crate::check_len::check_len;
 use crate::take::take;
 use crate::{Decode, Encode, ErrorKind, Result, VarInt};
@@ -742,4 +741,20 @@ mod tests {
             );
         }
     }
+}
+
+pub(crate) fn decode_bounded_vec<'a, T: Decode<'a>>(
+    r: &mut &'a [u8],
+    max_len: usize,
+) -> Result<Vec<T>> {
+    let len = decode_len(r)?;
+    check_len(len, max_len)?;
+
+    let mut vec = Vec::with_capacity(cautious_capacity::<T>(len, r));
+
+    for _ in 0..len {
+        vec.push(T::decode(r)?);
+    }
+
+    Ok(vec)
 }
