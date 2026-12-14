@@ -33,7 +33,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_view::MobView;
-use mcrs_minecraft_numeric::{div_ceil_usize, exact_chunks_mut};
+use mcrs_minecraft_numeric::div_ceil_usize;
 use mcrs_minecraft_volume::BlockVolume;
 use std::time::Instant;
 
@@ -355,15 +355,14 @@ pub(crate) fn run_tiles<B, W>(
         return;
     };
     pool.scope(|scope| {
-        let mut chunks = exact_chunks_mut(work, per_task);
-        for chunk in chunks.by_ref() {
+        let mut rest = work;
+        while let Some(chunk) = rest.split_off_mut(..per_task.get()) {
             scope.spawn(async move {
                 for task in chunk {
                     task.run(cx);
                 }
             });
         }
-        let rest = chunks.into_remainder();
         if !rest.is_empty() {
             scope.spawn(async move {
                 for task in rest {
