@@ -142,6 +142,10 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
     }
 
     pub fn packed_indices(&self, bits: u32) -> Box<[i64]> {
+        self.packed_index_words(bits).collect()
+    }
+
+    pub fn packed_index_words(&self, bits: u32) -> impl Iterator<Item = i64> + '_ {
         debug_assert!(
             bits >= PackedArray::bits_for(self.counts.len()),
             "{bits} bits do not index a palette of {} entries",
@@ -151,7 +155,7 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
 
         let cells = self.cube.as_flattened().as_flattened();
         let mut last: Option<(V, u32)> = None;
-        PackedArray::pack_from(bits, cells, |key| {
+        PackedArray::pack_words(bits, cells, move |key| {
             if let Some((value, index)) = last
                 && value == *key
             {

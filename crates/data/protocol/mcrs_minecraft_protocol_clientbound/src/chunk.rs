@@ -116,11 +116,24 @@ pub struct LightData<'a> {
 }
 
 fn encode_bit_set(words: &[u64], mut w: impl Write) -> Result<()> {
-    let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    while bytes.last() == Some(&0) {
-        bytes.pop();
+    let used = words
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|&(_, &word)| word != 0)
+        .map_or(0, |(index, &word)| {
+            index * 8 + (8 - word.leading_zeros() as usize / 8)
+        });
+    VarInt(used as i32).encode(&mut w)?;
+    let mut left = used;
+    for word in words {
+        let take = left.min(8);
+        if let Some(bytes) = word.to_le_bytes().get(..take) {
+            w.write_all(bytes)?;
+        }
+        left -= take;
     }
-    bytes.as_slice().encode(&mut w)
+    Ok(())
 }
 
 fn decode_bit_set<'a>(r: &mut &'a [u8]) -> Result<Cow<'a, [u64]>> {
@@ -257,7 +270,7 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
         }
         PalettedContainer::Heterogeneous(data) => data,
     };
-    let packed = match V::Section::network_form(data.palette().len(), direct_bits) {
+    match V::Section::network_form(data.palette().len(), direct_bits) {
         PaletteForm::Single => bail!("a heterogeneous container holds two values"),
         PaletteForm::Indirect { bits } => {
             (bits as u8).encode(&mut w)?;
@@ -265,7 +278,7 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
             for value in data.palette() {
                 encode_registry_id((*value).into(), &mut w)?;
             }
-            data.packed_indices(bits)
+            write_words(data.packed_index_words(bits), w)
         }
         PaletteForm::Direct { bits } => {
             ensure!(
@@ -274,10 +287,15 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
             );
             (bits as u8).encode(&mut w)?;
             let cells = data.cube().as_flattened().as_flattened();
-            PackedArray::pack_from(bits, cells, |&value| u32::from(Into::<u16>::into(value)))
+            let words =
+                PackedArray::pack_words(bits, cells, |&value| u32::from(Into::<u16>::into(value)));
+            write_words(words, w)
         }
-    };
-    for word in &packed {
+    }
+}
+
+fn write_words(words: impl Iterator<Item = i64>, mut w: impl Write) -> Result<()> {
+    for word in words {
         word.encode(&mut w)?;
     }
     Ok(())

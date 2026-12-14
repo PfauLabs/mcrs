@@ -54,22 +54,27 @@ impl<'a> PackedArray<'a> {
         entry_count.div_ceil(Self::entries_per_long(bits))
     }
 
-    pub fn pack_from<T>(bits: u32, cells: &[T], mut id: impl FnMut(&T) -> u32) -> Box<[i64]> {
+    pub fn pack_from<T>(bits: u32, cells: &[T], id: impl FnMut(&T) -> u32) -> Box<[i64]> {
+        Self::pack_words(bits, cells, id).collect()
+    }
+
+    pub fn pack_words<'c, T>(
+        bits: u32,
+        cells: &'c [T],
+        mut id: impl FnMut(&T) -> u32 + 'c,
+    ) -> impl Iterator<Item = i64> + 'c {
         debug_assert!(
             (1..=32).contains(&bits),
             "an entry is 1 to 32 bits wide, not {bits}"
         );
         let per_long = Self::entries_per_long(bits);
-        cells
-            .chunks(per_long)
-            .map(|chunk| {
-                chunk.iter().enumerate().fold(0i64, |word, (slot, cell)| {
-                    let value = u64::from(id(cell));
-                    debug_assert!(value >> bits == 0, "{value} does not fit in {bits} bits");
-                    word | (value << (slot as u32 * bits)) as i64
-                })
+        cells.chunks(per_long).map(move |chunk| {
+            chunk.iter().enumerate().fold(0i64, |word, (slot, cell)| {
+                let value = u64::from(id(cell));
+                debug_assert!(value >> bits == 0, "{value} does not fit in {bits} bits");
+                word | (value << (slot as u32 * bits)) as i64
             })
-            .collect()
+        })
     }
 
     pub fn unpack_into(self, out: &mut [u16]) -> Result<(), DataLength> {
