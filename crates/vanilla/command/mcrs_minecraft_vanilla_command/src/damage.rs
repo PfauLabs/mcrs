@@ -11,7 +11,7 @@ use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{
-    DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, HurtRules, Vitals, preview,
+    DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, Vitals, preview,
 };
 use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -147,13 +147,7 @@ pub(crate) fn run(
         let hit = Hit::new(amount, DamageSource::of(damage_type));
         output.effect(&mut hits, HitMob { target, hit });
         let no_rules = DamageTypeRules::default();
-        let report = preview(
-            vitals,
-            &defence,
-            types.as_deref().unwrap_or(&no_rules),
-            &HurtRules::default(),
-            hit,
-        );
+        let report = preview(vitals, &defence, types.as_deref().unwrap_or(&no_rules), hit);
         if report.outcome == HitOutcome::Rejected {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",

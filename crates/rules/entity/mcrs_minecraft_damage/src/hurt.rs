@@ -14,11 +14,9 @@ pub fn hurt(
     record: &mut HitRecord,
     defence: &Defence,
     types: &DamageTypeRules,
-    rules: &HurtRules,
     hit: Hit,
     tick: u64,
 ) -> HitReport {
-    let HurtRules {} = rules;
     let damage_type = hit.source.damage_type;
     let tags = types.tags(damage_type);
     let invulnerable = !tags.contains(DamageTags::BYPASSES_INVULNERABILITY)
@@ -35,20 +33,13 @@ pub fn hurt(
 }
 
 #[must_use]
-pub fn preview(
-    vitals: &Vitals,
-    defence: &Defence,
-    types: &DamageTypeRules,
-    rules: &HurtRules,
-    hit: Hit,
-) -> HitReport {
+pub fn preview(vitals: &Vitals, defence: &Defence, types: &DamageTypeRules, hit: Hit) -> HitReport {
     let mut vitals = *vitals;
     hurt(
         &mut vitals,
         &mut HitRecord::default(),
         defence,
         types,
-        rules,
         hit,
         0,
     )
@@ -128,10 +119,6 @@ fn armored(damage: f32, defence: &Defence) -> f32 {
     damage * (1.0 - reduction / REDUCTION_SCALE)
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct HurtRules {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,15 +152,7 @@ mod tests {
         defence: &Defence,
         hit: Hit,
     ) -> HitReport {
-        hurt(
-            vitals,
-            record,
-            defence,
-            &types(),
-            &HurtRules::default(),
-            hit,
-            10,
-        )
+        hurt(vitals, record, defence, &types(), hit, 10)
     }
 
     fn plain(vitals: &mut Vitals, amount: f32) -> HitOutcome {
@@ -218,15 +197,7 @@ mod tests {
             outcome(strike(&mut vitals, &mut record, &defence, drown)),
             HitOutcome::Full
         );
-        let rejected = hurt(
-            &mut vitals,
-            &mut record,
-            &defence,
-            &types(),
-            &HurtRules::default(),
-            drown,
-            12,
-        );
+        let rejected = hurt(&mut vitals, &mut record, &defence, &types(), drown, 12);
         assert_eq!(rejected.outcome, HitOutcome::Rejected, "the cooldown runs");
         assert_eq!(record.strikes(), 2, "the rejected hit strikes the pig");
         assert_eq!(

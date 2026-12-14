@@ -12,7 +12,6 @@ use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::HurtRules;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::GridSlot;
@@ -176,7 +175,6 @@ fn apply_group(
             &mut next_record,
             &defence.copied().unwrap_or_default(),
             types,
-            &HurtRules::default(),
             request.hit,
             request.tick,
         );

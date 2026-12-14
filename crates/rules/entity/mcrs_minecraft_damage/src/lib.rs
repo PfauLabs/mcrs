@@ -21,6 +21,6 @@ pub use hit::Hit;
 pub use hit_record::HitRecord;
 pub use hit_record::LastHit;
 pub use hit_report::{HitOutcome, HitReport};
-pub use hurt::{HurtRules, hurt, preview};
+pub use hurt::{hurt, preview};
 pub use knockback::{Footing, knockback};
 pub use vitals::Vitals;
