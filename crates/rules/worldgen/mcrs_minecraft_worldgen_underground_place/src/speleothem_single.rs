@@ -7,7 +7,7 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_tree_place::random_direction::random_direction;
 use mcrs_voxel::BlockPos;
 
-use crate::speleothem::{Growth, PointedStates};
+use crate::speleothem::{Growth, PointedStates, TipDirection, TipEnd};
 
 #[derive(Clone, Debug)]
 pub struct CompiledSpeleothem {
@@ -29,14 +29,15 @@ pub fn place_speleothem<W: WorldGenVolume>(
 ) -> bool {
     let above = volume.holds(&config.base_or_replaceable, origin + IVec3::Y);
     let below = volume.holds(&config.base_or_replaceable, origin - IVec3::Y);
-    let tip_up = match (above, below) {
-        (true, true) => !rng.next_bool(),
-        (true, false) => false,
-        (false, true) => true,
+    let tip_direction = match (above, below) {
+        (true, true) if rng.next_bool() => TipDirection::Down,
+        (true, true) => TipDirection::Up,
+        (true, false) => TipDirection::Down,
+        (false, true) => TipDirection::Up,
         (false, false) => return false,
     };
 
-    let tip = if tip_up { IVec3::Y } else { IVec3::NEG_Y };
+    let tip = IVec3::Y * tip_direction.step();
     place_patch_of_base_blocks(config, volume, rng, origin - tip);
     let taller = rng.next_f32() < config.chance_of_taller_generation && {
         let above = origin + tip;
@@ -47,7 +48,13 @@ pub fn place_speleothem<W: WorldGenVolume>(
         root: &config.base_or_replaceable,
         set_attached: false,
     }
-    .grow(volume, origin, tip_up, if taller { 2 } else { 1 }, false);
+    .grow(
+        volume,
+        origin,
+        tip_direction,
+        if taller { 2 } else { 1 },
+        TipEnd::Open,
+    );
     true
 }
 

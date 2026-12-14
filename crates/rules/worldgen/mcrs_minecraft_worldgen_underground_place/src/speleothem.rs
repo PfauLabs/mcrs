@@ -85,13 +85,19 @@ impl PointedStates {
         Some(states)
     }
 
-    fn get(&self, tip_up: bool, thickness: usize, waterlogged: bool, attached: bool) -> VoxelId {
+    fn get(
+        &self,
+        tip: TipDirection,
+        thickness: usize,
+        waterlogged: bool,
+        attached: bool,
+    ) -> VoxelId {
         let table = match (attached, &self.attached) {
             (true, Some(attached)) => attached,
             _ => &self.states,
         };
         table
-            .get(usize::from(!tip_up))
+            .get(tip.plane())
             .and_then(|plane| plane.get(thickness))
             .and_then(|pair| pair.get(usize::from(waterlogged)))
             .copied()
@@ -400,11 +406,12 @@ fn grow_column<W: WorldGenVolume>(
     [ceiling, floor]: [Option<i32>; 2],
     [stalactite_height, stalagmite_height]: [i32; 2],
 ) {
-    let merge_tips = rng.next_bool()
+    let merges = rng.next_bool()
         && stalactite_height > 0
         && stalagmite_height > 0
         && matches!((ceiling, floor), (Some(ceiling), Some(floor))
             if stalactite_height + stalagmite_height == ceiling - floor - 1);
+    let merge_tips = if merges { TipEnd::Merged } else { TipEnd::Open };
 
     let grow = Growth {
         pointed: &config.pointed,
@@ -415,7 +422,7 @@ fn grow_column<W: WorldGenVolume>(
         grow.grow(
             volume,
             BlockPos::new(pos.x, ceiling - 1, pos.z),
-            false,
+            TipDirection::Down,
             stalactite_height,
             merge_tips,
         );
@@ -424,7 +431,7 @@ fn grow_column<W: WorldGenVolume>(
         grow.grow(
             volume,
             BlockPos::new(pos.x, floor + 1, pos.z),
-            true,
+            TipDirection::Up,
             stalagmite_height,
             merge_tips,
         );
@@ -496,6 +503,34 @@ fn replace_with_base<W: WorldGenVolume>(
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TipDirection {
+    Down,
+    Up,
+}
+
+impl TipDirection {
+    pub(crate) const fn step(self) -> i32 {
+        match self {
+            TipDirection::Down => -1,
+            TipDirection::Up => 1,
+        }
+    }
+
+    const fn plane(self) -> usize {
+        match self {
+            TipDirection::Up => 0,
+            TipDirection::Down => 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TipEnd {
+    Open,
+    Merged,
+}
+
 pub(crate) struct Growth<'a> {
     pub pointed: &'a PointedStates,
     pub root: &'a StateMask,
@@ -507,11 +542,11 @@ impl Growth<'_> {
         &self,
         volume: &mut W,
         start: BlockPos,
-        tip_up: bool,
+        tip: TipDirection,
         height: i32,
-        merged_tip: bool,
+        tip_end: TipEnd,
     ) {
-        let step = if tip_up { 1 } else { -1 };
+        let step = tip.step();
         if height <= 0 || !volume.holds(self.root, start - IVec3::Y * step) {
             return;
         }
@@ -519,17 +554,14 @@ impl Growth<'_> {
         for remaining in (1..=height).rev() {
             let thickness = match remaining {
                 2 => FRUSTUM,
-                1 if merged_tip => TIP_MERGE,
+                1 if tip_end == TipEnd::Merged => TIP_MERGE,
                 1 => TIP,
                 _ if remaining == height => BASE,
                 _ => MIDDLE,
             };
             let waterlogged = volume.holds(&volume.world().water_fluid, pos);
             let attached = self.set_attached && remaining == height;
-            volume.set(
-                pos,
-                self.pointed.get(tip_up, thickness, waterlogged, attached),
-            );
+            volume.set(pos, self.pointed.get(tip, thickness, waterlogged, attached));
             pos.y += step;
         }
     }
