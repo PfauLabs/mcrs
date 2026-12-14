@@ -1,5 +1,7 @@
 use core::mem;
 
+#[cfg(feature = "wire")]
+use crate::attribute_error::AttributeError;
 use crate::attribute_set::AttributeSet;
 #[cfg(feature = "wire")]
 use crate::attribute_snapshot::AttributeSnapshot;
@@ -107,12 +109,23 @@ impl AttributeInstances {
         if holds(base, modifiers, snapshot) {
             return Ok(InstanceChange::Unchanged);
         }
-        let _in_set = self.set.set_base(self.bases, attribute, snapshot.base);
-        let _in_set = self.set.clear_modifiers(self.bases, attribute);
+        if self
+            .set
+            .set_base(self.bases, attribute, snapshot.base)
+            .is_err()
+            || self.set.clear_modifiers(self.bases, attribute).is_err()
+        {
+            return Ok(InstanceChange::Unchanged);
+        }
         for modifier in &snapshot.modifiers {
-            let _ignored_duplicate =
-                self.set
-                    .add_modifier(self.bases, attribute, InstanceModifier::transient(modifier));
+            match self.set.add_modifier(
+                self.bases,
+                attribute,
+                InstanceModifier::transient(modifier),
+            ) {
+                Ok(()) | Err(AttributeError::ModifierPresent) => {}
+                Err(AttributeError::NotInSet) => return Ok(InstanceChange::Unchanged),
+            }
         }
         self.dirty = self.dirty.with(attribute);
         Ok(InstanceChange::Changed)

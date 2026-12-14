@@ -36,7 +36,12 @@ impl SavedAttributes {
                 continue;
             }
             for modifier in compound.modifiers {
-                let _in_set = set.set_modifier(bases, compound.id, modifier.into_modifier());
+                if set
+                    .set_modifier(bases, compound.id, modifier.into_modifier())
+                    .is_err()
+                {
+                    break;
+                }
             }
         }
         AttributeInstances::with_set(bases, set)
