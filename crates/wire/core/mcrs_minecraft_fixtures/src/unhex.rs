@@ -1,3 +1,4 @@
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub fn unhex(hex: &str) -> Vec<u8> {
     let digits: Vec<u8> = hex
         .bytes()

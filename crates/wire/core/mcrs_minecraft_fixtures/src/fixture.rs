@@ -361,15 +361,20 @@ impl FixtureFile {
 
     pub(crate) fn try_dump(&self, magic: &[u8; 8]) -> Result<Vec<u8>, FixtureError> {
         let bytes = self.try_bytes()?;
-        let Some((header, payload)) = bytes.split_first_chunk::<HEADER_LEN>() else {
-            return Err(FixtureError::ShortHeader {
-                path: self.relative(),
-                len: bytes.len(),
-                header: HEADER_LEN,
-            });
+        let short_header = || FixtureError::ShortHeader {
+            path: self.relative(),
+            len: bytes.len(),
+            header: HEADER_LEN,
         };
-        let (found_magic, rest) = header.split_at(MAGIC_LEN);
-        let (format, world) = rest.split_at(FORMAT_LEN);
+        let (found_magic, rest) = bytes
+            .split_first_chunk::<MAGIC_LEN>()
+            .ok_or_else(short_header)?;
+        let (format, rest) = rest
+            .split_first_chunk::<FORMAT_LEN>()
+            .ok_or_else(short_header)?;
+        let (world, payload) = rest
+            .split_first_chunk::<{ HEADER_LEN - MAGIC_LEN - FORMAT_LEN }>()
+            .ok_or_else(short_header)?;
         if found_magic != magic {
             return Err(FixtureError::WrongMagic {
                 path: self.relative(),
@@ -377,7 +382,7 @@ impl FixtureFile {
                 found: String::from_utf8_lossy(found_magic).into_owned(),
             });
         }
-        let format = u32::from_le_bytes(format.try_into().expect("the format field is 4 bytes"));
+        let format = u32::from_le_bytes(*format);
         if format != DUMP_FORMAT {
             return Err(FixtureError::WrongFormat {
                 path: self.relative(),
@@ -385,7 +390,7 @@ impl FixtureFile {
                 found: format,
             });
         }
-        let world = i32::from_le_bytes(world.try_into().expect("the world field is 4 bytes"));
+        let world = i32::from_le_bytes(*world);
         if world != VERSION.world_version {
             return Err(FixtureError::WrongWorldVersion {
                 path: self.relative(),

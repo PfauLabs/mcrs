@@ -8,10 +8,14 @@ pub(crate) fn tagged_compound<'de, D: Deserializer<'de>>(
     tag: &str,
 ) -> Result<(String, NbtCompound), D::Error> {
     let mut compound = NbtCompound::deserialize(d)?;
-    let Some(index) = compound.child_tags.iter().position(|(key, _)| key == tag) else {
+    let Some((_, value)) = compound
+        .child_tags
+        .extract_if(.., |(key, _)| key == tag)
+        .next()
+    else {
         return Err(de::Error::missing_field("action"));
     };
-    match compound.child_tags.remove(index).1 {
+    match value {
         NbtTag::String(name) => Ok((name, compound)),
         _ => Err(de::Error::custom(format_args!("'{tag}' is not a string"))),
     }

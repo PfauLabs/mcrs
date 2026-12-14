@@ -19,6 +19,10 @@ pub struct Property<S = String> {
 
 pub const MAX_PROPERTIES: usize = 16;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "rposition plus one is at most the length"
+)]
 pub fn grouped_by_name(properties: Vec<Property>) -> Vec<Property> {
     let mut grouped: Vec<Property> = Vec::with_capacity(properties.len());
     for property in properties {

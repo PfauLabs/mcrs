@@ -38,6 +38,10 @@ pub(crate) struct Exponent<'a> {
     pub(crate) digits: &'a str,
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the reader builds a literal with the radix 2, 10 or 16 only"
+)]
 pub(crate) fn integer_value(
     literal: IntLiteral<'_>,
     ty: IntegerType,

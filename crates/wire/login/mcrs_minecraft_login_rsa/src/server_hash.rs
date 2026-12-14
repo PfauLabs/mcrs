@@ -5,6 +5,7 @@ use sha1::{Digest, Sha1};
 
 use crate::RsaLoginError;
 
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub fn server_hash(
     server_id: &str,
     secret: &[u8],

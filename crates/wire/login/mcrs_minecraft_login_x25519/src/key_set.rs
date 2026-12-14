@@ -227,6 +227,10 @@ fn expand<const LEN: usize>(pseudo_random_key: &[u8; 32], info: &[&[u8]]) -> [u8
 const GROUP_BYTES: usize = 5;
 const GROUP_CHARACTERS: u32 = 8;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the radix is the constant 32 and the divisors are nonzero constants"
+)]
 fn encode_upper(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(bytes.len().div_ceil(GROUP_BYTES) * 8);
     for group in bytes.chunks(GROUP_BYTES) {

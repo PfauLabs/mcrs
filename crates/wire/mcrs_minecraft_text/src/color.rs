@@ -224,6 +224,7 @@ impl TryFrom<&str> for NamedColor {
 impl TryFrom<&str> for RgbColor {
     type Error = ColorError;
 
+    #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let digits = value.strip_prefix('#').ok_or(ColorError)?;
         let rgb = i32::from_str_radix(digits, 16).map_err(|_| ColorError)?;

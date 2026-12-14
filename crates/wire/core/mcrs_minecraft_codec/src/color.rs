@@ -100,6 +100,7 @@ impl<'de> Deserialize<'de> for HexRgb {
                 f.write_str("`#rrggbb`, a packed int or three float channels")
             }
 
+            #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
             fn visit_str<E: de::Error>(self, v: &str) -> Result<HexRgb, E> {
                 v.strip_prefix('#')
                     .filter(|hex| hex.len() == 6)

@@ -625,6 +625,7 @@ fn low_surrogate_follows(rest: &str) -> bool {
     hex_digits(rest.as_str(), length).is_some_and(is_low_surrogate)
 }
 
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 fn canonical_uuid(text: StrText<'_>) -> Option<[i32; 4]> {
     const DASHES: [usize; 4] = [8, 13, 18, 23];
     let mut value: u128 = 0;

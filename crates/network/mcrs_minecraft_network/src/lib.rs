@@ -34,6 +34,7 @@ pub struct ReceivedPacket {
     pub verdict: Option<Verdict>,
 }
 
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {
     let hex = hex.trim();
     if hex.len() != 64 {

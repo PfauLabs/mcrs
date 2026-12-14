@@ -48,6 +48,7 @@ pub(crate) const fn is_low_surrogate(code: u32) -> bool {
     matches!(code, 0xdc00..=0xdfff)
 }
 
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub(crate) fn hex_digits(text: &str, length: usize) -> Option<u32> {
     let digits = text.get(..length)?;
     if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
