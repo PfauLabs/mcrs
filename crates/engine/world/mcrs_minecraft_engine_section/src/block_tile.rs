@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key, upsert_by_key};
+use mcrs_minecraft_numeric::{Itself, SortKey, SortedVec};
 use mcrs_minecraft_random_tick::{
     PRECIPITATION_TILE, RandomHit, RandomPick, RandomTickTable, SectionStreams, TickingSectionMut,
     draw_random_picks,
@@ -12,8 +12,8 @@ const COLUMNS: usize = (PRECIPITATION_TILE * PRECIPITATION_TILE) as usize;
 
 #[derive(Debug, Default)]
 pub(crate) struct BlockTile {
-    sections: Vec<IndexedSection>,
-    listed: Vec<u16>,
+    sections: SortedVec<IndexedSection, TileOrder>,
+    listed: SortedVec<u16, Itself>,
     columns: [u16; COLUMNS + 1],
     random_ticked_columns: u16,
 }
@@ -39,8 +39,14 @@ fn section_order(pos: SectionPos) -> (usize, i32) {
     (column_in_tile(pos), pos.y)
 }
 
-fn tile_order(section: &IndexedSection) -> (usize, i32) {
-    section_order(section.pos)
+struct TileOrder;
+
+impl SortKey<'_, IndexedSection> for TileOrder {
+    type Key = (usize, i32);
+
+    fn key(section: &IndexedSection) -> (usize, i32) {
+        section_order(section.pos)
+    }
 }
 
 impl BlockTile {
@@ -118,16 +124,16 @@ impl BlockTile {
         let Ok(slot) = u16::try_from(slot) else {
             return;
         };
-        insert_sorted_by_key(&mut self.listed, slot, |listed| *listed);
+        self.listed.insert(slot);
     }
 
     pub(crate) fn upsert(&mut self, section: IndexedSection) {
-        upsert_by_key(&mut self.sections, section, tile_order);
+        self.sections.upsert(section);
         self.relist();
     }
 
     pub(crate) fn remove(&mut self, pos: SectionPos) {
-        if remove_by_key(&mut self.sections, &section_order(pos), tile_order).is_some() {
+        if self.sections.remove(&section_order(pos)).is_some() {
             self.relist();
         }
     }
@@ -136,7 +142,7 @@ impl BlockTile {
         let Ok(slot) = self.slot(pos) else {
             return;
         };
-        let Some(section) = self.sections.get_mut(slot) else {
+        let Some(section) = self.sections.as_mut_slice().get_mut(slot) else {
             return;
         };
         section.random_ticked = random_ticked;
@@ -170,7 +176,7 @@ impl BlockTile {
         {
             self.list(slot);
         }
-        match self.sections.get_mut(slot) {
+        match self.sections.as_mut_slice().get_mut(slot) {
             Some(section) => TickingSectionMut::new(blocks, &mut section.ticking, table),
             None => TickingSectionMut::untracked(blocks),
         }
@@ -184,7 +190,8 @@ impl BlockTile {
     }
 
     pub(crate) fn drawn_slots(&self, drawn: &mut Vec<u16>) -> Listing {
-        drawn.clone_from(&self.listed);
+        drawn.clear();
+        drawn.extend_from_slice(&self.listed);
         drawn.retain(|&slot| is_listed(&self.sections, slot));
         if drawn.len() < self.listed.len() {
             Listing::Stale

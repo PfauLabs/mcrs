@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
-use mcrs_minecraft_numeric::upsert_by_key;
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{MobState, record};
 use mcrs_voxel::BlockPos;
@@ -46,12 +46,22 @@ pub(crate) enum Entries {
     Living(LivingEntries),
     Item(WireStack),
     FallingBlock(BlockPos),
-    Custom(Vec<MetadataEntry<'static>>),
+    Custom(SortedVec<MetadataEntry<'static>, ByIndex>),
+}
+
+pub(crate) struct ByIndex;
+
+impl SortKey<'_, MetadataEntry<'static>> for ByIndex {
+    type Key = u8;
+
+    fn key(entry: &MetadataEntry<'static>) -> u8 {
+        entry.index
+    }
 }
 
 impl Entries {
     pub(crate) fn custom(entries: &[MetadataEntry<'static>]) -> Self {
-        let mut custom = Self::Custom(Vec::with_capacity(entries.len()));
+        let mut custom = Self::Custom(SortedVec::from(Vec::with_capacity(entries.len())));
         custom.merge(entries);
         custom
     }
@@ -61,7 +71,7 @@ impl Entries {
             return;
         };
         for entry in entries {
-            upsert_by_key(custom, entry.clone(), |held| held.index);
+            custom.upsert(entry.clone());
         }
     }
 
@@ -77,7 +87,7 @@ impl Entries {
             }
             Self::Item(stack) => vec![item_entry(stack)],
             Self::FallingBlock(start) => vec![start_entry(*start)],
-            Self::Custom(entries) => entries.clone(),
+            Self::Custom(entries) => entries.to_vec(),
         }
     }
 
@@ -179,7 +189,7 @@ pub(crate) fn spawn_extras(
         Entries::Custom(entries) => {
             return record(&ClientboundSetEntityData {
                 entity_id: id,
-                metadata: Metadata(entries.clone()),
+                metadata: Metadata(entries.to_vec()),
             });
         }
     };

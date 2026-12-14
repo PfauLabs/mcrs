@@ -83,20 +83,14 @@ fn sorted_upsert_replaces_the_equal_key_and_returns_the_old_entry() {
 }
 
 #[test]
-fn inserts_among_equal_keys_go_after_or_before_them() {
-    let mut after = SortedVec::<Entry, ByFirst>::default();
-    let mut before = SortedVec::<Entry, ByFirst>::default();
+fn insert_after_equal_is_first_in_first_out_among_equal_keys() {
+    let mut items = SortedVec::<Entry, ByFirst>::default();
     for item in [(3, 'a'), (1, 'b'), (3, 'c'), (2, 'd'), (3, 'e'), (1, 'f')] {
-        after.insert_after_equal(item);
-        before.insert_before_equal(item);
+        items.insert_after_equal(item);
     }
     assert_eq!(
-        *after,
+        *items,
         [(1, 'b'), (1, 'f'), (2, 'd'), (3, 'a'), (3, 'c'), (3, 'e')]
-    );
-    assert_eq!(
-        *before,
-        [(1, 'f'), (1, 'b'), (2, 'd'), (3, 'e'), (3, 'c'), (3, 'a')]
     );
 }
 

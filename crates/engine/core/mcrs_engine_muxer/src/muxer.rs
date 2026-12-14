@@ -297,12 +297,12 @@ impl<C: ReplicationCodec> Muxer<C> {
             planned_events = true;
             match event {
                 EntityEvent::Spawn(_) | EntityEvent::Enter { .. } => {
-                    before.get_or_insert_with(|| stream.subjects.clone());
+                    before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.insert(subject);
                     self.homes.insert(subject, tile);
                 }
                 EntityEvent::Leave { .. } | EntityEvent::Despawn => {
-                    before.get_or_insert_with(|| stream.subjects.clone());
+                    before.get_or_insert_with(|| stream.subjects.to_vec());
                     stream.remove(subject);
                     if self.homes.get(&subject) == Some(&tile) {
                         self.homes.remove(&subject);

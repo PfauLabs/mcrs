@@ -66,11 +66,6 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         carry_in(&mut self.items, at, item);
     }
 
-    pub fn insert_before_equal(&mut self, item: T) {
-        let at = self.first_not_below(&item);
-        carry_in(&mut self.items, at, item);
-    }
-
     pub fn remove<Q: Ord>(&mut self, wanted: &Q) -> Option<T>
     where
         K: for<'a> SortKey<'a, T, Key = Q>,
@@ -210,46 +205,6 @@ impl<'a, T, K> IntoIterator for &'a SortedVec<T, K> {
     fn into_iter(self) -> Self::IntoIter {
         self.items.iter()
     }
-}
-
-pub fn insert_sorted_by_key<T, K: Ord>(items: &mut Vec<T>, item: T, key: impl Fn(&T) -> K) -> bool {
-    let wanted = key(&item);
-    let at = items.partition_point(|present| key(present) < wanted);
-    if items.get(at).is_some_and(|present| key(present) == wanted) {
-        return false;
-    }
-    carry_in(items, at, item);
-    true
-}
-
-pub fn upsert_by_key<T, K: Ord>(items: &mut Vec<T>, item: T, key: impl Fn(&T) -> K) -> Option<T> {
-    let wanted = key(&item);
-    let at = items.partition_point(|present| key(present) < wanted);
-    match items.get_mut(at) {
-        Some(present) if key(present) == wanted => Some(mem::replace(present, item)),
-        _ => {
-            carry_in(items, at, item);
-            None
-        }
-    }
-}
-
-pub fn insert_after_equal<T, K: Ord>(items: &mut Vec<T>, item: T, key: impl Fn(&T) -> K) {
-    let wanted = key(&item);
-    let at = items.partition_point(|present| key(present) <= wanted);
-    carry_in(items, at, item);
-}
-
-pub fn remove_by_key<T, K: Ord>(
-    items: &mut Vec<T>,
-    wanted: &K,
-    key: impl Fn(&T) -> K,
-) -> Option<T> {
-    let at = items.partition_point(|present| key(present) < *wanted);
-    let mut tail = items.iter_mut().skip(at);
-    let hole = tail.next().filter(|present| key(present) == *wanted)?;
-    carry_out(hole, tail);
-    items.pop()
 }
 
 fn ordered<T, K: for<'a> SortKey<'a, T>>(a: &T, b: &T) -> Ordering {

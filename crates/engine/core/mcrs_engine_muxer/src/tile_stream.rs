@@ -4,13 +4,13 @@ use std::ops::RangeInclusive;
 use crate::subscription::layer_ranks;
 use mcrs_engine_tile_delta::{Tier, ViewerId};
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key, upsert_by_key};
+use mcrs_minecraft_numeric::{Itself, SortKey, SortedVec};
 
 #[derive(Debug, Default)]
 pub(crate) struct TileStream {
-    pub(crate) subjects: Vec<EntityId>,
+    pub(crate) subjects: SortedVec<EntityId, Itself>,
     pub(crate) viewers: BTreeSet<ViewerId>,
-    pub(crate) ranged: Vec<RangedSubject>,
+    pub(crate) ranged: SortedVec<RangedSubject, BySubject>,
     pub(crate) watchers: BTreeSet<ViewerId>,
     pub(crate) unsent: [bool; Tier::ALL.len()],
 }
@@ -24,15 +24,11 @@ impl TileStream {
     }
 
     pub(crate) fn insert_ranged(&mut self, subject: EntityId, range: u32) {
-        upsert_by_key(
-            &mut self.ranged,
-            RangedSubject { subject, range },
-            |entry| entry.subject,
-        );
+        self.ranged.upsert(RangedSubject { subject, range });
     }
 
     pub(crate) fn remove_ranged(&mut self, subject: EntityId) {
-        remove_by_key(&mut self.ranged, &subject, |entry| entry.subject);
+        self.ranged.remove(&subject);
     }
 
     pub(crate) fn range_of(&self, subject: EntityId) -> Option<u32> {
@@ -46,11 +42,11 @@ impl TileStream {
     }
 
     pub(crate) fn insert(&mut self, subject: EntityId) {
-        insert_sorted_by_key(&mut self.subjects, subject, |present| *present);
+        self.subjects.insert(subject);
     }
 
     pub(crate) fn remove(&mut self, subject: EntityId) {
-        remove_by_key(&mut self.subjects, &subject, |present| *present);
+        self.subjects.remove(&subject);
     }
 
     pub(crate) fn rank(&self, subject: EntityId) -> Option<usize> {
@@ -73,4 +69,14 @@ impl TileStream {
 pub(crate) struct RangedSubject {
     pub(crate) subject: EntityId,
     pub(crate) range: u32,
+}
+
+pub(crate) struct BySubject;
+
+impl SortKey<'_, RangedSubject> for BySubject {
+    type Key = EntityId;
+
+    fn key(entry: &RangedSubject) -> EntityId {
+        entry.subject
+    }
 }
