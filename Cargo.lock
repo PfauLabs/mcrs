@@ -5247,6 +5247,7 @@ version = "0.5.8"
 dependencies = [
  "flate2",
  "js-sys",
+ "mcrs_atomic_file",
  "serde",
  "serde_json",
  "sha1",

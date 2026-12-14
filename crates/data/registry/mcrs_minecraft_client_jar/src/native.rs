@@ -207,9 +207,7 @@ fn keep_object(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let staging = with_suffix(path, ".part");
-    fs::write(&staging, bytes)?;
-    fs::rename(&staging, path)
+    mcrs_atomic_file::write_atomic(path, bytes)
 }
 
 fn local(
@@ -565,10 +563,8 @@ fn write_json(release: &Release, path: &Path, progress: &Progress, first_backoff
             Err(format!("{} fails its SHA-1", release.json.url))
         }
     });
-    let temporary = with_suffix(path, ".part");
     retry(progress, first_backoff, || {
-        fs::write(&temporary, &bytes)
-            .and_then(|()| fs::rename(&temporary, path))
+        mcrs_atomic_file::write_atomic(path, &bytes)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))
     });
 }

@@ -3,6 +3,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::force_directory;
+
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 pub fn temp_path(path: &Path) -> io::Result<PathBuf> {
@@ -34,8 +36,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&tmp);
         return Err(err);
     }
-    #[cfg(unix)]
-    let _ = File::open(parent.unwrap_or(Path::new("."))).and_then(|dir| dir.sync_all());
+    let _ = force_directory(parent.unwrap_or(Path::new(".")));
     Ok(())
 }
 

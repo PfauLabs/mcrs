@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::LEVEL_FORMAT_VERSION;
 use crate::SaveError;
 use crate::SaveLock;
-use crate::level::decode;
+use crate::level::{decode, uuid_from_ints};
 
 const CONVERSION_STORAGE_VERSION: i32 = 19132;
 
@@ -189,19 +189,12 @@ impl SummaryData {
                 .is_some_and(|features| features.iter().any(|flag| flag != VANILLA_FEATURE)),
             host: self
                 .singleplayer_uuid
-                .and_then(|ints| uuid_from_ints(&ints)),
+                .and_then(|ints| <[i32; 4]>::try_from(ints).ok())
+                .map(uuid_from_ints),
         };
         Some(Played {
             level,
             last_played: self.last_played,
         })
     }
-}
-
-fn uuid_from_ints(ints: &[i32]) -> Option<Uuid> {
-    let parts: [i32; 4] = ints.try_into().ok()?;
-    let value = parts.into_iter().fold(0u128, |acc, part| {
-        (acc << 32) | u128::from(part.cast_unsigned())
-    });
-    Some(Uuid::from_u128(value))
 }

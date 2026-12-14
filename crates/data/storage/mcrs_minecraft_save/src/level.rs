@@ -797,8 +797,12 @@ fn parse_saved_data<T: DeserializeOwned>(bytes: &[u8], path: &Path) -> Result<T,
 
 fn uuid_from_int_array(ints: &[i32], path: &Path) -> Result<Uuid, SaveError> {
     let parts: [i32; 4] = fixed(ints, "singleplayer_uuid", path)?;
-    let value = parts
-        .into_iter()
-        .fold(0u128, |acc, part| (acc << 32) | u128::from(part as u32));
-    Ok(Uuid::from_u128(value))
+    Ok(uuid_from_ints(parts))
+}
+
+pub(crate) fn uuid_from_ints(parts: [i32; 4]) -> Uuid {
+    let value = parts.into_iter().fold(0u128, |acc, part| {
+        (acc << 32) | u128::from(part.cast_unsigned())
+    });
+    Uuid::from_u128(value)
 }
