@@ -4,6 +4,12 @@ use serde::{Deserialize, Deserializer};
 use std::fmt;
 use std::marker::PhantomData;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BareForm {
+    Constant,
+    Map,
+}
+
 pub(crate) enum ConstantOrDispatch<V, D> {
     Bare(V),
     Dispatched(D),
@@ -12,10 +18,10 @@ pub(crate) enum ConstantOrDispatch<V, D> {
 impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
     pub(crate) fn deserialize<De: Deserializer<'de>>(
         deserializer: De,
-        bare_is_map: bool,
+        bare_form: BareForm,
     ) -> Result<Self, De::Error> {
         struct ConstantOrDispatchVisitor<V, D> {
-            bare_is_map: bool,
+            bare_form: BareForm,
             human_readable: bool,
             shape: PhantomData<(V, D)>,
         }
@@ -42,7 +48,7 @@ impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
             }
 
             fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                if !self.bare_is_map {
+                if self.bare_form == BareForm::Constant {
                     return D::deserialize(value::MapAccessDeserializer::new(map))
                         .map(ConstantOrDispatch::Dispatched);
                 }
@@ -60,7 +66,7 @@ impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
 
         let human_readable = deserializer.is_human_readable();
         deserializer.deserialize_any(ConstantOrDispatchVisitor {
-            bare_is_map,
+            bare_form,
             human_readable,
             shape: PhantomData,
         })

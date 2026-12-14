@@ -1,4 +1,4 @@
-use crate::constant_or_dispatch::ConstantOrDispatch;
+use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::int_provider::span_ordered;
 use crate::sample::normal;
 use mcrs_minecraft_random::Random;
@@ -15,7 +15,7 @@ pub enum FloatProvider {
 
 impl<'de> Deserialize<'de> for FloatProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::deserialize(deserializer, false)? {
+        match ConstantOrDispatch::deserialize(deserializer, BareForm::Constant)? {
             ConstantOrDispatch::Bare(value)
             | ConstantOrDispatch::Dispatched(DispatchedFloatProvider::Constant { value }) => {
                 Ok(Self::Constant(value))

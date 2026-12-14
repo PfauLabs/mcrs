@@ -1,5 +1,5 @@
 use crate::WeightedDistribution;
-use crate::constant_or_dispatch::ConstantOrDispatch;
+use crate::constant_or_dispatch::{BareForm, ConstantOrDispatch};
 use crate::sample::normal;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::dispatch;
@@ -15,7 +15,10 @@ pub enum IntProvider {
 
 impl<'de> Deserialize<'de> for IntProvider {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match ConstantOrDispatch::<i32, DispatchedIntProvider>::deserialize(deserializer, false)? {
+        match ConstantOrDispatch::<i32, DispatchedIntProvider>::deserialize(
+            deserializer,
+            BareForm::Constant,
+        )? {
             ConstantOrDispatch::Bare(value)
             | ConstantOrDispatch::Dispatched(DispatchedIntProvider::Constant { value }) => {
                 Ok(Self::Constant(value))
