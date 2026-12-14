@@ -1,3 +1,4 @@
+use bevy::log::warn;
 use bevy::math::{DMat4, DVec3, IVec2, Vec2, Vec3};
 use mcrs_minecraft_block_entity::{SignText, Text as StoredText};
 use mcrs_minecraft_client_column_cache::{SignFamily, SignMount};
@@ -187,9 +188,13 @@ pub fn selected(side: &SignText, filtering: bool) -> &[StoredText] {
 fn component(stored: &StoredText) -> Text<Named> {
     match stored {
         StoredText::Plain(text) => Text::text(text.clone()),
-        StoredText::Rich(tag) => {
-            mcrs_minecraft_nbt_serde::from_tag(tag.clone()).unwrap_or_else(|_| "".into_text())
-        }
+        StoredText::Rich(tag) => match mcrs_minecraft_nbt_serde::from_tag(tag.clone()) {
+            Ok(text) => text,
+            Err(error) => {
+                warn!("a sign line is not a text component: {error}");
+                "".into_text()
+            }
+        },
     }
 }
 

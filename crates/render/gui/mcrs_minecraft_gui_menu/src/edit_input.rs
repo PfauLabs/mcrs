@@ -1,4 +1,5 @@
 use bevy::clipboard::{Clipboard, ClipboardRead};
+use bevy::log::warn;
 use bevy::prelude::KeyCode;
 
 use mcrs_minecraft_chat_client::{Key, TabDirection};
@@ -46,7 +47,9 @@ pub fn clipboard_text(clipboard: Option<&mut Clipboard>) -> Option<String> {
 }
 
 pub fn copy_text(clipboard: Option<&mut Clipboard>, text: &str) {
-    if let Some(clipboard) = clipboard {
-        let _ = clipboard.set_text(text);
+    if let Some(clipboard) = clipboard
+        && let Err(error) = clipboard.set_text(text)
+    {
+        warn!("cannot copy to the clipboard: {error}");
     }
 }

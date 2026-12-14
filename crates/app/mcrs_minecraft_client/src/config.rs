@@ -319,8 +319,19 @@ impl Knobs {
     }
 
     pub fn stats_interval(&self) -> Option<f32> {
-        self.knob("STATS")
-            .map(|spec| spec.trim().parse().unwrap_or(1.0))
+        self.seconds("STATS").map(|interval| interval.as_secs_f32())
+    }
+
+    fn seconds(&self, name: &str) -> Option<std::time::Duration> {
+        let spec = self.knob(name)?;
+        match spec
+            .trim()
+            .parse()
+            .map(std::time::Duration::try_from_secs_f32)
+        {
+            Ok(Ok(interval)) => Some(interval),
+            _ => reject(name, spec, "takes seconds, a number not below 0"),
+        }
     }
 
     pub fn capture_path(&self) -> Option<std::path::PathBuf> {
@@ -530,9 +541,7 @@ impl Knobs {
             hot_clocks: self.flag("HOT") == Some(true),
             #[cfg(not(target_family = "wasm"))]
             monitor_primary: self.knob("MONITOR").map(str::trim) == Some("primary"),
-            census_interval: self
-                .knob("CENSUS")
-                .map(|spec| spec.trim().parse().unwrap_or(1.0)),
+            census_interval: self.seconds("CENSUS"),
             #[cfg(feature = "telemetry-tracy")]
             tracy_preview: self.flag("TRACY_PREVIEW") == Some(true),
             upload_budget: self.upload_budget(),

@@ -221,7 +221,10 @@ fn shoot_settled(
                 let started = pending.first_shot.unwrap_or_default();
                 if time.elapsed().saturating_sub(started) > SETTLE_TIMEOUT {
                     error!(frame, "the frame did not settle in {SETTLE_TIMEOUT:?}");
-                    let _ = std::fs::write(dir.join(format!("{frame}.unsettled")), "");
+                    let marker = dir.join(format!("{frame}.unsettled"));
+                    if let Err(error) = std::fs::write(&marker, "") {
+                        error!("cannot write {}: {error}", marker.display());
+                    }
                     remove_request(&dir);
                     *pending = Pending::default();
                     return;

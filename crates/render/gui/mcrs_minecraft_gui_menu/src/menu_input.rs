@@ -12,7 +12,7 @@ use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
 use mcrs_minecraft_widget_kernel::WidgetEvent;
 
-use crate::edit_input::clipboard_text;
+use crate::edit_input::{clipboard_text, copy_text};
 use crate::menu::Menu;
 use crate::menu_event::MenuEvent;
 use crate::menu_event::MenuEventKind;
@@ -162,8 +162,8 @@ pub(crate) fn menu_keys(
         {
             let read = || clipboard_text(input.clipboard.as_deref_mut());
             let copied = shortcut.apply(widgets, read, &width, &mut events);
-            if let (Some(text), Some(clipboard)) = (copied, input.clipboard.as_deref_mut()) {
-                let _ = clipboard.set_text(text);
+            if let Some(text) = copied {
+                copy_text(input.clipboard.as_deref_mut(), &text);
             }
         } else if !typed(key, modifiers)
             .is_some_and(|text| widgets.type_text(text, &width, &mut events))

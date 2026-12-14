@@ -468,7 +468,7 @@ fn load_font(
 }
 
 fn font_pages(files: Files) -> Result<(Font, Vec<(usize, Image)>), String> {
-    let pack: ResourceSet = files.into_iter().collect();
+    let pack = ResourceSet::from_files(files).map_err(|error| format!("the font pack: {error}"))?;
     let loaded =
         Font::load(pack.files(), FontOptions::default(), inflate_zip).map_err(|failure| {
             for notice in &failure.notices {

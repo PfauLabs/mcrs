@@ -81,7 +81,11 @@ pub fn gputrace(
         Ok(path) => {
             let doomed = path.clone();
             let task = IoTaskPool::get().spawn(async move {
-                let _ = std::fs::remove_dir_all(doomed);
+                match std::fs::remove_dir_all(&doomed) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => error!("cannot remove {}: {error}", doomed.display()),
+                }
             });
             removal.0 = Some(Removal { path, task });
         }

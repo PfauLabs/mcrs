@@ -420,13 +420,14 @@ mod tests {
             "minecraft/textures/gui/",
             "minecraft/textures/misc/",
         ];
-        let without_button: ResourceSet =
+        let without_button = ResourceSet::from_files(
             mcrs_minecraft_resource_set::vanilla_source::resource_files()
                 .iter()
                 .filter(|(path, _)| gui.iter().any(|folder| path.starts_with(folder)))
                 .filter(|(path, _)| !path.contains("sprites/widget/button.png"))
-                .cloned()
-                .collect();
+                .cloned(),
+        )
+        .unwrap();
         let GuiAtlasParts { layout: atlas, .. } =
             build_gui_atlas(without_button.files(), &font, &StitchRequests::default()).unwrap();
         assert_eq!(atlas.sprite(GuiSpriteId::Button), atlas.missing);

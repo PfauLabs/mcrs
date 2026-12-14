@@ -29,12 +29,11 @@ impl ScreenshotDir {
         self.0.join(TRIGGER)
     }
 
-    fn next_shot(&self) -> PathBuf {
+    fn next_shot(&self) -> Result<PathBuf, std::time::SystemTimeError> {
         let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
+            .duration_since(std::time::UNIX_EPOCH)?
             .as_millis();
-        self.0.join(format!("{stamp}.png"))
+        Ok(self.0.join(format!("{stamp}.png")))
     }
 }
 
@@ -106,10 +105,18 @@ struct TriggerPoll {
 
 fn take_trigger(dir: ScreenshotDir) -> TriggerPoll {
     let trigger = dir.trigger();
-    let shot = trigger.exists().then(|| {
+    let shot = if trigger.exists() {
         remove_trigger(&trigger);
-        dir.next_shot()
-    });
+        match dir.next_shot() {
+            Ok(shot) => Some(shot),
+            Err(error) => {
+                error!("cannot name the screenshot, the clock is before 1970: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     TriggerPoll { dir, shot }
 }
 

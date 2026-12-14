@@ -8,7 +8,7 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_world::block_target::{Reach, Target, target};
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockPos;
 
@@ -109,7 +109,10 @@ fn visual_shape_at<'s>(
     store: &ColumnStore,
     pos: BlockPos,
 ) -> &'s [Aabb] {
-    let state = store.block(pos).unwrap_or(AIR);
+    let state = match store.block(pos) {
+        Ok(state) => state,
+        Err(Unavailable::Outside | Unavailable::Unloaded | Unavailable::Foreign) => AIR,
+    };
     let data = blocks.state(state);
     let visual = blocks
         .block_index(state)

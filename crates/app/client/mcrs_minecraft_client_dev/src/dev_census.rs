@@ -13,9 +13,9 @@ pub struct Census {
 }
 
 impl Census {
-    pub fn every(seconds: f32) -> Self {
+    pub fn every(interval: Duration) -> Self {
         Self {
-            interval: Duration::try_from_secs_f32(seconds.max(0.05)).unwrap_or(Duration::MAX),
+            interval: interval.max(Duration::from_millis(50)),
             next: Duration::ZERO,
             started: std::time::Instant::now(),
         }

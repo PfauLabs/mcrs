@@ -82,8 +82,8 @@ impl Plugin for DevPlugin {
                 app.add_systems(PostStartup, place_window);
             }
         }
-        if let Some(seconds) = knobs.census_interval {
-            app.insert_resource(dev_census::Census::every(seconds))
+        if let Some(interval) = knobs.census_interval {
+            app.insert_resource(dev_census::Census::every(interval))
                 .add_systems(Update, dev_census::census.run_if(dev_census::due));
         }
         #[cfg(feature = "telemetry-tracy")]

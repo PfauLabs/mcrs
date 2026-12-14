@@ -65,12 +65,7 @@ impl ResourceSet {
                 source: SOURCE.to_owned(),
                 reason: error.to_string(),
             })?;
-        let mut set = Self::default();
-        for (path, bytes) in read_tree(vanilla.reader(), "").await? {
-            if is_resource(&path) {
-                set.add_file(&path, bytes)?;
-            }
-        }
+        let mut set = Self::from_files(read_tree(vanilla.reader(), "").await?)?;
         let own =
             assets
                 .get_source(AssetSourceId::Default)
@@ -98,6 +93,18 @@ impl ResourceSet {
     #[must_use]
     pub fn files(&self) -> &PackFiles {
         &self.files
+    }
+
+    pub fn from_files(
+        files: impl IntoIterator<Item = (String, Vec<u8>)>,
+    ) -> Result<Self, PackError> {
+        let mut set = Self::default();
+        for (path, bytes) in files {
+            if is_resource(&path) {
+                set.add_file(&path, bytes)?;
+            }
+        }
+        Ok(set)
     }
 
     pub fn add_file(&mut self, path: &str, bytes: Vec<u8>) -> Result<(), PackError> {
@@ -140,10 +147,16 @@ impl ResourceSet {
 
     #[cfg(any(test, feature = "test-support"))]
     fn read_corpus() -> Self {
-        let mut set: Self = crate::vanilla_source::resource_files()
-            .iter()
-            .map(|(path, bytes)| (path.clone(), bytes.clone()))
-            .collect();
+        let mut set = Self::default();
+        let mut failures = Vec::new();
+        for (path, bytes) in crate::vanilla_source::resource_files() {
+            if is_resource(path)
+                && let Err(error) = set.add_file(path, bytes.clone())
+            {
+                failures.push(error);
+            }
+        }
+        assert!(failures.is_empty(), "{failures:?}");
         let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
@@ -176,18 +189,6 @@ impl ResourceSet {
     }
 }
 
-impl FromIterator<(String, Vec<u8>)> for ResourceSet {
-    fn from_iter<I: IntoIterator<Item = (String, Vec<u8>)>>(files: I) -> Self {
-        let mut set = Self::default();
-        for (path, bytes) in files {
-            if is_resource(&path) {
-                let _ = set.add_file(&path, bytes);
-            }
-        }
-        set
-    }
-}
-
 async fn read_tree(
     reader: &dyn ErasedAssetReader,
     directory: &str,
@@ -199,7 +200,15 @@ async fn read_tree(
             continue;
         };
         while let Some(path) = listing.next().await {
-            if reader.is_directory(&path).await.unwrap_or(false) {
+            let directory =
+                reader
+                    .is_directory(&path)
+                    .await
+                    .map_err(|error| PackLoadError::Read {
+                        path: path.display().to_string(),
+                        reason: error.to_string(),
+                    })?;
+            if directory {
                 pending.push(path);
                 continue;
             }
@@ -235,12 +244,11 @@ mod tests {
 
     #[test]
     fn a_layer_file_never_replaces_a_file_of_the_client_pack() {
-        let mut set: ResourceSet = [(
+        let mut set = ResourceSet::from_files([(
             "minecraft/models/block/stone.json".to_owned(),
             b"{}".to_vec(),
-        )]
-        .into_iter()
-        .collect();
+        )])
+        .unwrap();
         assert!(set.get("minecraft/models/block/stone.json").is_some());
         assert!(
             set.add_file("minecraft/models/block/stone.json", Vec::new())
@@ -254,15 +262,17 @@ mod tests {
 
     #[test]
     fn entries_name_each_file_of_a_folder_by_its_identifier() {
-        let set: ResourceSet = [
-            ("minecraft/items/stick.json", "a"),
-            ("minecraft/items/sub/apple.json", "b"),
-            ("minecraft/itemsx/no.json", "c"),
-            ("minecraft/data/items/no.json", "d"),
-        ]
-        .into_iter()
-        .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
-        .collect();
+        let set = ResourceSet::from_files(
+            [
+                ("minecraft/items/stick.json", "a"),
+                ("minecraft/items/sub/apple.json", "b"),
+                ("minecraft/itemsx/no.json", "c"),
+                ("minecraft/data/items/no.json", "d"),
+            ]
+            .into_iter()
+            .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec())),
+        )
+        .unwrap();
         let ids: Vec<String> = set.entries("items", "json").map(|(id, _)| id).collect();
         assert_eq!(ids, ["minecraft:stick", "minecraft:sub/apple"]);
     }

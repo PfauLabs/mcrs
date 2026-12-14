@@ -244,7 +244,14 @@ fn advance(
             };
             client.press(button);
             let attacked = match button {
-                Button::Click => client.target().unwrap_or(Target::None),
+                Button::Click => match client.target() {
+                    Ok(target) => target,
+                    Err(missing) => {
+                        client.press(Button::Up);
+                        output.fail(missing.text())?;
+                        return Ok(None);
+                    }
+                },
                 Button::Up | Button::Down => attacked,
             };
             Some(Pending::Attack {

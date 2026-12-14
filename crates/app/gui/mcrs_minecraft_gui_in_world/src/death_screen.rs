@@ -1,4 +1,6 @@
+use bevy::ecs::query::QuerySingleError;
 use bevy::ecs::system::SystemParamItem;
+use bevy::log::warn;
 use bevy::prelude::{Component, Query, With};
 use mcrs_minecraft_client_player::HardcoreMode;
 use mcrs_minecraft_client_session::Player;
@@ -114,7 +116,14 @@ impl WidgetScreen for DeathScreen {
         font: &Font,
         source: &SystemParamItem<'_, '_, Self::Source>,
     ) -> Option<impl IntoIterator<Item = Widget>> {
-        let hardcore = source.single().copied().unwrap_or_default();
+        let hardcore = match source.single() {
+            Ok(hardcore) => *hardcore,
+            Err(QuerySingleError::NoEntities(_)) => HardcoreMode::default(),
+            Err(error @ QuerySingleError::MultipleEntities(_)) => {
+                warn!("the death screen is not hardcore, the own player is ambiguous: {error}");
+                HardcoreMode::default()
+            }
+        };
         Some(self.widgets(extent, language, font, hardcore))
     }
 }

@@ -231,10 +231,12 @@ fn stack(entry: &ExperimentStack) -> ItemStack {
 fn a_component_condition_follows_the_experiment_imd_cond_001_to_004_imd_test_001() {
     let mut experiment = experiment();
     experiment.conditions.push(unknown_tag_names_no_entry());
-    let mut pack: ResourceSet = resource_files()
-        .iter()
-        .map(|(path, bytes)| (path.clone(), bytes.clone()))
-        .collect();
+    let mut pack = ResourceSet::from_files(
+        resource_files()
+            .iter()
+            .map(|(path, bytes)| (path.clone(), bytes.clone())),
+    )
+    .unwrap();
     let mut failures = Vec::new();
     let mut loaded = Vec::new();
     for condition in &experiment.conditions {

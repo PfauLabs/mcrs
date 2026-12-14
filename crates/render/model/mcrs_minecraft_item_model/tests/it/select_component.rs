@@ -78,10 +78,12 @@ const FILES: [(&str, &str, &[&str]); 5] = [
 ];
 
 static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
-    let mut pack: ResourceSet = resource_files()
-        .iter()
-        .map(|(path, bytes)| (path.clone(), bytes.clone()))
-        .collect();
+    let mut pack = ResourceSet::from_files(
+        resource_files()
+            .iter()
+            .map(|(path, bytes)| (path.clone(), bytes.clone())),
+    )
+    .unwrap();
     for (name, component, cases) in FILES {
         pack.add_file(
             &format!("minecraft/items/select_{name}.json"),

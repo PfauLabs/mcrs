@@ -16,7 +16,7 @@ pub struct DevKnobs {
     pub hot_clocks: bool,
     #[cfg(not(target_family = "wasm"))]
     pub monitor_primary: bool,
-    pub census_interval: Option<f32>,
+    pub census_interval: Option<std::time::Duration>,
     #[cfg(feature = "telemetry-tracy")]
     pub tracy_preview: bool,
     pub upload_budget: usize,
