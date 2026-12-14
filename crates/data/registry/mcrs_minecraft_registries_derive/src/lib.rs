@@ -73,18 +73,15 @@ const FROM_WIRE: Form = Form {
     namer: "WireNames",
 };
 
-fn has_serde_bound(attrs: &[Attribute]) -> bool {
-    attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("serde"))
-        .any(|attr| {
-            let mut bound = false;
-            let _ = attr.parse_nested_meta(|meta| {
-                bound |= meta.path.is_ident("bound");
-                skip_meta_value(&meta)
-            });
-            bound
-        })
+fn has_serde_bound(attrs: &[Attribute]) -> Result<bool> {
+    let mut bound = false;
+    for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
+        attr.parse_nested_meta(|meta| {
+            bound |= meta.path.is_ident("bound");
+            skip_meta_value(&meta)
+        })?;
+    }
+    Ok(bound)
 }
 
 fn skip_meta_value(meta: &ParseNestedMeta) -> Result<()> {
@@ -103,7 +100,7 @@ fn skip_meta_value(meta: &ParseNestedMeta) -> Result<()> {
 
 fn bound_serde(input: &mut DeriveInput) -> Result<()> {
     let mode = mode_param(&input.generics)?;
-    if !has_serde_bound(&input.attrs) {
+    if !has_serde_bound(&input.attrs)? {
         let bound = serde_bound(&input.data, &[&mode]);
         let after_derives = input
             .attrs
@@ -239,30 +236,30 @@ fn substitute(ty: &Type, mode: &Ident, with: &Type) -> Type {
     ty
 }
 
-fn renamed(field: &Field) -> Option<String> {
+fn renamed(field: &Field) -> Result<Option<String>> {
     let mut rename = None;
     for attr in field
         .attrs
         .iter()
         .filter(|attr| attr.path().is_ident("serde"))
     {
-        let _ = attr.parse_nested_meta(|meta| {
+        attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("rename") && meta.input.peek(Token![=]) {
                 rename = Some(meta.value()?.parse::<LitStr>()?.value());
                 Ok(())
             } else {
                 skip_meta_value(&meta)
             }
-        });
+        })?;
     }
-    rename
+    Ok(rename)
 }
 
-fn label(field: &Field, at: usize) -> String {
-    renamed(field).unwrap_or_else(|| match &field.ident {
+fn label(field: &Field, at: usize) -> Result<String> {
+    Ok(renamed(field)?.unwrap_or_else(|| match &field.ident {
         Some(ident) => ident.to_string(),
         None => at.to_string(),
-    })
+    }))
 }
 
 struct Conversion {
@@ -271,7 +268,7 @@ struct Conversion {
     named: Tokens,
 }
 
-fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> Conversion {
+fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> Result<Conversion> {
     let krate = quote!(::mcrs_minecraft_registries);
     let trait_name = format_ident!("{}", form.trait_name);
     let to_resolved_fn = format_ident!("{}", form.to_resolved);
@@ -281,7 +278,7 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
     let mut named = Vec::new();
     for (at, field) in fields.iter().enumerate() {
         let binding = format_ident!("__field{at}");
-        let label = label(field, at);
+        let label = label(field, at)?;
         let (to_resolved, to_named) = if mentions_any(&field.ty, &[mode]) {
             let ty = substitute(&field.ty, mode, resolved_mode);
             (
@@ -309,11 +306,11 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
         Fields::Unnamed(_) => quote!(( #(#items),* )),
         Fields::Unit => quote!(),
     };
-    Conversion {
+    Ok(Conversion {
         pattern: wrap(patterns),
         resolved: wrap(resolved),
         named: wrap(named),
-    }
+    })
 }
 
 fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
@@ -333,7 +330,7 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
     let mut name_arms = Vec::new();
     match &input.data {
         Data::Struct(data) => {
-            let c = convert(&data.fields, &mode, &resolved_mode, form);
+            let c = convert(&data.fields, &mode, &resolved_mode, form)?;
             let (pattern, resolved, named) = (&c.pattern, &c.resolved, &c.named);
             resolve_arms.push(
                 quote!(#name::<#krate::#other> #pattern => #name::<#krate::Resolved> #resolved),
@@ -344,7 +341,7 @@ fn resolve(input: &DeriveInput, form: &Form) -> Result<Tokens> {
         Data::Enum(data) => {
             for variant in &data.variants {
                 let v = &variant.ident;
-                let c = convert(&variant.fields, &mode, &resolved_mode, form);
+                let c = convert(&variant.fields, &mode, &resolved_mode, form)?;
                 let (pattern, resolved, named) = (&c.pattern, &c.resolved, &c.named);
                 resolve_arms.push(quote!(#name::<#krate::#other>::#v #pattern => #name::<#krate::Resolved>::#v #resolved));
                 name_arms.push(quote!(#name::<#krate::Resolved>::#v #pattern => #name::<#krate::#other>::#v #named));
