@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_numeric::{insert_sorted_by_key, remove_by_key};
 
 #[derive(Debug, Default)]
 pub(crate) struct HoldSet {
@@ -10,16 +11,10 @@ pub(crate) struct HoldSet {
 }
 
 impl HoldSet {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the position comes from binary_search and is at most len"
-    )]
     pub(crate) fn insert(&mut self, viewer: ViewerId, subject: EntityId) {
         if self.by_viewer.entry(viewer).or_default().insert(subject) {
             let holders = self.by_subject.entry(subject).or_default();
-            if let Err(at) = holders.binary_search(&viewer) {
-                holders.insert(at, viewer);
-            }
+            insert_sorted_by_key(holders, viewer, |held| *held);
         }
     }
 
@@ -84,10 +79,6 @@ impl HoldSet {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the position comes from binary_search Ok and is below len"
-)]
 fn remove_holder(
     by_subject: &mut BTreeMap<EntityId, Vec<ViewerId>>,
     subject: EntityId,
@@ -96,9 +87,7 @@ fn remove_holder(
     let Some(holders) = by_subject.get_mut(&subject) else {
         return;
     };
-    if let Ok(at) = holders.binary_search(&viewer) {
-        holders.remove(at);
-    }
+    remove_by_key(holders, &viewer, |held| *held);
     if holders.is_empty() {
         by_subject.remove(&subject);
     }

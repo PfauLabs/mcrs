@@ -9,6 +9,7 @@ use mcrs_minecraft_protocol_field::entity_data_index::{
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_numeric::upsert_by_key;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_replication::{MobState, record};
 use mcrs_voxel::BlockPos;
@@ -55,23 +56,12 @@ impl Entries {
         custom
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the position comes from binary_search and is at most len"
-    )]
     pub(crate) fn merge(&mut self, entries: &[MetadataEntry<'static>]) {
         let Self::Custom(custom) = self else {
             return;
         };
         for entry in entries {
-            match custom.binary_search_by_key(&entry.index, |held| held.index) {
-                Ok(at) => {
-                    if let Some(held) = custom.get_mut(at) {
-                        held.clone_from(entry);
-                    }
-                }
-                Err(at) => custom.insert(at, entry.clone()),
-            }
+            upsert_by_key(custom, entry.clone(), |held| held.index);
         }
     }
 
