@@ -29,7 +29,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_numeric::div_ceil_usize;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_random::WorldSeed;
@@ -657,8 +657,8 @@ impl Spread for PoolSpread<'_> {
         else {
             return Serial.spread(items, run);
         };
-        let per_thread = div_ceil_usize(items.len(), threads);
-        let chunk = div_ceil_usize(per_thread, TASKS_PER_THREAD);
+        let per_thread = Divisor::new(threads).div_ceil(items.len());
+        let chunk = Divisor::new(TASKS_PER_THREAD).div_ceil(per_thread);
         let mut items = items;
         items.par_chunk_map_mut(pool, chunk, |_, chunk| {
             for item in chunk {

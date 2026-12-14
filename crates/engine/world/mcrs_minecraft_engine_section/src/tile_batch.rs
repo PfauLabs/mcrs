@@ -2,7 +2,7 @@ use core::num::NonZeroUsize;
 use core::ops::Range;
 use std::vec::Drain;
 
-use mcrs_minecraft_numeric::div_ceil_usize;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_random_tick::{PRECIPITATION_TILE, RandomPick, SectionStreams};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
@@ -25,7 +25,10 @@ pub(crate) struct TileBatch {
 impl TileBatch {
     pub(crate) fn split(batches: &mut Vec<Self>, tile_count: usize) {
         let per_batch = TILES_IN_BATCH.get();
-        batches.resize_with(div_ceil_usize(tile_count, TILES_IN_BATCH), Self::default);
+        batches.resize_with(
+            Divisor::new(TILES_IN_BATCH).div_ceil(tile_count),
+            Self::default,
+        );
         for (index, batch) in batches.iter_mut().enumerate() {
             batch.tiles = index * per_batch..tile_count.min((index + 1) * per_batch);
         }

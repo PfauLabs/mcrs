@@ -7,7 +7,7 @@ use core::num::NonZeroUsize;
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
 use mcrs_minecraft_cipher::StreamKey;
-use mcrs_minecraft_numeric::div_ceil_usize;
+use mcrs_minecraft_numeric::Divisor;
 use sha2::Sha256;
 
 use crate::{AgreedSecret, PublicKey};
@@ -251,7 +251,7 @@ const fn base32hex_digit(value: u8) -> u8 {
 
 fn encode_upper(bytes: &[u8]) -> String {
     let (groups, rest) = bytes.as_chunks::<5>();
-    let mut text = String::with_capacity(div_ceil_usize(bytes.len(), GROUP_BYTES) * 8);
+    let mut text = String::with_capacity(Divisor::new(GROUP_BYTES).div_ceil(bytes.len()) * 8);
     for group in groups {
         push_group(&mut text, group, GROUP_CHARACTERS);
     }

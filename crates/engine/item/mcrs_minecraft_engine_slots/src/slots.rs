@@ -8,7 +8,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
-use mcrs_minecraft_numeric::div_ceil_usize;
+use mcrs_minecraft_numeric::Divisor;
 
 const WORD: NonZeroUsize = NonZeroUsize::new(u64::BITS as usize).unwrap();
 
@@ -25,7 +25,7 @@ impl Slots {
         let size = size.min(usize::from(u16::MAX) + 1);
         Self {
             stacks: vec![None; size].into_boxed_slice(),
-            occupied: vec![0; div_ceil_usize(size, WORD)].into_boxed_slice(),
+            occupied: vec![0; Divisor::new(WORD).div_ceil(size)].into_boxed_slice(),
         }
     }
 

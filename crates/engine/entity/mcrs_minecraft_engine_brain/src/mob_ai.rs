@@ -33,7 +33,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_view::MobView;
-use mcrs_minecraft_numeric::div_ceil_usize;
+use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_volume::BlockVolume;
 use std::time::Instant;
 
@@ -350,8 +350,9 @@ pub(crate) fn run_tiles<B, W>(
         }
         return;
     };
-    let per_thread = div_ceil_usize(work.len(), threads);
-    let Some(per_task) = NonZeroUsize::new(div_ceil_usize(per_thread, TASKS_PER_THREAD)) else {
+    let per_thread = Divisor::new(threads).div_ceil(work.len());
+    let Some(per_task) = NonZeroUsize::new(Divisor::new(TASKS_PER_THREAD).div_ceil(per_thread))
+    else {
         return;
     };
     pool.scope(|scope| {
