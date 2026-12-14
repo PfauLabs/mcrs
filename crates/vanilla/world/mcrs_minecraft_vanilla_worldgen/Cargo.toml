@@ -20,7 +20,6 @@ bevy_tasks.workspace = true
 mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
-mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_random.workspace = true

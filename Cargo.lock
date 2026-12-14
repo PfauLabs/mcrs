@@ -10821,7 +10821,6 @@ dependencies = [
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_nbt_serde",
  "mcrs_minecraft_network",
  "mcrs_minecraft_network_server",
@@ -11136,7 +11135,6 @@ dependencies = [
  "mcrs_minecraft_engine_connection",
  "mcrs_minecraft_engine_login",
  "mcrs_minecraft_engine_shared",
- "mcrs_minecraft_network",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_text",
@@ -11763,7 +11761,6 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_vanilla_command_set",
  "rand 0.10.0",
- "tracing",
 ]
 
 [[package]]
@@ -11818,7 +11815,6 @@ dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_engine_columns",
- "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_nbt",

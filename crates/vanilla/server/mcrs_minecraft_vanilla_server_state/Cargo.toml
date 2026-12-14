@@ -40,7 +40,6 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 rand.workspace = true
-tracing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_save.workspace = true
