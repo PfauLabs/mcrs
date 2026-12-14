@@ -5,7 +5,7 @@ use anyhow::Context as _;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::test_registries::test_registries;
+use crate::test_registries::{ClientPacks, test_registries};
 
 pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
     use std::collections::HashMap;
@@ -37,7 +37,7 @@ pub fn registries_over(leading: &[&str]) -> anyhow::Result<Registries> {
         return Ok(registries.clone());
     }
     let mut received = SENT
-        .get_or_init(|| sent_by(test_registries(), false))
+        .get_or_init(|| sent_by(test_registries(), ClientPacks::Unknown))
         .clone();
     let biome_key = mcrs_minecraft_worldgen_key::registry_keys::BIOME
         .location()

@@ -5,7 +5,7 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_registries::{FromWire, Resolved, Resolver};
-use mcrs_minecraft_registry_fixtures::{declared_registries, test_registries};
+use mcrs_minecraft_registry_fixtures::{Stability, declared_registries, test_registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_resource_id::Id;
 
@@ -26,7 +26,7 @@ fn recorded_by_registry(text: &str) -> BTreeMap<String, Vec<String>> {
 
 fn loader_orders_as_the_game_does(include: impl Fn(&str) -> bool) {
     let set = test_registries();
-    let loaded_registries = declared_registries(false);
+    let loaded_registries = declared_registries(Stability::Unstable);
     let recorded = recorded_by_registry(&fixture("world_registry_ids").text());
 
     let mut compared = 0;

@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_datapack::PackSource;
 use mcrs_minecraft_game_registries::registries::Reports;
 use mcrs_minecraft_registries::{NetworkSnapshot, Registries};
-use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_packs, test_registries};
+use mcrs_minecraft_registry_fixtures::{
+    ClientPacks, load_received, sent_by, test_packs, test_registries,
+};
 
 const REPORTS: Reports<'static> = Reports {
     datapack: include_bytes!(concat!(
@@ -43,7 +45,10 @@ fn contents(set: &Registries, registries: &[String]) -> Contents {
 #[test]
 fn a_client_holds_the_synced_registries_and_tags_the_server_holds() {
     let packs = test_packs();
-    for (known, local) in [(true, Some(&packs as &dyn PackSource)), (false, None)] {
+    for (known, local) in [
+        (ClientPacks::Known, Some(&packs as &dyn PackSource)),
+        (ClientPacks::Unknown, None),
+    ] {
         let received = sent_by(test_registries(), known);
         let sent: Vec<String> = received
             .registries
@@ -52,18 +57,18 @@ fn a_client_holds_the_synced_registries_and_tags_the_server_holds() {
             .chain(received.tags.iter().map(|(key, _)| key.to_string()))
             .collect();
         let (client, _) = load_received(REPORTS, &received, local)
-            .unwrap_or_else(|error| panic!("known {known}: {error}"));
+            .unwrap_or_else(|error| panic!("{known:?}: {error}"));
         assert_eq!(
             contents(&client, &sent),
             contents(test_registries(), &sent),
-            "known packs negotiated: {known}"
+            "known packs negotiated: {known:?}"
         );
     }
 }
 
 fn files_stand_for_the_data_sent(left_out: impl Fn(&ResourceLocationBuf) -> bool) {
-    let with_data = sent_by(test_registries(), false);
-    let mut without = sent_by(test_registries(), true);
+    let with_data = sent_by(test_registries(), ClientPacks::Unknown);
+    let mut without = sent_by(test_registries(), ClientPacks::Known);
     for ((registry, entries), (_, full)) in without.registries.iter_mut().zip(&with_data.registries)
     {
         if !left_out(registry) {

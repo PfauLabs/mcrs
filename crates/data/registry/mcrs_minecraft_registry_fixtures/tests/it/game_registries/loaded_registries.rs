@@ -20,7 +20,7 @@ use mcrs_minecraft_registries::{
     Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
 };
 use mcrs_minecraft_registry_fixtures::{
-    every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
+    ClientPacks, every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
 };
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
 use mcrs_minecraft_resource::{
@@ -470,9 +470,11 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
         entry("minecraft:piglin"),
         ("file/zz_world", false, "minecraft:world".to_owned())
     );
-    let (_, sent) = (sent_by(&registries, true).registries.into_iter())
-        .find(|(registry, _)| registry.as_str() == "minecraft:banner_pattern")
-        .expect("the banner patterns are synced");
+    let (_, sent) = (sent_by(&registries, ClientPacks::Known)
+        .registries
+        .into_iter())
+    .find(|(registry, _)| registry.as_str() == "minecraft:banner_pattern")
+    .expect("the banner patterns are synced");
     let with_data = |name: &str| {
         (sent.iter())
             .find(|(entry, _)| entry.as_str() == name)
@@ -839,7 +841,7 @@ fn an_empty_variant_registry_fails_the_load() {
 #[test]
 fn the_synced_wolf_variant_has_no_spawn_conditions() {
     let set = test_registries();
-    let (_, wolves) = sent_by(set, false)
+    let (_, wolves) = sent_by(set, ClientPacks::Unknown)
         .registries
         .into_iter()
         .find(|(registry, _)| registry.as_str() == "minecraft:wolf_variant")
@@ -1389,7 +1391,8 @@ fn an_archetype_the_game_refuses_fails_to_parse() {
             .unwrap()
             .insert(key.to_owned(), value);
         let message = read_named::<SulfurCubeArchetype>(test_registries(), &json.to_string())
-            .expect_err(pointer);
+            .expect_err(pointer)
+            .to_string();
         assert!(message.contains(expected), "{pointer}: {message}");
     }
 }
@@ -1552,7 +1555,7 @@ fn overworld_dimension_type_with(
             }
         }
     }
-    read_named(test_registries(), &file.to_string())
+    read_named(test_registries(), &file.to_string()).map_err(|error| error.to_string())
 }
 
 fn tag_in<R: Registered>(set: &Registries, name: &str) -> TagId<R> {

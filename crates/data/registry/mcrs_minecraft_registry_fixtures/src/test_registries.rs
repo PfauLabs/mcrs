@@ -15,7 +15,7 @@ use mcrs_minecraft_registry_load::{
 };
 use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
-use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::{Id, ResolveError};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};
@@ -108,14 +108,20 @@ pub fn test_network() -> &'static mcrs_minecraft_registries::NetworkSnapshot {
     &TEST_NETWORK
 }
 
-pub fn sent_by(registries: &Registries, known: bool) -> Received {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClientPacks {
+    Known,
+    Unknown,
+}
+
+pub fn sent_by(registries: &Registries, packs: ClientPacks) -> Received {
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol::configuration::{ClientboundRegistryData, ClientboundUpdateTags};
 
     let network = mcrs_minecraft_registries::NetworkSnapshot::new(registries)
         .unwrap_or_else(|error| panic!("the registries cannot be sent:\n{error}"));
     let registries = network
-        .registry_data(known)
+        .registry_data(packs == ClientPacks::Known)
         .map(|body| {
             let packet = ClientboundRegistryData::decode(&mut &body[..])
                 .expect("the load encodes registry data it can read");
@@ -170,12 +176,36 @@ pub fn assets() -> PathBuf {
     workspace_root().join("assets")
 }
 
-pub fn read_named<T: Resolve>(set: &Registries, json: &str) -> Result<T, String>
+#[derive(Debug)]
+pub enum ReadNamedError {
+    Parse(serde_json::Error),
+    Resolve(ResolveError),
+}
+
+impl std::fmt::Display for ReadNamedError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Parse(error) => error.fmt(f),
+            Self::Resolve(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for ReadNamedError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Parse(error) => Some(error),
+            Self::Resolve(error) => Some(error),
+        }
+    }
+}
+
+pub fn read_named<T: Resolve>(set: &Registries, json: &str) -> Result<T, ReadNamedError>
 where
     T::Named: DeserializeOwned,
 {
-    let named = serde_json::from_str::<T::Named>(json).map_err(|e| e.to_string())?;
-    T::resolve(named, set).map_err(|e| e.to_string())
+    let named = serde_json::from_str::<T::Named>(json).map_err(ReadNamedError::Parse)?;
+    T::resolve(named, set).map_err(ReadNamedError::Resolve)
 }
 
 #[derive(Deserialize)]
@@ -195,11 +225,17 @@ pub fn datapack_report() -> DatapackReport {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-pub fn declared_registries(stable: bool) -> BTreeSet<String> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stability {
+    Stable,
+    Unstable,
+}
+
+pub fn declared_registries(stability: Stability) -> BTreeSet<String> {
     datapack_report()
         .registries
         .into_iter()
-        .filter(|(_, flags)| flags.elements && flags.stable == stable)
+        .filter(|(_, flags)| flags.elements && flags.stable == (stability == Stability::Stable))
         .map(|(registry, _)| registry)
         .collect()
 }
@@ -211,8 +247,8 @@ pub fn every_registry() -> BTreeSet<String> {
         serde_json::from_str(&text).expect("the registry report parses");
     report
         .into_keys()
-        .chain(declared_registries(false))
-        .chain(declared_registries(true))
+        .chain(declared_registries(Stability::Unstable))
+        .chain(declared_registries(Stability::Stable))
         .collect()
 }
 

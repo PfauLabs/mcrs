@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
+use mcrs_minecraft_registry_fixtures::{ClientPacks, sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;
 
 const UNTYPED_COPIES: [&str; 6] = [
@@ -149,14 +149,14 @@ const SECTION_UNTYPED_COPIES: &str = "[registries whose untyped copies are repla
 const SECTION_OTHERS: &str = "[other compared registries]";
 
 fn vanilla_entries(registry: &str) -> Option<BTreeMap<String, NbtTag>> {
-    let sent = |known| {
-        sent_by(test_registries(), known)
+    let sent = |packs| {
+        sent_by(test_registries(), packs)
             .registries
             .into_iter()
             .find(|(sent, _)| sent.as_str() == registry)
             .map(|(_, entries)| entries)
     };
-    let (full, known) = (sent(false)?, sent(true)?);
+    let (full, known) = (sent(ClientPacks::Unknown)?, sent(ClientPacks::Known)?);
     Some(
         full.into_iter()
             .zip(known)
