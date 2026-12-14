@@ -104,10 +104,6 @@ impl<T, K: for<'a> SortKey<'a, T>> SortedVec<T, K> {
         self.items.extract_if(.., take)
     }
 
-    pub fn pop(&mut self) -> Option<T> {
-        self.items.pop()
-    }
-
     pub fn clear(&mut self) {
         self.items.clear();
     }
