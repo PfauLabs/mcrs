@@ -1,6 +1,5 @@
-use crate::fall::{AtLanding, Fall};
-use crate::falling_block_table::{FallingBlockTable, StateFlags};
-use crate::remains::{EntityDrops, Remains};
+use crate::falling_block_table::FallingBlockTable;
+use crate::remains::Remains;
 use crate::target_cell::TargetCell;
 use crate::water_contact::WaterContact;
 use glam::IVec3;
@@ -29,60 +28,6 @@ impl Landing {
                 Silence::Silent => LandingEvent::SilentBlockBreak,
             });
         block_break.into_iter().chain(self.anvil_event)
-    }
-}
-
-impl Fall {
-    #[must_use]
-    pub fn land(
-        &self,
-        table: &FallingBlockTable,
-        site: &LandingSite,
-        entity_drops: EntityDrops,
-        silence: Silence,
-    ) -> Landing {
-        if table.flags(site.target).contains(StateFlags::MOVING_PISTON) {
-            return Landing {
-                outcome: LandingOutcome::Wait,
-                anvil_event: None,
-                silence,
-            };
-        }
-        let audible_anvil =
-            table.flags(self.carried).contains(StateFlags::ANVIL) && silence == Silence::Audible;
-        if self.at_landing == AtLanding::Break {
-            return Landing {
-                outcome: LandingOutcome::Break,
-                anvil_event: audible_anvil.then_some(LandingEvent::AnvilDestroy),
-                silence,
-            };
-        }
-        let rests = !table.is_free(site.below) || site.water_contact == WaterContact::Wet;
-        if site.replaceable == Replaceable::Replaceable && site.support == Support::Stays && rests {
-            let target = table.flags(site.target);
-            let placed = if target.contains(StateFlags::WATER_SOURCE) {
-                table.wet(self.carried)
-            } else {
-                self.carried
-            };
-            let hardens = target.contains(StateFlags::HOLDS_WATER)
-                || site.water_beside == WaterBeside::Present;
-            return Landing {
-                outcome: LandingOutcome::Place(Placement {
-                    placed,
-                    concrete: table.concrete(self.carried).filter(|_| hardens),
-                }),
-                anvil_event: audible_anvil.then_some(LandingEvent::AnvilLand),
-                silence,
-            };
-        }
-        let remains = Remains::of(self.item_drop, entity_drops);
-        Landing {
-            outcome: LandingOutcome::Item(remains),
-            anvil_event: (audible_anvil && remains == Remains::Item)
-                .then_some(LandingEvent::AnvilDestroy),
-            silence,
-        }
     }
 }
 

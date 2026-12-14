@@ -1,8 +1,9 @@
 use glam::{DVec3, IVec3};
 use mcrs_voxel::BlockStateId;
 
-use crate::fall::{AtLanding, Fall, ItemDrop};
+use crate::fall::{AtLanding, Fall};
 use crate::falling_block_table::{FallingBlockTable, StateFlags};
+use crate::remains::ItemDrop;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Start {

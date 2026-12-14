@@ -1,4 +1,8 @@
-use crate::fall::ItemDrop;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ItemDrop {
+    Allowed,
+    Cancelled,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EntityDrops {

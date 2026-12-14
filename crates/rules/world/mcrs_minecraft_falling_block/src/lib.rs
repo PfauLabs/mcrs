@@ -13,13 +13,13 @@ pub use concrete_pairs::{
     CONCRETE_PAIRS_PATH, ConcretePairsError, ConcretePairsErrorKind, ConcretePairsFile,
     ConcreteTable, PackConcretePairs,
 };
-pub use fall::{AtLanding, Fall, ItemDrop, TickStart};
+pub use fall::{AtLanding, Fall, TickStart};
 pub use falling_block_table::{BREAKS_AFTER_FALL, FallingBlockTable, GRAVITY_BLOCKS};
 pub use landing::{
     Landing, LandingEvent, LandingOutcome, LandingSite, Placement, Replaceable, Silence, Support,
     WaterBeside,
 };
-pub use remains::{EntityDrops, Remains};
+pub use remains::{EntityDrops, ItemDrop, Remains};
 pub use start::{Start, start};
 pub use target_cell::TargetCell;
 pub use water_contact::{WaterContact, WaterSweep};
