@@ -87,7 +87,7 @@ These rules are constraints on a design, not targets. "Architecture before metri
 
 Search these crates before you write a helper. One line: need, crate, item.
 
-- Math (`lerp`, floor division, clamp): `mcrs_minecraft_numeric`; `lerp`, `floor_div`, `clamp_f32`.
+- Math (`lerp`, floor division, clamp): `mcrs_minecraft_numeric`; `lerp`, `Divisor` (with `floor_div` and `floor_mod`), `clamp_f32`.
 - Default check for serde: `mcrs_minecraft_codec`; `is_default`.
 - Directions and axes: `mcrs_minecraft_core`; `Direction`, `Axis`.
 - Block, section, local and column positions: `mcrs_voxel`; `BlockPos`, `SectionPos`, `LocalPos`, `ColumnPos`. The chunk position type is `ColumnPos`.
