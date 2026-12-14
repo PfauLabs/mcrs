@@ -9,8 +9,10 @@
 use std::fmt::Write;
 use std::io::Read;
 use std::ops::Range;
+use std::sync::Mutex;
 use std::sync::atomic::AtomicU64;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::{MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
@@ -43,6 +45,7 @@ pub use index_layer::{IndexLayer, ObjectFailure};
 pub use jar_error::JarError;
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
+pub use schedule::Stepped;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use test_data_error::TestDataError;
 #[cfg(not(target_family = "wasm"))]
@@ -52,7 +55,7 @@ pub use vanilla_dir::vanilla_dir;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use vanilla_round_trip::assert_vanilla_round_trip;
 #[cfg(target_family = "wasm")]
-pub use web::{fetch, index_assets};
+pub use web::{Download, index_assets};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Artifact<'a> {
@@ -87,6 +90,7 @@ pub struct Progress {
     pub status: Mutex<String>,
 }
 
+#[cfg(not(target_family = "wasm"))]
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

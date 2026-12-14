@@ -27,13 +27,9 @@ pub fn fill(root: &Dir, files: Files) {
     reason = "a test fixture with no caller to report to"
 )]
 pub fn resource_files() -> &'static Files {
-    use mcrs_minecraft_client_jar::Progress;
     static FILES: std::sync::LazyLock<Files> = std::sync::LazyLock::new(|| {
-        let progress = Progress::default();
         let mut files =
-            mcrs_minecraft_client_jar::resolve(&progress, crate::is_resource::is_resource, drop)
-                .unwrap()
-                .0;
+            mcrs_minecraft_client_jar::resolve(crate::is_resource::is_resource).unwrap();
         let layer = mcrs_minecraft_client_jar::index_assets(mcrs_minecraft_client_jar::OBJECTS);
         assert!(layer.failures.is_empty(), "{:?}", layer.failures);
         let layer = layer.files;

@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
-use std::sync::atomic::Ordering;
 
 use crate::fonts::{FontHint, font_textures, is_font_definition, is_texture};
-use crate::{Directory, Files, Progress, Release, verify};
+use crate::{Artifact, Directory, Files, Release, verify};
 
 pub(crate) const HINTED_FONTS: u32 = 0;
 pub(crate) const DIRECTORY: u32 = 1;
@@ -22,8 +21,11 @@ pub(crate) struct Ranges(Vec<Range<u64>>);
 
 impl Ranges {
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn iter(&self) -> impl Iterator<Item = &Range<u64>> {
-        self.0.iter()
+    fn record(&self) -> String {
+        self.0
+            .iter()
+            .map(|range| format!("{} {}\n", range.start, range.end))
+            .collect()
     }
 
     pub(crate) fn insert(&mut self, range: Range<u64>) {
@@ -81,7 +83,7 @@ impl Ranges {
         spans.iter().all(|span| self.gaps(span).is_empty())
     }
 
-    fn len(&self) -> u64 {
+    pub(crate) fn len(&self) -> u64 {
         self.0.iter().map(|range| range.end - range.start).sum()
     }
 
@@ -109,22 +111,15 @@ pub(crate) struct Queue {
     claimed: Ranges,
     held: Ranges,
     counted: Ranges,
-    pub(crate) error: Option<String>,
 }
 
 impl Queue {
-    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn resume(held: Ranges) -> Self {
         Self {
             claimed: held.clone(),
             held,
             ..Self::default()
         }
-    }
-
-    #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn held(&self) -> &Ranges {
-        &self.held
     }
 
     pub(crate) fn enqueue(&mut self, group: u32, spans: &[Range<u64>], counted: bool) {
@@ -173,46 +168,320 @@ impl Queue {
         self.held.covers(spans)
     }
 
-    fn report(&self, progress: &Progress, phase: &str) {
-        progress.total.store(self.counted.len(), Ordering::Relaxed);
-        progress
-            .done
-            .store(self.held.covered(&self.counted), Ordering::Relaxed);
-        *crate::lock(&progress.status) = self.error.as_deref().unwrap_or(phase).to_owned();
+    fn progress(&self, status: String) -> Stepped {
+        Stepped {
+            done: self.held.covered(&self.counted),
+            total: self.counted.len(),
+            status,
+            fonts: None,
+            assets: None,
+        }
     }
 }
 
-pub(crate) trait Source {
-    fn with_queue<R>(&self, act: impl FnOnce(&mut Queue) -> R) -> R;
-
-    async fn wait(&self);
-
-    fn read(&self, span: Range<u64>) -> Result<Vec<u8>, String>;
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stepped {
+    pub done: u64,
+    pub total: u64,
+    pub status: String,
+    pub fonts: Option<Files>,
+    pub assets: Option<Files>,
 }
 
-pub(crate) async fn until_held(
-    source: &impl Source,
-    spans: &[Range<u64>],
-    progress: &Progress,
-    phase: &str,
-) {
-    while !source.with_queue(|queue| {
-        queue.report(progress, phase);
-        queue.holds(spans)
-    }) {
-        source.wait().await;
+enum Phase {
+    HintedFonts {
+        hint: FontHint,
+        spans: Vec<Range<u64>>,
+    },
+    Directory {
+        hinted: Option<(FontHint, Vec<Range<u64>>)>,
+    },
+    FontDefinitions {
+        directory: Directory,
+        spans: Vec<Range<u64>>,
+    },
+    FontTextures {
+        directory: Directory,
+        files: Files,
+        names: BTreeSet<String>,
+        spans: Vec<Range<u64>>,
+    },
+    Assets {
+        directory: Directory,
+        textures: Vec<Range<u64>>,
+        everything: Vec<Range<u64>>,
+    },
+    Delivered,
+}
+
+pub(crate) struct Plan {
+    queue: Queue,
+    phase: Phase,
+    tail: Range<u64>,
+    directory_artifact: Artifact<'static>,
+    host: &'static str,
+}
+
+impl Plan {
+    pub(crate) fn new(release: &'static Release<'static>, held: Ranges) -> Self {
+        let host = release.jar.url.split('/').nth(2).unwrap_or(release.jar.url);
+        let tail = release.jar.size - release.directory.size..release.jar.size;
+        let mut queue = Queue::resume(held);
+        let phase = match FontHint::for_release(release) {
+            Some(hint) => {
+                let spans = hint.spans();
+                queue.enqueue(HINTED_FONTS, &spans, true);
+                Phase::HintedFonts { hint, spans }
+            }
+            None => Phase::Directory { hinted: None },
+        };
+        queue.enqueue(DIRECTORY, std::slice::from_ref(&tail), true);
+        Self {
+            queue,
+            phase,
+            tail,
+            directory_artifact: release.directory,
+            host,
+        }
+    }
+
+    pub(crate) fn claim(&mut self, count: usize) -> Vec<Chunk> {
+        let mut chunks = Vec::with_capacity(count);
+        while chunks.len() < count
+            && let Some(chunk) = self.queue.next()
+        {
+            if !self.queue.holds(std::slice::from_ref(&chunk.range)) {
+                chunks.push(chunk);
+            }
+        }
+        chunks
+    }
+
+    pub(crate) fn settle(&mut self, chunk: &Chunk, reached: u64) {
+        if reached > chunk.range.start {
+            self.queue.wrote(chunk.range.start..reached);
+        }
+        self.queue.release(chunk, reached);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn record(&self) -> String {
+        self.queue.held.record()
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn holds(&self, spans: &[Range<u64>]) -> bool {
+        self.queue.holds(spans)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn fetch_again(&mut self, spans: &[Range<u64>]) {
+        self.queue.forget(spans);
+        self.queue.enqueue(REST, spans, false);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn fetch_rest(&mut self, spans: &[Range<u64>]) {
+        self.queue.enqueue(REST, spans, false);
+    }
+
+    pub(crate) fn is_delivered(&self) -> bool {
+        matches!(self.phase, Phase::Delivered)
+    }
+
+    pub(crate) fn progress(&self) -> Stepped {
+        let what = match &self.phase {
+            Phase::HintedFonts { .. }
+            | Phase::FontDefinitions { .. }
+            | Phase::FontTextures { .. } => "fonts",
+            Phase::Directory { .. } => "the jar index",
+            Phase::Assets { textures, .. } if !self.queue.holds(textures) => "textures",
+            Phase::Assets { .. } => "models",
+            Phase::Delivered => "the rest of the jar",
+        };
+        self.queue
+            .progress(format!("Downloading {what} from {}", self.host))
+    }
+
+    fn waiting(&self) -> Option<&[Range<u64>]> {
+        match &self.phase {
+            Phase::HintedFonts { spans, .. }
+            | Phase::FontDefinitions { spans, .. }
+            | Phase::FontTextures { spans, .. } => Some(spans),
+            Phase::Directory { .. } => Some(std::slice::from_ref(&self.tail)),
+            Phase::Assets { everything, .. } => Some(everything),
+            Phase::Delivered => None,
+        }
+    }
+
+    pub(crate) fn advance(
+        &mut self,
+        read: impl Fn(Range<u64>) -> Result<Vec<u8>, String>,
+        pick: &mut impl FnMut(&str) -> bool,
+        stepped: &mut Stepped,
+    ) {
+        while self.waiting().is_some_and(|spans| self.queue.holds(spans)) {
+            let phase = std::mem::replace(&mut self.phase, Phase::Delivered);
+            self.phase = self.next(phase, &read, pick, stepped);
+        }
+    }
+
+    fn next(
+        &mut self,
+        phase: Phase,
+        read: &impl Fn(Range<u64>) -> Result<Vec<u8>, String>,
+        pick: &mut impl FnMut(&str) -> bool,
+        stepped: &mut Stepped,
+    ) -> Phase {
+        match phase {
+            Phase::HintedFonts { hint, spans } => {
+                match unpack(read, &hint.directory(), &spans, |_| true) {
+                    Ok(files) => {
+                        tracing::info!(
+                            files = files.len(),
+                            "fonts arrived where the hint put them"
+                        );
+                        stepped.fonts = Some(files);
+                        Phase::Directory {
+                            hinted: Some((hint, spans)),
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!(
+                            "the font hint is wrong, waiting for the central directory: {error}"
+                        );
+                        self.queue.forget(&spans);
+                        Phase::Directory { hinted: None }
+                    }
+                }
+            }
+            Phase::Directory { hinted } => self.directory(read, hinted),
+            Phase::FontDefinitions { directory, spans } => {
+                match unpack(read, &directory, &spans, is_font_definition) {
+                    Ok(files) => {
+                        let names = font_textures(&files);
+                        let spans = directory.spans(|name| names.contains(name));
+                        self.queue.enqueue(FONTS, &spans, true);
+                        Phase::FontTextures {
+                            directory,
+                            files,
+                            names,
+                            spans,
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!("{error}; fetching the font definitions again");
+                        self.queue.forget(&spans);
+                        self.font_definitions(directory)
+                    }
+                }
+            }
+            Phase::FontTextures {
+                directory,
+                mut files,
+                names,
+                spans,
+            } => match unpack(read, &directory, &spans, |name| names.contains(name)) {
+                Ok(more) => {
+                    files.extend(more);
+                    tracing::info!(files = files.len(), "fonts arrived");
+                    stepped.fonts = Some(files);
+                    self.assets(directory)
+                }
+                Err(error) => {
+                    tracing::warn!("{error}; fetching the font textures again");
+                    self.queue.forget(&spans);
+                    self.font_definitions(directory)
+                }
+            },
+            Phase::Assets {
+                directory,
+                textures,
+                everything,
+            } => match unpack(read, &directory, &everything, pick) {
+                Ok(files) => {
+                    tracing::info!(files = files.len(), "assets arrived");
+                    stepped.assets = Some(files);
+                    Phase::Delivered
+                }
+                Err(error) => {
+                    tracing::warn!("{error}; fetching the assets again");
+                    self.queue.forget(&everything);
+                    self.queue.enqueue(ASSETS, &everything, true);
+                    Phase::Assets {
+                        directory,
+                        textures,
+                        everything,
+                    }
+                }
+            },
+            Phase::Delivered => Phase::Delivered,
+        }
+    }
+
+    fn directory(
+        &mut self,
+        read: &impl Fn(Range<u64>) -> Result<Vec<u8>, String>,
+        hinted: Option<(FontHint, Vec<Range<u64>>)>,
+    ) -> Phase {
+        let parsed = read(self.tail.clone()).and_then(|bytes| {
+            if verify(&self.directory_artifact, &bytes) {
+                Directory::parse(&bytes, self.tail.start).map_err(|error| error.to_string())
+            } else {
+                Err("the central directory fails its SHA-1".to_owned())
+            }
+        });
+        let directory = match parsed {
+            Ok(directory) => directory,
+            Err(error) => {
+                tracing::warn!("{error}; fetching it again");
+                self.queue.forget(std::slice::from_ref(&self.tail));
+                self.queue
+                    .enqueue(DIRECTORY, std::slice::from_ref(&self.tail), true);
+                return Phase::Directory { hinted };
+            }
+        };
+        match hinted {
+            Some((hint, _)) if hint.agrees_with(&directory) => self.assets(directory),
+            Some((_, spans)) => {
+                tracing::warn!(
+                    "the font hint disagrees with the central directory; dropping what it fetched"
+                );
+                self.queue.forget(&spans);
+                self.font_definitions(directory)
+            }
+            None => self.font_definitions(directory),
+        }
+    }
+
+    fn font_definitions(&mut self, directory: Directory) -> Phase {
+        let spans = directory.spans(is_font_definition);
+        self.queue.enqueue(FONTS, &spans, true);
+        Phase::FontDefinitions { directory, spans }
+    }
+
+    fn assets(&mut self, directory: Directory) -> Phase {
+        let textures = directory.spans(is_texture);
+        let everything = directory.spans(|_| true);
+        self.queue.enqueue(TEXTURES, &textures, true);
+        self.queue.enqueue(ASSETS, &everything, true);
+        Phase::Assets {
+            directory,
+            textures,
+            everything,
+        }
     }
 }
 
 fn unpack(
-    source: &impl Source,
+    read: &impl Fn(Range<u64>) -> Result<Vec<u8>, String>,
     directory: &Directory,
     spans: &[Range<u64>],
     pick: impl FnMut(&str) -> bool,
 ) -> Result<Files, String> {
     let chunks = spans
         .iter()
-        .map(|span| Ok((span.start, source.read(span.clone())?)))
+        .map(|span| Ok((span.start, read(span.clone())?)))
         .collect::<Result<Vec<_>, String>>()?;
     let views: Vec<(u64, &[u8])> = chunks
         .iter()
@@ -221,134 +490,6 @@ fn unpack(
     directory
         .unpack(&views, pick)
         .map_err(|error| error.to_string())
-}
-
-#[expect(
-    clippy::too_many_lines,
-    reason = "fixed priority order reads top to bottom"
-)]
-pub(crate) async fn assets(
-    source: &impl Source,
-    release: &Release<'_>,
-    progress: &Progress,
-    mut pick: impl FnMut(&str) -> bool,
-    mut fonts: impl FnMut(Files),
-) -> Files {
-    let host = release.jar.url.split('/').nth(2).unwrap_or(release.jar.url);
-    let phase = |what: &str| format!("Downloading {what} from {host}");
-    let directory_span = release.jar.size - release.directory.size..release.jar.size;
-    let tail = [directory_span];
-    let hint = FontHint::for_release(release);
-    let hinted = hint.as_ref().map(FontHint::spans).unwrap_or_default();
-    source.with_queue(|queue| {
-        queue.enqueue(HINTED_FONTS, &hinted, true);
-        queue.enqueue(DIRECTORY, &tail, true);
-    });
-
-    let mut fonts_in = false;
-    if let Some(hint) = &hint {
-        until_held(source, &hinted, progress, &phase("fonts")).await;
-        match unpack(source, &hint.directory(), &hinted, |_| true) {
-            Ok(files) => {
-                tracing::info!(files = files.len(), "fonts arrived where the hint put them");
-                fonts(files);
-                fonts_in = true;
-            }
-            Err(error) => {
-                tracing::warn!(
-                    "the font hint is wrong, waiting for the central directory: {error}"
-                );
-                source.with_queue(|queue| queue.forget(&hinted));
-            }
-        }
-    }
-
-    let directory = loop {
-        until_held(source, &tail, progress, &phase("the jar index")).await;
-        let parsed = source.read(tail[0].clone()).and_then(|bytes| {
-            if verify(&release.directory, &bytes) {
-                Directory::parse(&bytes, tail[0].start).map_err(|error| error.to_string())
-            } else {
-                Err("the central directory fails its SHA-1".to_owned())
-            }
-        });
-        match parsed {
-            Ok(directory) => break directory,
-            Err(error) => {
-                tracing::warn!("{error}; fetching it again");
-                source.with_queue(|queue| {
-                    queue.forget(&tail);
-                    queue.enqueue(DIRECTORY, &tail, true);
-                });
-            }
-        }
-    };
-
-    if fonts_in
-        && hint
-            .as_ref()
-            .is_some_and(|hint| !hint.agrees_with(&directory))
-    {
-        tracing::warn!(
-            "the font hint disagrees with the central directory; dropping what it fetched"
-        );
-        source.with_queue(|queue| queue.forget(&hinted));
-        fonts_in = false;
-    }
-    while !fonts_in {
-        let definitions = directory.spans(is_font_definition);
-        source.with_queue(|queue| queue.enqueue(FONTS, &definitions, true));
-        until_held(source, &definitions, progress, &phase("fonts")).await;
-        let mut files = match unpack(source, &directory, &definitions, is_font_definition) {
-            Ok(files) => files,
-            Err(error) => {
-                tracing::warn!("{error}; fetching the font definitions again");
-                source.with_queue(|queue| queue.forget(&definitions));
-                continue;
-            }
-        };
-        let names = font_textures(&files);
-        let textures = directory.spans(|name| names.contains(name));
-        source.with_queue(|queue| queue.enqueue(FONTS, &textures, true));
-        until_held(source, &textures, progress, &phase("fonts")).await;
-        match unpack(source, &directory, &textures, |name| names.contains(name)) {
-            Ok(more) => {
-                files.extend(more);
-                tracing::info!(files = files.len(), "fonts arrived");
-                fonts(files);
-                fonts_in = true;
-            }
-            Err(error) => {
-                tracing::warn!("{error}; fetching the font textures again");
-                source.with_queue(|queue| queue.forget(&textures));
-            }
-        }
-    }
-
-    let textures = directory.spans(is_texture);
-    let everything = directory.spans(|_| true);
-    source.with_queue(|queue| {
-        queue.enqueue(TEXTURES, &textures, true);
-        queue.enqueue(ASSETS, &everything, true);
-    });
-    until_held(source, &textures, progress, &phase("textures")).await;
-    tracing::info!("textures arrived");
-    loop {
-        until_held(source, &everything, progress, &phase("models")).await;
-        match unpack(source, &directory, &everything, &mut pick) {
-            Ok(files) => {
-                tracing::info!(files = files.len(), "assets arrived");
-                return files;
-            }
-            Err(error) => {
-                tracing::warn!("{error}; fetching the assets again");
-                source.with_queue(|queue| {
-                    queue.forget(&everything);
-                    queue.enqueue(ASSETS, &everything, true);
-                });
-            }
-        }
-    }
 }
 
 #[cfg(test)]

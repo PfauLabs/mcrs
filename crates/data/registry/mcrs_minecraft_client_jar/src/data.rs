@@ -4,10 +4,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::native::{
-    FIRST_BACKOFF, candidates, download, download_dir, home, locate, read_counting,
+    Download, FIRST_BACKOFF, candidates, download_dir, home, locate, read_counting,
 };
 use crate::schedule::WORKERS;
-use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, verify};
+use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, lock, verify};
 
 const DATA: &str = "data/minecraft/";
 const VERSION: &str = "version.json";
@@ -73,17 +73,13 @@ fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDat
                 Ok(bytes)
             } else {
                 let dir = download_dir()?;
-                let (_, remainder) = download(
-                    &RELEASE,
-                    &dir,
-                    WORKERS,
-                    FIRST_BACKOFF,
-                    progress,
-                    |_| false,
-                    drop,
-                )?;
-                if let Some(remainder) = remainder {
-                    remainder.finish();
+                let mut download =
+                    Download::into_dir(&RELEASE, dir.clone(), WORKERS, FIRST_BACKOFF, |_| false);
+                while !download.is_finished() {
+                    let stepped = download.step()?;
+                    progress.done.store(stepped.done, Ordering::Relaxed);
+                    progress.total.store(stepped.total, Ordering::Relaxed);
+                    *lock(&progress.status) = stepped.status;
                 }
                 verified(&dir.join(format!("{}.jar", RELEASE.id)), progress)
             }

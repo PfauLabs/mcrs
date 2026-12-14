@@ -1,16 +1,18 @@
-use mcrs_minecraft_client_jar::{ClientJar, Progress, resolve, vanilla_data};
+use mcrs_minecraft_client_jar::{ClientJar, Download, Progress, vanilla_data};
 
 fn main() {
-    let progress = Progress::default();
-    match resolve(&progress, |_| false, drop) {
-        Ok((_, Some(remainder))) => remainder.finish(),
-        Ok((_, None)) => {}
-        Err(error) => {
+    let mut download = Download::new(|_: &str| false);
+    while !download.is_finished() {
+        if let Err(error) = download.step() {
             eprintln!("error: {error}");
             std::process::exit(1);
         }
     }
-    match vanilla_data(&ClientJar::InstalledOrDownloaded, None, &progress) {
+    match vanilla_data(
+        &ClientJar::InstalledOrDownloaded,
+        None,
+        &Progress::default(),
+    ) {
         Ok(dir) => println!("{}", dir.display()),
         Err(error) => {
             eprintln!("error: {error}");

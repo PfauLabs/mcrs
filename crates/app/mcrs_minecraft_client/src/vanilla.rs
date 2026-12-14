@@ -1,14 +1,14 @@
 use std::fmt::Write;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use std::thread::JoinHandle;
+use std::mem;
+use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::asset::io::memory::Dir;
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use mcrs_minecraft_client_jar::{self as client_jar, Files, IndexLayer, Progress};
+use mcrs_engine_link::{Stage, Step, TaskEnd, TaskId, TaskOutcome};
+use mcrs_minecraft_client_jar::{self as client_jar, Files, IndexLayer, Stepped};
 
 use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span};
 use mcrs_minecraft_gui_atlas::inflate_zip;
@@ -22,20 +22,13 @@ const BAR_WIDTH: f32 = 400.0;
 const TEXT_SCALE: f32 = 2.0;
 const WHITE: u32 = 0xFFFF_FFFF;
 const GRAY: u32 = 0xFFA0_A0A0;
+const FONT_LAYER_DEADLINE: Duration = Duration::from_secs(120);
 
 #[derive(States, Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum VanillaAssets {
     #[default]
     Fetching,
     Ready,
-}
-
-#[derive(Resource)]
-struct Fetch {
-    progress: Arc<Progress>,
-    fonts: Arc<Mutex<Option<Files>>>,
-    unpacked: Arc<AtomicBool>,
-    worker: Option<JoinHandle<()>>,
 }
 
 #[derive(Resource, Clone, Debug)]
@@ -47,115 +40,300 @@ impl Default for AssetObjects {
     }
 }
 
+#[derive(Resource)]
+struct Fetch(Fetcher);
+
+#[derive(Resource, Default)]
+struct Loading {
+    done: u64,
+    total: u64,
+    status: String,
+    fonts: Option<Files>,
+    unpacked_at: Option<Duration>,
+    layer_settled: bool,
+}
+
+#[cfg(not(target_family = "wasm"))]
+struct Fetcher(mcrs_engine_link::Link<AssetStage>);
+
+#[cfg(not(target_family = "wasm"))]
+impl Fetcher {
+    fn new(stage: AssetStage) -> Self {
+        Self(mcrs_engine_link::Link::new(
+            stage,
+            mcrs_engine_link::Placement::Thread,
+        ))
+    }
+
+    fn outputs(&mut self) -> impl Iterator<Item = Fetched> + '_ {
+        self.0.outputs()
+    }
+}
+
+#[cfg(target_family = "wasm")]
+struct Fetcher {
+    stage: AssetStage,
+    end: mcrs_engine_link::InlineEnd<AssetStage>,
+}
+
+#[cfg(target_family = "wasm")]
+impl Fetcher {
+    fn new(stage: AssetStage) -> Self {
+        Self {
+            stage,
+            end: mcrs_engine_link::InlineEnd::new(),
+        }
+    }
+
+    fn outputs(&mut self) -> impl Iterator<Item = Fetched> + '_ {
+        self.end.step(&mut self.stage)
+    }
+}
+
 pub fn register(app: &mut App) {
     let objects = app.world().get_resource::<AssetObjects>().cloned();
     let objects = objects.unwrap_or_default().0;
     let root = Dir::default();
     register_source(app, root.clone());
-    let progress = Arc::<Progress>::default();
-    let fonts = Arc::<Mutex<Option<Files>>>::default();
-    let unpacked = Arc::<AtomicBool>::default();
-    #[cfg(not(target_family = "wasm"))]
-    let worker = Some(spawn(
-        root,
-        objects,
-        progress.clone(),
-        fonts.clone(),
-        unpacked.clone(),
-    ));
+    app.insert_resource(Fetch(Fetcher::new(AssetStage::new(root, objects))))
+        .init_resource::<Loading>();
+}
+
+type Pick = fn(&str) -> bool;
+
+enum Fetched {
+    Progress {
+        done: u64,
+        total: u64,
+        status: String,
+    },
+    Fonts(Files),
+    Unpacked,
+    LayerSettled,
+    Failed(String),
+    Done,
+}
+
+enum Task {
+    Layer(IndexLayer),
     #[cfg(target_family = "wasm")]
-    let worker = {
-        spawn_web(
-            root,
-            objects,
-            progress.clone(),
-            fonts.clone(),
-            unpacked.clone(),
-        );
-        None
-    };
-    app.insert_resource(Fetch {
-        progress,
-        fonts,
-        unpacked,
-        worker,
-    });
+    Stepped(Box<client_jar::Download<Pick>>, Stepped),
 }
 
-#[cfg(not(target_family = "wasm"))]
-fn spawn(
+enum Downloading {
+    Ready(Box<client_jar::Download<Pick>>),
+    #[cfg(target_family = "wasm")]
+    Busy,
+    Failed(String),
+    Over,
+}
+
+enum Layer {
+    Unstarted(String),
+    Open(TaskId),
+    Held(IndexLayer),
+    Lost(String),
+    Settled,
+}
+
+struct AssetStage {
     root: Dir,
-    objects: String,
-    progress: Arc<Progress>,
-    fonts: Arc<Mutex<Option<Files>>>,
-    unpacked: Arc<AtomicBool>,
-) -> JoinHandle<()> {
-    std::thread::Builder::new()
-        .name("client jar".to_owned())
-        .spawn(move || {
-            let (sender, font_layer) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let _ = sender.send(client_jar::index_assets(&objects));
-            });
-            let resolved = client_jar::resolve(&progress, is_resource, |files| {
-                *fonts.lock().unwrap() = Some(files);
-            });
-            let (files, rest) = match resolved {
-                Ok(resolved) => resolved,
-                Err(error) => {
-                    *progress.status.lock().unwrap() = error.to_string();
-                    return;
+    downloading: Downloading,
+    layer: Layer,
+    #[cfg(target_family = "wasm")]
+    stepped: Option<Stepped>,
+    unpacked: bool,
+}
+
+impl AssetStage {
+    fn new(root: Dir, objects: String) -> Self {
+        Self {
+            root,
+            downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
+            layer: Layer::Unstarted(objects),
+            #[cfg(target_family = "wasm")]
+            stepped: None,
+            unpacked: false,
+        }
+    }
+
+    fn deliver(&mut self, stepped: Stepped, step: &mut Step<'_, Self>) {
+        let Stepped {
+            done,
+            total,
+            status,
+            fonts,
+            assets,
+        } = stepped;
+        step.emit(Fetched::Progress {
+            done,
+            total,
+            status,
+        });
+        if let Some(fonts) = fonts {
+            step.emit(Fetched::Fonts(fonts));
+        }
+        if let Some(files) = assets {
+            fill(&self.root, files);
+            self.unpacked = true;
+            step.emit(Fetched::Unpacked);
+        }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn step_download(&mut self, step: &mut Step<'_, Self>) {
+        let Downloading::Ready(download) = &mut self.downloading else {
+            return;
+        };
+        if download.is_finished() {
+            return;
+        }
+        match download.step() {
+            Ok(stepped) => self.deliver(stepped, step),
+            Err(error) => self.downloading = Downloading::Failed(error.to_string()),
+        }
+    }
+
+    #[cfg(target_family = "wasm")]
+    fn step_download(&mut self, step: &mut Step<'_, Self>) {
+        if let Some(stepped) = self.stepped.take() {
+            self.deliver(stepped, step);
+        }
+        if !matches!(&self.downloading, Downloading::Ready(download) if !download.is_finished()) {
+            return;
+        }
+        let Downloading::Ready(mut download) =
+            mem::replace(&mut self.downloading, Downloading::Busy)
+        else {
+            return;
+        };
+        let end = step.begin_task();
+        wasm_bindgen_futures::spawn_local(async move {
+            let stepped = download.step().await;
+            end.finish(Task::Stepped(download, stepped));
+        });
+    }
+
+    fn start_layer(&mut self, step: &mut Step<'_, Self>) {
+        let Layer::Unstarted(objects) = &mut self.layer else {
+            return;
+        };
+        let objects = mem::take(objects);
+        let end = step.begin_task();
+        self.layer = Layer::Open(end.id());
+        index_layer(end, objects);
+    }
+
+    fn settle_layer(&mut self, step: &mut Step<'_, Self>) {
+        if !self.unpacked {
+            return;
+        }
+        match mem::replace(&mut self.layer, Layer::Settled) {
+            Layer::Held(layer) => fill_layer(&self.root, layer),
+            Layer::Lost(error) => warn!("the text keeps to the jar's glyphs: {error}"),
+            other => {
+                self.layer = other;
+                return;
+            }
+        }
+        step.emit(Fetched::LayerSettled);
+    }
+
+    fn run(&mut self, step: &mut Step<'_, Self>) {
+        self.start_layer(step);
+        self.step_download(step);
+        self.settle_layer(step);
+        if self.is_downloaded() && matches!(self.layer, Layer::Settled) {
+            step.emit(Fetched::Done);
+            self.downloading = Downloading::Over;
+        }
+    }
+
+    fn is_downloaded(&self) -> bool {
+        matches!(&self.downloading, Downloading::Ready(download) if download.is_finished())
+    }
+}
+
+impl Stage for AssetStage {
+    const NAME: &'static str = "client jar";
+
+    type Input = ();
+    type Output = Fetched;
+    type TaskOutput = Task;
+
+    fn receive(&mut self, (): ()) {}
+
+    fn finish(&mut self, outcome: TaskOutcome<Task>) {
+        match outcome {
+            TaskOutcome::Finished {
+                output: Task::Layer(layer),
+                ..
+            } => self.layer = Layer::Held(layer),
+            #[cfg(target_family = "wasm")]
+            TaskOutcome::Finished {
+                output: Task::Stepped(download, stepped),
+                ..
+            } => {
+                self.downloading = Downloading::Ready(download);
+                self.stepped = Some(stepped);
+            }
+            TaskOutcome::Dropped { id } => {
+                if matches!(self.layer, Layer::Open(open) if open == id) {
+                    self.layer = Layer::Lost("the font fetch panicked".to_owned());
+                } else {
+                    self.downloading = Downloading::Failed("the download stopped".to_owned());
                 }
-            };
-            fill(&root, files);
-            match await_layer(&font_layer, FONT_LAYER_DEADLINE) {
-                Ok(layer) => fill_layer(&root, layer),
-                Err(error) => warn!("the text keeps to the jar's glyphs: {error}"),
             }
-            unpacked.store(true, Ordering::Release);
-            if let Some(rest) = rest {
-                rest.finish();
-            }
-        })
-        .expect("a thread for the client jar")
+        }
+    }
+
+    fn step(&mut self, step: &mut Step<'_, Self>) {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(step))).is_err() {
+            self.downloading = Downloading::Failed("the asset download panicked".to_owned());
+        }
+        if let Downloading::Failed(error) = &mut self.downloading {
+            step.emit(Fetched::Failed(mem::take(error)));
+            self.downloading = Downloading::Over;
+        }
+    }
+
+    fn has_work(&self) -> bool {
+        matches!(&self.downloading, Downloading::Ready(download) if !download.is_finished())
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
-const FONT_LAYER_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
-
-#[cfg(not(target_family = "wasm"))]
-fn await_layer(
-    layer: &std::sync::mpsc::Receiver<IndexLayer>,
-    deadline: std::time::Duration,
-) -> Result<IndexLayer, String> {
-    use std::sync::mpsc::RecvTimeoutError;
-    match layer.recv_timeout(deadline) {
-        Ok(layer) => Ok(layer),
-        Err(RecvTimeoutError::Timeout) => Err(format!("the font fetch took over {deadline:?}")),
-        Err(RecvTimeoutError::Disconnected) => Err("the font fetch panicked".to_owned()),
+fn index_layer(end: TaskEnd<Task>, objects: String) {
+    let spawned = std::thread::Builder::new()
+        .name("font layer".to_owned())
+        .spawn(move || end.finish(Task::Layer(client_jar::index_assets(&objects))));
+    if let Err(error) = spawned {
+        warn!("the font layer thread did not start: {error}");
     }
 }
 
 #[cfg(target_family = "wasm")]
-fn spawn_web(
-    root: Dir,
-    objects: String,
-    progress: Arc<Progress>,
-    fonts: Arc<Mutex<Option<Files>>>,
-    unpacked: Arc<AtomicBool>,
-) {
+fn index_layer(end: TaskEnd<Task>, objects: String) {
     wasm_bindgen_futures::spawn_local(async move {
-        let (files, layer) = futures_lite::future::zip(
-            client_jar::fetch(&progress, is_resource, |files| {
-                *fonts.lock().unwrap() = Some(files);
-            }),
-            client_jar::index_assets(&objects),
-        )
-        .await;
-        fill(&root, files);
-        fill_layer(&root, layer);
-        unpacked.store(true, Ordering::Release);
+        end.finish(Task::Layer(client_jar::index_assets(&objects).await));
     });
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum LayerWait {
+    Waiting,
+    Settled,
+    Late,
+}
+
+fn layer_wait(settled: bool, waited: Duration, deadline: Duration) -> LayerWait {
+    if settled {
+        LayerWait::Settled
+    } else if waited > deadline {
+        LayerWait::Late
+    } else {
+        LayerWait::Waiting
+    }
 }
 
 fn fill_layer(root: &Dir, layer: IndexLayer) {
@@ -174,25 +352,92 @@ impl Plugin for VanillaAssetsPlugin {
             .add_systems(
                 Update,
                 (
-                    finish_fetch,
-                    load_font.run_if(not(resource_exists::<LoadingFont>)),
-                    draw_progress,
+                    poll_fetch.run_if(resource_exists::<Fetch>),
+                    (
+                        load_font.run_if(not(resource_exists::<LoadingFont>)),
+                        draw_progress,
+                    )
+                        .chain()
+                        .run_if(in_state(VanillaAssets::Fetching)),
                 )
-                    .chain()
-                    .run_if(in_state(VanillaAssets::Fetching)),
+                    .chain(),
             );
     }
 }
 
-fn finish_fetch(mut fetch: ResMut<Fetch>, mut next: ResMut<NextState<VanillaAssets>>) {
-    if fetch.unpacked.load(Ordering::Acquire) {
-        next.set(VanillaAssets::Ready);
+fn poll_fetch(
+    mut fetch: ResMut<Fetch>,
+    mut loading: ResMut<Loading>,
+    time: Res<Time<Real>>,
+    state: Res<State<VanillaAssets>>,
+    mut next: ResMut<NextState<VanillaAssets>>,
+    mut commands: Commands,
+) {
+    for fetched in fetch.0.outputs() {
+        match fetched {
+            Fetched::Progress {
+                done,
+                total,
+                status,
+            } => {
+                let mut loading = loading.reborrow();
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.done)
+                    .set_if_neq(done);
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.total)
+                    .set_if_neq(total);
+                loading.map_unchanged(|l| &mut l.status).set_if_neq(status);
+            }
+            Fetched::Fonts(files) => {
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.fonts)
+                    .set_if_neq(Some(files));
+            }
+            Fetched::Unpacked => {
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.unpacked_at)
+                    .set_if_neq(Some(time.elapsed()));
+            }
+            Fetched::LayerSettled => {
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.layer_settled)
+                    .set_if_neq(true);
+            }
+            Fetched::Failed(error) => {
+                error!("the vanilla assets did not arrive: {error}");
+                loading
+                    .reborrow()
+                    .map_unchanged(|l| &mut l.status)
+                    .set_if_neq(error);
+            }
+            Fetched::Done => commands.remove_resource::<Fetch>(),
+        }
+    }
+    if *state.get() != VanillaAssets::Fetching {
         return;
     }
-    if fetch.worker.as_ref().is_some_and(JoinHandle::is_finished)
-        && let Err(panic) = fetch.worker.take().unwrap().join()
-    {
-        std::panic::resume_unwind(panic);
+    let Some(at) = loading.unpacked_at else {
+        return;
+    };
+    match layer_wait(
+        loading.layer_settled,
+        time.elapsed().saturating_sub(at),
+        FONT_LAYER_DEADLINE,
+    ) {
+        LayerWait::Waiting => {}
+        LayerWait::Settled => next.set(VanillaAssets::Ready),
+        LayerWait::Late => {
+            warn!(
+                "the text keeps to the jar's glyphs: the font fetch took over {FONT_LAYER_DEADLINE:?}"
+            );
+            next.set(VanillaAssets::Ready);
+        }
     }
 }
 
@@ -202,8 +447,12 @@ struct LoadingFont {
     pages: Vec<(usize, Handle<Image>)>,
 }
 
-fn load_font(fetch: Res<Fetch>, mut images: ResMut<Assets<Image>>, mut commands: Commands) {
-    let Some(files) = fetch.fonts.lock().unwrap().take() else {
+fn load_font(
+    mut loading: ResMut<Loading>,
+    mut images: ResMut<Assets<Image>>,
+    mut commands: Commands,
+) {
+    let Some(files) = loading.fonts.take() else {
         return;
     };
     match font_pages(files) {
@@ -364,7 +613,7 @@ impl Rate {
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 fn draw_progress(
-    fetch: Res<Fetch>,
+    loading: Res<Loading>,
     font: Option<Res<LoadingFont>>,
     time: Res<Time<Real>>,
     fill: Single<&mut Node, With<ProgressFill>>,
@@ -375,10 +624,7 @@ fn draw_progress(
     mut glyphs: Local<Vec<GuiQuad>>,
     mut commands: Commands,
 ) {
-    let (done, total) = (
-        fetch.progress.done.load(Ordering::Relaxed),
-        fetch.progress.total.load(Ordering::Relaxed),
-    );
+    let (done, total) = (loading.done, loading.total);
     rate.sample(time.elapsed_secs_f64(), done);
     let fraction = if total == 0 {
         0.0
@@ -413,7 +659,7 @@ fn draw_progress(
                 WHITE
             }
             Line::Status => {
-                text.push_str(&fetch.progress.status.lock().unwrap());
+                text.push_str(&loading.status);
                 GRAY
             }
         };
@@ -482,17 +728,20 @@ fn glyph_node(font: &LoadingFont, quad: GuiQuad) -> Option<(Node, ImageNode)> {
 mod tests {
     use super::*;
 
-    #[cfg(not(target_family = "wasm"))]
     mod layer_deadline {
-        use std::time::Duration;
-
         use super::*;
 
         #[test]
         fn a_silent_fetch_times_out() {
-            let (_sender, receiver) = std::sync::mpsc::channel();
-            let error = await_layer(&receiver, Duration::from_millis(20)).unwrap_err();
-            assert!(error.contains("took over"), "{error}");
+            let deadline = Duration::from_millis(20);
+            assert_eq!(
+                layer_wait(false, Duration::from_millis(10), deadline),
+                LayerWait::Waiting
+            );
+            assert_eq!(
+                layer_wait(false, Duration::from_millis(30), deadline),
+                LayerWait::Late
+            );
         }
     }
 
@@ -502,13 +751,11 @@ mod tests {
 
         #[test]
         fn the_delivered_font_files_draw_the_progress_line() {
+            let mut download = client_jar::Download::new(|_: &str| false);
             let mut delivered = None;
-            client_jar::resolve(
-                &Progress::default(),
-                |_| false,
-                |files| delivered = Some(files),
-            )
-            .unwrap();
+            while delivered.is_none() && !download.is_finished() {
+                delivered = download.step().unwrap().fonts;
+            }
 
             let (font, pages) = font_pages(delivered.expect("fonts are delivered")).unwrap();
 

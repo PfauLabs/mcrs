@@ -19,8 +19,6 @@ pub enum VanillaDataError {
     NoVersionFile,
     #[error("the client jar entry {name} is not a plain relative path")]
     UnsafeEntry { name: String },
-    #[error("a download worker thread did not start: {0}")]
-    Worker(std::io::Error),
     #[error("{}: {source}", path.display())]
     Io {
         path: PathBuf,

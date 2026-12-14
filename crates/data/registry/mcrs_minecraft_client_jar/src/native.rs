@@ -1,16 +1,11 @@
 use std::fs::{self, File, OpenOptions};
-use std::future::Future;
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::pin::pin;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::task::{Context, Poll, Waker};
-use std::thread::JoinHandle;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use crate::schedule::{self, Chunk, Queue, REST, Ranges, Source, WORKERS};
+use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{
     Artifact, AssetObject, Directory, Files, INDEX_OBJECTS, IndexLayer, JarError, Progress,
     RELEASE, Release, VanillaDataError, font_files, lock, verify,
@@ -95,13 +90,24 @@ pub fn locate(paths: &[PathBuf], artifact: &Artifact, progress: &Progress) -> Op
         progress.total.store(artifact.size, Ordering::Relaxed);
         *lock(&progress.status) = format!("Checking {}", path.display());
         let bytes = read_counting(path, progress).ok()?;
-        if !verify(artifact, &bytes) {
-            tracing::warn!(path = %path.display(), expected = artifact.sha1, "skipping a file with the wrong SHA-1");
-            return None;
-        }
-        tracing::info!(path = %path.display(), "using {}", artifact.url);
-        Some(bytes)
+        genuine(path, artifact, bytes)
     })
+}
+
+fn checked(path: &Path, artifact: &Artifact) -> Option<Vec<u8>> {
+    if fs::metadata(path).ok()?.len() != artifact.size {
+        return None;
+    }
+    genuine(path, artifact, fs::read(path).ok()?)
+}
+
+fn genuine(path: &Path, artifact: &Artifact, bytes: Vec<u8>) -> Option<Vec<u8>> {
+    if !verify(artifact, &bytes) {
+        tracing::warn!(path = %path.display(), expected = artifact.sha1, "skipping a file with the wrong SHA-1");
+        return None;
+    }
+    tracing::info!(path = %path.display(), "using {}", artifact.url);
+    Some(bytes)
 }
 
 pub(crate) fn read_counting(path: &Path, progress: &Progress) -> std::io::Result<Vec<u8>> {
@@ -114,23 +120,14 @@ pub(crate) fn read_counting(path: &Path, progress: &Progress) -> std::io::Result
     Ok(bytes)
 }
 
-pub fn resolve(
-    progress: &Progress,
-    pick: impl FnMut(&str) -> bool,
-    fonts: impl FnMut(Files),
-) -> Result<(Files, Option<Remainder>), VanillaDataError> {
-    match locate(&candidates(), &RELEASE.jar, progress) {
-        Some(jar) => Ok((local(&jar, pick, fonts)?, None)),
-        None => download(
-            &RELEASE,
-            &download_dir()?,
-            WORKERS,
-            FIRST_BACKOFF,
-            progress,
-            pick,
-            fonts,
-        ),
+pub fn resolve(pick: impl FnMut(&str) -> bool) -> Result<Files, VanillaDataError> {
+    let mut download = Download::new(pick);
+    while !download.is_finished() {
+        if let Some(files) = download.step()?.assets {
+            return Ok(files);
+        }
     }
+    Err(VanillaDataError::NotInstalled { id: RELEASE.id })
 }
 
 pub fn index_assets(objects: &str) -> IndexLayer {
@@ -210,75 +207,260 @@ fn keep_object(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     mcrs_atomic_file::write_atomic(path, bytes)
 }
 
-fn local(
-    jar: &[u8],
-    pick: impl FnMut(&str) -> bool,
-    mut fonts: impl FnMut(Files),
-) -> Result<Files, VanillaDataError> {
+fn local(jar: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Stepped, VanillaDataError> {
     let directory = Directory::of(jar).map_err(VanillaDataError::MalformedJar)?;
-    fonts(font_files(&directory, &[(0, jar)]).map_err(VanillaDataError::MalformedJar)?);
-    directory
+    let fonts = font_files(&directory, &[(0, jar)]).map_err(VanillaDataError::MalformedJar)?;
+    let assets = directory
         .unpack(&[(0, jar)], pick)
-        .map_err(VanillaDataError::MalformedJar)
+        .map_err(VanillaDataError::MalformedJar)?;
+    let size = jar.len() as u64;
+    Ok(Stepped {
+        done: size,
+        total: size,
+        status: "Unpacking the client jar".to_owned(),
+        fonts: Some(fonts),
+        assets: Some(assets),
+    })
 }
 
-pub fn download(
+pub struct Download<P> {
     release: &'static Release<'static>,
-    dir: &Path,
+    pick: P,
     workers: usize,
-    first_backoff: Duration,
-    progress: &Progress,
-    pick: impl FnMut(&str) -> bool,
-    mut fonts: impl FnMut(Files),
-) -> Result<(Files, Option<Remainder>), VanillaDataError> {
-    let jar = dir.join(format!("{}.jar", release.id));
-    let part = with_suffix(&jar, ".part");
-    let sidecar = with_suffix(&part, ".ranges");
-    *lock(&progress.status) = format!("Opening {}", part.display());
-    let (file, held) = match retry(progress, first_backoff, || {
-        open(release, &jar, &part, &sidecar)
-    }) {
-        Opened::Installed(bytes) => return Ok((local(&bytes, pick, fonts)?, None)),
-        Opened::Part(file, held) => (file, held),
-    };
-    tracing::info!(part = %part.display(), ranges = ?held, "downloading {}", release.jar.url);
-    let shared = Arc::new(Shared {
-        file,
-        url: release.jar.url.to_owned(),
-        sidecar,
-        first_backoff,
-        queue: Mutex::new(Queue::resume(held)),
-        changed: Condvar::new(),
-        stop: AtomicBool::new(false),
-    });
-    let workers: Result<Vec<_>, _> = (0..workers)
-        .map(|id| {
-            let shared = shared.clone();
-            std::thread::Builder::new()
-                .name(format!("client jar {id}"))
-                .spawn(move || work(&shared, id))
-        })
-        .collect();
-    let workers = match workers {
-        Ok(workers) => workers,
-        Err(error) => {
-            shared.stop();
-            return Err(VanillaDataError::Worker(error));
+    backoff: Backoff,
+    state: State,
+}
+
+enum State {
+    Locate(Vec<PathBuf>),
+    Open(PathBuf),
+    Fetch(Box<Fetching>),
+    Settle(Box<Fetching>),
+    Record(PathBuf),
+    Finished,
+}
+
+struct Fetching {
+    file: File,
+    jar: PathBuf,
+    part: PathBuf,
+    sidecar: PathBuf,
+    plan: Plan,
+    agent: ureq::Agent,
+    failure: Option<String>,
+}
+
+impl<P: FnMut(&str) -> bool> Download<P> {
+    pub fn new(pick: P) -> Self {
+        let mut candidates = candidates();
+        candidates.reverse();
+        Self {
+            release: &RELEASE,
+            pick,
+            workers: WORKERS,
+            backoff: Backoff::new(FIRST_BACKOFF),
+            state: State::Locate(candidates),
         }
-    };
-    let files = block_on(schedule::assets(
-        &*shared, release, progress, pick, &mut fonts,
-    ));
-    let whole_jar = 0..release.jar.size;
-    shared.with_queue(|queue| queue.enqueue(REST, &[whole_jar], false));
-    let remainder = Remainder {
-        shared,
-        workers,
-        release,
-        jar,
-        part,
-    };
-    Ok((files, Some(remainder)))
+    }
+
+    pub(crate) fn into_dir(
+        release: &'static Release<'static>,
+        dir: PathBuf,
+        workers: usize,
+        first_backoff: Duration,
+        pick: P,
+    ) -> Self {
+        Self {
+            release,
+            pick,
+            workers,
+            backoff: Backoff::new(first_backoff),
+            state: State::Open(dir),
+        }
+    }
+
+    pub fn is_finished(&self) -> bool {
+        matches!(self.state, State::Finished)
+    }
+
+    pub fn step(&mut self) -> Result<Stepped, VanillaDataError> {
+        let release = self.release;
+        let (state, stepped) = match std::mem::replace(&mut self.state, State::Finished) {
+            State::Locate(mut candidates) => match candidates.pop() {
+                Some(path) => {
+                    let status = format!("Checking {}", path.display());
+                    match checked(&path, &release.jar) {
+                        Some(jar) => (State::Finished, local(&jar, &mut self.pick)?),
+                        None => (State::Locate(candidates), status_only(status)),
+                    }
+                }
+                None => (State::Open(download_dir()?), Stepped::default()),
+            },
+            State::Open(dir) => self.open(dir)?,
+            State::Fetch(fetching) => self.fetch(fetching),
+            State::Settle(fetching) => self.settle(fetching),
+            State::Record(path) => self.record(path),
+            State::Finished => (State::Finished, Stepped::default()),
+        };
+        self.state = state;
+        Ok(stepped)
+    }
+
+    fn open(&mut self, dir: PathBuf) -> Result<(State, Stepped), VanillaDataError> {
+        self.backoff.wait();
+        let release = self.release;
+        let jar = dir.join(format!("{}.jar", release.id));
+        let part = with_suffix(&jar, ".part");
+        let sidecar = with_suffix(&part, ".ranges");
+        match open(release, &jar, &part, &sidecar) {
+            Ok(Opened::Installed(bytes)) => Ok((State::Finished, local(&bytes, &mut self.pick)?)),
+            Ok(Opened::Part(file, held)) => {
+                self.backoff.reset();
+                tracing::info!(part = %part.display(), ranges = ?held, "downloading {}", release.jar.url);
+                let fetching = Fetching {
+                    file,
+                    jar,
+                    part,
+                    sidecar,
+                    plan: Plan::new(release, held),
+                    agent: agent(),
+                    failure: None,
+                };
+                let stepped = fetching.plan.progress();
+                Ok((State::Fetch(Box::new(fetching)), stepped))
+            }
+            Err(error) => Ok((State::Open(dir), status_only(self.backoff.failed(&error)))),
+        }
+    }
+
+    fn fetch(&mut self, mut fetching: Box<Fetching>) -> (State, Stepped) {
+        self.backoff.wait();
+        let jar = 0..self.release.jar.size;
+        let whole = std::slice::from_ref(&jar);
+        let chunks = fetching.plan.claim(self.workers);
+        if !chunks.is_empty() {
+            let reached = round(
+                &fetching.file,
+                &fetching.agent,
+                self.release.jar.url,
+                &chunks,
+            );
+            let mut failure = None;
+            for (chunk, (reached, result)) in chunks.iter().zip(reached) {
+                if reached > chunk.range.start {
+                    self.backoff.reset();
+                }
+                fetching.plan.settle(chunk, reached);
+                if let Err(error) = result {
+                    failure = Some(error);
+                }
+            }
+            fetching.failure = failure.map(|error| {
+                let status = self.backoff.failed(&error);
+                tracing::warn!("{status}");
+                status
+            });
+            save_ranges(&fetching.sidecar, fetching.plan.record());
+        }
+        let mut stepped = Stepped::default();
+        let file = &fetching.file;
+        fetching
+            .plan
+            .advance(|span| read_span(file, span), &mut self.pick, &mut stepped);
+        if stepped.assets.is_some() {
+            fetching.plan.fetch_rest(whole);
+        }
+        let Stepped {
+            done,
+            total,
+            status,
+            ..
+        } = fetching.plan.progress();
+        (stepped.done, stepped.total, stepped.status) = (done, total, status);
+        if let Some(failure) = &fetching.failure {
+            stepped.status.clone_from(failure);
+        }
+        if stepped.assets.is_none() && fetching.plan.is_delivered() && fetching.plan.holds(whole) {
+            match read_span(&fetching.file, jar.clone()) {
+                Ok(bytes) if verify(&self.release.jar, &bytes) => {
+                    return (State::Settle(fetching), stepped);
+                }
+                _ => {
+                    tracing::warn!("the downloaded jar fails its SHA-1; fetching it again");
+                    fetching.plan.fetch_again(whole);
+                }
+            }
+        }
+        (State::Fetch(fetching), stepped)
+    }
+
+    fn settle(&mut self, fetching: Box<Fetching>) -> (State, Stepped) {
+        self.backoff.wait();
+        match fs::rename(&fetching.part, &fetching.jar) {
+            Ok(()) => {
+                self.backoff.reset();
+                let _ = fs::remove_file(&fetching.sidecar);
+                tracing::info!(path = %fetching.jar.display(), "downloaded the client jar");
+                let json = fetching
+                    .jar
+                    .with_file_name(format!("{}.json", self.release.id));
+                (
+                    State::Record(json),
+                    self.complete("Recording the client jar"),
+                )
+            }
+            Err(error) => {
+                let error = format!("cannot move {} into place: {error}", fetching.jar.display());
+                let status = self.backoff.failed(&error);
+                (State::Settle(fetching), self.complete(&status))
+            }
+        }
+    }
+
+    fn record(&mut self, path: PathBuf) -> (State, Stepped) {
+        self.backoff.wait();
+        let json = &self.release.json;
+        if checked(&path, json).is_some() {
+            return (State::Finished, self.complete("Downloaded the client jar"));
+        }
+        let written = get(json.url)
+            .map_err(|error| error.to_string())
+            .and_then(|bytes| {
+                if verify(json, &bytes) {
+                    Ok(bytes)
+                } else {
+                    Err(format!("{} fails its SHA-1", json.url))
+                }
+            })
+            .and_then(|bytes| {
+                mcrs_atomic_file::write_atomic(&path, &bytes)
+                    .map_err(|error| format!("cannot write {}: {error}", path.display()))
+            });
+        match written {
+            Ok(()) => (State::Finished, self.complete("Downloaded the client jar")),
+            Err(error) => {
+                let status = self.backoff.failed(&error);
+                (State::Record(path), self.complete(&status))
+            }
+        }
+    }
+
+    fn complete(&self, status: &str) -> Stepped {
+        Stepped {
+            done: self.release.jar.size,
+            total: self.release.jar.size,
+            status: status.to_owned(),
+            fonts: None,
+            assets: None,
+        }
+    }
+}
+
+fn status_only(status: String) -> Stepped {
+    Stepped {
+        status,
+        ..Stepped::default()
+    }
 }
 
 enum Opened {
@@ -299,7 +481,7 @@ fn open(release: &Release, jar: &Path, part: &Path, sidecar: &Path) -> Result<Op
         .open(part)
         .map_err(failed)?;
     file.lock().map_err(failed)?;
-    if let Some(bytes) = locate(&[jar.to_owned()], &release.jar, &Progress::default()) {
+    if let Some(bytes) = checked(jar, &release.jar) {
         if file.metadata().is_ok_and(|metadata| metadata.len() == 0) {
             let _ = fs::remove_file(part);
         }
@@ -314,120 +496,108 @@ fn open(release: &Release, jar: &Path, part: &Path, sidecar: &Path) -> Result<Op
     Ok(Opened::Part(file, held))
 }
 
-struct Shared {
-    file: File,
-    url: String,
-    sidecar: PathBuf,
-    first_backoff: Duration,
-    queue: Mutex<Queue>,
-    changed: Condvar,
-    stop: AtomicBool,
+fn read_span(file: &File, span: Range<u64>) -> Result<Vec<u8>, String> {
+    let mut bytes = vec![0; (span.end - span.start) as usize];
+    read_at(file, &mut bytes, span.start).map_err(|error| error.to_string())?;
+    Ok(bytes)
 }
 
-impl Source for Shared {
-    fn with_queue<R>(&self, act: impl FnOnce(&mut Queue) -> R) -> R {
-        let result = act(&mut lock(&self.queue));
-        self.changed.notify_all();
-        result
-    }
-
-    async fn wait(&self) {
-        let queue = lock(&self.queue);
-        drop(
-            self.changed
-                .wait_timeout(queue, Duration::from_millis(100))
-                .unwrap_or_else(PoisonError::into_inner),
-        );
-    }
-
-    fn read(&self, span: Range<u64>) -> Result<Vec<u8>, String> {
-        let mut bytes = vec![0; (span.end - span.start) as usize];
-        read_at(&self.file, &mut bytes, span.start).map_err(|error| error.to_string())?;
-        Ok(bytes)
-    }
+fn round(
+    file: &File,
+    agent: &ureq::Agent,
+    url: &str,
+    chunks: &[Chunk],
+) -> Vec<(u64, Result<(), String>)> {
+    std::thread::scope(|scope| {
+        let fetches: Vec<_> = chunks
+            .iter()
+            .enumerate()
+            .map(|(id, chunk)| {
+                std::thread::Builder::new()
+                    .name(format!("client jar {id}"))
+                    .spawn_scoped(scope, move || {
+                        tracing::debug!(
+                            worker = id,
+                            group = chunk.group,
+                            start = chunk.range.start,
+                            end = chunk.range.end,
+                            "fetching"
+                        );
+                        let mut reached = chunk.range.start;
+                        let result = fetch_range(file, agent, url, &chunk.range, &mut reached);
+                        (reached, result)
+                    })
+            })
+            .collect();
+        fetches
+            .into_iter()
+            .zip(chunks)
+            .map(|(fetch, chunk)| match fetch {
+                Ok(fetch) => fetch
+                    .join()
+                    .unwrap_or_else(|_| (chunk.range.start, Err("the fetch panicked".to_owned()))),
+                Err(error) => (
+                    chunk.range.start,
+                    Err(format!("a download thread did not start: {error}")),
+                ),
+            })
+            .collect()
+    })
 }
 
-impl Shared {
-    fn next_chunk(&self) -> Option<Chunk> {
-        let mut queue = lock(&self.queue);
-        loop {
-            if self.stop.load(Ordering::Relaxed) {
-                return None;
-            }
-            if let Some(chunk) = queue.next() {
-                return Some(chunk);
-            }
-            queue = self
-                .changed
-                .wait(queue)
-                .unwrap_or_else(PoisonError::into_inner);
-        }
+fn fetch_range(
+    file: &File,
+    agent: &ureq::Agent,
+    url: &str,
+    range: &Range<u64>,
+    reached: &mut u64,
+) -> Result<(), String> {
+    let response = agent
+        .get(url)
+        .header("Range", format!("bytes={}-{}", range.start, range.end - 1))
+        .call()
+        .map_err(|error| error.to_string())?;
+    let mut position = match response.status().as_u16() {
+        206 => response
+            .headers()
+            .get("content-range")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                value
+                    .strip_prefix("bytes ")?
+                    .split('-')
+                    .next()?
+                    .parse()
+                    .ok()
+            })
+            .ok_or("a partial response without a readable Content-Range")?,
+        _ => 0,
+    };
+    if position > range.start {
+        return Err(format!(
+            "asked for byte {} and got byte {position}",
+            range.start
+        ));
     }
-
-    fn stop(&self) {
-        let queue = lock(&self.queue);
-        self.stop.store(true, Ordering::Relaxed);
-        drop(queue);
-        self.changed.notify_all();
-    }
-
-    fn fetch(
-        &self,
-        agent: &ureq::Agent,
-        range: &Range<u64>,
-        reached: &mut u64,
-    ) -> Result<(), String> {
-        let response = agent
-            .get(&self.url)
-            .header("Range", format!("bytes={}-{}", range.start, range.end - 1))
-            .call()
-            .map_err(|error| error.to_string())?;
-        let mut position = match response.status().as_u16() {
-            206 => response
-                .headers()
-                .get("content-range")
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| {
-                    value
-                        .strip_prefix("bytes ")?
-                        .split('-')
-                        .next()?
-                        .parse()
-                        .ok()
-                })
-                .ok_or("a partial response without a readable Content-Range")?,
-            _ => 0,
-        };
-        if position > range.start {
-            return Err(format!(
-                "asked for byte {} and got byte {position}",
-                range.start
-            ));
+    let mut body = response.into_body().into_reader();
+    let mut buffer = vec![0; READ];
+    while *reached < range.end {
+        let read = body.read(&mut buffer).map_err(|error| error.to_string())?;
+        if read == 0 {
+            return Err(format!("the connection closed at byte {reached}"));
         }
-        let mut body = response.into_body().into_reader();
-        let mut buffer = vec![0; READ];
-        while *reached < range.end {
-            if self.stop.load(Ordering::Relaxed) {
-                return Err("stopped".to_owned());
-            }
-            let read = body.read(&mut buffer).map_err(|error| error.to_string())?;
-            if read == 0 {
-                return Err(format!("the connection closed at byte {reached}"));
-            }
-            let from = (*reached).max(position);
-            let to = (position + read as u64).min(range.end);
-            if from < to {
-                let bytes = buffer
-                    .get((from - position) as usize..(to - position) as usize)
-                    .ok_or("a read overran its buffer")?;
-                write_at(&self.file, bytes, from).map_err(|error| error.to_string())?;
-                lock(&self.queue).wrote(from..to);
-                *reached = to;
-            }
-            position += read as u64;
+        let from = (*reached).max(position);
+        let to = (position + read as u64).min(range.end);
+        if from < to {
+            let bytes = buffer
+                .get((from - position) as usize..(to - position) as usize)
+                .ok_or("a read overran its buffer")?;
+            write_at(file, bytes, from).map_err(|error| error.to_string())?;
+            *reached = to;
         }
-        Ok(())
+        position += read as u64;
     }
+    Ok(())
 }
 
 fn agent() -> ureq::Agent {
@@ -455,147 +625,36 @@ pub fn get(url: &str) -> Result<Vec<u8>, JarError> {
         .map_err(|error| JarError::Http(Box::new(error)))
 }
 
-fn work(shared: &Shared, id: usize) {
-    let agent = agent();
-    let mut backoff = shared.first_backoff;
-    while let Some(chunk) = shared.next_chunk() {
-        tracing::debug!(
-            worker = id,
-            group = chunk.group,
-            start = chunk.range.start,
-            end = chunk.range.end,
-            "fetching"
-        );
-        let mut reached = chunk.range.start;
-        let result = shared.fetch(&agent, &chunk.range, &mut reached);
-        if reached > chunk.range.start {
-            backoff = shared.first_backoff;
-        }
-        let failure = result
-            .err()
-            .map(|error| format!("{error}; retrying in {backoff:?}"));
-        {
-            let mut queue = lock(&shared.queue);
-            queue.release(&chunk, reached);
-            queue.error.clone_from(&failure);
-            save_ranges(&shared.sidecar, queue.held());
-        }
-        shared.changed.notify_all();
-        if let Some(failure) = failure {
-            if shared.stop.load(Ordering::Relaxed) {
-                return;
-            }
-            tracing::warn!(worker = id, "{failure}");
-            std::thread::sleep(backoff);
-            backoff = (backoff * 2).min(MAX_BACKOFF);
+struct Backoff {
+    first: Duration,
+    next: Duration,
+    due: bool,
+}
+
+impl Backoff {
+    fn new(first: Duration) -> Self {
+        Self {
+            first,
+            next: first,
+            due: false,
         }
     }
-}
 
-pub struct Remainder {
-    shared: Arc<Shared>,
-    workers: Vec<JoinHandle<()>>,
-    release: &'static Release<'static>,
-    jar: PathBuf,
-    part: PathBuf,
-}
-
-impl Remainder {
-    pub fn finish(mut self) {
-        let whole_jar = 0..self.release.jar.size;
-        let whole = [whole_jar];
-        let quiet = Progress::default();
-        loop {
-            block_on(schedule::until_held(&*self.shared, &whole, &quiet, ""));
-            match self.shared.read(whole[0].clone()) {
-                Ok(bytes) if verify(&self.release.jar, &bytes) => break,
-                _ => {
-                    tracing::warn!("the downloaded jar fails its SHA-1; fetching it again");
-                    self.shared.with_queue(|queue| {
-                        queue.forget(&whole);
-                        queue.enqueue(REST, &whole, false);
-                    });
-                }
-            }
-        }
-        self.shared.stop();
-        for worker in self.workers.drain(..) {
-            let _ = worker.join();
-        }
-        let first_backoff = self.shared.first_backoff;
-        retry(&quiet, first_backoff, || {
-            fs::rename(&self.part, &self.jar)
-                .map_err(|error| format!("cannot move {} into place: {error}", self.jar.display()))
-        });
-        let _ = fs::remove_file(&self.shared.sidecar);
-        tracing::info!(path = %self.jar.display(), "downloaded the client jar");
-        write_json(
-            self.release,
-            &self.jar.with_file_name(format!("{}.json", self.release.id)),
-            &quiet,
-            first_backoff,
-        );
+    fn failed(&mut self, error: &str) -> String {
+        self.due = true;
+        format!("{error}; retrying in {:?}", self.next)
     }
-}
 
-impl Drop for Remainder {
-    fn drop(&mut self) {
-        self.shared.stop();
-    }
-}
-
-fn write_json(release: &Release, path: &Path, progress: &Progress, first_backoff: Duration) {
-    if locate(&[path.to_owned()], &release.json, progress).is_some() {
-        return;
-    }
-    let agent = agent();
-    let bytes = retry(progress, first_backoff, || {
-        let bytes = agent
-            .get(release.json.url)
-            .call()
-            .map_err(|error| error.to_string())?
-            .into_body()
-            .read_to_vec()
-            .map_err(|error| error.to_string())?;
-        if verify(&release.json, &bytes) {
-            Ok(bytes)
-        } else {
-            Err(format!("{} fails its SHA-1", release.json.url))
-        }
-    });
-    retry(progress, first_backoff, || {
-        mcrs_atomic_file::write_atomic(path, &bytes)
-            .map_err(|error| format!("cannot write {}: {error}", path.display()))
-    });
-}
-
-fn retry<T>(
-    progress: &Progress,
-    first_backoff: Duration,
-    mut attempt: impl FnMut() -> Result<T, String>,
-) -> T {
-    let mut backoff = first_backoff;
-    loop {
-        match attempt() {
-            Ok(value) => return value,
-            Err(error) => {
-                let status = format!("{error}; retrying in {backoff:?}");
-                tracing::warn!("{status}");
-                *lock(&progress.status) = status;
-                std::thread::sleep(backoff);
-                backoff = (backoff * 2).min(MAX_BACKOFF);
-            }
+    fn wait(&mut self) {
+        if self.due {
+            std::thread::sleep(self.next);
+            self.next = (self.next * 2).min(MAX_BACKOFF);
+            self.due = false;
         }
     }
-}
 
-fn block_on<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    let mut context = Context::from_waker(Waker::noop());
-    loop {
-        if let Poll::Ready(output) = future.as_mut().poll(&mut context) {
-            return output;
-        }
+    fn reset(&mut self) {
+        self.next = self.first;
     }
 }
 
@@ -617,11 +676,7 @@ fn load_ranges(path: &Path, size: u64) -> Ranges {
     ranges
 }
 
-fn save_ranges(path: &Path, ranges: &Ranges) {
-    let text: String = ranges
-        .iter()
-        .map(|range| format!("{} {}\n", range.start, range.end))
-        .collect();
+fn save_ranges(path: &Path, text: String) {
     let temporary = with_suffix(path, ".tmp");
     if let Err(error) = fs::write(&temporary, text).and_then(|()| fs::rename(&temporary, path)) {
         tracing::warn!("cannot record the download in {}: {error}", path.display());
@@ -668,10 +723,11 @@ mod tests {
     use std::io::Write;
     use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::AtomicUsize;
+    use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
     use crate::fonts::{FontHint, is_texture};
-    use crate::schedule::{ASSETS, DIRECTORY, FONTS, HINTED_FONTS, TEXTURES};
+    use crate::schedule::{ASSETS, DIRECTORY, FONTS, HINTED_FONTS, REST, TEXTURES};
     use crate::tests::{entries, sample_jar};
     use crate::{directory_digest, sha1_hex};
 
@@ -857,6 +913,40 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
+    struct Run {
+        files: Files,
+        fonts: Vec<Files>,
+        statuses: Vec<String>,
+    }
+
+    fn until_assets(download: &mut Download<impl FnMut(&str) -> bool>) -> Run {
+        let mut run = Run::default();
+        loop {
+            let stepped = download.step().unwrap();
+            run.statuses.push(stepped.status);
+            run.fonts.extend(stepped.fonts);
+            if let Some(files) = stepped.assets {
+                run.files = files;
+                return run;
+            }
+        }
+    }
+
+    fn finish(download: &mut Download<impl FnMut(&str) -> bool>) {
+        while !download.is_finished() {
+            download.step().unwrap();
+        }
+    }
+
+    fn into_dir(
+        release: &'static Release<'static>,
+        dir: &Path,
+        workers: usize,
+    ) -> Download<impl FnMut(&str) -> bool> {
+        Download::into_dir(release, dir.to_owned(), workers, TEST_BACKOFF, |_| true)
+    }
+
     #[test]
     fn a_candidate_of_the_wrong_size_is_not_read() {
         let dir = scratch("wrong-size");
@@ -913,33 +1003,14 @@ mod tests {
         );
         let release = release(&jar, &server.url, hint_text(&hint(&jar)));
         let dir = scratch("in-order");
-        let progress = Arc::new(Progress::default());
-        let watching = Arc::new(AtomicBool::new(true));
-        let watcher = {
-            let (progress, watching) = (progress.clone(), watching.clone());
-            std::thread::spawn(move || {
-                let mut seen = Vec::new();
-                while watching.load(Ordering::Relaxed) {
-                    seen.push(progress.status.lock().unwrap().clone());
-                    std::thread::sleep(Duration::from_millis(1));
-                }
-                seen
-            })
-        };
-        let mut delivered = Vec::new();
+        let mut download = into_dir(release, &dir, 1);
 
-        let (files, rest) = download(
-            release,
-            &dir,
-            1,
-            TEST_BACKOFF,
-            &progress,
-            |_| true,
-            |fonts| delivered.push(fonts),
-        )
-        .unwrap();
-        watching.store(false, Ordering::Relaxed);
-        rest.unwrap().finish();
+        let Run {
+            files,
+            fonts: delivered,
+            statuses: seen,
+        } = until_assets(&mut download);
+        finish(&mut download);
 
         assert_eq!(files, entries(&jar, |_| true));
         assert_eq!(delivered.len(), 1);
@@ -965,7 +1036,6 @@ mod tests {
             groups.contains(&TEXTURES) && groups.contains(&REST),
             "{groups:?}"
         );
-        let seen = watcher.join().unwrap();
         assert!(
             seen.iter().any(|status| status.contains("retrying in")),
             "{seen:?}"
@@ -986,17 +1056,9 @@ mod tests {
         let release = release(&jar, &server.url, hint_text(&hint(&jar)));
         let dir = scratch("parallel");
 
-        let (files, rest) = download(
-            release,
-            &dir,
-            4,
-            TEST_BACKOFF,
-            &Progress::default(),
-            |_| true,
-            drop,
-        )
-        .unwrap();
-        rest.unwrap().finish();
+        let mut download = into_dir(release, &dir, 4);
+        let files = until_assets(&mut download).files;
+        finish(&mut download);
 
         assert_eq!(files, entries(&jar, |_| true));
         assert_complete(&dir, release);
@@ -1038,19 +1100,13 @@ mod tests {
         ] {
             let release = release(&jar, &server.url, hint);
             let dir = scratch(name);
-            let mut delivered = Vec::new();
-
-            let (files, rest) = download(
-                release,
-                &dir,
-                2,
-                TEST_BACKOFF,
-                &Progress::default(),
-                |_| true,
-                |f| delivered.push(f),
-            )
-            .unwrap();
-            rest.unwrap().finish();
+            let mut download = into_dir(release, &dir, 2);
+            let Run {
+                files,
+                fonts: delivered,
+                ..
+            } = until_assets(&mut download);
+            finish(&mut download);
 
             assert_eq!(files, entries(&jar, |_| true), "{name}");
             assert_eq!(delivered.len(), deliveries, "{name}");
@@ -1079,17 +1135,9 @@ mod tests {
         let release = release(&jar, &server.url, hint_text(&hint(&jar)));
         let dir = scratch("no-range");
 
-        let (files, rest) = download(
-            release,
-            &dir,
-            4,
-            TEST_BACKOFF,
-            &Progress::default(),
-            |_| true,
-            drop,
-        )
-        .unwrap();
-        rest.unwrap().finish();
+        let mut download = into_dir(release, &dir, 4);
+        let files = until_assets(&mut download).files;
+        finish(&mut download);
 
         assert_eq!(files, entries(&jar, |_| true));
         assert_complete(&dir, release);
@@ -1108,17 +1156,9 @@ mod tests {
         )
         .unwrap();
 
-        let (files, rest) = download(
-            release,
-            &dir,
-            2,
-            TEST_BACKOFF,
-            &Progress::default(),
-            |_| true,
-            drop,
-        )
-        .unwrap();
-        rest.unwrap().finish();
+        let mut download = into_dir(release, &dir, 2);
+        let files = until_assets(&mut download).files;
+        finish(&mut download);
 
         assert_eq!(files, entries(&jar, |_| true));
         assert_complete(&dir, release);
@@ -1138,31 +1178,16 @@ mod tests {
         let release = release(&jar, &server.url, hint_text(&hint(&jar)));
         let dir = scratch("restart");
 
-        let (first, rest) = download(
-            release,
-            &dir,
-            2,
-            TEST_BACKOFF,
-            &Progress::default(),
-            |_| true,
-            drop,
-        )
-        .unwrap();
-        drop(rest);
+        let first = until_assets(&mut into_dir(release, &dir, 2)).files;
         let before = server.requests.lock().unwrap().len();
         let held = load_ranges(&dir.join("sample.jar.part.ranges"), jar.len() as u64);
-        let mut delivered = Vec::new();
-        let (second, rest) = download(
-            release,
-            &dir,
-            2,
-            TEST_BACKOFF,
-            &Progress::default(),
-            |_| true,
-            |f| delivered.push(f),
-        )
-        .unwrap();
-        rest.unwrap().finish();
+        let mut download = into_dir(release, &dir, 2);
+        let Run {
+            files: second,
+            fonts: delivered,
+            ..
+        } = until_assets(&mut download);
+        finish(&mut download);
 
         assert_eq!(first, second);
         assert_eq!(delivered.len(), 1);
@@ -1206,22 +1231,18 @@ mod tests {
     }
 
     #[test]
-    fn retry_waits_the_backoff_it_was_given_and_doubles_it() {
-        let progress = Progress::default();
-        let mut statuses = Vec::new();
+    fn a_backoff_waits_the_delay_it_was_given_and_doubles_it() {
+        let mut backoff = Backoff::new(Duration::from_millis(7));
 
-        let value = retry(&progress, Duration::from_millis(7), || {
-            statuses.push(progress.status.lock().unwrap().clone());
-            if statuses.len() <= 2 {
-                Err("unreachable".to_owned())
-            } else {
-                Ok(statuses.len())
-            }
-        });
+        let first = backoff.failed("unreachable");
+        let started = Instant::now();
+        backoff.wait();
+        let waited = started.elapsed();
+        let second = backoff.failed("unreachable");
 
-        assert_eq!(value, 3);
+        assert!(waited >= Duration::from_millis(7), "{waited:?}");
         assert_eq!(
-            statuses[1..],
+            [first, second],
             [
                 "unreachable; retrying in 7ms",
                 "unreachable; retrying in 14ms"
@@ -1270,38 +1291,33 @@ mod tests {
             println!(
                 "{} holds {} bytes before the run: {held:?}",
                 dir.display(),
-                held.iter()
-                    .map(|range| range.end - range.start)
-                    .sum::<u64>()
+                held.len()
             );
             let started = Instant::now();
-            let progress = Progress::default();
-
-            let (files, rest) = download(
-                &RELEASE,
-                &dir,
-                workers,
-                TEST_BACKOFF,
-                &progress,
-                |_| true,
-                |fonts| {
+            let mut download = into_dir(&RELEASE, &dir, workers);
+            let mut fonts_in = false;
+            let needed = loop {
+                let stepped = download.step().unwrap();
+                if stepped.fonts.is_some() && !fonts_in {
+                    fonts_in = true;
                     println!(
-                        "fonts: {} files after {:?}, {} of {} bytes in",
-                        fonts.len(),
+                        "fonts after {:?}, {} of {} bytes in",
                         started.elapsed(),
-                        progress.done.load(Ordering::Relaxed),
-                        progress.total.load(Ordering::Relaxed)
+                        stepped.done,
+                        stepped.total
                     );
-                },
-            )
-            .unwrap();
-            println!(
-                "ready: {} asset files after {:?} with {workers} workers, {} bytes of the jar needed",
-                files.len(),
-                started.elapsed(),
-                progress.total.load(Ordering::Relaxed)
-            );
-            rest.unwrap().finish();
+                }
+                if let Some(files) = &stepped.assets {
+                    println!(
+                        "ready: {} asset files after {:?} with {workers} workers",
+                        files.len(),
+                        started.elapsed()
+                    );
+                    break stepped.total;
+                }
+            };
+            println!("{needed} bytes of the jar needed");
+            finish(&mut download);
             println!("complete after {:?}", started.elapsed());
 
             assert_complete(&dir, &RELEASE);

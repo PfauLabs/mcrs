@@ -1,6 +1,5 @@
 #![expect(
     clippy::expect_used,
-    clippy::unwrap_used,
     reason = "an application has no caller to return an error to"
 )]
 #![recursion_limit = "256"]
