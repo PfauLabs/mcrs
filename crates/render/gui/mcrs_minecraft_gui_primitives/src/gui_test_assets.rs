@@ -23,14 +23,24 @@ pub static ATLAS: LazyLock<GuiAtlasParts> = LazyLock::new(|| gui_atlas(&StitchRe
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
-pub static MODELS: LazyLock<ItemModels> =
-    LazyLock::new(|| bake_all(ResourceSet::corpus(), &mut SpriteRegistry::default()).unwrap());
+pub static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
+    bake_all(
+        ResourceSet::corpus().unwrap(),
+        &mut SpriteRegistry::default(),
+    )
+    .unwrap()
+});
 
 pub const GUI: GuiExtent = GuiExtent::new(427, 240);
 
 #[must_use]
 pub fn gui_atlas(requests: &StitchRequests) -> GuiAtlasParts {
-    build_gui_atlas(ResourceSet::corpus().files(), corpus_font(), requests).unwrap()
+    build_gui_atlas(
+        ResourceSet::corpus().unwrap().files(),
+        corpus_font(),
+        requests,
+    )
+    .unwrap()
 }
 
 #[must_use]
@@ -51,7 +61,7 @@ pub fn atlas_for<Marker>(plugins: impl Plugins<Marker>) -> GuiAtlasParts {
 pub fn corpus_font() -> &'static Font {
     static FONT: LazyLock<Font> = LazyLock::new(|| {
         Font::load(
-            ResourceSet::corpus().files(),
+            ResourceSet::corpus().unwrap().files(),
             FontOptions::default(),
             inflate_zip,
         )
@@ -64,7 +74,7 @@ pub fn corpus_font() -> &'static Font {
 #[must_use]
 pub fn corpus_language() -> &'static ClientLanguage {
     static LANGUAGE: LazyLock<ClientLanguage> =
-        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).unwrap());
+        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap());
     &LANGUAGE
 }
 

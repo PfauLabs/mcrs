@@ -349,7 +349,7 @@ impl SpriteRegistry {
                 height: frame_height,
             });
         }
-        let Some(side) = NonZero::new(frame_width) else {
+        let Some(side) = NonZero::new(frame_width as usize) else {
             return Err(SpriteError::EmptyFrame { path });
         };
 
@@ -365,9 +365,10 @@ impl SpriteRegistry {
         } else {
             &sequence.frames
         };
-        let mut pixels = Vec::with_capacity(frames.len() * (side.get() * side.get() * 4) as usize);
+        let mut pixels =
+            Vec::with_capacity(frames.len() * (frame_width * frame_width * 4) as usize);
         for &frame in frames {
-            let cut = cut(&data, image_size.0, side.get(), frame).ok_or_else(|| {
+            let cut = cut(&data, image_size.0, frame_width, frame).ok_or_else(|| {
                 SpriteError::NoFrame {
                     path: path.clone(),
                     frame,
@@ -377,7 +378,7 @@ impl SpriteRegistry {
         }
         let opacity = opacity_of(&pixels);
 
-        let index = self.array_with_room(id, side.get(), frames.len())?;
+        let index = self.array_with_room(id, frame_width, frames.len())?;
         let array = self
             .arrays
             .get_mut(index)
@@ -389,12 +390,12 @@ impl SpriteRegistry {
         array
             .layers
             .extend(std::iter::repeat_n(opacity, frames.len()));
-        if array.size == side.get() {
+        if array.size == frame_width {
             array.pixels.extend_from_slice(&pixels);
         } else {
             array
                 .pixels
-                .extend(scale_up(&pixels, side, array.size / side));
+                .extend(scale_up(&pixels, side, array.size / frame_width));
         }
         let animation = (!sequence.frames.is_empty()).then(|| {
             self.animations.push(Animation {
@@ -623,16 +624,15 @@ fn opacity_of(pixels: &[u8]) -> Opacity {
     }
 }
 
-fn scale_up(pixels: &[u8], side: NonZero<u32>, factor: u32) -> impl Iterator<Item = u8> + '_ {
+fn scale_up(pixels: &[u8], side: NonZero<usize>, factor: u32) -> impl Iterator<Item = u8> + '_ {
     let factor = factor as usize;
-    let row = side.get() as usize * 4;
     pixels
-        .chunks(row)
-        .take(pixels.len() / row)
-        .flat_map(move |row| {
-            let wide = row
-                .as_chunks::<4>()
-                .0
+        .as_chunks::<4>()
+        .0
+        .chunks(side.get())
+        .filter(move |texels| texels.len() == side.get())
+        .flat_map(move |texels| {
+            let wide = texels
                 .iter()
                 .flat_map(move |texel| std::iter::repeat_n(texel, factor))
                 .flatten();
@@ -660,16 +660,24 @@ impl SpriteArray {
     }
 }
 
+const TEXEL_BYTES: NonZero<usize> = NonZero::new(4).unwrap();
+
+fn layer_bytes(side: NonZero<usize>) -> Option<NonZero<usize>> {
+    side.checked_mul(side)?.checked_mul(TEXEL_BYTES)
+}
+
 fn mip_levels(pixels: &[u8], opacities: &[Opacity], size: usize) -> Vec<Vec<u8>> {
     let Some(mut side) = NonZero::new(size) else {
         return Vec::new();
     };
+    let Some(mut layer) = layer_bytes(side) else {
+        return Vec::new();
+    };
     let layers = opacities.len();
     let size = side.get();
-    let layer = size * size * 4;
     let first_layers = pixels
-        .chunks(layer)
-        .take(pixels.len() / layer)
+        .chunks(layer.get())
+        .filter(|chunk| chunk.len() == layer.get())
         .zip(opacities);
     let targets: Vec<Option<f32>> = first_layers
         .clone()
@@ -680,14 +688,16 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], size: usize) -> Vec<Vec<u8>>
 
     let first: Vec<u8> = first_layers.flat_map(|(layer, _)| layer).copied().collect();
     let mut levels = vec![first];
-    while let Some(half_side) = NonZero::new(side.get() / 2) {
+    while let Some((half_side, half_layer)) = NonZero::new(side.get() / 2)
+        .and_then(|half_side| Some((half_side, layer_bytes(half_side)?)))
+    {
         let (size, half) = (side.get(), half_side.get());
         let Some(previous) = levels.last() else {
             break;
         };
-        let mut level = vec![0u8; half * half * 4 * layers];
-        let sources = previous.chunks(size * size * 4);
-        let targets_by_layer = level.chunks_mut(half * half * 4).zip(&targets);
+        let mut level = vec![0u8; half_layer.get() * layers];
+        let sources = previous.chunks(layer.get());
+        let targets_by_layer = level.chunks_mut(half_layer.get()).zip(&targets);
         for (src, (dst, target)) in sources.zip(targets_by_layer) {
             for (index, texel) in dst.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let (x, y) = (index % half, index / half);
@@ -699,6 +709,7 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], size: usize) -> Vec<Vec<u8>>
         }
         levels.push(level);
         side = half_side;
+        layer = half_layer;
     }
     levels
 }
@@ -887,7 +898,7 @@ mod tests {
             "minecraft:block/dirt",
             "minecraft:block/oak_leaves",
         ] {
-            registry.intern(ResourceSet::corpus(), id).unwrap();
+            registry.intern(ResourceSet::corpus().unwrap(), id).unwrap();
         }
         let array = &registry.arrays[0];
         let whole = array.mips(0);
@@ -903,13 +914,13 @@ mod tests {
     fn sprites_of_different_sizes_land_in_different_arrays() {
         let mut registry = SpriteRegistry::default();
         let small = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/stone")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
             .unwrap();
         let large = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/water_flow")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/water_flow")
             .unwrap();
         let also_small = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/dirt")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/dirt")
             .unwrap();
         assert_eq!(
             (small, large, also_small),
@@ -956,7 +967,7 @@ mod tests {
     fn a_sequence_that_revisits_a_frame_lays_it_down_twice() {
         let mut registry = SpriteRegistry::default();
         registry
-            .intern(ResourceSet::corpus(), "minecraft:block/lava_still")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/lava_still")
             .unwrap();
         let array = &registry.arrays[0];
         assert_eq!(array.layers(), 38);
@@ -967,12 +978,13 @@ mod tests {
     fn a_sequence_starting_part_way_through_the_image_starts_there() {
         let mut registry = SpriteRegistry::default();
         registry
-            .intern(ResourceSet::corpus(), "minecraft:block/fire_0")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/fire_0")
             .unwrap();
         let array = &registry.arrays[0];
         assert_eq!(array.layers(), 32);
         let stride = (array.size * array.size * 4) as usize;
         let image = ResourceSet::corpus()
+            .unwrap()
             .read(&pack_path(
                 ResourceLocation::read("minecraft:block/fire_0").unwrap(),
                 "textures",
@@ -986,6 +998,7 @@ mod tests {
 
     fn source_frames(id: &str) -> Vec<Vec<u8>> {
         let bytes = ResourceSet::corpus()
+            .unwrap()
             .read(&pack_path(
                 ResourceLocation::read(id).unwrap(),
                 "textures",
@@ -1005,16 +1018,16 @@ mod tests {
     fn an_animation_names_its_own_layers_whatever_order_the_interning_took() {
         let mut registry = SpriteRegistry::default();
         let stone = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/stone")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
             .unwrap();
         let kelp = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/kelp")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/kelp")
             .unwrap();
         let dirt = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/dirt")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/dirt")
             .unwrap();
         let seagrass = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/seagrass")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/seagrass")
             .unwrap();
 
         let array = &registry.arrays[0];
@@ -1084,10 +1097,10 @@ mod tests {
     fn a_sprite_is_interned_once() {
         let mut registry = SpriteRegistry::default();
         let first = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/stone")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
             .unwrap();
         let again = registry
-            .intern(ResourceSet::corpus(), "minecraft:block/stone")
+            .intern(ResourceSet::corpus().unwrap(), "minecraft:block/stone")
             .unwrap();
         assert_eq!(first, again);
         assert_eq!(registry.len(), 1);
@@ -1102,7 +1115,7 @@ mod tests {
     }
 
     fn every_atlas_parses_and_the_item_trims_permute_into_sprites() {
-        let pack = ResourceSet::corpus();
+        let pack = ResourceSet::corpus().unwrap();
         let mut permuted = 0;
         for (id, bytes) in pack.entries("atlases", "json") {
             let sources: AtlasSources =
@@ -1137,7 +1150,7 @@ mod tests {
     }
 
     fn sprites_interned_before_the_atlas_lists_load_take_their_atlas() {
-        let pack = ResourceSet::corpus();
+        let pack = ResourceSet::corpus().unwrap();
         let mut registry = SpriteRegistry::default();
         let cases = [
             ("minecraft:item/stick", SpriteAtlas::Item),
@@ -1156,7 +1169,7 @@ mod tests {
     fn the_missing_sprite_is_a_generated_checker() {
         let mut registry = SpriteRegistry::default();
         let sprite = registry
-            .intern(ResourceSet::corpus(), MISSING_SPRITE)
+            .intern(ResourceSet::corpus().unwrap(), MISSING_SPRITE)
             .unwrap();
         let pixels = registry.frames(sprite)[0];
         assert_eq!(pixels.len(), 16 * 16 * 4);

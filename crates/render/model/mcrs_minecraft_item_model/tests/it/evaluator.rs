@@ -30,7 +30,7 @@ use crate::wire_value::with_wire;
 static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
 static GRASS: LazyLock<Vec<u8>> =
-    LazyLock::new(|| load_colormap(ResourceSet::corpus(), "grass").unwrap());
+    LazyLock::new(|| load_colormap(ResourceSet::corpus().unwrap(), "grass").unwrap());
 
 fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");

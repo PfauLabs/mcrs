@@ -132,7 +132,7 @@ mod tests {
 
         #[test]
         fn every_item_bakes_after_every_block_state() {
-            let (pack, definitions) = (ResourceSet::corpus(), corpus());
+            let (pack, definitions) = (ResourceSet::corpus().unwrap(), corpus());
             let mut catalog = empty();
             let states: Vec<u16> = (0..definitions.state_count() as u16).collect();
             extend(pack, &mut catalog, definitions, &states);

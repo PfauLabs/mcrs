@@ -616,6 +616,7 @@ mod tests {
             for path in celestial_paths().chain(CLOUD_LAYERS.iter().map(|p| (*p).to_owned())) {
                 assert!(
                     mcrs_minecraft_resource_set::resource_set::ResourceSet::corpus()
+                        .unwrap()
                         .get(&path)
                         .is_some(),
                     "{path} is missing"

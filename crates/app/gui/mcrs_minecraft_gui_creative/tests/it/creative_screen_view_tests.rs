@@ -172,7 +172,7 @@ pub(crate) fn creative_app() -> App {
             frozen_ticks: None,
             advanced_tooltips: false,
         })
-        .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
+        .insert_resource(ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap())
         .add_plugins((InputPlugin, CreativeScreenPlugin))
         .insert_resource(VANILLA.clone())
         .init_resource::<Time<Real>>();

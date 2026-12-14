@@ -30,8 +30,11 @@ const CREATIVE_REPORT: &str = concat!(
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
 pub static MODELS: LazyLock<ItemModels> = LazyLock::new(|| {
-    bake_all(ResourceSet::corpus(), &mut SpriteRegistry::default())
-        .expect("the item models of the corpus bake")
+    bake_all(
+        ResourceSet::corpus().unwrap(),
+        &mut SpriteRegistry::default(),
+    )
+    .expect("the item models of the corpus bake")
 });
 
 pub static MESHES: LazyLock<IconMeshes> = LazyLock::new(|| IconMeshes::build(&MODELS));

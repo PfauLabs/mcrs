@@ -396,14 +396,14 @@ mod tests {
     #[test]
     fn every_sprite_id_is_stitched_and_a_sprite_the_pack_lacks_is_the_missing_sprite() {
         let font = Font::load(
-            ResourceSet::corpus().files(),
+            ResourceSet::corpus().unwrap().files(),
             FontOptions::default(),
             inflate_zip,
         )
         .unwrap()
         .font;
         let GuiAtlasParts { layout: atlas, .. } = build_gui_atlas(
-            ResourceSet::corpus().files(),
+            ResourceSet::corpus().unwrap().files(),
             &font,
             &StitchRequests::default(),
         )

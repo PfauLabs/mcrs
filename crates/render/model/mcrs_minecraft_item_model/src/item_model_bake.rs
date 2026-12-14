@@ -577,10 +577,17 @@ mod tests {
 
         #[test]
         fn every_item_of_the_corpus_bakes() {
-            let models = bake_all(ResourceSet::corpus(), &mut SpriteRegistry::default()).unwrap();
+            let models = bake_all(
+                ResourceSet::corpus().unwrap(),
+                &mut SpriteRegistry::default(),
+            )
+            .unwrap();
             assert_eq!(
                 models.by_id.len(),
-                ResourceSet::corpus().entries("items", "json").count()
+                ResourceSet::corpus()
+                    .unwrap()
+                    .entries("items", "json")
+                    .count()
             );
             a_generated_item_is_extruded_and_front_lit(&models);
             an_unknown_id_is_the_missing_cube_without_display_transforms(&models);
@@ -591,7 +598,7 @@ mod tests {
 
         #[test]
         fn a_model_with_one_transform_is_baked_once_and_identity_reuses_the_plain_model() {
-            let pack = ResourceSet::corpus();
+            let pack = ResourceSet::corpus().unwrap();
             let mut sprites = SpriteRegistry::default();
             sprites.load_atlases(pack).unwrap();
             let mut baker = Baker {

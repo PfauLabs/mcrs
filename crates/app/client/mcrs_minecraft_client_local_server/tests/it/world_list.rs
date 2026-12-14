@@ -89,7 +89,8 @@ fn assert_world_types(app: &App) {
     let WorldTypes::Ready(types) = app.world().resource::<WorldTypes>() else {
         panic!("the world types are not loaded");
     };
-    let language = Language::from_json(ResourceSet::corpus().read(EN_US).unwrap()).unwrap();
+    let language =
+        Language::from_json(ResourceSet::corpus().unwrap().read(EN_US).unwrap()).unwrap();
     let texts: Vec<String> = types
         .iter()
         .map(|preset| {

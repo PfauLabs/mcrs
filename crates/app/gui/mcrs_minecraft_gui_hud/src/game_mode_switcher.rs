@@ -447,7 +447,7 @@ mod tests {
                 scale: 1,
                 framebuffer: UVec2::new(427, 240),
             })
-            .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
+            .insert_resource(ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap())
             .insert_resource(*TABLE)
             .insert_resource(MODELS.clone())
             .init_resource::<SwitcherText>()

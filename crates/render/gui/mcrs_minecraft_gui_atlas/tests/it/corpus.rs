@@ -10,7 +10,7 @@ use mcrs_minecraft_gui_atlas::inflate_zip;
 pub fn corpus_font() -> Option<&'static Font> {
     static FONT: LazyLock<Option<Font>> = LazyLock::new(|| {
         Font::load(
-            ResourceSet::corpus().files(),
+            ResourceSet::corpus().ok()?.files(),
             FontOptions::default(),
             inflate_zip,
         )
@@ -22,7 +22,7 @@ pub fn corpus_font() -> Option<&'static Font> {
 
 pub fn corpus_language() -> Option<&'static ClientLanguage> {
     static LANGUAGE: LazyLock<Option<ClientLanguage>> =
-        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().files()).ok());
+        LazyLock::new(|| ClientLanguage::load(ResourceSet::corpus().ok()?.files()).ok());
     LANGUAGE.as_ref()
 }
 
@@ -58,7 +58,7 @@ struct Definition {
 }
 
 pub fn font_of_one_provider(include: &str, kind: &str, ordinal: usize) -> Option<Font> {
-    let corpus = ResourceSet::corpus().files();
+    let corpus = ResourceSet::corpus().ok()?.files();
     let included: Definition = serde_json::from_slice(
         corpus
             .read(&format!("minecraft/font/{include}.json"))

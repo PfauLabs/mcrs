@@ -158,7 +158,7 @@ fn escape_closes_an_open_switcher_without_opening_the_pause_screen() {
 fn escape_before_the_atlas_loads_shows_the_pause_screen_once_it_loads() {
     let mut app = menu_app_without_assets();
     install_screens(&mut app);
-    let language = ClientLanguage::load(ResourceSet::corpus().files()).unwrap();
+    let language = ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap();
     tap_escape(&mut app);
     assert_eq!(stacked(&app), [Stacked::Pause]);
     assert!(shown_menu(app.world()).is_none());

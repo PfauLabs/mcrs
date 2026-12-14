@@ -619,7 +619,7 @@ mod tests {
             for id in (0..block.state_count).filter_map(|offset| block.state_at(offset)) {
                 let state = crate::block_state_key::state_key(corpus, id).unwrap();
                 let info = super::build_one(
-                    &mut BlockModels::new(ResourceSet::corpus()),
+                    &mut BlockModels::new(ResourceSet::corpus().unwrap()),
                     corpus.block_index(id).and_then(Block::from_id).unwrap(),
                     &state,
                     &PropertyTable::of_block(&block.properties),
@@ -738,7 +738,7 @@ mod tests {
     fn baked(name: &str, props: &[(&str, &str)]) -> BakedBlock {
         let corpus = crate::block_catalog::corpus();
         let block = corpus.block(name).expect("the corpus has the block");
-        BlockModels::new(ResourceSet::corpus())
+        BlockModels::new(ResourceSet::corpus().unwrap())
             .bake_state(
                 name,
                 &PropertyTable::of_block(&block.properties),
@@ -760,7 +760,7 @@ mod tests {
         }
         let state = crate::block_state_key::state_key(corpus, id).unwrap();
         super::build_one(
-            &mut BlockModels::new(ResourceSet::corpus()),
+            &mut BlockModels::new(ResourceSet::corpus().unwrap()),
             corpus
                 .block_index(id)
                 .and_then(Block::from_id)

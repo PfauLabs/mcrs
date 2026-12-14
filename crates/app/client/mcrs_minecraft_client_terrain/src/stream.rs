@@ -490,7 +490,7 @@ mod tests {
 
             app.world_mut()
                 .resource_mut::<BlockCatalog>()
-                .ready_pack(ResourceSet::shared_corpus());
+                .ready_pack(ResourceSet::shared_corpus().unwrap());
             app.update();
             let tints = app.world().resource::<BiomeTints>().clone();
             fn biomes(set: &CurrentRegistries) -> &mcrs_minecraft_registries::Registry<BiomeFile> {

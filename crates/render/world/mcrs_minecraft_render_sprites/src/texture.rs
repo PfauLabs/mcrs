@@ -158,11 +158,13 @@ impl AtlasWriter<'_> {
             *self.staging = atlas_staging((self.used + bytes).next_power_of_two(), self.device);
             self.used = 0;
         }
-        for (level, data) in mips.iter().enumerate() {
-            let side = (slot.size >> level).max(1);
-            let row = (side * 4) as usize;
-            let pitch = pitch(side);
-            let image = pitch as usize * side as usize;
+        let sides =
+            std::iter::successors(NonZero::new(slot.size), |side| NonZero::new(side.get() / 2));
+        for (level, (data, side)) in mips.iter().zip(sides).enumerate() {
+            let side_texels = side.get() as usize;
+            let row = side_texels * 4;
+            let pitch = pitch(side.get());
+            let image = pitch as usize * side_texels;
             let Some(size) = BufferSize::new(image as u64 * u64::from(layers)) else {
                 return;
             };
@@ -170,13 +172,18 @@ impl AtlasWriter<'_> {
             let mut view = self
                 .belt
                 .write_buffer(self.encoder, self.staging, offset, size);
-            let layer_len = row * side as usize;
-            let whole_layers = (data.len() / layer_len).min(layers as usize);
-            for (layer, src) in data.chunks(layer_len).take(whole_layers).enumerate() {
-                for (y, src) in src.chunks(row).enumerate() {
-                    let at = layer * image + y * pitch as usize;
-                    view.slice(at..at + row).copy_from_slice(src);
-                }
+            let whole_layers = (data.len() / (row * side_texels)).min(layers as usize);
+            let rows = data
+                .as_chunks::<4>()
+                .0
+                .chunks(side_texels)
+                .filter(|texels| texels.len() == side_texels)
+                .take(whole_layers * side_texels);
+            for (index, texels) in rows.enumerate() {
+                let (layer, y) = (index / side_texels, index % side_texels);
+                let at = layer * image + y * pitch as usize;
+                view.slice(at..at + row)
+                    .copy_from_slice(texels.as_flattened());
             }
             drop(view);
             self.encoder.copy_buffer_to_texture(
@@ -185,7 +192,7 @@ impl AtlasWriter<'_> {
                     layout: TexelCopyBufferLayout {
                         offset,
                         bytes_per_row: Some(pitch),
-                        rows_per_image: Some(side),
+                        rows_per_image: Some(side.get()),
                     },
                 },
                 TexelCopyTextureInfo {
@@ -199,8 +206,8 @@ impl AtlasWriter<'_> {
                     aspect: TextureAspect::All,
                 },
                 Extent3d {
-                    width: side,
-                    height: side,
+                    width: side.get(),
+                    height: side.get(),
                     depth_or_array_layers: layers,
                 },
             );

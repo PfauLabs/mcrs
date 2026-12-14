@@ -80,7 +80,7 @@ static DUMP: LazyLock<Option<Dump>> =
 static FONTS: LazyLock<Option<[Font; 3]>> = LazyLock::new(|| {
     let load = |uniform, jp| {
         Font::load(
-            ResourceSet::corpus().files(),
+            ResourceSet::corpus().ok()?.files(),
             FontOptions { uniform, jp },
             inflate_zip,
         )

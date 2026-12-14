@@ -212,7 +212,7 @@ mod tests {
 
     fn tints_of(biome: &str) -> BiomeTint {
         static TINTS: LazyLock<BiomeTints> = LazyLock::new(|| {
-            let (tints, failures) = derive_tints(ResourceSet::corpus(), test_registries())
+            let (tints, failures) = derive_tints(ResourceSet::corpus().unwrap(), test_registries())
                 .expect("the corpus holds biomes");
             assert!(failures.is_empty(), "{failures:?}");
             tints
@@ -287,7 +287,7 @@ mod tests {
 
     fn dark_forest_grass_is_its_colormap_colour_pulled_toward_a_dark_green() {
         let base = sample_colormap(
-            load_colormap(ResourceSet::corpus(), "grass")
+            load_colormap(ResourceSet::corpus().unwrap(), "grass")
                 .ok()
                 .as_deref(),
             0.7,

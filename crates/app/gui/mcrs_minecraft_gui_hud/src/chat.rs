@@ -518,7 +518,9 @@ mod tests {
                 .insert_resource(chat)
                 .insert_resource(lines)
                 .insert_resource(GuiTick(20))
-                .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())
+                .insert_resource(
+                    ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap(),
+                )
                 .insert_resource(GuiConfig {
                     scale: 1,
                     cursor: None,

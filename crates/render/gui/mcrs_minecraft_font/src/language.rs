@@ -99,7 +99,7 @@ impl ClientLanguage {
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
         static LANGUAGE: std::sync::LazyLock<ClientLanguage> = std::sync::LazyLock::new(|| {
-            ClientLanguage::load(ResourceSet::corpus().files()).unwrap()
+            ClientLanguage::load(ResourceSet::corpus().unwrap().files()).unwrap()
         });
         &LANGUAGE
     }

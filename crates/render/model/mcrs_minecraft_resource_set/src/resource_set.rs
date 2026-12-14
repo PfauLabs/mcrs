@@ -23,6 +23,7 @@ pub enum PackLoadError {
     NoSource { source: String, reason: String },
     Read { path: String, reason: String },
     Pack(PackError),
+    Corpus(Vec<PackError>),
 }
 
 impl fmt::Display for PackLoadError {
@@ -33,6 +34,10 @@ impl fmt::Display for PackLoadError {
             }
             PackLoadError::Read { path, reason } => write!(f, "cannot read {path}: {reason}"),
             PackLoadError::Pack(error) => error.fmt(f),
+            PackLoadError::Corpus(failures) => {
+                write!(f, "{} corpus files do not load:", failures.len())?;
+                failures.iter().try_for_each(|error| write!(f, " {error};"))
+            }
         }
     }
 }
@@ -139,14 +144,14 @@ impl ResourceSet {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn corpus() -> &'static Self {
-        static SET: std::sync::LazyLock<ResourceSet> =
+    pub fn corpus() -> Result<&'static Self, &'static PackLoadError> {
+        static SET: std::sync::LazyLock<Result<ResourceSet, PackLoadError>> =
             std::sync::LazyLock::new(ResourceSet::read_corpus);
-        &SET
+        SET.as_ref()
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    fn read_corpus() -> Self {
+    fn read_corpus() -> Result<Self, PackLoadError> {
         let mut set = Self::default();
         let mut failures = Vec::new();
         for (path, bytes) in crate::vanilla_source::resource_files() {
@@ -156,7 +161,9 @@ impl ResourceSet {
                 failures.push(error);
             }
         }
-        assert!(failures.is_empty(), "{failures:?}");
+        if !failures.is_empty() {
+            return Err(PackLoadError::Corpus(failures));
+        }
         let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
@@ -178,13 +185,13 @@ impl ResourceSet {
             }
         }
         set.block_entity_models = BlockEntityModels::from_files(&layer).models;
-        set
+        Ok(set)
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn shared_corpus() -> std::sync::Arc<Self> {
-        static SET: std::sync::LazyLock<std::sync::Arc<ResourceSet>> =
-            std::sync::LazyLock::new(|| std::sync::Arc::new(ResourceSet::read_corpus()));
+    pub fn shared_corpus() -> Result<std::sync::Arc<Self>, PackLoadError> {
+        static SET: std::sync::LazyLock<Result<std::sync::Arc<ResourceSet>, PackLoadError>> =
+            std::sync::LazyLock::new(|| ResourceSet::read_corpus().map(std::sync::Arc::new));
         SET.clone()
     }
 }

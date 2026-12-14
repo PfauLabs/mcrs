@@ -383,13 +383,19 @@ fn pad(image: &TextureImage, width: NonZero<u32>, side: NonZero<u32>) -> Vec<u8>
     if image.rgba.is_empty() {
         return Vec::new();
     }
-    let side_row = side.get() as usize * 4;
-    let row = width.get() as usize * 4;
-    let mut out = vec![0; side_row * side.get() as usize];
-    let lines = image.rgba.chunks(row).take(image.rgba.len() / row);
-    for (target, line) in out.chunks_mut(side_row).zip(lines) {
-        if let Some(start) = target.get_mut(..row) {
-            start.copy_from_slice(line);
+    let side_texels = side.get() as usize;
+    let width_texels = width.get() as usize;
+    let mut out = vec![0; side_texels * side_texels * 4];
+    let source = image
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .chunks(width.get() as usize)
+        .filter(|row| row.len() == width_texels);
+    let target = out.as_chunks_mut::<4>().0.chunks_mut(side.get() as usize);
+    for (target, row) in target.zip(source) {
+        for (texel, source) in target.iter_mut().zip(row) {
+            *texel = *source;
         }
     }
     out
