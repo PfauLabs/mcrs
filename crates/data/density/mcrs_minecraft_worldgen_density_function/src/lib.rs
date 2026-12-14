@@ -33,7 +33,7 @@ pub use noise_generator_settings::{
     TEMPERATURE, VEGETATION,
 };
 pub use noise_settings::NoiseSettings;
-pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue};
+pub use noise_value::{MAX_REASONABLE_NOISE_VALUE, NoiseValue, NoiseValueOutOfRange};
 pub use settings::ValueRange;
 pub use spline::{SplineError, SplinePoints};
 pub use tiling::Tiling;

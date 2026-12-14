@@ -1,3 +1,4 @@
+use core::fmt;
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
 
@@ -21,15 +22,30 @@ impl Hash for NoiseValue {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoiseValueOutOfRange {
+    pub value: f64,
+}
+
+impl fmt::Display for NoiseValueOutOfRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Value must be within range [-{MAX_REASONABLE_NOISE_VALUE};{MAX_REASONABLE_NOISE_VALUE}]: {}",
+            self.value
+        )
+    }
+}
+
+impl core::error::Error for NoiseValueOutOfRange {}
+
 impl TryFrom<f64> for NoiseValue {
-    type Error = String;
+    type Error = NoiseValueOutOfRange;
 
     fn try_from(value: f64) -> Result<Self, Self::Error> {
         let narrowed = value as f32;
         if !(-MAX_REASONABLE_NOISE_VALUE..=MAX_REASONABLE_NOISE_VALUE).contains(&narrowed) {
-            return Err(format!(
-                "Value must be within range [-{MAX_REASONABLE_NOISE_VALUE};{MAX_REASONABLE_NOISE_VALUE}]: {value}"
-            ));
+            return Err(NoiseValueOutOfRange { value });
         }
         Ok(NoiseValue(value))
     }
