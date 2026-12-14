@@ -121,7 +121,7 @@ impl LocalInventory<'_, '_> {
                     .entity(menu)
                     .insert(RemoteMenu::inventory(state_id));
             }
-            Err(_) => {}
+            Err(error) => tracing::warn!(?menu, "state id for an unknown menu: {error}"),
         }
     }
 

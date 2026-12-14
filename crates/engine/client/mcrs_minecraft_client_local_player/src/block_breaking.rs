@@ -22,7 +22,7 @@ use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundPlayerAction, ServerboundPunch,
 };
-use mcrs_minecraft_volume::BlockVolume;
+use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::attack_counter_plugin::{self, AttackCounterPlugin};
@@ -229,7 +229,10 @@ struct ClientWorld<'a, 'w, 's> {
 
 impl BreakWorld for ClientWorld<'_, '_, '_> {
     fn is_air(&self, pos: BlockPos) -> bool {
-        self.store.block(pos).unwrap_or(AIR) == AIR
+        match self.store.block(pos) {
+            Ok(state) => state == AIR,
+            Err(Unavailable::Outside | Unavailable::Unloaded | Unavailable::Foreign) => true,
+        }
     }
 
     fn predict_break(&mut self, pos: BlockPos) -> i32 {

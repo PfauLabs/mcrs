@@ -15,8 +15,10 @@ pub(crate) fn quarantine_region(
     std::fs::create_dir_all(&region_root)?;
     let attempt = next_attempt(&region_root)?;
     let result = fill_attempt(&attempt, region_dir, at, externals, reason);
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(&attempt);
+    if result.is_err()
+        && let Err(error) = std::fs::remove_dir_all(&attempt)
+    {
+        tracing::warn!(path = %attempt.display(), "cannot remove the failed quarantine attempt: {error}");
     }
     result.map(|()| attempt)
 }

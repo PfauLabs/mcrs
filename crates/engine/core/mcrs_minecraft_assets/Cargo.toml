@@ -18,3 +18,4 @@ bevy_state.workspace = true
 bevy_tasks.workspace = true
 mcrs_minecraft_datapack.workspace = true
 thiserror.workspace = true
+tracing.workspace = true

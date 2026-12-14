@@ -2,7 +2,7 @@ use bevy_app::{
     First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Last, PostStartup,
     PostUpdate, PreStartup, PreUpdate, Startup, SubApp, Update,
 };
-use bevy_ecs::schedule::{InternedScheduleLabel, ScheduleLabel};
+use bevy_ecs::schedule::{InternedScheduleLabel, ScheduleLabel, Schedules};
 use bevy_ecs::world::World;
 
 use crate::cell_world::CellWorld;
@@ -86,7 +86,15 @@ impl<I: Send + 'static, O: Send + 'static> CellWorld for SubAppWorld<I, O> {
 
 fn run<const N: usize>(world: &mut World, labels: [InternedScheduleLabel; N]) {
     for label in labels {
-        let _ = world.try_run_schedule(label);
+        if !world
+            .get_resource::<Schedules>()
+            .is_some_and(|schedules| schedules.contains(label))
+        {
+            continue;
+        }
+        if let Err(error) = world.try_run_schedule(label) {
+            tracing::warn!(?label, "schedule vanished between check and run: {error}");
+        }
     }
 }
 

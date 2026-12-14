@@ -37,7 +37,13 @@ pub(crate) fn on_player_combat_kill(
     {
         vitals.death_time = Some(0);
     }
-    let respawn_screen = screen.single().copied().unwrap_or_default();
+    let respawn_screen = match screen.single() {
+        Ok(screen) => *screen,
+        Err(error) => {
+            warn!("no single local player for the respawn screen: {error}");
+            RespawnScreen::default()
+        }
+    };
     let message = server_text(&packet.message).unwrap_or_else(|| Text::text(""));
     killed.write(PlayerKilled {
         message,

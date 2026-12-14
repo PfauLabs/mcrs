@@ -52,7 +52,7 @@ impl BanEntry {
         let BanExpiry::At(at) = self.expiry else {
             return None;
         };
-        let offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+        let offset = local_offset();
         at.to_offset(offset).format(EXPIRATION_FORMAT).ok()
     }
 
@@ -226,13 +226,23 @@ impl BanList {
         let Some(path) = &self.path else {
             return;
         };
-        let offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+        let offset = local_offset();
         let entries: Vec<_> = self.entries.values().map(|e| e.to_file(offset)).collect();
         let written = serde_json::to_string_pretty(&entries)
             .map_err(std::io::Error::from)
             .and_then(|json| mcrs_atomic_file::write_atomic(path, json.as_bytes()));
         if let Err(err) = written {
             tracing::warn!("failed to write {}: {err}", path.display());
+        }
+    }
+}
+
+fn local_offset() -> UtcOffset {
+    match UtcOffset::current_local_offset() {
+        Ok(offset) => offset,
+        Err(error) => {
+            tracing::warn!("local time offset unknown, using UTC: {error}");
+            UtcOffset::UTC
         }
     }
 }

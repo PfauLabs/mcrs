@@ -625,7 +625,13 @@ fn index_random_ticks<B: BlockBehaviour<WorldKinds> + Send + Sync + 'static>(wor
     let mut ticking = world.query::<Has<EntityTicking>>();
     for section_index in dimensions.iter(world) {
         for (pos, entity, blocks) in section_index.loaded() {
-            let random_ticked = ticking.get(world, entity).unwrap_or(false);
+            let random_ticked = match ticking.get(world, entity) {
+                Ok(ticking) => ticking,
+                Err(error) => {
+                    tracing::warn!(?entity, "indexed section is not an entity: {error}");
+                    false
+                }
+            };
             index.insert(pos, &PalettedSection(&blocks.0.0), random_ticked);
         }
     }

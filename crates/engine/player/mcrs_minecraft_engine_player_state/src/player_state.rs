@@ -17,11 +17,28 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub fn player_state_keys() -> &'static [&'static str] {
     struct FieldNames(Cell<&'static [&'static str]>);
 
+    #[derive(Debug)]
+    struct Collected;
+
+    impl core::fmt::Display for Collected {
+        fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+            f.write_str("only the field names are wanted")
+        }
+    }
+
+    impl core::error::Error for Collected {}
+
+    impl serde::de::Error for Collected {
+        fn custom<T: core::fmt::Display>(_: T) -> Self {
+            Collected
+        }
+    }
+
     impl<'de> Deserializer<'de> for &FieldNames {
-        type Error = serde::de::value::Error;
+        type Error = Collected;
 
         fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Self::Error> {
-            Err(Self::Error::custom("only the field names are wanted"))
+            Err(Collected)
         }
 
         fn deserialize_struct<V: Visitor<'de>>(
@@ -42,7 +59,9 @@ pub fn player_state_keys() -> &'static [&'static str] {
     }
 
     let names = FieldNames(Cell::new(&[]));
-    let _ = PlayerFileState::deserialize(&names);
+    if let Ok(unexpected) = PlayerFileState::deserialize(&names) {
+        tracing::error!("the field collector produced a value: {unexpected:?}");
+    }
     names.0.get()
 }
 

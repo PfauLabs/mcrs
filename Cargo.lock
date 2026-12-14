@@ -4377,6 +4377,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_tasks",
  "mcrs_engine_link",
+ "tracing",
 ]
 
 [[package]]
@@ -4454,6 +4455,7 @@ dependencies = [
  "bevy_tasks",
  "mcrs_minecraft_datapack",
  "thiserror 2.0.18",
+ "tracing",
 ]
 
 [[package]]

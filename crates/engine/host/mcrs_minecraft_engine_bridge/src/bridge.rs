@@ -441,11 +441,11 @@ fn ready_to_write(
     wakes: &mut WriterWakes,
 ) -> bool {
     if conn.raw.disconnected() {
-        conn.raw
-            .append(&ClientboundDisconnect {
-                reason: Text::from("Connection lost"),
-            })
-            .ok();
+        if let Err(error) = conn.raw.append(&ClientboundDisconnect {
+            reason: Text::from("Connection lost"),
+        }) {
+            warn!(conn = ?entity, "cannot queue the disconnect packet: {error}");
+        }
         conn.raw.send_written();
         warn!(conn = ?entity, "kick: the writer reported the socket dead");
         commands.entity(entity).remove::<ServerSideConnection>();

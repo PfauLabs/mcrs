@@ -390,7 +390,10 @@ pub(crate) fn break_blocks(
         let (old_state, inside) = match block_at(pos) {
             Ok(state) => (state, true),
             Err(Unavailable::Outside) => (void_air, false),
-            Err(_) => continue,
+            Err(error @ (Unavailable::Unloaded | Unavailable::Foreign)) => {
+                tracing::debug!(?pos, "dig request on an unavailable block: {error}");
+                continue;
+            }
         };
         match mode.0 {
             GameMode::Creative => {}

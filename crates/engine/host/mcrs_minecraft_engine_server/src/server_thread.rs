@@ -4,7 +4,7 @@ use std::thread::JoinHandle;
 use bevy_app::{App, AppExit, First};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::system::{Res, ResMut};
+use bevy_ecs::system::{Commands, Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_connection::BoundAddress;
 use mcrs_minecraft_engine_login::{ShutdownPlugin, ShutdownSignal};
@@ -124,10 +124,19 @@ impl<E: Send + 'static> ServerThread<E> {
 }
 
 fn pause_signalled(signal: Option<Res<PauseSignal>>) -> bool {
-    signal.is_some_and(|signal| signal.0.has_changed().unwrap_or(false))
+    signal.is_some_and(|signal| !matches!(signal.0.has_changed(), Ok(false)))
 }
 
-fn forward_pause(mut signal: ResMut<PauseSignal>, request: Option<ResMut<PauseRequest>>) {
+fn forward_pause(
+    mut commands: Commands,
+    mut signal: ResMut<PauseSignal>,
+    request: Option<ResMut<PauseRequest>>,
+) {
+    if let Err(error) = signal.0.has_changed() {
+        tracing::warn!("the pause sender is gone, pause requests end: {error}");
+        commands.remove_resource::<PauseSignal>();
+        return;
+    }
     let wish = *signal.0.borrow_and_update();
     if let Some(mut request) = request {
         request.set_host(wish);

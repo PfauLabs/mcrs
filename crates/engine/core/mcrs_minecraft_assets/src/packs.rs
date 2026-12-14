@@ -27,13 +27,21 @@ pub async fn pack_names(reader: &dyn ErasedAssetReader) -> Vec<String> {
     names
 }
 
+pub async fn is_directory(reader: &dyn ErasedAssetReader, path: &Path) -> bool {
+    match reader.is_directory(path).await {
+        Ok(directory) => directory,
+        Err(AssetReaderError::NotFound(_)) => false,
+        Err(error) => {
+            tracing::warn!(path = %path.display(), "cannot tell whether this is a directory: {error}");
+            false
+        }
+    }
+}
+
 async fn is_local_pack(reader: &dyn ErasedAssetReader, pack: &Path) -> bool {
-    reader.is_directory(pack).await.unwrap_or(false)
+    is_directory(reader, pack).await
         && reader.read(&pack.join("pack.mcmeta")).await.is_ok()
-        && !reader
-            .is_directory(&pack.join("data"))
-            .await
-            .unwrap_or(false)
+        && !is_directory(reader, &pack.join("data")).await
 }
 
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]

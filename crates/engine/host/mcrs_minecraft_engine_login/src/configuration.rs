@@ -278,8 +278,13 @@ pub(crate) fn request_initial_player_spawn(
                 tracing::error!(uuid = %profile.id, "player pose not loaded, never saving it: {err}");
                 snapshot = PersistedSnapshot::unreadable();
                 snapshot.insert_profile(profile);
-                join_placement(&snapshot, spawn, spawn_override)
-                    .unwrap_or(JoinPose::Facing(Rotation::new(0.0, 0.0)))
+                match join_placement(&snapshot, spawn, spawn_override) {
+                    Ok(placement) => placement,
+                    Err(err) => {
+                        tracing::error!(uuid = %profile.id, "no join pose for an unreadable snapshot: {err}");
+                        JoinPose::Facing(Rotation::new(0.0, 0.0))
+                    }
+                }
             }
         };
         match placement {
