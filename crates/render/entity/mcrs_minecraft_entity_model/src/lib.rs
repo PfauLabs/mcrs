@@ -1,14 +1,13 @@
 mod baked_geometry;
-mod bone_pose;
 mod cuboid_records;
 mod face;
 mod gpu_record;
 pub mod space;
 
 pub use baked_geometry::{
-    BakedBone, BakedCube, BakedFace, BakedGeometry, BakedLocator, BoxUv, CuboidShape, VisibleBounds,
+    BakedBone, BakedCube, BakedFace, BakedGeometry, BakedLocator, BonePose, BoxUv, CuboidShape,
+    VisibleBounds,
 };
-pub use bone_pose::BonePose;
 pub use cuboid_records::CuboidRecords;
 pub use face::{FACE_TRIANGLES, Face, UnknownFace};
 pub use gpu_record::{
