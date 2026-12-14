@@ -1,24 +1,17 @@
 use glam::DVec3;
+use mcrs_minecraft_motion_state::Orientation;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ControlInput {
     pub tick: u64,
     pub position: DVec3,
-    pub rotations: Rotations,
+    pub rotations: Orientation,
     pub body: BodyData,
     pub flags: BodyFlags,
     pub sideways: f32,
     pub speed: f32,
     pub movement_speed: f64,
     pub feet_block_top: Option<f64>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Rotations {
-    pub yaw: f32,
-    pub pitch: f32,
-    pub head_yaw: f32,
-    pub body_yaw: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

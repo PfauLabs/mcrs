@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_mob_view::Applied;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_motion_state::Orientation;
 
 use crate::BodyFlags;
 use crate::BodyRotation;
@@ -13,7 +14,6 @@ use crate::LookDefaults;
 use crate::MobPassenger;
 use crate::MoveControl;
 use crate::PathEnd;
-use crate::Rotations;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MobControl {
@@ -96,8 +96,8 @@ impl MobControl {
         &mut self,
         input: &ControlInput,
         end: DVec3,
-        mut rotations: Rotations,
-    ) -> Rotations {
+        mut rotations: Orientation,
+    ) -> Orientation {
         let passenger = if input.flags.contains(BodyFlags::MOB_PASSENGER) {
             MobPassenger::Yes
         } else {

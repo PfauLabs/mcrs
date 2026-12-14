@@ -13,7 +13,6 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::PathEnd;
-use mcrs_minecraft_mob_control::Rotations;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
@@ -21,7 +20,7 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
-use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_volume::BlockVolume;
@@ -43,7 +42,7 @@ pub struct BrainState {
     pub rules: &'static BrainRules,
     pub control: MobControl,
     pub travelled: Option<ControlInput>,
-    pub turned: Option<Rotations>,
+    pub turned: Option<Orientation>,
     pub idle_time: u32,
     pub last_hit: Option<LastHit>,
     pub strikes: u16,
@@ -89,7 +88,7 @@ impl BrainState {
         let position = state.body.position;
         self.turned = self.travelled.take().map(|input| {
             self.control
-                .after_travel(&input, position, rotations(&living))
+                .after_travel(&input, position, living.orientation)
         });
         let hits = sensed.hits.copied().unwrap_or_default();
         let hit = hits.last();
@@ -171,7 +170,7 @@ impl BrainState {
         let input = ControlInput {
             tick,
             position,
-            rotations: turned.unwrap_or_else(|| rotations(&living)),
+            rotations: turned.unwrap_or_else(|| living.orientation),
             body: BodyData {
                 width: self.kind.width,
                 eye_height: self.kind.eye_height,
@@ -206,14 +205,5 @@ impl BrainState {
             body_yaw: turned.map(|turned| turned.body_yaw),
         };
         Some((intent, out.path_ended))
-    }
-}
-
-fn rotations(living: &Living) -> Rotations {
-    Rotations {
-        yaw: living.orientation.yaw,
-        pitch: living.orientation.pitch,
-        head_yaw: living.orientation.head_yaw,
-        body_yaw: living.orientation.body_yaw,
     }
 }

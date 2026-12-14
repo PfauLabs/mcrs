@@ -9513,6 +9513,7 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_motion_state",
  "mcrs_minecraft_path",
  "mcrs_minecraft_trig",
  "mcrs_test_alloc",

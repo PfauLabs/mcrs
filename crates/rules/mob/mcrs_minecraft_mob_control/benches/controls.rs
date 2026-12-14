@@ -13,7 +13,7 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::ControlOutput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
-use mcrs_minecraft_mob_control::Rotations;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
@@ -66,7 +66,7 @@ fn mobs() -> Vec<Mob> {
             let input = ControlInput {
                 tick: 0,
                 position,
-                rotations: Rotations::default(),
+                rotations: Orientation::default(),
                 body: BodyData {
                     width: EntityTypeData::PIG.width,
                     eye_height: EntityTypeData::PIG.eye_height,
