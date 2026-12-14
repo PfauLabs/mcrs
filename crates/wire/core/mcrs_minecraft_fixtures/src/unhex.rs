@@ -1,4 +1,5 @@
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
+use mcrs_minecraft_numeric::hex_value;
+
 pub fn unhex(hex: &str) -> Vec<u8> {
     let digits: Vec<u8> = hex
         .bytes()
@@ -8,9 +9,10 @@ pub fn unhex(hex: &str) -> Vec<u8> {
     assert!(rest.is_empty(), "a hex fixture holds whole bytes");
     pairs
         .iter()
-        .map(|pair| {
-            let digits = std::str::from_utf8(pair).expect("a hex fixture is ASCII");
-            u8::from_str_radix(digits, 16).expect("a hex fixture holds hex digits")
+        .map(|&[high, low]| {
+            let high = hex_value(high).expect("a hex fixture holds hex digits");
+            let low = hex_value(low).expect("a hex fixture holds hex digits");
+            high << 4 | low
         })
         .collect()
 }

@@ -1,7 +1,31 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_numeric::hex_value;
+
 use crate::build::{ArrayKind, Scalar};
 use crate::error::{IntegerType, SnbtErrorKind};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Radix {
+    Binary,
+    Decimal,
+    Hex,
+}
+
+impl Radix {
+    const fn base(self) -> u32 {
+        match self {
+            Self::Binary => 2,
+            Self::Decimal => 10,
+            Self::Hex => 16,
+        }
+    }
+
+    fn digit(self, c: char) -> Option<u32> {
+        let value = u32::from(hex_value(u8::try_from(c).ok()?)?);
+        (value < self.base()).then_some(value)
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Signedness {
@@ -18,7 +42,7 @@ pub(crate) struct Suffix {
 #[derive(Clone, Copy)]
 pub(crate) struct IntLiteral<'a> {
     pub(crate) negative: bool,
-    pub(crate) radix: u32,
+    pub(crate) radix: Radix,
     pub(crate) digits: &'a str,
     pub(crate) suffix: Option<Suffix>,
     pub(crate) start: usize,
@@ -38,10 +62,6 @@ pub(crate) struct Exponent<'a> {
     pub(crate) digits: &'a str,
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the reader builds a literal with the radix 2, 10 or 16 only"
-)]
 pub(crate) fn integer_value(
     literal: IntLiteral<'_>,
     ty: IntegerType,
@@ -49,7 +69,7 @@ pub(crate) fn integer_value(
     let signed = literal
         .suffix
         .and_then(|suffix| suffix.signedness)
-        .map_or(literal.radix == 10, |signedness| {
+        .map_or(literal.radix == Radix::Decimal, |signedness| {
             signedness == Signedness::Signed
         });
     if !signed && literal.negative {
@@ -64,10 +84,10 @@ pub(crate) fn integer_value(
     for digit in literal
         .digits
         .chars()
-        .filter_map(|c| c.to_digit(literal.radix))
+        .filter_map(|c| literal.radix.digit(c))
     {
         magnitude = magnitude
-            .checked_mul(u128::from(literal.radix))
+            .checked_mul(u128::from(literal.radix.base()))
             .and_then(|m| m.checked_add(u128::from(digit)))
             .filter(|&m| m <= u128::from(u64::MAX))
             .ok_or(failure)?;

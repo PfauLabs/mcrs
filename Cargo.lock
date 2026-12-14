@@ -4520,6 +4520,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
@@ -5723,6 +5724,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_wire",
  "serde",
@@ -7828,6 +7830,7 @@ dependencies = [
  "bevy_math",
  "mcrs_minecraft_item",
  "mcrs_minecraft_lang",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
@@ -9151,6 +9154,7 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_light_engine",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -9228,6 +9232,7 @@ dependencies = [
 name = "mcrs_minecraft_login_rsa"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_numeric",
  "rand 0.10.0",
  "rsa",
  "sha1",
@@ -9239,6 +9244,7 @@ version = "0.5.8"
 dependencies = [
  "hmac",
  "mcrs_minecraft_cipher",
+ "mcrs_minecraft_numeric",
  "sha2",
  "x25519-dalek",
 ]
@@ -9672,6 +9678,7 @@ dependencies = [
  "mcrs_minecraft_login_rsa",
  "mcrs_minecraft_login_x25519",
  "mcrs_minecraft_move_validate",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_session",
@@ -10967,6 +10974,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_numeric",
  "serde",
  "serde_json",
  "unicode_names2",
@@ -11045,6 +11053,7 @@ dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",

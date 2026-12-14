@@ -1,3 +1,4 @@
+use mcrs_minecraft_numeric::parse_hex_u32;
 use serde::de::{self, Error as _, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
@@ -100,11 +101,11 @@ impl<'de> Deserialize<'de> for HexRgb {
                 f.write_str("`#rrggbb`, a packed int or three float channels")
             }
 
-            #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
             fn visit_str<E: de::Error>(self, v: &str) -> Result<HexRgb, E> {
                 v.strip_prefix('#')
                     .filter(|hex| hex.len() == 6)
-                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .map(|hex| hex.strip_prefix('+').unwrap_or(hex))
+                    .and_then(parse_hex_u32)
                     .map(HexRgb)
                     .ok_or_else(|| E::custom(format!("{v} is not a `#rrggbb` colour")))
             }

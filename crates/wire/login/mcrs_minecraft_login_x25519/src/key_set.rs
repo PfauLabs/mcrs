@@ -2,10 +2,12 @@ use alloc::string::{String, ToString};
 use core::array;
 use core::error::Error;
 use core::fmt;
+use core::num::NonZeroUsize;
 
 use hmac::digest::KeyInit;
 use hmac::{Hmac, Mac};
 use mcrs_minecraft_cipher::StreamKey;
+use mcrs_minecraft_numeric::{base32hex_digit, div_ceil_usize};
 use sha2::Sha256;
 
 use crate::{AgreedSecret, PublicKey};
@@ -224,27 +226,37 @@ fn expand<const LEN: usize>(pseudo_random_key: &[u8; 32], info: &[&[u8]]) -> [u8
     array::from_fn(|index| block.get(index).copied().unwrap_or_default())
 }
 
-const GROUP_BYTES: usize = 5;
+const GROUP_BYTES: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 const GROUP_CHARACTERS: u32 = 8;
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the radix is the constant 32 and the divisors are nonzero constants"
-)]
-fn encode_upper(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(bytes.len().div_ceil(GROUP_BYTES) * 8);
-    for group in bytes.chunks(GROUP_BYTES) {
-        let bits = group
-            .iter()
-            .fold(0_u64, |bits, byte| bits << 8 | u64::from(*byte));
-        let padding = (GROUP_BYTES - group.len()) * 8;
-        let bits = bits << padding;
-        let used = (group.len() * 8).div_ceil(5) as u32;
-        for position in 0..used {
-            let shift = 5 * (GROUP_CHARACTERS - 1 - position);
-            let digit = ((bits >> shift) & 31) as u32;
-            text.extend(char::from_digit(digit, 32).map(|digit| digit.to_ascii_uppercase()));
-        }
+fn push_group(text: &mut String, group: &[u8; 5], used: u32) {
+    let bits = group
+        .iter()
+        .fold(0_u64, |bits, byte| bits << 8 | u64::from(*byte));
+    for position in 0..used {
+        let shift = 5 * (GROUP_CHARACTERS - 1 - position);
+        let digit = ((bits >> shift) & 31) as u8;
+        text.push(char::from(base32hex_digit(digit)));
     }
+}
+
+fn encode_upper(bytes: &[u8]) -> String {
+    let (groups, rest) = bytes.as_chunks::<5>();
+    let mut text = String::with_capacity(div_ceil_usize(bytes.len(), GROUP_BYTES) * 8);
+    for group in groups {
+        push_group(&mut text, group, GROUP_CHARACTERS);
+    }
+    let used = match rest.len() {
+        1 => 2,
+        2 => 4,
+        3 => 5,
+        4 => 7,
+        _ => return text,
+    };
+    let mut padded = [0_u8; 5];
+    for (slot, byte) in padded.iter_mut().zip(rest) {
+        *slot = *byte;
+    }
+    push_group(&mut text, &padded, used);
     text
 }

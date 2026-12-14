@@ -1,3 +1,5 @@
+use mcrs_minecraft_numeric::parse_hex_u32;
+
 pub(crate) const fn is_whitespace(c: char) -> bool {
     c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
 }
@@ -48,13 +50,9 @@ pub(crate) const fn is_low_surrogate(code: u32) -> bool {
     matches!(code, 0xdc00..=0xdfff)
 }
 
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub(crate) fn hex_digits(text: &str, length: usize) -> Option<u32> {
     let digits = text.get(..length)?;
-    if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    u32::from_str_radix(digits, 16).ok()
+    parse_hex_u32(digits)
 }
 
 const LONGEST_NAME: usize = 128;

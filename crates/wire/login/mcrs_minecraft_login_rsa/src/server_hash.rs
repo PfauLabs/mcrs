@@ -1,11 +1,11 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use mcrs_minecraft_numeric::hex_pair;
 use sha1::{Digest, Sha1};
 
 use crate::RsaLoginError;
 
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 pub fn server_hash(
     server_id: &str,
     secret: &[u8],
@@ -30,8 +30,8 @@ pub fn server_hash(
     }
     let digits: String = magnitude
         .iter()
-        .flat_map(|byte| [byte >> 4, byte & 15])
-        .filter_map(|digit| char::from_digit(u32::from(digit), 16))
+        .flat_map(|&byte| hex_pair(byte))
+        .map(char::from)
         .skip_while(|digit| *digit == '0')
         .collect();
     text.push_str(if digits.is_empty() { "0" } else { &digits });

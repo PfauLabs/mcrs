@@ -1,12 +1,14 @@
 use core::ops::Range;
 
 use mcrs_minecraft_nbt::MAX_DEPTH;
+use mcrs_minecraft_numeric::hex_value;
 
 use crate::build::{ArrayKind, Build, Scalar};
 use crate::error::IntegerType;
 use crate::error::{SnbtError, SnbtErrorKind};
 use crate::number::{
-    Exponent, FloatParts, IntLiteral, Signedness, Suffix, array_element, float_value, integer_value,
+    Exponent, FloatParts, IntLiteral, Radix, Signedness, Suffix, array_element, float_value,
+    integer_value,
 };
 use crate::text::{
     ESCAPE_LETTERS, StrText, char_by_name, hex_digits, hex_length, is_high_surrogate,
@@ -552,10 +554,10 @@ impl<'a, B: Build> Reader<'a, B> {
         }))
     }
 
-    fn after_zero(&mut self) -> ReadResult<(u32, &'a str)> {
+    fn after_zero(&mut self) -> ReadResult<(Radix, &'a str)> {
         if self.opt(|r| r.token("x|X"))?.is_some() {
             return Ok((
-                16,
+                Radix::Hex,
                 self.run(|c| c.is_ascii_hexdigit(), SnbtErrorKind::ExpectedHexNumeral)?,
             ));
         }
@@ -567,12 +569,12 @@ impl<'a, B: Build> Reader<'a, B> {
             )
         })?;
         if let Some(digits) = binary {
-            return Ok((2, digits));
+            return Ok((Radix::Binary, digits));
         }
         if self.opt(Self::decimal)?.is_some() {
             return self.fail(self.pos, SnbtErrorKind::LeadingZeroNotAllowed);
         }
-        Ok((10, "0"))
+        Ok((Radix::Decimal, "0"))
     }
 
     pub(crate) fn integer(&mut self) -> ReadResult<IntLiteral<'a>> {
@@ -582,7 +584,7 @@ impl<'a, B: Build> Reader<'a, B> {
         let (radix, digits) = if self.opt(|r| r.token("0"))?.is_some() {
             self.after_zero()?
         } else {
-            (10, self.decimal()?)
+            (Radix::Decimal, self.decimal()?)
         };
         let suffix = self.integer_suffix()?;
         Ok(IntLiteral {
@@ -625,7 +627,6 @@ fn low_surrogate_follows(rest: &str) -> bool {
     hex_digits(rest.as_str(), length).is_some_and(is_low_surrogate)
 }
 
-#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 fn canonical_uuid(text: StrText<'_>) -> Option<[i32; 4]> {
     const DASHES: [usize; 4] = [8, 13, 18, 23];
     let mut value: u128 = 0;
@@ -638,7 +639,7 @@ fn canonical_uuid(text: StrText<'_>) -> Option<[i32; 4]> {
             }
             continue;
         }
-        value = (value << 4) | u128::from(c.to_digit(16)?);
+        value = (value << 4) | u128::from(hex_value(u8::try_from(c).ok()?)?);
     }
     if length != 36 {
         return None;

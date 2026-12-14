@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::Hash;
 
+use mcrs_minecraft_numeric::parse_hex_u32;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use thiserror::Error;
@@ -224,13 +225,15 @@ impl TryFrom<&str> for NamedColor {
 impl TryFrom<&str> for RgbColor {
     type Error = ColorError;
 
-    #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let digits = value.strip_prefix('#').ok_or(ColorError)?;
-        let rgb = i32::from_str_radix(digits, 16).map_err(|_| ColorError)?;
-        if !(0..=0xFFFFFF).contains(&rgb) {
-            return Err(ColorError);
-        }
+        let (negative, digits) = match digits.strip_prefix('-') {
+            Some(digits) => (true, digits),
+            None => (false, digits.strip_prefix('+').unwrap_or(digits)),
+        };
+        let rgb = parse_hex_u32(digits)
+            .filter(|&rgb| rgb <= 0xFF_FFFF && (!negative || rgb == 0))
+            .ok_or(ColorError)?;
         Ok(RgbColor {
             r: (rgb >> 16) as u8,
             g: (rgb >> 8) as u8,
@@ -328,6 +331,10 @@ mod tests {
         assert!(Color::try_from("#ffš00").is_err());
         assert!(Color::try_from("#1000000").is_err());
         assert!(Color::try_from("#-1").is_err());
+        assert_eq!(Color::try_from("#-0"), Ok(NamedColor::Black.into()));
+        assert_eq!(Color::try_from("#+0"), Ok(NamedColor::Black.into()));
+        assert!(Color::try_from("#+").is_err());
+        assert!(Color::try_from("#ffffffff").is_err());
         assert!(Color::try_from("#").is_err());
         assert!(Color::try_from("reset").is_err());
         assert_eq!(
