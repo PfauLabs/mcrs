@@ -259,7 +259,11 @@ pub fn build_gui_atlas(
         if width == 0 {
             continue;
         }
-        for (line, source_row) in source.chunks_exact(width * 4).enumerate() {
+        for (line, source_row) in source
+            .chunks(width * 4)
+            .take_while(|chunk| chunk.len() == width * 4)
+            .enumerate()
+        {
             let start =
                 ((rect.min.y as usize + line) * atlas_width as usize + rect.min.x as usize) * 4;
             if let Some(target) = pixels.get_mut(start..start + width * 4) {

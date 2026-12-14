@@ -218,7 +218,7 @@ impl RigView {
         if count > 0 {
             pass.set_pipeline(&pipelines.scatter);
             pass.set_bind_group(0, &self.binds.scatter, &[]);
-            pass.dispatch_workgroups(count.div_ceil(64), 1, 1);
+            pass.dispatch_workgroups(count / 64 + u32::from(!count.is_multiple_of(64)), 1, 1);
         }
     }
 
@@ -370,5 +370,5 @@ fn cull_workgroups(device: &Device, slots: &SlotBuffers) -> u32 {
     let grid = ((1u32 << 19) / 64)
         .min(device.limits().max_compute_workgroups_per_dimension)
         .max(1);
-    slots.capacity.div_ceil(64).min(grid)
+    (slots.capacity / 64 + u32::from(!slots.capacity.is_multiple_of(64))).min(grid)
 }

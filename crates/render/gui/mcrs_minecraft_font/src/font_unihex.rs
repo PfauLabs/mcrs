@@ -163,6 +163,10 @@ fn read_lines(
         if !(4..=6).contains(&code_point.len()) || !is_upper_hex(code_point) {
             return Err(bad_code_point());
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the radix is the literal 16, inside 2..=36"
+        )]
         let code_point = u32::from_str_radix(code_point, 16)
             .ok()
             .filter(|&value| value <= 0x10_FFFF)
@@ -222,7 +226,7 @@ fn nibble(digit: u8) -> u8 {
 fn bounds(rows: &[u8], columns: u32) -> (i32, i32) {
     let bytes = (columns / 8) as usize;
     let any = rows
-        .chunks_exact(bytes)
+        .chunks(bytes.max(1))
         .take(CELL)
         .flat_map(|row| row.iter().enumerate())
         .fold(0u32, |any, (at, byte)| {

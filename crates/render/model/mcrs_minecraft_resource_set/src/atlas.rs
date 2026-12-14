@@ -440,11 +440,19 @@ fn entity_square(id: &str, source: Source) -> Source {
     }
 }
 
+fn exact_chunks<T>(data: &[T], len: usize) -> impl Iterator<Item = &[T]> + Clone {
+    data.chunks(len.max(1))
+        .take_while(move |chunk| chunk.len() == len)
+}
+
 fn pad_square(data: &[u8], width: u32, height: u32) -> Vec<u8> {
     let side = width.max(height) as usize;
     let row = width as usize * 4;
     let mut out = vec![0; side * side * 4];
-    for (target, line) in out.chunks_exact_mut(side * 4).zip(data.chunks_exact(row)) {
+    for (target, line) in out
+        .chunks_mut((side * 4).max(1))
+        .zip(exact_chunks(data, row))
+    {
         if let Some(start) = target.get_mut(..row) {
             start.copy_from_slice(line);
         }
@@ -617,7 +625,7 @@ fn opacity_of(pixels: &[u8]) -> Opacity {
 
 fn scale_up(pixels: &[u8], side: u32, factor: u32) -> impl Iterator<Item = u8> + '_ {
     let (side, factor) = (side as usize, factor as usize);
-    pixels.chunks_exact(side * 4).flat_map(move |row| {
+    exact_chunks(pixels, side * 4).flat_map(move |row| {
         let wide = row
             .as_chunks::<4>()
             .0
@@ -653,7 +661,7 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], mut size: usize) -> Vec<Vec<
         return Vec::new();
     }
     let layers = opacities.len();
-    let first_layers = pixels.chunks_exact(size * size * 4).zip(opacities);
+    let first_layers = exact_chunks(pixels, size * size * 4).zip(opacities);
     let targets: Vec<Option<f32>> = first_layers
         .clone()
         .map(|(layer, &opacity)| {
@@ -669,8 +677,8 @@ fn mip_levels(pixels: &[u8], opacities: &[Opacity], mut size: usize) -> Vec<Vec<
             break;
         };
         let mut level = vec![0u8; half * half * 4 * layers];
-        let sources = previous.chunks_exact(size * size * 4);
-        let targets_by_layer = level.chunks_exact_mut(half * half * 4).zip(&targets);
+        let sources = exact_chunks(previous, size * size * 4);
+        let targets_by_layer = level.chunks_mut(half * half * 4).zip(&targets);
         for (src, (dst, target)) in sources.zip(targets_by_layer) {
             for (index, texel) in dst.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let (x, y) = (index % half, index / half);

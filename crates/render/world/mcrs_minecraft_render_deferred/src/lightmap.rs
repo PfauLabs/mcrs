@@ -68,9 +68,8 @@ pub(crate) fn write_lightmap(
 }
 
 fn upload_lightmap(lightmap: &Texture, queue: &RenderQueue, light: &WorldLight, brightness: f32) {
-    let levels = LIGHT_LEVELS as usize;
-    let mut texels = [[0u8; 4]; (LIGHT_LEVELS * LIGHT_LEVELS) as usize];
-    for (sky_level, row) in texels.chunks_exact_mut(levels).enumerate() {
+    let mut texels = [[[0u8; 4]; LIGHT_LEVELS as usize]; LIGHT_LEVELS as usize];
+    for (sky_level, row) in texels.iter_mut().enumerate() {
         for (block_level, texel) in row.iter_mut().enumerate() {
             *texel = lit_color(light, brightness, block_level as f32, sky_level as f32);
         }

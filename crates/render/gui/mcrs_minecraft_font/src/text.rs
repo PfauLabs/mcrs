@@ -152,20 +152,15 @@ fn take_last_word(row: &mut Vec<Span>) -> Vec<Span> {
     else {
         return Vec::new();
     };
-    let mut carried: Vec<Span> = row.drain(index + 1..).collect();
-    if let Some(span) = row.get_mut(index) {
-        let tail = span.text.split_off(at + 1);
-        if !tail.is_empty() {
-            carried.insert(
-                0,
-                Span {
-                    text: tail,
-                    ..span.clone()
-                },
-            );
-        }
-    }
-    carried
+    let tail = row.get_mut(index).and_then(|span| {
+        let tail = span.text.get(at + 1..)?.to_owned();
+        span.text.truncate(at + 1);
+        (!tail.is_empty()).then(|| Span {
+            text: tail,
+            ..span.clone()
+        })
+    });
+    tail.into_iter().chain(row.drain(index + 1..)).collect()
 }
 
 #[must_use]

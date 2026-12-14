@@ -93,7 +93,8 @@ pub(crate) fn propagate_colour(
         let [even, odd] = volume.colour_groups(&device, &cache);
         let group = |wave: usize| if wave.is_multiple_of(2) { even } else { odd };
         let count = jobs.records.len() as u32;
-        let workgroups = |cells: u64| cells.div_ceil(WORKGROUP) as u32;
+        let workgroups =
+            |cells: u64| (cells / WORKGROUP + u64::from(!cells.is_multiple_of(WORKGROUP))) as u32;
         let diagnostics = ctx.diagnostic_recorder();
         let diagnostics = diagnostics.as_deref();
         let mut pass = ctx

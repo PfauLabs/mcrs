@@ -176,9 +176,15 @@ impl<const N: usize, const W: usize> Samples<N, W> {
             .take(held)
             .copied()
             .collect();
+        let last = scratch.len().checked_sub(1)?;
         Some(quantiles.map(|q| {
-            let at = ((held as f32 * q) as usize).min(held - 1);
-            *scratch.select_nth_unstable_by(at, f32::total_cmp).1
+            let at = ((held as f32 * q) as usize).min(last);
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "at is clamped to the last index of a non-empty scratch"
+            )]
+            let median = *scratch.select_nth_unstable_by(at, f32::total_cmp).1;
+            median
         }))
     }
 
@@ -421,8 +427,11 @@ impl Queries {
 }
 
 const TIMESTAMP_BYTES: u64 = 8;
-const RESOLVE_BYTES: u64 =
-    (SLOTS as u64 * 2 * TIMESTAMP_BYTES).next_multiple_of(QUERY_RESOLVE_BUFFER_ALIGNMENT);
+const QUERY_BYTES: u64 = SLOTS as u64 * 2 * TIMESTAMP_BYTES;
+const RESOLVE_BYTES: u64 = QUERY_BYTES / QUERY_RESOLVE_BUFFER_ALIGNMENT
+    * QUERY_RESOLVE_BUFFER_ALIGNMENT
+    + QUERY_RESOLVE_BUFFER_ALIGNMENT
+        * !QUERY_BYTES.is_multiple_of(QUERY_RESOLVE_BUFFER_ALIGNMENT) as u64;
 
 #[derive(Resource)]
 pub(crate) struct TimePasses(pub bool);

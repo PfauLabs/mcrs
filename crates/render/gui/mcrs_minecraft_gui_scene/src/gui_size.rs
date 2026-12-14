@@ -2,6 +2,7 @@ use crate::gui_config::GuiConfig;
 use bevy::math::UVec2;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
+use core::num::NonZero;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiSize {
@@ -17,12 +18,13 @@ impl GuiSize {
     }
 
     pub fn of(framebuffer: UVec2, scale: u32) -> Self {
-        let auto = Self::auto_scale(framebuffer);
-        let scale = if scale == 0 { auto } else { scale.min(auto) };
+        let auto = NonZero::new(Self::auto_scale(framebuffer)).unwrap_or(NonZero::<u32>::MIN);
+        let scale = NonZero::new(scale).map_or(auto, |scale| scale.min(auto));
+        let ceil = |extent: u32| extent / scale + u32::from(extent % scale != 0);
         Self {
-            width: framebuffer.x.div_ceil(scale) as i32,
-            height: framebuffer.y.div_ceil(scale) as i32,
-            scale,
+            width: ceil(framebuffer.x) as i32,
+            height: ceil(framebuffer.y) as i32,
+            scale: scale.get(),
             framebuffer,
         }
     }

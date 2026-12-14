@@ -31,8 +31,9 @@ pub(crate) const GLINT_SPEED: f64 = 0.5;
 
 pub(crate) fn glint_offset(millis: i64) -> [f32; 2] {
     let ms = (millis as f64 * GLINT_SPEED * 8.0).floor() as i64;
+    let wrap = |period: i64| ((ms % period) + period) % period;
     [
-        (ms.rem_euclid(110_000)) as f32 / 110_000.0,
-        (ms.rem_euclid(30_000)) as f32 / 30_000.0,
+        wrap(110_000) as f32 / 110_000.0,
+        wrap(30_000) as f32 / 30_000.0,
     ]
 }

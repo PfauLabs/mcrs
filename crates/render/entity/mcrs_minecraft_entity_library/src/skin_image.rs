@@ -58,15 +58,11 @@ fn is_skin_size(width: u32, height: u32) -> bool {
 
 fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-    let header = bytes.strip_prefix(SIGNATURE)?.get(4..16)?;
-    let (kind, size) = header.split_at(4);
-    let (width, height) = size.split_at(4);
-    (kind == b"IHDR").then(|| {
-        (
-            u32::from_be_bytes(width.try_into().unwrap_or_default()),
-            u32::from_be_bytes(height.try_into().unwrap_or_default()),
-        )
-    })
+    let header = bytes.strip_prefix(SIGNATURE)?.get(4..)?;
+    let (kind, size) = header.split_first_chunk::<4>()?;
+    let (width, size) = size.split_first_chunk::<4>()?;
+    let (height, _) = size.split_first_chunk::<4>()?;
+    (kind == b"IHDR").then(|| (u32::from_be_bytes(*width), u32::from_be_bytes(*height)))
 }
 
 impl SkinImage {

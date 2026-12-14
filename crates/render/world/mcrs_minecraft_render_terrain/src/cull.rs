@@ -1,3 +1,5 @@
+use std::num::NonZero;
+
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
@@ -142,7 +144,8 @@ pub(crate) struct Cull {
 }
 
 fn batch_bytes(groups: usize) -> u64 {
-    (groups.div_ceil(CULL_THREADS as usize) * 4) as u64
+    const THREADS: usize = CULL_THREADS as usize;
+    ((groups / THREADS + usize::from(!groups.is_multiple_of(THREADS))) * 4) as u64
 }
 
 fn candidate_bytes(groups: usize) -> u64 {
@@ -191,7 +194,10 @@ impl Pipelines {
             ShaderDefVal::UInt("GROUP_THREADS".into(), GROUP_THREADS),
             ShaderDefVal::UInt("GROUPS_PER_STEP".into(), GROUPS_PER_STEP),
             ShaderDefVal::UInt("SECTION_SLOTS".into(), section_slots as u32),
-            ShaderDefVal::UInt("CAVE_WORDS".into(), section_slots.div_ceil(32) as u32),
+            ShaderDefVal::UInt(
+                "CAVE_WORDS".into(),
+                (section_slots / 32 + usize::from(!section_slots.is_multiple_of(32))) as u32,
+            ),
             ShaderDefVal::UInt(
                 "MAX_WORKGROUPS".into(),
                 device.limits().max_compute_workgroups_per_dimension,
@@ -289,7 +295,13 @@ impl Cull {
             candidates: storage("terrain cull candidates", candidate_bytes(budget.groups)),
             cave: device.create_buffer_with_data(&BufferInitDescriptor {
                 label: Some("terrain cave visibility"),
-                contents: bytemuck::cast_slice(&vec![u32::MAX; 2 * budget.sections.div_ceil(32)]),
+                contents: bytemuck::cast_slice(&vec![
+                    u32::MAX;
+                    2 * (budget.sections / 32
+                        + usize::from(
+                            !budget.sections.is_multiple_of(32)
+                        ))
+                ]),
                 usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
             }),
             args: device.create_buffer_with_data(&BufferInitDescriptor {
@@ -364,9 +376,10 @@ impl Cull {
     }
 
     pub fn grow_visible(&mut self, entries: usize, device: &RenderDevice) {
-        let entries = (entries + entries / HEADROOM)
-            .next_multiple_of(VISIBLE_STEP)
-            .max(VISIBLE_STEP);
+        let grown = entries + entries / HEADROOM;
+        let entries = (grown / VISIBLE_STEP * VISIBLE_STEP
+            + VISIBLE_STEP * usize::from(!grown.is_multiple_of(VISIBLE_STEP)))
+        .max(VISIBLE_STEP);
         bevy::log::info!(entries, "growing the visible list");
         self.lists.visible = visible_list(entries, device);
     }
@@ -417,9 +430,9 @@ impl Cull {
             pass.set_bind_group(1, &self.binds.quad, &[]);
             hiz.bind(&mut pass, PYRAMID_GROUP);
             pass.dispatch_workgroups(
-                (section_slots as u32)
-                    .div_ceil(CULL_THREADS)
-                    .min(self.cull_grid),
+                ((section_slots as u32) / CULL_THREADS
+                    + u32::from(!(section_slots as u32).is_multiple_of(CULL_THREADS)))
+                .min(self.cull_grid),
                 1,
                 1,
             );
@@ -434,7 +447,7 @@ impl Cull {
             hiz.bind(&mut pass, PYRAMID_GROUP);
             let blended = LayerGroup::Translucent;
             let batched = Dispatch {
-                per_workgroup: CULL_THREADS,
+                per_workgroup: NonZero::new(CULL_THREADS).unwrap_or(NonZero::<u32>::MIN),
                 grid: self.cull_grid,
             };
             cull_group(&mut pass, binds, list, blended, count, mask, batched);
@@ -451,7 +464,7 @@ impl Cull {
             pass.set_bind_group(1, &self.binds.quad, &[]);
             hiz.bind(&mut pass, PYRAMID_GROUP);
             let grouped = Dispatch {
-                per_workgroup: GROUP_THREADS,
+                per_workgroup: NonZero::new(GROUP_THREADS).unwrap_or(NonZero::<u32>::MIN),
                 grid: self.group_grid,
             };
             cull_group(
@@ -595,7 +608,7 @@ fn timed_compute<'e>(
 
 #[derive(Clone, Copy)]
 struct Dispatch {
-    per_workgroup: u32,
+    per_workgroup: NonZero<u32>,
     grid: u32,
 }
 
@@ -620,9 +633,13 @@ fn cull_group<'pass>(
         }
         pass.set_bind_group(0, &binds.view, &[index as u32 * PARAMS_STRIDE]);
         pass.dispatch_workgroups(
-            draw.group_count
-                .div_ceil(dispatch.per_workgroup)
-                .min(dispatch.grid),
+            (draw.group_count / dispatch.per_workgroup
+                + u32::from(
+                    !draw
+                        .group_count
+                        .is_multiple_of(dispatch.per_workgroup.get()),
+                ))
+            .min(dispatch.grid),
             1,
             1,
         );

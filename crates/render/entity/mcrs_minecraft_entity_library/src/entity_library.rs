@@ -379,16 +379,13 @@ fn rest_corners(geometry: &BakedGeometry) -> impl Iterator<Item = Vec3> + '_ {
 }
 
 fn pad(image: &TextureImage, side: u32) -> Vec<u8> {
-    if image.rgba.is_empty() {
+    let side = side as usize;
+    if image.rgba.is_empty() || side == 0 {
         return Vec::new();
     }
-    let side = side as usize;
     let row = image.width as usize * 4;
     let mut out = vec![0; side * side * 4];
-    for (target, line) in out
-        .chunks_exact_mut(side * 4)
-        .zip(image.rgba.chunks_exact(row.max(4)))
-    {
+    for (target, line) in out.chunks_mut(side * 4).zip(image.rgba.chunks(row.max(4))) {
         if let (Some(start), Some(line)) = (target.get_mut(..row), line.get(..row)) {
             start.copy_from_slice(line);
         }

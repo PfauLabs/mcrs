@@ -62,8 +62,14 @@ pub(crate) fn atlas_staging(bytes: u64, device: &RenderDevice) -> Buffer {
     })
 }
 
+fn exact_chunks(data: &[u8], len: usize) -> impl Iterator<Item = &[u8]> {
+    data.chunks(len.max(1))
+        .take_while(move |chunk| chunk.len() == len)
+}
+
 fn pitch(width: u32) -> u32 {
-    (width * 4).div_ceil(ROW_ALIGNMENT) * ROW_ALIGNMENT
+    let bytes = width * 4;
+    (bytes / ROW_ALIGNMENT + u32::from(!bytes.is_multiple_of(ROW_ALIGNMENT))) * ROW_ALIGNMENT
 }
 
 fn staged_bytes(size: u32, levels: usize, layers: u32) -> u64 {
@@ -167,9 +173,9 @@ impl AtlasWriter<'_> {
             let mut view = self
                 .belt
                 .write_buffer(self.encoder, self.staging, offset, size);
-            let layer_rows = data.chunks_exact(row * side as usize).take(layers as usize);
+            let layer_rows = exact_chunks(data, row * side as usize).take(layers as usize);
             for (layer, src) in layer_rows.enumerate() {
-                for (y, src) in src.chunks_exact(row).enumerate() {
+                for (y, src) in exact_chunks(src, row).enumerate() {
                     let at = layer * image + y * pitch as usize;
                     view.slice(at..at + row).copy_from_slice(src);
                 }
@@ -263,10 +269,8 @@ pub fn stage_tint_square(
     let Some(layer_len) = NonZero::new(row * size as usize) else {
         return;
     };
-    let layers = data
-        .chunks_exact(layer_len.get())
-        .take(TINT_LAYERS as usize);
-    let count = layers.len();
+    let count = (data.len() / layer_len).min(TINT_LAYERS as usize);
+    let layers = exact_chunks(data, layer_len.get()).take(count);
     let Some(bytes) = BufferSize::new((image * count) as u64) else {
         return;
     };
@@ -275,7 +279,7 @@ pub fn stage_tint_square(
         .belt
         .write_buffer(staged.encoder, buffer, offset, bytes);
     for (layer, src) in layers.enumerate() {
-        for (y, src) in src.chunks_exact(row).enumerate() {
+        for (y, src) in exact_chunks(src, row).enumerate() {
             let at = layer * image + y * pitch as usize;
             view.slice(at..at + row).copy_from_slice(src);
         }

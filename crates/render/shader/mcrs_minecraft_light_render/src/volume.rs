@@ -177,7 +177,7 @@ impl AtlasGrid {
         let most = (max_dimension / BRICK_SIDE).max(1);
         let a = (1..=most).find(|a| a * a * a >= slots).unwrap_or(most);
         let b = (1..=most).find(|b| a * b * b >= slots).unwrap_or(most);
-        let c = slots.div_ceil(a * b).clamp(1, most);
+        let c = (1..=most).find(|c| a * b * c >= slots).unwrap_or(most);
         Self {
             per_axis: UVec3::new(a, b, c),
         }
@@ -492,6 +492,10 @@ impl VolumeBook {
         let distance = |&section: &IVec3| (section - camera).length_squared();
         if n < near.len() {
             if let Some(last) = n.checked_sub(1) {
+                #[expect(
+                    clippy::disallowed_methods,
+                    reason = "last is n - 1 and the enclosing condition proves n < near.len()"
+                )]
                 near.select_nth_unstable_by_key(last, distance);
             }
             near.truncate(n);

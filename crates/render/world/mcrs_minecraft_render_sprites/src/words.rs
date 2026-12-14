@@ -139,9 +139,10 @@ impl Words {
         if end <= self.bytes() {
             return false;
         }
-        let size = (end + end / HEADROOM as u64)
-            .next_multiple_of(ARENA_STEP)
-            .min(self.limit.max(end));
+        let grown = end + end / HEADROOM as u64;
+        let rounded = grown / ARENA_STEP * ARENA_STEP
+            + ARENA_STEP * u64::from(!grown.is_multiple_of(ARENA_STEP));
+        let size = rounded.min(self.limit.max(end));
         bevy::log::info!(
             label = self.label,
             mb = size >> 20,
@@ -226,9 +227,11 @@ impl Array {
     }
 
     fn records(label: &str, bytes: u64, usage: BufferUsages, device: &RenderDevice) -> Self {
+        let wanted = bytes.max(WORD);
         Self::Buffer(device.create_buffer(&BufferDescriptor {
             label: Some(label),
-            size: bytes.max(WORD).next_multiple_of(COPY_BUFFER_ALIGNMENT),
+            size: wanted / COPY_BUFFER_ALIGNMENT * COPY_BUFFER_ALIGNMENT
+                + COPY_BUFFER_ALIGNMENT * u64::from(!wanted.is_multiple_of(COPY_BUFFER_ALIGNMENT)),
             usage: usage | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         }))
@@ -236,11 +239,12 @@ impl Array {
 }
 
 fn extent(words: u64) -> Extent3d {
-    let rows = words.div_ceil(ROW).max(1);
+    let rows = (words / ROW + u64::from(!words.is_multiple_of(ROW))).max(1);
     Extent3d {
         width: ROW as u32,
         height: rows.min(LAYER_ROWS) as u32,
-        depth_or_array_layers: rows.div_ceil(LAYER_ROWS).max(FEWEST_LAYERS) as u32,
+        depth_or_array_layers: (rows / LAYER_ROWS + u64::from(!rows.is_multiple_of(LAYER_ROWS)))
+            .max(FEWEST_LAYERS) as u32,
     }
 }
 
@@ -277,7 +281,7 @@ impl WordTexture {
     fn new(label: &str, bytes: u64, device: &RenderDevice) -> Self {
         let texture = device.create_texture(&TextureDescriptor {
             label: Some(label),
-            size: extent(bytes.div_ceil(WORD)),
+            size: extent(bytes / WORD + u64::from(!bytes.is_multiple_of(WORD))),
             mip_level_count: 1,
             sample_count: 1,
             dimension: TextureDimension::D2,
