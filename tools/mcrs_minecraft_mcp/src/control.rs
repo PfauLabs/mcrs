@@ -65,7 +65,7 @@ impl Session {
     }
 }
 
-pub fn timeout_of(line: &str) -> Duration {
+pub fn timeout_of(line: &str) -> Result<Duration, String> {
     let seconds = match Request::parse(line) {
         Ok(Request::Hold { ticks, .. } | Request::Attack { ticks }) => {
             f64::from(ticks) * SECONDS_PER_TICK
@@ -74,7 +74,8 @@ pub fn timeout_of(line: &str) -> Duration {
         Ok(Request::Type(text)) => text.chars().count() as f64 * 2.0 * SLOWEST_FRAME_SECONDS,
         _ => SECONDS_PER_TICK,
     };
-    Duration::try_from_secs_f64(10.0 + seconds * 4.0).unwrap_or(Duration::MAX)
+    Duration::try_from_secs_f64(10.0 + seconds * 4.0)
+        .map_err(|error| format!("no timeout for {line:?}: {error}"))
 }
 
 pub fn wait_until(

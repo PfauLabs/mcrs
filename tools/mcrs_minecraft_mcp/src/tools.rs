@@ -312,7 +312,7 @@ fn run_actions(handle: &Handle, actions: &Value) -> Result<Output, String> {
         .flatten()
         .filter_map(Value::as_str)
     {
-        let reply = session.ask(action, control::timeout_of(action))?;
+        let reply = session.ask(action, control::timeout_of(action)?)?;
         let failed = matches!(serde_json::from_str(&reply), Ok(Reply::Error(_)));
         report.push(format!("{action} -> {reply}"));
         if failed {
