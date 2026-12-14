@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 use core::mem::size_of;
 
+use mcrs_minecraft_numeric::insert_sorted_by_key;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::attribute_error::AttributeError;
@@ -173,14 +174,9 @@ impl AttributeSet {
     }
 
     fn insert(&mut self, instance: Instance) {
-        let number = instance.attribute.id().number();
-        let index = self
-            .instances
-            .partition_point(|present| present.attribute.id().number() < number);
-        self.instances.push(instance);
-        if let Some(tail) = self.instances.get_mut(index..) {
-            tail.rotate_right(1);
-        }
+        insert_sorted_by_key(&mut self.instances, instance, |present| {
+            present.attribute.id().number()
+        });
     }
 }
 
