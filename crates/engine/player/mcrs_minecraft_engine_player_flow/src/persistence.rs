@@ -1307,7 +1307,7 @@ mod tests {
         }
     }
 
-    fn hold_a_running_write(world: &mut World, opens_after: std::time::Duration) -> RunningWrite {
+    fn hold_a_running_write(world: &mut World) -> RunningWrite {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1325,11 +1325,6 @@ mod tests {
         world.insert_resource(PlayerSaveQueue {
             writers: FxHashMap::from_iter([(test_profile().id, BackgroundWriter::running(task))]),
             ..Default::default()
-        });
-        let valve = open.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(opens_after);
-            let _ = valve.send(());
         });
         RunningWrite { open, done }
     }
@@ -1362,7 +1357,12 @@ mod tests {
             ),
             transform: Transform::default(),
         });
-        let write = hold_a_running_write(world, std::time::Duration::from_millis(100));
+        let write = hold_a_running_write(world);
+        let valve = write.open.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let _ = valve.send(());
+        });
 
         let mut departures = Vec::new();
         crate::player_dimension_change::depart_players(world, &mut departures);
@@ -1388,7 +1388,7 @@ mod tests {
             .find(|owned| !owned.owns(ColumnPos::new(0, 0)))
             .unwrap();
         world.insert_resource(elsewhere);
-        let write = hold_a_running_write(world, std::time::Duration::from_secs(5));
+        let write = hold_a_running_write(world);
 
         let mut crossings = Vec::new();
         crate::cell_crossing::cross_players(world, &mut crossings);
@@ -1420,9 +1420,14 @@ mod tests {
         }
 
         queue_player_save(world, arrived[0], None, CaptureCause::Autosave);
-        std::thread::sleep(std::time::Duration::from_millis(200));
+        let mut queue = world.resource_mut::<PlayerSaveQueue>();
+        queue.reap();
         assert!(
-            read_player_dat(&dir, test_profile().id).unwrap().is_none(),
+            !write.is_done()
+                && queue
+                    .writers
+                    .get(&test_profile().id)
+                    .is_some_and(BackgroundWriter::has_pending),
             "the new write waits for the running one"
         );
 
