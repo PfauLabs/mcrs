@@ -22,8 +22,8 @@ impl ListFrame {
         let bottom = i64::from(area.y) + i64::from(area.height);
         Self {
             background_origin: GuiPoint::new(
-                saturate::saturate(right.rem_euclid(BACKGROUND_TILE)),
-                saturate::saturate((bottom + i64::from(shift)).rem_euclid(BACKGROUND_TILE)),
+                saturate::saturate(right & (BACKGROUND_TILE - 1)),
+                saturate::saturate((bottom + i64::from(shift)) & (BACKGROUND_TILE - 1)),
             ),
             header_separator: GuiRect::new(
                 area.x,
@@ -43,8 +43,7 @@ impl ListFrame {
 
 pub(crate) fn row_left(area: GuiRect, row_width: i32) -> i32 {
     saturate::saturate(
-        i64::from(area.x) + i64::from(area.width).div_euclid(2)
-            - i64::from(row_width).div_euclid(2),
+        i64::from(area.x) + (i64::from(area.width) >> 1) - (i64::from(row_width) >> 1),
     )
 }
 
@@ -58,7 +57,7 @@ pub(crate) fn scroll_area(
     ScrollArea {
         rect: area,
         content_height: saturate::saturate(rows_height.saturating_add(2 * i64::from(ROW_SPACE))),
-        wheel_step: row_height.div_euclid(2),
+        wheel_step: row_height >> 1,
         scrollbar_x: scrollbar_x(area, row_width),
         stored: offset,
     }

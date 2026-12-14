@@ -120,8 +120,9 @@ pub fn bake_named_entries(
         predicates: ints.len() + floats.len(),
     };
     let reaches = check(&links, offsets, &mut issues);
-    let (int_reaches, rest) = reaches.split_at(offsets.floats.min(reaches.len()));
-    let (float_reaches, predicate_reaches) = rest.split_at(floats.len().min(rest.len()));
+    let int_reaches = reaches.iter().take(offsets.floats);
+    let float_reaches = reaches.iter().skip(offsets.floats).take(floats.len());
+    let predicate_reaches = reaches.iter().skip(offsets.predicates);
     let entries = NamedEntries {
         ints: named(ints, int_reaches, || IntProvider::Fault),
         floats: named(floats, float_reaches, || FloatProvider::Fault),
@@ -156,7 +157,11 @@ fn link<'r>(
     }
 }
 
-fn named<N>(nodes: Vec<N>, outcomes: &[Outcome], fault: fn() -> N) -> Box<[NamedEntry<N>]> {
+fn named<'a, N>(
+    nodes: Vec<N>,
+    outcomes: impl Iterator<Item = &'a Outcome>,
+    fault: fn() -> N,
+) -> Box<[NamedEntry<N>]> {
     nodes
         .into_iter()
         .zip(outcomes)
@@ -242,10 +247,10 @@ fn cut_cycle(
             continue;
         }
         put(cut, member, true);
-        let (before, after) = members.split_at(position);
-        let path: Vec<&str> = after
+        let path: Vec<&str> = members
             .iter()
-            .chain(before)
+            .skip(position)
+            .chain(members.iter().take(position))
             .chain([&member])
             .filter_map(|node| links.get(*node))
             .map(|link| link.name.as_str())

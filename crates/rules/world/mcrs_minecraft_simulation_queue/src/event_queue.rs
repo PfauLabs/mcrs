@@ -72,6 +72,10 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         Self::default()
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length"
+    )]
     pub fn queue(&mut self, event: QueuedEvent<B>) -> Queued {
         if !self.undelivered.insert(event.event) {
             return Queued::Duplicate;
@@ -84,6 +88,10 @@ impl<B: Copy + Eq + Hash + Debug> EventQueue<B> {
         Queued::Accepted
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length"
+    )]
     pub fn next_eligible<E>(&mut self, bound: u32, mut eligible: E) -> Drained<B>
     where
         E: FnMut(SectionPos) -> bool,

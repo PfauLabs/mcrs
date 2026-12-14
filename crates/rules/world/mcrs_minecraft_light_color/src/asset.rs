@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 pub struct LightColor(pub [u8; 3]);
 
 impl<'de> Deserialize<'de> for LightColor {
+    #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let text = String::deserialize(d)?;
         let invalid = || de::Error::custom(format!("expected a `#rrggbb` colour, got `{text}`"));

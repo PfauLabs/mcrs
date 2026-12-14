@@ -569,7 +569,7 @@ impl EditBox {
 
     fn view(&self, rect: GuiRect, width: &impl Fn(&str) -> i32) -> View {
         let (x, y, inner) = if self.look.border() {
-            let inset = rect.height.saturating_sub(GLYPH_HEIGHT).div_euclid(2);
+            let inset = rect.height.saturating_sub(GLYPH_HEIGHT) >> 1;
             (
                 rect.x.saturating_add(BORDER_INSET),
                 rect.y.saturating_add(inset),

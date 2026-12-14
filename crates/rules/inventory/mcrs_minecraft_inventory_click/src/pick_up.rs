@@ -85,7 +85,7 @@ pub(crate) fn on_entry<M: Menu<Slot = S::Slot>, S: Slots>(
                 left: into,
                 right: from,
             }),
-            MouseButton::Secondary => split(into, from, held.count.div_ceil(2)),
+            MouseButton::Secondary => split(into, from, held.count / 2 + held.count % 2),
         },
         (Some(held), Some(carried)) if view.place(&target, carried) => {
             if view.same(held, carried) {

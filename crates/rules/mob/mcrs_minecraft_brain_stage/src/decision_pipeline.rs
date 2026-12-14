@@ -76,6 +76,10 @@ impl DecisionPipeline {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length"
+    )]
     pub fn issue(&mut self, tick: u64) {
         if self.slots.iter().any(|slot| slot.tick() == tick) {
             return;
@@ -84,6 +88,10 @@ impl DecisionPipeline {
         self.slots.insert(at, Slot::Pending(tick));
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length"
+    )]
     pub fn ready(&mut self, decisions: IssuedDecisions) {
         let tick = decisions.tick;
         let at = self.slots.partition_point(|slot| slot.tick() < tick);
@@ -115,7 +123,8 @@ impl DecisionPipeline {
         let due = self.slots.partition_point(|slot| slot.tick() <= last);
         match self
             .slots
-            .range(..due)
+            .iter()
+            .take(due)
             .find(|slot| matches!(slot, Slot::Pending(_)))
         {
             Some(pending) => Err(Wait {

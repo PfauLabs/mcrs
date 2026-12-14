@@ -97,7 +97,13 @@ impl CreativeScroll {
     }
 
     const fn row_count(self) -> i32 {
-        let rows = self.content_len.div_ceil(GRID_COLUMNS as usize);
+        let columns = GRID_COLUMNS as usize;
+        let extra = if self.content_len.is_multiple_of(columns) {
+            0
+        } else {
+            1
+        };
+        let rows = self.content_len / columns + extra;
         let rows = if rows > i32::MAX as usize {
             i32::MAX
         } else {

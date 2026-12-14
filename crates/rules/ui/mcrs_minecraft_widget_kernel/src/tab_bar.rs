@@ -93,7 +93,7 @@ impl TabBar {
         let bar_width = (i64::from(screen_width.min(MAX_BAR_WIDTH)) - i64::from(BAR_MARGIN)).max(0);
         let count = i64::try_from(self.tabs.len()).unwrap_or(i64::MAX);
         let tab_width = even(bar_width.checked_div_euclid(count).unwrap_or(0));
-        let left = even((i64::from(screen_width) - bar_width).div_euclid(2));
+        let left = even((i64::from(screen_width) - bar_width) >> 1);
         GuiRect::new(
             saturate::saturate(left),
             0,
@@ -133,8 +133,7 @@ impl TabBar {
             rect.width.saturating_sub(LABEL_INSET.saturating_mul(2)),
             rect.height.saturating_sub(top),
         );
-        let centre =
-            saturate::saturate((i64::from(area.x) + i64::from(area.right())).div_euclid(2));
+        let centre = saturate::saturate((i64::from(area.x) + i64::from(area.right())) >> 1);
         Some(CaptionLayout::label(area, centre, text_width, now_ms))
     }
 
@@ -155,7 +154,7 @@ impl TabBar {
             rect.width
                 .saturating_sub(BACKGROUND_INSET.saturating_mul(2)),
         );
-        let left = i64::from(rect.x) + (i64::from(rect.width) - i64::from(width)).div_euclid(2);
+        let left = i64::from(rect.x) + ((i64::from(rect.width) - i64::from(width)) >> 1);
         Some(GuiRect::new(
             saturate::saturate(left),
             rect.bottom().saturating_sub(LINE_ABOVE_BOTTOM),
@@ -284,7 +283,7 @@ impl TabBar {
 }
 
 fn even(value: i64) -> i64 {
-    value.saturating_add(value.rem_euclid(2))
+    value.saturating_add(value & 1)
 }
 
 #[non_exhaustive]

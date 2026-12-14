@@ -32,7 +32,8 @@ impl LookAtPlayerGoal {
 
     pub fn start<W: ?Sized>(&mut self, turn: &Turn<'_, W>) {
         let draw = KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_COUNT).below(40);
-        self.count = u8::try_from((40 + draw).div_ceil(2)).unwrap_or(u8::MAX);
+        let total = 40 + draw;
+        self.count = u8::try_from(total / 2 + total % 2).unwrap_or(u8::MAX);
     }
 
     pub fn tick<W: ?Sized>(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) {

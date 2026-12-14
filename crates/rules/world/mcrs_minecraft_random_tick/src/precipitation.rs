@@ -4,7 +4,8 @@ use mcrs_voxel::ColumnPos;
 
 pub const PRECIPITATION_GATE: u32 = 48;
 
-pub const PRECIPITATION_TILE: i32 = 4;
+const PRECIPITATION_TILE_SHIFT: u32 = 2;
+pub const PRECIPITATION_TILE: i32 = 1 << PRECIPITATION_TILE_SHIFT;
 
 const BINOMIAL_CHUNK: u32 = 4096;
 
@@ -79,8 +80,8 @@ fn binomial_by_inversion(trials: u32, random: &mut LegacyRandom) -> u32 {
 #[must_use]
 pub fn block_tile(column: ColumnPos) -> ColumnPos {
     ColumnPos::new(
-        column.x.div_euclid(PRECIPITATION_TILE),
-        column.z.div_euclid(PRECIPITATION_TILE),
+        column.x >> PRECIPITATION_TILE_SHIFT,
+        column.z >> PRECIPITATION_TILE_SHIFT,
     )
 }
 

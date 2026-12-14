@@ -80,7 +80,7 @@ impl WidgetList {
 
     #[must_use]
     pub fn option_origin(screen_width: i32, row: GuiRect, column: i32) -> GuiPoint {
-        let left = i64::from(screen_width).div_euclid(2) - i64::from(OPTION_ROW_WIDTH / 2)
+        let left = (i64::from(screen_width) >> 1) - i64::from(OPTION_ROW_WIDTH / 2)
             + OPTION_COLUMN_STEP * i64::from(column);
         GuiPoint::new(
             saturate::saturate(left),
@@ -100,9 +100,7 @@ impl WidgetList {
         let space = if row == 0 { 0 } else { SECTION_LABEL_HEIGHT };
         let width = text.width.saturating_add(SECTION_LABEL_PADDING);
         Some(GuiRect::new(
-            saturate::saturate(
-                i64::from(screen_width).div_euclid(2) - i64::from(width).div_euclid(2),
-            ),
+            saturate::saturate((i64::from(screen_width) >> 1) - (i64::from(width) >> 1)),
             row_rect
                 .y
                 .saturating_add(OPTION_WIDGET_TOP)

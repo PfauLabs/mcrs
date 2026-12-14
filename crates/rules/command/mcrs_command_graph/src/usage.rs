@@ -29,6 +29,10 @@ impl<A, R, H> Graph<A, R, H> {
         }
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "first_start is an earlier length of out, so it lies on a char boundary"
+    )]
     pub fn short_usage<S>(
         &self,
         id: NodeId,

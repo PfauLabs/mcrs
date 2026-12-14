@@ -29,8 +29,8 @@ impl CreativeGeometry {
     ) -> Self {
         Self {
             window: GuiPoint::new(
-                screen_width.saturating_sub(WINDOW_WIDTH).div_euclid(2),
-                screen_height.saturating_sub(WINDOW_HEIGHT).div_euclid(2),
+                screen_width.saturating_sub(WINDOW_WIDTH) >> 1,
+                screen_height.saturating_sub(WINDOW_HEIGHT) >> 1,
             ),
             selected,
             visible,

@@ -74,6 +74,10 @@ impl<B> TileBrains<B> {
             })
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length, and the five arrays have the same length"
+    )]
     pub(crate) fn insert(
         &mut self,
         mob: EntityId,
@@ -90,6 +94,10 @@ impl<B> TileBrains<B> {
         self.brains.insert(at, brain);
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "binary_search returned an index inside keys, and the five arrays have the same length"
+    )]
     pub(crate) fn remove(&mut self, key: &EntityUuid) -> Option<Removed<B>> {
         let at = self.keys.binary_search(key).ok()?;
         if at >= self.ids.len() {

@@ -197,7 +197,8 @@ fn solid_bits(lines: &[Box<[f64]>; 3], boxes: &[Aabb]) -> Box<[u64]> {
         })
         .collect();
     let [nx, ny, nz] = lines.each_ref().map(|axis| axis.len().saturating_sub(1));
-    let mut bits = vec![0_u64; (nx * ny * nz).div_ceil(64)];
+    let cells = nx * ny * nz;
+    let mut bits = vec![0_u64; cells / 64 + usize::from(cells % 64 != 0)];
     for [rx, ry, rz] in &ranges {
         for x in rx.clone() {
             for y in ry.clone() {

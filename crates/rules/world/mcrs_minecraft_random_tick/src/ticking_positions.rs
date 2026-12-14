@@ -25,6 +25,10 @@ impl TickingPositions {
         });
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "binary_search returns an index of at most the length, and Ok an index inside"
+    )]
     pub fn record(
         &mut self,
         at: LocalPos,

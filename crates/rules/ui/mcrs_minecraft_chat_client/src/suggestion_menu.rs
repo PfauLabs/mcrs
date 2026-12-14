@@ -69,8 +69,8 @@ impl SuggestionMenu {
         let count = self.entries.len();
         let Some(selected) = isize::try_from(count)
             .ok()
-            .filter(|&count| count > 0)
-            .map(|count| index.rem_euclid(count).unsigned_abs())
+            .and_then(|count| index.checked_rem_euclid(count))
+            .map(isize::unsigned_abs)
         else {
             return;
         };

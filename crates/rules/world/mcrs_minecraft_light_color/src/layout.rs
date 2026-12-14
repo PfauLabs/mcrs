@@ -140,7 +140,7 @@ pub fn lanes(types: &[LightType], colours: &LightColors) -> Vec<Lane> {
 }
 
 pub fn lane_words(lanes: usize) -> u32 {
-    lanes.div_ceil(4) as u32
+    (lanes / 4 + usize::from(!lanes.is_multiple_of(4))) as u32
 }
 
 pub fn job_words(
