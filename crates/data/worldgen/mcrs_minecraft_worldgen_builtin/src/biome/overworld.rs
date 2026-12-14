@@ -65,16 +65,95 @@ fn swamp_biome(mobs: Mobs, generation: Generation) -> Draft {
         .grass_modifier(GrassColorModifier::Swamp)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum OldGrowthTaiga {
+    Pine,
+    Spruce,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum JungleKind {
+    Regular,
+    Sparse,
+    Bamboo,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Trees {
+    Without,
+    With,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PlainsKind {
+    Plain,
+    Sunflower,
+    Snowy,
+    IceSpikes,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SavannaKind {
+    Plain,
+    Plateau,
+    Shattered,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Depth {
+    Shallow,
+    Deep,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ForestKind {
+    Plain,
+    Flower,
+    Birch,
+    TallBirch,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Snow {
+    Bare,
+    Snowy,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DarkForestKind {
+    Dark,
+    Pale,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Ice {
+    Open,
+    Frozen,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BeachKind {
+    Sandy,
+    Snowy,
+    Stony,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum GroveKind {
+    Meadow,
+    Cherry,
+}
+
 fn overworld_generation() -> Generation {
     let mut g = Generation::default();
     overworld_features(&mut g);
     g
 }
 
-pub fn old_growth_taiga(spruce: bool) -> Draft {
+pub fn old_growth_taiga(kind: OldGrowthTaiga) -> Draft {
     let mut m = Mobs::default();
     m.taiga_animals();
-    let (trees, temperature) = if spruce {
+    let (trees, temperature) = if kind == OldGrowthTaiga::Spruce {
         m.common_spawns();
         (placed_feature_keys::TREES_OLD_GROWTH_SPRUCE_TAIGA, 0.25)
     } else {
@@ -96,11 +175,11 @@ pub fn old_growth_taiga(spruce: bool) -> Draft {
 pub fn sparse_jungle() -> Draft {
     let mut m = Mobs::default();
     m.base_jungle_spawns().spawn(WOLF, 8, 2, 4);
-    base_jungle(0.8, false, true, m).music(sound_event_keys::MUSIC_OVERWORLD_SPARSE_JUNGLE)
+    base_jungle(0.8, JungleKind::Sparse, m).music(sound_event_keys::MUSIC_OVERWORLD_SPARSE_JUNGLE)
 }
 
-pub fn jungle(bamboo: bool) -> Draft {
-    let (panda_weight, ocelot_max_count, sound) = if bamboo {
+pub fn jungle(kind: JungleKind) -> Draft {
+    let (panda_weight, ocelot_max_count, sound) = if kind == JungleKind::Bamboo {
         (80, 1, sound_event_keys::MUSIC_OVERWORLD_BAMBOO_JUNGLE)
     } else {
         (1, 3, sound_event_keys::MUSIC_OVERWORLD_JUNGLE)
@@ -110,13 +189,13 @@ pub fn jungle(bamboo: bool) -> Draft {
         .spawn(PARROT, 40, 1, 2)
         .spawn(PANDA, panda_weight, 1, 2)
         .spawn_as(OCELOT, MobCategory::Monster, 2, 1, ocelot_max_count);
-    base_jungle(0.9, bamboo, false, m)
+    base_jungle(0.9, kind, m)
         .music(sound)
         .with(INCREASED_FIRE_BURNOUT, true)
 }
 
-fn base_jungle(downfall: f32, bamboo: bool, sparse: bool, mobs: Mobs) -> Draft {
-    let (trees, melons) = if sparse {
+fn base_jungle(downfall: f32, kind: JungleKind, mobs: Mobs) -> Draft {
+    let (trees, melons) = if kind == JungleKind::Sparse {
         (
             placed_feature_keys::TREES_SPARSE_JUNGLE,
             placed_feature_keys::PATCH_MELON_SPARSE,
@@ -128,10 +207,10 @@ fn base_jungle(downfall: f32, bamboo: bool, sparse: bool, mobs: Mobs) -> Draft {
         )
     };
     let mut g = overworld_generation();
-    if bamboo {
+    if kind == JungleKind::Bamboo {
         bamboo_vegetation(&mut g);
     } else {
-        if !sparse {
+        if kind != JungleKind::Sparse {
             light_bamboo_vegetation(&mut g);
         }
         g.feature(VegetalDecoration, trees);
@@ -144,11 +223,11 @@ fn base_jungle(downfall: f32, bamboo: bool, sparse: bool, mobs: Mobs) -> Draft {
     base_biome(0.95, downfall, mobs, g)
 }
 
-pub fn windswept_hills(more_trees: bool) -> Draft {
+pub fn windswept_hills(trees: Trees) -> Draft {
     let mut m = Mobs::default();
     m.farm_animals().spawn(LLAMA, 5, 4, 6).common_spawns();
     let mut g = overworld_generation();
-    if more_trees {
+    if trees == Trees::With {
         mountain_forest_trees(&mut g);
     } else {
         mountain_trees(&mut g);
@@ -174,10 +253,11 @@ pub fn desert() -> Draft {
     arid_biome(m, g).music(sound_event_keys::MUSIC_OVERWORLD_DESERT)
 }
 
-pub fn plains(sunflower: bool, snowy: bool, spikes: bool) -> Draft {
+pub fn plains(kind: PlainsKind) -> Draft {
     let mut m = Mobs::default();
     let mut g = overworld_generation();
-    let biome = if snowy {
+    let spikes = kind == PlainsKind::IceSpikes;
+    let biome = if matches!(kind, PlainsKind::Snowy | PlainsKind::IceSpikes) {
         m.snowy_spawns(!spikes)
             .spawn(FROSTBITE, if spikes { 25 } else { 10 }, 4, 4);
         if spikes {
@@ -196,7 +276,7 @@ pub fn plains(sunflower: bool, snowy: bool, spikes: bool) -> Draft {
     } else {
         m.plains_spawns();
         plain_grass(&mut g);
-        if sunflower {
+        if kind == PlainsKind::Sunflower {
             g.feature(VegetalDecoration, placed_feature_keys::PATCH_SUNFLOWER);
         } else {
             bushes(&mut g);
@@ -219,9 +299,9 @@ pub fn mushroom_fields() -> Draft {
         .with(CAN_PILLAGER_PATROL_SPAWN, false)
 }
 
-pub fn savanna(shattered: bool, plateau: bool) -> Draft {
+pub fn savanna(kind: SavannaKind) -> Draft {
     let mut g = overworld_generation();
-    if shattered {
+    if kind == SavannaKind::Shattered {
         shattered_savanna_trees(&mut g);
         default_flowers(&mut g);
         shattered_savanna_grass(&mut g);
@@ -238,13 +318,13 @@ pub fn savanna(shattered: bool, plateau: bool) -> Draft {
         .spawn(DONKEY, 1, 1, 1)
         .spawn(ARMADILLO, 10, 2, 3)
         .common_spawn_with_zombie_horse();
-    if plateau {
+    if kind == SavannaKind::Plateau {
         m.spawn(LLAMA, 8, 4, 4).spawn(WOLF, 8, 4, 8);
     }
     arid_biome(m, g)
 }
 
-pub fn badlands(wooded: bool) -> Draft {
+pub fn badlands(trees: Trees) -> Draft {
     let mut m = Mobs::default();
     m.farm_animals().common_spawns().spawn(ARMADILLO, 6, 1, 2);
     let mut g = Generation::default();
@@ -252,7 +332,7 @@ pub fn badlands(wooded: bool) -> Draft {
     default_ores(&mut g);
     extra_gold(&mut g);
     default_soft_disks(&mut g);
-    let creature_spawn_probability = if wooded {
+    let creature_spawn_probability = if trees == Trees::With {
         m.spawn(WOLF, 2, 4, 8);
         badlands_trees(&mut g);
         0.04
@@ -283,13 +363,13 @@ fn base_ocean_generation() -> Generation {
     g
 }
 
-pub fn cold_ocean(deep: bool) -> Draft {
+pub fn cold_ocean(depth: Depth) -> Draft {
     let mut m = Mobs::default();
     m.ocean_spawns(3, 4, 15)
         .spawn(SALMON, 15, 1, 5)
         .spawn(NAUTILUS, 2, 1, 1);
     let mut g = base_ocean_generation();
-    let seagrass = if deep {
+    let seagrass = if depth == Depth::Deep {
         placed_feature_keys::SEAGRASS_DEEP_COLD
     } else {
         placed_feature_keys::SEAGRASS_COLD
@@ -299,13 +379,13 @@ pub fn cold_ocean(deep: bool) -> Draft {
     base_ocean(m, g).water(COLD_WATER_COLOR)
 }
 
-pub fn ocean(deep: bool) -> Draft {
+pub fn ocean(depth: Depth) -> Draft {
     let mut m = Mobs::default();
     m.ocean_spawns(1, 4, 10)
         .spawn(DOLPHIN, 1, 1, 2)
         .spawn(NAUTILUS, 5, 1, 1);
     let mut g = base_ocean_generation();
-    let seagrass = if deep {
+    let seagrass = if depth == Depth::Deep {
         placed_feature_keys::SEAGRASS_DEEP
     } else {
         placed_feature_keys::SEAGRASS_NORMAL
@@ -315,9 +395,9 @@ pub fn ocean(deep: bool) -> Draft {
     base_ocean(m, g)
 }
 
-pub fn lukewarm_ocean(deep: bool) -> Draft {
+pub fn lukewarm_ocean(depth: Depth) -> Draft {
     let mut m = Mobs::default();
-    let seagrass = if deep {
+    let seagrass = if depth == Depth::Deep {
         m.ocean_spawns(8, 4, 8);
         placed_feature_keys::SEAGRASS_DEEP_WARM
     } else {
@@ -355,7 +435,7 @@ pub fn warm_ocean() -> Draft {
         .water(4445678)
 }
 
-pub fn frozen_ocean(deep: bool) -> Draft {
+pub fn frozen_ocean(depth: Depth) -> Draft {
     let mut m = Mobs::default();
     m.spawn(SQUID, 1, 1, 4)
         .spawn(SALMON, 15, 1, 5)
@@ -370,16 +450,16 @@ pub fn frozen_ocean(deep: bool) -> Draft {
     overworld_features(&mut g);
     blue_ice(&mut g);
     ocean_vegetation(&mut g);
-    base_biome(if deep { 0.5 } else { 0.0 }, 0.5, m, g)
+    base_biome(if depth == Depth::Deep { 0.5 } else { 0.0 }, 0.5, m, g)
         .temperature_modifier(TemperatureModifier::Frozen)
         .water(FROZEN_WATER_COLOR)
 }
 
-pub fn forest(birch: bool, tall: bool, flower: bool) -> Draft {
+pub fn forest(kind: ForestKind) -> Draft {
     let mut m = Mobs::default();
     m.farm_animals().common_spawns();
     let mut g = overworld_generation();
-    let music = if flower {
+    let music = if kind == ForestKind::Flower {
         g.features(
             VegetalDecoration,
             &[
@@ -393,12 +473,12 @@ pub fn forest(birch: bool, tall: bool, flower: bool) -> Draft {
         sound_event_keys::MUSIC_OVERWORLD_FLOWER_FOREST
     } else {
         forest_flowers(&mut g);
-        if !birch {
+        if !matches!(kind, ForestKind::Birch | ForestKind::TallBirch) {
             other_birch_trees(&mut g);
             m.spawn(WOLF, 5, 4, 4);
         } else {
             birch_forest_flowers(&mut g);
-            if tall {
+            if kind == ForestKind::TallBirch {
                 tall_birch_trees(&mut g);
             } else {
                 birch_trees(&mut g);
@@ -410,11 +490,15 @@ pub fn forest(birch: bool, tall: bool, flower: bool) -> Draft {
         FOREST_MUSIC
     };
     mushrooms_and_extra_vegetation(&mut g);
-    let (temperature, downfall) = if birch { (0.6, 0.6) } else { (0.7, 0.8) };
+    let (temperature, downfall) = if matches!(kind, ForestKind::Birch | ForestKind::TallBirch) {
+        (0.6, 0.6)
+    } else {
+        (0.7, 0.8)
+    };
     base_biome(temperature, downfall, m, g).music(music)
 }
 
-pub fn taiga(snowy: bool) -> Draft {
+pub fn taiga(snow: Snow) -> Draft {
     let mut m = Mobs::default();
     m.taiga_animals().common_spawns();
     let mut g = overworld_generation();
@@ -423,7 +507,7 @@ pub fn taiga(snowy: bool) -> Draft {
     default_flowers(&mut g);
     taiga_grass(&mut g);
     default_extra_vegetation(&mut g);
-    let (temperature, downfall, water) = if snowy {
+    let (temperature, downfall, water) = if snow == Snow::Snowy {
         rare_berry_bushes(&mut g);
         (-0.5, 0.4, COLD_WATER_COLOR)
     } else {
@@ -433,12 +517,12 @@ pub fn taiga(snowy: bool) -> Draft {
     base_biome(temperature, downfall, m, g).water(water)
 }
 
-pub fn dark_forest(pale_garden: bool) -> Draft {
+pub fn dark_forest(kind: DarkForestKind) -> Draft {
     let mut m = Mobs::default();
     m.common_spawns();
     let mut g = overworld_generation();
     let biome = climate(0.7, 0.8);
-    let biome = if pale_garden {
+    let biome = if kind == DarkForestKind::Pale {
         g.features(
             VegetalDecoration,
             &[
@@ -515,7 +599,7 @@ pub fn mangrove_swamp() -> Draft {
         .foliage(9285927)
 }
 
-pub fn river(frozen: bool) -> Draft {
+pub fn river(ice: Ice) -> Draft {
     let mut m = Mobs::default();
     m.spawn(SQUID, 2, 1, 4)
         .spawn(SALMON, 5, 1, 5)
@@ -524,7 +608,7 @@ pub fn river(frozen: bool) -> Draft {
     water_trees(&mut g);
     bushes(&mut g);
     default_vegetation(&mut g);
-    let (temperature, water) = if frozen {
+    let (temperature, water) = if ice == Ice::Frozen {
         m.spawn(DROWNED, 1, 1, 1)
             .spawn(FROSTBITE, 25, 4, 4)
             .spawn(STRAY, 95, 4, 4);
@@ -539,12 +623,12 @@ pub fn river(frozen: bool) -> Draft {
         .water(water)
 }
 
-pub fn beach(snowy: bool, stony: bool) -> Draft {
+pub fn beach(kind: BeachKind) -> Draft {
     let mut m = Mobs::default();
-    let (temperature, downfall, water) = match (snowy, stony) {
-        (true, _) => (0.05, 0.3, COLD_WATER_COLOR),
-        (false, true) => (0.2, 0.3, Draft::NORMAL_WATER_COLOR),
-        (false, false) => {
+    let (temperature, downfall, water) = match kind {
+        BeachKind::Snowy => (0.05, 0.3, COLD_WATER_COLOR),
+        BeachKind::Stony => (0.2, 0.3, Draft::NORMAL_WATER_COLOR),
+        BeachKind::Sandy => {
             m.spawn(TURTLE, 5, 2, 5);
             (0.8, 0.4, Draft::NORMAL_WATER_COLOR)
         }
@@ -564,12 +648,12 @@ pub fn the_void() -> Draft {
     base_biome(0.5, 0.5, Mobs::none(), g).precipitation(false)
 }
 
-pub fn meadow_or_cherry_grove(cherry_grove: bool) -> Draft {
+pub fn meadow_or_cherry_grove(kind: GroveKind) -> Draft {
     let mut m = Mobs::default();
     let mut g = overworld_generation();
     plain_grass(&mut g);
     let biome = climate(0.5, 0.8);
-    let biome = if cherry_grove {
+    let biome = if kind == GroveKind::Cherry {
         m.spawn(PIG, 1, 1, 2);
         cherry_grove_vegetation(&mut g);
         biome

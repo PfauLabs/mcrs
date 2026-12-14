@@ -89,8 +89,14 @@ fn base_biome(mobs: Mobs, generation: Generation) -> Draft {
         .generation(generation)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NetherFire {
+    Plain,
+    Soul,
+}
+
 fn nether_generation(
-    soul_fire: bool,
+    fire: NetherFire,
     patches: &[PlacedFeatureKey],
     ores: &[PlacedFeatureKey],
 ) -> Generation {
@@ -104,7 +110,7 @@ fn nether_generation(
                 placed_feature_keys::PATCH_FIRE,
             ],
         );
-    if soul_fire {
+    if fire == NetherFire::Soul {
         g.feature(UndergroundDecoration, placed_feature_keys::PATCH_SOUL_FIRE);
     }
     g.features(
@@ -136,7 +142,7 @@ pub fn nether_wastes() -> Draft {
         .spawn(PIGLIN, 15, 4, 4)
         .spawn(STRIDER, 60, 1, 2);
     let mut g = nether_generation(
-        true,
+        NetherFire::Soul,
         &[
             placed_feature_keys::BROWN_MUSHROOM_NETHER,
             placed_feature_keys::RED_MUSHROOM_NETHER,
@@ -165,7 +171,7 @@ pub fn soul_sand_valley() -> Draft {
         m.cost(mob, 0.7, 0.15);
     }
     let mut g = nether_generation(
-        true,
+        NetherFire::Soul,
         &[placed_feature_keys::PATCH_CRIMSON_ROOTS],
         &[placed_feature_keys::ORE_SOUL_SAND],
     );
@@ -242,7 +248,7 @@ pub fn crimson_forest() -> Draft {
         .spawn(HOGLIN, 9, 3, 4)
         .spawn(PIGLIN, 5, 3, 4)
         .spawn(STRIDER, 60, 1, 2);
-    let mut g = nether_generation(false, &[], &[]);
+    let mut g = nether_generation(NetherFire::Plain, &[], &[]);
     default_mushrooms(&mut g);
     g.features(
         VegetalDecoration,
@@ -273,7 +279,7 @@ pub fn warped_forest() -> Draft {
     m.spawn(ENDERMAN, 1, 4, 4)
         .spawn(STRIDER, 60, 1, 2)
         .cost(ENDERMAN, 1.0, 0.12);
-    let mut g = nether_generation(true, &[], &[]);
+    let mut g = nether_generation(NetherFire::Soul, &[], &[]);
     default_mushrooms(&mut g);
     g.features(
         VegetalDecoration,

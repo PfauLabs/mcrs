@@ -21,8 +21,32 @@ fn amplified_jaggedness(jaggedness: f32) -> f32 {
     jaggedness * 2.0
 }
 
-fn amplify(spline: ProtoSpline, amplified: bool, f: fn(f32) -> f32) -> ProtoSpline {
-    if amplified {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Amplification {
+    Standard,
+    Amplified,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shattering {
+    Intact,
+    Shattered,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hills {
+    Gentle,
+    Extreme,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RidgeShape {
+    Peaked,
+    Saddle,
+}
+
+fn amplify(spline: ProtoSpline, amplification: Amplification, f: fn(f32) -> f32) -> ProtoSpline {
+    if amplification == Amplification::Amplified {
         spline.map_values(f)
     } else {
         spline
@@ -33,11 +57,51 @@ fn peaks_and_valleys(weirdness: f32) -> f32 {
     -((weirdness.abs() - 0.6666667).abs() - 0.33333334) * 3.0
 }
 
-pub fn offset(c: &Coordinates, amplified: bool) -> Result<ProtoSpline, SplineError> {
-    let beach = erosion_offset(c, -0.15, 0.0, 0.0, 0.1, 0.0, -0.03, false, false)?;
-    let low = erosion_offset(c, -0.1, 0.03, 0.1, 0.1, 0.01, -0.03, false, false)?;
-    let mid = erosion_offset(c, -0.1, 0.03, 0.1, 0.7, 0.01, -0.03, true, true)?;
-    let high = erosion_offset(c, -0.05, 0.03, 0.1, 1.0, 0.01, 0.01, true, true)?;
+pub fn offset(c: &Coordinates, amplification: Amplification) -> Result<ProtoSpline, SplineError> {
+    let beach = erosion_offset(
+        c,
+        -0.15,
+        0.0,
+        0.0,
+        0.1,
+        0.0,
+        -0.03,
+        Hills::Gentle,
+        RidgeShape::Peaked,
+    )?;
+    let low = erosion_offset(
+        c,
+        -0.1,
+        0.03,
+        0.1,
+        0.1,
+        0.01,
+        -0.03,
+        Hills::Gentle,
+        RidgeShape::Peaked,
+    )?;
+    let mid = erosion_offset(
+        c,
+        -0.1,
+        0.03,
+        0.1,
+        0.7,
+        0.01,
+        -0.03,
+        Hills::Extreme,
+        RidgeShape::Saddle,
+    )?;
+    let high = erosion_offset(
+        c,
+        -0.05,
+        0.03,
+        0.1,
+        1.0,
+        0.01,
+        0.01,
+        Hills::Extreme,
+        RidgeShape::Saddle,
+    )?;
     let offset = SplinePoints::new(&c.continents)
         .value(-1.1, 0.044)
         .value(-1.02, -0.2222)
@@ -50,33 +114,36 @@ pub fn offset(c: &Coordinates, amplified: bool) -> Result<ProtoSpline, SplineErr
         .spline(0.25, &mid)
         .spline(1.0, &high)
         .build()?;
-    Ok(amplify(offset, amplified, amplified_offset))
+    Ok(amplify(offset, amplification, amplified_offset))
 }
 
-pub fn factor(c: &Coordinates, amplified: bool) -> Result<ProtoSpline, SplineError> {
-    let inland = |base: f32, shattered: bool| -> Result<ProtoSpline, SplineError> {
+pub fn factor(c: &Coordinates, amplification: Amplification) -> Result<ProtoSpline, SplineError> {
+    let inland = |base: f32, shattering: Shattering| -> Result<ProtoSpline, SplineError> {
         Ok(amplify(
-            erosion_factor(c, base, shattered)?,
-            amplified,
+            erosion_factor(c, base, shattering)?,
+            amplification,
             amplified_factor,
         ))
     };
     SplinePoints::new(&c.continents)
         .value(-0.19, 3.95)
-        .spline(-0.15, &erosion_factor(c, 6.25, true)?)
-        .spline(-0.1, &inland(5.47, true)?)
-        .spline(0.03, &inland(5.08, true)?)
-        .spline(0.06, &inland(4.69, false)?)
+        .spline(-0.15, &erosion_factor(c, 6.25, Shattering::Shattered)?)
+        .spline(-0.1, &inland(5.47, Shattering::Shattered)?)
+        .spline(0.03, &inland(5.08, Shattering::Shattered)?)
+        .spline(0.06, &inland(4.69, Shattering::Intact)?)
         .build()
 }
 
-pub fn jaggedness(c: &Coordinates, amplified: bool) -> Result<ProtoSpline, SplineError> {
+pub fn jaggedness(
+    c: &Coordinates,
+    amplification: Amplification,
+) -> Result<ProtoSpline, SplineError> {
     let jaggedness = SplinePoints::new(&c.continents)
         .value(-0.11, 0.0)
         .spline(0.03, &erosion_jaggedness(c, 1.0, 0.5, 0.0, 0.0)?)
         .spline(0.65, &erosion_jaggedness(c, 1.0, 1.0, 1.0, 0.0)?)
         .build()?;
-    Ok(amplify(jaggedness, amplified, amplified_jaggedness))
+    Ok(amplify(jaggedness, amplification, amplified_jaggedness))
 }
 
 fn erosion_jaggedness(
@@ -125,7 +192,11 @@ fn weirdness_jaggedness(c: &Coordinates, factor: f32) -> Result<ProtoSpline, Spl
         .build()
 }
 
-fn erosion_factor(c: &Coordinates, base: f32, shattered: bool) -> Result<ProtoSpline, SplineError> {
+fn erosion_factor(
+    c: &Coordinates,
+    base: f32,
+    shattering: Shattering,
+) -> Result<ProtoSpline, SplineError> {
     let weirdness = |from: (f32, f32), to: (f32, f32)| -> Result<ProtoSpline, SplineError> {
         SplinePoints::new(&c.weirdness)
             .value(from.0, from.1)
@@ -140,7 +211,7 @@ fn erosion_factor(c: &Coordinates, base: f32, shattered: bool) -> Result<ProtoSp
         .spline(-0.25, &base_spline)
         .spline(-0.1, &weirdness((-0.05, 2.67), (0.05, 6.3))?)
         .spline(0.03, &base_spline);
-    if shattered {
+    if shattering == Shattering::Shattered {
         let ridges_shattered = SplinePoints::new(&c.ridges)
             .value(-0.9, base)
             .spline(-0.69, &weirdness((0.0, base), (0.1, 0.625))?)
@@ -195,7 +266,7 @@ fn mountain_ridge_zero_point(modulation: f32) -> f32 {
 fn mountain_ridge(
     c: &Coordinates,
     modulation: f32,
-    saddle: bool,
+    ridge_shape: RidgeShape,
 ) -> Result<ProtoSpline, SplineError> {
     let at = |ridge: f32| mountain_continentalness(ridge, modulation);
     let (min, max) = (at(-1.0), at(1.0));
@@ -215,7 +286,7 @@ fn mountain_ridge(
             .build()
     } else {
         let derivative = (max - min) / (1.0 - -1.0);
-        let ridge = if saddle {
+        let ridge = if ridge_shape == RidgeShape::Saddle {
             ridge
                 .value(-1.0, min.max(0.2))
                 .sloped(0.0, lerp(0.5, min, max), derivative)
@@ -241,12 +312,13 @@ fn erosion_offset(
     mountain_factor: f32,
     plain: f32,
     swamp: f32,
-    extreme_hills: bool,
-    saddle: bool,
+    hills: Hills,
+    ridge_shape: RidgeShape,
 ) -> Result<ProtoSpline, SplineError> {
-    let very_low_erosion_mountains = mountain_ridge(c, lerp(mountain_factor, 0.6, 1.5), saddle)?;
-    let low_erosion_mountains = mountain_ridge(c, lerp(mountain_factor, 0.6, 1.0), saddle)?;
-    let mountains = mountain_ridge(c, mountain_factor, saddle)?;
+    let very_low_erosion_mountains =
+        mountain_ridge(c, lerp(mountain_factor, 0.6, 1.5), ridge_shape)?;
+    let low_erosion_mountains = mountain_ridge(c, lerp(mountain_factor, 0.6, 1.0), ridge_shape)?;
+    let mountains = mountain_ridge(c, mountain_factor, ridge_shape)?;
     let (half, most) = (0.5 * mountain_factor, 0.6 * mountain_factor);
     let wide_plateau = ridge_spline(c, low_valley - 0.15, half, half, half, most, 0.5)?;
     let narrow_plateau = ridge_spline(
@@ -267,16 +339,16 @@ fn erosion_offset(
         .spline(-0.35, &wide_plateau)
         .spline(-0.1, &narrow_plateau)
         .spline(0.2, &plains);
-    let erosion = if extreme_hills {
-        let hills = SplinePoints::new(&c.ridges)
+    let erosion = if hills == Hills::Extreme {
+        let extreme_hills = SplinePoints::new(&c.ridges)
             .value(-1.0, low_valley)
             .spline(-0.4, &plains)
             .value(0.0, tall_hill + 0.07)
             .build()?;
         erosion
             .spline(0.4, &plains)
-            .spline(0.45, &hills)
-            .spline(0.55, &hills)
+            .spline(0.45, &extreme_hills)
+            .spline(0.55, &extreme_hills)
             .spline(0.58, &plains)
     } else {
         erosion

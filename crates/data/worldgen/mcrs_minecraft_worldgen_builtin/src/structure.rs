@@ -160,7 +160,14 @@ fn smooth_slab(kind: &str) -> Cell {
     slab(Block::SmoothStoneSlab.as_static_str(), kind)
 }
 
-fn trapdoor(id: &str, facing: Direction, half: &str, open: bool) -> Cell {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrapdoorState {
+    Shut,
+    Open,
+}
+
+fn trapdoor(id: &str, facing: Direction, half: &str, state: TrapdoorState) -> Cell {
+    let open = state == TrapdoorState::Open;
     block(&format!(
         "{id}[facing={},half={half},open={open},powered=false,waterlogged=false]",
         facing.name()

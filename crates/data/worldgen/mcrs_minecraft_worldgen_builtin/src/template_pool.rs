@@ -23,9 +23,15 @@ use mcrs_minecraft_worldgen_feature::template::Projection;
 type ProcessorListKey = ResourceKey<'static, registry_keys::ProcessorList>;
 type Weight = Bounded<1, 150>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Vintage {
+    Current,
+    Legacy,
+}
+
 #[derive(Clone, Copy)]
 pub struct Template {
-    legacy: bool,
+    vintage: Vintage,
     name: &'static str,
     numbers: Option<(u32, u32, usize)>,
     processors: Option<ProcessorListKey>,
@@ -39,9 +45,9 @@ pub enum Piece {
     Empty,
 }
 
-const fn template(legacy: bool, name: &'static str) -> Template {
+const fn template(vintage: Vintage, name: &'static str) -> Template {
     Template {
-        legacy,
+        vintage,
         name,
         numbers: None,
         processors: None,
@@ -49,11 +55,11 @@ const fn template(legacy: bool, name: &'static str) -> Template {
 }
 
 pub const fn legacy(name: &'static str) -> Template {
-    template(true, name)
+    template(Vintage::Legacy, name)
 }
 
 pub const fn single(name: &'static str) -> Template {
-    template(false, name)
+    template(Vintage::Current, name)
 }
 
 impl Template {
@@ -131,7 +137,7 @@ impl Pool {
                     let processors = template.processors.or(self.processors);
                     let element =
                         SingleElement::new(location, processors.map(Into::into), projection);
-                    out.push(if template.legacy {
+                    out.push(if template.vintage == Vintage::Legacy {
                         PoolElement::LegacySingle(element)
                     } else {
                         PoolElement::Single(element)

@@ -50,8 +50,20 @@ kit! {
     yellow_wool: block(Block::YellowWool.as_static_str()),
 }
 
-fn boards(first: bool, last: bool) -> Slopes {
-    Slopes::boards([first, last])
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Boarded {
+    First,
+    Last,
+}
+
+fn boards(side: Boarded) -> Slopes {
+    Slopes::boards([side == Boarded::First, side == Boarded::Last])
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Lighting {
+    Dark,
+    Torchlit,
 }
 
 fn roof(c: &mut Canvas, gable: Gable, slopes: Slopes) {
@@ -89,7 +101,7 @@ fn market_stall(
     at: [i32; 3],
     (along, length): (Axis, i32),
     [even, odd]: [&Cell; 2],
-    lit: bool,
+    lighting: Lighting,
 ) {
     let [x, y, z] = at;
     let place = |c: &mut Canvas, cell: &Cell, u: i32, dy: i32, w: i32| {
@@ -116,7 +128,7 @@ fn market_stall(
                     place(c, &K.fence, u, dy, w);
                 }
             }
-            if lit {
+            if lighting == Lighting::Torchlit {
                 place(c, &S.torch, u, 1, 1);
             }
         }
@@ -419,7 +431,12 @@ fn plains_large_farm_1(c: &mut Canvas) {
 }
 
 fn trapdoor(facing: Direction, half: &str) -> Cell {
-    super::trapdoor(Block::OakTrapdoor.as_static_str(), facing, half, true)
+    super::trapdoor(
+        Block::OakTrapdoor.as_static_str(),
+        facing,
+        half,
+        TrapdoorState::Open,
+    )
 }
 
 fn corner_step(facing: Direction, shape: &str) -> Cell {
@@ -1061,7 +1078,11 @@ fn butcher_shop_2(c: &mut Canvas, v: Village) {
     c.fill(&S.pane, [3, 6], 2, [1, 5]);
     c.fill(&S.pane, 6, 6, [1, 5]);
 
-    roof(c, Gable::new(X, [0, 6], [0, 9], 4, 1), boards(true, false));
+    roof(
+        c,
+        Gable::new(X, [0, 6], [0, 9], 4, 1),
+        boards(Boarded::First),
+    );
     roof(c, Gable::new(X, [1, 5], [0, 3], 5, 1), BARE);
     c.solid(&K.planks, [0, 5, 2], [3, 5, 4]);
     c.solid(&stairs(OAK_STAIRS, West), [9, 4, 1], [9, 4, 5]);
@@ -1226,9 +1247,21 @@ fn fletcher_house_1(c: &mut Canvas, v: Village) {
     c.fill(&S.grass, 0, 0, [4, 8, 9, 10]);
     c.fill(&S.grass, 1, 0, [8, 10]);
 
-    ridged_roof(c, Gable::new(X, [3, 7], [3, 8], 5, 2), boards(false, true));
-    roof(c, Gable::new(Z, [3, 8], [0, 3], 4, 3), boards(true, false));
-    roof(c, Gable::new(Z, [3, 8], [7, 10], 4, 3), boards(false, true));
+    ridged_roof(
+        c,
+        Gable::new(X, [3, 7], [3, 8], 5, 2),
+        boards(Boarded::Last),
+    );
+    roof(
+        c,
+        Gable::new(Z, [3, 8], [0, 3], 4, 3),
+        boards(Boarded::First),
+    );
+    roof(
+        c,
+        Gable::new(Z, [3, 8], [7, 10], 4, 3),
+        boards(Boarded::Last),
+    );
     for (near, far, facing) in [(3, 2, South), (7, 8, North)] {
         c.place(&K.planks, 3, 4, near);
         c.each(&stairs(OAK_STAIRS, facing), &[[3, 4, far], [2, 4, near]]);
@@ -1286,9 +1319,21 @@ fn shepherds_house_1(c: &mut Canvas, v: Village) {
     c.fill(&K.planks, [2, 5], 4, 5..=7);
     c.fill(&K.planks, 2, 2, [5, 7]);
 
-    roof(c, Gable::new(Z, [1, 6], [0, 3], 3, 2), boards(true, false));
-    roof(c, Gable::new(Z, [1, 6], [9, 12], 3, 2), boards(false, true));
-    ridged_roof(c, Gable::new(X, [4, 8], [2, 6], 4, 2), boards(false, true));
+    roof(
+        c,
+        Gable::new(Z, [1, 6], [0, 3], 3, 2),
+        boards(Boarded::First),
+    );
+    roof(
+        c,
+        Gable::new(Z, [1, 6], [9, 12], 3, 2),
+        boards(Boarded::Last),
+    );
+    ridged_roof(
+        c,
+        Gable::new(X, [4, 8], [2, 6], 4, 2),
+        boards(Boarded::Last),
+    );
     c.fill(&K.planks, 3..=4, 4, [0..=4, 8..=12]);
     for (z, facing) in [(4, North), (8, South)] {
         c.place(&stairs(OAK_STAIRS, West), 5, 4, z);
@@ -1336,7 +1381,11 @@ fn plains_tool_smith_1(c: &mut Canvas) {
     roof(c, Gable::new(Z, [3, 8], [0, 11], 3, 3), BOARDED.from(1, 0));
     c.solid(&stairs(OAK_STAIRS, East), [3, 3, 0], [3, 3, 5]);
     c.fill(&top_stairs(OAK_STAIRS, West), 4, 3, [0, 11]);
-    roof(c, Gable::new(X, [6, 11], [1, 3], 3, 3), boards(true, false));
+    roof(
+        c,
+        Gable::new(X, [6, 11], [1, 3], 3, 3),
+        boards(Boarded::First),
+    );
     c.each(&stairs(OAK_STAIRS, South), &[[4, 4, 7], [4, 5, 8]]);
     c.solid(&stairs(OAK_STAIRS, North), [4, 5, 9], [5, 5, 9]);
     c.solid(wall, [2, 4, 8], [3, 4, 9]);
@@ -1375,9 +1424,21 @@ fn plains_tannery_1(c: &mut Canvas) {
     }
     c.scatter(&S.pane, 2, &[[6, 3], [6, 6], [4, 8]]);
 
-    roof(c, Gable::new(Z, [2, 7], [0, 4], 3, 3), boards(true, false));
-    ridged_roof(c, Gable::new(X, [5, 9], [1, 2], 3, 2), boards(true, false));
-    ridged_roof(c, Gable::new(Z, [2, 6], [8, 9], 4, 2), boards(false, true));
+    roof(
+        c,
+        Gable::new(Z, [2, 7], [0, 4], 3, 3),
+        boards(Boarded::First),
+    );
+    ridged_roof(
+        c,
+        Gable::new(X, [5, 9], [1, 2], 3, 2),
+        boards(Boarded::First),
+    );
+    ridged_roof(
+        c,
+        Gable::new(Z, [2, 6], [8, 9], 4, 2),
+        boards(Boarded::Last),
+    );
     c.solid(&stairs(OAK_STAIRS, West), [7, 3, 5], [7, 3, 9]);
     c.solid(&stairs(OAK_STAIRS, West), [6, 4, 5], [6, 4, 7]);
     c.solid(&stairs(OAK_STAIRS, West), [5, 5, 5], [5, 5, 7]);
@@ -1648,10 +1709,14 @@ fn plains_library_1(c: &mut Canvas) {
     c.place(wall, 3, 8, middle);
 
     let hall = |length: [i32; 2]| Gable::new(Z, [2, 10], length, 5, 4);
-    ridged_roof(c, hall([0, 4]), boards(true, false));
+    ridged_roof(c, hall([0, 4]), boards(Boarded::First));
     ridged_roof(c, hall([5, 11]), BARE.from(4, 0));
-    ridged_roof(c, hall([12, 16]), boards(false, true));
-    ridged_roof(c, Gable::new(X, [5, 11], [2, 4], 7, 3), boards(true, false));
+    ridged_roof(c, hall([12, 16]), boards(Boarded::Last));
+    ridged_roof(
+        c,
+        Gable::new(X, [5, 11], [2, 4], 7, 3),
+        boards(Boarded::First),
+    );
     for (sign, out) in [(-1, North), (1, South)] {
         let at = |distance: i32| middle + sign * distance;
         c.place(&stairs(OAK_STAIRS, East), 5, 8, at(3));
@@ -1694,8 +1759,20 @@ fn meeting_point_4(c: &mut Canvas, v: Village) {
     c.scatter(&S.tall_grass, 1, &[[0, 15], [1, 15]]);
     c.scatter(&K.dandelion, 1, &[[6, 7], [0, 14]]);
 
-    market_stall(c, [2, 1, 1], (X, 4), [&K.yellow_wool, &K.white_wool], true);
-    market_stall(c, [2, 1, 12], (X, 4), [&K.white_wool, &K.yellow_wool], true);
+    market_stall(
+        c,
+        [2, 1, 1],
+        (X, 4),
+        [&K.yellow_wool, &K.white_wool],
+        Lighting::Torchlit,
+    );
+    market_stall(
+        c,
+        [2, 1, 12],
+        (X, 4),
+        [&K.white_wool, &K.yellow_wool],
+        Lighting::Torchlit,
+    );
     c.place(&K.planks, 7, 1, 6);
     c.bell([7, 2, 6], "floor", East);
     c.entrance([0, 1, 8], EMPTY, NOTHING);
@@ -1718,9 +1795,21 @@ fn meeting_point_5(c: &mut Canvas, v: Village) {
     c.scatter(&S.tall_grass, 1, &[[8, 5], [8, 7]]);
 
     for z in [0, 8] {
-        market_stall(c, [2, 1, z], (X, 3), [&K.white_wool, &K.yellow_wool], false);
+        market_stall(
+            c,
+            [2, 1, z],
+            (X, 3),
+            [&K.white_wool, &K.yellow_wool],
+            Lighting::Dark,
+        );
     }
-    market_stall(c, [6, 1, 4], (Z, 3), [&K.yellow_wool, &K.white_wool], false);
+    market_stall(
+        c,
+        [6, 1, 4],
+        (Z, 3),
+        [&K.yellow_wool, &K.white_wool],
+        Lighting::Dark,
+    );
     c.bell([7, 3, 5], "ceiling", East);
     if v.lit() {
         c.place(&wall_torch(South), 3, 4, 3);
@@ -1795,9 +1884,21 @@ fn meeting_point_2(c: &mut Canvas, v: Village) {
     c.solid(&GROUND, [0, 0, 0], [7, 0, 14]);
     c.runs(&S.path, 0, path.as_chunks().0);
     for z in [0, 12] {
-        market_stall(c, [0, 1, z], (X, 4), [&K.yellow_wool, &K.white_wool], true);
+        market_stall(
+            c,
+            [0, 1, z],
+            (X, 4),
+            [&K.yellow_wool, &K.white_wool],
+            Lighting::Torchlit,
+        );
     }
-    market_stall(c, [4, 1, 5], (Z, 4), [&K.white_wool, &K.yellow_wool], true);
+    market_stall(
+        c,
+        [4, 1, 5],
+        (Z, 4),
+        [&K.white_wool, &K.yellow_wool],
+        Lighting::Torchlit,
+    );
     c.place(&K.planks, 5, 1, 10);
     c.bell([5, 2, 10], "floor", East);
     c.scatter(&S.short_grass, 1, &[[6, 7], [7, 8], [3, 10]]);

@@ -1,4 +1,4 @@
-use crate::terrain::{self, Coordinates};
+use crate::terrain::{self, Amplification, Coordinates};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_density_function::DistanceMetric;
 use mcrs_minecraft_worldgen_density_function::MAX_REASONABLE_NOISE_VALUE;
@@ -143,7 +143,7 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
         continents.clone(),
         erosion.clone(),
         &OVERWORLD_TERRAIN,
-        false,
+        Amplification::Standard,
     )?;
     let continents_large = f.define(
         rl!("minecraft:overworld_large_biomes/continents"),
@@ -159,9 +159,16 @@ pub fn define(f: &mut Functions) -> Result<(), SplineError> {
         continents_large,
         erosion_large,
         &LARGE_BIOMES_TERRAIN,
-        false,
+        Amplification::Standard,
     )?;
-    terrain_noises(f, &jagged, continents, erosion, &AMPLIFIED_TERRAIN, true)?;
+    terrain_noises(
+        f,
+        &jagged,
+        continents,
+        erosion,
+        &AMPLIFIED_TERRAIN,
+        Amplification::Amplified,
+    )?;
 
     let end_islands = f.define(END_ISLANDS, end_islands());
     f.define(
@@ -199,7 +206,7 @@ fn terrain_noises(
     continents: Df,
     erosion: Df,
     names: &Terrain,
-    amplified: bool,
+    amplification: Amplification,
 ) -> Result<(), SplineError> {
     let coordinates = Coordinates {
         continents,
@@ -209,17 +216,17 @@ fn terrain_noises(
     };
     let offset = f.define(
         names.offset,
-        (-0.50375 + Df::from(terrain::offset(&coordinates, amplified)?))
+        (-0.50375 + Df::from(terrain::offset(&coordinates, amplification)?))
             .blended(Df::blend_offset()),
     );
     let factor = f.define(
         names.factor,
-        Df::from(terrain::factor(&coordinates, amplified)?).blended(10.0),
+        Df::from(terrain::factor(&coordinates, amplification)?).blended(10.0),
     );
     let depth = f.define(names.depth, offset_to_depth(&offset));
     let unscaled_jaggedness = f.define(
         names.jaggedness,
-        Df::from(terrain::jaggedness(&coordinates, amplified)?).blended(0.0),
+        Df::from(terrain::jaggedness(&coordinates, amplification)?).blended(0.0),
     );
     let jaggedness = (unscaled_jaggedness * jagged.clone().half_negative()).cache();
     let initial_density = noise_gradient_density(&factor, depth + jaggedness);
@@ -229,7 +236,7 @@ fn terrain_noises(
     );
     let surface_level = f.define(
         names.preliminary_surface_level,
-        preliminary_surface_level(&offset, &factor, amplified),
+        preliminary_surface_level(&offset, &factor, amplification),
     );
     f.define(
         names.chunk_surface_level,
@@ -244,7 +251,8 @@ fn terrain_noises(
     );
     f.define(
         names.final_density,
-        post_process(slide_overworld(amplified, caves), CELL_4, CELL_8).min(Df::reference(NOODLE))
+        post_process(slide_overworld(amplification, caves), CELL_4, CELL_8)
+            .min(Df::reference(NOODLE))
             + Df::beardifier(),
     );
     Ok(())
@@ -425,8 +433,8 @@ fn ore_vein_density(vein: RangeInclusive<i32>, y: &Df, veininess: Df, mask: &Df)
     Df::range_choice(y, min_y..max_y, inside_mask, &no_vein)
 }
 
-fn slide_overworld(amplified: bool, caves: Df) -> Df {
-    if amplified {
+fn slide_overworld(amplification: Amplification, caves: Df) -> Df {
+    if amplification == Amplification::Amplified {
         caves.slide(OVERWORLD, (16, 0, -0.078125), (0, 24, 0.4))
     } else {
         caves.slide(OVERWORLD, (80, 64, -0.078125), (0, 24, 0.1171875))
@@ -445,11 +453,12 @@ fn noise_gradient_density(factor: &Df, depth_with_jaggedness: Df) -> Df {
     (depth_with_jaggedness * factor).quarter_negative() * 4.0
 }
 
-fn preliminary_surface_level(offset: &Df, factor: &Df, amplified: bool) -> Df {
+fn preliminary_surface_level(offset: &Df, factor: &Df, amplification: Amplification) -> Df {
     let upper_bound = (0.2734375 / factor - offset)
         .remap(1.5, -1.5, -64.0, 320.0)
         .clamp(-40.0, 320.0);
     let gradient = noise_gradient_density(factor, offset_to_depth(offset));
-    let density = slide_overworld(amplified, (gradient + -0.703125).clamp(-64.0, 64.0)) + -0.390625;
+    let density =
+        slide_overworld(amplification, (gradient + -0.703125).clamp(-64.0, 64.0)) + -0.390625;
     Df::find_top_surface(density, upper_bound, OVERWORLD.min_y, CELL_8)
 }
