@@ -10,7 +10,7 @@ use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::HeightmapName;
-use mcrs_minecraft_scheduled_tick::{Kinds, ScheduleTicks};
+use mcrs_minecraft_scheduled_tick::{Kinds, PendingTick, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{BiomeVolume, BlockEntityVolumeMut, BlockVolumeMut, HeightVolume};
 
@@ -18,12 +18,14 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
 #[cfg(any(test, feature = "test-support"))]
 mod box_region;
+mod denied_writes;
 mod modifier;
 mod predicate;
 mod states;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
+pub use denied_writes::{DeniedWrite, DeniedWrites};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
@@ -45,20 +47,33 @@ pub trait WorldGenVolume:
 {
     fn world(&self) -> &WorldStates;
 
+    fn denied_writes(&mut self) -> &mut DeniedWrites;
+
     fn get(&self, p: BlockPos) -> VoxelId {
         self.block(p)
             .map_or(VoxelId::default(), |state| VoxelId(state.number()))
     }
 
     fn set(&mut self, p: BlockPos, state: VoxelId) {
-        if let Some(state) = BlockStateId::checked(state.0, self.world().state_count.0) {
-            let _ = self.set_block(p, state);
+        if let Some(state) = BlockStateId::checked(state.0, self.world().state_count.0)
+            && let Err(why) = self.set_block(p, state)
+        {
+            self.denied_writes().record(p, why);
         }
     }
 
     fn add_block_entity(&mut self, entity: GeneratedBlockEntity) {
         let at = entity.position();
-        let _ = self.set_block_entity(at, entity);
+        if let Err(why) = self.set_block_entity(at, entity) {
+            self.denied_writes().record(at, why);
+        }
+    }
+
+    fn schedule(&mut self, tick: PendingTick<GenerationKinds>) {
+        let at = tick.pos();
+        if let Err(why) = self.schedule_tick(tick) {
+            self.denied_writes().record(at, why);
+        }
     }
 
     fn is_air(&self, p: BlockPos) -> bool {

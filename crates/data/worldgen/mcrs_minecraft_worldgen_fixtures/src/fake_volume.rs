@@ -8,7 +8,9 @@ use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
-use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{
+    DeniedWrites, GenerationKinds, WorldGenVolume, WorldStates,
+};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 pub const AIR: VoxelId = VoxelId(0);
@@ -20,6 +22,7 @@ pub struct FakeVolume {
     pub ticks: Vec<mcrs_minecraft_scheduled_tick::PendingTick<GenerationKinds>>,
     pub block_entities: Vec<mcrs_minecraft_block_entity::GeneratedBlockEntity>,
     pub world: WorldStates,
+    pub denied_writes: DeniedWrites,
 }
 
 impl Default for FakeVolume {
@@ -37,6 +40,7 @@ impl Default for FakeVolume {
                 air_states: Arc::new(air_states),
                 ..WorldStates::default()
             },
+            denied_writes: DeniedWrites::default(),
         }
     }
 }
@@ -144,6 +148,10 @@ impl mcrs_minecraft_volume::BlockEntityVolumeMut for FakeVolume {
 impl WorldGenVolume for FakeVolume {
     fn world(&self) -> &WorldStates {
         &self.world
+    }
+
+    fn denied_writes(&mut self) -> &mut DeniedWrites {
+        &mut self.denied_writes
     }
 
     fn extent(&self) -> HeightContext {

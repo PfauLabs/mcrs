@@ -193,6 +193,56 @@ fn a_rewrite_answers_the_earlier_write() {
 }
 
 #[test]
+fn a_denied_write_is_recorded_and_the_placement_goes_on() {
+    use mcrs_minecraft_block_key::fluid_keys::Fluid;
+    use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
+    use mcrs_minecraft_worldgen_feature::placer::DeniedWrite;
+
+    let stone = VoxelId::from(corpus().default_state("minecraft:stone").unwrap().number());
+    let y_sections: Arc<[i32]> = Y_SECTIONS.as_slice().into();
+    let snapshots = region_of(CENTRE, |col| {
+        flat_snapshot(col, &y_sections, |_| Some(stone), None)
+    });
+    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    blocks.unpack(&snapshots[4].sections);
+    let ctx = bare_fill_context(build_beta_router().unwrap());
+    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let program = idle_program().expect("the idle program builds");
+    let inputs = ctx.terrain.region_inputs();
+    let decoration = ctx.with_program(Arc::new(program));
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut blocks,
+        &inputs,
+        world_states(),
+        &decoration,
+        &mut cubes,
+    );
+    let dirt = corpus().default_state("minecraft:dirt").unwrap();
+    let above = BlockPos::new(0, 40, 0);
+    region.set(above, VoxelId::from(dirt.number()));
+    region.schedule(PendingTick::Fluid {
+        pos: BlockPos::new(-17, 4, 0),
+        fluid: Fluid::Water,
+        delay: 0,
+        priority: TickUrgency::Normal,
+    });
+    let near = BlockPos::new(20, 4, -3);
+    region.set(near, VoxelId::from(dirt.number()));
+
+    assert_eq!(region.block(near), Ok(dirt));
+    let denied = *region.denied_writes();
+    assert_eq!(denied.count(), 2);
+    assert_eq!(
+        denied.first(),
+        Some(DeniedWrite {
+            at: above,
+            why: Denied::Outside
+        })
+    );
+}
+
+#[test]
 fn a_tick_goes_to_the_column_it_falls_in() {
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks, TickUrgency};

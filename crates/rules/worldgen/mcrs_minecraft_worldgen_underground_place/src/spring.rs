@@ -63,7 +63,7 @@ pub fn place_spring<W: WorldGenVolume>(
         None
     };
     if let Some(fluid) = fluid {
-        let _ = volume.schedule_tick(PendingTick::Fluid {
+        volume.schedule(PendingTick::Fluid {
             pos: at,
             fluid,
             delay: 0,

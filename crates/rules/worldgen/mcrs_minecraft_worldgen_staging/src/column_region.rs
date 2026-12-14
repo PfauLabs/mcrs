@@ -18,7 +18,7 @@ use mcrs_minecraft_volume::{
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
+    DeniedWrites, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -160,6 +160,7 @@ pub struct ColumnRegion<'a, D: Decoration> {
     block_entities: Vec<GeneratedBlockEntity>,
     entities: Vec<GeneratedEntity>,
     ticks: Vec<PendingTick<GenerationKinds>>,
+    denied_writes: DeniedWrites,
 }
 
 impl<'a, D: Decoration> ColumnRegion<'a, D> {
@@ -192,6 +193,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),
+            denied_writes: DeniedWrites::default(),
         }
     }
 
@@ -519,6 +521,10 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         self.world
     }
 
+    fn denied_writes(&mut self) -> &mut DeniedWrites {
+        &mut self.denied_writes
+    }
+
     fn get(&self, p: BlockPos) -> VoxelId {
         VoxelId(self.voxel(p).number())
     }
@@ -557,8 +563,21 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     }
 
     fn set(&mut self, p: BlockPos, state: VoxelId) {
-        if let Some(state) = BlockStateId::checked(state.0, self.state_count) {
-            self.set_voxel(p, state);
+        let Some(state) = BlockStateId::checked(state.0, self.state_count) else {
+            return;
+        };
+        match self.access(SectionPos::from(p)).check_write() {
+            Ok(()) => {
+                self.set_voxel(p, state);
+            }
+            Err(why) => {
+                debug_assert!(
+                    self.locate(p).is_some(),
+                    "a write at {p} left the region of {:?}",
+                    self.center
+                );
+                self.denied_writes.record(p, why);
+            }
         }
     }
 

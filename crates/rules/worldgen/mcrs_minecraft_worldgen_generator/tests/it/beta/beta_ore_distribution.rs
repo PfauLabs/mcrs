@@ -10,6 +10,7 @@ use mcrs_voxel::{BlockPos, BoundingBox};
 use super::counting_rng::CountingRng;
 use crate::fault::Checked;
 use crate::fault::OrFault;
+use mcrs_minecraft_worldgen_feature::placer::DeniedWrites;
 use mcrs_minecraft_worldgen_generator::{BetaOreBlockIds, place_all_ores};
 
 fn stone_volume(stone: VoxelId) -> Checked<BoxVolume> {
@@ -52,7 +53,14 @@ fn drive(seed: i64, ids: &BetaOreBlockIds) -> Checked<(BoxVolume, u64)> {
     let draws = Rc::new(Cell::new(0u64));
     let mut rng = CountingRng::new(seed as u64, draws.clone());
     let mut volume = stone_volume(ids.stone.number().into())?;
-    place_all_ores(&mut volume, 0, 0, &mut rng, ids);
+    place_all_ores(
+        &mut volume,
+        &mut DeniedWrites::default(),
+        0,
+        0,
+        &mut rng,
+        ids,
+    );
     Ok((volume, draws.get()))
 }
 
@@ -135,7 +143,14 @@ fn the_region_takes_the_veins_the_box_takes() {
         &decoration,
         &mut cubes,
     );
-    apply_beta_ores_in(&mut region, center.x, center.z, 12345, &ids);
+    apply_beta_ores_in(
+        &mut region,
+        &mut DeniedWrites::default(),
+        center.x,
+        center.z,
+        12345,
+        &ids,
+    );
 
     let mut counts = (0, 0);
     for (col, delta) in region.finish() {
@@ -213,7 +228,16 @@ fn the_populate_feature_is_the_populate_step() {
         ctx.decoration
             .run(region, 0, &[], &mut DecorationScratch::default());
     });
-    let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
+    let direct = writes(&|region| {
+        apply_beta_ores_in(
+            region,
+            &mut DeniedWrites::default(),
+            center.x,
+            center.z,
+            seed,
+            &ids,
+        );
+    });
 
     assert!(
         direct.iter().map(|(_, writes)| writes.len()).sum::<usize>() > 0,

@@ -1,6 +1,7 @@
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_volume::BlockVolumeMut;
+use mcrs_minecraft_worldgen_feature::placer::DeniedWrites;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Debug)]
@@ -14,6 +15,7 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
     config: &OreConfig,
     origin: BlockPos,
     volume: &mut V,
+    denied: &mut DeniedWrites,
     rng: &mut R,
 ) {
     let (origin_x, origin_y, origin_z) = (origin.x, origin.y, origin.z);
@@ -44,13 +46,14 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
         let d10 = sin_step * d9 + 1.0;
         let d11 = sin_step * d9 + 1.0;
 
-        fill_blob(config, volume, [d6, d7, d8], [d10, d11]);
+        fill_blob(config, volume, denied, [d6, d7, d8], [d10, d11]);
     }
 }
 
 fn fill_blob<V: BlockVolumeMut>(
     config: &OreConfig,
     volume: &mut V,
+    denied: &mut DeniedWrites,
     [d6, d7, d8]: [f64; 3],
     [d10, d11]: [f64; 2],
 ) {
@@ -75,8 +78,10 @@ fn fill_blob<V: BlockVolumeMut>(
                 let d14 = (f64::from(i3) + 0.5 - d8) / (d10 / 2.0);
                 if d12 * d12 + d13 * d13 + d14 * d14 < 1.0 {
                     let at = BlockPos::new(k2, l2, i3);
-                    if volume.block(at) == Ok(config.target) {
-                        let _ = volume.set_block(at, config.state);
+                    if volume.block(at) == Ok(config.target)
+                        && let Err(why) = volume.set_block(at, config.state)
+                    {
+                        denied.record(at, why);
                     }
                 }
             }
@@ -134,6 +139,7 @@ mod tests {
             &config,
             BlockPos::new(0, 50, 0),
             &mut world,
+            &mut DeniedWrites::default(),
             &mut LegacyRandom::new(12345),
         );
 
@@ -162,6 +168,7 @@ mod tests {
                 &config,
                 BlockPos::new(16, origin_y, 16),
                 &mut world,
+                &mut DeniedWrites::default(),
                 &mut LegacyRandom::new(seed),
             );
 
@@ -191,7 +198,13 @@ mod tests {
         let mut rng = LegacyRandom::new(12345);
         let state_before = rng.clone();
 
-        place_beta_ore(&config, BlockPos::new(8, 40, 8), &mut world, &mut rng);
+        place_beta_ore(
+            &config,
+            BlockPos::new(8, 40, 8),
+            &mut world,
+            &mut DeniedWrites::default(),
+            &mut rng,
+        );
 
         let mut replay = state_before;
         replay.next_f32();

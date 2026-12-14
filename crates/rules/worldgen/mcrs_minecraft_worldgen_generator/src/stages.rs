@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{PlacerScratch, WorldStates, decorate},
+    placer::{PlacerScratch, WorldGenVolume, WorldStates, decorate},
     proto::FeatureStepList,
     template::Template,
 };
@@ -201,6 +201,7 @@ impl Decoration for FeatureDecoration {
             {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
+            report_denied_writes(region, col, step, Placer::Structures);
             decorate(
                 program.rows(&present, step..step + 1),
                 |node| &node.placement,
@@ -212,7 +213,9 @@ impl Decoration for FeatureDecoration {
                 |(step, index), node, region, rng, at| match &node.generator {
                     Some(generator) => {
                         let carries = |biome: u16| program.carries(biome, step, index);
-                        generator.place(&mut run, region, rng, at, &carries)
+                        let placed = generator.place(&mut run, region, rng, at, &carries);
+                        report_denied_writes(region, col, step, Placer::Feature(index));
+                        placed
                     }
                     None => false,
                 },
@@ -220,6 +223,35 @@ impl Decoration for FeatureDecoration {
         }
         region.spawn_entities(run.spawns);
         *pool = run.scratch;
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Placer {
+    Structures,
+    Feature(usize),
+}
+
+fn report_denied_writes(
+    region: &mut ColumnRegion<'_, FeatureDecoration>,
+    column: ColumnPos,
+    step: usize,
+    placer: Placer,
+) {
+    let denied = std::mem::take(region.denied_writes());
+    let Some(first) = denied.first() else {
+        return;
+    };
+    let count = denied.count();
+    match placer {
+        Placer::Structures => error!(
+            ?column, step, count, at = %first.at, why = %first.why,
+            "the structures of this step wrote outside the region they may write; those writes are dropped"
+        ),
+        Placer::Feature(feature) => error!(
+            ?column, step, feature, count, at = %first.at, why = %first.why,
+            "a feature wrote outside the region it may write; those writes are dropped"
+        ),
     }
 }
 

@@ -31,7 +31,7 @@ pub fn place_simple_block<W: WorldGenVolume>(
     if cfg.schedule_tick
         && let Some(block) = BlockStateId::checked(volume.get(at).0, volume.world().state_count.0)
     {
-        let _ = volume.schedule_tick(PendingTick::Block {
+        volume.schedule(PendingTick::Block {
             pos: at,
             block,
             delay: 1,
