@@ -113,10 +113,11 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         biomes: BiomeLookup::Fixed(biome.number()),
         predicates: ctx.terrain.predicates.clone(),
         world: Arc::clone(
-            ctx.decoration
-                .world
+            &ctx.decoration
+                .features
                 .as_ref()
-                .expect("the dimension has a program"),
+                .expect("the dimension has a program")
+                .world,
         ),
         climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,

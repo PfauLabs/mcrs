@@ -33,10 +33,15 @@ pub struct DecorationScratch {
 }
 
 #[derive(Clone)]
+pub struct FeaturePlan {
+    pub program: Arc<FeatureProgram>,
+    pub world: Arc<WorldStates>,
+}
+
+#[derive(Clone)]
 pub struct FeatureDecoration {
-    pub features: Option<Arc<FeatureProgram>>,
+    pub features: Option<FeaturePlan>,
     pub structures: Option<Arc<DimensionStructureTables>>,
-    pub world: Option<Arc<WorldStates>>,
     pub seed: u64,
 }
 
@@ -78,7 +83,7 @@ impl Decoration for FeatureDecoration {
         let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
             .ok_or(PlanError::UnknownBiomeSource)?;
         let structures = structure_tables(&inputs, dimension, &biome_order)?;
-        let (features, world) = if let Some(sources) = &tables.features {
+        let features = if let Some(sources) = &tables.features {
             let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
             let program = feature_program(
                 &inputs,
@@ -88,27 +93,29 @@ impl Decoration for FeatureDecoration {
                 structures.as_deref(),
                 &world,
             )?;
-            (Some(Arc::new(program)), Some(Arc::new(world)))
+            Some(FeaturePlan {
+                program: Arc::new(program),
+                world: Arc::new(world),
+            })
         } else {
             warn!(%dimension, "no feature program for this dimension; it will place no features");
-            (None, None)
+            None
         };
         Ok(FeatureDecoration {
             features,
             structures,
-            world,
             seed,
         })
     }
 
     fn rung_count(&self) -> usize {
         self.features
-            .as_deref()
-            .map_or(0, FeatureProgram::rung_count)
+            .as_ref()
+            .map_or(0, |features| features.program.rung_count())
     }
 
     fn structure_steps(&self, rung: usize) -> Option<Range<usize>> {
-        let steps = self.features.as_deref()?.rung_steps(rung)?;
+        let steps = self.features.as_ref()?.program.rung_steps(rung)?;
         self.structures
             .as_deref()?
             .places_in(&steps)
@@ -120,11 +127,13 @@ impl Decoration for FeatureDecoration {
     }
 
     fn world_states(&self) -> Option<&WorldStates> {
-        self.world.as_deref()
+        self.features.as_ref().map(|features| &*features.world)
     }
 
     fn climate(&self) -> Option<&[BiomeClimate]> {
-        self.features.as_deref().map(FeatureProgram::climate)
+        self.features
+            .as_ref()
+            .map(|features| features.program.climate())
     }
 
     fn would_survive(
@@ -133,9 +142,11 @@ impl Decoration for FeatureDecoration {
         at: BlockPos,
         get: impl FnMut(BlockPos) -> VoxelId,
     ) -> bool {
-        match (self.features.as_deref(), self.world.as_deref()) {
-            (Some(program), Some(world)) => program.would_survive(world, state, at, get),
-            _ => true,
+        match &self.features {
+            Some(features) => features
+                .program
+                .would_survive(&features.world, state, at, get),
+            None => true,
         }
     }
 
@@ -146,7 +157,7 @@ impl Decoration for FeatureDecoration {
         starts: &[(ColumnPos, Start)],
         decoration: &mut DecorationScratch,
     ) {
-        let (Some(program), Some(world)) = (self.features.as_deref(), self.world.as_deref()) else {
+        let Some(FeaturePlan { program, world }) = &self.features else {
             return;
         };
         let col = region.center();
