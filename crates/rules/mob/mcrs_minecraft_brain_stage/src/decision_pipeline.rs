@@ -1,5 +1,4 @@
 use alloc::collections::BTreeMap;
-use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::error::Error;
 use core::fmt;
@@ -31,22 +30,13 @@ impl IssuedDecisions {
 pub struct DecisionPipeline {
     delay: AiDelay,
     max_lag: u8,
-    slots: VecDeque<Slot>,
+    slots: BTreeMap<u64, Slot>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Slot {
-    Pending(u64),
+    Pending,
     Ready(IssuedDecisions),
-}
-
-impl Slot {
-    fn tick(&self) -> u64 {
-        match self {
-            Self::Pending(tick) => *tick,
-            Self::Ready(decisions) => decisions.tick,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -72,33 +62,16 @@ impl DecisionPipeline {
         Self {
             delay: config.delay(),
             max_lag: config.max_lag(),
-            slots: VecDeque::new(),
+            slots: BTreeMap::new(),
         }
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length"
-    )]
     pub fn issue(&mut self, tick: u64) {
-        if self.slots.iter().any(|slot| slot.tick() == tick) {
-            return;
-        }
-        let at = self.slots.partition_point(|slot| slot.tick() < tick);
-        self.slots.insert(at, Slot::Pending(tick));
+        self.slots.entry(tick).or_insert(Slot::Pending);
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "partition_point returns an index of at most the length"
-    )]
     pub fn ready(&mut self, decisions: IssuedDecisions) {
-        let tick = decisions.tick;
-        let at = self.slots.partition_point(|slot| slot.tick() < tick);
-        match self.slots.get_mut(at) {
-            Some(slot) if slot.tick() == tick => *slot = Slot::Ready(decisions),
-            _ => self.slots.insert(at, Slot::Ready(decisions)),
-        }
+        self.slots.insert(decisions.tick, Slot::Ready(decisions));
     }
 
     pub fn take_due(&mut self, apply_tick: u64) -> Result<Vec<IssuedDecisions>, Wait> {
@@ -109,7 +82,7 @@ impl DecisionPipeline {
         };
         let mut taken = Vec::with_capacity(due);
         for _ in 0..due {
-            if let Some(Slot::Ready(decisions)) = self.slots.pop_front() {
+            if let Some((_, Slot::Ready(decisions))) = self.slots.pop_first() {
                 taken.push(decisions);
             }
         }
@@ -120,18 +93,14 @@ impl DecisionPipeline {
         let Some(last) = apply_tick.checked_sub(lag) else {
             return Ok(0);
         };
-        let due = self.slots.partition_point(|slot| slot.tick() <= last);
-        match self
-            .slots
-            .iter()
-            .take(due)
-            .find(|slot| matches!(slot, Slot::Pending(_)))
-        {
-            Some(pending) => Err(Wait {
-                issue_tick: pending.tick(),
-            }),
-            None => Ok(due),
+        let mut due = 0;
+        for (&tick, slot) in self.slots.range(..=last) {
+            if matches!(slot, Slot::Pending) {
+                return Err(Wait { issue_tick: tick });
+            }
+            due += 1;
         }
+        Ok(due)
     }
 
     fn ready_due(&self, apply_tick: u64, lag: u64) -> Result<usize, Wait> {
@@ -140,16 +109,13 @@ impl DecisionPipeline {
         };
         let max_lag = u64::from(self.max_lag);
         let mut due = 0;
-        for slot in &self.slots {
-            if slot.tick() > last {
-                break;
-            }
+        for (&tick, slot) in self.slots.range(..=last) {
             match slot {
                 Slot::Ready(_) => due += 1,
-                Slot::Pending(tick) if tick.saturating_add(max_lag) <= apply_tick => {
-                    return Err(Wait { issue_tick: *tick });
+                Slot::Pending if tick.saturating_add(max_lag) <= apply_tick => {
+                    return Err(Wait { issue_tick: tick });
                 }
-                Slot::Pending(_) => break,
+                Slot::Pending => break,
             }
         }
         Ok(due)
