@@ -137,7 +137,7 @@ impl Track {
     #[must_use]
     pub fn sample(&self, ticks: i64) -> Option<Argument> {
         let at = match self.period {
-            Some(period) => ticks.rem_euclid(i64::from(period)),
+            Some(period) => ticks.checked_rem_euclid(i64::from(period))?,
             None => ticks,
         };
         let segment = self

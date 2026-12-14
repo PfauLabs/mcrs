@@ -1471,12 +1471,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
         let NbtTag::Compound(mut compound) = tag else {
             return Err(self.bad());
         };
-        let at = compound
+        let (_, id) = compound
             .child_tags
-            .iter()
-            .position(|(key, _)| key == ID)
+            .extract_if(.., |(key, _)| key == ID)
+            .next()
             .ok_or(self.bad())?;
-        let (_, id) = compound.child_tags.remove(at);
         let NbtTag::String(id) = id else {
             return Err(self.bad());
         };

@@ -477,23 +477,28 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
         visitor: V,
     ) -> Result<V::Value, E> {
         let human_readable = self.human_readable;
-        match self.value {
-            Buffered::Str(name) => visitor.visit_enum(
-                <String as IntoDeserializer<'de, E>>::into_deserializer(name),
-            ),
-            Buffered::Map(mut entries) if entries.len() == 1 => {
-                let (name, value) = entries.remove(0);
-                visitor.visit_enum(EntryVariant {
-                    name,
-                    value,
-                    human_readable,
-                    error: PhantomData,
-                })
+        let other = match self.value {
+            Buffered::Str(name) => {
+                return visitor.visit_enum(
+                    <String as IntoDeserializer<'de, E>>::into_deserializer(name),
+                );
             }
-            other => Err(E::custom(format_args!(
-                "expected a name or a map of one entry, found {other:?}"
-            ))),
-        }
+            Buffered::Map(entries) => match <[(Buffered, Buffered); 1]>::try_from(entries) {
+                Ok([(name, value)]) => {
+                    return visitor.visit_enum(EntryVariant {
+                        name,
+                        value,
+                        human_readable,
+                        error: PhantomData,
+                    });
+                }
+                Err(entries) => Buffered::Map(entries),
+            },
+            other => other,
+        };
+        Err(E::custom(format_args!(
+            "expected a name or a map of one entry, found {other:?}"
+        )))
     }
 
     fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
@@ -680,11 +685,14 @@ where
 {
     let human_readable = deserializer.is_human_readable();
     let mut entries = deserializer.deserialize_map(MapEntries)?;
-    let position = entries
-        .iter()
-        .position(|(name, _)| matches!(name, Buffered::Str(name) if name == key))
+    let (_, text) = entries
+        .extract_if(
+            ..,
+            |(name, _)| matches!(name, Buffered::Str(name) if name == key),
+        )
+        .next()
         .ok_or_else(|| D::Error::missing_field(key))?;
-    let Buffered::Str(text) = entries.remove(position).1 else {
+    let Buffered::Str(text) = text else {
         return Err(D::Error::invalid_type(
             Unexpected::Other("a value that is no text"),
             &"a registry entry name",

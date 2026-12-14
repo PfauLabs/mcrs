@@ -364,7 +364,7 @@ impl RawFace {
             Some(&[u1, v1, u2, v2]) => Some([u1, v1, u2, v2]),
             Some(other) => return Err(ModelFileError::UvArity { count: other.len() }),
         };
-        let degrees = self.rotation.unwrap_or(0).rem_euclid(360);
+        let degrees = (self.rotation.unwrap_or(0) % 360 + 360) % 360;
         if degrees % 90 != 0 {
             return Err(ModelFileError::FaceRotation { degrees });
         }

@@ -41,7 +41,7 @@ pub(crate) fn fixed_text(value: f64) -> String {
             }
         }
         if carry {
-            shown.insert(0, 1);
+            shown = std::iter::once(1).chain(shown).collect();
         }
     }
     let point = shown.len().saturating_sub(FRACTION_DIGITS);

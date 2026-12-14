@@ -98,6 +98,10 @@ impl RegionFile {
         self.failed.append(&mut self.placed);
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "partition_point returns an index of at most the length"
+    )]
     fn place_batch<'a>(
         &mut self,
         records: impl Iterator<Item = RegionRecord<'a>>,
@@ -317,7 +321,9 @@ impl RegionFile {
     }
 
     fn collect_used(&mut self) {
-        let file_sectors = self.len.div_ceil(SECTOR_BYTES as u64);
+        let sector_bytes = SECTOR_BYTES as u64;
+        let file_sectors =
+            self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes));
         self.used.clear();
         self.damaged.clear();
         for slot in 0..SLOTS {

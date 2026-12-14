@@ -40,8 +40,8 @@ impl Ranges {
             }
             apart
         });
-        let at = self.0.partition_point(|held| held.start < joined.start);
-        self.0.insert(at, joined);
+        self.0.push(joined);
+        self.0.sort_by_key(|held| held.start);
     }
 
     pub(crate) fn remove(&mut self, cut: &Range<u64>) {

@@ -45,6 +45,10 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
         self.index.get(value).copied()
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "get_mut checked the index, and palette and counts have the same length"
+    )]
     fn release(&mut self, value: &V, index: usize) -> bool {
         let Some(count) = self.counts.get_mut(index) else {
             return false;

@@ -35,6 +35,10 @@ impl<'a> IntoIterator for &'a Patch {
 }
 
 impl Patch {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "binary_search returns an Err index that is at most the length"
+    )]
     pub fn put_entry(&mut self, entry: PatchEntry) -> bool {
         match self
             .0

@@ -414,22 +414,21 @@ impl Serialize for Action<Named> {
             Action::Dynamic(action) => action.serialize(s),
             Action::Static(event) => {
                 let mut written = to_nbt_compound(event).map_err(S::Error::custom)?;
-                let position = written
+                let (_, name) = written
                     .child_tags
-                    .iter()
-                    .position(|(key, _)| key == "action")
+                    .extract_if(.., |(key, _)| key == "action")
+                    .next()
                     .ok_or_else(|| S::Error::custom("a click event writes no action"))?;
-                let (_, name) = written.child_tags.remove(position);
                 let NbtTag::String(name) = name else {
                     return Err(S::Error::custom("a click event writes a non-string action"));
                 };
-                written.child_tags.insert(
-                    0,
-                    (
-                        "type".to_owned(),
-                        NbtTag::String(format!("minecraft:{name}")),
-                    ),
-                );
+                let mut child_tags = Vec::with_capacity(written.child_tags.len() + 1);
+                child_tags.push((
+                    "type".to_owned(),
+                    NbtTag::String(format!("minecraft:{name}")),
+                ));
+                child_tags.append(&mut written.child_tags);
+                written.child_tags = child_tags;
                 written.serialize(s)
             }
         }
@@ -439,12 +438,12 @@ impl Serialize for Action<Named> {
 impl<'de> Deserialize<'de> for Action<Named> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let mut compound = NbtCompound::deserialize(d)?;
-        let position = compound
+        let (_, kind) = compound
             .child_tags
-            .iter()
-            .position(|(key, _)| key == "type")
+            .extract_if(.., |(key, _)| key == "type")
+            .next()
             .ok_or_else(|| D::Error::missing_field("type"))?;
-        let NbtTag::String(kind) = compound.child_tags.remove(position).1 else {
+        let NbtTag::String(kind) = kind else {
             return Err(D::Error::custom("'type' is not a string"));
         };
         let entry = DialogActionType::deserialize(StrDeserializer::<D::Error>::new(&kind))?;

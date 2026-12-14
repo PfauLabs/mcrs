@@ -2,7 +2,7 @@ use proc_macro2::TokenStream as Tokens;
 use quote::quote;
 use syn::{Data, DeriveInput, Error, Ident, LitStr, Path, Result, WherePredicate, parse_quote};
 
-use crate::{has_serde_bound, is_refs, serde_bound};
+use crate::{has_serde_bound, insert_attr, is_refs, serde_bound};
 
 struct Args {
     registry: Path,
@@ -214,7 +214,8 @@ fn derive_body_codec(input: &mut DeriveInput, named: bool) {
         let bound = serde_bound(&input.data, &params);
         input.attrs.push(bound);
     }
-    input.attrs.insert(
+    insert_attr(
+        &mut input.attrs,
         0,
         parse_quote!(#[derive(::serde::Serialize, ::serde::Deserialize)]),
     );

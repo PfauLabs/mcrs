@@ -215,6 +215,10 @@ impl GameRules {
         self.0.get(index).map(|&(_, value)| value)
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "binary_search returns an Err index of at most the length"
+    )]
     pub fn set(&mut self, rule: GameRule, value: i32) {
         let value = match GameRuleDefinition::of(rule).value {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),

@@ -110,13 +110,21 @@ fn bound_serde(input: &mut DeriveInput) -> Result<()> {
             .iter()
             .rposition(|attr| attr.path().is_ident("derive"))
             .map_or(0, |at| at + 1);
-        input.attrs.insert(after_derives, bound);
+        insert_attr(&mut input.attrs, after_derives, bound);
     }
-    input.attrs.insert(
+    insert_attr(
+        &mut input.attrs,
         0,
         parse_quote!(#[derive(::mcrs_minecraft_registries::Resolve)]),
     );
     Ok(())
+}
+
+pub(crate) fn insert_attr(attrs: &mut Vec<Attribute>, at: usize, attr: Attribute) {
+    let mut rest = std::mem::take(attrs).into_iter();
+    attrs.extend(rest.by_ref().take(at));
+    attrs.push(attr);
+    attrs.extend(rest);
 }
 
 fn serde_bound(data: &Data, params: &[&Ident]) -> Attribute {

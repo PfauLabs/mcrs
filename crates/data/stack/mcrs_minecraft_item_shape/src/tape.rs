@@ -165,7 +165,9 @@ impl Open<'_> {
             .output
             .get_mut(self.start..end)
             .ok_or(ShapeError::Malformed)?;
-        let (length, count) = head.split_at_mut(U32_BYTES);
+        let (length, count) = head
+            .split_at_mut_checked(U32_BYTES)
+            .ok_or(ShapeError::Malformed)?;
         length.copy_from_slice(&body.to_le_bytes());
         count.copy_from_slice(&self.count.to_le_bytes());
         Ok(())

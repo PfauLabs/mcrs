@@ -221,7 +221,10 @@ impl RegionFile {
             return Err(RegionErrorKind::NoSectors { x, z, sector });
         }
         let end = sector + count;
-        let sectors = usize::try_from(self.len.div_ceil(SECTOR_BYTES as u64)).unwrap_or(usize::MAX);
+        let sector_bytes = SECTOR_BYTES as u64;
+        let file_sectors =
+            self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes));
+        let sectors = usize::try_from(file_sectors).unwrap_or(usize::MAX);
         if end as usize > sectors {
             return Err(RegionErrorKind::SectorOutOfBounds {
                 x,

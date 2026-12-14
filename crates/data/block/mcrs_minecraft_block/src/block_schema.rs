@@ -448,6 +448,7 @@ impl NoteBlockInstrument {
 }
 
 impl<'de> Deserialize<'de> for MapColor {
+    #[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = <&str>::deserialize(d)?;
         let hex = s

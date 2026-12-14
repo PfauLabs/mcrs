@@ -66,6 +66,7 @@ pub(crate) fn float(tag: &NbtTag) -> Option<f32> {
     }
 }
 
+#[expect(clippy::disallowed_methods, reason = "the radix is the constant 16")]
 fn packed(text: &str, digits: usize) -> Option<u32> {
     let hex = text.strip_prefix('#').filter(|hex| hex.len() == digits)?;
     u32::from_str_radix(hex, 16).ok()

@@ -59,7 +59,8 @@ impl RecordPayload {
     }
 
     pub(crate) fn sectors(&self) -> usize {
-        (CHUNK_HEADER_BYTES + self.bytes.len()).div_ceil(SECTOR_BYTES)
+        let bytes = CHUNK_HEADER_BYTES + self.bytes.len();
+        bytes / SECTOR_BYTES + usize::from(!bytes.is_multiple_of(SECTOR_BYTES))
     }
 }
 

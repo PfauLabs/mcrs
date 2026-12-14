@@ -348,7 +348,7 @@ enum Weighted {
 impl RawVariant {
     fn compile(self, weighted: Weighted) -> Result<Variant, BlockStateFileError> {
         let turn = |angle: Option<i64>| -> Result<u16, BlockStateFileError> {
-            let degrees = angle.unwrap_or(0).rem_euclid(360);
+            let degrees = (angle.unwrap_or(0) % 360 + 360) % 360;
             match degrees {
                 0 | 90 | 180 | 270 => Ok(degrees as u16),
                 _ => Err(BlockStateFileError::Rotation {
