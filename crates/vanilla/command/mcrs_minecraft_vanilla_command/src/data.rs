@@ -339,35 +339,37 @@ pub(crate) fn scale_text(scale: f64) -> String {
         Some(magnitude) => ("-", magnitude),
         None => ("", printed.as_str()),
     };
-    let Some(Decimal { digits, point }) = Decimal::read(magnitude) else {
+    let Some(Decimal { digits, kept }) = Decimal::read(magnitude) else {
         return printed;
     };
-    let kept = usize::try_from(point.saturating_add(SHOWN_DECIMALS as isize)).ok();
-    let padded = digits.iter().copied().chain(core::iter::repeat(0));
-    let mut rounded: Vec<u8> = padded.take(kept.unwrap_or_default()).collect();
-    let next = kept.and_then(|index| digits.get(index)).copied();
+    let (kept, next) = match usize::try_from(kept) {
+        Ok(kept) => (kept, digits.get(kept).copied()),
+        Err(_) => (0, None),
+    };
+    let mut places: Vec<u8> = (0..kept)
+        .rev()
+        .map(|index| digits.get(index).copied().unwrap_or(0))
+        .collect();
     if next.is_some_and(|digit| digit >= 5) {
-        round_up(&mut rounded);
+        round_up(&mut places);
     }
-    let padding = (SHOWN_DECIMALS + 1).saturating_sub(rounded.len());
-    rounded.splice(0..0, core::iter::repeat_n(0, padding));
-    let Some((whole, fraction)) = rounded.split_last_chunk::<SHOWN_DECIMALS>() else {
-        return printed;
-    };
-    let leading_zeros = whole.iter().take_while(|digit| **digit == 0).count();
-    let whole = whole
-        .get(leading_zeros.min(whole.len().saturating_sub(1))..)
-        .unwrap_or_default();
+    places.resize(places.len().max(SHOWN_DECIMALS + 1), 0);
+    while places.len() > SHOWN_DECIMALS + 1 && places.last() == Some(&0) {
+        places.pop();
+    }
     let mut text = String::from(sign);
-    text.extend(whole.iter().map(|digit| char::from(b'0' + digit)));
-    text.push('.');
-    text.extend(fraction.iter().map(|digit| char::from(b'0' + digit)));
+    for (place, digit) in places.iter().enumerate().rev() {
+        text.push(char::from(b'0' + digit));
+        if place == SHOWN_DECIMALS {
+            text.push('.');
+        }
+    }
     text
 }
 
 struct Decimal {
     digits: Vec<u8>,
-    point: isize,
+    kept: isize,
 }
 
 impl Decimal {
@@ -382,21 +384,27 @@ impl Decimal {
             .chain(fraction.bytes())
             .map(|byte| byte.is_ascii_digit().then(|| byte - b'0'))
             .collect::<Option<Vec<u8>>>()?;
-        let point = isize::try_from(whole.len()).ok()?.checked_add(exponent)?;
-        Some(Decimal { digits, point })
+        let kept = isize::try_from(whole.len())
+            .ok()?
+            .checked_add(exponent)?
+            .checked_add(SHOWN_DECIMALS as isize)?;
+        Some(Decimal { digits, kept })
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "index 0 never exceeds len")]
-fn round_up(digits: &mut Vec<u8>) {
-    for digit in digits.iter_mut().rev() {
+fn round_up(places: &mut Vec<u8>) {
+    let carried_out = places.iter_mut().all(|digit| {
         if *digit < 9 {
             *digit += 1;
-            return;
+            false
+        } else {
+            *digit = 0;
+            true
         }
-        *digit = 0;
+    });
+    if carried_out {
+        places.push(1);
     }
-    digits.insert(0, 1);
 }
 
 #[cfg(test)]
@@ -419,6 +427,14 @@ mod tests {
             (10_000_000_000.0, "10000000000.00"),
             (0.999, "1.00"),
             (1.0E-5, "0.00"),
+            (-1.0E-5, "-0.00"),
+            (9.5E-4, "0.00"),
+            (9.995, "10.00"),
+            (99.995, "100.00"),
+            (-99.995, "-100.00"),
+            (-0.999, "-1.00"),
+            (999.999, "1000.00"),
+            (1.5E7, "15000000.00"),
         ];
         for (scale, text) in cases {
             assert_eq!(scale_text(scale), text, "{scale}");
