@@ -24,6 +24,10 @@ const BIG_MOSSY: &[ResourceLocation<'static>] = family(36, 4);
 const BIG_CRACKED: &[ResourceLocation<'static>] = family(40, 4);
 const BIG_WARM: &[ResourceLocation<'static>] = family(44, 4);
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "only evaluated in const items, where a bad bound fails the build"
+)]
 const fn family(start: usize, len: usize) -> &'static [ResourceLocation<'static>] {
     OCEAN_RUIN.split_at(start).1.split_at(len).0
 }
@@ -86,7 +90,9 @@ fn add_cluster(
             continue;
         }
         let index = rng.next_i32_bound(positions.len() as i32) as usize;
-        let position = positions.remove(index);
+        let Some(position) = crate::placement::remove_at(&mut positions, index) else {
+            continue;
+        };
         let next_rotation = random_rotation(rng);
         let corner = transform(
             IVec3::new(5, 0, 6),

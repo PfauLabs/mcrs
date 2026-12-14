@@ -326,8 +326,12 @@ impl NoiseStack<Octave> {
         for iz in 0..size.z {
             coords.extend((0..size.x).map(|_| f64::from(plane.block_z(iz))));
         }
-        let (xs, rest) = coords.split_at(count.min(coords.len()));
-        let (ys, zs) = rest.split_at(count.min(rest.len()));
+        let Some((xs, rest)) = coords.split_at_checked(count) else {
+            return;
+        };
+        let Some((ys, zs)) = rest.split_at_checked(count) else {
+            return;
+        };
         for layer in &self.layers {
             let layer_xz = xz_scale * layer.frequency;
             let layer_y = y_scale * layer.frequency;

@@ -200,18 +200,18 @@ impl ChunkLattice {
         let (nx, nz) = (volume.size().x, volume.size().z);
         let inputs = &mut self.inputs;
 
-        let borrowed = borrowed_columns(&volume).collect::<Vec<_>>();
+        let x_edge = x_edge_columns(&volume).collect::<Vec<_>>();
+        let z_edge = z_edge_columns(&volume).collect::<Vec<_>>();
         planes.retarget(noise_router);
-        let (x_edge, z_edge) = borrowed.split_at((nz as usize).min(borrowed.len()));
-        let held_x = planes.held(&volume, x_edge);
-        let held_z = planes.held(&volume, z_edge);
+        let held_x = planes.held(&volume, &x_edge);
+        let held_z = planes.held(&volume, &z_edge);
         let filled = (held_x.is_some() || held_z.is_some()).then(|| {
             noise_router.reset_cell_lattice(inputs, &volume);
             if let Some(held) = held_x {
-                planes.lend(&volume, x_edge, held, inputs)?;
+                planes.lend(&volume, &x_edge, held, inputs)?;
             }
             if let Some(held) = held_z {
-                planes.lend(&volume, z_edge, held, inputs)?;
+                planes.lend(&volume, &z_edge, held, inputs)?;
             }
             let size_y = volume.size().y;
             let lattice = LatticeBlocks {
@@ -326,9 +326,16 @@ fn settle(cell: &SampleGrid, fluid: &mut FluidField<'_>) -> CellFill {
     }
 }
 
+fn x_edge_columns(volume: &SampleGrid) -> impl Iterator<Item = (i32, i32)> {
+    (0..volume.size().z).map(|z| (0, z))
+}
+
+fn z_edge_columns(volume: &SampleGrid) -> impl Iterator<Item = (i32, i32)> {
+    (1..volume.size().x).map(|x| (x, 0))
+}
+
 fn borrowed_columns(volume: &SampleGrid) -> impl Iterator<Item = (i32, i32)> {
-    let (nx, nz) = (volume.size().x, volume.size().z);
-    (0..nz).map(|z| (0, z)).chain((1..nx).map(|x| (x, 0)))
+    x_edge_columns(volume).chain(z_edge_columns(volume))
 }
 
 struct LatticeBlocks<'a> {

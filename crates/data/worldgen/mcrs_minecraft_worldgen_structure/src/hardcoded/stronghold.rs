@@ -130,7 +130,9 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> 
         layout.add_children(0, rng);
         while !layout.pending.is_empty() {
             let index = rng.next_i32_bound(layout.pending.len() as i32) as usize;
-            let piece = layout.pending.remove(index);
+            let Some(piece) = crate::placement::remove_at(&mut layout.pending, index) else {
+                break;
+            };
             layout.add_children(piece, rng);
         }
         move_below_sea_level(

@@ -46,9 +46,11 @@ impl JitScratch {
         let plane = self.plane?;
         let columns = NonZeroUsize::new(plane.len())?;
         gather.reset_rows(columns.get(), &mut self.xz);
+        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+        let rows = self.xz.chunks_exact_mut(columns.get());
         let seeded = gather
             .iter()
-            .zip(self.xz.chunks_exact_mut(columns.get()))
+            .zip(rows)
             .all(|(node, row)| seed(node, &plane, row).is_some());
         if !seeded {
             program.fill_gathered(ws, &plane, gather, &mut self.xz);

@@ -161,8 +161,8 @@ impl Equipment {
 impl GeneratedEntity {
     pub fn column(&self) -> ColumnPos {
         ColumnPos::new(
-            (self.pos[0].floor() as i32).div_euclid(16),
-            (self.pos[2].floor() as i32).div_euclid(16),
+            (self.pos[0].floor() as i32) >> 4,
+            (self.pos[2].floor() as i32) >> 4,
         )
     }
 

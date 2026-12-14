@@ -201,9 +201,10 @@ impl Noise for SmearedPerlinNoise {
 #[cfg(feature = "fast")]
 impl PerlinNoise {
     pub(crate) fn add_points(&self, out: &mut [f32], points: &ScaledPoints<'_>, amplitude: f32) {
-        let whole = out.len() - out.len() % LANES;
-        let (batched, rest) = out.split_at_mut(whole);
-        self.gradient().add_lanes(batched, points, amplitude);
+        let (batched, rest) = out.as_chunks_mut::<LANES>();
+        let whole = batched.len() * LANES;
+        self.gradient()
+            .add_lanes(batched.as_flattened_mut(), points, amplitude);
         let [scale_x, scale_y, scale_z] = points.scale;
         let coords = points.xs.iter().zip(points.ys).zip(points.zs).skip(whole);
         for (slot, ((&x, &y), &z)) in rest.iter_mut().zip(coords) {

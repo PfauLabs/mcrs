@@ -52,11 +52,8 @@ impl TerrainHeightmaps {
             return true;
         }
         zs.into_iter().any(|z| {
-            xs.clone().any(|x| {
-                self.solid
-                    .get(x.rem_euclid(16) as usize, z.rem_euclid(16) as usize)
-                    >= floor
-            })
+            xs.clone()
+                .any(|x| self.solid.get((x & 15) as usize, (z & 15) as usize) >= floor)
         })
     }
 }
@@ -113,8 +110,17 @@ pub fn ladder_reach(rungs: usize) -> i32 {
     i32::try_from(rungs).unwrap_or(i32::MAX).saturating_mul(2)
 }
 
+const fn mod3(value: i32) -> i32 {
+    let remainder = value % 3;
+    if remainder < 0 {
+        remainder + 3
+    } else {
+        remainder
+    }
+}
+
 pub const fn rank(col: ColumnPos) -> u8 {
-    (col.x.rem_euclid(3) * 3 + col.z.rem_euclid(3)) as u8
+    (mod3(col.x) * 3 + mod3(col.z)) as u8
 }
 
 pub const fn cell_index(slot: usize, local: LocalPos) -> u32 {

@@ -1,4 +1,5 @@
 use crate::biome_window::BiomeWindow;
+use core::num::NonZeroUsize;
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_biome::climate::TargetPoint;
@@ -125,13 +126,11 @@ impl ClimateBox {
             }
         }
 
-        let points = volume.len();
-        if points == 0 {
-            return None;
-        }
-        let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points];
+        let points = NonZeroUsize::new(volume.len())?;
+        let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points.get()];
         noise_router.fill_climate(&mut Workspace::new(), &volume, &mut values);
-        let mut rows = values.chunks_exact(points);
+        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+        let mut rows = values.chunks_exact(points.get());
         let roots = Roots {
             rows: [
                 rows.next()?,
@@ -143,11 +142,11 @@ impl ClimateBox {
             ],
         };
 
-        let mut ids = vec![0u8; points];
+        let mut ids = vec![0u8; points.get()];
         search_shared(
             table,
             &roots,
-            usize::try_from(size.y).ok()?,
+            NonZeroUsize::new(usize::try_from(size.y).ok()?)?,
             &mut ids,
             &mut quarts,
         )?;
@@ -208,15 +207,15 @@ impl ClimateBox {
 fn search_shared(
     table: &MultiNoiseBiomeTable,
     roots: &Roots<'_>,
-    height: usize,
+    height: NonZeroUsize,
     ids: &mut [u8],
     quarts: &mut [Quart],
 ) -> Option<()> {
-    if height == 0 {
-        return None;
-    }
+    let height = height.get();
     let mut cursor = table.cursor();
-    let quart_columns = ids.chunks_exact_mut(height).zip(quarts);
+    #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+    let id_columns = ids.chunks_exact_mut(height);
+    let quart_columns = id_columns.zip(quarts);
     for ((column, quart), at) in quart_columns.zip((0..).step_by(height)) {
         if *quart == Quart::Outside {
             continue;

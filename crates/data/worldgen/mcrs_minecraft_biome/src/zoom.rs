@@ -276,7 +276,7 @@ fn lcg_next(rval: i64, c: i64) -> i64 {
 }
 
 fn fiddle(rval: i64) -> f64 {
-    let uniform = (rval >> 24).rem_euclid(1024) as f64 / 1024.0;
+    let uniform = ((rval >> 24) & 1023) as f64 / 1024.0;
     (uniform - 0.5) * 0.9
 }
 

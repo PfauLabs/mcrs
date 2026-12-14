@@ -181,8 +181,12 @@ impl NoiseFunctionParams {
             f64::from(ext.block_z(iz)) * xz_scale
         });
         let count = out.len();
-        let (xs, rest) = coords.split_at(count.min(coords.len()));
-        let (ys, zs) = rest.split_at(count.min(rest.len()));
+        let Some((xs, rest)) = coords.split_at_checked(count) else {
+            return;
+        };
+        let Some((ys, zs)) = rest.split_at_checked(count) else {
+            return;
+        };
         noise.fill_points(out, xs, ys, zs);
     }
 }

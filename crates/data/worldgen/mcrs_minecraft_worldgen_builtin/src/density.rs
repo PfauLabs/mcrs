@@ -328,7 +328,7 @@ fn spaghetti_2d() -> Df {
         &[-0.75, -0.5, 0.5, 0.75],
         &[0.5, 0.75, 1.0, 2.0, 3.0],
     );
-    let lowest_cell = OVERWORLD.min_y.div_euclid(8) as f32;
+    let lowest_cell = (OVERWORLD.min_y >> 3) as f32;
     let elevation = Df::mapped_noise(
         rl!("minecraft:spaghetti_2d_elevation"),
         1.0,
@@ -376,7 +376,7 @@ fn ore_veins(f: &mut Functions) {
     let y = Df::reference(Y);
     let lowest = *COPPER_VEIN.start().min(IRON_VEIN.start());
     let highest = *COPPER_VEIN.end().max(IRON_VEIN.end());
-    let cells = lowest.div_euclid(8) * 8..=(highest.div_euclid(8) + 1) * 8;
+    let cells = (lowest >> 3) * 8..=((highest >> 3) + 1) * 8;
     let limited = |input: Df, out_of_range: f32| {
         input
             .y_limited(&y, cells.clone(), out_of_range)

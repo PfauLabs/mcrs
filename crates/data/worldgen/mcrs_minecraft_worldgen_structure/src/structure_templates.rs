@@ -197,5 +197,13 @@ pub const SHIPWRECK_OCEAN: &[ResourceLocation<'static>] = &[
     rl!("minecraft:shipwreck/rightsideup_backhalf_degraded"),
 ];
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a const item, where a bad bound fails the build"
+)]
 pub const PORTALS: &[ResourceLocation<'static>] = RUINED_PORTAL.split_at(10).0;
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a const item, where a bad bound fails the build"
+)]
 pub const GIANT_PORTALS: &[ResourceLocation<'static>] = RUINED_PORTAL.split_at(10).1;

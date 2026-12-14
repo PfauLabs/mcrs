@@ -1,5 +1,6 @@
 use crate::biome_window::BiomeWindow;
 use crate::climate_box::ClimateBox;
+use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
@@ -271,7 +272,7 @@ fn end_biome_grid(
 ) -> Option<BiomeGrid> {
     let (&first, &last) = (y_sections.first()?, y_sections.last()?);
     let rows = (last - first + 1) * 4;
-    let row_count = usize::try_from(rows).ok().filter(|&count| count > 0)?;
+    let row_count = usize::try_from(rows).ok().and_then(NonZeroUsize::new)?;
     let volume = SampleGrid::new(
         IVec3::new(6, rows, 6),
         IVec3::new(block_x - 4, first * 16, block_z - 4),
@@ -297,9 +298,9 @@ fn end_biome_grid(
             let quart_chunk_x = volume.block_x(x) >> 4;
             let quart_chunk_z = volume.block_z(z) >> 4;
             let centre = (quart_chunk_x - chunk_x + 1) + (quart_chunk_z - chunk_z + 1) * 3;
-            let column = erosion
-                .chunks_exact(row_count)
-                .nth(usize::try_from(centre).ok()?)?;
+            #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+            let mut columns = erosion.chunks_exact(row_count.get());
+            let column = columns.nth(usize::try_from(centre).ok()?)?;
             ids.extend(
                 column
                     .iter()

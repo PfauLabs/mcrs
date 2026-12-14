@@ -218,15 +218,8 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         if lx < 16 && lz < 16 {
             return Some((4, lx as usize, lz as usize));
         }
-        let slot = region_slot(
-            self.center,
-            ColumnPos::new(p.x.div_euclid(16), p.z.div_euclid(16)),
-        )?;
-        Some((
-            slot,
-            p.x.rem_euclid(16) as usize,
-            p.z.rem_euclid(16) as usize,
-        ))
+        let slot = region_slot(self.center, ColumnPos::new(p.x >> 4, p.z >> 4))?;
+        Some((slot, (p.x & 15) as usize, (p.z & 15) as usize))
     }
 
     fn map_height(&self, kind: HeightmapName, x: i32, z: i32) -> Option<i32> {
@@ -251,11 +244,8 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
     }
 
     fn stored_biome(&self, p: BlockPos) -> Result<u16, Unavailable> {
-        let slot = region_slot(
-            self.center,
-            ColumnPos::new(p.x.div_euclid(16), p.z.div_euclid(16)),
-        )
-        .ok_or(Unavailable::Outside)?;
+        let slot = region_slot(self.center, ColumnPos::new(p.x >> 4, p.z >> 4))
+            .ok_or(Unavailable::Outside)?;
         let snapshot = self.snapshots.get(slot).ok_or(Unavailable::Outside)?;
         let &first = snapshot.y_sections.first().ok_or(Unavailable::Unloaded)?;
         let (section, y) = column_cell(first, snapshot.y_sections.len(), p.y);
@@ -266,7 +256,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             .ok_or(Unavailable::Unloaded)?;
         let biome = biomes
             .0
-            .get(p.x.rem_euclid(16) as usize, y, p.z.rem_euclid(16) as usize)
+            .get((p.x & 15) as usize, y, (p.z & 15) as usize)
             .ok_or(Unavailable::Outside)?;
         Ok(u16::from(biome))
     }
@@ -280,7 +270,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         let mut block_entities: [Vec<GeneratedBlockEntity>; 9] = Default::default();
         for entity in self.block_entities {
             let at = entity.position();
-            let col = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
+            let col = ColumnPos::new(at.x >> 4, at.z >> 4);
             match region_slot(self.center, col).and_then(|slot| block_entities.get_mut(slot)) {
                 Some(held) => held.push(entity),
                 None => debug_assert!(
@@ -305,7 +295,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         let mut ticks: [Vec<PendingTick<GenerationKinds>>; 9] = Default::default();
         for tick in self.ticks {
             let at = tick.pos();
-            let col = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
+            let col = ColumnPos::new(at.x >> 4, at.z >> 4);
             if let Some(held) = region_slot(self.center, col).and_then(|slot| ticks.get_mut(slot)) {
                 held.push(tick);
             }
@@ -482,7 +472,7 @@ impl<D: Decoration> BlockEntityVolume for ColumnRegion<'_, D> {
         {
             return Ok(Some(own));
         }
-        let column = ColumnPos::new(at.x.div_euclid(16), at.z.div_euclid(16));
+        let column = ColumnPos::new(at.x >> 4, at.z >> 4);
         Ok(region_slot(self.center, column).and_then(|slot| {
             self.snapshots
                 .get(slot)?
@@ -544,8 +534,8 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
             return scan_height_at_least(self, kind, xs, zs, floor);
         }
         let outside_reaches = self.extent().min_y >= floor;
-        for chunk_z in zs.start.div_euclid(16)..=(zs.end - 1).div_euclid(16) {
-            for chunk_x in xs.start.div_euclid(16)..=(xs.end - 1).div_euclid(16) {
+        for chunk_z in (zs.start >> 4)..=((zs.end - 1) >> 4) {
+            for chunk_x in (xs.start >> 4)..=((xs.end - 1) >> 4) {
                 let terrain = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z))
                     .and_then(|slot| self.snapshots.get(slot)?.terrain.as_ref());
                 let Some(terrain) = terrain else {

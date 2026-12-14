@@ -403,8 +403,8 @@ impl Generator {
             Generator::BetaPopulate(populate) => {
                 apply_beta_ores_in(
                     region,
-                    at.x.div_euclid(16),
-                    at.z.div_euclid(16),
+                    at.x >> 4,
+                    at.z >> 4,
                     populate.world_seed,
                     &populate.ids,
                 );
@@ -477,11 +477,7 @@ fn place_fossil<W: WorldGenVolume>(
         return false;
     };
     let extent = region.extent();
-    let chunk_min = IVec3::new(
-        at.x.div_euclid(16) * 16,
-        extent.min_y,
-        at.z.div_euclid(16) * 16,
-    );
+    let chunk_min = IVec3::new((at.x >> 4) * 16, extent.min_y, (at.z >> 4) * 16);
     let clip = BoundingBox {
         min: (chunk_min - IVec3::new(16, 0, 16)).into(),
         max: (chunk_min + IVec3::new(31, extent.depth - 1, 31)).into(),

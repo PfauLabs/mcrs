@@ -12,6 +12,7 @@ use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_noise::registry_keys;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
+use mcrs_minecraft_numeric::floor_mod;
 use mcrs_minecraft_random::{PositionalRandom, Random, RandomSource};
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf, rl};
@@ -277,7 +278,7 @@ impl MaterialProgram {
     #[inline]
     pub fn clay_band(&self, height: i32) -> Option<VoxelId> {
         self.clay_bands
-            .get(height.rem_euclid(CLAY_BAND_COUNT as i32) as usize)
+            .get(floor_mod(height, CLAY_BAND_COUNT as i32) as usize)
             .copied()
     }
 

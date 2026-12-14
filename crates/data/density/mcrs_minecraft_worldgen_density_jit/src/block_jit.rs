@@ -92,9 +92,9 @@ impl BlockJit {
         let geometry = self.geometry;
         let one_cell = volume.size() == geometry.step()
             && volume.step_block() == glam::IVec3::ONE
-            && min.x.rem_euclid(geometry.cell_xz) == 0
-            && min.y.rem_euclid(geometry.cell_y) == 0
-            && min.z.rem_euclid(geometry.cell_xz) == 0;
+            && min.x.checked_rem_euclid(geometry.cell_xz) == Some(0)
+            && min.y.checked_rem_euclid(geometry.cell_y) == Some(0)
+            && min.z.checked_rem_euclid(geometry.cell_xz) == Some(0);
         if !one_cell || out.len() != volume.len() {
             return false;
         }

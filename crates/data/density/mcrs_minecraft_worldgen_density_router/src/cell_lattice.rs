@@ -140,16 +140,18 @@ impl CellLattice {
             return false;
         }
         let volume = self.volume;
-        items
-            .zip(self.values.chunks_exact_mut(count.get()))
-            .all(|(item, row)| fill(item, &volume, row))
+        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+        let rows = self.values.chunks_exact_mut(count.get());
+        items.zip(rows).all(|(item, row)| fill(item, &volume, row))
     }
 
     pub(crate) fn pin(&self, ws: &mut Workspace, cells: impl Iterator<Item = Option<usize>>) {
         let Some(count) = NonZeroUsize::new(self.volume.len()) else {
             return;
         };
-        for (cell, row) in cells.zip(self.values.chunks_exact(count.get())) {
+        #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+        let rows = self.values.chunks_exact(count.get());
+        for (cell, row) in cells.zip(rows) {
             if let Some(cell) = cell {
                 ws.pin_lattice(cell, &self.volume, row);
             }

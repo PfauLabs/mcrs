@@ -471,12 +471,15 @@ where
             };
             let cell_of = |y: i32| {
                 (y - min_y)
-                    .div_euclid(layout.grid.cell().y)
-                    .clamp(0, layout.grid.size().y - 1)
+                    .checked_div_euclid(layout.grid.cell().y)
+                    .map(|cell| cell.clamp(0, layout.grid.size().y - 1))
+            };
+            let (Some(bottom_cell), Some(top_cell)) = (cell_of(bottom), cell_of(top)) else {
+                break;
             };
             cells_known &= (top - min_y) / layout.grid.cell().y < layout.grid.size().y;
-            let first = cell_of(bottom).max(layout.open_rows.first);
-            let last = cell_of(top).min(layout.open_rows.last);
+            let first = bottom_cell.max(layout.open_rows.first);
+            let last = top_cell.min(layout.open_rows.last);
             for cy in first..=last {
                 if self.vein_cell_open(vein, cy) {
                     let cell_bottom = min_y + cy * layout.grid.cell().y;

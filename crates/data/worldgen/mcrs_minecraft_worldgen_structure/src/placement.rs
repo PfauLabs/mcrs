@@ -116,6 +116,18 @@ pub fn excluded_in_range(
         .any(|x| (pos.z - range..=pos.z + range).any(|z| excluded(ColumnPos::new(x, z))))
 }
 
+pub(crate) fn remove_at<T>(items: &mut Vec<T>, index: usize) -> Option<T> {
+    if index >= items.len() {
+        return None;
+    }
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the guard above keeps the index below the length"
+    )]
+    let removed = items.remove(index);
+    Some(removed)
+}
+
 pub fn select_with_removal<T: Copy>(
     seed: i64,
     pos: ColumnPos,
@@ -141,7 +153,7 @@ pub fn select_with_removal<T: Copy>(
         if try_start(selected) {
             return Some(selected);
         }
-        options.remove(index);
+        remove_at(&mut options, index);
         total -= weight;
     }
     None
@@ -214,7 +226,12 @@ pub fn scan_biome_window(
     debug_assert_eq!(cells.len(), (side * side) as usize);
     let mut result = None;
     let mut found = 0;
-    for (row, line) in (0..side).zip(cells.chunks_exact(side as usize)) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "side is the positive constant 2 * BIOME_SEARCH_QUARTS + 1"
+    )]
+    let lines = cells.chunks_exact(side as usize);
+    for (row, line) in (0..side).zip(lines) {
         for (column, &admitted) in (0..side).zip(line) {
             if !admitted {
                 continue;

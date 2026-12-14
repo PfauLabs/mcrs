@@ -71,7 +71,7 @@ fn fill_column(
                 let Some(index) = column.section_index(world.y) else {
                     continue;
                 };
-                let base = IVec3::new(cell_x * cell.x, world.y.rem_euclid(16), cell_z * cell.z);
+                let base = IVec3::new(cell_x * cell.x, world.y & 15, cell_z * cell.z);
                 let grid = SampleGrid::dense(cell, world);
                 let verdict = if beard.is_some_and(|beard| beard.reaches(&grid)) {
                     CellFill::Mixed

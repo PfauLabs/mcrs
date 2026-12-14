@@ -1,4 +1,5 @@
 use mcrs_minecraft_chunk::VoxelPalette;
+use mcrs_minecraft_numeric::floor_mod;
 use mcrs_voxel::SectionPos;
 
 type Container = VoxelPalette<u8, { SectionPos::SIZE }>;
@@ -25,9 +26,9 @@ pub fn stored_biome(sections: &[Container], first_section_y: i32, x: i32, y: i32
         .get(section)
         .and_then(|biomes| {
             biomes.get_cell(
-                x.rem_euclid(EDGE) as usize,
+                floor_mod(x, EDGE) as usize,
                 local_y,
-                z.rem_euclid(EDGE) as usize,
+                floor_mod(z, EDGE) as usize,
             )
         })
         .unwrap_or(0)

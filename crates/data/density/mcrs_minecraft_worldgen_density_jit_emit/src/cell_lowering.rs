@@ -42,10 +42,9 @@ fn y_octave_table(
     let octave_words = NonZeroUsize::new(Y_ROW_WORDS.checked_mul(padded_rows)?)?;
     let mut table = vec![0u32; octaves.len().checked_mul(octave_words.get())?];
     let mut sections = vec![0i32; padded_rows];
-    for (octave, words) in octaves
-        .iter()
-        .zip(table.chunks_exact_mut(octave_words.get()))
-    {
+    #[expect(clippy::disallowed_methods, reason = "the chunk length is NonZero")]
+    let words_by_octave = table.chunks_exact_mut(octave_words.get());
+    for (octave, words) in octaves.iter().zip(words_by_octave) {
         let offset = *offsets.get(octave.noise * 3 + 1)?;
         let (section_words, rest) = words.split_at_mut_checked(padded_rows)?;
         let (local_words, rest) = rest.split_at_mut_checked(padded_rows)?;
@@ -180,7 +179,7 @@ impl<'g, 'a> CellLowering<'g, 'a> {
         layout: &InputLayout,
     ) -> Option<Self> {
         let rows = usize::try_from(geometry.rows).ok()?;
-        let padded_rows = rows.div_ceil(LANES) * LANES;
+        let padded_rows = rows.checked_next_multiple_of(LANES)?;
         let program = graph.program();
         let mut bounds = vec![Interval::INFINITE; program.len()];
         for id in graph.nodes() {

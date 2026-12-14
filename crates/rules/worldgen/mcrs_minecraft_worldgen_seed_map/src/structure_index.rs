@@ -1,3 +1,4 @@
+use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::HashMap;
@@ -85,8 +86,8 @@ impl StartTile {
 
     pub fn containing(chunk: ColumnPos) -> StartTile {
         StartTile {
-            x: chunk.x.div_euclid(Self::SIDE),
-            z: chunk.z.div_euclid(Self::SIDE),
+            x: floor_div(chunk.x, Self::SIDE),
+            z: floor_div(chunk.z, Self::SIDE),
         }
     }
 
@@ -335,10 +336,10 @@ impl StructureIndex {
                 StructurePlacement::RandomSpread { .. } => match SpreadPlacement::of(placement) {
                     Some(spread) if spread.spacing > 0 => {
                         for grid_x in
-                            min.x.div_euclid(spread.spacing)..=max.x.div_euclid(spread.spacing)
+                            floor_div(min.x, spread.spacing)..=floor_div(max.x, spread.spacing)
                         {
                             for grid_z in
-                                min.z.div_euclid(spread.spacing)..=max.z.div_euclid(spread.spacing)
+                                floor_div(min.z, spread.spacing)..=floor_div(max.z, spread.spacing)
                             {
                                 candidates.push(spread.potential_chunk(
                                     self.inputs.seed,
@@ -732,6 +733,10 @@ fn plane_admits(
 }
 
 fn target_points(values: &[f32], cells: usize) -> impl Iterator<Item = TargetPoint> + '_ {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "max(1) keeps the chunk length above zero"
+    )]
     let mut rows = values.chunks_exact(cells.max(1));
     let mut row = || rows.next().unwrap_or_default();
     let (temperature, humidity, continentalness, erosion, depth, weirdness) =

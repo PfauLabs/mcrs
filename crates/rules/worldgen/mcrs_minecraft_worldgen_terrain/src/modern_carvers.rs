@@ -5,6 +5,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_numeric::{floor_div, floor_mod};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::HeightContext;
@@ -78,8 +79,8 @@ pub struct SourceTileKey {
 impl SourceTileKey {
     fn containing(source_x: i32, source_z: i32) -> Self {
         SourceTileKey {
-            x: source_x.div_euclid(TILE),
-            z: source_z.div_euclid(TILE),
+            x: floor_div(source_x, TILE),
+            z: floor_div(source_z, TILE),
         }
     }
 
@@ -147,7 +148,7 @@ impl SourceWindow {
     fn slot(&self, source_x: i32, source_z: i32) -> Option<u16> {
         let key = SourceTileKey::containing(source_x, source_z);
         let (_, tile) = self.tiles.iter().find(|(at, _)| *at == key)?;
-        let at = source_x.rem_euclid(TILE) * TILE + source_z.rem_euclid(TILE);
+        let at = floor_mod(source_x, TILE) * TILE + floor_mod(source_z, TILE);
         tile.0.get(usize::try_from(at).ok()?).copied()
     }
 }
@@ -258,10 +259,10 @@ impl CarverBiomeTable {
         let width = self.width;
         RegionSlot {
             region: CarverRegionPos {
-                x: column.x.div_euclid(width),
-                z: column.z.div_euclid(width),
+                x: floor_div(column.x, width),
+                z: floor_div(column.z, width),
             },
-            slot: usize::try_from(column.x.rem_euclid(width) * width + column.z.rem_euclid(width))
+            slot: usize::try_from(floor_mod(column.x, width) * width + floor_mod(column.z, width))
                 .unwrap_or_default(),
         }
     }
