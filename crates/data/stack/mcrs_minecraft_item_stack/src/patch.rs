@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::mem;
 use core::ops::Deref;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
@@ -6,7 +7,6 @@ use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::TypedWrite;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_shape_codec::SavedSeed;
-use mcrs_minecraft_numeric::upsert_by;
 
 use crate::PatchEntry;
 use crate::Prototype;
@@ -37,11 +37,26 @@ impl<'a> IntoIterator for &'a Patch {
 
 impl Patch {
     pub fn put_entry(&mut self, entry: PatchEntry) -> bool {
-        let unchanged = self.0.contains(&entry);
-        upsert_by(&mut self.0, entry, |left, right| {
-            left.key().cmp(&right.key())
-        });
-        !unchanged
+        match self
+            .0
+            .binary_search_by(|present| present.key().cmp(&entry.key()))
+        {
+            Ok(index) => match self.0.get_mut(index) {
+                Some(present) if *present != entry => {
+                    *present = entry;
+                    true
+                }
+                _ => false,
+            },
+            Err(index) => {
+                let mut carried = entry;
+                for slot in self.0.iter_mut().skip(index) {
+                    mem::swap(&mut carried, slot);
+                }
+                self.0.push(carried);
+                true
+            }
+        }
     }
 
     pub fn set_typed<'a, T: TypedWrite<'a>, L: NameLookup>(
