@@ -4,7 +4,7 @@ use std::fs;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_datapack::{
     AvailablePack, Features, KnownPack, Level, PackDiagnostic, PackSelection, SelectedStack,
-    pack_stack,
+    StackMode, pack_stack,
 };
 
 use mcrs_minecraft_client_jar::vanilla_dir;
@@ -39,7 +39,7 @@ struct Case {
     selection: PackSelection,
     available: Vec<AvailablePack>,
     world_features: Option<&'static [&'static str]>,
-    safe_mode: bool,
+    mode: StackMode,
     stack: &'static [&'static str],
     diagnostics: Vec<(PackDiagnostic, Level)>,
 }
@@ -50,7 +50,7 @@ fn assert_stacks(cases: Vec<Case>) {
             &case.selection,
             &case.available,
             &features(case.world_features),
-            case.safe_mode,
+            case.mode,
         );
         let ids: Vec<&str> = stack
             .packs()
@@ -76,7 +76,7 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
                 AvailablePack::directory("a", META),
             ],
             world_features: Some(&["vanilla"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "file/b", "file/a"],
             diagnostics: vec![(
                 PackDiagnostic::PackFound {
@@ -94,7 +94,7 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
                 AvailablePack::zip("a.zip", Some(META.into())),
             ],
             world_features: None,
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "file/a.zip", "file/b"],
             diagnostics: vec![
                 (
@@ -116,7 +116,7 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
             selection: selection(&["vanilla", "file/gone"], &[]),
             available: vec![AvailablePack::vanilla()],
             world_features: None,
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla"],
             diagnostics: vec![(
                 PackDiagnostic::MissingPack {
@@ -133,7 +133,7 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
                 AvailablePack::directory("a", META),
             ],
             world_features: None,
-            safe_mode: true,
+            mode: StackMode::Safe,
             stack: &["vanilla"],
             diagnostics: vec![],
         },
@@ -145,7 +145,7 @@ fn stack_is_built_from_the_selection_then_new_packs_in_id_order() {
                 AvailablePack::directory("a", META),
             ],
             world_features: None,
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla"],
             diagnostics: vec![(PackDiagnostic::EmptyStack, Level::Info)],
         },
@@ -164,7 +164,7 @@ fn world_features_gate_which_packs_join_the_stack() {
                 AvailablePack::directory("new", EXTRA),
             ],
             world_features: Some(&["vanilla"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla"],
             diagnostics: vec![
                 (
@@ -191,7 +191,7 @@ fn world_features_gate_which_packs_join_the_stack() {
                 AvailablePack::directory("sel", EXTRA),
             ],
             world_features: Some(&["vanilla"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "file/sel"],
             diagnostics: vec![],
         },
@@ -216,7 +216,7 @@ fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
                 AvailablePack::feature("t_extra", EXTRA),
             ],
             world_features: Some(&["vanilla", "trade_rebalance"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "trade_rebalance"],
             diagnostics: vec![(
                 PackDiagnostic::FeaturePackAppended {
@@ -234,7 +234,7 @@ fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
                 AvailablePack::feature("t_extra", EXTRA),
             ],
             world_features: Some(&["vanilla", "trade_rebalance", "t:extra"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "trade_rebalance", "t_extra"],
             diagnostics: vec![(
                 PackDiagnostic::FeaturePackAppended {
@@ -252,7 +252,7 @@ fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
                 AvailablePack::feature("t_extra", EXTRA),
             ],
             world_features: Some(&["vanilla", "t:extra"]),
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla", "file/sel"],
             diagnostics: vec![],
         },
@@ -264,7 +264,7 @@ fn feature_packs_join_only_for_a_world_feature_no_pack_provides() {
                 AvailablePack::feature("trade_rebalance", trade.clone()),
             ],
             world_features: None,
-            safe_mode: false,
+            mode: StackMode::Normal,
             stack: &["vanilla"],
             diagnostics: vec![],
         },
@@ -288,7 +288,7 @@ fn enabled_features_are_the_union_of_the_stack_and_the_world() {
                 AvailablePack::directory("a", EXTRA),
             ],
             &features(world),
-            false,
+            StackMode::Normal,
         );
         assert_eq!(stack.packs()[1].features(), [rl("t:extra")]);
         let enabled: BTreeSet<_> = stack.enabled_features().iter().cloned().collect();
@@ -312,7 +312,7 @@ fn assert_metadata_outcomes(cases: &[(&str, Option<&str>, Outcome)]) {
             &selection(&["vanilla", "file/p.zip"], &[]),
             &[AvailablePack::vanilla(), pack],
             &features(None),
-            false,
+            StackMode::Normal,
         );
         let available = stack.packs().iter().any(|pack| pack.id() == "file/p.zip");
         let about_pack: Vec<&PackDiagnostic> = diagnostics
@@ -484,7 +484,7 @@ fn known_packs_are_offered_in_stack_order_for_built_in_packs_only() {
             AvailablePack::feature("trade_rebalance", trade),
         ],
         &features(None),
-        false,
+        StackMode::Normal,
     );
     let offered: Vec<&KnownPack> = stack.known_packs().collect();
     let expected = [

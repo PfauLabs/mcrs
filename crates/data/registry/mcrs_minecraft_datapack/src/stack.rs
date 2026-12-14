@@ -206,17 +206,23 @@ pub struct SelectedStack {
     pub diagnostics: Vec<PackDiagnostic>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StackMode {
+    Normal,
+    Safe,
+}
+
 pub fn pack_stack(
     selection: &PackSelection,
     available: &[AvailablePack],
     features: &Features,
-    safe_mode: bool,
+    mode: StackMode,
 ) -> SelectedStack {
     let mut diagnostics = Vec::new();
     let candidates = candidates(available, features, &mut diagnostics);
     let mut chosen: Vec<&Candidate<'_>> = Vec::new();
 
-    if safe_mode {
+    if mode == StackMode::Safe {
         chosen.extend(find(&candidates, VANILLA_PACK));
     } else {
         chosen = enabled(selection, &candidates, features, &mut diagnostics);

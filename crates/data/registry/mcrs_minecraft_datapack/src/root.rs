@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::{
     AvailablePack, Features, PackConflict, PackDiagnostic, PackFiles, PackSelection, PackStack,
-    SelectedStack, StackedPack, pack_stack,
+    SelectedStack, StackMode, StackedPack, pack_stack,
 };
 
 pub const PACKS_ROOT: &str = "mcrs/datapacks";
@@ -308,7 +308,12 @@ impl RootPacks {
             let enabled = local_ids.into_iter().map(str::to_owned).chain(standard_ids);
             selection.enabled.extend(enabled);
         }
-        let mut selected = pack_stack(&selection, &available, &Features::vanilla(), false);
+        let mut selected = pack_stack(
+            &selection,
+            &available,
+            &Features::vanilla(),
+            StackMode::Normal,
+        );
         selected
             .diagnostics
             .extend(self.unavailable.iter().cloned());
