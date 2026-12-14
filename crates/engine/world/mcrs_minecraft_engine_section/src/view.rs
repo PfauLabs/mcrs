@@ -43,13 +43,9 @@ impl WorldViewMut<'_, '_> {
     }
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the divisor is the nonzero constant SIZE"
-)]
 fn layout(config: &DimensionTypeConfig) -> ColumnLayout {
     ColumnLayout {
-        min_section_y: config.min_y.div_euclid(SectionPos::SIZE as i32),
+        min_section_y: config.min_y >> SectionPos::BITS,
         sections: config.section_count,
     }
 }

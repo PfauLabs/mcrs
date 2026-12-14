@@ -5,7 +5,7 @@ use bevy_ecs::schedule::{Schedules, SingleThreadedExecutor};
 use bevy_ecs::world::World;
 use bevy_time::{Fixed, Time, TimePlugin, TimeUpdateStrategy};
 use mcrs_engine_link::Placement;
-use std::num::{NonZeroU32, NonZeroUsize};
+use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
 
 use crate::world_placement::WorldPlacement;
@@ -123,17 +123,13 @@ pub fn spawn_server_thread(
         .spawn(move || run(app.into_inner()))
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the value is finite and positive because the rate is NonZero"
-)]
 pub fn run_server_loop(
     mut app: App,
     tick_rate: NonZeroU32,
     mut between_ticks: impl FnMut(&mut App),
     mut until: impl FnMut(&mut App, Instant),
 ) -> AppExit {
-    let tick = Duration::from_secs_f64(1.0 / f64::from(tick_rate.get()));
+    let tick = Duration::from_nanos(1_000_000_000 / NonZeroU64::from(tick_rate));
     app.finish();
     app.cleanup();
     if let Some(exit) = app.should_exit() {

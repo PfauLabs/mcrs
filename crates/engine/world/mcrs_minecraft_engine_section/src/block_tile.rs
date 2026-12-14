@@ -29,13 +29,9 @@ fn is_listed(sections: &[IndexedSection], slot: u16) -> bool {
         .is_some_and(IndexedSection::is_listed)
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the divisor is the nonzero constant PRECIPITATION_TILE"
-)]
 fn column_in_tile(pos: SectionPos) -> usize {
-    (pos.x.rem_euclid(PRECIPITATION_TILE) * PRECIPITATION_TILE
-        + pos.z.rem_euclid(PRECIPITATION_TILE)) as usize
+    ((pos.x & (PRECIPITATION_TILE - 1)) * PRECIPITATION_TILE + (pos.z & (PRECIPITATION_TILE - 1)))
+        as usize
 }
 
 impl BlockTile {
