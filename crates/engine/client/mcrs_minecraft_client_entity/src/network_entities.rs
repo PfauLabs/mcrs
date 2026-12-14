@@ -1,11 +1,11 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Commands, ResMut};
 
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
-pub struct NetworkEntities(HashMap<i32, Entity>);
+pub struct NetworkEntities(FxHashMap<i32, Entity>);
 
 impl NetworkEntities {
     #[must_use]
