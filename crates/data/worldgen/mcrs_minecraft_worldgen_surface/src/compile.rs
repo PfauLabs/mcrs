@@ -1,5 +1,5 @@
 use crate::condition::{
-    BiomeMaskId, CompiledCondition, CondId, Condition, NoiseId, RandomId, Scope,
+    BiomeMaskId, CompiledCondition, CondId, Condition, NoiseDims, NoiseId, RandomId, Scope,
 };
 use crate::noise_band::{NoiseBand, NoiseBands};
 use crate::op::{Op, VeinId};
@@ -119,7 +119,7 @@ pub struct MaterialProgram {
     vein_grids: Box<[Option<VeinGrid>]>,
     noise_bands: NoiseBands,
     #[cfg(test)]
-    noise_ids: HashMap<(ResourceLocationBuf, bool), NoiseId>,
+    noise_ids: HashMap<(ResourceLocationBuf, NoiseDims), NoiseId>,
     #[cfg(test)]
     random_ids: HashMap<ResourceLocationBuf, RandomId>,
 }
@@ -225,8 +225,8 @@ impl MaterialProgram {
     }
 
     #[cfg(test)]
-    pub(crate) fn noise_id(&self, name: &ResourceLocationBuf, is_3d: bool) -> Option<NoiseId> {
-        self.noise_ids.get(&(name.clone(), is_3d)).copied()
+    pub(crate) fn noise_id(&self, name: &ResourceLocationBuf, dims: NoiseDims) -> Option<NoiseId> {
+        self.noise_ids.get(&(name.clone(), dims)).copied()
     }
 
     #[cfg(test)]
@@ -398,7 +398,7 @@ where
     conditions: Vec<CompiledCondition>,
     interned: HashMap<Condition, CondId>,
     noises: Vec<SamplerId>,
-    noise_ids: HashMap<(ResourceLocationBuf, bool), NoiseId>,
+    noise_ids: HashMap<(ResourceLocationBuf, NoiseDims), NoiseId>,
     biome_sets: Vec<BiomeMask>,
     biome_set_ids: HashMap<BiomeMask, BiomeMaskId>,
     randoms: Vec<PositionalRandom>,
@@ -547,15 +547,21 @@ where
                 min_threshold,
                 max_threshold,
                 is_3d,
-            } => (
-                Condition::NoiseThreshold {
-                    noise: self.noise(noise, *is_3d)?.noise,
-                    min: *min_threshold,
-                    max: *max_threshold,
-                    is_3d: *is_3d,
-                },
-                if *is_3d { Scope::Y } else { Scope::Xz },
-            ),
+            } => {
+                let dims = NoiseDims::of_flag(*is_3d);
+                (
+                    Condition::NoiseThreshold {
+                        noise: self.noise(noise, dims)?.noise,
+                        min: *min_threshold,
+                        max: *max_threshold,
+                        dims,
+                    },
+                    match dims {
+                        NoiseDims::Volumetric => Scope::Y,
+                        NoiseDims::Planar => Scope::Xz,
+                    },
+                )
+            }
             MaterialCondition::VerticalGradient {
                 random_name,
                 true_at_and_below,
@@ -641,9 +647,9 @@ where
     fn noise(
         &mut self,
         id: &ResourceLocationBuf,
-        is_3d: bool,
+        dims: NoiseDims,
     ) -> Result<InternedNoise, CompileError> {
-        if let Some(&noise) = self.noise_ids.get(&(id.clone(), is_3d))
+        if let Some(&noise) = self.noise_ids.get(&(id.clone(), dims))
             && let Some(&sampler) = self.noises.get(noise as usize)
         {
             return Ok(InternedNoise { noise, sampler });
@@ -653,7 +659,7 @@ where
             .noise_sampler(&NoiseHolder::Reference(id.clone()))?;
         let noise = self.noises.len() as NoiseId;
         self.noises.push(sampler);
-        self.noise_ids.insert((id.clone(), is_3d), noise);
+        self.noise_ids.insert((id.clone(), dims), noise);
         Ok(InternedNoise { noise, sampler })
     }
 
@@ -715,15 +721,15 @@ where
             iceberg_surface,
         ] = SURFACE_NOISE_NAMES.map(|name| name.location().to_buf());
         let surface_noises = [
-            self.noise(&surface, false)?,
-            self.noise(&surface_secondary, false)?,
-            self.noise(&clay_bands_offset, false)?,
-            self.noise(&badlands_pillar, false)?,
-            self.noise(&badlands_pillar_roof, false)?,
-            self.noise(&badlands_surface, false)?,
-            self.noise(&iceberg_pillar, false)?,
-            self.noise(&iceberg_pillar_roof, false)?,
-            self.noise(&iceberg_surface, false)?,
+            self.noise(&surface, NoiseDims::Planar)?,
+            self.noise(&surface_secondary, NoiseDims::Planar)?,
+            self.noise(&clay_bands_offset, NoiseDims::Planar)?,
+            self.noise(&badlands_pillar, NoiseDims::Planar)?,
+            self.noise(&badlands_pillar_roof, NoiseDims::Planar)?,
+            self.noise(&badlands_surface, NoiseDims::Planar)?,
+            self.noise(&iceberg_pillar, NoiseDims::Planar)?,
+            self.noise(&iceberg_pillar_roof, NoiseDims::Planar)?,
+            self.noise(&iceberg_surface, NoiseDims::Planar)?,
         ];
         let clay_bands = self.clay_bands()?;
         let noise_random = PositionalRandom::of(&self.router.positional_random());
@@ -1005,13 +1011,10 @@ pub(crate) mod tests {
         for condition in &material.conditions {
             let expected = match &condition.kind {
                 Condition::Steep | Condition::Hole => Scope::Xz,
-                Condition::NoiseThreshold { is_3d, .. } => {
-                    if *is_3d {
-                        Scope::Y
-                    } else {
-                        Scope::Xz
-                    }
-                }
+                Condition::NoiseThreshold { dims, .. } => match dims {
+                    NoiseDims::Volumetric => Scope::Y,
+                    NoiseDims::Planar => Scope::Xz,
+                },
                 Condition::StoneDepth { .. }
                 | Condition::Water { .. }
                 | Condition::YAbove { .. }
@@ -1027,14 +1030,24 @@ pub(crate) mod tests {
             );
         }
 
-        let has_3d = material
-            .conditions
-            .iter()
-            .any(|c| matches!(c.kind, Condition::NoiseThreshold { is_3d: true, .. }));
-        let has_2d = material
-            .conditions
-            .iter()
-            .any(|c| matches!(c.kind, Condition::NoiseThreshold { is_3d: false, .. }));
+        let has_3d = material.conditions.iter().any(|c| {
+            matches!(
+                c.kind,
+                Condition::NoiseThreshold {
+                    dims: NoiseDims::Volumetric,
+                    ..
+                }
+            )
+        });
+        let has_2d = material.conditions.iter().any(|c| {
+            matches!(
+                c.kind,
+                Condition::NoiseThreshold {
+                    dims: NoiseDims::Planar,
+                    ..
+                }
+            )
+        });
         assert!(
             has_2d && has_3d,
             "the corpus has both noise_threshold forms"

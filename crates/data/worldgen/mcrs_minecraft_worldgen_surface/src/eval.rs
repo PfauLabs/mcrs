@@ -1,5 +1,5 @@
 use crate::compile::{MaterialProgram, SurfaceNoise, Tri};
-use crate::condition::{CompiledCondition, CondId, Condition, NoiseId, Scope};
+use crate::condition::{CompiledCondition, CondId, Condition, NoiseDims, NoiseId, Scope};
 use crate::noise_band::NoiseBand;
 use crate::op::{Op, VeinId};
 use crate::residual::{Fill, GradientFill, Residual, Segment};
@@ -746,7 +746,7 @@ where
             if self.memoise
                 && !self.chunkwide
                 && let Some(band) = self.program.noise_band(guard)
-                && band.is_3d
+                && band.dims == NoiseDims::Volumetric
                 && self.settle_band(band, piece, out)
             {
                 return;
@@ -1104,7 +1104,7 @@ where
                     if self.memoise
                         && let Some(band) = program.noise_band(pc)
                     {
-                        let value = self.noise(band.noise, band.is_3d);
+                        let value = self.noise(band.noise, band.dims);
                         pc = band.thresholds.select(value);
                     } else if self.test(condition) {
                         pc += 1;
@@ -1153,7 +1153,10 @@ where
     }
 
     fn compute_surface_depth(&mut self) -> i32 {
-        let noise = self.noise(self.program.surface_noise(SurfaceNoise::Surface), false);
+        let noise = self.noise(
+            self.program.surface_noise(SurfaceNoise::Surface),
+            NoiseDims::Planar,
+        );
         let mut random = self
             .program
             .noise_random_at(IVec3::new(self.block_x, 0, self.block_z));
@@ -1167,7 +1170,7 @@ where
         self.surface_secondary_stamp = self.gen_xz;
         self.surface_secondary = self.noise(
             self.program.surface_noise(SurfaceNoise::SurfaceSecondary),
-            false,
+            NoiseDims::Planar,
         );
         self.surface_secondary
     }
@@ -1181,8 +1184,11 @@ where
         self.biome
     }
 
-    pub(crate) fn noise(&mut self, noise: NoiseId, is_3d: bool) -> f64 {
-        let stamp = if is_3d { self.gen_y } else { self.gen_xz };
+    pub(crate) fn noise(&mut self, noise: NoiseId, dims: NoiseDims) -> f64 {
+        let stamp = match dims {
+            NoiseDims::Volumetric => self.gen_y,
+            NoiseDims::Planar => self.gen_xz,
+        };
         if self.memoise
             && let Some(&(held, value)) = self.scratch.noises.get(noise as usize)
             && held == stamp
@@ -1192,8 +1198,11 @@ where
         let Some(sampler) = self.program.noise(self.router, noise) else {
             return 0.0;
         };
-        let y = if is_3d { f64::from(self.block_y) } else { 0.0 };
-        let value = match self.windowed_noise(noise, is_3d) {
+        let y = match dims {
+            NoiseDims::Volumetric => f64::from(self.block_y),
+            NoiseDims::Planar => 0.0,
+        };
+        let value = match self.windowed_noise(noise, dims) {
             Some(value) => value,
             None => f64::from(sampler.get(f64::from(self.block_x), y, f64::from(self.block_z))),
         };
@@ -1203,8 +1212,11 @@ where
         value
     }
 
-    fn windowed_noise(&mut self, noise: NoiseId, is_3d: bool) -> Option<f64> {
-        if !is_3d || !self.memoise || !(self.window_lo..=self.window_hi).contains(&self.block_y) {
+    fn windowed_noise(&mut self, noise: NoiseId, dims: NoiseDims) -> Option<f64> {
+        if dims == NoiseDims::Planar
+            || !self.memoise
+            || !(self.window_lo..=self.window_hi).contains(&self.block_y)
+        {
             return None;
         }
         let stride = self.veins.size().y as usize;
@@ -1517,9 +1529,9 @@ where
                 noise,
                 min,
                 max,
-                is_3d,
+                dims,
             } => {
-                let value = self.noise(noise, is_3d);
+                let value = self.noise(noise, dims);
                 value >= min.0 && value <= max.0
             }
             Condition::VerticalGradient {
@@ -1598,7 +1610,7 @@ where
     pub fn bandlands_at(&mut self, y: i32) -> Option<VoxelId> {
         let noise = self.noise(
             self.program.surface_noise(SurfaceNoise::ClayBandsOffset),
-            false,
+            NoiseDims::Planar,
         );
         let offset = ((noise as f32 * 4.0) + 0.5).floor() as i32;
         self.program.clay_band(y + offset)

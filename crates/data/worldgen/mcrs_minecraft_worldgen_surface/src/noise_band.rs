@@ -1,4 +1,4 @@
-use crate::condition::{CompiledCondition, Condition, NoiseId};
+use crate::condition::{CompiledCondition, Condition, NoiseDims, NoiseId};
 use crate::op::Op;
 use std::iter;
 
@@ -12,7 +12,7 @@ struct BandEntry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct BandSpan {
     noise: NoiseId,
-    is_3d: bool,
+    dims: NoiseDims,
     first: u32,
     end: u32,
     otherwise: u32,
@@ -21,7 +21,7 @@ struct BandSpan {
 #[derive(Clone, Copy)]
 pub(crate) struct NoiseBand<'a> {
     pub(crate) noise: NoiseId,
-    pub(crate) is_3d: bool,
+    pub(crate) dims: NoiseDims,
     pub(crate) thresholds: BandThresholds<'a>,
 }
 
@@ -33,7 +33,7 @@ pub(crate) struct NoiseBands {
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct BandNoise {
     noise: NoiseId,
-    is_3d: bool,
+    dims: NoiseDims,
 }
 
 impl NoiseBands {
@@ -47,9 +47,9 @@ impl NoiseBands {
                     noise,
                     min,
                     max,
-                    is_3d,
+                    dims,
                 }) => Some((
-                    BandNoise { noise, is_3d },
+                    BandNoise { noise, dims },
                     BandEntry {
                         min: min.0,
                         max: max.0,
@@ -91,7 +91,7 @@ impl NoiseBands {
             }
             let band = BandSpan {
                 noise: head.noise,
-                is_3d: head.is_3d,
+                dims: head.dims,
                 first: first as u32,
                 end: entries.len() as u32,
                 otherwise: next,
@@ -114,7 +114,7 @@ impl NoiseBands {
         let span = self.by_guard.get(pc).copied().flatten()?;
         Some(NoiseBand {
             noise: span.noise,
-            is_3d: span.is_3d,
+            dims: span.dims,
             thresholds: BandThresholds {
                 entries: self
                     .entries

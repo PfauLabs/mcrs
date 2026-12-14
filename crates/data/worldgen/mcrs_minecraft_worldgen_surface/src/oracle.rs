@@ -1,4 +1,5 @@
 use crate::compile::{MaterialInputs, MaterialProgram};
+use crate::condition::NoiseDims;
 use crate::eval::{MaterialEval, NO_WATER};
 use crate::op::VeinId;
 use crate::proto::{MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder};
@@ -179,11 +180,12 @@ impl<'a> MaterialOracle<'a> {
                 max_threshold,
                 is_3d,
             } => {
+                let dims = NoiseDims::of_flag(*is_3d);
                 let id = eval
                     .program
-                    .noise_id(noise, *is_3d)
+                    .noise_id(noise, dims)
                     .expect("a compiled noise");
-                let value = eval.noise(id, *is_3d);
+                let value = eval.noise(id, dims);
                 (
                     "noise_threshold",
                     value >= min_threshold.0 && value <= max_threshold.0,

@@ -11,6 +11,22 @@ pub enum Scope {
     Y,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NoiseDims {
+    Planar,
+    Volumetric,
+}
+
+impl NoiseDims {
+    pub(crate) fn of_flag(is_3d: bool) -> Self {
+        if is_3d {
+            Self::Volumetric
+        } else {
+            Self::Planar
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Condition {
     StoneDepth {
@@ -36,7 +52,7 @@ pub enum Condition {
         noise: NoiseId,
         min: HashableF64,
         max: HashableF64,
-        is_3d: bool,
+        dims: NoiseDims,
     },
     VerticalGradient {
         random: RandomId,
