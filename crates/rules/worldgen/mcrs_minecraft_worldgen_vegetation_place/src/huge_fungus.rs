@@ -60,7 +60,7 @@ fn place_stem<W: WorldGenVolume>(
             let corner = huge && dx.abs() == radius && dz.abs() == radius;
             for dy in 0..total_height {
                 let pos = at + IVec3::new(dx, dy, dz);
-                if !replaceable(cfg, volume, pos, true) {
+                if !replaceable(cfg, volume, pos, PlantCheck::Check) {
                     continue;
                 }
                 if cfg.planted {
@@ -111,7 +111,7 @@ fn place_hat<W: WorldGenVolume>(
                 let corner = edge_x && edge_z;
                 let skirt = dy < hat_start + 3;
                 let pos = at + IVec3::new(dx, dy, dz);
-                if !replaceable(cfg, volume, pos, false) {
+                if !replaceable(cfg, volume, pos, PlantCheck::Skip) {
                     continue;
                 }
                 if cfg.planted {
@@ -203,16 +203,22 @@ fn clear_below<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlantCheck {
+    Skip,
+    Check,
+}
+
 fn replaceable<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
     volume: &W,
     pos: BlockPos,
-    check_plants: bool,
+    plants: PlantCheck,
 ) -> bool {
     if volume.holds(&volume.world().replaceable, pos) {
         return true;
     }
-    check_plants && cfg.replaceable_blocks.test(volume, pos)
+    plants == PlantCheck::Check && cfg.replaceable_blocks.test(volume, pos)
 }
 
 #[cfg(test)]
