@@ -29,7 +29,6 @@ mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
-time.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

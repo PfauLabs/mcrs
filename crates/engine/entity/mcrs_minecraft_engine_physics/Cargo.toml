@@ -21,7 +21,6 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 bevy_tasks.workspace = true
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_block.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
@@ -44,9 +43,9 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_section.workspace = true
-mcrs_minecraft_item.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_block.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 criterion = { workspace = true }

@@ -34,7 +34,6 @@ mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_packet_events.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true

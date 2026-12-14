@@ -31,7 +31,6 @@ glam = { workspace = true, features = ["std"] }
 rustc-hash.workspace = true
 tracing.workspace = true
 uuid.workspace = true
-mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_stack_wire.workspace = true
 
 [dev-dependencies]

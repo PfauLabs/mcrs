@@ -23,4 +23,3 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_swing = { workspace = true, features = ["bevy"] }
 tracing.workspace = true
-mcrs_minecraft_item.workspace = true
