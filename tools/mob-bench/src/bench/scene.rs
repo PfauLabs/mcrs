@@ -66,8 +66,8 @@ pub(crate) fn settings() -> Vec<String> {
 
 #[must_use]
 pub(crate) fn forceload(area: Area) -> Vec<String> {
-    let low = |min: i32| (min - FORCELOAD_MARGIN).div_euclid(16);
-    let high = |min: i32| (min + area.size - 1 + FORCELOAD_MARGIN).div_euclid(16);
+    let low = |min: i32| (min - FORCELOAD_MARGIN) >> 4;
+    let high = |min: i32| (min + area.size - 1 + FORCELOAD_MARGIN) >> 4;
     let mut lines = Vec::new();
     let mut chunk_x = low(area.min_x);
     while chunk_x <= high(area.min_x) {

@@ -48,7 +48,7 @@ const USAGE: &str = "usage: mob-bench run --server <mcrs|vanilla|horizon> --clie
 --binary <path> --dir <empty run folder> --out <report.json> [options]; see README.md";
 
 fn seconds(value: &str) -> anyhow::Result<Duration> {
-    Ok(Duration::from_secs_f64(value.parse()?))
+    Ok(Duration::try_from_secs_f64(value.parse()?)?)
 }
 
 pub fn parse(options: &[String]) -> anyhow::Result<Args> {

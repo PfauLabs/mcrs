@@ -74,7 +74,7 @@ pub fn timeout_of(line: &str) -> Duration {
         Ok(Request::Type(text)) => text.chars().count() as f64 * 2.0 * SLOWEST_FRAME_SECONDS,
         _ => SECONDS_PER_TICK,
     };
-    Duration::from_secs_f64(10.0 + seconds * 4.0)
+    Duration::try_from_secs_f64(10.0 + seconds * 4.0).unwrap_or(Duration::MAX)
 }
 
 pub fn wait_until(

@@ -30,8 +30,8 @@ enum Phase {
 }
 
 struct Segment {
-    events: Vec<(u64, Event)>,
-    gap: usize,
+    settled: Vec<(u64, Event)>,
+    pending: Vec<(u64, Event)>,
     ticks: u32,
     rewritten: bool,
 }
@@ -134,19 +134,17 @@ impl Session {
                         .map(|before| (time, before))
                         .collect();
                     events.push((time, event.clone()));
-                    let gap = events.len();
                     self.phase = Phase::Recording {
                         step: *step,
                         segment: Segment {
-                            events,
-                            gap,
+                            settled: events,
+                            pending: Vec::new(),
                             ticks: 0,
                             rewritten: self.rewritten_at_join,
                         },
                     };
                 } else if let Phase::Recording { segment, .. } = &mut self.phase {
-                    segment.events.insert(segment.gap, (time, event.clone()));
-                    segment.gap += 1;
+                    segment.settled.push((time, event.clone()));
                 }
                 self.snapshot.apply(&event);
             }
@@ -172,11 +170,11 @@ impl Session {
                 }
             }
             Phase::Recording { step, segment } => {
-                segment.events.push((time, event));
+                segment.pending.push((time, event));
                 if !tick_end {
                     return Ok(());
                 }
-                segment.gap = segment.events.len();
+                segment.settled.append(&mut segment.pending);
                 segment.ticks += 1;
                 let step = *step;
                 let tick = segment.ticks;
@@ -264,7 +262,7 @@ impl Session {
     }
 
     fn write(&self, current: &Step, segment: Segment) -> anyhow::Result<()> {
-        let (times, events) = segment.events.into_iter().unzip();
+        let (times, events) = segment.settled.into_iter().chain(segment.pending).unzip();
         let recording = Recording {
             header: Header {
                 version: VERSION.id.to_owned(),

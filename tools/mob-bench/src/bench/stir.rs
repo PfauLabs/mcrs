@@ -47,7 +47,7 @@ struct Strip {
 impl Stir {
     #[must_use]
     pub fn lines(&self, tick: i64) -> Vec<String> {
-        let slot = tick.rem_euclid(PERIOD) as usize;
+        let slot = ((tick % PERIOD) + PERIOD) as usize % SLOTS;
         match self.mode {
             Mode::Strip => {
                 let strip = self.strip(slot);

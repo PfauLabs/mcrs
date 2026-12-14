@@ -26,12 +26,11 @@ pub(crate) fn core_ticks() -> Vec<CoreTicks> {
     if status != libc::KERN_SUCCESS || info.is_null() {
         return Vec::new();
     }
-    let states = libc::CPU_STATE_MAX as usize;
     let length = info_count as usize;
     // SAFETY: the kernel returned `info_count` integers at `info`, `CPU_STATE_MAX` per CPU.
     let values = unsafe { std::slice::from_raw_parts(info, length) };
     let mut cores = Vec::with_capacity(count as usize);
-    for cpu in values.chunks_exact(states) {
+    for cpu in values.as_chunks::<{ libc::CPU_STATE_MAX as usize }>().0 {
         let tick = |state: i32| cpu.get(state as usize).map_or(0, |value| *value as u32);
         cores.push(CoreTicks {
             user: u64::from(tick(libc::CPU_STATE_USER)),

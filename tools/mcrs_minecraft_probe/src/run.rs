@@ -573,12 +573,13 @@ impl Clients {
         client: &str,
         packet: &ExpectedPacket,
     ) -> anyhow::Result<()> {
-        if let Some(index) = self
-            .packet_evidence
-            .iter()
-            .position(|event| matches_packet(event, client, packet))
-        {
-            self.packet_evidence.remove(index);
+        let mut found = false;
+        self.packet_evidence.retain(|event| {
+            let take = !found && matches_packet(event, client, packet);
+            found |= take;
+            !take
+        });
+        if found {
             return Ok(());
         }
         let deadline = time::Instant::now() + FIRST_EVENT;
