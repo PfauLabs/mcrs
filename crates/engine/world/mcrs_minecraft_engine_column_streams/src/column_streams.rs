@@ -796,13 +796,7 @@ mod tests {
 
     fn spawn_waiting_dimension(app: &mut App, waiting: ColumnPos, column: Entity) -> Entity {
         let mut index = ColumnIndex::default();
-        index.insert(
-            waiting,
-            ColumnSlot {
-                entity: column,
-                section_count: 0,
-            },
-        );
+        index.insert(waiting, ColumnSlot { entity: column });
         let mut loading = ColumnLoading::bounded(0..=0);
         loading.add_ticket(ColumnPos::new(0, 0));
         let mut streams = ColumnStreams::default();

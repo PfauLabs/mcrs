@@ -265,10 +265,7 @@ fn spawn_column(
     let first = *y_sections.first()?;
     let height = ((*y_sections.last()? - first + 1) * 16) as u32;
     let min_y = first * 16;
-    let slot = |entity| ColumnSlot {
-        entity,
-        section_count: y_sections.len() as u32,
-    };
+    let slot = |entity| ColumnSlot { entity };
 
     let other_column = app
         .world_mut()
@@ -408,10 +405,7 @@ fn priming_merges_partial_ranges_with_max() {
             .run_if(|pending: Res<PendingColumnHeightmaps>| !pending.0.is_empty()),
     );
 
-    let slot = |entity| ColumnSlot {
-        entity,
-        section_count: 1,
-    };
+    let slot = |entity| ColumnSlot { entity };
     let other_column = app.world_mut().spawn_empty().id();
     let mut other_index = ColumnIndex::default();
     other_index.insert(ColumnPos::new(2, -3), slot(other_column));

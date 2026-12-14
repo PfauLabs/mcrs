@@ -218,10 +218,7 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
         .id();
     world.get_mut::<ColumnIndex>(dimension).unwrap().insert(
         ColumnPos::new(column_x, column_z),
-        ColumnSlot {
-            entity: column,
-            section_count: config.section_count,
-        },
+        ColumnSlot { entity: column },
     );
 }
 

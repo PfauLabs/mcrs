@@ -20,7 +20,6 @@ pub struct Column;
 #[derive(Debug, Clone, Copy)]
 pub struct ColumnSlot {
     pub entity: Entity,
-    pub section_count: u32,
 }
 
 #[derive(Component, Debug, Default, Deref, DerefMut)]
@@ -91,6 +90,10 @@ impl ColumnSections {
         };
         *slot = None;
     }
+
+    fn is_empty(&self) -> bool {
+        self.sections.iter().all(Option::is_none)
+    }
 }
 
 impl Default for ColumnSections {
@@ -152,16 +155,16 @@ pub fn reconcile_columns(
         let loaded = stages.get(change.section) == Ok(&SectionStage::Loaded);
         let holds =
             |sections: &ColumnSections| sections.lookup(y) == SectionLookup::Loaded(change.section);
-        let counted =
-            column_index
-                .0
-                .get(&col_pos)
-                .is_some_and(|slot| match spawned.get(&slot.entity) {
-                    Some(sections) => holds(sections),
-                    None => columns.get(slot.entity).is_ok_and(holds),
-                });
+        let counted = column_index
+            .0
+            .get(&col_pos)
+            .map(|slot| slot.entity)
+            .filter(|&column| match spawned.get(&column) {
+                Some(sections) => holds(sections),
+                None => columns.get(column).is_ok_and(holds),
+            });
 
-        if loaded && !counted {
+        if loaded && counted.is_none() {
             let slot = column_index.0.entry(col_pos).or_insert_with(|| {
                 let entity = commands
                     .spawn(ColumnBundle::new(
@@ -177,10 +180,7 @@ pub fn reconcile_columns(
                         dim_config.section_count as usize,
                     ),
                 );
-                ColumnSlot {
-                    entity,
-                    section_count: 0,
-                }
+                ColumnSlot { entity }
             });
             let sections = match spawned.get_mut(&slot.entity) {
                 Some(sections) => sections,
@@ -196,27 +196,22 @@ pub fn reconcile_columns(
                     }
                 },
             };
-            if sections.lookup(y) == SectionLookup::Unloaded {
-                slot.section_count += 1;
-            }
             sections.set_loaded(y, change.section);
-        } else if !loaded && counted {
-            let Some(slot) = column_index.0.get_mut(&col_pos) else {
-                continue;
+        } else if let (false, Some(column)) = (loaded, counted) {
+            let emptied = match spawned.get_mut(&column) {
+                Some(sections) => {
+                    sections.set_unloaded(y);
+                    sections.is_empty()
+                }
+                None => columns.get_mut(column).is_ok_and(|mut sections| {
+                    sections.set_unloaded(y);
+                    sections.is_empty()
+                }),
             };
-            let Some(left) = slot.section_count.checked_sub(1) else {
-                tracing::error!(?col_pos, "column counts fewer sections than it holds");
-                continue;
-            };
-            slot.section_count = left;
-            let column_entity = slot.entity;
-            let emptied = slot.section_count == 0;
-            if let Ok(mut sections) = columns.get_mut(column_entity) {
-                sections.set_unloaded(y);
-            }
             if emptied {
+                spawned.remove(&column);
                 column_index.0.remove(&col_pos);
-                commands.entity(column_entity).despawn();
+                commands.entity(column).despawn();
             }
         }
     }
@@ -294,13 +289,17 @@ mod tests {
         });
     }
 
-    fn counted(app: &App, dim: Entity) -> Option<u32> {
-        app.world()
+    fn counted(app: &App, dim: Entity) -> Option<usize> {
+        let world = app.world();
+        let slot = world
             .get::<ColumnIndex>(dim)
             .expect("column index")
             .0
-            .get(&ColumnPos::new(0, 0))
-            .map(|slot| slot.section_count)
+            .get(&ColumnPos::new(0, 0))?;
+        let sections = world
+            .get::<ColumnSections>(slot.entity)
+            .expect("an indexed column has its sections");
+        Some(sections.sections.iter().flatten().count())
     }
 
     #[test]

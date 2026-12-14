@@ -433,13 +433,7 @@ mod tests {
             let mut loading = ColumnLoading::bounded(0..=0);
             loading.add_ticket(column);
             let mut index = ColumnIndex::default();
-            index.insert(
-                column,
-                ColumnSlot {
-                    entity,
-                    section_count: 1,
-                },
-            );
+            index.insert(column, ColumnSlot { entity });
             app.world_mut().spawn((loading, index));
             app.update();
 
