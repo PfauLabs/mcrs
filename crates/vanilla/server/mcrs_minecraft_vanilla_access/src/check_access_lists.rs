@@ -22,8 +22,8 @@ pub(crate) type Connections<'w, 's> = Query<
 >;
 
 pub(crate) fn kick_where(
-    connections: &mut Connections,
-    commands: &mut Commands,
+    connections: Connections,
+    mut commands: Commands,
     cause: &str,
     reason: &Text,
     mut refused: impl FnMut(&GameProfile) -> bool,

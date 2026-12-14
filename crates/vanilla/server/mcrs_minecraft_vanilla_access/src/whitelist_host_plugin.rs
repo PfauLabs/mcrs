@@ -34,8 +34,8 @@ fn enforce_whitelist(
     mut commands: Commands,
 ) {
     kick_where(
-        &mut connections,
-        &mut commands,
+        connections.reborrow(),
+        commands.reborrow(),
         "not whitelisted",
         &not_whitelisted_reason(),
         |profile| !whitelist.contains(&profile.id),

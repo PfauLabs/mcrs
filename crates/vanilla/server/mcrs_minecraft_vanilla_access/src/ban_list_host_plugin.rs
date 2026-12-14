@@ -32,8 +32,8 @@ fn enforce_bans(
 ) {
     let reason = Text::translate("multiplayer.disconnect.banned", Vec::new());
     kick_where(
-        &mut connections,
-        &mut commands,
+        connections.reborrow(),
+        commands.reborrow(),
         "banned",
         &reason,
         |profile| bans.active(&profile.id).is_some(),
