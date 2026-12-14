@@ -12,6 +12,7 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_voxel::ColumnPos;
 
 const QUARTS_PER_COLUMN: i32 = 4;
+pub(crate) const QUART_STEP: GridStep = GridStep::of(IVec3::splat(4)).unwrap();
 const WINDOW: i32 = QUARTS_PER_COLUMN + 2;
 const MAX_COLUMNS: i32 = 64;
 
@@ -113,7 +114,7 @@ impl ClimateBox {
                 first.checked_mul(16)?,
                 window_origin(min.z, max.z)?,
             ),
-            const { GridStep::of(IVec3::splat(4)).unwrap() },
+            QUART_STEP,
         );
         let size = volume.size();
         let mut members = vec![Member::Absent; usize::try_from(columns_x * columns_z).ok()?];
@@ -189,7 +190,7 @@ impl ClimateBox {
         let window = SampleGrid::new(
             IVec3::new(WINDOW, self.volume.size().y, WINDOW),
             IVec3::new(col.x * 16 - 4, origin.y, col.z * 16 - 4),
-            const { GridStep::of(IVec3::splat(4)).unwrap() },
+            QUART_STEP,
         );
         match self.members.get(member)? {
             Member::Absent => None,

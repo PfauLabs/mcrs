@@ -70,6 +70,7 @@ fn root_at(values: &[f32], index: usize) -> f32 {
     values.get(index).copied().unwrap_or_default()
 }
 
+const SOURCE_TILE_STEP: GridStep = GridStep::of(IVec3::new(TILE, 1, TILE)).unwrap();
 const TILE_SLOTS: usize = (TILE * TILE) as usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -302,7 +303,7 @@ impl CarverBiomeTable {
         let volume = SampleGrid::new(
             IVec3::new(TILE, 1, TILE),
             IVec3::new(key.x * TILE * 16, 0, key.z * TILE * 16),
-            const { GridStep::of(IVec3::new(16, 1, 16)).unwrap() },
+            SOURCE_TILE_STEP,
         );
         let points = volume.len();
         let mut slots = [0u16; TILE_SLOTS];

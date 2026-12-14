@@ -1,5 +1,5 @@
 use crate::biome_window::BiomeWindow;
-use crate::climate_box::ClimateBox;
+use crate::climate_box::{ClimateBox, QUART_STEP};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
@@ -214,7 +214,7 @@ pub fn beta_biome_grid(
     let volume = SampleGrid::new(
         IVec3::new(6, 1, 6),
         IVec3::new(block_x - 4, 0, block_z - 4),
-        const { GridStep::of(IVec3::new(4, 1, 4)).unwrap() },
+        QUART_COLUMN_STEP,
     );
     let points = volume.len();
     let mut values = vec![0.0f32; 2 * points];
@@ -277,7 +277,7 @@ fn end_biome_grid(
     let volume = SampleGrid::new(
         IVec3::new(6, rows, 6),
         IVec3::new(block_x - 4, first * 16, block_z - 4),
-        const { GridStep::of(IVec3::splat(4)).unwrap() },
+        QUART_STEP,
     );
     let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
@@ -288,7 +288,7 @@ fn end_biome_grid(
     let centres = SampleGrid::new(
         IVec3::new(3, rows, 3),
         IVec3::new(chunk_x * 16 - 8, first * 16, chunk_z * 16 - 8),
-        const { GridStep::of(IVec3::new(16, 4, 16)).unwrap() },
+        EROSION_CENTRE_STEP,
     );
     let mut erosion = vec![0.0f32; centres.len()];
     noise_router.fill_roots(&mut Workspace::new(), &centres, &[EROSION], &mut erosion);
@@ -311,6 +311,8 @@ fn end_biome_grid(
     Some(BiomeGrid { volume, ids })
 }
 
+const QUART_COLUMN_STEP: GridStep = GridStep::of(IVec3::new(4, 1, 4)).unwrap();
+const EROSION_CENTRE_STEP: GridStep = GridStep::of(IVec3::new(16, 4, 16)).unwrap();
 const EDGE: usize = SectionPos::SIZE;
 const CELLS: usize = EDGE / QuartPos::SIZE + 1;
 const SPAN: usize = CELLS + 1;
