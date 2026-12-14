@@ -1,3 +1,4 @@
+use crate::movement::Movement;
 use crate::step_blocks::StepBlocks;
 use crate::step_schedule::StepSchedule;
 use crate::step_updates::StepUpdates;
@@ -122,7 +123,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         _at: BlockPos,
         _state: BlockStateId,
         _source: K::Block,
-        _moved_by_piston: bool,
+        _movement: Movement,
     ) {
     }
 

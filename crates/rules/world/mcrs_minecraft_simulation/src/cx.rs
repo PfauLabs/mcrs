@@ -6,7 +6,7 @@ use crate::output::{BlockWrite, Destroyed, StepOutput};
 use crate::region::Region;
 use crate::shard::{BlockShard, Env, KernelConfig, StepState};
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, BlockFacts, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{
@@ -400,13 +400,13 @@ where
         target: BlockPos,
         state: BlockStateId,
         source: K::Block,
-        moved_by_piston: bool,
+        movement: Movement,
     ) {
         self.offer(UpdateRequest::WithState {
             target,
             state,
             block: source,
-            moved_by_piston,
+            movement,
         });
     }
 }
@@ -637,7 +637,7 @@ where
                 continue;
             };
             if facts.is_comparator(state) {
-                self.update_neighbour_with_state(target, state, source, false);
+                self.update_neighbour_with_state(target, state, source, Movement::InPlace);
                 continue;
             }
             if !facts.is_redstone_conductor(state) {
@@ -650,7 +650,7 @@ where
                 continue;
             };
             if facts.is_comparator(far_state) {
-                self.update_neighbour_with_state(far, far_state, source, false);
+                self.update_neighbour_with_state(far, far_state, source, Movement::InPlace);
             }
         }
     }
@@ -746,11 +746,11 @@ where
                 target,
                 state,
                 block,
-                moved_by_piston,
+                movement,
             } => {
                 let behaviour = self.behaviour;
                 if self.fits(target, state) {
-                    behaviour.neighbour_changed(self, target, state, block, moved_by_piston);
+                    behaviour.neighbour_changed(self, target, state, block, movement);
                 }
                 false
             }
@@ -786,7 +786,7 @@ where
         if let Ok(state) = self.state(target)
             && self.fits(target, state)
         {
-            behaviour.neighbour_changed(self, target, state, block, false);
+            behaviour.neighbour_changed(self, target, state, block, Movement::InPlace);
         }
     }
 

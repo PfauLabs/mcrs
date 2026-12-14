@@ -1,3 +1,4 @@
+use mcrs_minecraft_block_behaviour::Movement;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
@@ -32,7 +33,7 @@ pub enum UpdateRequest<K: Kinds> {
         target: BlockPos,
         state: BlockStateId,
         block: K::Block,
-        moved_by_piston: bool,
+        movement: Movement,
     },
     Shape {
         target: BlockPos,

@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_behaviour::{
-    BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
+    BlockBehaviour, BlockFacts, Movement, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{
@@ -425,7 +425,7 @@ impl ProbeBehaviour {
                 target,
                 state,
                 source,
-            } => cx.update_neighbour_with_state(target, state, source, false),
+            } => cx.update_neighbour_with_state(target, state, source, Movement::InPlace),
             Action::Mark(label) => self.push(Entry::Mark(label)),
         }
     }
@@ -527,7 +527,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         at: BlockPos,
         state: BlockStateId,
         source: ProbeBlock,
-        moved_by_piston: bool,
+        movement: Movement,
     ) {
         let depth = self.nesting.fetch_add(1, Ordering::Relaxed) + 1;
         self.deepest.fetch_max(depth, Ordering::Relaxed);
@@ -535,7 +535,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
             pos: at,
             state,
             source,
-            moved_by_piston,
+            moved_by_piston: movement == Movement::ByPiston,
         });
         self.run(cx, Hook::Neighbour, at);
         self.nesting.fetch_sub(1, Ordering::Relaxed);
