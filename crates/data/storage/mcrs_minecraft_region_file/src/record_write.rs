@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_atomic_file::{force_directory, temp_path};
-use mcrs_minecraft_numeric::insert_after_equal;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
@@ -129,7 +128,7 @@ impl RegionFile {
                     Some(Record { sector, count })
                 })
                 .ok_or_else(|| self.error(RegionErrorKind::Io(region_full())))?;
-            insert_after_equal(&mut self.used, record, |used| used.sector);
+            self.used.insert_after_equal(record);
             self.placed.push(PlacedRecord {
                 slot: slot_index(pos),
                 pos,
@@ -318,29 +317,31 @@ impl RegionFile {
         let sector_bytes = SECTOR_BYTES as u64;
         let file_sectors =
             self.len / sector_bytes + u64::from(!self.len.is_multiple_of(sector_bytes));
-        self.used.clear();
-        self.damaged.clear();
-        for slot in 0..SLOTS {
+        let mut used = mem::take(&mut self.used);
+        let mut damaged = mem::take(&mut self.damaged);
+        used.clear();
+        damaged.clear();
+        let headed = (0..SLOTS).filter_map(|slot| {
             let entry = self.header_entry(slot) as u32;
             let record = Record {
                 sector: entry >> 8,
                 count: entry & 0xff,
             };
             if entry == 0 {
-                continue;
+                return None;
             }
             if record.sector < HEADER_SECTORS
                 || record.count == 0
                 || u64::from(record.sector) >= file_sectors
             {
-                self.damaged.push(slot);
-                continue;
+                damaged.push(slot);
+                return None;
             }
-            self.used.push(record);
-        }
-        self.used
-            .extend(self.failed.iter().map(|failed| failed.record));
-        self.used.sort_unstable_by_key(|record| record.sector);
+            Some(record)
+        });
+        used.extend(headed.chain(self.failed.iter().map(|failed| failed.record)));
+        self.used = used;
+        self.damaged = damaged;
     }
 }
 

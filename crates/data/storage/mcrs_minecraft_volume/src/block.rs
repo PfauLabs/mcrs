@@ -1,5 +1,5 @@
 use core::num::NonZeroU16;
-use mcrs_minecraft_numeric::insert_sorted_by_key;
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
@@ -166,13 +166,23 @@ impl<'a> Palette<'a> {
 
 #[derive(Clone, Debug, Default)]
 pub struct PaletteBuffer {
-    entries: Vec<PaletteEntry>,
+    entries: SortedVec<PaletteEntry, ByState>,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct PaletteEntry {
     state: BlockStateId,
     count: NonZeroU16,
+}
+
+struct ByState;
+
+impl SortKey<'_, PaletteEntry> for ByState {
+    type Key = BlockStateId;
+
+    fn key(entry: &PaletteEntry) -> BlockStateId {
+        entry.state
+    }
 }
 
 impl PaletteBuffer {
@@ -191,7 +201,7 @@ impl PaletteBuffer {
                             state,
                             count: NonZeroU16::MIN,
                         };
-                        insert_sorted_by_key(&mut self.entries, entry, |entry| entry.state);
+                        self.entries.insert(entry);
                         last = None;
                         return;
                     };
@@ -199,7 +209,7 @@ impl PaletteBuffer {
                 }
             };
             last = Some((state, slot));
-            if let Some(entry) = self.entries.get_mut(slot) {
+            if let Some(entry) = self.entries.as_mut_slice().get_mut(slot) {
                 entry.count = entry.count.saturating_add(1);
             }
         });

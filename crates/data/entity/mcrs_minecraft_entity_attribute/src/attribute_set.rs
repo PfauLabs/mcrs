@@ -1,7 +1,6 @@
-use alloc::vec::Vec;
 use core::mem::size_of;
 
-use mcrs_minecraft_numeric::insert_sorted_by_key;
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::attribute_error::AttributeError;
@@ -14,7 +13,17 @@ use mcrs_minecraft_attribute_key::fold;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AttributeSet {
-    instances: Vec<Instance>,
+    instances: SortedVec<Instance, ByAttribute>,
+}
+
+struct ByAttribute;
+
+impl SortKey<'_, Instance> for ByAttribute {
+    type Key = u16;
+
+    fn key(instance: &Instance) -> u16 {
+        instance.attribute.id().number()
+    }
 }
 
 const _: () = assert!(
@@ -26,7 +35,7 @@ impl AttributeSet {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            instances: Vec::new(),
+            instances: SortedVec::new(),
         }
     }
 
@@ -156,6 +165,7 @@ impl AttributeSet {
     ) -> R {
         if let Some(instance) = self
             .instances
+            .as_mut_slice()
             .iter_mut()
             .find(|instance| instance.attribute == attribute)
         {
@@ -174,9 +184,7 @@ impl AttributeSet {
     }
 
     fn insert(&mut self, instance: Instance) {
-        insert_sorted_by_key(&mut self.instances, instance, |present| {
-            present.attribute.id().number()
-        });
+        self.instances.insert(instance);
     }
 }
 

@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 
+use mcrs_minecraft_numeric::SortKey;
 use mcrs_voxel::ColumnPos;
 
 pub const SECTOR_BYTES: usize = 4096;
@@ -15,6 +16,16 @@ pub(crate) const MAX_RECORD_SECTORS: usize = 255;
 pub(crate) struct Record {
     pub(crate) sector: u32,
     pub(crate) count: u32,
+}
+
+pub(crate) struct BySector;
+
+impl SortKey<'_, Record> for BySector {
+    type Key = u32;
+
+    fn key(record: &Record) -> u32 {
+        record.sector
+    }
 }
 
 impl Record {

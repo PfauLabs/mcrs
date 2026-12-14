@@ -12,9 +12,11 @@ use crate::record_read::RecordRead;
 use crate::region_error::{RegionError, RegionErrorKind};
 use crate::region_layout::PlacedRecord;
 use crate::region_layout::Record;
+use crate::region_layout::BySector;
 use crate::region_layout::{
     CHUNK_HEADER_BYTES, EXTERNAL_STREAM_FLAG, HEADER_BYTES, HEADER_SECTORS, SECTOR_BYTES,
 };
+use mcrs_minecraft_numeric::SortedVec;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::RegionPos;
 
@@ -36,7 +38,7 @@ pub struct RegionFile {
     pub(crate) bytes: Vec<u8>,
     pub(crate) len: u64,
     pub(crate) handle: Handle,
-    pub(crate) used: Vec<Record>,
+    pub(crate) used: SortedVec<Record, BySector>,
     pub(crate) damaged: Vec<usize>,
     pub(crate) placed: Vec<PlacedRecord>,
     pub(crate) failed: Vec<PlacedRecord>,
@@ -84,7 +86,7 @@ impl RegionFile {
             bytes,
             len,
             handle: Handle::Read(file),
-            used: Vec::new(),
+            used: SortedVec::new(),
             damaged: Vec::new(),
             placed: Vec::new(),
             failed: Vec::new(),
@@ -100,7 +102,7 @@ impl RegionFile {
             bytes: vec![0; HEADER_BYTES],
             len: HEADER_BYTES as u64,
             handle: Handle::New,
-            used: Vec::new(),
+            used: SortedVec::new(),
             damaged: Vec::new(),
             placed: Vec::new(),
             failed: Vec::new(),

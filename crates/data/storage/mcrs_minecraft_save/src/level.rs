@@ -8,6 +8,7 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
+use mcrs_minecraft_numeric::{SortKey, SortedVec};
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
 };
@@ -206,7 +207,17 @@ pub struct WeatherData {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct GameRules(Vec<(GameRule, i32)>);
+pub struct GameRules(SortedVec<(GameRule, i32), ByRule>);
+
+struct ByRule;
+
+impl SortKey<'_, (GameRule, i32)> for ByRule {
+    type Key = GameRule;
+
+    fn key(&(rule, _): &(GameRule, i32)) -> GameRule {
+        rule
+    }
+}
 
 impl GameRules {
     #[must_use]
@@ -220,7 +231,7 @@ impl GameRules {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),
             GameRuleValueType::Int { min, max, .. } => value.clamp(min, max),
         };
-        mcrs_minecraft_numeric::upsert_by_key(&mut self.0, (rule, value), |&(set, _)| set);
+        self.0.upsert((rule, value));
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (GameRule, i32)> + '_ {
