@@ -172,25 +172,23 @@ impl FallingBlockTable {
 pub const GRAVITY_BLOCKS: TagKey<'static, Block> = TagKey::new(rl!("mcrs:gravity_blocks"));
 pub const BREAKS_AFTER_FALL: TagKey<'static, Block> = TagKey::new(rl!("mcrs:breaks_after_fall"));
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct StateFlags(u16);
+bitflags::bitflags! {
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+    pub(crate) struct StateFlags: u16 {
+        const FREE = 1 << 0;
+        const GRAVITY = 1 << 1;
+        const BREAKS_AFTER_FALL = 1 << 2;
+        const HOLDS_WATER = 1 << 3;
+        const WATER_SOURCE = 1 << 4;
+        const MOVING_PISTON = 1 << 5;
+        const ANVIL = 1 << 6;
+    }
+}
 
 impl StateFlags {
-    pub(crate) const FREE: Self = Self(1 << 0);
-    pub(crate) const GRAVITY: Self = Self(1 << 1);
-    pub(crate) const BREAKS_AFTER_FALL: Self = Self(1 << 2);
-    pub(crate) const HOLDS_WATER: Self = Self(1 << 3);
-    pub(crate) const WATER_SOURCE: Self = Self(1 << 4);
-    pub(crate) const MOVING_PISTON: Self = Self(1 << 5);
-    pub(crate) const ANVIL: Self = Self(1 << 6);
-
-    pub(crate) fn contains(self, flag: Self) -> bool {
-        self.0 & flag.0 == flag.0
-    }
-
     pub(crate) fn insert_if(&mut self, flag: Self, condition: bool) {
         if condition {
-            self.0 |= flag.0;
+            self.insert(flag);
         }
     }
 }

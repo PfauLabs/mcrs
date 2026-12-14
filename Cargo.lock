@@ -7782,6 +7782,7 @@ dependencies = [
 name = "mcrs_minecraft_falling_block"
 version = "0.5.8"
 dependencies = [
+ "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
