@@ -32,11 +32,11 @@ impl DrawList {
     pub fn set_draws(&mut self, draws: Vec<Draw>) -> Result<(), DrawKind> {
         unique_draw_kinds(&draws)?;
         self.draws = draws;
+        self.rebuild();
         Ok(())
     }
 
-    pub fn rebuild(&mut self) -> Result<(), DrawKind> {
-        unique_draw_kinds(&self.draws)?;
+    fn rebuild(&mut self) {
         self.params.clear();
         let mut visible_base = 0u32;
         for draw in &self.draws {
@@ -60,7 +60,6 @@ impl DrawList {
         }
         self.visible_entries = visible_base as usize;
         self.dirty = true;
-        Ok(())
     }
 
     pub fn flush(&mut self, params: &Buffer, queue: &RenderQueue) {
@@ -122,7 +121,6 @@ mod tests {
             }]),
             Ok(())
         );
-        assert_eq!(list.rebuild(), Ok(()));
         assert_eq!(list.visible_entries, 4);
 
         let dup = vec![
@@ -141,9 +139,6 @@ mod tests {
         ];
         assert_eq!(list.set_draws(dup.clone()), Err(kind));
         assert_eq!(list.draws.len(), 1);
-
-        list.draws = dup;
-        assert_eq!(list.rebuild(), Err(kind));
         assert_eq!(list.visible_entries, 4);
     }
 }

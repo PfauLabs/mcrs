@@ -178,13 +178,6 @@ impl Terrain {
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) {
-        if let Err(kind) = self.list.rebuild() {
-            error!(
-                ?kind,
-                "cannot rebuild draw params with duplicate DrawKind; each kind owns one args row"
-            );
-            return;
-        }
         let entries = self.list.visible_entries;
         let Some(cull) = self
             .cull
