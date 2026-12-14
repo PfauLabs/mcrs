@@ -3,7 +3,6 @@ use core::mem;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -20,7 +19,7 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_loot_condition_bake::{
     BakeReport, ConditionBaker, ConditionFile, ConditionProblem, FloatProviderFile,
-    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName, equipment_slots,
+    IntProviderFile, LootRegistriesMissing, Reported, SetFile, TagName,
 };
 use mcrs_minecraft_loot_table::{
     CountIncrease, Entry, EntryKind, LootTables, Modifier, ModifierOp, Pool, SetAttribute,
@@ -50,20 +49,9 @@ pub(crate) fn bake(
     entries: &NamedEntries,
     issues: &mut Vec<LootIssue>,
 ) -> Result<BakedTables, LootRegistriesMissing> {
-    let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
-    let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
-    let load = Load {
-        definitions,
-        registries,
-        names,
-        entries,
-        files,
-        modifier_files,
-        first_modifier: files.len(),
-    };
-    let nodes = load
-        .first_modifier
-        .saturating_add(load.modifier_files.len());
+    let load = Load::new(definitions, registries, names, entries)?;
+    let nodes = load.nodes();
+    let files = load.files;
     let mut graph = Graph {
         names: Vec::with_capacity(nodes),
         tables: Vec::with_capacity(nodes),
@@ -230,21 +218,10 @@ impl<'a> LootProbe<'a> {
         key_set: ContextKeySet,
         bake: impl FnOnce(&mut Baker<'_, '_>) -> Baked,
     ) -> Result<(), LootRejection> {
-        let files = LootRegistriesMissing::require::<LootTableFile>(self.registries)
+        let load = Load::new(self.definitions, self.registries, self.names, self.entries)
             .map_err(LootRejection::RegistriesMissing)?;
-        let modifier_files = LootRegistriesMissing::require::<ModifierFile>(self.registries)
-            .map_err(LootRejection::RegistriesMissing)?;
-        let load = Load {
-            definitions: self.definitions,
-            registries: self.registries,
-            names: self.names,
-            entries: self.entries,
-            files,
-            modifier_files,
-            first_modifier: files.len(),
-        };
         let mut inline = Inline {
-            first: load.first_modifier.saturating_add(modifier_files.len()),
+            first: load.nodes(),
             tables: Vec::new(),
             links: Vec::new(),
         };
@@ -306,6 +283,30 @@ struct Load<'a> {
 }
 
 impl<'a> Load<'a> {
+    fn new(
+        definitions: &'a BlockDefinitions,
+        registries: &'a Registries,
+        names: &'a RegistryNames<'a>,
+        entries: &'a NamedEntries,
+    ) -> Result<Self, LootRegistriesMissing> {
+        let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
+        let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
+        Ok(Self {
+            definitions,
+            registries,
+            names,
+            entries,
+            files,
+            modifier_files,
+            first_modifier: files.len(),
+        })
+    }
+
+    fn nodes(&self) -> usize {
+        self.first_modifier
+            .saturating_add(self.modifier_files.len())
+    }
+
     fn baker<'i>(
         &self,
         key_set: ContextKeySet,
@@ -356,16 +357,9 @@ impl Graph {
             path,
             problem,
         }));
-        self.links.push(TableLinks {
-            owner: baker.owner,
-            kind: baker.kind,
-            checked_against: baker.key_set,
-            inline: false,
-            reads: baked.reads,
-            edges: baked.edges,
-            chains: baked.chains,
-        });
-        self.tables.push(baked.table);
+        let (table, links) = baked.links(baker.owner, baker.kind, baker.key_set, false);
+        self.links.push(links);
+        self.tables.push(table);
         self.names.push(name.clone());
     }
 }
@@ -409,6 +403,27 @@ struct Baked {
     reads: ContextParams,
     edges: Vec<Edge>,
     chains: Vec<ChainPlace>,
+}
+
+impl Baked {
+    fn links(
+        self,
+        owner: usize,
+        kind: IssueOwner,
+        checked_against: ContextKeySet,
+        inline: bool,
+    ) -> (Table, TableLinks) {
+        let links = TableLinks {
+            owner,
+            kind,
+            checked_against,
+            inline,
+            reads: self.reads,
+            edges: self.edges,
+            chains: self.chains,
+        };
+        (self.table, links)
+    }
 }
 
 pub(crate) struct Baker<'a, 'i> {
@@ -636,16 +651,9 @@ impl Baker<'_, '_> {
             ElementFile::Inline(file) => {
                 let baked = self.table(file, &format!("{path}."));
                 let index = self.inline.first.saturating_add(self.inline.tables.len());
-                self.inline.tables.push(baked.table);
-                self.inline.links.push(TableLinks {
-                    owner: self.owner,
-                    kind: self.kind,
-                    checked_against: self.key_set,
-                    inline: true,
-                    reads: baked.reads,
-                    edges: baked.edges,
-                    chains: baked.chains,
-                });
+                let (table, links) = baked.links(self.owner, self.kind, self.key_set, true);
+                self.inline.tables.push(table);
+                self.inline.links.push(links);
                 self.nest(Some(index), path);
             }
         }
@@ -774,10 +782,7 @@ impl Baker<'_, '_> {
             return unresolved();
         };
         let slot = self.nest(Some(self.first_modifier.saturating_add(id.index())), path);
-        Modifier {
-            condition: None,
-            op: ModifierOp::Named(slot),
-        }
+        named_modifier(slot)
     }
 
     fn tagged(&mut self, TagName(name): &TagName, path: &str) -> Box<[Modifier]> {
@@ -795,10 +800,7 @@ impl Baker<'_, '_> {
             .into_iter()
             .map(|member| {
                 let slot = self.nest(Some(self.first_modifier.saturating_add(member)), path);
-                Modifier {
-                    condition: None,
-                    op: ModifierOp::Named(slot),
-                }
+                named_modifier(slot)
             })
             .collect()
     }
@@ -950,10 +952,7 @@ impl Baker<'_, '_> {
         path: &str,
     ) -> ModifierOp {
         let enchantment = self.enchantment(enchantment.as_location(), path);
-        let slots = enchantment
-            .and_then(|id| self.registries.registry::<EnchantmentFile>()?.get(id))
-            .map(|file| equipment_slots(&file.slots))
-            .unwrap_or_default();
+        let slots = self.conditions.enchantment_slots(enchantment);
         ModifierOp::EnchantedCountIncrease(CountIncrease {
             enchantment,
             slots,
@@ -1063,6 +1062,13 @@ impl Baker<'_, '_> {
             ));
         }
         id
+    }
+}
+
+fn named_modifier(slot: u32) -> Modifier {
+    Modifier {
+        condition: None,
+        op: ModifierOp::Named(slot),
     }
 }
 

@@ -378,6 +378,13 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
         id
     }
 
+    pub fn enchantment_slots(&self, enchantment: Option<Id<Enchantment>>) -> Box<[EquipmentSlot]> {
+        enchantment
+            .and_then(|id| self.registries.registry::<EnchantmentFile>()?.get(id))
+            .map(|file| equipment_slots(&file.slots))
+            .unwrap_or_default()
+    }
+
     fn lookup<R: Registered>(&self, name: ResourceLocation<'_>) -> Option<Id<R>> {
         self.registries.entries::<R>()?.by_name(name)
     }
@@ -389,10 +396,7 @@ impl<'a, L: NameLookup> ConditionBaker<'a, L> {
         enchanted_chance: &LevelBasedValue,
     ) -> Condition {
         let enchantment = self.enchantment(enchantment);
-        let slots = enchantment
-            .and_then(|id| self.registries.registry::<EnchantmentFile>()?.get(id))
-            .map(|file| equipment_slots(&file.slots))
-            .unwrap_or_default();
+        let slots = self.enchantment_slots(enchantment);
         Condition::EnchantedBonus(Box::new(EnchantedBonus {
             enchantment,
             slots,
@@ -947,7 +951,7 @@ pub struct Reported<T> {
     pub report: BakeReport,
 }
 
-pub fn equipment_slots(groups: &[SlotGroup]) -> Box<[EquipmentSlot]> {
+fn equipment_slots(groups: &[SlotGroup]) -> Box<[EquipmentSlot]> {
     EquipmentSlot::ALL
         .into_iter()
         .filter(|&slot| groups.iter().any(|&group| holds(group, slot)))

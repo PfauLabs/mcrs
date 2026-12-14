@@ -10,7 +10,7 @@ mod named_bake;
 mod provider_form;
 
 pub use add_loot_conditions::add_loot_conditions;
-pub use condition_baker::{BakeReport, ConditionBaker, Reported, equipment_slots};
+pub use condition_baker::{BakeReport, ConditionBaker, Reported};
 pub use condition_file::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedEntry, KeyedFile, SetFile, TagName,
 };
