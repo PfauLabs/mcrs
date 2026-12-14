@@ -47,9 +47,9 @@ impl SpreadTable {
                     }
                     PalettedContainer::Heterogeneous(data) => {
                         let mut packed = data
-                            .palette()
+                            .entries()
                             .iter()
-                            .map(|block| registry.packed(VoxelId::from(*block)));
+                            .map(|entry| registry.packed(VoxelId::from(entry.value)));
                         let first = packed.next();
                         if let Some(first) = first
                             && packed.all(|other| other == first)

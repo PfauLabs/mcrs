@@ -8,7 +8,7 @@ pub mod section;
 pub mod voxel_palette;
 
 pub use column_heights::ColumnHeights;
-pub use container::{AbstractCube, HeterogeneousPaletteData, PalettedContainer};
+pub use container::{AbstractCube, HeterogeneousPaletteData, PaletteEntry, PalettedContainer};
 pub use light::{BlockLight, LightLayer, SkyLight};
 pub use light_storage::LightStorage;
 pub use nibbles::SectionNibbles;

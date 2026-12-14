@@ -1,4 +1,5 @@
 use core::num::NonZeroU16;
+use mcrs_minecraft_chunk::PaletteEntry;
 use mcrs_minecraft_numeric::{OnEqual, SortKey, SortedVec};
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
@@ -97,11 +98,7 @@ pub struct Palette<'a>(Entries<'a>);
 #[derive(Clone, Copy, Debug)]
 enum Entries<'a> {
     Uniform(BlockStateId),
-    Listed {
-        values: &'a [BlockStateId],
-        counts: &'a [NonZeroU16],
-    },
-    Collected(&'a [PaletteEntry]),
+    Listed(&'a [PaletteEntry<BlockStateId>]),
 }
 
 impl<'a> Palette<'a> {
@@ -109,19 +106,14 @@ impl<'a> Palette<'a> {
         Self(Entries::Uniform(state))
     }
 
-    pub const fn listed(values: &'a [BlockStateId], counts: &'a [NonZeroU16]) -> Option<Self> {
-        if values.len() == counts.len() {
-            Some(Self(Entries::Listed { values, counts }))
-        } else {
-            None
-        }
+    pub const fn listed(entries: &'a [PaletteEntry<BlockStateId>]) -> Self {
+        Self(Entries::Listed(entries))
     }
 
     pub fn len(&self) -> usize {
         match self.0 {
             Entries::Uniform(_) => 1,
-            Entries::Listed { values, .. } => values.len(),
-            Entries::Collected(entries) => entries.len(),
+            Entries::Listed(entries) => entries.len(),
         }
     }
 
@@ -130,21 +122,14 @@ impl<'a> Palette<'a> {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (BlockStateId, u16)> + 'a {
-        let (uniform, values, counts, entries) = match self.0 {
-            Entries::Uniform(state) => (Some(state), [].as_slice(), [].as_slice(), [].as_slice()),
-            Entries::Listed { values, counts } => (None, values, counts, [].as_slice()),
-            Entries::Collected(entries) => (None, [].as_slice(), [].as_slice(), entries),
+        let (uniform, entries) = match self.0 {
+            Entries::Uniform(state) => (Some(state), [].as_slice()),
+            Entries::Listed(entries) => (None, entries),
         };
         uniform
             .map(|state| (state, LocalPos::COUNT as u16))
             .into_iter()
-            .chain(
-                values
-                    .iter()
-                    .zip(counts)
-                    .map(|(value, count)| (*value, count.get())),
-            )
-            .chain(entries.iter().map(|entry| (entry.state, entry.count.get())))
+            .chain(entries.iter().map(|entry| (entry.value, entry.count.get())))
     }
 
     pub fn any<F>(&self, mut f: F) -> bool
@@ -166,34 +151,28 @@ impl<'a> Palette<'a> {
 
 #[derive(Clone, Debug, Default)]
 pub struct PaletteBuffer {
-    entries: SortedVec<PaletteEntry, ByState>,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct PaletteEntry {
-    state: BlockStateId,
-    count: NonZeroU16,
+    entries: SortedVec<PaletteEntry<BlockStateId>, ByState>,
 }
 
 struct ByState;
 
-impl SortKey<'_, PaletteEntry> for ByState {
+impl SortKey<'_, PaletteEntry<BlockStateId>> for ByState {
     type Key = BlockStateId;
 
-    fn key(entry: &PaletteEntry) -> BlockStateId {
-        entry.state
+    fn key(entry: &PaletteEntry<BlockStateId>) -> BlockStateId {
+        entry.value
     }
 }
 
 impl PaletteBuffer {
     pub fn collect<S: SectionBlocks + ?Sized>(&mut self, section: &S) -> Palette<'_> {
         self.entries.clear();
-        let mut run: Option<PaletteEntry> = None;
+        let mut run: Option<PaletteEntry<BlockStateId>> = None;
         section.for_each(|_, state| match &mut run {
-            Some(entry) if entry.state == state => entry.count = entry.count.saturating_add(1),
+            Some(entry) if entry.value == state => entry.count = entry.count.saturating_add(1),
             _ => {
                 let started = PaletteEntry {
-                    state,
+                    value: state,
                     count: NonZeroU16::MIN,
                 };
                 if let Some(ended) = run.replace(started) {
@@ -204,13 +183,16 @@ impl PaletteBuffer {
         if let Some(ended) = run {
             add_run(&mut self.entries, ended);
         }
-        Palette(Entries::Collected(&self.entries))
+        Palette(Entries::Listed(&self.entries))
     }
 }
 
-fn add_run(entries: &mut SortedVec<PaletteEntry, ByState>, run: PaletteEntry) {
+fn add_run(
+    entries: &mut SortedVec<PaletteEntry<BlockStateId>, ByState>,
+    run: PaletteEntry<BlockStateId>,
+) {
     let count = entries
-        .binary_search_by_key(&run.state, |entry| entry.state)
+        .binary_search_by_key(&run.value, |entry| entry.value)
         .ok()
         .and_then(|slot| entries.get(slot))
         .map_or(run.count, |present| {

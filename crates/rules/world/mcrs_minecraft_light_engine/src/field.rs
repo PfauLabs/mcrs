@@ -148,7 +148,7 @@ impl SectionSource {
             SectionSource::Loaded(blocks) => match &blocks.0 {
                 PalettedContainer::Homogeneous(block) => emits((*block).into()),
                 PalettedContainer::Heterogeneous(data) => {
-                    data.palette().iter().any(|&block| emits(block.into()))
+                    data.entries().iter().any(|entry| emits(entry.value.into()))
                 }
             },
             SectionSource::Open(block) | SectionSource::Absent(block) => emits(*block),

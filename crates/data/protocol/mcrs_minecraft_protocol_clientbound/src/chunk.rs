@@ -270,14 +270,14 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
         }
         PalettedContainer::Heterogeneous(data) => data,
     };
-    match V::Section::network_form(data.palette().len(), direct_bits) {
+    match V::Section::network_form(data.entries().len(), direct_bits) {
         PaletteForm::Single => bail!("a heterogeneous container holds two values"),
         PaletteForm::Indirect { bits } => {
             let width = Bits::new(bits).context("a palette index is wider than 32 bits")?;
             (bits as u8).encode(&mut w)?;
-            VarInt(data.palette().len() as i32).encode(&mut w)?;
-            for value in data.palette() {
-                encode_registry_id((*value).into(), &mut w)?;
+            VarInt(data.entries().len() as i32).encode(&mut w)?;
+            for entry in data.entries() {
+                encode_registry_id(entry.value.into(), &mut w)?;
             }
             write_words(data.packed_index_words(width), w)
         }

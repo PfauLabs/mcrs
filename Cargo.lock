@@ -11961,6 +11961,7 @@ dependencies = [
 name = "mcrs_minecraft_volume"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
  "mcrs_minecraft_numeric",
  "mcrs_voxel",

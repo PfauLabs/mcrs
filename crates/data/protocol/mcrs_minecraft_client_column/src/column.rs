@@ -118,7 +118,7 @@ impl Column {
                 let states = match &section.blocks {
                     PalettedContainer::Homogeneous(id) => vec![state(*id)],
                     PalettedContainer::Heterogeneous(data) => {
-                        data.palette().iter().map(|id| state(*id)).collect()
+                        data.entries().iter().map(|entry| state(entry.value)).collect()
                     }
                 };
                 Ok(Some(Section {

@@ -157,16 +157,16 @@ fn splitting_a_homogeneous_cube_matches_a_full_scan() {
         match c {
             PalettedContainer::Homogeneous(v) => (vec![v], vec![V as u16]),
             PalettedContainer::Heterogeneous(d) => (
-                d.palette().to_vec(),
-                d.counts().iter().map(|c| c.get()).collect::<Vec<_>>(),
+                d.entries().iter().map(|e| e.value).collect::<Vec<_>>(),
+                d.entries().iter().map(|e| e.count.get()).collect::<Vec<_>>(),
             ),
         }
     };
     let actual = |c: &C| match c {
         PalettedContainer::Homogeneous(v) => (vec![*v], vec![V as u16]),
         PalettedContainer::Heterogeneous(d) => (
-            d.palette().to_vec(),
-            d.counts().iter().map(|c| c.get()).collect::<Vec<_>>(),
+            d.entries().iter().map(|e| e.value).collect::<Vec<_>>(),
+            d.entries().iter().map(|e| e.count.get()).collect::<Vec<_>>(),
         ),
     };
 
@@ -214,10 +214,9 @@ fn mapping_two_values_onto_one_merges_their_palette_entries() {
         panic!("two values remain");
     };
     let mut entries: Vec<(u16, u16)> = data
-        .palette()
+        .entries()
         .iter()
-        .copied()
-        .zip(data.counts().iter().map(|c| c.get()))
+        .map(|entry| (entry.value, entry.count.get()))
         .collect();
     entries.sort_unstable();
     assert_eq!(entries, [(0, 1366), (1, 2730)]);
@@ -227,4 +226,34 @@ fn mapping_two_values_onto_one_merges_their_palette_entries() {
         mapped.set(x, y, z, 0);
     }
     assert_eq!(mapped, PalettedContainer::Homogeneous(0));
+}
+
+#[test]
+fn releasing_an_inner_palette_entry_keeps_the_packed_indices_on_their_values() {
+    type C = PalettedContainer<u16, 16>;
+    let mut cells: Vec<u16> = (0..C::VOLUME).map(|i| (i % 3) as u16).collect();
+    let mut container = C::from_cells(&cells).unwrap();
+    for (index, cell) in cells.iter_mut().enumerate() {
+        if *cell == 0 {
+            *cell = 2;
+            container.set(index & 15, index >> 8, (index >> 4) & 15, 2);
+        }
+    }
+
+    let PalettedContainer::Heterogeneous(data) = &container else {
+        panic!("two values remain");
+    };
+    let table: Vec<u16> = data.entries().iter().map(|entry| entry.value).collect();
+    let bits = bits_of(4);
+    let words = data.packed_indices(bits);
+    let mut decoded = vec![0u16; C::VOLUME];
+    PackedArray::new(bits, &words, C::VOLUME)
+        .unwrap()
+        .remap_into(&table, &mut decoded)
+        .unwrap();
+    assert_eq!(decoded, cells);
+    for entry in data.entries() {
+        let expected = cells.iter().filter(|&&cell| cell == entry.value).count();
+        assert_eq!(usize::from(entry.count.get()), expected);
+    }
 }

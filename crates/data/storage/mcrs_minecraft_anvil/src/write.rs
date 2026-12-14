@@ -112,10 +112,10 @@ impl<V: PaletteId> PaletteNames<V> {
         self.len() == 0
     }
 
-    fn list(&self, ids: &[V]) -> Result<BlockStateList, V> {
+    fn list(&self, ids: impl IntoIterator<Item = V>) -> Result<BlockStateList, V> {
         let names = self.names.borrow();
         let mut list = BlockStateList::default();
-        for &id in ids {
+        for id in ids {
             let Some((name, properties)) = names.entries.get(id.index()) else {
                 return Err(id);
             };
@@ -205,19 +205,18 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
     field: &'static str,
 ) -> Result<RawPalettedContainer, ChunkError> {
     const { assert!(DIM == K::SIZE) };
-    let sole;
-    let (ids, data) = match container {
-        PalettedContainer::Homogeneous(value) => {
-            sole = [*value];
-            (sole.as_slice(), None)
-        }
+    let (listed, data) = match container {
+        PalettedContainer::Homogeneous(value) => (names.list([*value]), None),
         PalettedContainer::Heterogeneous(data) => {
-            let packed = Bits::new(K::storage_bits(data.palette().len()))
+            let packed = Bits::new(K::storage_bits(data.entries().len()))
                 .map(|bits| PackedData(data.packed_indices(bits)));
-            (data.palette(), packed)
+            (
+                names.list(data.entries().iter().map(|entry| entry.value)),
+                packed,
+            )
         }
     };
-    let palette = names.list(ids).map_err(|id| ChunkError::UnnamedPaletteId {
+    let palette = listed.map_err(|id| ChunkError::UnnamedPaletteId {
         y,
         field,
         id: id.index() as u16,
