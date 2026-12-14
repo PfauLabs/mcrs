@@ -247,6 +247,7 @@ pub(crate) struct VolumeBook {
     refused: HashSet<IVec3>,
     touched: HashSet<IVec3>,
     texels: Vec<(UVec3, [u32; 2])>,
+    near: Vec<IVec3>,
     followed: Option<IVec3>,
     quarters: [u32; 2],
 }
@@ -268,6 +269,7 @@ impl VolumeBook {
             refused: HashSet::default(),
             touched: HashSet::default(),
             texels: Vec::new(),
+            near: Vec::new(),
             followed: None,
             quarters: [0; 2],
         }
@@ -463,29 +465,42 @@ impl VolumeBook {
         let (Some(pages), true) = (self.pages, radius > 0) else {
             return jobs;
         };
-        let mut near: Vec<IVec3> = self
-            .pending
-            .keys()
-            .copied()
-            .filter(|&section| {
-                chebyshev(camera, section) <= i32::from(radius) && pages.index(section).is_some()
-            })
-            .collect();
-        near.sort_unstable_by_key(|&section| (section - camera).length_squared());
-        for section in near {
+        let mut near = std::mem::take(&mut self.near);
+        near.clear();
+        let (refused_set, atlas, free_atlas, touched) = (
+            &self.refused,
+            &mut self.atlas,
+            &mut self.free_atlas,
+            &mut self.touched,
+        );
+        self.pending.retain(|&section, lanes| {
+            if chebyshev(camera, section) > i32::from(radius) || pages.index(section).is_none() {
+                return true;
+            }
+            let refused = !refused_set.is_empty()
+                && neighbours(SectionPos(section)).any(|n| refused_set.contains(&n.0));
+            if lanes.is_empty() || refused {
+                if let Some(slot) = atlas.remove(&section) {
+                    free_atlas.push(slot);
+                }
+                touched.insert(section);
+                return false;
+            }
+            near.push(section);
+            true
+        });
+        let distance = |&section: &IVec3| (section - camera).length_squared();
+        if n < near.len() {
+            if let Some(last) = n.checked_sub(1) {
+                near.select_nth_unstable_by_key(last, distance);
+            }
+            near.truncate(n);
+        }
+        near.sort_unstable_by_key(distance);
+        for &section in &near {
             let Some(lanes) = self.pending.get(&section) else {
                 continue;
             };
-            let refused = !self.refused.is_empty()
-                && neighbours(SectionPos(section)).any(|n| self.refused.contains(&n.0));
-            if lanes.is_empty() || refused {
-                self.pending.remove(&section);
-                if let Some(slot) = self.atlas.remove(&section) {
-                    self.free_atlas.push(slot);
-                }
-                self.touched.insert(section);
-                continue;
-            }
             let words = lane_words(lanes.len());
             let full = jobs.records.len() == n
                 || (!jobs.records.is_empty() && jobs.lane_words + words > lane_budget);
@@ -512,6 +527,8 @@ impl VolumeBook {
             jobs.widest = jobs.widest.max(words);
             self.touched.insert(section);
         }
+        near.clear();
+        self.near = near;
         jobs
     }
 
