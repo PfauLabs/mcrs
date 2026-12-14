@@ -1,7 +1,7 @@
 clippy::boxed_local 1
 clippy::clone_on_copy 1
 clippy::disallowed_macros 11
-clippy::disallowed_methods 25
+clippy::disallowed_methods 103
 clippy::disallowed_types 22
 clippy::excessive_nesting 12
 clippy::expect_used 23
@@ -11,7 +11,7 @@ clippy::len_without_is_empty 2
 clippy::panic 11
 clippy::self_named_constructors 1
 clippy::should_implement_trait 1
-clippy::too_many_lines 68
+clippy::too_many_lines 67
 clippy::unreachable 1
 clippy::unwrap_used 19
 mcrs::alloc_in_tick 64

@@ -160,7 +160,8 @@ impl Hiz {
         for (level, bind) in self.binds.iter().enumerate() {
             pass.set_pipeline(if level == 0 { from_depth } else { down });
             pass.set_bind_group(0, bind, &[]);
-            let groups = |extent: u32| extent / THREADS + u32::from(!extent.is_multiple_of(THREADS));
+            let groups =
+                |extent: u32| extent / THREADS + u32::from(!extent.is_multiple_of(THREADS));
             pass.dispatch_workgroups(groups(size.x), groups(size.y), 1);
             size = (size / 2).max(UVec2::ONE);
         }
