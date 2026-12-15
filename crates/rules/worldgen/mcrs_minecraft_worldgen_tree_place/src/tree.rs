@@ -37,13 +37,12 @@ pub fn place_tree<W: WorldGenVolume>(
     origin: BlockPos,
 ) -> bool {
     let mut cx = TreeContext::new(
-        site,
         &tree.tables.states,
         &tree.trunk_provider,
         &tree.foliage_provider,
         &tree.below_trunk_provider,
     );
-    let placed = do_place(tree, &mut cx, origin);
+    let placed = do_place(tree, &mut cx, site, origin);
     let GrownTree { logs, leaves } = cx.into_grown();
 
     let Some(roots) = placed else {
@@ -82,25 +81,26 @@ pub fn place_tree<W: WorldGenVolume>(
 
 fn do_place<W: WorldGenVolume>(
     tree: &CompiledTree,
-    cx: &mut TreeContext<'_, W>,
+    cx: &mut TreeContext<'_>,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> Option<Vec<BlockPos>> {
-    let tree_height = tree.trunk.tree_height(cx.site.rng);
-    let foliage_height = tree.foliage.foliage_height(cx.site.rng, tree_height);
+    let tree_height = tree.trunk.tree_height(site.rng);
+    let foliage_height = tree.foliage.foliage_height(site.rng, tree_height);
     let trunk_height = tree_height - foliage_height;
-    let leaf_radius = tree.foliage.foliage_radius(cx.site.rng, trunk_height);
+    let leaf_radius = tree.foliage.foliage_radius(site.rng, trunk_height);
     let trunk_origin = match &tree.roots {
-        Some(roots) => roots.trunk_origin(cx.site.rng, origin),
+        Some(roots) => roots.trunk_origin(site.rng, origin),
         None => origin,
     };
 
     let min_y = origin.y.min(trunk_origin.y);
     let max_y = origin.y.max(trunk_origin.y) + tree_height + 1;
-    if !cx.fits_vertically(min_y, max_y) {
+    if !fits_vertically(site, min_y, max_y) {
         return None;
     }
 
-    let free_height = max_free_tree_height(tree, cx, tree_height, trunk_origin);
+    let free_height = max_free_tree_height(tree, cx, site, tree_height, trunk_origin);
     let accepted = free_height >= tree_height
         || min_clipped_height(&tree.minimum_size).is_some_and(|min| free_height >= min);
     if !accepted {
@@ -108,20 +108,26 @@ fn do_place<W: WorldGenVolume>(
     }
 
     let roots = match &tree.roots {
-        Some(placer) => placer.place_roots(cx, origin, trunk_origin)?,
+        Some(placer) => placer.place_roots(cx, site, origin, trunk_origin)?,
         None => Vec::new(),
     };
 
-    for attachment in tree.trunk.place_trunk(cx, free_height, trunk_origin) {
+    for attachment in tree.trunk.place_trunk(cx, site, free_height, trunk_origin) {
         tree.foliage
-            .create_foliage(cx, attachment, foliage_height, leaf_radius);
+            .create_foliage(cx, site, attachment, foliage_height, leaf_radius);
     }
     Some(roots)
 }
 
+fn fits_vertically<W: WorldGenVolume>(site: &Site<'_, W>, min_y: i32, max_y: i32) -> bool {
+    let extent = site.volume.extent();
+    min_y > extent.min_y && max_y <= extent.min_y + extent.depth
+}
+
 fn max_free_tree_height<W: WorldGenVolume>(
     tree: &CompiledTree,
-    cx: &mut TreeContext<'_, W>,
+    cx: &mut TreeContext<'_>,
+    site: &mut Site<'_, W>,
     max_tree_height: i32,
     tree_pos: BlockPos,
 ) -> i32 {
@@ -130,8 +136,8 @@ fn max_free_tree_height<W: WorldGenVolume>(
         for x in -radius..=radius {
             for z in -radius..=radius {
                 let at = tree_pos + IVec3::new(x, y, z);
-                let vine = !tree.ignore_vines && cx.holds(&tree.tables.palette.vines, at);
-                if !tree.trunk.is_free(cx, at) || vine {
+                let vine = !tree.ignore_vines && site.holds(&tree.tables.palette.vines, at);
+                if !tree.trunk.is_free(cx, site, at) || vine {
                     return y - 2;
                 }
             }

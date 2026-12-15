@@ -3,7 +3,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use crate::provider::StateProvider;
@@ -41,13 +41,14 @@ impl MangroveRoots {
 
     pub fn place_roots<W: WorldGenVolume>(
         &self,
-        cx: &mut TreeContext<'_, W>,
+        cx: &mut TreeContext<'_>,
+        site: &mut Site<'_, W>,
         origin: BlockPos,
         trunk_origin: BlockPos,
     ) -> Option<Vec<BlockPos>> {
         let mut column = origin;
         while column.y < trunk_origin.y {
-            if !self.can_place_root(cx, column) {
+            if !self.can_place_root(cx, site, column) {
                 return None;
             }
             column.y += 1;
@@ -61,7 +62,7 @@ impl MangroveRoots {
                 direction,
                 origin: trunk_origin,
             };
-            if !self.simulate_roots(cx, side, ray, &mut branch, 0) {
+            if !self.simulate_roots(cx, site, side, ray, &mut branch, 0) {
                 return None;
             }
             positions.append(&mut branch);
@@ -70,22 +71,24 @@ impl MangroveRoots {
 
         let mut written = Vec::with_capacity(positions.len());
         for pos in positions {
-            self.place_root(cx, pos, &mut written);
+            self.place_root(cx, site, pos, &mut written);
         }
         Some(written)
     }
 
     fn can_place_root<W: WorldGenVolume>(
         &self,
-        cx: &mut TreeContext<'_, W>,
+        cx: &mut TreeContext<'_>,
+        site: &mut Site<'_, W>,
         pos: BlockPos,
     ) -> bool {
-        cx.is_valid_tree_pos(pos) || cx.holds(&self.can_grow_through, pos)
+        cx.is_valid_tree_pos(site, pos) || site.holds(&self.can_grow_through, pos)
     }
 
     fn simulate_roots<W: WorldGenVolume>(
         &self,
-        cx: &mut TreeContext<'_, W>,
+        cx: &mut TreeContext<'_>,
+        site: &mut Site<'_, W>,
         pos: BlockPos,
         ray: RootRay,
         branch: &mut Vec<BlockPos>,
@@ -95,13 +98,13 @@ impl MangroveRoots {
             return false;
         }
         for next in self
-            .potential_root_positions(cx.site.rng, pos, ray.direction, ray.origin)
+            .potential_root_positions(site.rng, pos, ray.direction, ray.origin)
             .into_iter()
             .flatten()
         {
-            if self.can_place_root(cx, next) {
+            if self.can_place_root(cx, site, next) {
                 branch.push(next);
-                if !self.simulate_roots(cx, next, ray, branch, layer + 1) {
+                if !self.simulate_roots(cx, site, next, ray, branch, layer + 1) {
                     return false;
                 }
             }
@@ -136,26 +139,27 @@ impl MangroveRoots {
 
     fn place_root<W: WorldGenVolume>(
         &self,
-        cx: &mut TreeContext<'_, W>,
+        cx: &mut TreeContext<'_>,
+        site: &mut Site<'_, W>,
         pos: BlockPos,
         written: &mut Vec<BlockPos>,
     ) {
-        if cx.holds(&self.muddy_roots_in, pos) {
-            cx.place_root(&self.muddy_roots_provider, pos);
+        if site.holds(&self.muddy_roots_in, pos) {
+            cx.place_root(site, &self.muddy_roots_provider, pos);
             written.push(pos);
             return;
         }
-        if !self.can_place_root(cx, pos) {
+        if !self.can_place_root(cx, site, pos) {
             return;
         }
-        cx.place_root(&self.root_provider, pos);
+        cx.place_root(site, &self.root_provider, pos);
         written.push(pos);
         let Some(above) = &self.above_root_placement else {
             return;
         };
         let up = pos + IVec3::Y;
-        if cx.site.rng.next_f32() < above.chance && cx.is_air(up) {
-            cx.place_root(&above.provider, up);
+        if site.rng.next_f32() < above.chance && site.is_air(up) {
+            cx.place_root(site, &above.provider, up);
             written.push(up);
         }
     }
@@ -245,13 +249,13 @@ mod tests {
             denied: &mut denied,
             rng: &mut rng,
         };
-        let mut cx = TreeContext::new(&mut site, &states, &provider, &provider, &provider);
+        let mut cx = TreeContext::new(&states, &provider, &provider, &provider);
 
-        let trunk_origin = placer.trunk_origin(cx.site.rng, ORIGIN);
+        let trunk_origin = placer.trunk_origin(site.rng, ORIGIN);
         assert_eq!(trunk_origin, BlockPos::new(0, 66, 0));
 
         let roots = placer
-            .place_roots(&mut cx, ORIGIN, trunk_origin)
+            .place_roots(&mut cx, &mut site, ORIGIN, trunk_origin)
             .expect("the column above the origin is free");
 
         assert_eq!(
@@ -299,10 +303,10 @@ mod tests {
             denied: &mut denied,
             rng: &mut rng,
         };
-        let mut cx = TreeContext::new(&mut site, &states, &provider, &provider, &provider);
+        let mut cx = TreeContext::new(&states, &provider, &provider, &provider);
         assert!(
             placer
-                .place_roots(&mut cx, ORIGIN, BlockPos::new(0, 67, 0))
+                .place_roots(&mut cx, &mut site, ORIGIN, BlockPos::new(0, 67, 0))
                 .is_none()
         );
         assert_eq!(rng, before, "the column check draws nothing");
