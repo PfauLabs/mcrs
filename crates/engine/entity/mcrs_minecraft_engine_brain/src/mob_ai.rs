@@ -1,4 +1,5 @@
 use bevy_ecs::resource::Resource;
+use core::num::NonZeroU8;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -15,12 +16,12 @@ impl<B: Send + Sync + 'static> MobAi<B> {
     #[must_use]
     pub const fn new(
         seed: WorldSeed,
-        max_lag: u8,
+        max_lag: NonZeroU8,
         brain_for: fn(&'static EntityTypeData) -> Option<B>,
     ) -> Self {
         Self {
             seed,
-            max_lag,
+            max_lag: max_lag.get(),
             brain_for,
             tick: 0,
             evaluations: 0,

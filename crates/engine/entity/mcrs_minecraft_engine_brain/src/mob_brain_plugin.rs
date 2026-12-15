@@ -1,12 +1,15 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
+use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -25,6 +28,8 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
+use core::marker::PhantomData;
+use core::num::NonZeroU8;
 
 use crate::BlockGoalWorld;
 use crate::BrainCadence;
@@ -47,7 +52,10 @@ pub struct MobBrainPlugin<B> {
 }
 
 impl<B> MobBrainPlugin<B> {
-    pub const DEFAULT_MAX_LAG: u8 = 2;
+    pub const DEFAULT_MAX_LAG: NonZeroU8 = match NonZeroU8::new(2) {
+        Some(lag) => lag,
+        None => NonZeroU8::MIN,
+    };
 
     #[must_use]
     pub fn new(
@@ -55,7 +63,7 @@ impl<B> MobBrainPlugin<B> {
         panic_causes: TagKey<'static, DamageType>,
     ) -> Self {
         Self {
-            max_lag: Self::DEFAULT_MAX_LAG,
+            max_lag: Self::DEFAULT_MAX_LAG.get(),
             brain_for,
             panic_causes,
         }
@@ -66,7 +74,33 @@ impl<B> MobBrainPlugin<B> {
 pub struct MobBrainSet;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct ThinkSet;
+struct ThinkSlot(u32);
+
+#[derive(Resource, Default, PartialEq)]
+struct BrainSlots(u32);
+
+#[derive(Resource)]
+struct BrainSlot<B> {
+    slot: u32,
+    brain: PhantomData<fn() -> B>,
+}
+
+#[derive(Component)]
+struct MindSlot {
+    slot: u32,
+    release: fn(&mut EntityWorldMut),
+}
+
+fn release_mind<B: Send + Sync + 'static>(mob: &mut EntityWorldMut) {
+    mob.remove::<(
+        BrainState,
+        MobMind<B>,
+        BrainCadence,
+        BrainWake,
+        PendingIntents,
+        MindSlot,
+    )>();
+}
 
 struct BrainPlayersPlugin;
 
@@ -93,6 +127,17 @@ where
         if !app.is_plugin_added::<BrainPlayersPlugin>() {
             app.add_plugins(BrainPlayersPlugin);
         }
+        let mut slots = app.world_mut().get_resource_or_init::<BrainSlots>();
+        let slot = slots.0;
+        let Some(next) = slot.checked_add(1) else {
+            tracing::error!("the mob AI plugin is skipped: too many brain plugins");
+            return;
+        };
+        slots.set_if_neq(BrainSlots(next));
+        app.insert_resource(BrainSlot::<B> {
+            slot,
+            brain: PhantomData,
+        });
         app.init_resource::<BrainPanicCauses<B>>();
         app.init_resource::<AiWindow<B>>();
         app.add_observer(admit_brain::<B>);
@@ -105,12 +150,14 @@ where
                     .before(MobBrainSet),
                 think_mobs::<B>
                     .in_set(MobBrainSet)
-                    .in_set(ThinkSet)
-                    .ambiguous_with(ThinkSet)
+                    .in_set(ThinkSlot(slot))
                     .after(rebuild_players)
                     .run_if(resource_exists::<MobAi<B>>),
             ),
         );
+        if let Some(previous) = slot.checked_sub(1) {
+            app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
+        }
     }
 
     fn finish(&self, app: &mut App) {
@@ -119,15 +166,13 @@ where
                 .get_resource::<WorldSeed>()
                 .map_or(0, |seed| seed.0),
         );
-        let max_lag = if self.max_lag == 0 {
+        let max_lag = NonZeroU8::new(self.max_lag).unwrap_or_else(|| {
             tracing::error!(
-                default = Self::DEFAULT_MAX_LAG,
+                default = Self::DEFAULT_MAX_LAG.get(),
                 "max_lag must be 1 or more; the AI keeps its default"
             );
             Self::DEFAULT_MAX_LAG
-        } else {
-            self.max_lag
-        };
+        });
         app.insert_resource(MobAi::new(seed, max_lag, self.brain_for));
     }
 }
@@ -136,12 +181,13 @@ fn admit_brain<B>(
     add: On<Add<Mob>>,
     mobs: Query<(&Mob, &MotionState)>,
     ai: Option<Res<MobAi<B>>>,
+    slot: Option<Res<BrainSlot<B>>>,
     mut commands: Commands,
 ) where
     B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(ai), Ok((mob, state))) = (ai, mobs.get(entity)) else {
+    let (Some(ai), Some(slot), Ok((mob, state))) = (ai, slot, mobs.get(entity)) else {
         return;
     };
     if mob.looks.no_ai {
@@ -168,13 +214,22 @@ fn admit_brain<B>(
             ended_path: None,
         },
         PendingIntents(None),
+        MindSlot {
+            slot: slot.slot,
+            release: release_mind::<B>,
+        },
     );
+    let slot = slot.slot;
     commands
         .entity(entity)
         .queue(move |mut mob: EntityWorldMut| {
-            if !mob.contains::<BrainCadence>() {
-                mob.insert(bundle);
+            let held = mob.get::<MindSlot>().map(|held| (held.slot, held.release));
+            match held {
+                Some((held, _)) if held <= slot => return,
+                Some((_, release)) => release(&mut mob),
+                None => {}
             }
+            mob.insert(bundle);
         });
 }
 
