@@ -1,5 +1,5 @@
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 use mcrs_minecraft_worldgen_terrain::SourceWindow;
 use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
 use mcrs_voxel::LocalPos;
@@ -172,18 +172,18 @@ mod exhaustive {
                 &self.y_sections,
                 &self.terrain,
                 &ColumnBiomes::new(Some(&self.biome_source), None, None)?,
-                &mut ColumnCaches::default(),
+                &mut FillBuffers::default(),
             );
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
             let mut column = ColumnBlocks::from_sections(&sections, &self.y_sections);
             apply_beta_surface(
                 &mut column,
-                chunk_x * 16,
-                chunk_z * 16,
+                ColumnPos::new(chunk_x, chunk_z),
                 &self.terrain,
                 &mcrs_minecraft_biome::source::build_beta_lookup_table(),
                 mcrs_minecraft_registry_fixtures::corpus(),
                 &mut rng,
+                &mut Workspace::new(),
             );
             column.write_back(&mut sections);
             let mut column = ColumnBlocks::from_sections(&sections, &self.y_sections);

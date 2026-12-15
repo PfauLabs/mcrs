@@ -3,7 +3,6 @@ use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
@@ -11,7 +10,7 @@ use mcrs_minecraft_worldgen_staging::{
     Decoration, FilledSnapshot, RegionScratch, StagingStore, ladder_reach, merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnPlan, GenerationPlanner, TerrainContext, TerrainScratch, fill_pooled,
+    ColumnPlan, FillBuffers, GenerationPlanner, TerrainContext, fill_pooled,
 };
 
 #[must_use]
@@ -28,29 +27,22 @@ pub fn generate_area<D: Decoration>(
     let mut store = StagingStore::default();
     let rungs = decoration.rung_count();
     let region_inputs = terrain.region_inputs();
-    let mut fill_scratch = TerrainScratch::default();
+    let mut buffers = FillBuffers::default();
     let mut scratch = RegionScratch::<D::Scratch>::default();
     let mut cells = AquiferCells::default();
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
     let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {
         let plan = match &inputs {
-            Some(inputs) => planner.plan_now(inputs, col, &mut ws),
+            Some(inputs) => planner.plan_now(inputs, col, &mut buffers.plan),
             None => Some(ColumnPlan::default()),
         };
         let Some(plan) = plan else {
             continue;
         };
-        if let Some(snapshot) = fill_pooled(
-            terrain,
-            index,
-            col,
-            plan,
-            None,
-            &mut cells,
-            &mut fill_scratch,
-        ) {
+        if let Some(snapshot) =
+            fill_pooled(terrain, index, col, plan, None, &mut cells, &mut buffers)
+        {
             store.insert_filled(snapshot);
         }
     }
@@ -63,7 +55,7 @@ pub fn generate_area<D: Decoration>(
             };
             let starts = match (&inputs, decoration.structure_steps(rung)) {
                 (Some(inputs), Some(steps)) => planner
-                    .starts_now(inputs, col, &steps, &mut ws)
+                    .starts_now(inputs, col, &steps, &mut buffers.plan)
                     .unwrap_or_default(),
                 _ => Vec::new(),
             };

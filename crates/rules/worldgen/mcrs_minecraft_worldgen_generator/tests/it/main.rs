@@ -39,6 +39,7 @@ mod terrain {
     mod surface_parity;
     mod surface_pins;
 }
+mod bare_fill;
 mod corpus_generators;
 mod corpus_ores;
 mod fault;

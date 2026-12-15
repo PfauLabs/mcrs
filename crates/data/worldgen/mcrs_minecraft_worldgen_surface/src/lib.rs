@@ -19,6 +19,6 @@ mod settled_state;
 mod vein_grid;
 
 pub use compile::{MaterialInputs, SurfaceNoise};
-pub use eval::{MaterialEval, MaterialScratch, NO_WATER};
+pub use eval::{MaterialBuffers, MaterialEval, NO_WATER};
 pub use proto::{MaterialConditionHolder, MaterialRuleHolder};
 pub use settled_state::SettledState;

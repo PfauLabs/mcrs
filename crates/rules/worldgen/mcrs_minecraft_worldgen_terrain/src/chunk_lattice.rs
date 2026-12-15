@@ -129,7 +129,7 @@ impl ChunkLattice {
         noise_router: &NoiseRouter,
         cells: &SampleGrid,
         beard: Option<&Beard>,
-        fill: &mut FillBuffers,
+        fill: &mut DensityBuffers,
         planes: &mut LatticePlanes,
     ) -> Self {
         let size = cells.size();
@@ -177,7 +177,7 @@ impl ChunkLattice {
         &mut self,
         noise_router: &NoiseRouter,
         cells: &SampleGrid,
-        fill: &mut FillBuffers,
+        fill: &mut DensityBuffers,
         planes: &mut LatticePlanes,
     ) {
         self.compute(
@@ -192,10 +192,10 @@ impl ChunkLattice {
         &mut self,
         noise_router: &NoiseRouter,
         volume: SampleGrid,
-        fill: &mut FillBuffers,
+        fill: &mut DensityBuffers,
         planes: &mut LatticePlanes,
     ) {
-        let FillBuffers {
+        let DensityBuffers {
             ws, columns, block, ..
         } = fill;
         let (nx, nz) = (volume.size().x, volume.size().z);
@@ -276,7 +276,7 @@ impl ChunkLattice {
         at: IVec3,
         cell: &SampleGrid,
         fluid: &mut FluidField<'_>,
-        fill: &mut FillBuffers,
+        fill: &mut DensityBuffers,
     ) -> CellFill {
         if !self.holds(at.y) {
             return settle(cell, fluid);
@@ -371,7 +371,7 @@ impl LatticeBlocks<'_> {
 }
 
 #[derive(Default)]
-pub(crate) struct FillBuffers {
+pub struct DensityBuffers {
     pub(crate) ws: Workspace,
     pub(crate) density: Vec<f32>,
     pub(crate) barrier: Vec<f32>,
@@ -388,10 +388,11 @@ mod tests {
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
     use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
+    use mcrs_minecraft_worldgen_density::program::Workspace;
     use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds};
 
     use crate::chunk_lattice::{
-        CellFill, ChunkLattice, FillBuffers, LatticePlanes, cell_nodes, chunk_cells,
+        CellFill, ChunkLattice, DensityBuffers, LatticePlanes, cell_nodes, chunk_cells,
     };
     use crate::column_fill::column_fluid_field;
 
@@ -404,7 +405,7 @@ mod tests {
         let router = build_settings_router("overworld", 777).unwrap().router;
         let step = router.cell_size().expect("the router has a cell lattice");
         let cell = step.to_ivec3();
-        let mut fill = FillBuffers::default();
+        let mut fill = DensityBuffers::default();
         let mut planes = LatticePlanes::default();
         let min_y = router.noise.min_y;
         let rows = router.noise.height.get() as i32 / cell.y + 1;
@@ -466,7 +467,7 @@ mod tests {
     #[test]
     fn a_lattice_borrowing_shorter_neighbour_planes_matches_a_lattice_filled_alone() {
         let router = build_settings_router("overworld", 845).unwrap().router;
-        let mut fill = FillBuffers::default();
+        let mut fill = DensityBuffers::default();
         let mut planes = LatticePlanes::default();
 
         let cells = |x, z| chunk_cells(&router, x, z).expect("the router has a cell lattice");
@@ -550,9 +551,10 @@ mod tests {
             let router = &terrain.router;
             let step = router.cell_size().expect("the router has a cell lattice");
             let cell = step.to_ivec3();
-            let mut fill = FillBuffers::default();
+            let mut fill = DensityBuffers::default();
             let mut planes = LatticePlanes::default();
             let mut memory = AquiferMemory::default();
+            let mut fluid_ws = Workspace::new();
             let mut dense = vec![0.0f32; (cell.x * cell.y * cell.z) as usize];
             let (mut cells, mut settled) = (0u64, 0u64);
 
@@ -567,8 +569,14 @@ mod tests {
                 let mut lattice = ChunkLattice::fill(router, &chunk, None, &mut fill, &mut planes);
                 lattice.extend(router, &chunk, &mut fill, &mut planes);
                 let mut aquifer = AquiferCells::default();
-                let mut fluid =
-                    column_fluid_field(&terrain, &mut aquifer, cx * 16, cz * 16, &mut memory);
+                let mut fluid = column_fluid_field(
+                    &terrain,
+                    &mut aquifer,
+                    &mut fluid_ws,
+                    cx * 16,
+                    cz * 16,
+                    &mut memory,
+                );
                 let size = chunk.size();
                 let lattice_cells = (0..size.z).flat_map(|z| {
                     (0..size.x).flat_map(move |x| (0..size.y).map(move |y| IVec3::new(x, y, z)))

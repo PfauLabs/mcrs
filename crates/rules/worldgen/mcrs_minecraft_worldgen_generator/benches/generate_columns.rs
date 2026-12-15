@@ -4,7 +4,7 @@
 )]
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::LocalPos;
@@ -26,7 +26,7 @@ fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::Noise
             &y,
             terrain,
             &ColumnBiomes::None,
-            &mut ColumnCaches::default(),
+            &mut FillBuffers::default(),
         );
         for (blocks, _) in results.iter().flatten() {
             for y in 0..16 {
@@ -62,7 +62,7 @@ fn bench_settings(c: &mut Criterion, label: &str) {
                 &y,
                 &terrain,
                 &ColumnBiomes::None,
-                &mut ColumnCaches::default(),
+                &mut FillBuffers::default(),
             ))
         });
     });

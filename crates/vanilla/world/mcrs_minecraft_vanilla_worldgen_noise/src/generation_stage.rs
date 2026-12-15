@@ -8,14 +8,13 @@ use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
 };
 use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
-use mcrs_minecraft_worldgen_terrain::TerrainScratch;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanJob};
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
@@ -54,7 +53,7 @@ pub(crate) enum StageResult {
 
 pub(crate) struct StageOutput<D: Decoration> {
     pub(crate) result: StageResult,
-    pub(crate) fill_scratch: Option<TerrainScratch>,
+    pub(crate) fill_buffers: Option<FillBuffers>,
     pub(crate) run_scratch: Option<RegionScratch<D::Scratch>>,
 }
 
@@ -102,7 +101,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) failed: Vec<ColumnPos>,
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
-    pub(crate) fill_scratches: Vec<TerrainScratch>,
+    pub(crate) fill_pool: Vec<FillBuffers>,
     pub(crate) run_scratches: Vec<RegionScratch<D::Scratch>>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
@@ -134,7 +133,7 @@ impl<D: Decoration> GenerationStage<D> {
             failed: Vec::new(),
             store: StagingStore::default(),
             config,
-            fill_scratches: Vec::new(),
+            fill_pool: Vec::new(),
             run_scratches: Vec::new(),
             planner: GenerationPlanner::default(),
             parked: Vec::new(),
@@ -314,10 +313,10 @@ impl<D: Decoration> GenerationStage<D> {
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput<D>>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
             let max = self.config.max_in_flight;
-            if let Some(scratch) = output.fill_scratch.take()
-                && self.fill_scratches.len() < max
+            if let Some(buffers) = output.fill_buffers.take()
+                && self.fill_pool.len() < max
             {
-                self.fill_scratches.push(scratch);
+                self.fill_pool.push(buffers);
             }
             if let Some(scratch) = output.run_scratch.take()
                 && self.run_scratches.len() < max
@@ -846,12 +845,13 @@ impl<D: Decoration> GenerationStage<D> {
         let id = end.id();
         let ticket = job.ticket();
         let ctx = ctx.clone();
+        let mut buffers = self.fill_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
             if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-                let planned = job.run(&inputs, &mut Workspace::new());
+                let planned = job.run(&inputs, &mut buffers.plan);
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
-                    fill_scratch: None,
+                    fill_buffers: Some(buffers),
                     run_scratch: None,
                 });
             }
@@ -894,14 +894,14 @@ impl<D: Decoration> GenerationStage<D> {
             }
         }
         let ctx = ctx.clone();
-        let mut scratch = Some(self.warmest_fill_scratch(&fills));
+        let mut buffers = Some(self.warmest_fill_buffers(&fills));
         let mut task = Some(self.pool.spawn(async move {
             let mut climate = None;
             let mut cells = AquiferCells::default();
             let mut current = None;
             let mut fills = fills.into_iter();
             while let Some(fill) = fills.next() {
-                let Some(pooled) = scratch.as_mut() else {
+                let Some(pooled) = buffers.as_mut() else {
                     break;
                 };
                 if current != Some(fill.group) {
@@ -911,7 +911,7 @@ impl<D: Decoration> GenerationStage<D> {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    climate = fill_group_climate(&ctx.terrain, group());
+                    climate = fill_group_climate(&ctx.terrain, group(), &mut pooled.climate);
                     cells = AquiferCells::default();
                     if let Some(terrain) = ctx.terrain.terrain.as_deref() {
                         cover_fill_group(terrain, group(), &mut cells);
@@ -929,7 +929,7 @@ impl<D: Decoration> GenerationStage<D> {
                     let last = fills.len() == 0;
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
-                        fill_scratch: if last { scratch.take() } else { None },
+                        fill_buffers: if last { buffers.take() } else { None },
                         run_scratch: None,
                     });
                 }
@@ -942,19 +942,19 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    fn warmest_fill_scratch(&mut self, fills: &[GroupFill<D>]) -> TerrainScratch {
-        let Some((last, rest)) = self.fill_scratches.split_last_mut() else {
-            return TerrainScratch::default();
+    fn warmest_fill_buffers(&mut self, fills: &[GroupFill<D>]) -> FillBuffers {
+        let Some((last, rest)) = self.fill_pool.split_last_mut() else {
+            return FillBuffers::default();
         };
         let mut best = last.warm_columns(fills.iter().map(|fill| fill.col));
-        for scratch in rest.iter_mut().rev() {
-            let candidate = scratch.warm_columns(fills.iter().map(|fill| fill.col));
+        for buffers in rest.iter_mut().rev() {
+            let candidate = buffers.warm_columns(fills.iter().map(|fill| fill.col));
             if candidate > best {
-                mem::swap(scratch, last);
+                mem::swap(buffers, last);
                 best = candidate;
             }
         }
-        self.fill_scratches.pop().unwrap_or_default()
+        self.fill_pool.pop().unwrap_or_default()
     }
 
     fn continue_ladders(
@@ -1140,7 +1140,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
-                        fill_scratch: None,
+                        fill_buffers: None,
                         run_scratch: Some(scratch),
                     }
                 });
@@ -1174,7 +1174,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
-                        fill_scratch: None,
+                        fill_buffers: None,
                         run_scratch: None,
                     }
                 });

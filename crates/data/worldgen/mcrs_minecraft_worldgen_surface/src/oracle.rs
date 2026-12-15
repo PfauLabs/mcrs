@@ -299,7 +299,7 @@ where
 mod tests {
     use super::*;
     use crate::compile::tests::{biome_ids, build, material_corpus, resolve_block};
-    use crate::eval::MaterialScratch;
+    use crate::eval::MaterialBuffers;
     use mcrs_minecraft_resource::rl;
 
     const CONDITIONS: [&str; 10] = [
@@ -392,7 +392,7 @@ mod tests {
         let biomes = tested_biomes(&material);
         let palettes = column_palettes(&biomes);
 
-        let mut scratch = MaterialScratch::default();
+        let mut scratch = MaterialBuffers::default();
         let mut visited = Visited::new();
         let mut checked = 0usize;
         let mut produced = 0usize;

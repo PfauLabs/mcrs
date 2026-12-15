@@ -81,6 +81,7 @@ impl ClimateBox {
         table: &MultiNoiseBiomeTable,
         columns: I,
         y_sections: &[i32],
+        ws: &mut Workspace,
     ) -> Option<Self>
     where
         I: IntoIterator<Item = ColumnPos>,
@@ -130,7 +131,7 @@ impl ClimateBox {
 
         let points = NonZeroUsize::new(volume.len())?;
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points.get()];
-        noise_router.fill_climate(&mut Workspace::new(), &volume, &mut values);
+        noise_router.fill_climate(ws, &volume, &mut values);
         let mut rest = values.as_slice();
         let mut rows = core::iter::from_fn(|| rest.split_off(..points.get()));
         let roots = Roots {

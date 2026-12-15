@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::{present_biomes, stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
-    MaterialEval, MaterialScratch, NO_WATER, SettledState, SurfaceNoise,
+    MaterialBuffers, MaterialEval, NO_WATER, SettledState, SurfaceNoise,
 };
 
 pub struct SurfaceIds {
@@ -98,7 +98,7 @@ pub fn apply_material_surface(
     program: &MaterialProgram,
     ids: &SurfaceIds,
     states: &SurfaceStates,
-    scratch: &mut MaterialScratch,
+    scratch: &mut MaterialBuffers,
     mut carving: Option<&mut TerrainCarving<'_, '_>>,
 ) {
     let block_x = section_x * 16;

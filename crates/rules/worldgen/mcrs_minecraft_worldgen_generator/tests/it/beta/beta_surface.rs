@@ -1,7 +1,9 @@
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 
 use mcrs_voxel::LocalPos;
 
@@ -29,9 +31,6 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
 
     let chunk_x = 0i32;
     let chunk_z = 0i32;
-    let block_x = chunk_x * 16;
-    let block_z = chunk_z * 16;
-
     let y_sections: Vec<i32> = (0..8).collect();
     let mut sections = generate_column(
         chunk_x,
@@ -39,19 +38,19 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         &y_sections,
         &router,
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-        &mut ColumnCaches::default(),
+        &mut FillBuffers::default(),
     );
 
     let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
     let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
     apply_beta_surface(
         &mut column,
-        block_x,
-        block_z,
+        ColumnPos::new(chunk_x, chunk_z),
         &router,
         &mcrs_minecraft_biome::source::build_beta_lookup_table(),
         mcrs_minecraft_registry_fixtures::corpus(),
         &mut rng,
+        &mut Workspace::new(),
     );
     column.write_back(&mut sections);
 
@@ -198,7 +197,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 &y_sections,
                 &router,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-                &mut ColumnCaches::default(),
+                &mut FillBuffers::default(),
             )
         });
 

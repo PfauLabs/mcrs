@@ -1,3 +1,4 @@
+use crate::bare_fill::fill_bare;
 use crate::fault::{Checked, OrFault};
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -5,12 +6,11 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::corpus_over;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
+use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
-
-use mcrs_minecraft_worldgen_terrain::TerrainScratch;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 
 use mcrs_minecraft_worldgen_terrain::{ModernCarverBlockIds, TerrainCarving};
 
@@ -20,8 +20,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
 use mcrs_minecraft_worldgen_terrain::{
-    SurfaceIds, apply_material_surface, fill_column_dense_any, multi_noise_grid,
-    multi_noise_palettes, spans_dimension,
+    SurfaceIds, apply_material_surface, multi_noise_grid, multi_noise_palettes, spans_dimension,
 };
 
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
@@ -40,7 +39,7 @@ use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use mcrs_minecraft_worldgen_surface::MaterialScratch;
+use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 
 use std::collections::HashMap;
 
@@ -114,26 +113,24 @@ fn surfaced_column_with(
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
-    let mut filled = fill_column_dense_any(
+    let mut fluid_ws = Workspace::new();
+    let mut filled = fill_bare(
         &mut column,
-        section_x,
-        section_z,
+        ColumnPos::new(section_x, section_z),
         y_sections,
         terrain,
         &mut cells,
-        &ColumnBiomes::None,
         None,
-        None,
-        &mut ColumnCaches::default(),
+        &mut fluid_ws,
     );
     let biomes = multi_noise_palettes(
         &terrain.router,
         &table,
         None,
-        section_x * 16,
-        section_z * 16,
+        ColumnPos::new(section_x, section_z),
         y_sections,
         &mut FiddleCache::default(),
+        &mut Workspace::new(),
     );
 
     let mut mask = CarvingMask::new(-63, 319 - 7);
@@ -149,16 +146,18 @@ fn surfaced_column_with(
         }
     }
     let carver_ids = ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
+    let mut carve_ws = Workspace::new();
     let mut carving = TerrainCarving::new(
         &mask,
         &carver_ids,
         &mut filled.fluid,
         terrain,
+        &mut carve_ws,
         section_x,
         section_z,
     );
 
-    let mut scratch = MaterialScratch::default();
+    let mut scratch = MaterialBuffers::default();
     scratch.bypass_shortcuts(bypass_shortcuts);
     apply_material_surface(
         &mut column,
@@ -304,26 +303,24 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
         let table = table_over(&ids)?;
         let mut column = ColumnBlocks::new(&y_sections);
         let mut cells = AquiferCells::default();
-        let mut filled = fill_column_dense_any(
+        let mut fluid_ws = Workspace::new();
+        let mut filled = fill_bare(
             &mut column,
-            section_x,
-            section_z,
+            ColumnPos::new(section_x, section_z),
             &y_sections,
             &terrain,
             &mut cells,
-            &ColumnBiomes::None,
             None,
-            None,
-            &mut ColumnCaches::default(),
+            &mut fluid_ws,
         );
         let biomes = multi_noise_palettes(
             &terrain.router,
             &table,
             None,
-            section_x * 16,
-            section_z * 16,
+            ColumnPos::new(section_x, section_z),
             &y_sections,
             &mut FiddleCache::default(),
+            &mut Workspace::new(),
         );
         let carver_ids =
             ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
@@ -338,12 +335,13 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             &material,
             &surface_ids(&ids),
             &surface_states(),
-            &mut MaterialScratch::default(),
+            &mut MaterialBuffers::default(),
             Some(&mut TerrainCarving::new(
                 &mask,
                 &carver_ids,
                 &mut filled.fluid,
                 &terrain,
+                &mut Workspace::new(),
                 section_x,
                 section_z,
             )),
@@ -458,9 +456,9 @@ fn grid_biomes(
         &terrain.router,
         &table,
         None,
-        section_x * 16,
-        section_z * 16,
+        ColumnPos::new(section_x, section_z),
         y_sections,
+        &mut Workspace::new(),
     )
     .or_fault("the multi-noise fill widens a grid")?;
     let mut present = [false; 256];
@@ -474,7 +472,6 @@ fn grid_biomes(
 
 fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
     use mcrs_minecraft_biome::source::BiomeSource;
-    use mcrs_voxel::ColumnPos;
 
     use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
     use mcrs_minecraft_worldgen_terrain::fill_pooled;
@@ -490,7 +487,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
             BiomeSource::Fixed { biome: fixed },
         );
 
-        let mut scratch = TerrainScratch::default();
+        let mut scratch = FillBuffers::default();
         let mut cells = AquiferCells::default();
         let snapshot = fill_pooled(
             &ctx.terrain,
@@ -581,17 +578,15 @@ fn surfaced_column_fixed(
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
-    let mut filled = fill_column_dense_any(
+    let mut fluid_ws = Workspace::new();
+    let mut filled = fill_bare(
         &mut column,
-        section_x,
-        section_z,
+        ColumnPos::new(section_x, section_z),
         y_sections,
         terrain,
         &mut cells,
-        &ColumnBiomes::None,
         None,
-        None,
-        &mut ColumnCaches::default(),
+        &mut fluid_ws,
     );
 
     let id = u8::try_from(*ids.get(biome).or_fault(format!("{biome} has a biome id"))?)
@@ -599,7 +594,7 @@ fn surfaced_column_fixed(
         .or_fault("a biome id the palette can store")?;
     let biomes = vec![BiomePalette::homogeneous(id); y_sections.len()];
 
-    let mut scratch = MaterialScratch::default();
+    let mut scratch = MaterialBuffers::default();
     scratch.bypass_shortcuts(bypass_shortcuts);
     apply_material_surface(
         &mut column,

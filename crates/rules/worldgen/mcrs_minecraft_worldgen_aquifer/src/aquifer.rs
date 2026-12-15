@@ -75,7 +75,7 @@ pub struct FluidField<'a> {
     global: GlobalFluid,
     water: VoxelId,
     lava: VoxelId,
-    ws: Workspace,
+    ws: &'a mut Workspace,
     min_grid: IVec3,
     grid_size: IVec3,
     cells: &'a mut AquiferCells,
@@ -90,6 +90,7 @@ impl<'a> FluidField<'a> {
         terrain: &'a NoiseTerrain,
         levels: &mut AquiferMemory,
         cells: &'a mut AquiferCells,
+        ws: &'a mut Workspace,
         min: IVec3,
         max: IVec3,
     ) -> Self {
@@ -104,7 +105,7 @@ impl<'a> FluidField<'a> {
             ),
             water: router.water_state,
             lava: router.lava_state(),
-            ws: Workspace::new(),
+            ws,
             min_grid: IVec3::ZERO,
             grid_size: IVec3::ZERO,
             cells,
@@ -211,7 +212,7 @@ impl<'a> FluidField<'a> {
         let mut out = [0.0f32];
         self.terrain
             .router
-            .fill_roots(&mut self.ws, &SampleGrid::point(at), &[root], &mut out);
+            .fill_roots(self.ws, &SampleGrid::point(at), &[root], &mut out);
         let [value] = out;
         value
     }

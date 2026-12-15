@@ -100,6 +100,7 @@ pub fn base_column(
 ) -> ColumnStates {
     let HeightProbe {
         ws,
+        fluid: fluid_ws,
         lattice,
         aquifer: memory,
     } = probe;
@@ -123,7 +124,7 @@ pub fn base_column(
         IVec3::new(x, min_y + height - 1, z),
     );
     let mut cells = AquiferCells::default();
-    let mut fluid = FluidField::new(terrain, memory, &mut cells, min, max);
+    let mut fluid = FluidField::new(terrain, memory, &mut cells, fluid_ws, min, max);
     let mut barrier_buffer = Vec::new();
     let mut barrier_at = volume_barrier(terrain, ws, &volume, &mut barrier_buffer);
     let mut states = vec![VoxelId(0); height as usize];

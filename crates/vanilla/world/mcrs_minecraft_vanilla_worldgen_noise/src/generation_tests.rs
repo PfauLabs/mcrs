@@ -24,7 +24,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, RegionScratch, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
-use mcrs_minecraft_worldgen_terrain::{TerrainScratch, fill_pooled};
+use mcrs_minecraft_worldgen_terrain::{FillBuffers, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -419,8 +419,8 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
     let inputs = ctx.terrain.region_inputs();
     let mut scratch = RegionScratch::<DecorationScratch>::default();
-    let mut fill_scratch = TerrainScratch::default();
-    let fill = |col: ColumnPos, scratch: &mut TerrainScratch| {
+    let mut fill_scratch = FillBuffers::default();
+    let fill = |col: ColumnPos, scratch: &mut FillBuffers| {
         Arc::new(
             fill_pooled(
                 &ctx.terrain,
@@ -683,7 +683,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
         "{placement:?}: the ladder never generated the column"
     );
 
-    let mut scratch = TerrainScratch::default();
+    let mut scratch = FillBuffers::default();
     let mut cells = AquiferCells::default();
     let alone = fill_pooled(
         &ctx.terrain,
@@ -1077,7 +1077,7 @@ fn a_filled_column_lays_its_bedrock_floor() {
 
     let col = ColumnPos::new(3, -7);
 
-    let mut scratch = TerrainScratch::default();
+    let mut scratch = FillBuffers::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
         &ctx.terrain,
@@ -1143,7 +1143,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     .expect("a biome id the palette can store");
     let ctx = surface_fill_context(terrain, material, registries.clone(), source);
 
-    let mut scratch = TerrainScratch::default();
+    let mut scratch = FillBuffers::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
         &ctx.terrain,

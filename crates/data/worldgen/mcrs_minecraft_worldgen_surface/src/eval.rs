@@ -20,7 +20,7 @@ use mcrs_minecraft_worldgen_density_router::{CELL_BOUNDS_SLACK, CellBounds, Cell
 pub const NO_WATER: i32 = i32::MIN;
 
 #[derive(Default)]
-pub struct MaterialScratch {
+pub struct MaterialBuffers {
     bypass_shortcuts: bool,
     workspace: Workspace,
     conditions: Vec<(u32, bool)>,
@@ -185,7 +185,7 @@ struct OpenRows {
     last: i32,
 }
 
-impl MaterialScratch {
+impl MaterialBuffers {
     pub fn bypass_shortcuts(&mut self, bypass: bool) {
         self.bypass_shortcuts = bypass;
     }
@@ -194,7 +194,7 @@ impl MaterialScratch {
 pub struct MaterialEval<'a, B, R> {
     router: &'a NoiseRouter,
     pub(crate) program: &'a MaterialProgram,
-    scratch: &'a mut MaterialScratch,
+    scratch: &'a mut MaterialBuffers,
     biome_at: B,
     reachable_at: R,
     reachable_lo: i32,
@@ -248,7 +248,7 @@ where
     pub fn new(
         router: &'a NoiseRouter,
         program: &'a MaterialProgram,
-        scratch: &'a mut MaterialScratch,
+        scratch: &'a mut MaterialBuffers,
         biome_at: B,
         reachable_at: R,
         block_x: i32,
@@ -1650,7 +1650,7 @@ where
 
 fn plan_noise_columns(
     program: &MaterialProgram,
-    scratch: &mut MaterialScratch,
+    scratch: &mut MaterialBuffers,
     veins: &SampleGrid,
 ) {
     scratch.noise_column_stamps.clear();
@@ -1665,7 +1665,7 @@ fn plan_noise_columns(
 fn plan_veins(
     router: &NoiseRouter,
     program: &MaterialProgram,
-    scratch: &mut MaterialScratch,
+    scratch: &mut MaterialBuffers,
     veins: &SampleGrid,
 ) {
     let points = veins.len();
@@ -1727,7 +1727,7 @@ fn plan_veins(
 fn open_vein_rows(
     router: &NoiseRouter,
     bounds: &CellBounds,
-    scratch: &mut MaterialScratch,
+    scratch: &mut MaterialBuffers,
     veins: &SampleGrid,
     cell: IVec3,
     rows: i32,
@@ -1817,7 +1817,7 @@ mod tests {
         .unwrap();
         let router = terrain.router;
         let top = router.noise.min_y + router.noise.height.get() as i32 - 1;
-        let mut scratch = MaterialScratch::default();
+        let mut scratch = MaterialBuffers::default();
         let mut eval = MaterialEval::new(
             &router,
             &material,
@@ -1861,7 +1861,7 @@ mod tests {
         let min_y = router.noise.min_y;
         let height = router.noise.height.get() as i32;
         let top = min_y + height - 1;
-        let mut scratch = MaterialScratch::default();
+        let mut scratch = MaterialBuffers::default();
         let mut workspace = Workspace::default();
         let mut density = Vec::new();
         let mut positive = vec![0usize; material.vein_count()];

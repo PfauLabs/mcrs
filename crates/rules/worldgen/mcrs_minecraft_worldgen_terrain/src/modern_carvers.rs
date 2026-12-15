@@ -500,7 +500,7 @@ pub struct TerrainCarving<'a, 'f> {
     pub ids: &'a ModernCarverBlockIds,
     pub fluid: &'a mut FluidField<'f>,
     pub terrain: &'a NoiseTerrain,
-    pub ws: Workspace,
+    pub ws: &'a mut Workspace,
     pub block_x: i32,
     pub block_z: i32,
 }
@@ -511,6 +511,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
         ids: &'a ModernCarverBlockIds,
         fluid: &'a mut FluidField<'f>,
         terrain: &'a NoiseTerrain,
+        ws: &'a mut Workspace,
         chunk_x: i32,
         chunk_z: i32,
     ) -> Self {
@@ -519,7 +520,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
             ids,
             fluid,
             terrain,
-            ws: Workspace::new(),
+            ws,
             block_x: chunk_x * 16,
             block_z: chunk_z * 16,
         }
@@ -540,7 +541,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
         if !self.is_carved(x, y, z) || block.is_some_and(|block| self.ids.is_uncarvable(block)) {
             return None;
         }
-        let mut barrier = point_barrier(self.terrain, &mut self.ws);
+        let mut barrier = point_barrier(self.terrain, self.ws);
         self.fluid
             .substance_settled(self.block_x + x, y, self.block_z + z, 0.0, &mut barrier)
     }
@@ -581,7 +582,7 @@ pub fn apply_modern_carvers(
     };
     carve_unsurfaced(
         column,
-        &mut TerrainCarving::new(&mask, ids, fluid, terrain, chunk_x, chunk_z),
+        &mut TerrainCarving::new(&mask, ids, fluid, terrain, ws, chunk_x, chunk_z),
     );
 }
 
@@ -725,6 +726,7 @@ mod tests {
         let sections = y_sections();
         let mut ws = Workspace::new();
 
+        let mut fluid_ws = Workspace::new();
         let mut carved_columns = 0;
         for chunk_x in 0..3 {
             let (mut column, stone, bedrock) = stone_column();
@@ -742,6 +744,7 @@ mod tests {
                 &mut column_fluid_field(
                     &terrain,
                     &mut cells,
+                    &mut fluid_ws,
                     chunk_x * 16,
                     0,
                     &mut AquiferMemory::default(),
@@ -749,9 +752,11 @@ mod tests {
             );
 
             let mut oracle_cells = AquiferCells::default();
+            let mut oracle_fluid_ws = Workspace::new();
             let mut oracle = column_fluid_field(
                 &terrain,
                 &mut oracle_cells,
+                &mut oracle_fluid_ws,
                 chunk_x * 16,
                 0,
                 &mut AquiferMemory::default(),

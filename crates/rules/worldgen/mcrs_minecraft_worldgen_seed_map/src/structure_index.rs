@@ -280,6 +280,7 @@ impl StructureIndex {
             index: self,
             probe: HeightProbe {
                 ws: Workspace::new(),
+                fluid: Workspace::new(),
                 lattice: ProbeLattice::default(),
                 aquifer,
             },

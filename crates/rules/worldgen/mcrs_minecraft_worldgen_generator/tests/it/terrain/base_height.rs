@@ -1,13 +1,13 @@
+use crate::bare_fill::fill_bare;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_seed_map::HeightProbe;
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
 use mcrs_minecraft_worldgen_seed_map::base_height;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::build_terrain_heightmaps;
-use mcrs_minecraft_worldgen_terrain::fill_column_dense_any;
 
 use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
@@ -26,17 +26,14 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
     let mut probe = HeightProbe::default();
     for (chunk_x, chunk_z) in [(3, -7), (-12, 5), (0, 0), (40, 0)] {
         let mut cells = AquiferCells::default();
-        fill_column_dense_any(
+        fill_bare(
             &mut column,
-            chunk_x,
-            chunk_z,
+            ColumnPos::new(chunk_x, chunk_z),
             &y_sections,
             &terrain,
             &mut cells,
-            &ColumnBiomes::None,
             None,
-            None,
-            &mut ColumnCaches::default(),
+            &mut Workspace::new(),
         );
         let maps = build_terrain_heightmaps(&column, &predicates).expect("a dense column");
         for (lx, lz) in COLUMNS {

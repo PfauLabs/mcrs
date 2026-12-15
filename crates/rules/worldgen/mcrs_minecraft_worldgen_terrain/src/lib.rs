@@ -14,6 +14,7 @@ mod terrain_tables;
 
 pub use beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 pub use biome_window::BiomeWindow;
+pub use chunk_lattice::DensityBuffers;
 pub use climate_box::ClimateBox;
 pub use column_biomes::{
     BetaBiomes, BiomeGrid, ColumnBiomes, beta_biome_grid, multi_noise_grid, multi_noise_palettes,
@@ -33,7 +34,7 @@ pub use modern_carvers::{
 };
 pub use surface::{SurfaceIds, SurfaceStates, apply_material_surface, spans_dimension};
 pub use terrain_column::{
-    TerrainScratch, apply_beta_surface, beta_surface_rng, build_terrain_heightmaps,
+    FillBuffers, apply_beta_surface, beta_surface_rng, build_terrain_heightmaps,
     fill_group_climate, fill_pooled,
 };
 pub use terrain_plan::{

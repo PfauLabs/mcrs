@@ -8,6 +8,7 @@
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::{ClimateBox, ColumnBiomes, cover_fill_group};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, HashMap};
@@ -22,13 +23,13 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-use mcrs_minecraft_worldgen_surface::MaterialScratch;
+use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_terrain::BiomeGrid;
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds, TerrainCarving};
 use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
 use mcrs_minecraft_worldgen_terrain::{
-    NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
+    FilledColumn, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
     multi_noise_grid, multi_noise_palettes,
 };
 
@@ -134,7 +135,7 @@ struct Pipeline<'a> {
 
 struct Buffers {
     column: ColumnBlocks,
-    scratch: MaterialScratch,
+    scratch: MaterialBuffers,
     ws: Workspace,
     cells: AquiferCells,
     planner: GenerationPlanner,
@@ -178,6 +179,31 @@ fn dominant_biome(tops: &[i32; 256], grid: &BiomeGrid) -> u8 {
         .unwrap()
 }
 
+fn fill_bare<'a>(
+    pipeline: &Pipeline<'a>,
+    column: &mut ColumnBlocks,
+    cells: &'a mut AquiferCells,
+    x: i32,
+    z: i32,
+    fluid: &'a mut Workspace,
+) -> FilledColumn<'a> {
+    fill_column_dense_any(
+        column,
+        x,
+        z,
+        pipeline.y_sections,
+        pipeline.terrain,
+        cells,
+        &ColumnBiomes::None,
+        None,
+        None,
+        &mut ColumnCaches::default(),
+        &mut DensityBuffers::default(),
+        fluid,
+        &mut Workspace::new(),
+    )
+}
+
 fn run(
     pipeline: &Pipeline,
     buffers: &mut Buffers,
@@ -194,28 +220,18 @@ fn run(
     } = buffers;
     let mut s = Stages::default();
     let t = thread_time();
-    let mut filled = fill_column_dense_any(
-        column,
-        x,
-        z,
-        pipeline.y_sections,
-        pipeline.terrain,
-        cells,
-        &ColumnBiomes::None,
-        None,
-        None,
-        &mut ColumnCaches::default(),
-    );
+    let mut fluid_ws = Workspace::new();
+    let mut filled = fill_bare(pipeline, column, cells, x, z, &mut fluid_ws);
     s.fill = thread_time() - t;
     let t = thread_time();
     let biomes = multi_noise_palettes(
         &pipeline.terrain.router,
         pipeline.table,
         Some(climate),
-        x * 16,
-        z * 16,
+        ColumnPos::new(x, z),
         pipeline.y_sections,
         &mut FiddleCache::default(),
+        &mut Workspace::new(),
     );
     s.biomes = thread_time() - t;
 
@@ -223,9 +239,9 @@ fn run(
         &pipeline.terrain.router,
         pipeline.table,
         Some(climate),
-        x * 16,
-        z * 16,
+        ColumnPos::new(x, z),
         pipeline.y_sections,
+        &mut Workspace::new(),
     )
     .unwrap();
     let dominant = dominant_biome(&filled.tops, &grid);
@@ -264,6 +280,7 @@ fn run(
             pipeline.carver_ids,
             &mut filled.fluid,
             pipeline.terrain,
+            &mut Workspace::new(),
             x,
             z,
         )),
@@ -297,6 +314,7 @@ fn warm_up(pipeline: &Pipeline, buffers: &mut Buffers, offset: i32) {
         pipeline.table,
         warm.iter().copied(),
         pipeline.y_sections,
+        &mut Workspace::new(),
     )
     .unwrap();
     cover_fill_group(pipeline.terrain, warm.iter().copied(), &mut buffers.cells);
@@ -342,6 +360,7 @@ fn measure(
                     pipeline.table,
                     group.iter().copied(),
                     pipeline.y_sections,
+                    &mut Workspace::new(),
                 )
                 .unwrap();
                 let share = (thread_time() - t) / group.len() as u32;
@@ -529,7 +548,7 @@ fn main() {
     };
     let mut buffers = Buffers {
         column: ColumnBlocks::new(&y_sections),
-        scratch: MaterialScratch::default(),
+        scratch: MaterialBuffers::default(),
         ws: Workspace::new(),
         cells: AquiferCells::default(),
         planner: GenerationPlanner::default(),

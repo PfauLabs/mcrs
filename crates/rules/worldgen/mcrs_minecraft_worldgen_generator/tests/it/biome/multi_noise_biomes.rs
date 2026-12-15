@@ -100,13 +100,20 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         router,
         table,
         None,
-        0,
-        0,
+        ColumnPos::new(0, 0),
         &sections,
         &mut FiddleCache::default(),
+        &mut Workspace::new(),
     );
-    let grid = multi_noise_grid(router, table, None, 0, 0, &sections)
-        .or_fault("the multi-noise path builds a grid")?;
+    let grid = multi_noise_grid(
+        router,
+        table,
+        None,
+        ColumnPos::new(0, 0),
+        &sections,
+        &mut Workspace::new(),
+    )
+    .or_fault("the multi-noise path builds a grid")?;
     let first = *sections.first().or_fault("the column has sections")?;
     let column: Vec<u8> = sections
         .iter()
@@ -312,13 +319,20 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
         &router,
         &table,
         None,
-        chunk_x * 16,
-        chunk_z * 16,
+        ColumnPos::new(chunk_x, chunk_z),
         &sections,
         &mut FiddleCache::default(),
+        &mut Workspace::new(),
     );
-    let grid = multi_noise_grid(&router, &table, None, chunk_x * 16, chunk_z * 16, &sections)
-        .expect("the multi-noise path builds a grid");
+    let grid = multi_noise_grid(
+        &router,
+        &table,
+        None,
+        ColumnPos::new(chunk_x, chunk_z),
+        &sections,
+        &mut Workspace::new(),
+    )
+    .expect("the multi-noise path builds a grid");
     assert_eq!(
         grid.volume.size(),
         IVec3::new(6, sections.len() as i32 * 4, 6)
@@ -442,8 +456,14 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() -> Checked {
     for seed in [2, 845] {
         let router = build_settings_router("overworld", seed).unwrap().router;
         for group in [&full[..], &partial[..]] {
-            let climate =
-                ClimateBox::sample(&router, &table, group.iter().copied(), &sections).unwrap();
+            let climate = ClimateBox::sample(
+                &router,
+                &table,
+                group.iter().copied(),
+                &sections,
+                &mut Workspace::new(),
+            )
+            .unwrap();
             for &col in group {
                 let grid = BiomeGrid::from_window(climate.window(col).unwrap());
                 let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, &sections)?;
@@ -474,7 +494,8 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
         [ColumnPos::new(i32::MIN, 0), ColumnPos::new(i32::MAX, 0)],
     ] {
         assert!(
-            ClimateBox::sample(&router, &table, columns, &sections).is_none(),
+            ClimateBox::sample(&router, &table, columns, &sections, &mut Workspace::new(),)
+                .is_none(),
             "{columns:?}"
         );
     }
@@ -550,8 +571,16 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     let sections: Vec<i32> = (-4..20).collect();
     let left = ColumnPos::new(0, 0);
     let right = ColumnPos::new(1, 0);
-    let group = ClimateBox::sample(&router, &table, [left, right], &sections).unwrap();
-    let alone = ClimateBox::sample(&router, &table, [right], &sections).unwrap();
+    let group = ClimateBox::sample(
+        &router,
+        &table,
+        [left, right],
+        &sections,
+        &mut Workspace::new(),
+    )
+    .unwrap();
+    let alone =
+        ClimateBox::sample(&router, &table, [right], &sections, &mut Workspace::new()).unwrap();
     assert!(
         BiomeGrid::from_window(group.window(right).unwrap()).ids
             == BiomeGrid::from_window(alone.window(right).unwrap()).ids,

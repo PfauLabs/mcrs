@@ -8,8 +8,10 @@
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -20,7 +22,7 @@ use mcrs_minecraft_registries::{Diagnostics, Registries, Resolver};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-use mcrs_minecraft_worldgen_surface::MaterialScratch;
+use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_terrain::{
     SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
@@ -137,7 +139,7 @@ fn run_pinned(
     offset: i32,
     source: &BiomeSource,
     column: &mut ColumnBlocks,
-    scratch: &mut MaterialScratch,
+    scratch: &mut MaterialBuffers,
 ) -> Duration {
     let Bench {
         terrain,
@@ -151,6 +153,7 @@ fn run_pinned(
         for x in 0..side {
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
+            let mut fluid_ws = Workspace::new();
             let mut filled = fill_column_dense_any(
                 column,
                 cx,
@@ -162,6 +165,9 @@ fn run_pinned(
                 None,
                 None,
                 &mut ColumnCaches::default(),
+                &mut DensityBuffers::default(),
+                &mut fluid_ws,
+                &mut Workspace::new(),
             );
             let t = Instant::now();
             apply_material_surface(
@@ -195,7 +201,7 @@ fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
     let overworld = overworld_subset(names);
 
     let mut column = ColumnBlocks::new(y_sections);
-    let mut scratch = MaterialScratch::default();
+    let mut scratch = MaterialBuffers::default();
     let columns = f64::from(side * side) * offsets.len() as f64;
 
     run_pinned(
@@ -262,13 +268,14 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
     let natural = ColumnBiomes::new(Some(&natural_source), Some(Arc::new(table)), None).unwrap();
 
     let mut column = ColumnBlocks::new(y_sections);
-    let mut scratch = MaterialScratch::default();
+    let mut scratch = MaterialBuffers::default();
     let mut per: BTreeMap<u8, (u32, f64, f64)> = BTreeMap::new();
 
     for z in 0..side {
         for x in 0..side {
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
+            let mut fluid_ws = Workspace::new();
             let filled = fill_column_dense_any(
                 &mut column,
                 cx,
@@ -280,6 +287,9 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 None,
                 None,
                 &mut ColumnCaches::default(),
+                &mut DensityBuffers::default(),
+                &mut fluid_ws,
+                &mut Workspace::new(),
             );
             let dominant = dominant_biome(&filled.biomes);
 
@@ -303,6 +313,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
 
             let source = fixed_source(registry, &names[dominant as usize]);
             let mut cells = AquiferCells::default();
+            let mut fluid_ws = Workspace::new();
             let pinned_fill = fill_column_dense_any(
                 &mut column,
                 cx,
@@ -314,6 +325,9 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 None,
                 None,
                 &mut ColumnCaches::default(),
+                &mut DensityBuffers::default(),
+                &mut fluid_ws,
+                &mut Workspace::new(),
             );
             let mut tops = filled.tops;
             let t = Instant::now();

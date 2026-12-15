@@ -113,6 +113,7 @@ fn kept_aquifer_memory_does_not_change_a_field() {
         column_volume(&first, -1, 0).min_block(),
         column_volume(&first, 1, 0).max_block(),
     );
+    let mut warm_fluid_ws = Workspace::new();
     let mut checked = 0usize;
     for (terrain, (chunk_x, chunk_z)) in [
         (&first, (0, 0)),
@@ -126,11 +127,20 @@ fn kept_aquifer_memory_does_not_change_a_field() {
         let volume = column_volume(terrain, chunk_x, chunk_z);
         let (min, max) = (volume.min_block(), volume.max_block());
         let mut cold_cells = AquiferCells::default();
-        let mut warm = FluidField::new(terrain, &mut kept, &mut warm_cells, min, max);
+        let mut cold_fluid_ws = Workspace::new();
+        let mut warm = FluidField::new(
+            terrain,
+            &mut kept,
+            &mut warm_cells,
+            &mut warm_fluid_ws,
+            min,
+            max,
+        );
         let mut cold = FluidField::new(
             terrain,
             &mut AquiferMemory::default(),
             &mut cold_cells,
+            &mut cold_fluid_ws,
             min,
             max,
         );
@@ -164,7 +174,15 @@ fn caches_filled_by_a_replaced_router_are_not_reused() {
     let mut kept = AquiferMemory::default();
     let mut warm_cells = AquiferCells::default();
     let mut ws = Workspace::new();
-    let mut warm = FluidField::new(&terrain, &mut kept, &mut warm_cells, min, max);
+    let mut warm_fluid_ws = Workspace::new();
+    let mut warm = FluidField::new(
+        &terrain,
+        &mut kept,
+        &mut warm_cells,
+        &mut warm_fluid_ws,
+        min,
+        max,
+    );
     for y in min.y..=max.y {
         warm.substance(0, y, 0, 0.0, &mut point_barrier(&terrain, &mut ws));
     }
@@ -179,11 +197,20 @@ fn caches_filled_by_a_replaced_router_are_not_reused() {
         raw["aquifers"]["fluid_level_floodedness"] = serde_json::json!(1.0);
     });
     let mut cold_cells = AquiferCells::default();
-    let mut warm = FluidField::new(&terrain, &mut kept, &mut warm_cells, min, max);
+    let mut cold_fluid_ws = Workspace::new();
+    let mut warm = FluidField::new(
+        &terrain,
+        &mut kept,
+        &mut warm_cells,
+        &mut warm_fluid_ws,
+        min,
+        max,
+    );
     let mut cold = FluidField::new(
         &terrain,
         &mut AquiferMemory::default(),
         &mut cold_cells,
+        &mut cold_fluid_ws,
         min,
         max,
     );
@@ -234,10 +261,12 @@ fn check_parity(terrain: &NoiseTerrain) {
             .router
             .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
         let (mut oracle_cells, mut fast_cells) = (AquiferCells::default(), AquiferCells::default());
+        let (mut oracle_fluid_ws, mut fast_fluid_ws) = (Workspace::new(), Workspace::new());
         let mut oracle = FluidField::new(
             terrain,
             &mut AquiferMemory::default(),
             &mut oracle_cells,
+            &mut oracle_fluid_ws,
             volume.min_block(),
             volume.max_block(),
         );
@@ -245,6 +274,7 @@ fn check_parity(terrain: &NoiseTerrain) {
             terrain,
             &mut AquiferMemory::default(),
             &mut fast_cells,
+            &mut fast_fluid_ws,
             volume.min_block(),
             volume.max_block(),
         );

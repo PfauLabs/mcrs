@@ -1,4 +1,5 @@
 use crate::beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
+use crate::chunk_lattice::DensityBuffers;
 use crate::climate_box::ClimateBox;
 use crate::column_biomes::ColumnBiomes;
 use crate::column_fill::{ColumnCaches, fill_column_dense_any};
@@ -24,27 +25,37 @@ use mcrs_minecraft_worldgen_seed_map::{StructureIndex, extent};
 use mcrs_minecraft_worldgen_staging::{
     ColumnBlocks, ColumnSource, FilledSnapshot, TerrainHeightmaps,
 };
-use mcrs_minecraft_worldgen_surface::MaterialScratch;
+use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::{error, info_span};
 
-pub struct TerrainScratch {
+pub struct FillBuffers {
     pub(crate) column: ColumnBlocks,
     pub(crate) caches: ColumnCaches,
-    pub(crate) material: MaterialScratch,
+    pub(crate) density: DensityBuffers,
+    pub(crate) fluid: Workspace,
+    pub(crate) carve: Workspace,
+    pub climate: Workspace,
+    pub(crate) surface: MaterialBuffers,
+    pub plan: Workspace,
 }
 
-impl Default for TerrainScratch {
+impl Default for FillBuffers {
     fn default() -> Self {
-        TerrainScratch {
+        FillBuffers {
             column: ColumnBlocks::new(&[]),
             caches: ColumnCaches::default(),
-            material: MaterialScratch::default(),
+            density: DensityBuffers::default(),
+            fluid: Workspace::default(),
+            carve: Workspace::default(),
+            climate: Workspace::default(),
+            surface: MaterialBuffers::default(),
+            plan: Workspace::default(),
         }
     }
 }
 
-impl TerrainScratch {
+impl FillBuffers {
     #[must_use]
     pub fn warm_columns(&self, columns: impl IntoIterator<Item = ColumnPos>) -> usize {
         columns
@@ -79,18 +90,18 @@ fn beta_surface_and_caves(
     terrain: &NoiseTerrain,
     carving: &ColumnCarving,
     ids: &BetaCaveBlockIds,
-    land: &[[BetaLandBiome; 64]; 64],
-) {
+    climate: &mut Workspace,
+) -> Option<()> {
+    let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
+        error!(
+            x = col.x,
+            z = col.z,
+            "a Beta column generator has no Beta biome source"
+        );
+        return None;
+    };
     let mut rng = beta_surface_rng(col.x, col.z);
-    apply_beta_surface(
-        column,
-        col.x * 16,
-        col.z * 16,
-        terrain,
-        land,
-        &ctx.blocks,
-        &mut rng,
-    );
+    apply_beta_surface(column, col, terrain, lookup, &ctx.blocks, &mut rng, climate);
     if let (Some(carvers), ColumnCarving::Window(window)) = (&ctx.program.carvers, carving) {
         let world_seed = terrain.router.world_seed as i64;
         let height = extent(&terrain.router);
@@ -98,6 +109,7 @@ fn beta_surface_and_caves(
             column, col.x, col.z, world_seed, carvers, window, height, ids,
         );
     }
+    Some(())
 }
 
 fn column_beard(
@@ -118,13 +130,18 @@ pub fn fill_pooled(
     plan: ColumnPlan,
     climate: Option<&ClimateBox>,
     cells: &mut AquiferCells,
-    scratch: &mut TerrainScratch,
+    buffers: &mut FillBuffers,
 ) -> Option<FilledSnapshot> {
-    let TerrainScratch {
+    let FillBuffers {
         column,
         caches,
-        material: material_scratch,
-    } = scratch;
+        density,
+        fluid,
+        carve,
+        climate: climate_ws,
+        surface: surface_buffers,
+        ..
+    } = buffers;
     let _span = info_span!("world::column_load").entered();
     let y_sections = &ctx.y_sections;
 
@@ -151,6 +168,9 @@ pub fn fill_pooled(
             climate,
             beard.as_ref(),
             caches,
+            density,
+            fluid,
+            climate_ws,
         )
     };
 
@@ -162,15 +182,7 @@ pub fn fill_pooled(
 
     match &ctx.program.generator {
         ColumnGenerator::Beta { ids } => {
-            let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
-                error!(
-                    x = col.x,
-                    z = col.z,
-                    "a Beta column generator has no Beta biome source"
-                );
-                return None;
-            };
-            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, ids, lookup);
+            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, ids, climate_ws)?;
         }
         ColumnGenerator::Modern {
             surface,
@@ -183,6 +195,7 @@ pub fn fill_pooled(
                     carver_blocks,
                     &mut filled.fluid,
                     terrain,
+                    carve,
                     col.x,
                     col.z,
                 )
@@ -208,7 +221,7 @@ pub fn fill_pooled(
                         material,
                         ids,
                         states,
-                        material_scratch,
+                        surface_buffers,
                         carving.as_mut(),
                     );
                     true
@@ -263,16 +276,17 @@ pub fn beta_surface_rng(chunk_x: i32, chunk_z: i32) -> LegacyRandom {
 )]
 pub fn apply_beta_surface(
     column: &mut ColumnBlocks,
-    block_x: i32,
-    block_z: i32,
+    col: ColumnPos,
     terrain: &NoiseTerrain,
     land: &[[BetaLandBiome; 64]; 64],
     blocks: &BlockDefinitions,
     rng: &mut LegacyRandom,
+    ws: &mut Workspace,
 ) {
     let Some(beta) = terrain.beta.as_ref() else {
         return;
     };
+    let (block_x, block_z) = (col.x * 16, col.z * 16);
     let noise_router = &terrain.router;
 
     let sea_level = noise_router.sea_level;
@@ -303,9 +317,7 @@ pub fn apply_beta_surface(
         }
     }
 
-    let mut ws = Workspace::new();
-    let (temperatures, humidities) =
-        noise_router.sample_beta_climate_grids(&mut ws, block_x, block_z);
+    let (temperatures, humidities) = noise_router.sample_beta_climate_grids(ws, block_x, block_z);
 
     for z_local in 0..16i32 {
         for x_local in 0..16i32 {
@@ -413,7 +425,11 @@ fn beta_surface_blocks(
     }
 }
 
-pub fn fill_group_climate<I>(ctx: &TerrainContext, columns: I) -> Option<ClimateBox>
+pub fn fill_group_climate<I>(
+    ctx: &TerrainContext,
+    columns: I,
+    ws: &mut Workspace,
+) -> Option<ClimateBox>
 where
     I: IntoIterator<Item = ColumnPos>,
     I::IntoIter: Clone,
@@ -426,5 +442,6 @@ where
         table,
         columns,
         &ctx.y_sections,
+        ws,
     )
 }

@@ -1,5 +1,5 @@
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::TerrainScratch;
+use mcrs_minecraft_worldgen_terrain::FillBuffers;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -241,8 +241,8 @@ fn column_digest(
     context: &DimensionContext,
     column: (i32, i32),
     keys: &mut HashMap<u16, u64>,
+    buffers: &mut FillBuffers,
 ) -> Checked<u64> {
-    let mut scratch = TerrainScratch::default();
     let mut cells = AquiferCells::default();
     let col = ColumnPos::new(column.0, column.1);
     let snapshot = fill_pooled(
@@ -252,7 +252,7 @@ fn column_digest(
         plan_alone(context, col),
         None,
         &mut cells,
-        &mut scratch,
+        buffers,
     )
     .or_fault("the dimension has a noise router")?;
     let mut hash = FNV_OFFSET;
@@ -343,8 +343,12 @@ fn assert_columns_are_pinned(sets: &[ColumnSet], pinned: &[u64]) -> Checked {
                 context.terrain.material = None;
             }
             let mut digest = FNV_OFFSET;
+            let mut buffers = FillBuffers::default();
             for &column in &set.columns {
-                digest = mix(digest, column_digest(&context, column, &mut keys)?);
+                digest = mix(
+                    digest,
+                    column_digest(&context, column, &mut keys, &mut buffers)?,
+                );
             }
             Ok((set.label(), digest))
         })

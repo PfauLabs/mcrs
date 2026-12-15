@@ -40,7 +40,6 @@ mcrs_minecraft_variant_file.workspace = true
 mcrs_minecraft_worldgen = { workspace = true, features = ["fast"] }
 mcrs_minecraft_worldgen_carver.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
-mcrs_minecraft_worldgen_density.workspace = true
 mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
@@ -76,6 +75,7 @@ mcrs_minecraft_worldgen_generator_fixtures.workspace = true
 rand_xoshiro.workspace = true
 serde_json.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_worldgen_density.workspace = true
 
 [features]
 default = ["jit"]

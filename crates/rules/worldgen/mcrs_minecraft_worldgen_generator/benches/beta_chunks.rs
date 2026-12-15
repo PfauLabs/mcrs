@@ -9,6 +9,7 @@
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::ColumnCaches;
+use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use std::sync::{Arc, Barrier};
 use std::time::Instant;
 
@@ -113,6 +114,7 @@ fn generate_chunk(
 
     let t = Instant::now();
     let mut cells = AquiferCells::default();
+    let mut fluid_ws = Workspace::new();
     let biome_palette = fill_column_dense_any(
         column,
         chunk_x,
@@ -124,6 +126,9 @@ fn generate_chunk(
         None,
         None,
         &mut ColumnCaches::default(),
+        &mut DensityBuffers::default(),
+        &mut fluid_ws,
+        &mut Workspace::new(),
     )
     .biomes;
     stages.terrain = t.elapsed().as_secs_f64() * 1000.0;
@@ -132,12 +137,12 @@ fn generate_chunk(
     let mut rng = beta_surface_rng(chunk_x, chunk_z);
     apply_beta_surface(
         column,
-        chunk_x * 16,
-        chunk_z * 16,
+        ColumnPos::new(chunk_x, chunk_z),
         terrain,
         land,
         corpus(),
         &mut rng,
+        &mut Workspace::new(),
     );
     stages.surface = t.elapsed().as_secs_f64() * 1000.0;
 
@@ -203,6 +208,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
     let biome_source = build_beta_biome_source();
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
+    let mut fluid_ws = Workspace::new();
     let _ = fill_column_dense_any(
         &mut column,
         0,
@@ -214,16 +220,19 @@ fn report_content(y_sections: &[i32], seed: u64) {
         None,
         None,
         &mut ColumnCaches::default(),
+        &mut DensityBuffers::default(),
+        &mut fluid_ws,
+        &mut Workspace::new(),
     );
     let mut rng = beta_surface_rng(0, 0);
     apply_beta_surface(
         &mut column,
-        0,
-        0,
+        ColumnPos::new(0, 0),
         &terrain,
         &build_beta_lookup_table(),
         corpus(),
         &mut rng,
+        &mut Workspace::new(),
     );
     let world_seed = terrain.router.world_seed as i64;
     let carvers = beta_carvers(&biome_source);
