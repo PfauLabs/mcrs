@@ -8,7 +8,7 @@
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
-use mcrs_minecraft_worldgen_seed_map::{ClimateBox, ColumnBiomes};
+use mcrs_minecraft_worldgen_seed_map::ClimateBox;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
@@ -199,7 +199,7 @@ fn fill_bare<'a>(
             pipeline.y_sections,
             pipeline.terrain,
             cells,
-            &ColumnBiomes::None,
+            &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
             None,
             None,
             &mut DensityBuffers::default(),

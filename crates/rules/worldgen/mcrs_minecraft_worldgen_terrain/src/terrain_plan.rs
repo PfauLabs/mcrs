@@ -13,7 +13,7 @@ use mcrs_minecraft_biome::zoom::obfuscate_seed;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_predicate::block_state::try_resolve_state;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
-use mcrs_minecraft_registries::{Diagnostics, Registries};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
@@ -25,15 +25,13 @@ use mcrs_minecraft_worldgen_density_router::{
     CompileError, NoiseRouter, NoiseTerrain, RouterBuild,
 };
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeLookup, IndexInputs, StructureIndex, extent, origin_needs_spawn,
+    BiomeTableError, ColumnBiomes, IndexInputs, StructureIndex, extent, origin_needs_spawn,
 };
 use mcrs_minecraft_worldgen_staging::RegionInputs;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_voxel::SectionPos;
-use tracing::error;
 
 pub struct TerrainInputs<'a> {
     pub tables: &'a TerrainTables,
@@ -45,6 +43,7 @@ pub struct TerrainInputs<'a> {
 
 pub struct NoiseCarvers<'a> {
     pub generator: &'a NoiseChunkGenerator,
+    biomes: ColumnBiomes,
     table: Option<CarverBiomeTable>,
 }
 
@@ -53,7 +52,7 @@ pub struct TerrainPlan {
     material: Arc<MaterialProgram>,
     blocks: Arc<BlockDefinitions>,
     biome_source: Arc<BiomeSource>,
-    preset_tables: PresetBiomeTables,
+    biomes: ColumnBiomes,
     predicates: HeightmapPredicates,
     carvers: Option<Arc<CarverBiomeTable>>,
     surface_ids: SurfaceIds,
@@ -98,9 +97,11 @@ impl TerrainPlan {
         let ChunkGenerator::Noise(generator) = generator else {
             return Err(TerrainPlanError::NoColumnGenerator);
         };
+        let biomes = biome_sampler(tables, &generator.biome_source)?;
         Ok(NoiseCarvers {
             generator,
-            table: carver_table(tables, dimension, &generator.biome_source)?,
+            table: carver_table(tables, dimension, &generator.biome_source, &biomes)?,
+            biomes,
         })
     }
 
@@ -110,7 +111,11 @@ impl TerrainPlan {
         carvers: NoiseCarvers<'_>,
         structures: Option<&DimensionStructureTables>,
     ) -> Result<Self, TerrainPlanError> {
-        let NoiseCarvers { generator, table } = carvers;
+        let NoiseCarvers {
+            generator,
+            biomes,
+            table,
+        } = carvers;
         let noise_settings = inputs
             .registries
             .registry::<NoiseGeneratorSettings>()
@@ -157,29 +162,18 @@ impl TerrainPlan {
         };
         tracing::info!(%dimension, seed = inputs.seed, "compiled the dimension noise router");
         let tables = inputs.tables;
-        let preset_tables = match &generator.biome_source {
-            BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(_)) => {
-                tables.preset_tables.as_ref().cloned()
-            }
-            _ => Ok(PresetBiomeTables::default()),
-        };
-        match (&tables.ids, preset_tables) {
-            (Ok(WorldIds { surface, fill }), Ok(preset_tables)) => Ok(TerrainPlan {
-                terrain: Arc::new(terrain),
-                material: Arc::new(material),
-                blocks: Arc::clone(&inputs.blocks.0),
-                biome_source: Arc::new(generator.biome_source.clone()),
-                preset_tables,
-                predicates: tables.predicates.clone(),
-                carvers: table.map(Arc::new),
-                surface_ids: *surface,
-                fill_ids: fill.clone(),
-            }),
-            (ids, presets) => Err(TerrainPlanError::MissingNames(missing_names(
-                ids.as_ref().err(),
-                presets.err(),
-            ))),
-        }
+        let WorldIds { surface, fill } = world_ids(tables)?;
+        Ok(TerrainPlan {
+            terrain: Arc::new(terrain),
+            material: Arc::new(material),
+            blocks: Arc::clone(&inputs.blocks.0),
+            biome_source: Arc::new(generator.biome_source.clone()),
+            biomes,
+            predicates: tables.predicates.clone(),
+            carvers: table.map(Arc::new),
+            surface_ids: *surface,
+            fill_ids: fill.clone(),
+        })
     }
 
     #[must_use]
@@ -191,16 +185,6 @@ impl TerrainPlan {
     pub fn context(&self, min_y: i32, section_count: u32) -> TerrainContext {
         let blocks = &self.blocks;
         let biome = &self.biome_source;
-        let multi_noise = match biome.as_ref() {
-            BiomeSource::MultiNoise(multi) => match self.preset_tables.table_of(multi) {
-                Ok(table) => Some(table),
-                Err(error) => {
-                    error!(%error, "the multi-noise biome source has no climate table");
-                    None
-                }
-            },
-            _ => None,
-        };
         let fill_ids = &self.fill_ids;
         let generator = match biome.as_ref() {
             BiomeSource::Beta { lookup, .. } => ColumnGenerator::Beta {
@@ -216,11 +200,6 @@ impl TerrainPlan {
                 ),
             },
         };
-        let biomes = ColumnBiomes::new(Some(biome.as_ref()), multi_noise, Some(fill_ids.end))
-            .unwrap_or_else(|error| {
-                error!(%error, "a biome of the source does not fit the palette");
-                ColumnBiomes::None
-            });
         TerrainContext {
             terrain: Arc::clone(&self.terrain),
             material: Some(Arc::clone(&self.material)),
@@ -229,7 +208,7 @@ impl TerrainPlan {
             predicates: self.predicates.clone(),
             program: ColumnProgram {
                 generator,
-                biomes,
+                biomes: self.biomes.clone(),
                 carvers: self.carvers.clone(),
             },
         }
@@ -244,10 +223,6 @@ impl TerrainPlan {
         climate: &[BiomeClimate],
     ) -> IndexInputs {
         let router = &self.terrain.router;
-        let multi_noise = match &ctx.program.biomes {
-            ColumnBiomes::MultiNoise(table) => Some(table),
-            _ => None,
-        };
         let (accessor_min_y, accessor_height) = match ctx.y_sections.first() {
             Some(&first) => (
                 first << SectionPos::BITS,
@@ -259,11 +234,7 @@ impl TerrainPlan {
             tables: Arc::new(tables.clone()),
             seed: router.world_seed as i64,
             terrain: Arc::clone(&self.terrain),
-            biomes: BiomeLookup::new(
-                multi_noise,
-                Some(self.biome_source.as_ref()),
-                self.fill_ids.end,
-            ),
+            biomes: self.biomes.clone(),
             predicates: ctx.predicates.clone(),
             world: Arc::new(world.clone()),
             climate: Arc::from(climate),
@@ -319,24 +290,43 @@ pub fn dimension_y_sections(router: &NoiseRouter, min_y: i32, section_count: u32
     (bottom..top).collect()
 }
 
-fn missing_names(ids: Option<&Diagnostics>, presets: Option<&Diagnostics>) -> Diagnostics {
-    let mut diagnostics = Diagnostics::default();
-    for missing in [ids, presets].into_iter().flatten() {
-        diagnostics.extend(missing.iter().cloned());
-    }
-    diagnostics
+fn world_ids(tables: &TerrainTables) -> Result<&WorldIds, TerrainPlanError> {
+    tables
+        .ids
+        .as_ref()
+        .map_err(|missing| TerrainPlanError::MissingNames(missing.clone()))
+}
+
+fn biome_sampler(
+    tables: &TerrainTables,
+    source: &BiomeSource,
+) -> Result<ColumnBiomes, TerrainPlanError> {
+    let end = world_ids(tables)?.fill.end;
+    let presets = match source {
+        BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(_)) => tables
+            .preset_tables
+            .as_ref()
+            .map_err(|missing| TerrainPlanError::MissingNames(missing.clone()))?,
+        _ => &PresetBiomeTables::default(),
+    };
+    ColumnBiomes::new(source, |multi| presets.table_of(multi), end).map_err(|error| match error {
+        BiomeTableError::Empty(empty) => TerrainPlanError::EmptyClimateList(empty),
+        error => TerrainPlanError::BiomeTable(error),
+    })
 }
 
 fn carver_table(
     tables: &TerrainTables,
     dimension: &ResourceLocationBuf,
     source: &BiomeSource,
+    biomes: &ColumnBiomes,
 ) -> Result<Option<CarverBiomeTable>, TerrainPlanError> {
     let Some(carvers) = tables.carvers.as_ref() else {
         return Ok(None);
     };
     let carvers_of = |biome: usize| carvers.get(biome).cloned().unwrap_or_default();
-    if let Some(table) = CarverBiomeTable::beta(source, |biome| carvers_of(biome.index())) {
+    if let ColumnBiomes::Beta(beta) = biomes {
+        let table = CarverBiomeTable::beta(beta, |biome| carvers_of(usize::from(biome)));
         tracing::info!(%dimension, "resolved the Beta carver table");
         return Ok(Some(table));
     }

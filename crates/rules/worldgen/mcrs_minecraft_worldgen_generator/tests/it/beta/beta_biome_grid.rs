@@ -9,7 +9,9 @@ use mcrs_minecraft_worldgen_seed_map::{BiomeGrid, ColumnBiomes, beta_biome_grid}
 fn every_cell_is_the_biome_its_climate_answers_and_a_ring_cell_is_the_neighbour_s() {
     let router = build_beta_router().unwrap().router;
     let (source, _) = build_beta_biome_source().unwrap();
-    let ColumnBiomes::Beta(beta) = ColumnBiomes::new(Some(&source), None, None).unwrap() else {
+    let ColumnBiomes::Beta(beta) =
+        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(&source)
+    else {
         panic!("a Beta source narrows to Beta biomes");
     };
     let mut ws = Workspace::new();

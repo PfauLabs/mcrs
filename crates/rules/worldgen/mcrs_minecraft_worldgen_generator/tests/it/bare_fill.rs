@@ -2,7 +2,6 @@ use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ClimateSampleError};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{DensityBuffers, FillCache, FilledColumn};
@@ -24,7 +23,7 @@ pub(crate) fn fill_bare<'a>(
         y_sections,
         terrain,
         cells,
-        &ColumnBiomes::None,
+        &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
         None,
         beard,
         &mut DensityBuffers::default(),

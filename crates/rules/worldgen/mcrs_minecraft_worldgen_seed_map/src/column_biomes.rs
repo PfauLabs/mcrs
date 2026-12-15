@@ -1,28 +1,29 @@
 use crate::biome_window::BiomeWindow;
 use crate::climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError, QUART_STEP};
 use crate::end_biomes::{EndBiomes, is_central_end_chunk};
-use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
+use crate::multi_noise_biomes::{BiomeTableError, MultiNoiseBiomeTable, climate_target_at};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
-use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
+use mcrs_minecraft_biome::source::{
+    BetaLandBiome, BiomeSource, MultiNoiseBiomeSource, beta_biome_from_climate,
+};
 use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache, obfuscate_seed, upscale_at};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_resource_id::NarrowError;
+use mcrs_minecraft_resource_id::{Id, NarrowError};
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{EROSION, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
-use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
+use mcrs_minecraft_worldgen_key::registry_keys::{BIOME, Biome};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use std::ops::Range;
 use std::sync::Arc;
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub enum ColumnBiomes {
-    #[default]
-    None,
     MultiNoise(Arc<MultiNoiseBiomeTable>),
     Fixed(u8),
     Beta(BetaBiomes),
@@ -36,54 +37,87 @@ pub struct BetaBiomes {
 }
 
 impl BetaBiomes {
+    pub fn new(
+        land_biomes: &[Id<Biome>; 11],
+        lookup: &Arc<[[BetaLandBiome; 64]; 64]>,
+    ) -> Result<Self, NarrowError> {
+        let mut land = [0; 11];
+        for (stored, biome) in land.iter_mut().zip(land_biomes) {
+            *stored = biome.narrow()?;
+        }
+        Ok(BetaBiomes {
+            land,
+            lookup: Arc::clone(lookup),
+        })
+    }
+
+    #[must_use]
+    pub fn land(&self) -> [u8; 11] {
+        self.land
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn land_at(&self, temperature: f32, rain: f32) -> BetaLandBiome {
+        beta_biome_from_climate(&self.lookup, temperature, rain)
+    }
+
     #[inline]
     pub fn biome_at(&self, temperature: f32, rain: f32) -> u8 {
-        let biome = beta_biome_from_climate(&self.lookup, temperature, rain);
-        self.land.get(biome as usize).copied().unwrap_or_default()
+        let [
+            ice_desert,
+            tundra,
+            savanna,
+            desert,
+            swampland,
+            taiga,
+            shrubland,
+            forest,
+            plains,
+            seasonal_forest,
+            rainforest,
+        ] = self.land;
+        match self.land_at(temperature, rain) {
+            BetaLandBiome::IceDesert => ice_desert,
+            BetaLandBiome::Tundra => tundra,
+            BetaLandBiome::Savanna => savanna,
+            BetaLandBiome::Desert => desert,
+            BetaLandBiome::Swampland => swampland,
+            BetaLandBiome::Taiga => taiga,
+            BetaLandBiome::Shrubland => shrubland,
+            BetaLandBiome::Forest => forest,
+            BetaLandBiome::Plains => plains,
+            BetaLandBiome::SeasonalForest => seasonal_forest,
+            BetaLandBiome::Rainforest => rainforest,
+        }
     }
 }
 
 impl ColumnBiomes {
     pub fn new(
-        source: Option<&BiomeSource>,
-        multi_noise: Option<Arc<MultiNoiseBiomeTable>>,
-        end: Option<EndBiomes>,
-    ) -> Result<Self, NarrowError> {
+        source: &BiomeSource,
+        multi_noise: impl FnOnce(
+            &MultiNoiseBiomeSource,
+        ) -> Result<Arc<MultiNoiseBiomeTable>, BiomeTableError>,
+        end: EndBiomes,
+    ) -> Result<Self, BiomeTableError> {
         Ok(match source {
-            Some(BiomeSource::MultiNoise(_)) => multi_noise.map_or(Self::None, Self::MultiNoise),
-            Some(BiomeSource::Fixed { biome }) => Self::Fixed(biome.narrow()?),
-            Some(BiomeSource::Beta {
+            BiomeSource::MultiNoise(multi) => Self::MultiNoise(multi_noise(multi)?),
+            BiomeSource::Fixed { biome } => Self::Fixed(biome.narrow()?),
+            BiomeSource::Beta {
                 land_biomes,
                 lookup,
-            }) => {
-                let mut land = [0; 11];
-                for (stored, biome) in land.iter_mut().zip(land_biomes) {
-                    *stored = biome.narrow()?;
-                }
-                Self::Beta(BetaBiomes {
-                    land,
-                    lookup: Arc::clone(lookup),
-                })
-            }
-            Some(BiomeSource::TheEnd) => match end {
-                Some(end) => Self::TheEnd(end.try_map(narrow_biome_number)?),
-                None => Self::None,
-            },
-            _ => Self::None,
+            } => Self::Beta(BetaBiomes::new(land_biomes, lookup)?),
+            BiomeSource::TheEnd => Self::TheEnd(end.try_map(narrow_biome_number)?),
         })
     }
-}
 
-pub const UNSOURCED_BIOME: u8 = 0;
-
-impl ColumnBiomes {
     pub fn source_biome_at(
         &self,
         noise_router: &NoiseRouter,
-        buffers: &mut BiomeBuffers,
+        workspace: &mut Workspace,
         quart: QuartPos,
     ) -> u8 {
-        let workspace = buffers.workspace();
         match self {
             Self::MultiNoise(table) => {
                 let target = climate_target_at(noise_router, workspace, quart.x, quart.y, quart.z);
@@ -111,7 +145,6 @@ impl ColumnBiomes {
                 workspace,
                 IVec3::new(quart.x, quart.y, quart.z),
             ),
-            Self::None => UNSOURCED_BIOME,
         }
     }
 
@@ -127,7 +160,8 @@ impl ColumnBiomes {
         let y = at.y.min(end * 16 - 1).max(start * 16);
         upscale_at(zoom_seed, BlockPos::new(at.x, y, at.z), |quart| {
             let row = quart.y.min(end * 4 - 1).max(start * 4);
-            self.source_biome_at(noise_router, buffers, QuartPos::new(quart.x, row, quart.z))
+            let quart = QuartPos::new(quart.x, row, quart.z);
+            self.source_biome_at(noise_router, buffers.workspace(), quart)
         })
     }
 }
@@ -179,10 +213,6 @@ pub fn column_biome_palettes(
             let grid = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)?;
             (upscale_column(grid, noise_router, y_sections, fiddle), true)
         }
-        ColumnBiomes::None => (
-            vec![BiomePalette::homogeneous(UNSOURCED_BIOME); y_sections.len()],
-            false,
-        ),
     })
 }
 

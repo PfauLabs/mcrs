@@ -186,6 +186,10 @@ fn unplanned(dimension: &ResourceLocationBuf, error: &TerrainPlanError) -> Unpla
             %dimension, %error,
             "the noise settings did not compile; this dimension will generate nothing"
         ),
+        TerrainPlanError::BiomeTable(error) => error!(
+            %dimension, %error,
+            "the biome source resolves no biome sampler; this dimension will generate nothing"
+        ),
         _ => {}
     }
     warn!(%dimension, "no noise router for this dimension; it will generate nothing");

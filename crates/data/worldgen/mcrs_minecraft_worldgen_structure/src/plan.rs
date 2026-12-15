@@ -43,10 +43,9 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
         StructureKind::SwampHut => scattered::SWAMP_HUT.site(ctx)?,
         StructureKind::WoodlandMansion => hardcoded::woodland_mansion::site(ctx, &mut rng)?,
     };
-    let biome_ok = ctx
-        .world
-        .biome_at(position)
-        .is_some_and(|biome| structure.biomes.contains(usize::from(biome)));
+    let biome_ok = structure
+        .biomes
+        .contains(usize::from(ctx.world.biome_at(position)));
     Some(Site {
         position,
         biome_ok,

@@ -3,7 +3,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
@@ -26,7 +25,7 @@ fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::Noise
             -i,
             &y,
             terrain,
-            &ColumnBiomes::None,
+            &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
             &mut ColumnBlocks::new(&[]),
             &mut FillWorker::default(),
         )
@@ -64,7 +63,7 @@ fn bench_settings(c: &mut Criterion, label: &str) {
                 cz,
                 &y,
                 &terrain,
-                &ColumnBiomes::None,
+                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             ))

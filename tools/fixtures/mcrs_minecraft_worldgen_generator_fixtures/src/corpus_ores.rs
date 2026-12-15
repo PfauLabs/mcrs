@@ -57,6 +57,12 @@ pub fn one_biome_registry() -> Registries {
     .unwrap()
 }
 
+pub fn ore_biomes() -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
+    crate::fill_contexts::column_biomes(&mcrs_minecraft_biome::source::BiomeSource::Fixed {
+        biome: mcrs_minecraft_registry_fixtures::biome_id(&one_biome_registry(), BIOME).unwrap(),
+    })
+}
+
 pub fn ore_program(tables: &FeatureTables) -> FeatureProgram {
     let program = build_program(tables, corpus_features(), &one_biome_registry(), 0);
     assert!(

@@ -1,5 +1,4 @@
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::SourceWindow;
 use mcrs_minecraft_worldgen_terrain::{
@@ -173,7 +172,9 @@ mod exhaustive {
                 chunk_z,
                 &self.y_sections,
                 &self.terrain,
-                &ColumnBiomes::new(Some(&self.biome_source), None, None)?,
+                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                    &self.biome_source,
+                ),
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             )?;

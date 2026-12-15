@@ -6,7 +6,6 @@
 )]
 
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
@@ -18,8 +17,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use mcrs_minecraft_biome::parameter_list::Preset;
-use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
-use mcrs_minecraft_registries::{Diagnostics, Registries, Resolver};
+use mcrs_minecraft_biome::source::BiomeSource;
+use mcrs_minecraft_registries::{Diagnostics, Registries};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -161,7 +160,9 @@ fn run_pinned(
                     y_sections,
                     terrain,
                     &mut cells,
-                    &ColumnBiomes::new(Some(source), None, None).unwrap(),
+                    &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                        source,
+                    ),
                     None,
                     None,
                     &mut DensityBuffers::default(),
@@ -259,13 +260,9 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
         registry,
         y_sections,
     } = *bench;
-    let overworld =
-        ResourceKeyBuf::from_location(ResourceLocationBuf::read("minecraft:overworld").unwrap());
-    let multi = MultiNoiseBiomeSource::Preset(Resolver::id(registry, &overworld).unwrap());
     let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry).unwrap())
         .expect("the overworld preset resolves");
-    let natural_source = BiomeSource::MultiNoise(multi.clone());
-    let natural = ColumnBiomes::new(Some(&natural_source), Some(Arc::new(table)), None).unwrap();
+    let natural = ColumnBiomes::MultiNoise(Arc::new(table));
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut scratch = MaterialBuffers::default();
@@ -323,7 +320,9 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                     y_sections,
                     terrain,
                     &mut cells,
-                    &ColumnBiomes::new(Some(&source), None, None).unwrap(),
+                    &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                        &source,
+                    ),
                     None,
                     None,
                     &mut DensityBuffers::default(),

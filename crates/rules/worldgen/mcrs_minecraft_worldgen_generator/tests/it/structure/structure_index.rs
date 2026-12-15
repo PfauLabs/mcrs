@@ -23,7 +23,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
+    ColumnBiomes, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
 };
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId, StructureId};
 use mcrs_minecraft_worldgen_structure::locate::locate_pos;
@@ -49,7 +49,7 @@ fn overworld() -> Checked<StructureIndex> {
         tables: Arc::new(tables),
         seed: SEED as i64,
         terrain: Arc::new(build_settings_router("overworld", SEED)?),
-        biomes: BiomeLookup::MultiNoise(Arc::new(biomes)),
+        biomes: ColumnBiomes::MultiNoise(Arc::new(biomes)),
         predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         world: Arc::default(),
         climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
@@ -79,7 +79,7 @@ fn plains_villages() -> Checked<StructureIndex> {
         tables: Arc::new(tables),
         seed: SEED as i64,
         terrain: Arc::new(build_settings_router("overworld", SEED)?),
-        biomes: BiomeLookup::Fixed(plains.number()),
+        biomes: ColumnBiomes::Fixed(plains.narrow()?),
         predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         world: Arc::default(),
         climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),

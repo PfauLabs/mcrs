@@ -8,7 +8,7 @@
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::{BetaBiomes, ColumnBiomes};
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use std::sync::{Arc, Barrier};
@@ -78,8 +78,21 @@ fn window_of(
     }
 }
 
+fn beta_biomes(source: &BiomeSource) -> BetaBiomes {
+    let BiomeSource::Beta {
+        land_biomes,
+        lookup,
+    } = source
+    else {
+        panic!("a Beta source");
+    };
+    BetaBiomes::new(land_biomes, lookup).unwrap()
+}
+
 fn beta_carvers(source: &BiomeSource) -> CarverBiomeTable {
-    CarverBiomeTable::beta(source, |_| Arc::from([CarverConfig::BetaCave])).expect("a Beta source")
+    CarverBiomeTable::beta(&beta_biomes(source), |_| {
+        Arc::from([CarverConfig::BetaCave])
+    })
 }
 
 #[derive(Default, Clone, Copy)]
@@ -125,7 +138,7 @@ fn generate_chunk(
             y_sections,
             terrain,
             &mut cells,
-            &ColumnBiomes::new(Some(biome_source), None, None).unwrap(),
+            &ColumnBiomes::Beta(beta_biomes(biome_source)),
             None,
             None,
             &mut DensityBuffers::default(),
@@ -220,7 +233,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
             y_sections,
             &terrain,
             &mut cells,
-            &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+            &ColumnBiomes::Beta(beta_biomes(&biome_source)),
             None,
             None,
             &mut DensityBuffers::default(),

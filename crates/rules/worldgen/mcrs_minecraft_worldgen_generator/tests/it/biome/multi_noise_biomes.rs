@@ -171,20 +171,33 @@ fn a_fixed_or_beta_biome_beyond_the_narrow_width_is_refused_once() {
         lookup: Arc::new(build_beta_lookup_table()),
     };
 
+    let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
+        mcrs_minecraft_registries::Resolver::id(
+            mcrs_minecraft_registry_fixtures::test_registries(),
+            &key.into(),
+        )
+        .ok()
+    })
+    .unwrap();
+    let sampler = |source: &BiomeSource| {
+        ColumnBiomes::new(
+            source,
+            |_| {
+                Err(mcrs_minecraft_worldgen_seed_map::BiomeTableError::NoTable(
+                    "the test gives no climate table".to_owned(),
+                ))
+            },
+            end,
+        )
+    };
     for source in [BiomeSource::Fixed { biome: last }, beta(last)] {
-        assert!(
-            ColumnBiomes::new(Some(&source), None, None).is_err(),
-            "{source:?}"
-        );
+        assert!(sampler(&source).is_err(), "{source:?}");
     }
     assert!(matches!(
-        ColumnBiomes::new(Some(&BiomeSource::Fixed { biome: first }), None, None),
+        sampler(&BiomeSource::Fixed { biome: first }),
         Ok(ColumnBiomes::Fixed(0))
     ));
-    assert!(matches!(
-        ColumnBiomes::new(Some(&beta(first)), None, None),
-        Ok(ColumnBiomes::Beta(_))
-    ));
+    assert!(matches!(sampler(&beta(first)), Ok(ColumnBiomes::Beta(_))));
 }
 
 #[test]

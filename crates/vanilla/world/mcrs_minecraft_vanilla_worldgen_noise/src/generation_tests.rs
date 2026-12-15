@@ -968,12 +968,9 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         let rungs = ctx.decoration.rung_count();
         let rows = all_rows(&ctx.terrain.y_sections);
         ctx.terrain.y_sections = Arc::from([]);
-        ctx.terrain.program.biomes = mcrs_minecraft_worldgen_seed_map::ColumnBiomes::new(
-            Some(&mcrs_minecraft_biome::source::BiomeSource::TheEnd),
-            None,
-            Some(end),
-        )
-        .unwrap();
+        ctx.terrain.program.biomes = mcrs_minecraft_worldgen_seed_map::ColumnBiomes::TheEnd(
+            end.try_map(u8::try_from).unwrap(),
+        );
         let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,
@@ -1372,4 +1369,88 @@ fn a_generated_monument_start_and_references_are_saved_with_the_column() {
         touched.references.get(&id),
         Some(&BTreeSet::from([start_column]))
     );
+}
+
+#[test]
+fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
+    use crate::DimensionPlans;
+    use crate::plan_dimensions::build_dimension_plans;
+    use bevy_app::{App, Update};
+    use mcrs_minecraft_biome::quart_pos::QuartPos;
+    use mcrs_minecraft_block::definition::Blocks;
+    use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
+    use mcrs_minecraft_engine_dimension::DimensionList;
+    use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+    use mcrs_minecraft_random::WorldSeed;
+    use mcrs_minecraft_registries::CurrentRegistries;
+    use mcrs_minecraft_registry_fixtures::{blocks, test_registries};
+    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+    use mcrs_minecraft_world_preset::dimension::bake;
+    use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+    use mcrs_minecraft_worldgen_generator::template_names::named_templates;
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes;
+    use mcrs_minecraft_worldgen_generator_fixtures::structures::template_file;
+    use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
+    use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
+
+    let registries = test_registries();
+    let presets = registries.registry::<WorldPreset>().unwrap();
+    let normal = presets
+        .get(
+            presets
+                .by_name(&ResourceLocationBuf::read("minecraft:normal").unwrap())
+                .unwrap(),
+        )
+        .unwrap();
+    let list = bake(&normal.dimensions, registries).unwrap();
+
+    let mut app = App::new();
+    app.insert_resource(CurrentRegistries::new(registries.clone()))
+        .insert_resource(Blocks(Arc::clone(&blocks().0)))
+        .insert_resource(WorldSeed(7))
+        .insert_resource(WorldgenTemplates(
+            named_templates(registries)
+                .unwrap()
+                .into_iter()
+                .filter_map(|id| Some((id.clone(), template_file(&id)?.into_owned())))
+                .collect(),
+        ))
+        .insert_resource(DimensionList::new(
+            list.iter()
+                .map(|(key, entry)| (key.clone(), entry.dimension_type)),
+        ))
+        .insert_resource(DimensionGenerators(
+            list.iter()
+                .map(|(_, entry)| entry.generator.clone())
+                .collect(),
+        ))
+        .add_plugins(HeightmapPredicatesPlugin)
+        .add_systems(Update, build_dimension_plans::<FeatureDecoration>);
+    app.update();
+
+    let plans = &app.world().resource::<DimensionPlans>().0;
+    let mut buffers = BiomeBuffers::default();
+    let mut checked = 0;
+    for (key, entry) in &list {
+        let ChunkGenerator::Noise(generator) = &entry.generator else {
+            continue;
+        };
+        let plan = plans
+            .get(key.location())
+            .unwrap_or_else(|| panic!("{} has no plan", key.location()));
+        let router = plan.terrain.router();
+        let held = plan.terrain.context(0, 16).program.biomes;
+        let own = column_biomes(&generator.biome_source);
+        for quart in [(0, 16, 0), (300, 0, -900), (-4000, 10, 2500), (17000, 4, 9)] {
+            let quart = QuartPos::new(quart.0, quart.1, quart.2);
+            assert_eq!(
+                held.source_biome_at(router, buffers.workspace(), quart),
+                own.source_biome_at(router, buffers.workspace(), quart),
+                "{} samples another dimension's biomes at {quart:?}",
+                key.location()
+            );
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, 3, "the normal preset has three noise dimensions");
 }

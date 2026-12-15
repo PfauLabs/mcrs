@@ -1,6 +1,5 @@
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_terrain::FillWorker;
@@ -37,7 +36,7 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         chunk_z,
         &y_sections,
         &router,
-        &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+        &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(&biome_source),
         &mut ColumnBlocks::new(&[]),
         &mut FillWorker::default(),
     )
@@ -198,7 +197,9 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 cz,
                 &y_sections,
                 &router,
-                &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                    &biome_source,
+                ),
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             )

@@ -4,7 +4,6 @@
     reason = "an example has no caller to return an error to"
 )]
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
@@ -55,7 +54,7 @@ fn main() {
                 oz + i / 8,
                 &y_sections,
                 &terrain,
-                &ColumnBiomes::None,
+                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             )

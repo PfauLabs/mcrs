@@ -22,12 +22,13 @@ use mcrs_minecraft_worldgen_terrain::{
 
 use mcrs_minecraft_worldgen_staging::SectionData;
 
-use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
+use mcrs_minecraft_worldgen_seed_map::{IndexInputs, StructureIndex};
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use crate::structures::frozen_shared;
 
+use crate::fill_contexts::column_biomes;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, SurfaceStates};
@@ -111,7 +112,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         tables: Arc::clone(&tables),
         seed: seed as i64,
         terrain: Arc::clone(&ctx.terrain.terrain),
-        biomes: BiomeLookup::Fixed(biome.number()),
+        biomes: ColumnBiomes::Fixed(biome.narrow().unwrap()),
         predicates: ctx.terrain.predicates.clone(),
         world: Arc::clone(
             &ctx.decoration
@@ -183,7 +184,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                         _ => panic!("the Beta consumer has a Beta biome source"),
                     },
                 },
-                biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
+                biomes: column_biomes(source.as_deref().expect("the Beta consumer has a source")),
                 carvers: source
                     .as_deref()
                     .map(|source| Arc::new(crate::fill_contexts::beta_carver_table(source))),
@@ -210,7 +211,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                         ),
                     ),
                 },
-                biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
+                biomes: crate::corpus_ores::ore_biomes(),
                 carvers: None,
             },
             tables.as_ref().map(|tables| Arc::new(ore_program(tables))),

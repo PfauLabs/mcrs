@@ -19,6 +19,7 @@ use mcrs_minecraft_registry_fixtures::corpus_state_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks};
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
@@ -73,7 +74,7 @@ fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) ->
     let first = *y_sections.first().or_fault("the region has a section")?;
     let bottom = first * 16;
     let top = bottom + 16 * y_sections.len() as i32;
-    let mut point = BiomeBuffers::default();
+    let mut point = Workspace::new();
     let mut source = |quart: QuartPos| biomes.source_biome_at(router, &mut point, quart);
     let (mut edge, mut beneath, mut end_row) = (None, None, None);
     for x in 2..40 {
@@ -244,7 +245,7 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
         (
             "Beta",
             &beta.router,
-            ColumnBiomes::new(Some(&beta_source), None, None)?,
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(&beta_source),
         ),
         (
             "multi noise",

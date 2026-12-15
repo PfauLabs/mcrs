@@ -2,7 +2,6 @@ use glam::IVec3;
 use mcrs_minecraft_biome::climate::{
     EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
 };
-use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
@@ -23,7 +22,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_seed_map::BetaBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
@@ -39,7 +38,7 @@ pub struct CarverBiomeTable {
 enum SourceBiomes {
     Climate(Box<ParameterList<Arc<[CarverConfig]>>>),
     Beta {
-        lookup: Arc<[[BetaLandBiome; 64]; 64]>,
+        biomes: BetaBiomes,
         land: Box<[Arc<[CarverConfig]>]>,
     },
 }
@@ -222,24 +221,14 @@ impl CarverBiomeTable {
         })
     }
 
-    pub fn beta(
-        source: &BiomeSource,
-        lookup: impl Fn(Id<Biome>) -> Arc<[CarverConfig]>,
-    ) -> Option<CarverBiomeTable> {
-        let BiomeSource::Beta {
-            land_biomes,
-            lookup: grid,
-        } = source
-        else {
-            return None;
-        };
-        Some(CarverBiomeTable {
+    pub fn beta(biomes: &BetaBiomes, lookup: impl Fn(u8) -> Arc<[CarverConfig]>) -> Self {
+        CarverBiomeTable {
             biomes: SourceBiomes::Beta {
-                lookup: grid.clone(),
-                land: land_biomes.iter().map(|id| lookup(*id)).collect(),
+                biomes: biomes.clone(),
+                land: biomes.land().into_iter().map(lookup).collect(),
             },
             width: Divisor::ONE,
-        })
+        }
     }
 
     #[must_use]
@@ -325,7 +314,7 @@ impl CarverBiomeTable {
                     }
                 }
             }
-            SourceBiomes::Beta { lookup, .. } => {
+            SourceBiomes::Beta { biomes, .. } => {
                 let roots = [TEMPERATURE, VEGETATION];
                 let mut values = vec![0.0f32; roots.len() * points];
                 router.fill_roots(ws, &volume, &roots, &mut values);
@@ -334,9 +323,9 @@ impl CarverBiomeTable {
                         let at = volume.index_unchecked(dx, 0, dz);
                         let (temperature, rain) =
                             (root_at(&values, at), root_at(&values, points + at));
-                        let biome = beta_biome_from_climate(lookup, temperature, rain);
+                        let land = biomes.land_at(temperature, rain);
                         if let Some(cell) = slots.get_mut((dx * TILE + dz) as usize) {
-                            *cell = biome as u16;
+                            *cell = land as u16;
                         }
                     }
                 }
@@ -919,16 +908,22 @@ mod tests {
             &std::fs::read(worldgen_dir().join("carver/cave.json")).unwrap(),
         )
         .unwrap();
-        let table = CarverBiomeTable::beta(&source, |biome| {
-            let index = land_biomes.iter().position(|id| *id == biome).unwrap();
+        let BiomeSource::Beta { lookup, .. } = &source else {
+            panic!("the helper builds a Beta source");
+        };
+        let beta = mcrs_minecraft_worldgen_seed_map::BetaBiomes::new(land_biomes, lookup).unwrap();
+        let table = CarverBiomeTable::beta(&beta, |biome| {
+            let index = land_biomes
+                .iter()
+                .position(|id| id.number() == u16::from(biome))
+                .unwrap();
             let mut config = cave.clone();
             let CarverConfig::Cave { probability, .. } = &mut config else {
                 panic!("cave.json holds a cave carver");
             };
             *probability = index as f32 / 16.0;
             Arc::from([config])
-        })
-        .unwrap();
+        });
 
         let mut ws = Workspace::new();
         let mut seen = std::collections::BTreeSet::new();

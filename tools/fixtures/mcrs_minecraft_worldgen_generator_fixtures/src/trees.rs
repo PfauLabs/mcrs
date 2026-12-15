@@ -19,7 +19,6 @@ use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
 
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
@@ -111,7 +110,7 @@ pub fn dimension_with(
     let source = Arc::new(BiomeSource::Fixed {
         biome: mcrs_minecraft_registry_fixtures::biome_id(&registry, biome).unwrap(),
     });
-    let biomes = ColumnBiomes::new(Some(&source), None, None).unwrap();
+    let biomes = crate::fill_contexts::column_biomes(&source);
     let decoration = crate::fill_contexts::feature_decoration(&terrain, Some(Arc::new(program)));
     let ctx = DimensionContext {
         terrain: TerrainContext {

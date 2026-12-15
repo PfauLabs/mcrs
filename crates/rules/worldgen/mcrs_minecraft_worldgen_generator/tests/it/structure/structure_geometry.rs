@@ -260,8 +260,8 @@ impl FlatSiteWorld<'_> {
 }
 
 impl SiteWorld for FlatSiteWorld<'_> {
-    fn biome_at(&mut self, _: IVec3) -> Option<u16> {
-        Some(self.biome)
+    fn biome_at(&mut self, _: IVec3) -> u16 {
+        self.biome
     }
 
     fn column_admits(&mut self, _: i32, _: i32, _: i32, _: i32, biomes: &BiomeMask) -> bool {

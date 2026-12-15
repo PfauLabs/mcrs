@@ -5,7 +5,7 @@ const STEP: i32 = 32;
 const Y_STEP: i32 = 64;
 
 pub fn nearest_biome(
-    mut biome_at: impl FnMut(IVec3) -> Option<u16>,
+    mut biome_at: impl FnMut(IVec3) -> u16,
     wanted: &[u16],
     origin: IVec3,
     min_y: i32,
@@ -35,7 +35,8 @@ pub fn nearest_biome(
                     if best.is_some_and(|(nearest, ..)| nearest <= distance) {
                         continue;
                     }
-                    if let Some(biome) = biome_at(at).filter(|biome| wanted.contains(biome)) {
+                    let biome = biome_at(at);
+                    if wanted.contains(&biome) {
                         best = Some((distance, at, biome));
                     }
                 }
@@ -51,7 +52,7 @@ mod tests {
 
     #[test]
     fn the_search_finds_the_nearest_sample_and_skips_an_empty_dimension() {
-        let east = |at: IVec3| Some(if at.x >= 100 { 7 } else { 1 });
+        let east = |at: IVec3| if at.x >= 100 { 7 } else { 1 };
         let origin = IVec3::new(0, 70, 0);
         assert_eq!(
             nearest_biome(east, &[7], origin, -64, 384),
@@ -63,11 +64,9 @@ mod tests {
 
     #[test]
     fn a_nearer_point_on_a_later_ring_wins_over_a_corner_of_an_earlier_ring() {
-        let two_columns = |at: IVec3| {
-            Some(match (at.x, at.z) {
-                (96, 96) | (128, 0) => 7,
-                _ => 1,
-            })
+        let two_columns = |at: IVec3| match (at.x, at.z) {
+            (96, 96) | (128, 0) => 7,
+            _ => 1,
         };
         assert_eq!(
             nearest_biome(two_columns, &[7], IVec3::new(0, 70, 0), -64, 384),

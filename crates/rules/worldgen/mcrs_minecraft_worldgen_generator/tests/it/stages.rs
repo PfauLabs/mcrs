@@ -4,7 +4,6 @@ use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
@@ -344,7 +343,10 @@ mod exhaustive {
                             _ => panic!("the Beta fixture has a Beta biome source"),
                         },
                     },
-                    biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
+                    biomes:
+                        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                            &source,
+                        ),
                     carvers: Some(Arc::new(beta_carver_table(&source))),
                 },
                 terrain,

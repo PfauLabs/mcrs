@@ -1,6 +1,7 @@
 use crate::fault::Checked;
 use crate::fault::Fault;
 use crate::fault::OrFault;
+use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_program;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_tables;
 use mcrs_voxel::BlockPos;
@@ -209,7 +210,8 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() -> Checked {
     for terrain in [Terrain::Overworld, Terrain::Nether] {
         let noise = Arc::new(build_settings_router(terrain.settings(), 12345).unwrap());
         let y_sections = dimension_y_sections(&noise.router, -64, 24);
-        let ctx = fill_context_with(noise, Some(Arc::clone(&program)));
+        let mut ctx = fill_context_with(noise, Some(Arc::clone(&program)));
+        ctx.terrain.program.biomes = ore_biomes();
 
         let mut bands: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         let mut blocks_band = (usize::MAX, 0usize);

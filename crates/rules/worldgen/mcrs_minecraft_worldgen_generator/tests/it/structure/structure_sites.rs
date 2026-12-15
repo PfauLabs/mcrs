@@ -20,9 +20,8 @@ use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
-use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 use mcrs_minecraft_worldgen_seed_map::base_height;
-use mcrs_minecraft_worldgen_seed_map::{BiomeLookup, IndexInputs, StructureIndex};
+use mcrs_minecraft_worldgen_seed_map::{IndexInputs, StructureIndex};
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, StructureKind};
 use mcrs_minecraft_worldgen_structure::site::Site;
 
@@ -190,23 +189,7 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> Checked<Structure
         frozen: Arc::clone(frozen),
         live: live_sets(frozen, &mask)?,
     };
-    let biomes = match source {
-        BiomeSource::MultiNoise(multi) => BiomeLookup::MultiNoise(
-            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::preset_tables()
-                .table_of(multi)?,
-        ),
-        BiomeSource::TheEnd => BiomeLookup::TheEnd(
-            EndBiomes::from_lookup(|key| {
-                mcrs_minecraft_registry_fixtures::biome_id(
-                    mcrs_minecraft_registry_fixtures::test_registries(),
-                    &key.location().to_string(),
-                )
-                .ok()
-            })
-            .or_fault("the end biomes")?,
-        ),
-        _ => return Err(Fault::new("the dimension has no structure biome lookup")),
-    };
+    let biomes = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(source);
     StructureIndex::new(IndexInputs {
         tables: Arc::new(tables),
         seed,

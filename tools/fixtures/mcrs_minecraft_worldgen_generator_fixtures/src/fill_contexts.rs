@@ -103,9 +103,39 @@ pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
                 [],
             ),
         },
-        biomes: mcrs_minecraft_worldgen_seed_map::ColumnBiomes::None,
+        biomes: plains_biomes(),
         carvers: None,
     }
+}
+
+pub fn plains_biomes() -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
+    column_biomes(&mcrs_minecraft_biome::source::BiomeSource::Fixed {
+        biome: mcrs_minecraft_registry_fixtures::biome_id(test_registries(), "minecraft:plains")
+            .unwrap(),
+    })
+}
+
+pub fn column_biomes(
+    source: &mcrs_minecraft_biome::source::BiomeSource,
+) -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
+    column_biomes_with(source, |multi| preset_tables().table_of(multi))
+}
+
+pub(crate) fn column_biomes_with(
+    source: &mcrs_minecraft_biome::source::BiomeSource,
+    multi_noise: impl FnOnce(
+        &mcrs_minecraft_biome::source::MultiNoiseBiomeSource,
+    ) -> Result<
+        Arc<mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable>,
+        mcrs_minecraft_worldgen_seed_map::BiomeTableError,
+    >,
+) -> mcrs_minecraft_worldgen_seed_map::ColumnBiomes {
+    let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
+        mcrs_minecraft_registries::Resolver::id(test_registries(), &key.into()).ok()
+    })
+    .expect("the corpus holds the End biomes");
+    mcrs_minecraft_worldgen_seed_map::ColumnBiomes::new(source, multi_noise, end)
+        .expect("the source resolves a biome sampler")
 }
 
 pub fn parameter_lists() -> &'static mcrs_minecraft_biome::parameter_list::ParameterLists {
@@ -191,10 +221,12 @@ pub fn region_of(
 pub fn beta_carver_table(
     source: &mcrs_minecraft_biome::source::BiomeSource,
 ) -> mcrs_minecraft_worldgen_terrain::CarverBiomeTable {
-    mcrs_minecraft_worldgen_terrain::CarverBiomeTable::beta(source, |_| {
+    let mcrs_minecraft_worldgen_seed_map::ColumnBiomes::Beta(beta) = column_biomes(source) else {
+        panic!("a Beta biome source");
+    };
+    mcrs_minecraft_worldgen_terrain::CarverBiomeTable::beta(&beta, |_| {
         Arc::from([mcrs_minecraft_worldgen_carver::config::CarverConfig::BetaCave])
     })
-    .expect("a Beta biome source")
 }
 
 pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates> {

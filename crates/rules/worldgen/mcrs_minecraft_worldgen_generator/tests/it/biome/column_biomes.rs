@@ -2,7 +2,6 @@ use crate::fault::{Checked, Fault, OrFault};
 use glam::IVec3;
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
-use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_heightmap::heightmap_predicates;
@@ -10,11 +9,12 @@ use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeBuffers, BiomeGrid, BiomeLookup, ColumnBiomes, EndBiomes, IndexInputs,
-    MultiNoiseBiomeTable, StructureIndex, beta_biome_grid, column_biome_palettes, end_biome_grid,
-    multi_noise_grid, upscale_biomes,
+    BiomeBuffers, BiomeGrid, ColumnBiomes, EndBiomes, IndexInputs, MultiNoiseBiomeTable,
+    StructureIndex, beta_biome_grid, column_biome_palettes, end_biome_grid, multi_noise_grid,
+    upscale_biomes,
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -33,6 +33,14 @@ const IDS: EndBiomes = EndBiomes {
     barrens: 5,
 };
 
+fn end_biomes() -> Checked<ColumnBiomes> {
+    Ok(ColumnBiomes::TheEnd(
+        IDS.try_map(u8::try_from)
+            .ok()
+            .or_fault("the End ids fit a byte")?,
+    ))
+}
+
 fn end_terrain() -> Checked<&'static Arc<NoiseTerrain>> {
     static TERRAIN: LazyLock<Checked<Arc<NoiseTerrain>>> =
         LazyLock::new(|| Ok(Arc::new(build_settings_router("end", 7)?)));
@@ -49,7 +57,7 @@ fn end_index() -> Checked<StructureIndex> {
         }),
         seed: 7,
         terrain: Arc::clone(end_terrain()?),
-        biomes: BiomeLookup::TheEnd(IDS),
+        biomes: end_biomes()?,
         predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags load")?),
         world: Arc::default(),
         climate: Arc::from([]),
@@ -59,7 +67,7 @@ fn end_index() -> Checked<StructureIndex> {
     Ok(index)
 }
 
-fn chunk_on_a_biome_edge(biome: &mut impl FnMut(IVec3) -> Option<u16>) -> Checked<(i32, i32)> {
+fn chunk_on_a_biome_edge(biome: &mut impl FnMut(IVec3) -> u16) -> Checked<(i32, i32)> {
     let mut pick = |x: i32, z: i32| biome(IVec3::new(x * 16, 0, z * 16));
     (100..2000)
         .map(|chunk_x| (chunk_x, 37))
@@ -100,7 +108,7 @@ fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
                         grid.volume().block_z(z),
                     );
                     assert_eq!(
-                        Some(u16::from(grid.get(x, y, z))),
+                        u16::from(grid.get(x, y, z)),
                         biome(block),
                         "chunk {chunk_x},{chunk_z}, block {block}"
                     );
@@ -112,7 +120,7 @@ fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
 
 #[test]
 fn an_end_column_near_the_origin_stores_the_end_alone() {
-    let biomes = ColumnBiomes::new(Some(&BiomeSource::TheEnd), None, Some(IDS)).unwrap();
+    let biomes = end_biomes().unwrap();
     let router = &end_terrain().unwrap().router;
     let y_sections = dimension_y_sections(router, 0, 16);
     let (palettes, _) = column_biome_palettes(
@@ -301,7 +309,7 @@ fn column_grid(
             let grid = end_biome_grid(router, end, block_x, block_z, y_sections, buffers)?;
             Ok(BiomeGrid::from_window(grid))
         }
-        ColumnBiomes::Fixed(_) | ColumnBiomes::None => Err(Fault::new("the variant has no grid")),
+        ColumnBiomes::Fixed(_) => Err(Fault::new("the variant has no grid")),
     }
 }
 
@@ -323,13 +331,13 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
         (
             "beta",
             &beta_router,
-            ColumnBiomes::new(Some(&beta_source), None, None).unwrap(),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(&beta_source),
             vec![ColumnPos::new(0, 0), ColumnPos::new(-11, 6)],
         ),
         (
             "the end",
             &end_terrain().unwrap().router,
-            ColumnBiomes::new(Some(&BiomeSource::TheEnd), None, Some(IDS)).unwrap(),
+            end_biomes().unwrap(),
             vec![
                 ColumnPos::new(0, 0),
                 ColumnPos::new(64, 0),
@@ -339,7 +347,7 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
         ),
     ];
     let mut buffers = BiomeBuffers::default();
-    let mut point = BiomeBuffers::default();
+    let mut point = Workspace::new();
     for (name, router, biomes, columns) in &cases {
         let y_sections = dimension_y_sections(router, 0, 16);
         for &col in columns {
@@ -375,23 +383,5 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
     assert_eq!(
         ColumnBiomes::Fixed(9).source_biome_at(&overworld, &mut point, quart),
         9
-    );
-    let unsourced = column_biome_palettes(
-        &overworld,
-        &ColumnBiomes::None,
-        None,
-        ColumnPos::new(-10, 1),
-        &[3],
-        &mut FiddleCache::default(),
-        &mut buffers,
-    )
-    .unwrap()
-    .0[0]
-        .0
-        .get(0, 0, 0);
-    assert_eq!(
-        Some(ColumnBiomes::None.source_biome_at(&overworld, &mut point, quart)),
-        unsourced,
-        "a dimension with no source reads the biome of its column grid"
     );
 }

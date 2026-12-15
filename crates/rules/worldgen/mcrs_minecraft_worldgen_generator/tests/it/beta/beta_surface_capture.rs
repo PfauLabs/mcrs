@@ -1,5 +1,4 @@
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::LocalPos;
@@ -381,7 +380,9 @@ mod exhaustive {
                 *cz,
                 &y_sections,
                 &terrain,
-                &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+                &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
+                    &biome_source,
+                ),
                 &mut generated,
                 &mut worker,
             )?;

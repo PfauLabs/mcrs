@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_voxel::ColumnPos;
@@ -46,7 +45,6 @@ fn the_end_spikes_stand_around_the_origin() {
     let y_sections = dimension_y_sections(&terrain.router, 0, 16);
     let tables = tree_tables("minecraft:the_end", "minecraft:end_spike");
     let program = build_program(&tables, corpus_features(), &registry, seed as i64);
-    let source = BiomeSource::TheEnd;
     let decoration = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::feature_decoration(
         &terrain,
         Some(Arc::new(program)),
@@ -68,7 +66,7 @@ fn the_end_spikes_stand_around_the_origin() {
                         [],
                     ),
                 },
-                biomes: ColumnBiomes::new(Some(&source), None, Some(end)).unwrap(),
+                biomes: ColumnBiomes::TheEnd(end.try_map(u8::try_from).unwrap()),
                 carvers: None,
             },
             terrain,

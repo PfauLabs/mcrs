@@ -10,7 +10,7 @@ use std::sync::Arc;
 use glam::IVec3;
 use mcrs_minecraft_biome::biome_climate::{BiomeClimate, RAIN_TEMPERATURE, temperature};
 use mcrs_minecraft_biome::climate::TargetPoint;
-use mcrs_minecraft_biome::source::BiomeSource;
+use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -33,9 +33,9 @@ use mcrs_minecraft_worldgen_structure::placement::{
 use rayon::prelude::*;
 
 use crate::base_height::{base_column, base_height, extent, heightmap_kind};
-use crate::end_biomes::EndBiomes;
+use crate::column_biomes::ColumnBiomes;
 use crate::height_probe::HeightProbe;
-use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
+use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
@@ -48,30 +48,6 @@ use mcrs_minecraft_worldgen_structure::piece::{Piece, Start};
 use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
 use mcrs_minecraft_worldgen_structure::plan::{layout, site};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, Site, SiteWorld};
-
-#[derive(Clone)]
-pub enum BiomeLookup {
-    MultiNoise(Arc<MultiNoiseBiomeTable>),
-    Fixed(u16),
-    TheEnd(EndBiomes),
-    None,
-}
-
-impl BiomeLookup {
-    #[must_use]
-    pub fn new(
-        multi_noise: Option<&Arc<MultiNoiseBiomeTable>>,
-        biome: Option<&BiomeSource>,
-        end: EndBiomes,
-    ) -> Self {
-        match (multi_noise, biome) {
-            (Some(table), _) => BiomeLookup::MultiNoise(Arc::clone(table)),
-            (None, Some(BiomeSource::Fixed { biome })) => BiomeLookup::Fixed(biome.number()),
-            (None, Some(BiomeSource::TheEnd)) => BiomeLookup::TheEnd(end),
-            (None, _) => BiomeLookup::None,
-        }
-    }
-}
 
 pub const MAX_STRUCTURE_DISTANCE: i32 = 8;
 const QUART_STEP: GridStep = GridStep::splat(Divisor::positive(4).unwrap());
@@ -153,7 +129,7 @@ pub struct IndexInputs {
     pub tables: Arc<DimensionStructureTables>,
     pub seed: i64,
     pub terrain: Arc<NoiseTerrain>,
-    pub biomes: BiomeLookup,
+    pub biomes: ColumnBiomes,
     pub predicates: HeightmapPredicates,
     pub world: Arc<WorldStates>,
     pub climate: Arc<[BiomeClimate]>,
@@ -606,7 +582,7 @@ impl StructureIndex {
         Some((structure, accepted?))
     }
 
-    pub fn noise_biomes(&self) -> impl FnMut(IVec3) -> Option<u16> + '_ {
+    pub fn noise_biomes(&self) -> impl FnMut(IVec3) -> u16 + '_ {
         let mut buffers = StartBuffers::default();
         move |block| {
             self.view(&mut buffers, AquiferMemory::default())
@@ -659,7 +635,7 @@ fn ring_sets(
     tables: &DimensionStructureTables,
     seed: i64,
     router: &NoiseRouter,
-    biomes: &BiomeLookup,
+    biomes: &ColumnBiomes,
 ) -> RingSets {
     let frozen = &tables.frozen;
     tables
@@ -679,26 +655,26 @@ fn ring_sets(
             let preferred = frozen_set.preferred_biomes.as_ref()?;
             let find =
                 |ws: &mut Workspace, initial: ColumnPos, fork: &mut LegacyRandom| match biomes {
-                    BiomeLookup::MultiNoise(table) => {
+                    ColumnBiomes::MultiNoise(table) => {
                         scan_biome_window(initial, fork, |quart_x, quart_z, side| {
                             plane_admits(router, ws, table, quart_x, quart_z, side, preferred)
                         })
                     }
-                    BiomeLookup::Fixed(biome) => preferred
+                    ColumnBiomes::Fixed(biome) => preferred
                         .contains(usize::from(*biome))
                         .then(|| fixed_biome_window(initial, fork)),
-                    BiomeLookup::TheEnd(end) => {
+                    ColumnBiomes::Beta(_) | ColumnBiomes::TheEnd(_) => {
                         scan_biome_window(initial, fork, |quart_x, quart_z, side| {
                             (0..side * side)
                                 .map(|at| {
                                     let quart =
-                                        IVec3::new(quart_x + at % side, 0, quart_z + at / side);
-                                    preferred.contains(end.at(router, ws, quart) as usize)
+                                        QuartPos::new(quart_x + at % side, 0, quart_z + at / side);
+                                    let biome = biomes.source_biome_at(router, ws, quart);
+                                    preferred.contains(usize::from(biome))
                                 })
                                 .collect()
                         })
                     }
-                    BiomeLookup::None => None,
                 };
             let positions = ring_starts(seed, *distance, *spread, *count)
                 .into_par_iter()
@@ -771,26 +747,14 @@ struct View<'a> {
 }
 
 impl SiteWorld for View<'_> {
-    fn biome_at(&mut self, block: IVec3) -> Option<u16> {
-        match &self.index.inputs.biomes {
-            BiomeLookup::MultiNoise(table) => {
-                let target = climate_target_at(
-                    &self.index.inputs.terrain.router,
-                    &mut self.probe.ws,
-                    block.x >> 2,
-                    block.y >> 2,
-                    block.z >> 2,
-                );
-                Some(u16::from(table.biome_at(target)))
-            }
-            BiomeLookup::Fixed(biome) => Some(*biome),
-            BiomeLookup::TheEnd(end) => Some(end.at(
-                &self.index.inputs.terrain.router,
-                &mut self.probe.ws,
-                block >> 2,
-            )),
-            BiomeLookup::None => None,
-        }
+    fn biome_at(&mut self, block: IVec3) -> u16 {
+        let inputs = &self.index.inputs;
+        let quart = QuartPos::new(block.x >> 2, block.y >> 2, block.z >> 2);
+        u16::from(
+            inputs
+                .biomes
+                .source_biome_at(&inputs.terrain.router, &mut self.probe.ws, quart),
+        )
     }
 
     fn column_admits(
@@ -803,20 +767,19 @@ impl SiteWorld for View<'_> {
     ) -> bool {
         let min_quart_y = min_block_y >> 2;
         let max_quart_y = max_block_y >> 2;
-        let table = match &self.index.inputs.biomes {
-            BiomeLookup::MultiNoise(table) => table,
-            BiomeLookup::Fixed(biome) => return biomes.contains(usize::from(*biome)),
-            BiomeLookup::TheEnd(end) => {
+        let index = self.index;
+        let inputs = &index.inputs;
+        let table = match &inputs.biomes {
+            ColumnBiomes::MultiNoise(table) => table,
+            ColumnBiomes::Fixed(biome) => return biomes.contains(usize::from(*biome)),
+            sampler @ (ColumnBiomes::Beta(_) | ColumnBiomes::TheEnd(_)) => {
                 return (min_quart_y..=max_quart_y).any(|quart_y| {
-                    let quart = IVec3::new(x >> 2, quart_y, z >> 2);
-                    biomes.contains(end.at(
-                        &self.index.inputs.terrain.router,
-                        &mut self.probe.ws,
-                        quart,
-                    ) as usize)
+                    let quart = QuartPos::new(x >> 2, quart_y, z >> 2);
+                    let biome =
+                        sampler.source_biome_at(&inputs.terrain.router, &mut self.probe.ws, quart);
+                    biomes.contains(usize::from(biome))
                 });
             }
-            BiomeLookup::None => return false,
         };
         let cells = (max_quart_y - min_quart_y + 1) as usize;
         let volume = SampleGrid::new(
@@ -837,24 +800,26 @@ impl SiteWorld for View<'_> {
     fn all_biomes_within(&mut self, centre: IVec3, radius: i32, biomes: &BiomeMask) -> bool {
         let lo: IVec3 = (centre - IVec3::splat(radius)) >> 2;
         let hi: IVec3 = (centre + IVec3::splat(radius)) >> 2;
-        let table = match &self.index.inputs.biomes {
-            BiomeLookup::MultiNoise(table) => table,
-            BiomeLookup::Fixed(biome) => return biomes.contains(usize::from(*biome)),
-            BiomeLookup::TheEnd(end) => {
+        let index = self.index;
+        let inputs = &index.inputs;
+        let table = match &inputs.biomes {
+            ColumnBiomes::MultiNoise(table) => table,
+            ColumnBiomes::Fixed(biome) => return biomes.contains(usize::from(*biome)),
+            sampler @ (ColumnBiomes::Beta(_) | ColumnBiomes::TheEnd(_)) => {
                 return (lo.x..=hi.x).all(|x| {
                     (lo.y..=hi.y).all(|y| {
                         (lo.z..=hi.z).all(|z| {
-                            let quart = IVec3::new(x, y, z);
-                            biomes.contains(end.at(
-                                &self.index.inputs.terrain.router,
+                            let quart = QuartPos::new(x, y, z);
+                            let biome = sampler.source_biome_at(
+                                &inputs.terrain.router,
                                 &mut self.probe.ws,
                                 quart,
-                            ) as usize)
+                            );
+                            biomes.contains(usize::from(biome))
                         })
                     })
                 });
             }
-            BiomeLookup::None => return false,
         };
         let size = hi - lo + IVec3::ONE;
         let cells = (size.x * size.y * size.z) as usize;
@@ -923,9 +888,7 @@ impl SiteWorld for View<'_> {
     }
 
     fn cold_enough_to_snow(&mut self, pos: IVec3, sea_level: i32) -> bool {
-        let Some(biome) = self.biome_at(pos) else {
-            return false;
-        };
+        let biome = self.biome_at(pos);
         self.index
             .inputs
             .climate

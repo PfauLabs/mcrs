@@ -55,7 +55,15 @@ fn beta_sections_outside_noise_range_are_air() {
         0,
         &y_sections,
         &terrain,
-        &ColumnBiomes::None,
+        &ColumnBiomes::Fixed(
+            mcrs_minecraft_registry_fixtures::biome_id(
+                mcrs_minecraft_registry_fixtures::test_registries(),
+                "minecraft:plains",
+            )
+            .unwrap()
+            .narrow()
+            .unwrap(),
+        ),
         &mut ColumnBlocks::new(&[]),
         &mut FillWorker::default(),
     )
