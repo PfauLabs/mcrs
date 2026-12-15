@@ -33,7 +33,7 @@ use crate::{
     region_column,
 };
 
-pub trait Decoration: Clone + Send + Sync + 'static {
+pub trait Decoration: Sized + Send + Sync + 'static {
     type Tables: Send + Sync;
     type Error: core::error::Error;
 

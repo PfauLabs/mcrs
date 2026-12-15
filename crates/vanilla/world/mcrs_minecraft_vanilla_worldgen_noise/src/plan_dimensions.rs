@@ -17,15 +17,17 @@ use mcrs_minecraft_worldgen_terrain::{
 };
 use tracing::{error, warn};
 
-pub struct DimensionPlan<D> {
+pub struct DimensionPlan {
     pub terrain: TerrainPlan,
-    pub decoration: D,
 }
 
-#[derive(Resource)]
-pub struct DimensionPlans<D: Decoration>(pub BTreeMap<ResourceLocationBuf, DimensionPlan<D>>);
+#[derive(Resource, Default)]
+pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionPlan>);
 
-impl<D: Decoration> Default for DimensionPlans<D> {
+#[derive(Resource)]
+pub(crate) struct DimensionDecorations<D: Decoration>(pub(crate) BTreeMap<ResourceLocationBuf, D>);
+
+impl<D: Decoration> Default for DimensionDecorations<D> {
     fn default() -> Self {
         Self(BTreeMap::new())
     }
@@ -51,7 +53,8 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         for key in list.keys().iter() {
             error!(dimension = %key.location(), "no heightmap predicates for this dimension; it will generate nothing");
         }
-        commands.insert_resource(DimensionPlans::<D>::default());
+        commands.insert_resource(DimensionPlans::default());
+        commands.insert_resource(DimensionDecorations::<D>::default());
         return;
     };
     let tables = match D::tables(&registries, &blocks, templates.0.clone()) {
@@ -67,7 +70,8 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         log_missing_terrain(missing);
     }
 
-    let mut plans = DimensionPlans::<D>::default();
+    let mut plans = DimensionPlans::default();
+    let mut decorations = DimensionDecorations::<D>::default();
     for key in list.keys().iter() {
         let dimension = key.location();
         let Some(generator) = dimensions.get(&list, key) else {
@@ -113,13 +117,8 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         };
         match TerrainPlan::build(&inputs, dimension, carvers, decoration.structure_tables()) {
             Ok(terrain) => {
-                plans.0.insert(
-                    dimension.clone(),
-                    DimensionPlan {
-                        terrain,
-                        decoration,
-                    },
-                );
+                plans.0.insert(dimension.clone(), DimensionPlan { terrain });
+                decorations.0.insert(dimension.clone(), decoration);
             }
             Err(error) => match unplanned(dimension, &error) {
                 Unplanned::Skip => {}
@@ -131,6 +130,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         }
     }
     commands.insert_resource(plans);
+    commands.insert_resource(decorations);
 }
 
 fn unplanned(dimension: &ResourceLocationBuf, error: &TerrainPlanError) -> Unplanned {

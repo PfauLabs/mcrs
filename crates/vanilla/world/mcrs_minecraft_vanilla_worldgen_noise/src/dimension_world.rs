@@ -8,20 +8,28 @@ use mcrs_minecraft_worldgen_seed_map::{SeedMap, StructureIndex};
 use mcrs_minecraft_worldgen_staging::Decoration;
 use tracing::error;
 
-use crate::plan_dimensions::DimensionPlans;
+use crate::plan_dimensions::{DimensionDecorations, DimensionPlans};
 
 pub(crate) fn build_dimension_world<D: Decoration>(
     host: &World,
     build: &DimensionBuild<'_>,
     sub_app: &mut SubApp,
 ) {
+    let dimension = build.dimension.location();
     let Some(plan) = host
-        .get_resource::<DimensionPlans<D>>()
-        .and_then(|plans| plans.0.get(build.dimension.location()))
+        .get_resource::<DimensionPlans>()
+        .and_then(|plans| plans.0.get(dimension))
     else {
         return;
     };
-    let Some(tables) = plan.decoration.structure_tables() else {
+    let Some(decoration) = host
+        .get_resource::<DimensionDecorations<D>>()
+        .and_then(|decorations| decorations.0.get(dimension))
+    else {
+        error!(%dimension, "the decoration of this dimension is gone; it has no structure index");
+        return;
+    };
+    let Some(tables) = decoration.structure_tables() else {
         return;
     };
     let terrain = plan
@@ -31,8 +39,8 @@ pub(crate) fn build_dimension_world<D: Decoration>(
     let inputs = plan.terrain.index_inputs(
         &terrain,
         tables,
-        plan.decoration.world_states().unwrap_or(&empty),
-        plan.decoration.climate().unwrap_or(&[]),
+        decoration.world_states().unwrap_or(&empty),
+        decoration.climate().unwrap_or(&[]),
     );
     match StructureIndex::new(inputs) {
         Ok(index) => {

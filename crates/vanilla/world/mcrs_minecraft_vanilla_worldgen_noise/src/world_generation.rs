@@ -18,7 +18,7 @@ use crate::generation_input::{GenerationInput, NoiseContext};
 use crate::generation_stage::{
     GenerationStage, IN_FLIGHT_PER_THREAD, SchedulerConfig, available_threads,
 };
-use crate::plan_dimensions::DimensionPlans;
+use crate::plan_dimensions::{DimensionDecorations, DimensionPlans};
 
 #[derive(Component)]
 pub struct WorldGeneration<D: Decoration> {
@@ -40,19 +40,28 @@ pub(crate) fn build_world_generation<D: Decoration>(
     build: &DimensionBuild<'_>,
     cell: &World,
 ) {
-    let Some(plan) = host
-        .get_resource::<DimensionPlans<D>>()
-        .and_then(|plans| plans.0.get(build.dimension.location()))
+    let dimension = build.dimension.location();
+    let Some(terrain) = host
+        .get_resource::<DimensionPlans>()
+        .and_then(|plans| plans.0.get(dimension))
+        .map(|plan| {
+            plan.terrain
+                .context(build.type_config.min_y, build.type_config.section_count)
+        })
     else {
         return;
     };
-    let terrain = plan
-        .terrain
-        .context(build.type_config.min_y, build.type_config.section_count);
+    let Some(decoration) = host
+        .get_resource_mut::<DimensionDecorations<D>>()
+        .and_then(|mut decorations| decorations.0.remove(dimension))
+    else {
+        error!(%dimension, "the decoration of this dimension is gone; it will generate nothing");
+        return;
+    };
     let context = NoiseContext {
         terrain,
         structures: cell.get_resource::<SeedMap>().map(SeedMap::shared),
-        decoration: plan.decoration.clone(),
+        decoration,
     };
     let first = build.type_config.min_y >> SectionPos::BITS;
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);

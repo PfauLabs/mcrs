@@ -32,10 +32,7 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     }
     assert!(reached_playing, "the server never reached Playing");
 
-    let plans = &app
-        .world()
-        .resource::<DimensionPlans<FeatureDecoration>>()
-        .0;
+    let plans = &app.world().resource::<DimensionPlans>().0;
     for dimension in [
         "minecraft:overworld",
         "minecraft:the_nether",
@@ -92,10 +89,7 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
         generated.len()
     );
 
-    let plans = &app
-        .world()
-        .resource::<DimensionPlans<FeatureDecoration>>()
-        .0;
+    let plans = &app.world().resource::<DimensionPlans>().0;
     for dimension in &generated {
         let context = plans
             .get(dimension)
