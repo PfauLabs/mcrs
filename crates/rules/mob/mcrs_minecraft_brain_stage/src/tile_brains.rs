@@ -26,6 +26,7 @@ pub(crate) struct BrainState<B> {
     pub(crate) mob: EntityId,
     pub(crate) cadence: Cadence,
     pub(crate) wake: u64,
+    pub(crate) woken: bool,
     pub(crate) brain: B,
 }
 

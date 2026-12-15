@@ -14,10 +14,10 @@ use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_brain::think;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobView;
 
 #[derive(Clone, Debug)]
@@ -78,6 +78,7 @@ impl<B> Stage<B> {
                 mob,
                 cadence,
                 wake,
+                woken: false,
                 brain,
             },
         });
@@ -213,7 +214,7 @@ impl<B> TileWork<'_, B> {
             if let Some(at) = brains.position(fact.mob)
                 && let Some(state) = brains.rows.value_mut(at)
             {
-                state.wake = state.wake.min(state.cadence.next_evaluation(tick));
+                state.woken = true;
             }
         }
         let views = cx.replica.views(self.tile, tick);
@@ -232,44 +233,54 @@ impl<B> TileWork<'_, B> {
                 mob,
                 cadence,
                 wake,
+                woken,
                 brain,
             }) = rows.value_mut(index)
             else {
                 continue;
             };
-            if *wake > tick {
+            let woken = mem::take(woken);
+            if !woken && *wake > tick {
                 continue;
             }
-            if !cadence.is_full_evaluation(tick) {
-                *wake = cadence.next_evaluation(tick);
-                continue;
-            }
+            let full = cadence.is_full_evaluation(tick);
             let Some(view) = view_of(views, index, *mob, &key) else {
-                *wake = cadence.next_evaluation(tick.saturating_add(1));
+                if woken {
+                    *wake = (*wake).min(cadence.next_evaluation(tick));
+                }
+                if *wake <= tick {
+                    *wake =
+                        cadence.next_evaluation(if full { tick.saturating_add(1) } else { tick });
+                }
                 continue;
             };
-            let range = brain.rules().player_range;
-            if loaded_range.is_none_or(|loaded| loaded < range) {
-                loaded_range = Some(range);
-                near_players.clear();
-                load_players(cx, views, range, near_players);
-            }
+            let players: &[PlayerRow] = if full {
+                let range = brain.rules().player_range;
+                if loaded_range.is_none_or(|loaded| loaded < range) {
+                    loaded_range = Some(range);
+                    near_players.clear();
+                    load_players(cx, views, range, near_players);
+                }
+                near_players
+            } else {
+                &[]
+            };
             let turn = Turn {
                 tick,
                 seed: cx.config.seed(),
                 max_lag: cx.config.max_lag(),
                 cadence: *cadence,
                 view,
-                players: near_players,
+                players,
                 world: cx.world,
             };
-            let mut intents = Intents::default();
-            let next = brain.evaluate(&turn, &mut intents);
-            *evaluations += 1;
-            *wake = match cx.config.wake() {
-                WakeMode::Sleep => next.max(tick.saturating_add(1)),
-                WakeMode::Poll => turn.next_evaluation(),
+            let Some(intents) = think(brain, wake, *cadence, woken, &turn) else {
+                continue;
             };
+            *evaluations += 1;
+            if cx.config.wake() == WakeMode::Poll {
+                *wake = turn.next_evaluation();
+            }
             if !intents.is_empty() {
                 decisions.push(Decision {
                     mob: *mob,
