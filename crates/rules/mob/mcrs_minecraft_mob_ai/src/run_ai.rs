@@ -90,26 +90,28 @@ pub fn run_ai<W: ?Sized, A: MobAi<W>>(
         players: tick.players,
         world: tick.world,
     };
-    let mut evaluations = 0;
-    for ((row, view), &woken) in rows.iter_mut().zip(tick.views).zip(tick.woken) {
-        let Some(intents) = think(
-            &mut row.ai,
-            &mut row.wake,
-            row.cadence,
-            woken,
-            view,
-            &pass,
-            players,
-        ) else {
-            continue;
-        };
-        evaluations += 1;
-        if tick.wake == WakeMode::Poll {
-            row.wake = row.cadence.evaluation_after(tick.tick);
-        }
-        if !intents.is_empty() {
-            row.pending = Some(intents);
-        }
-    }
+    let evaluations = rows
+        .iter_mut()
+        .zip(tick.views)
+        .zip(tick.woken)
+        .filter_map(|((row, view), &woken)| {
+            let intents = think(
+                &mut row.ai,
+                &mut row.wake,
+                row.cadence,
+                woken,
+                view,
+                &pass,
+                players,
+            )?;
+            if tick.wake == WakeMode::Poll {
+                row.wake = row.cadence.evaluation_after(tick.tick);
+            }
+            if !intents.is_empty() {
+                row.pending = Some(intents);
+            }
+            Some(())
+        })
+        .count();
     Ok(evaluations)
 }
