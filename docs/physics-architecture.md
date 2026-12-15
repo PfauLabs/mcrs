@@ -359,8 +359,7 @@ WorldWrite:   apply step of the queues, after the motion pass (one serial system
               -> claim arbitration (one serial system over the sorted queue), grants
               -> exact-parity mode only: the driver of §3.8 replaces this phase and `Simulate`
 Project:      the publisher derives tile crossings; RiderPlaced; project_section_bricks; trim the kept changes
-Output:       tile events from mover lists; block changes, the player table of the next tick and
-              setbacks; cell mail
+Output:       tile events from mover lists; block changes and setbacks; cell mail
 ```
 
 - Inside a task: no `Commands`, no structural change. Structural changes happen only at the life
