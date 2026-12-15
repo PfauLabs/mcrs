@@ -855,8 +855,8 @@ PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The block change
 `BlockPlaced` messages of `T`, with their old and new states; the system `stir_changed_blocks`
 already reads them. The check reads the guidance state at the start of `T + 1`. It tests each
 navigating mob of the dimension against each change, with no index. The recompute is a request
-with the issue tick `T + 1` (PATH-REQ-005). Section 13 records the difference from the reference as
-PATH-DEV-004.
+with the issue tick `T + 1` (PATH-REQ-005). The tick of the last recompute of PATH-RCP-002 is the
+issue tick of the request. Section 13 records the difference from the reference as PATH-DEV-004.
 
 The goals and the behaviours give the other recompute triggers (AIT-VAN-015). The follower gives the
 stuck and the timeout triggers (PATH-FOL-003, PATH-FOL-004). This document does not add a
@@ -1005,12 +1005,16 @@ only where the reference depends on an order that is not part of the world, or o
 - **Rule:** PATH-RCP-003.
 - **Reference:** the trigger runs inside the block change, in the same tick, and the recompute reads
   the world at that time.
-- **Visible to the client:** no, within AIT-DEV-001. When the recompute starts at once, the new
-  path applies 2 ticks later than in the reference. When the cooldown holds the recompute, both
-  servers wait for its end, and the new path applies 1 tick later than in the reference. The
+- **Visible to the client:** no, within AIT-DEV-001. The check of the trigger is 1 tick after the
+  block change, and the request applies 1 tick after its issue tick. Thus, when the reference runs
+  the recompute inside the block change, the new path applies 2 ticks later than in the reference.
+  When the reference makes the recompute wait (PATH-RCP-002, step 1), the new path applies 1 or 2
+  ticks later. The tick of the last recompute can be 1 tick later than in the reference, so the
+  wait can also end 1 tick later. When the mob cannot update a path at the check, the recompute
+  waits until it can. The reference has the same wait for a block change 1 tick later. The
   reference already makes a recompute wait for up to 20 ticks.
-- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 tick when the
-  cooldown holds the recompute, and of 2 ticks otherwise.
+- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 or 2 ticks.
+  It accepts a longer shift only when the mob cannot update a path in a tick of that shift.
 
 ### PATH-DEV-005: Fence gates by the tag
 
