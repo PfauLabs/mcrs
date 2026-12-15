@@ -22,9 +22,7 @@ use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ClimateBox, ClimateSampleError};
 use mcrs_minecraft_worldgen_seed_map::{StructureIndex, extent};
-use mcrs_minecraft_worldgen_staging::{
-    ColumnBlocks, ColumnSource, FilledSnapshot, TerrainHeightmaps,
-};
+use mcrs_minecraft_worldgen_staging::{ColumnBlocks, FilledSnapshot, TerrainHeightmaps};
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::info_span;
@@ -261,7 +259,6 @@ fn pack(
         sections,
         terrain,
         maps,
-        source: ColumnSource::Generated,
         block_entities: Vec::new(),
         entities: Vec::new(),
         ticks: Vec::new(),

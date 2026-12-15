@@ -5,7 +5,6 @@ use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, StateMask};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, ColumnRegion, FilledSnapshot, RegionSnapshots, cell_index, merge_column, rank,
 };
@@ -280,7 +279,6 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let y_sections: Arc<[i32]> = Arc::from(vec![0i32]);
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
-    snapshot.source = ColumnSource::Saved;
     let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
     snapshot.block_entities = vec![GeneratedBlockEntity::Beehive {
         x: 20,
@@ -292,7 +290,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let merged = merge_column(snapshot.clone(), &[], &predicates()?, &has_block_entity);
     assert_eq!(
         merged.block_entities, snapshot.block_entities,
-        "a saved column's block entities reach its delivery"
+        "a snapshot's block entities reach its delivery"
     );
 
     let delta = Arc::new(ColumnDelta {

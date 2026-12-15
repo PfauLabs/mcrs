@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_staging::{ColumnBlocks, ColumnSource};
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
 };
@@ -388,17 +388,8 @@ impl GenerationStage {
         match result {
             StageResult::Planned(..) => {}
             StageResult::Filled(snapshot) => {
-                let source = snapshot.source;
                 self.store.insert_filled(*snapshot);
-                let stage = match source {
-                    ColumnSource::Saved => {
-                        let rungs = self.rungs();
-                        self.store.insert_saved(col, rungs);
-                        top_of_ladder(rungs)
-                    }
-                    ColumnSource::Generated => Stage::Filled,
-                };
-                self.store.set_stage(col, stage);
+                self.store.set_stage(col, Stage::Filled);
             }
             StageResult::Ran(rung, deltas) => {
                 for (target, delta) in deltas {

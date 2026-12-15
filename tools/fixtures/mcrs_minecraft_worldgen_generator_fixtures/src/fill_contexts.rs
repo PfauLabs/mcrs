@@ -13,7 +13,6 @@ use mcrs_minecraft_worldgen_generator::stages::{
 };
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     FilledSnapshot, RegionSnapshots, TerrainHeightmaps, region_column,
 };
@@ -221,7 +220,6 @@ pub fn flat_snapshot(
             .collect(),
         terrain,
         maps: None,
-        source: ColumnSource::Generated,
         block_entities: Vec::new(),
         entities: Vec::new(),
         ticks: Vec::new(),

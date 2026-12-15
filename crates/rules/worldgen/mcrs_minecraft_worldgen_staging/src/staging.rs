@@ -142,7 +142,6 @@ pub struct FilledSnapshot {
     pub sections: Vec<Option<SectionData>>,
     pub terrain: Option<TerrainHeightmaps>,
     pub maps: Option<ColumnHeightmapSet>,
-    pub source: ColumnSource,
     pub block_entities: Vec<GeneratedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
@@ -228,14 +227,6 @@ impl StagingStore {
     pub fn insert_filled(&mut self, snapshot: FilledSnapshot) {
         let col = snapshot.col;
         self.columns.entry(col).or_default().filled = Some(Arc::new(snapshot));
-    }
-
-    pub fn insert_saved(&mut self, col: ColumnPos, rungs: usize) {
-        let entry = self.columns.entry(col).or_default();
-        let Some(filled) = entry.filled.clone() else {
-            return;
-        };
-        entry.staged = vec![Some(filled); rungs];
     }
 
     pub(crate) fn insert_staged(
@@ -546,7 +537,6 @@ mod tests {
             sections: vec![None],
             terrain: None,
             maps: None,
-            source: ColumnSource::Generated,
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),
@@ -696,11 +686,10 @@ mod tests {
     }
 
     #[test]
-    fn eviction_drops_a_saved_column_s_block_entities() {
+    fn eviction_drops_a_column_s_block_entities() {
         let mut store = StagingStore::default();
         let col = ColumnPos::new(100, 0);
         let mut merged = bare(col);
-        merged.source = ColumnSource::Saved;
         merged.block_entities = vec![GeneratedBlockEntity::Beehive {
             x: 1600,
             y: 70,
@@ -714,13 +703,7 @@ mod tests {
 
         assert!(
             store.block_entities(col).is_empty(),
-            "eviction left a halo column's saved block entities behind"
+            "eviction left a halo column's block entities behind"
         );
     }
-}
-
-#[derive(Copy, Clone, Debug)]
-pub enum ColumnSource {
-    Saved,
-    Generated,
 }
