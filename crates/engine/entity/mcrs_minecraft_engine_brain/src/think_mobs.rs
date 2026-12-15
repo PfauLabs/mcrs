@@ -24,7 +24,6 @@ use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_volume::BlockVolume;
 
 use crate::BlockGoalWorld;
 use crate::BrainCadence;
@@ -75,13 +74,13 @@ pub(crate) struct ThinkScratch {
     evaluations: u64,
 }
 
-struct AiTick<'a, V, B: 'static> {
+struct AiTick<'a, B: 'static> {
     tick: u64,
     seed: WorldSeed,
     max_lag: u8,
     players: &'a PlayerTable,
     panic_causes: &'a BrainPanicCauses<B>,
-    world: &'a BlockGoalWorld<'a, V>,
+    world: &'a BlockGoalWorld<'a, DimensionView<'a>>,
 }
 
 pub(crate) fn think_mobs<B>(
@@ -132,9 +131,9 @@ pub(crate) fn think_mobs<B>(
     window.record(tick, mobs, evaluations);
 }
 
-impl<V: BlockVolume, B> AiTick<'_, V, B>
+impl<B> AiTick<'_, B>
 where
-    B: for<'a> MobBrain<BlockGoalWorld<'a, V>> + Send + Sync + 'static,
+    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     fn think(&self, scratch: &mut ThinkScratch, mind: Mind<'_, B>) {
         let (id, state, vitals, hits, brain, mut intent, mind, cadence, wake, pending) = mind;
