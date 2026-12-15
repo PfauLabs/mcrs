@@ -11,9 +11,7 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_scheduled_tick::{Kinds, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_volume::{
-    BiomeVolume, BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume,
-};
+use mcrs_minecraft_volume::{BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
@@ -30,7 +28,7 @@ mod states;
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
 pub use decoration::ColumnDecoration;
-pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses, FarBiomeError, Refusal};
+pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
@@ -48,7 +46,6 @@ impl Kinds for GenerationKinds {
 pub trait WorldGenVolume:
     BlockVolumeMut
     + HeightVolume
-    + BiomeVolume
     + ScheduleTicks<GenerationKinds>
     + BlockEntityVolumeMut<BlockEntity = GeneratedBlockEntity>
 {
@@ -76,7 +73,7 @@ pub trait WorldGenVolume:
         scan_height_at_least(self, kind, xs, zs, floor, refused)
     }
 
-    fn far_biome(&mut self, p: BlockPos) -> Result<u16, FarBiomeError>;
+    fn biome(&mut self, p: BlockPos) -> u16;
 
     fn extent(&self) -> HeightContext;
 

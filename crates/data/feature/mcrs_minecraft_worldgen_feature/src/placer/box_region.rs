@@ -6,8 +6,8 @@
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks};
 use mcrs_minecraft_volume::{
-    Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, BoxVolume, Denied, HeightVolume,
-    Unavailable, Volume, VoxelStore, VoxelStoreMut,
+    Access, BlockEntityVolume, BlockEntityVolumeMut, BoxVolume, Denied, HeightVolume, Unavailable,
+    Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
@@ -16,7 +16,7 @@ use mcrs_minecraft_value_provider::HeightContext;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
-use super::{FarBiomeError, GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
+use super::{GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
 
 fn test_state(voxel: VoxelId) -> BlockStateId {
     BlockStateId::checked(voxel.0, StateCount::default().0).expect("a test world has no table")
@@ -117,12 +117,6 @@ impl HeightVolume for BoxRegion {
     }
 }
 
-impl BiomeVolume for BoxRegion {
-    fn biome_at(&self, _: BlockPos) -> Result<u16, Unavailable> {
-        Ok(self.biome)
-    }
-}
-
 impl ScheduleTicks<GenerationKinds> for BoxRegion {
     fn schedule_tick(&mut self, tick: PendingTick<GenerationKinds>) -> Result<(), Denied> {
         if !self.contains(tick.pos()) {
@@ -174,8 +168,8 @@ impl BlockEntityVolumeMut for BoxRegion {
 }
 
 impl WorldGenVolume for BoxRegion {
-    fn far_biome(&mut self, _: BlockPos) -> Result<u16, FarBiomeError> {
-        Ok(self.biome)
+    fn biome(&mut self, _: BlockPos) -> u16 {
+        self.biome
     }
 
     fn extent(&self) -> HeightContext {

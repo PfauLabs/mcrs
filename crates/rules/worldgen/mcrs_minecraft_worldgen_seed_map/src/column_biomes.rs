@@ -6,7 +6,7 @@ use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
-use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache, obfuscate_seed};
+use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache, obfuscate_seed, upscale_at};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
@@ -113,6 +113,22 @@ impl ColumnBiomes {
             ),
             Self::None => UNSOURCED_BIOME,
         }
+    }
+
+    pub fn stored_biome_at(
+        &self,
+        noise_router: &NoiseRouter,
+        buffers: &mut BiomeBuffers,
+        zoom_seed: i64,
+        sections: Range<i32>,
+        at: BlockPos,
+    ) -> u8 {
+        let Range { start, end } = sections;
+        let y = at.y.min(end * 16 - 1).max(start * 16);
+        upscale_at(zoom_seed, BlockPos::new(at.x, y, at.z), |quart| {
+            let row = quart.y.min(end * 4 - 1).max(start * 4);
+            self.source_biome_at(noise_router, buffers, QuartPos::new(quart.x, row, quart.z))
+        })
     }
 }
 

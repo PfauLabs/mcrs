@@ -15,6 +15,18 @@ pub fn quart_cell(zoom_seed: i64, pos: BlockPos) -> QuartPos {
     })
 }
 
+pub fn upscale_at<B: Copy>(
+    zoom_seed: i64,
+    pos: BlockPos,
+    noise_biome: impl FnMut(QuartPos) -> B,
+) -> B {
+    let corners = cell_corners(pos, noise_biome);
+    let fiddles = cell_corners(pos, |corner| {
+        corner_fiddles(zoom_seed, corner.x, corner.y, corner.z)
+    });
+    CellTerms::of(fiddles).nearest(&corners, pos)
+}
+
 fn cell_corners<B>(pos: BlockPos, mut corner: impl FnMut(QuartPos) -> B) -> [B; 8] {
     let (x, y, z) = ((pos.x - 2) >> 2, (pos.y - 2) >> 2, (pos.z - 2) >> 2);
     [
@@ -145,12 +157,9 @@ impl FiddleCache {
     }
 
     pub fn cell_terms(&mut self, pos: BlockPos) -> CellTerms {
-        let fiddles = cell_corners(pos, |corner| self.fiddles(corner.x, corner.y, corner.z));
-        CellTerms {
-            x: axis_terms(fiddles.map(|[x, _, _]| x), 4),
-            y: axis_terms(fiddles.map(|[_, y, _]| y), 2),
-            z: axis_terms(fiddles.map(|[_, _, z]| z), 1),
-        }
+        CellTerms::of(cell_corners(pos, |corner| {
+            self.fiddles(corner.x, corner.y, corner.z)
+        }))
     }
 }
 
@@ -161,6 +170,14 @@ pub struct CellTerms {
 }
 
 impl CellTerms {
+    fn of(fiddles: [[f64; 3]; 8]) -> Self {
+        Self {
+            x: axis_terms(fiddles.map(|[x, _, _]| x), 4),
+            y: axis_terms(fiddles.map(|[_, y, _]| y), 2),
+            z: axis_terms(fiddles.map(|[_, _, z]| z), 1),
+        }
+    }
+
     #[must_use]
     #[inline]
     pub fn nearest<B: Copy>(&self, corners: &[B; 8], pos: BlockPos) -> B {

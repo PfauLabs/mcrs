@@ -112,23 +112,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
     }
 
     pub fn biome(&mut self, p: BlockPos) -> u16 {
-        let refused = match self.volume.reach(p) {
-            Reach::OutsideArea => Denied::Outside,
-            Reach::Area | Reach::OutsideExtent => match self.volume.biome_at(p) {
-                Ok(biome) => return biome,
-                Err(why) => Denied::from(why),
-            },
-        };
-        match self.volume.far_biome(p) {
-            Ok(biome) => {
-                self.denied.record(p, AccessKind::Read, refused);
-                biome
-            }
-            Err(failure) => {
-                self.denied.record(p, AccessKind::Read, failure);
-                failure.substitute()
-            }
-        }
+        self.volume.biome(p)
     }
 
     pub fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool {

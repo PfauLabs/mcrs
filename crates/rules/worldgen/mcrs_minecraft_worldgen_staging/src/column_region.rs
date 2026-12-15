@@ -3,7 +3,6 @@ use std::ops::Range;
 
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::source::BiomeSource;
-use mcrs_minecraft_biome::zoom::quart_cell;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
@@ -14,13 +13,12 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
-    Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied,
-    HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
+    Access, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied, HeightVolume,
+    Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_feature::placer::{
-    FarBiomeError, FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates,
-    scan_height_at_least, set_held,
+    FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes};
@@ -238,22 +236,13 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         Some(heights.get(lx, lz))
     }
 
-    fn stored_biome(&self, p: BlockPos) -> Result<u16, Unavailable> {
-        let slot = region_slot(self.center, ColumnPos::new(p.x >> 4, p.z >> 4))
-            .ok_or(Unavailable::Outside)?;
-        let snapshot = self.snapshots.get(slot).ok_or(Unavailable::Outside)?;
-        let &first = snapshot.y_sections.first().ok_or(Unavailable::Unloaded)?;
+    fn stored_biome(&self, p: BlockPos) -> Option<u8> {
+        let slot = region_slot(self.center, ColumnPos::new(p.x >> 4, p.z >> 4))?;
+        let snapshot = self.snapshots.get(slot)?;
+        let &first = snapshot.y_sections.first()?;
         let (section, y) = column_cell(first, snapshot.y_sections.len(), p.y);
-        let (_, biomes) = snapshot
-            .sections
-            .get(section)
-            .and_then(Option::as_ref)
-            .ok_or(Unavailable::Unloaded)?;
-        let biome = biomes
-            .0
-            .get((p.x & 15) as usize, y, (p.z & 15) as usize)
-            .ok_or(Unavailable::Outside)?;
-        Ok(u16::from(biome))
+        let (_, biomes) = snapshot.sections.get(section)?.as_ref()?;
+        biomes.0.get((p.x & 15) as usize, y, (p.z & 15) as usize)
     }
 
     pub fn finish(self) -> Vec<(ColumnPos, ColumnDelta)> {
@@ -449,12 +438,6 @@ impl<D: Decoration> HeightVolume for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> BiomeVolume for ColumnRegion<'_, D> {
-    fn biome_at(&self, p: BlockPos) -> Result<u16, Unavailable> {
-        self.stored_biome(p)
-    }
-}
-
 impl<D: Decoration> BlockEntityVolume for ColumnRegion<'_, D> {
     type BlockEntity = GeneratedBlockEntity;
 
@@ -566,14 +549,22 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         Ok(())
     }
 
-    fn far_biome(&mut self, p: BlockPos) -> Result<u16, FarBiomeError> {
+    fn biome(&mut self, p: BlockPos) -> u16 {
+        if let Some(biome) = self.stored_biome(p) {
+            return u16::from(biome);
+        }
         let inputs = self.inputs;
-        let quart = quart_cell(inputs.zoom_seed, p);
-        Ok(u16::from(inputs.biomes.source_biome_at(
+        let sections = inputs
+            .y_sections
+            .first()
+            .map_or(0..0, |&first| first..first + inputs.y_sections.len() as i32);
+        u16::from(inputs.biomes.stored_biome_at(
             inputs.router,
             self.biome,
-            quart,
-        )))
+            inputs.zoom_seed,
+            sections,
+            p,
+        ))
     }
 
     fn extent(&self) -> HeightContext {

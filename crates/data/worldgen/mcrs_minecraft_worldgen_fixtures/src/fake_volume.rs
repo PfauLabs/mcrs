@@ -5,11 +5,9 @@ use std::sync::Arc;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_volume::{
-    Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
-};
+use mcrs_minecraft_volume::{Access, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut};
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedAccesses, FarBiomeError, GenerationKinds, Site, WorldGenVolume, WorldStates,
+    DeniedAccesses, GenerationKinds, Site, WorldGenVolume, WorldStates,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
@@ -92,12 +90,6 @@ impl HeightVolume for FakeVolume {
     }
 }
 
-impl BiomeVolume for FakeVolume {
-    fn biome_at(&self, _: BlockPos) -> Result<u16, Unavailable> {
-        Ok(0)
-    }
-}
-
 impl mcrs_minecraft_scheduled_tick::ScheduleTicks<GenerationKinds> for FakeVolume {
     fn schedule_tick(
         &mut self,
@@ -144,8 +136,8 @@ impl mcrs_minecraft_volume::BlockEntityVolumeMut for FakeVolume {
 }
 
 impl WorldGenVolume for FakeVolume {
-    fn far_biome(&mut self, _: BlockPos) -> Result<u16, FarBiomeError> {
-        Ok(0)
+    fn biome(&mut self, _: BlockPos) -> u16 {
+        0
     }
 
     fn extent(&self) -> HeightContext {

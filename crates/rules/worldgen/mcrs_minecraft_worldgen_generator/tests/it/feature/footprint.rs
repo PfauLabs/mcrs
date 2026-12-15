@@ -1,4 +1,4 @@
-use crate::fault::{Checked, Fault, OrFault};
+use crate::fault::{Checked, OrFault};
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
@@ -12,7 +12,7 @@ use mcrs_voxel::ColumnPos;
 use mcrs_voxel::SectionPos;
 
 use mcrs_minecraft_biome::quart_pos::QuartPos;
-use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
+use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, upscale_at};
 use mcrs_minecraft_heightmap::{build_column_heightmaps, heightmap_predicates};
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
@@ -33,10 +33,10 @@ use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
 use mcrs_minecraft_worldgen_staging::{Decoration, RingCubes};
 use mcrs_minecraft_worldgen_staging::{RegionInputs, stored_biome};
-use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 const CENTRE: ColumnPos = ColumnPos { x: 0, z: 0 };
 const Y_SECTIONS: [i32; 1] = [0];
+const FAR_SECTIONS: [i32; 4] = [0, 1, 2, 3];
 
 fn idle_program() -> Checked<FeatureProgram> {
     let (_, registry) = build_beta_biome_source()?;
@@ -56,17 +56,26 @@ fn empty_region() -> Checked<RegionSnapshots> {
     }))
 }
 
+#[derive(Clone, Copy)]
 struct FarRead {
     at: BlockPos,
     biome: u8,
 }
 
-fn far_read_on_an_edge(router: &NoiseRouter, biomes: &ColumnBiomes) -> Checked<FarRead> {
+struct FarReads {
+    edge: FarRead,
+    beneath: FarRead,
+    end_row: Option<FarRead>,
+}
+
+fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) -> Checked<FarReads> {
     let zoom_seed = obfuscate_seed(router.world_seed as i64);
-    let y_sections = dimension_y_sections(router, router.noise.min_y, 0);
-    let first = *y_sections.first().or_fault("a dimension has a section")?;
+    let first = *y_sections.first().or_fault("the region has a section")?;
+    let bottom = first * 16;
+    let top = bottom + 16 * y_sections.len() as i32;
     let mut point = BiomeBuffers::default();
     let mut source = |quart: QuartPos| biomes.source_biome_at(router, &mut point, quart);
+    let (mut edge, mut beneath, mut end_row) = (None, None, None);
     for x in 2..40 {
         let col = ColumnPos::new(x, -3);
         let (stored, _) = column_biome_palettes(
@@ -74,47 +83,52 @@ fn far_read_on_an_edge(router: &NoiseRouter, biomes: &ColumnBiomes) -> Checked<F
             biomes,
             None,
             col,
-            &y_sections,
+            y_sections,
             &mut FiddleCache::default(),
             &mut BiomeBuffers::default(),
         )?;
-        let blocks = (0..16).flat_map(|z| {
-            [first * 16 + 37, 70]
-                .into_iter()
-                .flat_map(move |y| (0..16).map(move |x| (x, y, z)))
-        });
-        for (x, y, z) in blocks {
-            let at = BlockPos::new(col.x * 16 + x, y, col.z * 16 + z);
+        let blocks = |ys: [i32; 2]| {
+            (0..16).flat_map(move |z| {
+                ys.into_iter().flat_map(move |y| {
+                    (0..16).map(move |x| BlockPos::new(col.x * 16 + x, y, col.z * 16 + z))
+                })
+            })
+        };
+        let stored_at = |at: BlockPos| stored_biome(&stored, first, at.x, at.y, at.z);
+        for at in blocks([bottom + 5, top - 6]) {
+            let biome = stored_at(at);
             let naive = QuartPos::new(at.x >> 2, at.y >> 2, at.z >> 2);
-            let zoomed = quart_cell(zoom_seed, at);
-            let biome = stored_biome(&stored, first, at.x, at.y, at.z);
-            if zoomed != naive && biome != 0 && source(zoomed) != source(naive) {
-                return Ok(FarRead { at, biome });
+            if edge.is_none() && biome != 0 && source(naive) != biome {
+                edge = Some(FarRead { at, biome });
+            }
+            let below = BlockPos::new(at.x, bottom - 1 - (at.x & 31), at.z);
+            let clamped = stored_at(below);
+            if beneath.is_none() && upscale_at(zoom_seed, below, &mut source) != clamped {
+                beneath = Some(FarRead {
+                    at: below,
+                    biome: clamped,
+                });
             }
         }
-    }
-    Err(Fault::new("no column of the search holds a biome edge"))
-}
-
-fn beneath_the_area(
-    router: &NoiseRouter,
-    biomes: &ColumnBiomes,
-    above: BlockPos,
-    floor: i32,
-) -> Checked<Option<(BlockPos, u8)>> {
-    let zoom_seed = obfuscate_seed(router.world_seed as i64);
-    let mut point = BiomeBuffers::default();
-    let mut source =
-        |at: BlockPos| biomes.source_biome_at(router, &mut point, quart_cell(zoom_seed, at));
-    let clamped = source(BlockPos::new(above.x, floor, above.z));
-    for y in (router.noise.min_y..floor).rev().step_by(4) {
-        let at = BlockPos::new(above.x, y, above.z);
-        let unclamped = source(at);
-        if unclamped != clamped {
-            return Ok(Some((at, unclamped)));
+        for at in blocks([bottom, top - 1]) {
+            let biome = stored_at(at);
+            if end_row.is_none() && upscale_at(zoom_seed, at, &mut source) != biome {
+                end_row = Some(FarRead { at, biome });
+            }
+        }
+        if let (Some(edge), Some(beneath), Some(end_row)) = (&edge, &beneath, &end_row) {
+            return Ok(FarReads {
+                edge: *edge,
+                beneath: *beneath,
+                end_row: Some(*end_row),
+            });
         }
     }
-    Ok(None)
+    Ok(FarReads {
+        edge: edge.or_fault("no column of the search holds a biome edge")?,
+        beneath: beneath.or_fault("no read beneath the extent depends on the clamp")?,
+        end_row,
+    })
 }
 
 #[test]
@@ -130,20 +144,20 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     let cases = [
         ("FEA-BND-003 block", Read::Block, [0, 8, -17], 1),
         ("in the area", Read::Block, [31, 8, -16], 1),
-        ("FEA-BND-003 biome", Read::Biome, [32, 4, 0], 2),
+        ("FEA-BND-007 biome", Read::Biome, [32, 4, 0], 1),
         (
             "a biome above the top in the area",
             Read::Biome,
             [0, 40, 0],
-            2,
+            1,
         ),
-        ("FEA-BND-003 heightmap", Read::Height, [32, 0, 0], 3),
-        ("a heightmap in the area", Read::Height, [31, 0, 0], 3),
+        ("FEA-BND-003 heightmap", Read::Height, [32, 0, 0], 2),
+        ("a heightmap in the area", Read::Height, [31, 0, 0], 2),
         (
             "FEA-BND-003 heightmap scan",
             Read::HeightScan,
             [40, 0, 0],
-            4,
+            3,
         ),
     ];
 
@@ -201,32 +215,31 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     }
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
     site.set(BlockPos::new(-33, 4, 0), dirt);
-    assert_eq!(site.denied.count(), 5);
+    assert_eq!(site.denied.count(), 4);
     assert_eq!(
         site.denied.first(),
         Some(DeniedAccess {
             at: BlockPos::new(0, 8, -17),
             kind: AccessKind::Read,
-            why: Denied::Outside.into()
+            why: Denied::Outside
         }),
         "FEA-BND-005 names the first read or write outside the area"
     );
-    far_biome_reads_follow_the_zoom(&snapshots, &inputs, &decoration).unwrap();
+    far_biome_reads_are_the_stored_biome_of_their_column(&snapshots, &inputs, &decoration).unwrap();
 }
 
-fn far_biome_reads_follow_the_zoom(
+fn far_biome_reads_are_the_stored_biome_of_their_column(
     snapshots: &RegionSnapshots,
     inputs: &RegionInputs<'_>,
     decoration: &impl Decoration,
 ) -> Checked<()> {
-    use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccess};
-
     let beta = build_beta_router()?;
     let overworld = build_settings_router("overworld", 2)?;
     let (beta_source, _) = build_beta_biome_source()?;
     let table = preset_tables()
         .get(parameter_list_id("minecraft:overworld"))
         .or_fault("the overworld parameter list is a preset")?;
+    let mut vertical = Vec::new();
     let sources = [
         (
             "Beta",
@@ -239,14 +252,17 @@ fn far_biome_reads_follow_the_zoom(
             ColumnBiomes::MultiNoise(Arc::clone(table)),
         ),
     ];
-    let mut vertical = Vec::new();
     for (name, router, biomes) in &sources {
-        let far = far_read_on_an_edge(router, biomes)?;
-        let zoom_seed = obfuscate_seed(router.world_seed as i64);
+        let FarReads {
+            edge,
+            beneath,
+            end_row,
+        } = far_reads(router, biomes, &FAR_SECTIONS)?;
         let inputs = RegionInputs {
             biomes,
             router,
-            zoom_seed,
+            zoom_seed: obfuscate_seed(router.world_seed as i64),
+            y_sections: &FAR_SECTIONS,
             ..*inputs
         };
         let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
@@ -268,43 +284,28 @@ fn far_biome_reads_follow_the_zoom(
             denied: &mut denied,
             rng: &mut rng,
         };
-        assert_eq!(
-            site.biome(far.at),
-            u16::from(far.biome),
-            "{name}: FEA-BND-003 reads the zoom over source biomes at {}",
-            far.at
-        );
-        assert_eq!(
-            site.denied.first(),
-            Some(DeniedAccess {
-                at: far.at,
-                kind: AccessKind::Read,
-                why: Denied::Outside.into()
-            }),
-            "{name}: FEA-BND-005 records the far biome read"
-        );
-        let floor = site.volume.extent().min_y;
-        let deep = beneath_the_area(router, biomes, far.at, floor)?;
-        let mut recorded = 1;
-        if let Some((at, unclamped)) = deep {
+        let end_row = end_row
+            .inspect(|_| vertical.push(*name))
+            .map(|read| ("the end row of the extent", read));
+        let reads = [("an edge", edge), ("beneath the extent", beneath)];
+        for (case, read) in reads.into_iter().chain(end_row) {
             assert_eq!(
-                site.biome(at),
-                u16::from(unclamped),
-                "{name}: the far read at {at} has no vertical clamp"
+                site.biome(read.at),
+                u16::from(read.biome),
+                "{name}, {case}: FEA-BND-007 reads the stored biome at {}",
+                read.at
             );
-            recorded += 1;
-            vertical.push(*name);
         }
         assert_eq!(
             site.denied.count(),
-            recorded,
-            "{name}: each far read is recorded"
+            0,
+            "{name}: FEA-BND-007 records no biome read"
         );
     }
     assert_eq!(
         vertical,
         ["multi noise"],
-        "the multi noise source varies with depth below the area, and the Beta source does not"
+        "the multi noise source varies with depth, so the clamp of the quart rows decides its end rows"
     );
     Ok(())
 }
@@ -516,7 +517,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
         Some(DeniedAccess {
             at: BlockPos::new(32, 4, 0),
             kind: AccessKind::Write,
-            why: Denied::Outside.into()
+            why: Denied::Outside
         }),
         "FEA-BND-005 names the first write outside the area"
     );
