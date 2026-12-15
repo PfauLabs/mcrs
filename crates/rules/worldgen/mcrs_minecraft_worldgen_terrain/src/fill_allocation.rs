@@ -2,7 +2,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::LazyLock;
 
-use crate::{FillBuffers, FillCache, FillWorker, fill_column_blocks};
+use crate::{FillBuffers, FillCache, FillWorker};
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
@@ -62,8 +62,8 @@ fn fill(worker: &mut FillWorker, terrain: &NoiseTerrain, y_sections: &[i32], (x,
         cells,
         ..
     } = buffers;
-    let filled = fill_column_blocks(
-        column, x, z, y_sections, terrain, cells, None, cache, density, fluid,
+    let filled = cache.fill_column_blocks(
+        column, x, z, y_sections, terrain, cells, None, density, fluid,
     );
     std::hint::black_box(&filled.tops);
 }

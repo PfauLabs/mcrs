@@ -23,7 +23,6 @@ use mcrs_minecraft_worldgen_seed_map::extent;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{
     BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, beta_surface_rng,
-    fill_column_dense_any,
 };
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, SourceWindow};
 use mcrs_minecraft_worldgen_terrain::{
@@ -118,22 +117,22 @@ fn generate_chunk(
     let t = Instant::now();
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
-    let biome_palette = fill_column_dense_any(
-        column,
-        chunk_x,
-        chunk_z,
-        y_sections,
-        terrain,
-        &mut cells,
-        &ColumnBiomes::new(Some(biome_source), None, None).unwrap(),
-        None,
-        None,
-        &mut FillCache::default(),
-        &mut DensityBuffers::default(),
-        &mut fluid_ws,
-        &mut BiomeBuffers::default(),
-    )
-    .biomes;
+    let biome_palette = FillCache::default()
+        .fill_column_dense_any(
+            column,
+            chunk_x,
+            chunk_z,
+            y_sections,
+            terrain,
+            &mut cells,
+            &ColumnBiomes::new(Some(biome_source), None, None).unwrap(),
+            None,
+            None,
+            &mut DensityBuffers::default(),
+            &mut fluid_ws,
+            &mut BiomeBuffers::default(),
+        )
+        .biomes;
     stages.terrain = t.elapsed().as_secs_f64() * 1000.0;
 
     let t = Instant::now();
@@ -212,7 +211,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
-    let _ = fill_column_dense_any(
+    let _ = FillCache::default().fill_column_dense_any(
         &mut column,
         0,
         0,
@@ -222,7 +221,6 @@ fn report_content(y_sections: &[i32], seed: u64) {
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
         None,
         None,
-        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         &mut fluid_ws,
         &mut BiomeBuffers::default(),

@@ -15,7 +15,6 @@ pub use beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 pub use chunk_lattice::DensityBuffers;
 pub use column_fill::{
     FillCache, FilledBlocks, FilledColumn, NO_TOP, column_fluid_field, cover_fill_group,
-    fill_column_blocks, fill_column_dense_any, generate_column,
 };
 pub use generation_planner::{
     ColumnCarving, ColumnPlan, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs, PlanJob,
@@ -29,7 +28,7 @@ pub use modern_carvers::{
 pub use surface::{SurfaceIds, SurfaceStates, apply_material_surface, spans_dimension};
 pub use terrain_column::{
     FillBuffers, FillWorker, apply_beta_surface, beta_surface_rng, build_terrain_heightmaps,
-    fill_group_climate, fill_pooled,
+    fill_group_climate, fill_pooled, generate_column,
 };
 pub use terrain_plan::{
     ColumnGenerator, ColumnProgram, NoiseCarvers, TerrainContext, TerrainInputs, TerrainPlan,

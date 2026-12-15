@@ -25,9 +25,7 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
-use mcrs_minecraft_worldgen_terrain::{
-    SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
-};
+use mcrs_minecraft_worldgen_terrain::{SurfaceIds, SurfaceStates, apply_material_surface};
 
 use mcrs_minecraft_registry_fixtures::{
     biome_id, biomes_of, corpus, corpus_biomes, test_registries,
@@ -155,7 +153,7 @@ fn run_pinned(
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let mut filled = fill_column_dense_any(
+            let mut filled = FillCache::default().fill_column_dense_any(
                 column,
                 cx,
                 cz,
@@ -165,7 +163,6 @@ fn run_pinned(
                 &ColumnBiomes::new(Some(source), None, None).unwrap(),
                 None,
                 None,
-                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut BiomeBuffers::default(),
@@ -277,7 +274,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let filled = fill_column_dense_any(
+            let filled = FillCache::default().fill_column_dense_any(
                 &mut column,
                 cx,
                 cz,
@@ -287,7 +284,6 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &natural,
                 None,
                 None,
-                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut BiomeBuffers::default(),
@@ -315,7 +311,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
             let source = fixed_source(registry, &names[dominant as usize]);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let pinned_fill = fill_column_dense_any(
+            let pinned_fill = FillCache::default().fill_column_dense_any(
                 &mut column,
                 cx,
                 cz,
@@ -325,7 +321,6 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &ColumnBiomes::new(Some(&source), None, None).unwrap(),
                 None,
                 None,
-                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut BiomeBuffers::default(),

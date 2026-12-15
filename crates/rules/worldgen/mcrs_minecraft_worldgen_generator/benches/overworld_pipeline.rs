@@ -34,7 +34,7 @@ use mcrs_minecraft_worldgen_terrain::{
     ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    FilledColumn, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
+    FilledColumn, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface,
 };
 
 use mcrs_minecraft_registry_fixtures::{biome_id, biomes_of, corpus, registries_over};
@@ -191,7 +191,7 @@ fn fill_bare<'a>(
     z: i32,
     fluid: &'a mut Workspace,
 ) -> FilledColumn<'a> {
-    fill_column_dense_any(
+    FillCache::default().fill_column_dense_any(
         column,
         x,
         z,
@@ -201,7 +201,6 @@ fn fill_bare<'a>(
         &ColumnBiomes::None,
         None,
         None,
-        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         fluid,
         &mut BiomeBuffers::default(),

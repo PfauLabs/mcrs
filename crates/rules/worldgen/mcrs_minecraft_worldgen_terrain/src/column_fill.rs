@@ -1,9 +1,8 @@
 use crate::chunk_lattice::{CellFill, DensityBuffers, KEPT_COLUMNS, LatticePlanes, chunk_cells};
-use crate::terrain_column::{FillBuffers, FillWorker};
 use glam::IVec3;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
@@ -20,9 +19,9 @@ use mcrs_voxel::ColumnPos;
 
 pub struct FillCache {
     owner: Option<RouterKey>,
-    pub(crate) planes: LatticePlanes,
-    pub(crate) aquifer: AquiferMemory,
-    pub(crate) fiddle: FiddleCache,
+    planes: LatticePlanes,
+    aquifer: AquiferMemory,
+    fiddle: FiddleCache,
 }
 
 impl Default for FillCache {
@@ -54,6 +53,86 @@ impl FillCache {
         mcrs_lint,
         expect(
             mcrs::too_many_arguments,
+            reason = "independent inputs of one dense fill"
+        )
+    )]
+    pub fn fill_column_dense_any<'a>(
+        &mut self,
+        column: &mut ColumnBlocks,
+        section_x: i32,
+        section_z: i32,
+        y_sections: &[i32],
+        terrain: &'a NoiseTerrain,
+        cells: &'a mut AquiferCells,
+        biomes: &ColumnBiomes,
+        climate: Option<&ClimateBox>,
+        beard: Option<&Beard>,
+        density: &mut DensityBuffers,
+        fluid: &'a mut Workspace,
+        biome_buffers: &mut BiomeBuffers,
+    ) -> FilledColumn<'a> {
+        let (biomes, material_surface) = column_biome_palettes(
+            &terrain.router,
+            biomes,
+            climate,
+            ColumnPos::new(section_x, section_z),
+            y_sections,
+            &mut self.fiddle,
+            biome_buffers,
+        );
+        let FilledBlocks { tops, fluid } = self.fill_column_blocks(
+            column, section_x, section_z, y_sections, terrain, cells, beard, density, fluid,
+        );
+        FilledColumn {
+            biomes,
+            tops,
+            material_surface,
+            fluid,
+        }
+    }
+
+    #[cfg_attr(
+        mcrs_lint,
+        expect(
+            mcrs::too_many_arguments,
+            reason = "independent inputs of one dense fill"
+        )
+    )]
+    pub fn fill_column_blocks<'a>(
+        &mut self,
+        column: &mut ColumnBlocks,
+        section_x: i32,
+        section_z: i32,
+        y_sections: &[i32],
+        terrain: &'a NoiseTerrain,
+        cells: &'a mut AquiferCells,
+        beard: Option<&Beard>,
+        density: &mut DensityBuffers,
+        fluid: &'a mut Workspace,
+    ) -> FilledBlocks<'a> {
+        self.retarget(&terrain.router);
+        let block_x = section_x * 16;
+        let block_z = section_z * 16;
+        column.reset(y_sections);
+
+        let mut tops = [NO_TOP; 256];
+        let mut fluid =
+            column_fluid_field(terrain, cells, fluid, block_x, block_z, &mut self.aquifer);
+        self.fill_column(
+            column, block_x, block_z, terrain, &mut tops, &mut fluid, beard, density,
+        );
+        self.keep_fluid(&fluid);
+        FilledBlocks { tops, fluid }
+    }
+
+    pub(crate) fn keep_fluid(&mut self, fluid: &FluidField<'_>) {
+        fluid.keep_memory(&mut self.aquifer);
+    }
+
+    #[cfg_attr(
+        mcrs_lint,
+        expect(
+            mcrs::too_many_arguments,
             reason = "independent inputs of one column fill"
         )
     )]
@@ -68,7 +147,6 @@ impl FillCache {
         beard: Option<&Beard>,
         fill: &mut DensityBuffers,
     ) {
-        self.retarget(&terrain.router);
         let noise_router = &terrain.router;
         let default_block = noise_router.default_block_state;
 
@@ -288,112 +366,9 @@ fn fill_blocks(
     }
 }
 
-#[cfg_attr(
-    feature = "telemetry-tracy",
-    tracing::instrument(name = "world::column_gen", skip_all)
-)]
-pub fn generate_column(
-    section_x: i32,
-    section_z: i32,
-    y_sections: &[i32],
-    terrain: &NoiseTerrain,
-    biomes: &ColumnBiomes,
-    worker: &mut FillWorker,
-) -> Vec<Option<(BlockPalette, BiomePalette)>> {
-    let FillWorker { buffers, cache } = worker;
-    let FillBuffers {
-        column,
-        density,
-        fluid,
-        climate,
-        cells,
-        ..
-    } = buffers;
-    let filled = fill_column_dense_any(
-        column, section_x, section_z, y_sections, terrain, cells, biomes, None, None, cache,
-        density, fluid, climate,
-    );
-
-    column.into_sections(&filled.biomes)
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one dense fill"
-    )
-)]
-pub fn fill_column_dense_any<'a>(
-    column: &mut ColumnBlocks,
-    section_x: i32,
-    section_z: i32,
-    y_sections: &[i32],
-    terrain: &'a NoiseTerrain,
-    cells: &'a mut AquiferCells,
-    biomes: &ColumnBiomes,
-    climate: Option<&ClimateBox>,
-    beard: Option<&Beard>,
-    cache: &mut FillCache,
-    density: &mut DensityBuffers,
-    fluid: &'a mut Workspace,
-    biome_buffers: &mut BiomeBuffers,
-) -> FilledColumn<'a> {
-    let (biomes, material_surface) = column_biome_palettes(
-        &terrain.router,
-        biomes,
-        climate,
-        ColumnPos::new(section_x, section_z),
-        y_sections,
-        &mut cache.fiddle,
-        biome_buffers,
-    );
-    let FilledBlocks { tops, fluid } = fill_column_blocks(
-        column, section_x, section_z, y_sections, terrain, cells, beard, cache, density, fluid,
-    );
-    FilledColumn {
-        biomes,
-        tops,
-        material_surface,
-        fluid,
-    }
-}
-
 pub struct FilledBlocks<'a> {
     pub tops: [i32; 256],
     pub fluid: FluidField<'a>,
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one dense fill"
-    )
-)]
-pub fn fill_column_blocks<'a>(
-    column: &mut ColumnBlocks,
-    section_x: i32,
-    section_z: i32,
-    y_sections: &[i32],
-    terrain: &'a NoiseTerrain,
-    cells: &'a mut AquiferCells,
-    beard: Option<&Beard>,
-    cache: &mut FillCache,
-    density: &mut DensityBuffers,
-    fluid: &'a mut Workspace,
-) -> FilledBlocks<'a> {
-    let block_x = section_x * 16;
-    let block_z = section_z * 16;
-    column.reset(y_sections);
-
-    let mut tops = [NO_TOP; 256];
-    let mut fluid = column_fluid_field(terrain, cells, fluid, block_x, block_z, &mut cache.aquifer);
-    cache.fill_column(
-        column, block_x, block_z, terrain, &mut tops, &mut fluid, beard, density,
-    );
-    fluid.keep_memory(&mut cache.aquifer);
-    FilledBlocks { tops, fluid }
 }
 
 pub fn column_fluid_field<'a>(

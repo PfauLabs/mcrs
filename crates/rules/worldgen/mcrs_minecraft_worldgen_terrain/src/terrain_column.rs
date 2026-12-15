@@ -1,6 +1,6 @@
 use crate::beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 use crate::chunk_lattice::DensityBuffers;
-use crate::column_fill::{FillCache, fill_column_dense_any};
+use crate::column_fill::FillCache;
 use crate::generation_planner::{ColumnCarving, ColumnPlan};
 use crate::modern_carvers::{TerrainCarving, carve_unsurfaced};
 use crate::surface::{apply_material_surface, spans_dimension};
@@ -9,7 +9,7 @@ use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_c
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_heightmap::{
     HeightmapKinds, HeightmapPredicates, build_column_heightmaps, build_dense_heightmaps,
 };
@@ -57,6 +57,35 @@ impl Default for FillBuffers {
 pub struct FillWorker {
     pub buffers: FillBuffers,
     pub cache: FillCache,
+}
+
+#[cfg_attr(
+    feature = "telemetry-tracy",
+    tracing::instrument(name = "world::column_gen", skip_all)
+)]
+pub fn generate_column(
+    section_x: i32,
+    section_z: i32,
+    y_sections: &[i32],
+    terrain: &NoiseTerrain,
+    biomes: &ColumnBiomes,
+    worker: &mut FillWorker,
+) -> Vec<Option<(BlockPalette, BiomePalette)>> {
+    let FillWorker { buffers, cache } = worker;
+    let FillBuffers {
+        column,
+        density,
+        fluid,
+        climate,
+        cells,
+        ..
+    } = buffers;
+    let filled = cache.fill_column_dense_any(
+        column, section_x, section_z, y_sections, terrain, cells, biomes, None, None, density,
+        fluid, climate,
+    );
+
+    column.into_sections(&filled.biomes)
 }
 
 pub fn build_terrain_heightmaps(
@@ -152,7 +181,7 @@ pub fn fill_pooled(
     let beard = column_beard(index, col, &plan);
     let mut filled = {
         let _gen = info_span!("world::column_gen").entered();
-        fill_column_dense_any(
+        cache.fill_column_dense_any(
             column,
             col.x,
             col.z,
@@ -162,7 +191,6 @@ pub fn fill_pooled(
             &ctx.program.biomes,
             climate,
             beard.as_ref(),
-            cache,
             density,
             fluid,
             climate_ws,
@@ -228,7 +256,7 @@ pub fn fill_pooled(
             }
         }
     }
-    filled.fluid.keep_memory(&mut cache.aquifer);
+    cache.keep_fluid(&filled.fluid);
 
     let terrain = terrain_maps(ctx, column);
 
