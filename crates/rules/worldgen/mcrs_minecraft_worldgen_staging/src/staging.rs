@@ -44,7 +44,7 @@ impl TerrainHeightmaps {
         }
     }
 
-    pub fn solid_reaches(&self, xs: Range<i32>, zs: Range<i32>, floor: i32) -> bool {
+    pub(crate) fn solid_reaches(&self, xs: Range<i32>, zs: Range<i32>, floor: i32) -> bool {
         if self.solid_highest < floor {
             return false;
         }
@@ -230,10 +230,6 @@ impl StagingStore {
         self.columns.entry(col).or_default().filled = Some(Arc::new(snapshot));
     }
 
-    pub fn filled(&self, col: ColumnPos) -> Option<&Arc<FilledSnapshot>> {
-        self.columns.get(&col)?.filled.as_ref()
-    }
-
     pub fn insert_saved(&mut self, col: ColumnPos, rungs: usize) {
         let entry = self.columns.entry(col).or_default();
         let Some(filled) = entry.filled.clone() else {
@@ -390,7 +386,7 @@ pub fn merge_column(
     mut merged: FilledSnapshot,
     deltas: &[Arc<ColumnDelta>],
     predicates: &HeightmapPredicates,
-    has_block_entity: Option<&StateMask>,
+    has_block_entity: &StateMask,
 ) -> FilledSnapshot {
     let _span = info_span!("world::column_merge").entered();
     let block_entities = std::mem::take(&mut merged.block_entities);
@@ -455,7 +451,7 @@ pub fn merge_column(
 fn settle_block_entities<'a>(
     entities: impl Iterator<Item = &'a GeneratedBlockEntity>,
     merged: &FilledSnapshot,
-    has_block_entity: Option<&StateMask>,
+    has_block_entity: &StateMask,
 ) -> Vec<GeneratedBlockEntity> {
     let mut settled: Vec<GeneratedBlockEntity> = Vec::new();
     for entity in entities {
@@ -467,16 +463,16 @@ fn settle_block_entities<'a>(
             None => settled.push(entity.clone()),
         }
     }
-    if let Some(mask) = has_block_entity {
-        settled.retain(|entity| {
-            let at = entity.position();
-            let local = LocalPos::from(at);
-            merged
-                .slot(at.y)
-                .and_then(|slot| merged.sections.get(slot)?.as_ref())
-                .is_some_and(|(blocks, _)| mask.contains(blocks.0.get_local(local).0 as usize))
-        });
-    }
+    settled.retain(|entity| {
+        let at = entity.position();
+        let local = LocalPos::from(at);
+        merged
+            .slot(at.y)
+            .and_then(|slot| merged.sections.get(slot)?.as_ref())
+            .is_some_and(|(blocks, _)| {
+                has_block_entity.contains(blocks.0.get_local(local).0 as usize)
+            })
+    });
     settled
 }
 

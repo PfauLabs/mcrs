@@ -1,8 +1,13 @@
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
+use rustc_hash::FxHashMap;
+
+pub type SurviveRules = FxHashMap<Id<Block>, SurviveRule>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurviveFamily {
@@ -154,7 +159,7 @@ impl SurviveRule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use crate::placer::mask_of;
 
     const AIR: VoxelId = VoxelId(0);
     const DIRT: VoxelId = VoxelId(1);

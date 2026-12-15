@@ -1,7 +1,7 @@
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
-use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, StateMask};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -77,7 +77,8 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
         &snapshots,
         &mut column,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -145,7 +146,8 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
         &snapshots,
         &mut column,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -180,7 +182,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
             ticks: Vec::new(),
         })],
         &predicates()?,
-        None,
+        &StateMask::default(),
     );
     assert_eq!(merged.entities, vec![neighbour]);
     Ok(())
@@ -216,7 +218,7 @@ fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
         snapshot.clone(),
         &store.deltas(col, 0),
         &predicates()?,
-        None,
+        &StateMask::default(),
     );
     let (palette, _) = merged.sections[0].as_ref().expect("the section survives");
     assert_eq!(
@@ -252,7 +254,12 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
         entities: Vec::new(),
         ticks: Vec::new(),
     });
-    let merged = merge_column(snapshot, std::slice::from_ref(&delta), &predicates()?, None);
+    let merged = merge_column(
+        snapshot,
+        std::slice::from_ref(&delta),
+        &predicates()?,
+        &StateMask::default(),
+    );
     let rebuilt = build_column_heightmaps(&merged.sections, &y_sections, &predicates()?)
         .expect("the column has sections");
     let kept = merged.maps.expect("the column keeps its maps");
@@ -274,14 +281,15 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
     let col = ColumnPos::new(1, -1);
     let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
     snapshot.source = ColumnSource::Saved;
+    let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
     snapshot.block_entities = vec![GeneratedBlockEntity::Beehive {
         x: 20,
-        y: 70,
+        y: 7,
         z: -10,
         bees: Vec::new(),
     }];
 
-    let merged = merge_column(snapshot.clone(), &[], &predicates()?, None);
+    let merged = merge_column(snapshot.clone(), &[], &predicates()?, &has_block_entity);
     assert_eq!(
         merged.block_entities, snapshot.block_entities,
         "a saved column's block entities reach its delivery"
@@ -291,7 +299,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
         source_rank: rank(col),
         writes: Vec::new(),
         block_entities: vec![GeneratedBlockEntity::chest(
-            BlockPos::new(21, 71, -11),
+            BlockPos::new(21, 8, -11),
             "minecraft:chests/simple_dungeon".to_owned(),
             0,
         )],
@@ -302,7 +310,7 @@ fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
         snapshot.clone(),
         std::slice::from_ref(&delta),
         &predicates()?,
-        None,
+        &has_block_entity,
     );
     assert_eq!(
         merged.block_entities.len(),
@@ -431,7 +439,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         snapshot.clone(),
         std::slice::from_ref(&placed),
         &predicates()?,
-        Some(&has_block_entity),
+        &has_block_entity,
     );
     assert_eq!(merged.block_entities, vec![entity(1)], "the chest stands");
 
@@ -446,7 +454,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         snapshot.clone(),
         &[Arc::clone(&placed), replaced],
         &predicates()?,
-        Some(&has_block_entity),
+        &has_block_entity,
     );
     assert_eq!(
         merged.block_entities,
@@ -465,7 +473,7 @@ fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
         snapshot.clone(),
         &[placed, buried],
         &predicates()?,
-        Some(&has_block_entity),
+        &has_block_entity,
     );
     assert!(
         merged.block_entities.is_empty(),

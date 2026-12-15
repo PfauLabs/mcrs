@@ -24,6 +24,7 @@ use mcrs_minecraft_worldgen_feature::compile::{
     FeatureCompileError, StateQuery, compile_predicate,
 };
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{SurviveFamily, SurviveRule, family_of};
 use mcrs_minecraft_worldgen_feature::tree::{
     RootPlacer as ProtoRootPlacer, TreeConfig, TreeDecorator as ProtoDecorator,
     TrunkPlacer as ProtoTrunk,
@@ -35,7 +36,6 @@ use mcrs_minecraft_worldgen_tree_place::provider::{
     SharedNoise, StateProvider, int_property_table, rotation_table,
 };
 use mcrs_minecraft_worldgen_tree_place::root::{AboveRootPlacement, MangroveRoots};
-use mcrs_minecraft_worldgen_tree_place::survive::{SurviveFamily, SurviveRule, family_of};
 use mcrs_minecraft_worldgen_tree_place::tree::CompiledTree;
 use mcrs_minecraft_worldgen_tree_place::tree_tables::{LeafDistances, TreePalette, TreeTables};
 use mcrs_minecraft_worldgen_tree_place::trunk::{TreeStates, Trunk};
@@ -823,7 +823,7 @@ mod tests {
 
     #[test]
     fn every_simple_block_state_is_decided() {
-        use mcrs_minecraft_worldgen_tree_place::survive::family_of;
+        use mcrs_minecraft_worldgen_feature::placer::family_of;
 
         let mut by_default = BTreeSet::new();
         for (_, value) in registry::<serde_json::Value>("feature") {

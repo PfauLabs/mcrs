@@ -1,11 +1,8 @@
 use rustc_hash::FxHashMap as HashMap;
 
-use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_worldgen_feature::placer::StateMask;
+use mcrs_minecraft_worldgen_feature::placer::{StateMask, SurviveRules};
 
-use crate::survive::SurviveRule;
 use crate::trunk::TreeStates;
 
 #[derive(Clone, Debug)]
@@ -63,5 +60,5 @@ pub struct TreeTables {
     pub states: TreeStates,
     pub palette: TreePalette,
     pub leaf_distance: LeafDistances,
-    pub survive: HashMap<Id<Block>, SurviveRule>,
+    pub survive: SurviveRules,
 }

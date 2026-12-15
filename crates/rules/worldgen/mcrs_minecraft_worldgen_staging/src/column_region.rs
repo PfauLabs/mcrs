@@ -1,15 +1,10 @@
-use std::collections::BTreeMap;
 use std::ops::Range;
 
-use mcrs_minecraft_biome::biome_climate::BiomeClimate;
-use mcrs_minecraft_biome::source::BiomeSource;
-use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_heightmap::{ColumnHeightmapSet, HeightmapPredicates};
-use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
@@ -18,12 +13,10 @@ use mcrs_minecraft_volume::{
 };
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_feature::placer::{
-    FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
+    FeatureBuffers, GenerationKinds, SurviveRules, WorldGenVolume, WorldStates,
+    scan_height_at_least, set_held,
 };
-use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes};
-use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
-use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 use tracing::info_span;
@@ -34,91 +27,6 @@ use crate::{
     ColumnBlocks, ColumnDelta, FilledSnapshot, RegionSnapshots, RingCubes, cell_index, rank,
     region_column,
 };
-
-pub trait Decoration: Sized + Send + Sync + 'static {
-    type Tables: Send + Sync;
-    type Error: core::error::Error;
-
-    fn tables(
-        registries: &Registries,
-        blocks: &Blocks,
-        templates: BTreeMap<ResourceLocationBuf, Template>,
-    ) -> Result<Self::Tables, Self::Error>;
-
-    fn plan(
-        tables: &Self::Tables,
-        registries: &Registries,
-        blocks: &Blocks,
-        seed: u64,
-        dimension: &ResourceLocationBuf,
-        source: &BiomeSource,
-    ) -> Result<Self, Self::Error>;
-
-    fn rung_count(&self) -> usize {
-        0
-    }
-
-    fn structure_steps(&self, _rung: usize) -> Option<Range<usize>> {
-        None
-    }
-
-    fn structure_tables(&self) -> Option<&DimensionStructureTables> {
-        None
-    }
-
-    fn world_states(&self) -> Option<&WorldStates> {
-        None
-    }
-
-    fn climate(&self) -> Option<&[BiomeClimate]> {
-        None
-    }
-
-    fn would_survive(
-        &self,
-        _state: VoxelId,
-        _at: BlockPos,
-        _get: impl FnMut(BlockPos) -> VoxelId,
-    ) -> bool {
-        true
-    }
-
-    fn run(
-        &self,
-        _region: &mut ColumnRegion<'_, Self>,
-        _rung: usize,
-        _starts: &[(ColumnPos, Start)],
-        _buffers: &mut FeatureBuffers,
-    ) {
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoDecoration;
-
-impl Decoration for NoDecoration {
-    type Tables = ();
-    type Error = core::convert::Infallible;
-
-    fn tables(
-        _registries: &Registries,
-        _blocks: &Blocks,
-        _templates: BTreeMap<ResourceLocationBuf, Template>,
-    ) -> Result<(), core::convert::Infallible> {
-        Ok(())
-    }
-
-    fn plan(
-        _tables: &(),
-        _registries: &Registries,
-        _blocks: &Blocks,
-        _seed: u64,
-        _dimension: &ResourceLocationBuf,
-        _source: &BiomeSource,
-    ) -> Result<Self, core::convert::Infallible> {
-        Ok(NoDecoration)
-    }
-}
 
 #[derive(Clone, Copy)]
 pub struct RegionInputs<'a> {
@@ -138,13 +46,14 @@ pub struct PlaceBuffers {
     biome: BiomeBuffers,
 }
 
-pub struct ColumnRegion<'a, D: Decoration> {
+pub struct ColumnRegion<'a> {
     center: ColumnPos,
     layout: ColumnLayout,
     snapshots: &'a RegionSnapshots,
     blocks: &'a mut ColumnBlocks,
     inputs: &'a RegionInputs<'a>,
-    decoration: &'a D,
+    survive: &'a SurviveRules,
+    states: &'a WorldStates,
     state_count: usize,
     maps: Option<ColumnHeightmapSet>,
     own: Vec<(u32, VoxelId)>,
@@ -155,12 +64,13 @@ pub struct ColumnRegion<'a, D: Decoration> {
     ticks: Vec<PendingTick<GenerationKinds>>,
 }
 
-impl<'a, D: Decoration> ColumnRegion<'a, D> {
+impl<'a> ColumnRegion<'a> {
     pub fn new(
         snapshots: &'a RegionSnapshots,
         blocks: &'a mut ColumnBlocks,
         inputs: &'a RegionInputs<'a>,
-        decoration: &'a D,
+        survive: &'a SurviveRules,
+        states: &'a WorldStates,
         cubes: &'a mut RingCubes,
         biome: &'a mut BiomeBuffers,
     ) -> Self {
@@ -176,7 +86,8 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             snapshots,
             blocks,
             inputs,
-            decoration,
+            survive,
+            states,
             state_count: inputs.blocks.state_count(),
             maps: snapshots[4].maps.clone(),
             own: Vec::new(),
@@ -310,7 +221,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
     }
 }
 
-impl<D: Decoration> Volume for ColumnRegion<'_, D> {
+impl Volume for ColumnRegion<'_> {
     fn bounds(&self) -> BoundingBox {
         BoundingBox {
             min: BlockPos::new(
@@ -348,13 +259,13 @@ fn filled_voxel(snapshot: &FilledSnapshot, section: usize, local: LocalPos) -> V
         .map_or(VoxelId::default(), |(blocks, _)| blocks.0.get_local(local))
 }
 
-impl<D: Decoration> ColumnRegion<'_, D> {
+impl ColumnRegion<'_> {
     fn state(&self, voxel: VoxelId) -> BlockStateId {
         BlockStateId::checked(voxel.0, self.state_count).unwrap_or(BlockStateId::AIR)
     }
 }
 
-impl<D: Decoration> VoxelStore for ColumnRegion<'_, D> {
+impl VoxelStore for ColumnRegion<'_> {
     fn voxel(&self, p: BlockPos) -> BlockStateId {
         let Some((slot, lx, lz)) = self.locate(p) else {
             debug_assert!(false, "a read at {p} left the region of {:?}", self.center);
@@ -379,7 +290,7 @@ impl<D: Decoration> VoxelStore for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> VoxelStoreMut for ColumnRegion<'_, D> {
+impl VoxelStoreMut for ColumnRegion<'_> {
     fn set_voxel(&mut self, p: BlockPos, state: BlockStateId) -> BlockStateId {
         let state = VoxelId(state.number());
         let Some((slot, lx, lz)) = self.locate(p) else {
@@ -421,7 +332,7 @@ impl<D: Decoration> VoxelStoreMut for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> HeightVolume for ColumnRegion<'_, D> {
+impl HeightVolume for ColumnRegion<'_> {
     fn heightmap(&self, kind: HeightmapName, x: i32, z: i32) -> Result<i32, Unavailable> {
         if !self.contains(BlockPos::new(x, self.layout.min_y(), z)) {
             return Err(Unavailable::Outside);
@@ -430,7 +341,7 @@ impl<D: Decoration> HeightVolume for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> BlockEntityVolume for ColumnRegion<'_, D> {
+impl BlockEntityVolume for ColumnRegion<'_> {
     type BlockEntity = GeneratedBlockEntity;
 
     fn block_entity(&self, at: BlockPos) -> Result<Option<&GeneratedBlockEntity>, Unavailable> {
@@ -453,7 +364,7 @@ impl<D: Decoration> BlockEntityVolume for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> BlockEntityVolumeMut for ColumnRegion<'_, D> {
+impl BlockEntityVolumeMut for ColumnRegion<'_> {
     fn set_block_entity(
         &mut self,
         at: BlockPos,
@@ -475,7 +386,7 @@ impl<D: Decoration> BlockEntityVolumeMut for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> ScheduleTicks<GenerationKinds> for ColumnRegion<'_, D> {
+impl ScheduleTicks<GenerationKinds> for ColumnRegion<'_> {
     fn schedule_tick(&mut self, tick: PendingTick<GenerationKinds>) -> Result<(), Denied> {
         let at = tick.pos();
         self.access(SectionPos::from(at)).check_write()?;
@@ -484,7 +395,7 @@ impl<D: Decoration> ScheduleTicks<GenerationKinds> for ColumnRegion<'_, D> {
     }
 }
 
-impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
+impl WorldGenVolume for ColumnRegion<'_> {
     fn voxel_in_area(&self, p: BlockPos) -> VoxelId {
         VoxelId(self.voxel(p).number())
     }
@@ -560,22 +471,22 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     }
 
     fn survives(&self, state: VoxelId, p: BlockPos, get: impl FnMut(BlockPos) -> VoxelId) -> bool {
-        self.decoration.would_survive(state, p, get)
+        self.states
+            .block_of(state)
+            .and_then(|block| self.survive.get(&block))
+            .is_none_or(|rule| rule.test(state, p, get))
     }
 }
 
-pub fn run_region<D: Decoration>(
+pub fn run_region(
     inputs: &RegionInputs<'_>,
-    decoration: &D,
+    survive: &SurviveRules,
+    states: &WorldStates,
     snapshots: &RegionSnapshots,
-    rung: usize,
-    starts: &[(ColumnPos, Start)],
     column: &mut ColumnBlocks,
     buffers: &mut PlaceBuffers,
+    decorate: impl FnOnce(&mut ColumnRegion<'_>, &mut FeatureBuffers),
 ) -> Vec<(ColumnPos, ColumnDelta)> {
-    if decoration.world_states().is_none() {
-        return Vec::new();
-    }
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
     let PlaceBuffers {
@@ -585,7 +496,7 @@ pub fn run_region<D: Decoration>(
     } = buffers;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
-    let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes, biome);
-    decoration.run(&mut region, rung, starts, feature);
+    let mut region = ColumnRegion::new(snapshots, column, inputs, survive, states, cubes, biome);
+    decorate(&mut region, feature);
     region.finish()
 }

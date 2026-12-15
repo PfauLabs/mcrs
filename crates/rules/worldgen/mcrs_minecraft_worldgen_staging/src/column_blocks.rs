@@ -266,7 +266,7 @@ impl ColumnBlocks {
         }
     }
 
-    pub fn block_palettes(&self) -> Vec<BlockPalette> {
+    pub(crate) fn block_palettes(&self) -> Vec<BlockPalette> {
         self.cells
             .as_chunks::<{ Self::SECTION_VOLUME }>()
             .0

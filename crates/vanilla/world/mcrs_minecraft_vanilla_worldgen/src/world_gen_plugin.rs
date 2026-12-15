@@ -4,7 +4,6 @@ use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlanSet, NoiseWorldgenPlugin};
-use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use std::num::NonZeroUsize;
 
 use crate::saved_monuments::build_monument_world;
@@ -17,7 +16,7 @@ pub struct WorldGenPlugin {
 
 impl Default for WorldGenPlugin {
     fn default() -> Self {
-        let noise = NoiseWorldgenPlugin::<FeatureDecoration>::default();
+        let noise = NoiseWorldgenPlugin::default();
         Self {
             threads_per_dimension: noise.threads_per_dimension,
         }
@@ -26,9 +25,7 @@ impl Default for WorldGenPlugin {
 
 impl Plugin for WorldGenPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(NoiseWorldgenPlugin::<FeatureDecoration>::new(
-            self.threads_per_dimension,
-        ));
+        app.add_plugins(NoiseWorldgenPlugin::new(self.threads_per_dimension));
         app.add_systems(
             OnEnter(AppState::Playing),
             write_templates.before(DimensionPlanSet),

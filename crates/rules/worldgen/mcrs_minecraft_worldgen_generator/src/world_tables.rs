@@ -33,6 +33,8 @@ pub enum WorldTablesError {
     SpawnConditions(SpawnSelectorsError),
     #[error("the structure registries do not resolve: {0}")]
     StructureFreeze(StructureFreezeError),
+    #[error(transparent)]
+    Missing(MissingTable),
 }
 
 pub struct WorldgenInputs<'a> {
@@ -41,18 +43,21 @@ pub struct WorldgenInputs<'a> {
     pub templates: BTreeMap<ResourceLocationBuf, Template>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum MissingTable {
+    #[error("the registries declare no structure set, structure, template pool or biome registry")]
     Structures,
+    #[error(
+        "the registries declare no feature, placed feature, processor list, block state provider or biome registry"
+    )]
     Features,
 }
 
 pub struct WorldTables {
     pub(crate) parameter_lists: ParameterLists,
-    pub(crate) structures: Option<Arc<FrozenStructures>>,
-    pub(crate) features: Option<FeatureSources>,
-    missing: Vec<MissingTable>,
+    pub(crate) structures: Arc<FrozenStructures>,
+    pub(crate) features: FeatureSources,
 }
 
 pub(crate) struct FeatureSources {
@@ -68,27 +73,16 @@ impl WorldTables {
             blocks,
             templates,
         } = inputs;
-        let mut missing = Vec::new();
-        let structures = freeze_structures(registries, blocks, &templates)?.map(Arc::new);
-        if structures.is_none() {
-            missing.push(MissingTable::Structures);
-        }
-        let features = feature_sources(registries, templates);
-        if features.is_none() {
-            missing.push(MissingTable::Features);
-        }
+        let structures = freeze_structures(registries, blocks, &templates)?
+            .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
+        let features = feature_sources(registries, templates)
+            .ok_or(WorldTablesError::Missing(MissingTable::Features))?;
         Ok(WorldTables {
             parameter_lists: parameter_lists_of(registries)
                 .unwrap_or_else(|| Arc::from(Vec::new())),
-            structures,
+            structures: Arc::new(structures),
             features,
-            missing,
         })
-    }
-
-    #[must_use]
-    pub fn missing(&self) -> &[MissingTable] {
-        &self.missing
     }
 }
 

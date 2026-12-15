@@ -1,3 +1,4 @@
+use crate::fill_contexts::TEMPERATE;
 use crate::fill_contexts::parameter_lists;
 use crate::fill_contexts::world_states;
 use mcrs_minecraft_registry_fixtures::biome_id;
@@ -8,8 +9,6 @@ use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
-
-use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 
 use mcrs_minecraft_registries::Registries;
 
@@ -95,12 +94,6 @@ pub fn one_step(entries: Vec<Arc<CompiledPlacedFeature>>, biome: &str) -> Featur
         climate: BTreeMap::from([(ResourceLocationBuf::read(biome).unwrap(), TEMPERATE)]),
     }
 }
-
-pub const TEMPERATE: BiomeClimate = BiomeClimate {
-    base_temperature: 1.0,
-    frozen: false,
-    has_precipitation: false,
-};
 
 pub fn build_program(
     tables: &FeatureTables,

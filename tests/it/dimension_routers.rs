@@ -8,7 +8,6 @@ use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlans, WorldGeneration};
-use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use std::time::Duration;
 
 #[test]
@@ -62,7 +61,7 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     );
     let generated: Vec<ResourceLocationBuf> = app
         .world_mut()
-        .query_filtered::<&ResourceKeyBuf<Dimension>, With<WorldGeneration<FeatureDecoration>>>()
+        .query_filtered::<&ResourceKeyBuf<Dimension>, With<WorldGeneration>>()
         .iter(app.world())
         .map(|key| key.location().clone())
         .collect();

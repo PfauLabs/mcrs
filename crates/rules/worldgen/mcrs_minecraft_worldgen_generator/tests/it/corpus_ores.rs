@@ -131,7 +131,8 @@ fn veins_of(
         &snapshots,
         &mut column,
         &inputs,
-        &ctx.decoration,
+        ctx.decoration.survive_rules(),
+        ctx.decoration.world_states(),
         &mut cubes,
         &mut biome,
     );

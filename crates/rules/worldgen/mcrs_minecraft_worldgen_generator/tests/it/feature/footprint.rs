@@ -22,6 +22,7 @@ use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
@@ -32,7 +33,7 @@ use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes, column_biome_
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
-use mcrs_minecraft_worldgen_staging::{Decoration, RingCubes};
+use mcrs_minecraft_worldgen_staging::RingCubes;
 use mcrs_minecraft_worldgen_staging::{RegionInputs, stored_biome};
 
 const CENTRE: ColumnPos = ColumnPos { x: 0, z: 0 };
@@ -174,7 +175,8 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
         &snapshots,
         &mut blocks,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -232,7 +234,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
 fn far_biome_reads_are_the_stored_biome_of_their_column(
     snapshots: &RegionSnapshots,
     inputs: &RegionInputs<'_>,
-    decoration: &impl Decoration,
+    decoration: &FeatureDecoration,
 ) -> Checked<()> {
     let beta = build_beta_router()?;
     let overworld = build_settings_router("overworld", 2)?;
@@ -273,7 +275,8 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
             snapshots,
             &mut blocks,
             &inputs,
-            decoration,
+            decoration.survive_rules(),
+            decoration.world_states(),
             &mut cubes,
             &mut biome,
         );
@@ -325,7 +328,8 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
         &snapshots,
         &mut blocks,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -412,7 +416,8 @@ fn a_rewrite_answers_the_earlier_write() {
         &snapshots,
         &mut blocks,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -466,7 +471,8 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
         &snapshots,
         &mut blocks,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -550,7 +556,8 @@ fn a_tick_goes_to_the_column_it_falls_in() {
         &snapshots,
         &mut blocks,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );

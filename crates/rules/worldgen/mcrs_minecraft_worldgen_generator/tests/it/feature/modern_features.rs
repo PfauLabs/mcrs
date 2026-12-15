@@ -16,19 +16,19 @@ use mcrs_voxel::ColumnPos;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
-use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
 use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_registry_fixtures::biome_registry;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::TEMPERATE;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::one_step;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::try_build_program;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::TEMPERATE;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of;
@@ -131,7 +131,8 @@ fn run_tables(
         &snapshots,
         &mut column,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );

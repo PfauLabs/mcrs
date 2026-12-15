@@ -3,14 +3,12 @@ use std::sync::Arc;
 use bevy_app::SubApp;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_seed_map::{SeedMap, StructureIndex};
-use mcrs_minecraft_worldgen_staging::Decoration;
 use tracing::error;
 
 use crate::plan_dimensions::{DimensionDecorations, DimensionPlans};
 
-pub(crate) fn build_dimension_world<D: Decoration>(
+pub(crate) fn build_dimension_world(
     host: &World,
     build: &DimensionBuild<'_>,
     sub_app: &mut SubApp,
@@ -22,7 +20,7 @@ pub(crate) fn build_dimension_world<D: Decoration>(
     else {
         return;
     };
-    let Some(decorations) = host.get_resource::<DimensionDecorations<D>>() else {
+    let Some(decorations) = host.get_resource::<DimensionDecorations>() else {
         error!(%dimension, "the dimension has a plan but no decorations; it has no structure index");
         return;
     };
@@ -36,18 +34,14 @@ pub(crate) fn build_dimension_world<D: Decoration>(
         planned_again = decoration;
         &planned_again
     };
-    let Some(tables) = decoration.structure_tables() else {
-        return;
-    };
     let terrain = plan
         .terrain
         .context(build.type_config.min_y, build.type_config.section_count);
-    let empty = WorldStates::default();
     let inputs = plan.terrain.index_inputs(
         &terrain,
-        tables,
-        decoration.world_states().unwrap_or(&empty),
-        decoration.climate().unwrap_or(&[]),
+        &decoration.structures,
+        decoration.world_states(),
+        decoration.climate(),
     );
     match StructureIndex::new(inputs) {
         Ok(index) => {

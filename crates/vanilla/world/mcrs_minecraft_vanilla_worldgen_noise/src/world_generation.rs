@@ -10,7 +10,6 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_worldgen_seed_map::SeedMap;
-use mcrs_minecraft_worldgen_staging::Decoration;
 use mcrs_voxel::SectionPos;
 use tracing::error;
 
@@ -21,11 +20,11 @@ use crate::generation_stage::{
 use crate::plan_dimensions::{DimensionDecorations, DimensionPlans};
 
 #[derive(Component)]
-pub struct WorldGeneration<D: Decoration> {
-    link: Link<GenerationStage<D>>,
+pub struct WorldGeneration {
+    link: Link<GenerationStage>,
 }
 
-impl<D: Decoration> WorldGeneration<D> {
+impl WorldGeneration {
     pub async fn answered(&mut self) {
         self.link.answered().await;
     }
@@ -34,7 +33,7 @@ impl<D: Decoration> WorldGeneration<D> {
 #[derive(Resource, Clone, Copy)]
 pub(crate) struct GenerationThreads(pub(crate) NonZeroUsize);
 
-pub(crate) fn build_world_generation<D: Decoration>(
+pub(crate) fn build_world_generation(
     host: &mut World,
     label: Entity,
     build: &DimensionBuild<'_>,
@@ -52,12 +51,12 @@ pub(crate) fn build_world_generation<D: Decoration>(
         return;
     };
     let taken = host
-        .get_resource_mut::<DimensionDecorations<D>>()
+        .get_resource_mut::<DimensionDecorations>()
         .and_then(|mut decorations| decorations.take(dimension));
     let decoration = if let Some(decoration) = taken {
         decoration
     } else {
-        let Some(decorations) = host.get_resource::<DimensionDecorations<D>>() else {
+        let Some(decorations) = host.get_resource::<DimensionDecorations>() else {
             error!(%dimension, "the dimension has a plan but no decorations; it will generate nothing");
             return;
         };
@@ -103,8 +102,8 @@ pub(crate) fn build_world_generation<D: Decoration>(
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
-pub(crate) fn request_world_columns<D: Decoration>(
-    mut generation: Query<(&mut WorldGeneration<D>, &mut ColumnRequests)>,
+pub(crate) fn request_world_columns(
+    mut generation: Query<(&mut WorldGeneration, &mut ColumnRequests)>,
 ) {
     for (mut generation, mut requests) in &mut generation {
         for want in requests.take_wanted() {
@@ -121,8 +120,8 @@ pub(crate) fn request_world_columns<D: Decoration>(
     }
 }
 
-pub(crate) fn collect_world_columns<D: Decoration>(
-    mut generation: Query<(&mut WorldGeneration<D>, &mut ColumnAnswers)>,
+pub(crate) fn collect_world_columns(
+    mut generation: Query<(&mut WorldGeneration, &mut ColumnAnswers)>,
 ) {
     for (mut generation, mut answers) in &mut generation {
         answers.extend(generation.link.outputs());

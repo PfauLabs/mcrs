@@ -1,4 +1,3 @@
-use mcrs_minecraft_worldgen_staging::Decoration;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, GenerationPlanner, PlanBuffers};
 use mcrs_voxel::ColumnPos;

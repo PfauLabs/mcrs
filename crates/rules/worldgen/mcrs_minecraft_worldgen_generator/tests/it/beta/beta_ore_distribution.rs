@@ -138,7 +138,8 @@ fn the_region_takes_the_veins_the_box_takes() {
         &snapshots,
         &mut column,
         &inputs,
-        &decoration,
+        decoration.survive_rules(),
+        decoration.world_states(),
         &mut cubes,
         &mut biome,
     );
@@ -174,9 +175,8 @@ fn the_populate_feature_is_the_populate_step() {
     use mcrs_voxel::ColumnPos;
 
     use mcrs_minecraft_worldgen_generator::beta_ores::apply_beta_ores_in;
-    use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
     use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-    use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
+    use mcrs_minecraft_worldgen_staging::ColumnRegion;
 
     let terrain = mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router().unwrap();
     let seed = terrain.router.world_seed as i64;
@@ -208,7 +208,7 @@ fn the_populate_feature_is_the_populate_step() {
         });
 
     let inputs = ctx.terrain.region_inputs();
-    let writes = |populate: &dyn Fn(&mut ColumnRegion<'_, FeatureDecoration>)| {
+    let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
         let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
         column.unpack(&snapshots[4].sections);
         let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
@@ -217,7 +217,8 @@ fn the_populate_feature_is_the_populate_step() {
             &snapshots,
             &mut column,
             &inputs,
-            &ctx.decoration,
+            ctx.decoration.survive_rules(),
+            ctx.decoration.world_states(),
             &mut cubes,
             &mut biome,
         );
@@ -238,7 +239,7 @@ fn the_populate_feature_is_the_populate_step() {
         apply_beta_ores_in(
             &mut Site {
                 volume: region,
-                states: &ctx.decoration.features.as_ref().unwrap().world,
+                states: &ctx.decoration.features.world,
                 denied: &mut denied,
                 rng: &mut LegacyRandom::new(0),
             },

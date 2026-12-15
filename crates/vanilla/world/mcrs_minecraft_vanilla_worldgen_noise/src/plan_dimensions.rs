@@ -12,7 +12,9 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
-use mcrs_minecraft_worldgen_staging::{Decoration, WorldgenTemplates};
+use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
+use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
+use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use mcrs_minecraft_worldgen_terrain::{
     MissingTerrainTable, TerrainInputs, TerrainPlan, TerrainPlanError, TerrainTables,
 };
@@ -26,21 +28,25 @@ pub struct DimensionPlan {
 pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionPlan>);
 
 #[derive(Resource)]
-pub(crate) struct DimensionDecorations<D: Decoration> {
-    tables: D::Tables,
-    planned: BTreeMap<ResourceLocationBuf, D>,
+pub(crate) struct DimensionDecorations {
+    tables: WorldTables,
+    planned: BTreeMap<ResourceLocationBuf, FeatureDecoration>,
 }
 
-impl<D: Decoration> DimensionDecorations<D> {
-    pub(crate) fn get(&self, dimension: &ResourceLocationBuf) -> Option<&D> {
+impl DimensionDecorations {
+    pub(crate) fn get(&self, dimension: &ResourceLocationBuf) -> Option<&FeatureDecoration> {
         self.planned.get(dimension)
     }
 
-    pub(crate) fn take(&mut self, dimension: &ResourceLocationBuf) -> Option<D> {
+    pub(crate) fn take(&mut self, dimension: &ResourceLocationBuf) -> Option<FeatureDecoration> {
         self.planned.remove(dimension)
     }
 
-    pub(crate) fn plan_again(&self, host: &World, build: &DimensionBuild<'_>) -> Option<D> {
+    pub(crate) fn plan_again(
+        &self,
+        host: &World,
+        build: &DimensionBuild<'_>,
+    ) -> Option<FeatureDecoration> {
         let location = build.dimension.location();
         let (Some(registries), Some(blocks), Some(seed), Some(list), Some(generators)) = (
             host.get_resource::<CurrentRegistries>(),
@@ -56,7 +62,7 @@ impl<D: Decoration> DimensionDecorations<D> {
             error!(dimension = %location, "the dimension has no noise generator; it will not decorate");
             return None;
         };
-        D::plan(
+        FeatureDecoration::plan(
             &self.tables,
             registries,
             blocks,
@@ -75,7 +81,7 @@ enum Unplanned {
     Exit,
 }
 
-pub(crate) fn build_dimension_plans<D: Decoration>(
+pub(crate) fn build_dimension_plans(
     mut commands: Commands,
     (dimensions, list): (Res<DimensionGenerators>, Res<DimensionList>),
     templates: Res<WorldgenTemplates>,
@@ -92,7 +98,11 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         commands.insert_resource(DimensionPlans::default());
         return;
     };
-    let tables = match D::tables(&registries, &blocks, templates.0.clone()) {
+    let tables = match WorldTables::build(WorldgenInputs {
+        registries: &registries,
+        blocks: &blocks,
+        templates: templates.0.clone(),
+    }) {
         Ok(tables) => tables,
         Err(error) => {
             error!("{error}");
@@ -135,7 +145,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
                 }
             },
         };
-        let decoration = match D::plan(
+        let decoration = match FeatureDecoration::plan(
             &tables,
             &registries,
             &blocks,
@@ -150,7 +160,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
                 return;
             }
         };
-        match TerrainPlan::build(&inputs, dimension, carvers, decoration.structure_tables()) {
+        match TerrainPlan::build(&inputs, dimension, carvers, &decoration.structures) {
             Ok(terrain) => {
                 plans.0.insert(dimension.clone(), DimensionPlan { terrain });
                 planned.insert(dimension.clone(), decoration);

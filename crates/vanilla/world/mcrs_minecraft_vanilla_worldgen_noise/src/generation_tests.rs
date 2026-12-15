@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
@@ -20,7 +19,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, PlaceBuffers, run_region};
+use mcrs_minecraft_worldgen_staging::{ColumnBlocks, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
 use mcrs_voxel::ColumnPos;
@@ -29,7 +28,7 @@ use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
 
-fn noise_context(ctx: &DimensionContext) -> Box<NoiseContext<FeatureDecoration>> {
+fn noise_context(ctx: &DimensionContext) -> Box<NoiseContext> {
     Box::new(NoiseContext {
         terrain: ctx.terrain.clone(),
         structures: ctx.structures.clone(),
@@ -112,7 +111,7 @@ fn default_batch() -> usize {
 const EVICT_FIRINGS: usize = 6;
 
 fn force_eviction(
-    generation: &mut GenerationStage<FeatureDecoration>,
+    generation: &mut GenerationStage,
     wanted: &[ColumnPos],
     evict: Evict,
     after_a_merge: bool,
@@ -443,14 +442,15 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
                 .clone()
         });
         for rung in 0..ctx.decoration.rung_count() {
+            let starts = starts_alone(ctx, col, rung);
             for (target, delta) in run_region(
                 &inputs,
-                &ctx.decoration,
+                ctx.decoration.survive_rules(),
+                ctx.decoration.world_states(),
                 &snapshots,
-                rung,
-                &starts_alone(ctx, col, rung),
                 &mut column,
                 &mut place_buffers,
+                |region, feature| ctx.decoration.run(region, rung, &starts, feature),
             ) {
                 if delta.writes.is_empty() {
                     continue;
@@ -621,20 +621,18 @@ fn assert_region_agrees(consumer: Consumer, radius: i32, drives: &[Drive]) {
     );
 }
 
-fn want(link: &mut Link<GenerationStage<FeatureDecoration>>, col: ColumnPos) {
+fn want(link: &mut Link<GenerationStage>, col: ColumnPos) {
     link.send(view_want(col));
 }
 
-fn view_want(column: ColumnPos) -> GenerationInput<FeatureDecoration> {
+fn view_want(column: ColumnPos) -> GenerationInput {
     GenerationInput::Want {
         column,
         pin: GenerationPin::View,
     }
 }
 
-fn generated_rows(
-    link: &mut Link<GenerationStage<FeatureDecoration>>,
-) -> BTreeMap<i32, ChunkBlocks> {
+fn generated_rows(link: &mut Link<GenerationStage>) -> BTreeMap<i32, ChunkBlocks> {
     block_on(link.answered());
     let mut rows = BTreeMap::new();
     for answer in link.outputs() {
@@ -1033,7 +1031,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     for col in wanted {
         stage.receive(view_want(col));
     }
-    let released = |stage: &GenerationStage<FeatureDecoration>, col: ColumnPos| {
+    let released = |stage: &GenerationStage, col: ColumnPos| {
         !stage.is_in_flight(col)
             && stage
                 .store
@@ -1425,7 +1423,7 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
                 .collect(),
         ))
         .add_plugins(HeightmapPredicatesPlugin)
-        .add_systems(Update, build_dimension_plans::<FeatureDecoration>);
+        .add_systems(Update, build_dimension_plans);
     app.update();
 
     let plans = &app.world().resource::<DimensionPlans>().0;

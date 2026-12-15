@@ -109,7 +109,7 @@ impl TerrainPlan {
         inputs: &TerrainInputs<'_>,
         dimension: &ResourceLocationBuf,
         carvers: NoiseCarvers<'_>,
-        structures: Option<&DimensionStructureTables>,
+        structures: &DimensionStructureTables,
     ) -> Result<Self, TerrainPlanError> {
         let NoiseCarvers {
             generator,
@@ -128,15 +128,13 @@ impl TerrainPlan {
                 settings: generator.settings,
             });
         };
-        if let Some(structures) = structures {
-            refuse_misplaced_beardifier(
-                inputs.registries,
-                dimension,
-                settings_name,
-                settings,
-                structures,
-            )?;
-        }
+        refuse_misplaced_beardifier(
+            inputs.registries,
+            dimension,
+            settings_name,
+            settings,
+            structures,
+        )?;
         let (terrain, material) = build_router(
             inputs.registries,
             settings,
@@ -145,14 +143,12 @@ impl TerrainPlan {
             &inputs.blocks.0,
         )
         .map_err(TerrainPlanError::RouterCompile)?;
-        if let Some(structures) = structures {
-            origin_needs_spawn(structures, &terrain.router).map_err(|error| {
-                TerrainPlanError::OriginNeedsSpawn {
-                    dimension: dimension.clone(),
-                    set: error.set,
-                }
-            })?;
-        }
+        origin_needs_spawn(structures, &terrain.router).map_err(|error| {
+            TerrainPlanError::OriginNeedsSpawn {
+                dimension: dimension.clone(),
+                set: error.set,
+            }
+        })?;
         #[cfg(feature = "jit")]
         let terrain = {
             let mut terrain = terrain;

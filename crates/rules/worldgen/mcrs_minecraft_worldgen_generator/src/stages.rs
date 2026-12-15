@@ -5,26 +5,26 @@ use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structure_place::{column_clip, place_structures};
 use crate::structures::live_sets;
-use crate::world_tables::{FeatureSources, MissingTable, WorldTables, WorldgenInputs};
+use crate::world_tables::{FeatureSources, MissingTable, WorldTables, WorldTablesError};
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::{biome_climate::BiomeClimate, source::BiomeSource};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{ColumnDecoration, DeniedAccesses, FeatureBuffers, WorldStates, decorate},
+    placer::{
+        ColumnDecoration, DeniedAccesses, FeatureBuffers, SurviveRules, WorldStates, decorate,
+    },
     proto::FeatureStepList,
-    template::Template,
 };
-use mcrs_minecraft_worldgen_staging::{ColumnRegion, Decoration};
+use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_structure::{frozen::DimensionStructureTables, piece::Start};
 use mcrs_voxel::{BlockPos, ColumnPos};
-use std::{collections::BTreeMap, ops::Range, sync::Arc};
-use tracing::{error, warn};
+use std::{ops::Range, sync::Arc};
+use tracing::error;
 
 #[derive(Clone)]
 pub struct FeaturePlan {
@@ -35,32 +35,13 @@ pub struct FeaturePlan {
 
 #[derive(Clone)]
 pub struct FeatureDecoration {
-    pub features: Option<FeaturePlan>,
-    pub structures: Option<Arc<DimensionStructureTables>>,
+    pub features: FeaturePlan,
+    pub structures: Arc<DimensionStructureTables>,
     pub seed: u64,
 }
 
-impl Decoration for FeatureDecoration {
-    type Tables = WorldTables;
-    type Error = PlanError;
-
-    fn tables(
-        registries: &Registries,
-        blocks: &Blocks,
-        templates: BTreeMap<ResourceLocationBuf, Template>,
-    ) -> Result<WorldTables, PlanError> {
-        let tables = WorldTables::build(WorldgenInputs {
-            registries,
-            blocks,
-            templates,
-        })?;
-        for missing in tables.missing() {
-            log_missing(missing);
-        }
-        Ok(tables)
-    }
-
-    fn plan(
+impl FeatureDecoration {
+    pub fn plan(
         tables: &WorldTables,
         registries: &Registries,
         blocks: &Blocks,
@@ -77,84 +58,63 @@ impl Decoration for FeatureDecoration {
         let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
             .ok_or(PlanError::UnknownBiomeSource)?;
         let structures = structure_tables(&inputs, dimension, &biome_order)?;
-        let features = if let Some(sources) = &tables.features {
-            let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
-            let program = feature_program(
-                &inputs,
-                sources,
-                dimension,
-                biome_order,
-                structures.as_deref(),
-                &world,
-            )?;
-            let climate =
-                biome_climates(&sources.climate, registries).map_err(PlanError::FeatureProgram)?;
-            Some(FeaturePlan {
+        let sources = &tables.features;
+        let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
+        let program = feature_program(
+            &inputs,
+            sources,
+            dimension,
+            biome_order,
+            &structures,
+            &world,
+        )?;
+        let climate =
+            biome_climates(&sources.climate, registries).map_err(PlanError::FeatureProgram)?;
+        Ok(FeatureDecoration {
+            features: FeaturePlan {
                 program: Arc::new(program),
                 world: Arc::new(world),
                 climate,
-            })
-        } else {
-            warn!(%dimension, "no feature program for this dimension; it will place no features");
-            None
-        };
-        Ok(FeatureDecoration {
-            features,
+            },
             structures,
             seed,
         })
     }
 
-    fn rung_count(&self) -> usize {
-        self.features
-            .as_ref()
-            .map_or(0, |features| features.program.rung_count())
+    #[must_use]
+    pub fn rung_count(&self) -> usize {
+        self.features.program.rung_count()
     }
 
-    fn structure_steps(&self, rung: usize) -> Option<Range<usize>> {
-        let steps = self.features.as_ref()?.program.rung_steps(rung)?;
-        self.structures
-            .as_deref()?
-            .places_in(&steps)
-            .then_some(steps)
+    #[must_use]
+    pub fn structure_steps(&self, rung: usize) -> Option<Range<usize>> {
+        let steps = self.features.program.rung_steps(rung)?;
+        self.structures.places_in(&steps).then_some(steps)
     }
 
-    fn structure_tables(&self) -> Option<&DimensionStructureTables> {
-        self.structures.as_deref()
+    #[must_use]
+    pub fn world_states(&self) -> &WorldStates {
+        &self.features.world
     }
 
-    fn world_states(&self) -> Option<&WorldStates> {
-        self.features.as_ref().map(|features| &*features.world)
+    #[must_use]
+    pub fn climate(&self) -> &[BiomeClimate] {
+        &self.features.climate
     }
 
-    fn climate(&self) -> Option<&[BiomeClimate]> {
-        self.features.as_ref().map(|features| &*features.climate)
+    #[must_use]
+    pub fn survive_rules(&self) -> &SurviveRules {
+        self.features.program.survive_rules()
     }
 
-    fn would_survive(
+    pub fn run(
         &self,
-        state: VoxelId,
-        at: BlockPos,
-        get: impl FnMut(BlockPos) -> VoxelId,
-    ) -> bool {
-        match &self.features {
-            Some(features) => features
-                .program
-                .would_survive(&features.world, state, at, get),
-            None => true,
-        }
-    }
-
-    fn run(
-        &self,
-        region: &mut ColumnRegion<'_, Self>,
+        region: &mut ColumnRegion<'_>,
         rung: usize,
         starts: &[(ColumnPos, Start)],
         buffers: &mut FeatureBuffers,
     ) {
-        let Some(FeaturePlan { program, world, .. }) = &self.features else {
-            return;
-        };
+        let FeaturePlan { program, world, .. } = &self.features;
         let col = region.center();
         let Some(steps) = program.rung_steps(rung) else {
             return;
@@ -180,9 +140,10 @@ impl Decoration for FeatureDecoration {
             }
         }
         program.present(slots, present);
-        let starts = match &self.structures {
-            Some(tables) if tables.places_in(&steps) => starts,
-            _ => &[],
+        let starts = if self.structures.places_in(&steps) {
+            starts
+        } else {
+            &[]
         };
         if starts.is_empty()
             && present
@@ -206,17 +167,15 @@ impl Decoration for FeatureDecoration {
         let mut run = program.run(nested, ore);
         for step in steps {
             let mut denied = DeniedAccesses::default();
-            if let Some(tables) = &self.structures
-                && let Err(error) = place_structures(
-                    &tables.frozen,
-                    program,
-                    &mut run,
-                    &mut column,
-                    &mut denied,
-                    starts,
-                    step,
-                )
-            {
+            if let Err(error) = place_structures(
+                &self.structures.frozen,
+                program,
+                &mut run,
+                &mut column,
+                &mut denied,
+                starts,
+                step,
+            ) {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
             report_structures(&denied, col, step);
@@ -257,17 +216,6 @@ fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
     );
 }
 
-fn log_missing(missing: &MissingTable) {
-    match missing {
-        MissingTable::Structures => error!(
-            "the registries declare no structure set, structure, template pool or biome registry; no dimension gets structures"
-        ),
-        MissingTable::Features => error!(
-            "the registries declare no feature, placed feature, processor list, block state provider or biome registry; no dimension gets a feature program"
-        ),
-    }
-}
-
 pub(crate) struct PlanInputs<'a> {
     pub(crate) tables: &'a WorldTables,
     pub(crate) registries: &'a Registries,
@@ -279,13 +227,12 @@ pub(crate) fn structure_tables(
     inputs: &PlanInputs<'_>,
     dimension: &ResourceLocationBuf,
     biome_order: &[ResourceLocationBuf],
-) -> Result<Option<Arc<DimensionStructureTables>>, PlanError> {
-    let Some(frozen) = inputs.tables.structures.as_ref() else {
-        return Ok(None);
-    };
-    let Some(biomes) = inputs.registries.registry::<BiomeFile>() else {
-        return Ok(None);
-    };
+) -> Result<Arc<DimensionStructureTables>, PlanError> {
+    let frozen = &inputs.tables.structures;
+    let biomes = inputs
+        .registries
+        .registry::<BiomeFile>()
+        .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
     let mut mask = FixedBitSet::with_capacity(biomes.len());
     for name in biome_order {
         if let Some(id) = biomes.by_name(name) {
@@ -299,10 +246,10 @@ pub(crate) fn structure_tables(
         candidates = live.iter().map(|(_, structures)| structures.len()).sum::<usize>(),
         "resolved the structure sets"
     );
-    Ok(Some(Arc::new(DimensionStructureTables {
+    Ok(Arc::new(DimensionStructureTables {
         frozen: Arc::clone(frozen),
         live,
-    })))
+    }))
 }
 
 fn decoration_steps(
@@ -325,7 +272,7 @@ pub(crate) fn feature_program(
     sources: &FeatureSources,
     dimension: &ResourceLocationBuf,
     biome_order: Vec<ResourceLocationBuf>,
-    structures: Option<&DimensionStructureTables>,
+    structures: &DimensionStructureTables,
     world: &WorldStates,
 ) -> Result<FeatureProgram, PlanError> {
     let registries = inputs.registries;
@@ -357,7 +304,7 @@ pub(crate) fn feature_program(
         &inputs.blocks.0,
         registries,
         inputs.seed as i64,
-        structures.map(|structure_tables| &*structure_tables.frozen),
+        Some(&structures.frozen),
         world,
     )
     .map_err(PlanError::FeatureProgram)

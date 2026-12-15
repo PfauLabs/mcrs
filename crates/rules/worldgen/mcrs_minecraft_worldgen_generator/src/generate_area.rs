@@ -5,19 +5,21 @@ use std::sync::Arc;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
+
+use crate::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_staging::{
-    ColumnBlocks, Decoration, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach,
-    merge_column, run_region,
+    ColumnBlocks, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach, merge_column,
+    run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
     ColumnFillError, FillGroup, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext,
     fill_pooled,
 };
 
-pub fn generate_area<D: Decoration>(
+pub fn generate_area(
     terrain: &TerrainContext,
     index: Option<&StructureIndex>,
-    decoration: &D,
+    decoration: &FeatureDecoration,
     min: ColumnPos,
     max: ColumnPos,
 ) -> Result<BTreeMap<ColumnPos, FilledSnapshot>, ColumnFillError> {
@@ -64,12 +66,12 @@ pub fn generate_area<D: Decoration>(
             };
             for (target, delta) in run_region(
                 &region_inputs,
-                decoration,
+                decoration.survive_rules(),
+                decoration.world_states(),
                 &region,
-                rung,
-                &starts,
                 &mut column,
                 &mut place_buffers,
+                |region, feature| decoration.run(region, rung, &starts, feature),
             ) {
                 store.push_delta(col, rung, target, delta);
             }
@@ -84,9 +86,7 @@ pub fn generate_area<D: Decoration>(
                 Arc::unwrap_or_clone(base),
                 &deltas,
                 &terrain.predicates,
-                decoration
-                    .world_states()
-                    .map(|world| &world.has_block_entity),
+                &decoration.world_states().has_block_entity,
             );
             store.insert_staged(col, rung, Arc::new(merged));
         }

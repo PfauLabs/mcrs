@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_staging::{ColumnBlocks, ColumnSource};
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
 };
-use mcrs_minecraft_worldgen_staging::{Decoration, PlaceBuffers, merge_column, run_region};
+use mcrs_minecraft_worldgen_staging::{PlaceBuffers, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanBuffers, PlanJob};
@@ -85,8 +85,8 @@ impl Default for SchedulerConfig {
     }
 }
 
-pub(crate) struct GenerationStage<D: Decoration> {
-    pub(crate) ctx: Option<Arc<NoiseContext<D>>>,
+pub(crate) struct GenerationStage {
+    pub(crate) ctx: Option<Arc<NoiseContext>>,
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
@@ -113,7 +113,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) pool: TaskPool,
 }
 
-impl<D: Decoration> GenerationStage<D> {
+impl GenerationStage {
     pub(crate) fn new(config: SchedulerConfig, rows: Range<i32>) -> Self {
         let pool = TaskPoolBuilder::new()
             .thread_name("ChunkGen".to_string())
@@ -599,8 +599,8 @@ impl<D: Decoration> GenerationStage<D> {
     }
 }
 
-fn structures_for<D: Decoration>(
-    ctx: &NoiseContext<D>,
+fn structures_for(
+    ctx: &NoiseContext,
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {
@@ -722,8 +722,8 @@ struct GroupFill {
     end: TaskEnd<StageOutput>,
 }
 
-struct DispatchBatch<'a, D> {
-    ctx: &'a Arc<NoiseContext<D>>,
+struct DispatchBatch<'a> {
+    ctx: &'a Arc<NoiseContext>,
     fills: Vec<(ColumnPos, ColumnPlan)>,
     jobs: Vec<PlanJob>,
 }
@@ -734,14 +734,14 @@ enum Pass {
     Spent,
 }
 
-impl<D: Decoration> mcrs_engine_link::Stage for GenerationStage<D> {
+impl mcrs_engine_link::Stage for GenerationStage {
     const NAME: &'static str = "ColumnGen";
 
-    type Input = GenerationInput<D>;
+    type Input = GenerationInput;
     type Output = GenerationAnswer;
     type TaskOutput = StageOutput;
 
-    fn receive(&mut self, input: GenerationInput<D>) {
+    fn receive(&mut self, input: GenerationInput) {
         match input {
             GenerationInput::Context(ctx) => {
                 self.ctx = Some(Arc::new(*ctx));
@@ -794,7 +794,7 @@ impl<D: Decoration> mcrs_engine_link::Stage for GenerationStage<D> {
     }
 }
 
-impl<D: Decoration> GenerationStage<D> {
+impl GenerationStage {
     fn dispatch(&mut self, step: &mut Step<'_, Self>) {
         let Some(ctx) = self.ctx.clone() else {
             return;
@@ -828,7 +828,7 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    fn prefetch_plans(&mut self, ctx: &NoiseContext<D>, jobs: &mut Vec<PlanJob>) {
+    fn prefetch_plans(&mut self, ctx: &NoiseContext, jobs: &mut Vec<PlanJob>) {
         let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
         let reach = self.fill_reach();
         self.prefetch.sort_unstable();
@@ -854,7 +854,7 @@ impl<D: Decoration> GenerationStage<D> {
             .push(id, InFlightStage::Column(col), Some(task));
     }
 
-    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<NoiseContext<D>>, job: PlanJob) {
+    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<NoiseContext>, job: PlanJob) {
         let end = step.begin_task();
         let id = end.id();
         let ticket = job.ticket();
@@ -877,7 +877,7 @@ impl<D: Decoration> GenerationStage<D> {
 
     fn plan_fill(
         &mut self,
-        ctx: &NoiseContext<D>,
+        ctx: &NoiseContext,
         col: ColumnPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Option<ColumnPlan> {
@@ -888,7 +888,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn spawn_fill_groups(
         &mut self,
         step: &mut Step<'_, Self>,
-        ctx: &Arc<NoiseContext<D>>,
+        ctx: &Arc<NoiseContext>,
         groups: Vec<Vec<(ColumnPos, ColumnPlan)>>,
     ) {
         let mut fills = Vec::with_capacity(groups.iter().map(Vec::len).sum());
@@ -1011,7 +1011,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn continue_ladders(
         &mut self,
         step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_, D>,
+        batch: &mut DispatchBatch<'_>,
         remaining: &mut usize,
     ) -> Pass {
         let mut worklist = std::mem::take(&mut self.forgotten);
@@ -1049,7 +1049,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn walk_fresh(
         &mut self,
         step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_, D>,
+        batch: &mut DispatchBatch<'_>,
         remaining: &mut usize,
     ) {
         while let Some(&key) = self.fresh.first() {
@@ -1063,7 +1063,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn walk_shell(
         &mut self,
         step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_, D>,
+        batch: &mut DispatchBatch<'_>,
         remaining: &mut usize,
         u: ColumnPos,
     ) -> Pass {
@@ -1090,7 +1090,7 @@ impl<D: Decoration> GenerationStage<D> {
         Pass::Going
     }
 
-    fn spawn_fills(&mut self, step: &mut Step<'_, Self>, batch: &mut DispatchBatch<'_, D>) {
+    fn spawn_fills(&mut self, step: &mut Step<'_, Self>, batch: &mut DispatchBatch<'_>) {
         let ctx = batch.ctx;
         let rungs = ctx.decoration.rung_count();
         let done = top_of_ladder(rungs);
@@ -1137,7 +1137,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn dispatch_owed(
         &mut self,
         step: &mut Step<'_, Self>,
-        batch: &mut DispatchBatch<'_, D>,
+        batch: &mut DispatchBatch<'_>,
         remaining: &mut usize,
         v: ColumnPos,
         owed: Owed,
@@ -1183,12 +1183,12 @@ impl<D: Decoration> GenerationStage<D> {
                     let inputs = ctx.terrain.region_inputs();
                     let deltas = run_region(
                         &inputs,
-                        &ctx.decoration,
+                        ctx.decoration.survive_rules(),
+                        ctx.decoration.world_states(),
                         &region,
-                        rung,
-                        &starts,
                         &mut column,
                         &mut buffers,
+                        |region, feature| ctx.decoration.run(region, rung, &starts, feature),
                     );
                     Some(StageOutput {
                         result: StageResult::Ran(rung, deltas),
@@ -1221,9 +1221,7 @@ impl<D: Decoration> GenerationStage<D> {
                         Arc::unwrap_or_clone(base),
                         &deltas,
                         &ctx.terrain.predicates,
-                        ctx.decoration
-                            .world_states()
-                            .map(|world| &world.has_block_entity),
+                        &ctx.decoration.world_states().has_block_entity,
                     );
                     Some(StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),

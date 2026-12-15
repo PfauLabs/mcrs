@@ -35,11 +35,11 @@ impl DimensionContext {
         program: Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
     ) -> FeatureDecoration {
         FeatureDecoration {
-            features: Some(FeaturePlan {
+            features: FeaturePlan {
                 program,
                 world: Arc::clone(world_states()),
                 climate: Arc::from([]),
-            }),
+            },
             ..self.decoration.clone()
         }
     }
@@ -50,12 +50,17 @@ pub fn feature_decoration(
     features: Option<Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>>,
 ) -> FeatureDecoration {
     FeatureDecoration {
-        features: features.map(|program| FeaturePlan {
-            program,
+        features: FeaturePlan {
+            program: features.unwrap_or_else(empty_program),
             world: Arc::clone(world_states()),
             climate: Arc::from([]),
-        }),
-        structures: None,
+        },
+        structures: Arc::new(
+            mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables {
+                frozen: Arc::default(),
+                live: Vec::new(),
+            },
+        ),
         seed: terrain.router.world_seed,
     }
 }
@@ -240,3 +245,42 @@ pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::W
         });
     &STATES
 }
+
+fn empty_program() -> Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram> {
+    static EMPTY: LazyLock<
+        Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
+    > = LazyLock::new(|| {
+        let tables = mcrs_minecraft_worldgen_generator::features::FeatureTables {
+            features: mcrs_minecraft_worldgen_feature::compile::FeatureSteps {
+                token: Vec::new(),
+                steps: Vec::new(),
+                per_biome: Vec::new(),
+            },
+            biome_order: Vec::new(),
+            climate: mcrs_minecraft_registry_fixtures::biomes_of(test_registries())
+                .unwrap()
+                .iter()
+                .map(|(_, name, _)| (name.clone(), TEMPERATE))
+                .collect(),
+        };
+        let program = mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::build(
+            &tables,
+            &mcrs_minecraft_worldgen_feature::compile::LoadedFeatures::default(),
+            &blocks().0,
+            test_registries(),
+            0,
+            None,
+            world_states(),
+        )
+        .unwrap_or_else(|error| panic!("the empty feature program does not resolve: {error}"));
+        Arc::new(program)
+    });
+    Arc::clone(&EMPTY)
+}
+
+pub const TEMPERATE: mcrs_minecraft_biome::biome_climate::BiomeClimate =
+    mcrs_minecraft_biome::biome_climate::BiomeClimate {
+        base_temperature: 1.0,
+        frozen: false,
+        has_precipitation: false,
+    };

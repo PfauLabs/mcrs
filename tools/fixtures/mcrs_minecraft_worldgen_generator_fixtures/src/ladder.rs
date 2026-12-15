@@ -114,13 +114,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         terrain: Arc::clone(&ctx.terrain.terrain),
         biomes: ColumnBiomes::Fixed(biome.narrow().unwrap()),
         predicates: ctx.terrain.predicates.clone(),
-        world: Arc::clone(
-            &ctx.decoration
-                .features
-                .as_ref()
-                .expect("the dimension has a program")
-                .world,
-        ),
+        world: Arc::clone(&ctx.decoration.features.world),
         climate: Arc::clone(corpus_climate().unwrap()),
         accessor_min_y: -64,
         accessor_height: 384,
@@ -136,7 +130,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         "{structure} at {centre:?} does not reach its own column"
     );
     ctx.structures = Some(Arc::new(index));
-    ctx.decoration.structures = Some(tables);
+    ctx.decoration.structures = tables;
     Dimension { ctx, centre }
 }
 
