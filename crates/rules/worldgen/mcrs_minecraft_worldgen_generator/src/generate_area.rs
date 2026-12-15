@@ -77,18 +77,16 @@ pub fn generate_area(
             }
         }
         for col in Bounds::around(min, max, reach).columns() {
-            let deltas = store.deltas(col, rung);
-            let Some(base) = store.base(col, rung).cloned() else {
+            let Some((base, deltas)) = store.take_merge(col, rung) else {
                 continue;
             };
-            store.release_base(col, rung);
             let merged = merge_column(
                 Arc::unwrap_or_clone(base),
                 &deltas,
                 &terrain.predicates,
                 &decoration.world_states().has_block_entity,
             );
-            store.insert_staged(col, rung, Arc::new(merged));
+            store.commit_merge(col, rung, Arc::new(merged));
         }
         let merged = Bounds::around(min, max, reach);
         for col in Bounds::around(min, max, kept).columns() {

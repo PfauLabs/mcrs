@@ -407,8 +407,7 @@ impl GenerationStage {
                 self.store.set_stage(col, Stage::Ran(rung as u8));
             }
             StageResult::Merged(rung, merged) => {
-                self.store.insert_staged(col, rung, Arc::new(*merged));
-                self.store.set_stage(col, Stage::Merged(rung as u8));
+                self.store.commit_merge(col, rung, Arc::new(*merged));
             }
         }
     }
@@ -571,9 +570,7 @@ impl GenerationStage {
 
         self.unwant(col);
         self.fresh.remove(&key);
-        self.store.set_stage(col, Stage::Delivered);
-        self.store.take_entities(col);
-        let block_entities = self.store.block_entities(col);
+        let block_entities = self.store.deliver(col);
         let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
             Some(stored_column(
                 self.rows.start,
@@ -1204,21 +1201,14 @@ impl GenerationStage {
                 });
             }
             Owed::Merge(rung) => {
-                let Some(base) = self.store.base(v, rung).cloned() else {
-                    return;
-                };
-                let deltas = self.store.deltas(v, rung);
-                if deltas
-                    .iter()
-                    .all(|delta| delta.writes.is_empty() && delta.block_entities.is_empty())
-                {
-                    self.store.insert_staged(v, rung, base);
-                    self.store.set_stage(v, Stage::Merged(rung as u8));
+                if self.store.carry(v, rung) {
                     self.touched.extend(v.square(1));
                     self.climbed.push(v);
                     return;
                 }
-                self.store.release_base(v, rung);
+                let Some((base, deltas)) = self.store.take_merge(v, rung) else {
+                    return;
+                };
                 let ctx = Arc::clone(ctx);
                 self.spawn(step, v, Stage::Merging(rung as u8), async move {
                     let merged = merge_column(

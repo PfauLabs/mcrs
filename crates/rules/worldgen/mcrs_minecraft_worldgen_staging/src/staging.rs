@@ -238,14 +238,19 @@ impl StagingStore {
         entry.staged = vec![Some(filled); rungs];
     }
 
-    pub fn insert_staged(&mut self, col: ColumnPos, rung: usize, staged: Arc<FilledSnapshot>) {
+    pub(crate) fn insert_staged(
+        &mut self,
+        col: ColumnPos,
+        rung: usize,
+        staged: Arc<FilledSnapshot>,
+    ) {
         let entry = self.columns.entry(col).or_default();
         if let Some(held) = ColumnEntry::slot_mut(&mut entry.staged, rung) {
             *held = Some(staged);
         }
     }
 
-    pub fn base(&self, col: ColumnPos, rung: usize) -> Option<&Arc<FilledSnapshot>> {
+    pub(crate) fn base(&self, col: ColumnPos, rung: usize) -> Option<&Arc<FilledSnapshot>> {
         let entry = self.columns.get(&col)?;
         match rung.checked_sub(1) {
             Some(below) => entry.staged.get(below)?.as_ref(),
@@ -253,7 +258,7 @@ impl StagingStore {
         }
     }
 
-    pub fn release_base(&mut self, col: ColumnPos, rung: usize) {
+    pub(crate) fn release_base(&mut self, col: ColumnPos, rung: usize) {
         let Some(entry) = self.columns.get_mut(&col) else {
             return;
         };
@@ -265,6 +270,42 @@ impl StagingStore {
             }
             None => entry.filled = None,
         }
+    }
+
+    pub fn carry(&mut self, col: ColumnPos, rung: usize) -> bool {
+        let Some(base) = self.base(col, rung).cloned() else {
+            return false;
+        };
+        let untouched = self
+            .deltas(col, rung)
+            .iter()
+            .all(|delta| delta.writes.is_empty() && delta.block_entities.is_empty());
+        if untouched {
+            self.commit_merge(col, rung, base);
+        }
+        untouched
+    }
+
+    pub fn take_merge(
+        &mut self,
+        col: ColumnPos,
+        rung: usize,
+    ) -> Option<(Arc<FilledSnapshot>, Vec<Arc<ColumnDelta>>)> {
+        let base = self.base(col, rung).cloned()?;
+        let deltas = self.deltas(col, rung);
+        self.release_base(col, rung);
+        Some((base, deltas))
+    }
+
+    pub fn commit_merge(&mut self, col: ColumnPos, rung: usize, merged: Arc<FilledSnapshot>) {
+        self.insert_staged(col, rung, merged);
+        self.set_stage(col, Stage::Merged(rung as u8));
+    }
+
+    pub fn deliver(&mut self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+        self.set_stage(col, Stage::Delivered);
+        self.take_entities(col);
+        self.block_entities(col)
     }
 
     pub fn merged(&self, col: ColumnPos) -> Option<&Arc<FilledSnapshot>> {
@@ -293,7 +334,7 @@ impl StagingStore {
     }
 
     #[must_use]
-    pub fn block_entities(&self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
+    pub(crate) fn block_entities(&self, col: ColumnPos) -> Vec<GeneratedBlockEntity> {
         self.columns
             .get(&col)
             .and_then(ColumnEntry::top)
@@ -301,7 +342,7 @@ impl StagingStore {
             .unwrap_or_default()
     }
 
-    pub fn take_entities(&mut self, col: ColumnPos) -> Vec<GeneratedEntity> {
+    pub(crate) fn take_entities(&mut self, col: ColumnPos) -> Vec<GeneratedEntity> {
         let Some(entry) = self.columns.get_mut(&col) else {
             return Vec::new();
         };
