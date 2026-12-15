@@ -11,7 +11,7 @@ impl From<f64> for ConstantValue {
     #[inline]
     fn from(value: f64) -> Self {
         ConstantValue {
-            value: NoiseValue(value),
+            value: NoiseValue(value as f32),
         }
     }
 }

@@ -42,9 +42,9 @@ mcrs_minecraft_registries::resolve_as_is!(DensityFunctionHolder);
 impl DensityFunctionHolder {
     pub fn as_constant(&self) -> Option<f32> {
         match self {
-            Self::Value(c) => Some(c.value.0 as f32),
+            Self::Value(c) => Some(c.value.0),
             Self::Owned(f) => match &**f {
-                ProtoDensityFunction::Constant(c) => Some(c.value.0 as f32),
+                ProtoDensityFunction::Constant(c) => Some(c.value.0),
                 _ => None,
             },
             Self::Reference(_) => None,
@@ -283,7 +283,7 @@ impl Validate for IntervalSelectArguments {
             .thresholds
             .iter()
             .zip(self.thresholds.iter().skip(1))
-            .any(|(a, b)| (a.0 as f32).total_cmp(&(b.0 as f32)).is_gt());
+            .any(|(a, b)| a.0.total_cmp(&b.0).is_gt());
         if out_of_order {
             return Err("Threshold values must be ordered from smallest to largest".to_string());
         }

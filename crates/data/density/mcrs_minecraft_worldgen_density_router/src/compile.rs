@@ -221,13 +221,13 @@ impl<'a> Compiler<'a> {
 
     pub fn compile(&mut self, holder: &DensityFunctionHolder) -> Result<NodeId, CompileError> {
         let function = match holder {
-            DensityFunctionHolder::Value(value) => return Ok(self.constant(value.value.0 as f32)),
+            DensityFunctionHolder::Value(value) => return Ok(self.constant(value.value.0)),
             DensityFunctionHolder::Reference(id) => return self.compile_reference(id),
             DensityFunctionHolder::Owned(function) => function,
         };
         use ProtoDensityFunction as P;
         match &**function {
-            P::Constant(value) => Ok(self.constant(value.value.0 as f32)),
+            P::Constant(value) => Ok(self.constant(value.value.0)),
 
             P::BlendAlpha => Ok(self.declared_constant(1.0, Interval::of(0.0, 1.0))),
             P::BlendOffset => Ok(self.declared_constant(0.0, Interval::INFINITE)),
@@ -390,8 +390,8 @@ impl<'a> Compiler<'a> {
             g.tiling,
             g.from_coordinate as f32,
             g.to_coordinate as f32,
-            g.from_value.0 as f32,
-            g.to_value.0 as f32,
+            g.from_value.0,
+            g.to_value.0,
         )
         .ok_or(CompileError::GradientExtent {
             from: g.from_coordinate,
@@ -446,7 +446,7 @@ impl<'a> Compiler<'a> {
 
     fn compile_clamp(&mut self, x: &ClampArguments) -> Result<NodeId, CompileError> {
         let input = self.compile(&x.input)?;
-        let (min, max) = (x.min.0 as f32, x.max.0 as f32);
+        let (min, max) = (x.min.0, x.max.0);
         if let Some(value) = self.as_constant(input) {
             return Ok(self.constant(numeric::clamp_f32(value, min, max)));
         }
@@ -459,16 +459,14 @@ impl<'a> Compiler<'a> {
     fn compile_range_choice(
         &mut self,
         input: &DensityFunctionHolder,
-        min_inclusive: f64,
-        max_exclusive: f64,
+        min_inclusive: f32,
+        max_exclusive: f32,
         when_in_range: &DensityFunctionHolder,
         when_out_of_range: &DensityFunctionHolder,
     ) -> Result<NodeId, CompileError> {
         let input = self.compile(input)?;
         let when_in = self.compile(when_in_range)?;
         let when_out = self.compile(when_out_of_range)?;
-        let min_inclusive = min_inclusive as f32;
-        let max_exclusive = max_exclusive as f32;
         match (self.as_constant(when_in), self.as_constant(when_out)) {
             (Some(when_in), Some(when_out)) => Ok(self.intern(
                 Key::ConstRangeChoice(
@@ -514,7 +512,7 @@ impl<'a> Compiler<'a> {
         for function in &x.functions {
             arms.push(self.compile(function)?);
         }
-        let thresholds: Vec<f32> = x.thresholds.iter().map(|t| t.0 as f32).collect();
+        let thresholds: Vec<f32> = x.thresholds.iter().map(|t| t.0).collect();
         let key = Key::IntervalSelect(
             input,
             thresholds.iter().map(|t| t.to_bits()).collect(),
