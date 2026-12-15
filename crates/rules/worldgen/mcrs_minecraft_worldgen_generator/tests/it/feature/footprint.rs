@@ -88,7 +88,7 @@ fn far_read_on_an_edge(router: &NoiseRouter, biomes: &ColumnBiomes) -> Checked<F
             let naive = QuartPos::new(at.x >> 2, at.y >> 2, at.z >> 2);
             let zoomed = quart_cell(zoom_seed, at);
             let biome = stored_biome(&stored, first, at.x, at.y, at.z);
-            if zoomed != naive && biome != 0 && source(zoomed)? != source(naive)? {
+            if zoomed != naive && biome != 0 && source(zoomed) != source(naive) {
                 return Ok(FarRead { at, biome });
             }
         }
@@ -106,10 +106,10 @@ fn beneath_the_area(
     let mut point = BiomeBuffers::default();
     let mut source =
         |at: BlockPos| biomes.source_biome_at(router, &mut point, quart_cell(zoom_seed, at));
-    let clamped = source(BlockPos::new(above.x, floor, above.z))?;
+    let clamped = source(BlockPos::new(above.x, floor, above.z));
     for y in (router.noise.min_y..floor).rev().step_by(4) {
         let at = BlockPos::new(above.x, y, above.z);
-        let unclamped = source(at)?;
+        let unclamped = source(at);
         if unclamped != clamped {
             return Ok(Some((at, unclamped)));
         }

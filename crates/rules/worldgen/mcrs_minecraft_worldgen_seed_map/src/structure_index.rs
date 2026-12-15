@@ -730,11 +730,7 @@ fn plane_admits(
     router.fill_climate(ws, &volume, &mut values);
     let mut cursor = table.cursor();
     target_points(&values, cells)
-        .map(|target| {
-            cursor
-                .find_planar_value(target)
-                .is_some_and(|&biome| preferred.contains(usize::from(biome)))
-        })
+        .map(|target| preferred.contains(usize::from(*cursor.find_planar_value(target))))
         .collect()
 }
 
@@ -785,7 +781,7 @@ impl SiteWorld for View<'_> {
                     block.y >> 2,
                     block.z >> 2,
                 );
-                table.biome_at(target).map(u16::from)
+                Some(u16::from(table.biome_at(target)))
             }
             BiomeLookup::Fixed(biome) => Some(*biome),
             BiomeLookup::TheEnd(end) => Some(end.at(
@@ -834,11 +830,8 @@ impl SiteWorld for View<'_> {
             .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
-        target_points(&values, cells).any(|target| {
-            table
-                .biome_at(target)
-                .is_some_and(|biome| biomes.contains(usize::from(biome)))
-        })
+        target_points(&values, cells)
+            .any(|target| biomes.contains(usize::from(table.biome_at(target))))
     }
 
     fn all_biomes_within(&mut self, centre: IVec3, radius: i32, biomes: &BiomeMask) -> bool {
@@ -872,11 +865,8 @@ impl SiteWorld for View<'_> {
             .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
-        target_points(&values, cells).all(|target| {
-            table
-                .biome_at(target)
-                .is_some_and(|biome| biomes.contains(usize::from(biome)))
-        })
+        target_points(&values, cells)
+            .all(|target| biomes.contains(usize::from(table.biome_at(target))))
     }
 
     fn free_height(&mut self, x: i32, z: i32, heightmap: HeightmapName) -> i32 {

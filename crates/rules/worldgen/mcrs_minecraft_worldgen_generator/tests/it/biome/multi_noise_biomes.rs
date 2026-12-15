@@ -87,7 +87,7 @@ fn the_overworld_parameter_list_builds_the_overworld_table() {
             DEPTHS[digit(1)],
             STEPS[digit(0)],
         );
-        digest ^= u64::from(table.biome_at(target).unwrap());
+        digest ^= u64::from(table.biome_at(target));
         digest = digest.wrapping_mul(0x0000_0100_0000_01b3);
     }
     assert_eq!(digest, 15_074_558_872_385_058_528);
@@ -391,7 +391,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
             grid.volume.block_z(gz) >> 2,
         );
         assert_eq!(
-            Some(grid.get(gx, gy, gz)),
+            grid.get(gx, gy, gz),
             table.biome_at(target),
             "grid cell {gx},{gy},{gz}"
         );
@@ -430,9 +430,7 @@ fn column_quarts_sampled_alone(
             };
             let target =
                 TargetPoint::new(root(0)?, root(1)?, root(2)?, root(3)?, root(4)?, root(5)?);
-            Ok(*cursor
-                .find_value(target)
-                .or_fault("the table holds a biome for the target")?)
+            Ok(*cursor.find_value(target))
         })
         .collect();
     Ok((volume, ids?))
@@ -595,7 +593,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     ])
     .expect("an explicit list resolves");
     let tie = TargetPoint::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    let warm = if table.biome_at(tie) == cold.narrow::<u8>().ok() {
+    let warm = if cold.narrow::<u8>().ok() == Some(table.biome_at(tie)) {
         0.5
     } else {
         -0.5

@@ -23,9 +23,7 @@ use mcrs_minecraft_worldgen_feature::placer::{
     scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
-use mcrs_minecraft_worldgen_seed_map::{
-    BiomeBuffers, ColumnBiomes, SourceBiomeError, UNSOURCED_BIOME,
-};
+use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
@@ -571,15 +569,11 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
     fn far_biome(&mut self, p: BlockPos) -> Result<u16, FarBiomeError> {
         let inputs = self.inputs;
         let quart = quart_cell(inputs.zoom_seed, p);
-        match inputs
-            .biomes
-            .source_biome_at(inputs.router, self.biome, quart)
-        {
-            Ok(biome) => Ok(u16::from(biome)),
-            Err(SourceBiomeError::NoClimateMatch) => Err(FarBiomeError::NoClimateMatch {
-                substitute: u16::from(UNSOURCED_BIOME),
-            }),
-        }
+        Ok(u16::from(inputs.biomes.source_biome_at(
+            inputs.router,
+            self.biome,
+            quart,
+        )))
     }
 
     fn extent(&self) -> HeightContext {

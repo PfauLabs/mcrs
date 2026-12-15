@@ -955,7 +955,7 @@ mod tests {
             let expected = landing.biome.location();
             assert_eq!(
                 table.find_value(landing.climate),
-                Some(&expected),
+                &expected,
                 "the climate that should land on {expected}"
             );
         }
@@ -966,9 +966,7 @@ mod tests {
         let table = nether_parameter_list();
         assert_eq!(table.len(), 5);
         let at = |temperature, humidity| {
-            *table
-                .find_value(TargetPoint::new(temperature, humidity, 0.0, 0.0, 0.0, 0.0))
-                .unwrap()
+            *table.find_value(TargetPoint::new(temperature, humidity, 0.0, 0.0, 0.0, 0.0))
         };
         assert_eq!(
             at(0.0, 0.0),

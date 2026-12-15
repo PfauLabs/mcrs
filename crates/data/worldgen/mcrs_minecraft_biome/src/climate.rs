@@ -221,22 +221,51 @@ pub enum ClimateMatch<V> {
     Ambiguous,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Leaf {
+#[derive(Debug, Clone)]
+struct Leaf<V> {
     space: [Parameter; 7],
-    value: u32,
+    value: V,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Entry<T> {
+    slot: usize,
+    value: T,
+}
+
+impl<T> Entry<T> {
+    fn hit(&self) -> Hit<'_, T> {
+        Hit {
+            slot: self.slot,
+            value: &self.value,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Hit<'a, T> {
+    slot: usize,
+    value: &'a T,
+}
+
+impl<T> Clone for Hit<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Hit<'_, T> {}
+
 #[derive(Debug, Clone)]
-enum Node {
-    Leaf(Leaf),
+enum Node<V> {
+    Leaf(Leaf<V>),
     SubTree {
         space: [Parameter; 7],
-        children: Vec<Node>,
+        children: Vec<Node<V>>,
     },
 }
 
-impl Node {
+impl<V> Node<V> {
     fn space(&self) -> &[Parameter; 7] {
         match self {
             Node::Leaf(leaf) => &leaf.space,
@@ -254,6 +283,13 @@ struct Run<N> {
 impl<N> Run<N> {
     fn len(&self) -> usize {
         self.tail.len() + 1
+    }
+
+    fn get(&self, at: usize) -> Option<&N> {
+        match at.checked_sub(1) {
+            None => Some(&self.head),
+            Some(at) => self.tail.get(at),
+        }
     }
 
     fn iter(&self) -> impl Iterator<Item = &N> {
@@ -309,19 +345,30 @@ impl<N> Run<N> {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-struct Tree {
+#[derive(Debug, Clone)]
+struct Tree<V> {
     min: [Vec<i64>; 6],
     max: [Vec<i64>; 6],
     offset: Vec<i64>,
-    value: Vec<u32>,
+    kind: Vec<NodeKind<V>>,
     children_start: Vec<u32>,
     children_count: Vec<u32>,
     reach: i64,
     farthest_offset: i64,
 }
 
-fn push_node(tree: &mut Tree, space: &[Parameter; 7], value: u32, children: Range<usize>) {
+#[derive(Debug, Clone)]
+enum NodeKind<V> {
+    Leaf(V),
+    Branch,
+}
+
+fn push_node<V>(
+    tree: &mut Tree<V>,
+    space: &[Parameter; 7],
+    kind: NodeKind<V>,
+    children: Range<usize>,
+) {
     let [.., offset] = space;
     for ((min, max), parameter) in tree.min.iter_mut().zip(&mut tree.max).zip(space) {
         min.push(parameter.min);
@@ -336,22 +383,31 @@ fn push_node(tree: &mut Tree, space: &[Parameter; 7], value: u32, children: Rang
     let squared = saturating_add_square(0, offset.distance(0));
     tree.farthest_offset = tree.farthest_offset.max(squared);
     tree.offset.push(squared);
-    tree.value.push(value);
+    tree.kind.push(kind);
     tree.children_start.push(children.start as u32);
     tree.children_count.push(children.len() as u32);
 }
 
-fn flatten(root: Node) -> Tree {
-    let mut tree = Tree::default();
+fn flatten<V>(root: Node<V>) -> Tree<V> {
+    let mut tree = Tree {
+        min: Default::default(),
+        max: Default::default(),
+        offset: Vec::new(),
+        kind: Vec::new(),
+        children_start: Vec::new(),
+        children_count: Vec::new(),
+        reach: 0,
+        farthest_offset: 0,
+    };
     let mut queued = 1;
     let mut queue = std::collections::VecDeque::from([root]);
     while let Some(node) = queue.pop_front() {
         match node {
-            Node::Leaf(leaf) => push_node(&mut tree, &leaf.space, leaf.value, 0..0),
+            Node::Leaf(leaf) => push_node(&mut tree, &leaf.space, NodeKind::Leaf(leaf.value), 0..0),
             Node::SubTree { space, children } => {
                 let start = queued;
                 queued += children.len();
-                push_node(&mut tree, &space, 0, start..queued);
+                push_node(&mut tree, &space, NodeKind::Branch, start..queued);
                 queue.extend(children);
             }
         }
@@ -362,7 +418,7 @@ fn flatten(root: Node) -> Tree {
 const EXACT_REACH: i64 = 1 << 28;
 const EXACT_OFFSET: i64 = 1 << 62;
 
-fn is_exact_for(tree: &Tree, target: &Coords) -> bool {
+fn is_exact_for<V>(tree: &Tree<V>, target: &Coords) -> bool {
     tree.reach <= EXACT_REACH
         && tree.farthest_offset <= EXACT_OFFSET
         && target
@@ -376,20 +432,19 @@ enum Arithmetic {
     Exact,
 }
 
-struct Children<'t> {
+struct Children<'t, V> {
     range: Range<usize>,
     distances: [i64; CHILDREN_PER_NODE],
-    counts: &'t [u32],
-    values: &'t [u32],
+    kinds: &'t [NodeKind<V>],
 }
 
 #[inline]
-fn children<'t>(
-    tree: &'t Tree,
+fn children<'t, V>(
+    tree: &'t Tree<V>,
     at: usize,
     target: &Coords,
     add_gap: impl Fn(i64, Parameter, i64) -> Option<i64>,
-) -> Option<Children<'t>> {
+) -> Option<Children<'t, V>> {
     let start = *tree.children_start.get(at)? as usize;
     let range = start..start + *tree.children_count.get(at)? as usize;
     let mut distances = [0i64; CHILDREN_PER_NODE];
@@ -403,26 +458,32 @@ fn children<'t>(
         }
     }
     Some(Children {
-        counts: tree.children_count.get(range.clone())?,
-        values: tree.value.get(range.clone())?,
+        kinds: tree.kind.get(range.clone())?,
         range,
         distances,
     })
 }
 
-#[derive(Clone, Copy)]
-struct Candidate {
-    slot: u32,
+struct Candidate<'t, T> {
+    hit: Hit<'t, T>,
     distance: i64,
 }
 
-fn search(
-    tree: &Tree,
+impl<T> Clone for Candidate<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Candidate<'_, T> {}
+
+fn search<'t, T>(
+    tree: &'t Tree<Entry<T>>,
     at: usize,
     target: &Coords,
-    best: Candidate,
+    best: Candidate<'t, T>,
     arithmetic: Arithmetic,
-) -> Candidate {
+) -> Candidate<'t, T> {
     let children = match arithmetic {
         Arithmetic::Checked => children(tree, at, target, |total, parameter, target| {
             Some(saturating_add_square(total, parameter.distance(target)))
@@ -433,22 +494,16 @@ fn search(
         return best;
     };
     let mut best = best;
-    for (((child, &distance), &grandchildren), &value) in children
-        .range
-        .zip(&children.distances)
-        .zip(children.counts)
-        .zip(children.values)
-    {
+    for ((child, &distance), kind) in children.range.zip(&children.distances).zip(children.kinds) {
         if best.distance <= distance {
             continue;
         }
-        let found = if grandchildren == 0 {
-            Candidate {
-                slot: value,
+        let found = match kind {
+            NodeKind::Leaf(entry) => Candidate {
+                hit: entry.hit(),
                 distance,
-            }
-        } else {
-            search(tree, child, target, best, arithmetic)
+            },
+            NodeKind::Branch => search(tree, child, target, best, arithmetic),
         };
         if found.distance < best.distance {
             best = found;
@@ -457,13 +512,21 @@ fn search(
     best
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Nearest {
-    Unique { slot: u32, distance: i64 },
+#[derive(Debug, PartialEq, Eq)]
+enum Nearest<'a, T> {
+    Unique { entry: &'a Entry<T>, distance: i64 },
     Tied { distance: i64 },
 }
 
-impl Nearest {
+impl<T> Clone for Nearest<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Nearest<'_, T> {}
+
+impl<T> Nearest<'_, T> {
     fn distance(self) -> i64 {
         match self {
             Nearest::Unique { distance, .. } | Nearest::Tied { distance } => distance,
@@ -472,7 +535,7 @@ impl Nearest {
 
     fn at_distance(self, distance: i64) -> Self {
         match self {
-            Nearest::Unique { slot, .. } => Nearest::Unique { slot, distance },
+            Nearest::Unique { entry, .. } => Nearest::Unique { entry, distance },
             Nearest::Tied { .. } => Nearest::Tied { distance },
         }
     }
@@ -490,11 +553,11 @@ fn exact_add_gap(total: i64, parameter: Parameter, target: i64) -> Option<i64> {
     Some(total + gap * gap)
 }
 
-fn search_unique(
-    tree: &Tree,
+fn search_unique<'t, T>(
+    tree: &'t Tree<Entry<T>>,
     at: usize,
     target: &Coords,
-    best: &mut Option<Nearest>,
+    best: &mut Option<Nearest<'t, T>>,
     bound: i64,
     arithmetic: Arithmetic,
 ) -> Option<()> {
@@ -504,12 +567,7 @@ fn search_unique(
         })?,
         Arithmetic::Exact => children(tree, at, target, exact_add_gap)?,
     };
-    for (((child, &distance), &grandchildren), &value) in children
-        .range
-        .zip(&children.distances)
-        .zip(children.counts)
-        .zip(children.values)
-    {
+    for ((child, &distance), kind) in children.range.zip(&children.distances).zip(children.kinds) {
         if distance > bound {
             continue;
         }
@@ -524,15 +582,16 @@ fn search_unique(
             continue;
         }
         let nearest = best.map_or(i64::MAX, Nearest::distance);
-        if grandchildren != 0 {
-            search_unique(tree, child, target, best, bound, arithmetic)?;
-        } else if distance < nearest {
-            *best = Some(Nearest::Unique {
-                slot: value,
-                distance,
-            });
-        } else if let Some(best) = best {
-            *best = Nearest::Tied { distance };
+        match kind {
+            NodeKind::Branch => search_unique(tree, child, target, best, bound, arithmetic)?,
+            NodeKind::Leaf(entry) if distance < nearest => {
+                *best = Some(Nearest::Unique { entry, distance });
+            }
+            NodeKind::Leaf(_) => {
+                if let Some(best) = best {
+                    *best = Nearest::Tied { distance };
+                }
+            }
         }
     }
     Some(())
@@ -545,19 +604,19 @@ const NEUTRAL_DEPTH_TARGET: i64 = 0;
 const MAX_DEPTH_GROUPS: usize = 8;
 
 #[derive(Debug, Clone)]
-struct DepthGroup {
+struct DepthGroup<T> {
     depth: Parameter,
     bounds: [Parameter; 6],
-    tree: Tree,
+    tree: Tree<Entry<T>>,
 }
 
 #[derive(Debug, Clone)]
-enum DepthGroups {
-    Grouped(Vec<DepthGroup>),
+enum DepthGroups<T> {
+    Grouped(Vec<DepthGroup<T>>),
     Ungrouped,
 }
 
-impl DepthGroup {
+impl<T> DepthGroup<T> {
     fn farthest_distance(&self, target: &Coords) -> Option<i64> {
         let mut total = self.tree.farthest_offset;
         for (bound, &target) in self.bounds.iter().zip(target) {
@@ -595,16 +654,19 @@ fn checked_leaf_distance(space: &[Parameter; 7], target: &Coords) -> Option<i64>
         })
 }
 
-fn depth_groups<T>(values: &[(ParameterPoint, T)]) -> DepthGroups {
-    let mut groups: Vec<(Parameter, Run<Leaf>)> = Vec::new();
-    for (slot, (point, _)) in values.iter().enumerate() {
+fn depth_groups<T: Clone>(values: &Run<(ParameterPoint, T)>) -> DepthGroups<T> {
+    let mut groups: Vec<(Parameter, Run<Leaf<Entry<T>>>)> = Vec::new();
+    for (slot, (point, value)) in values.iter().enumerate() {
         let leaf = Leaf {
             space: ParameterPoint {
                 depth: NEUTRAL_DEPTH,
                 ..*point
             }
             .space(),
-            value: slot as u32,
+            value: Entry {
+                slot,
+                value: value.clone(),
+            },
         };
         let full = groups.len() == MAX_DEPTH_GROUPS;
         match groups.iter_mut().find(|(depth, _)| *depth == point.depth) {
@@ -648,17 +710,17 @@ fn column_of(target: TargetPoint) -> TargetPoint {
     }
 }
 
-fn group_nearest<T>(
+fn group_nearest<'a, T>(
     list: &ParameterList<T>,
-    groups: &[DepthGroup],
+    groups: &'a [DepthGroup<T>],
     column: TargetPoint,
-    seeds: &mut [Option<u32>; MAX_DEPTH_GROUPS],
-) -> Option<[Option<Nearest>; MAX_DEPTH_GROUPS]> {
+    seeds: &mut [Option<usize>; MAX_DEPTH_GROUPS],
+) -> Option<[Option<Nearest<'a, T>>; MAX_DEPTH_GROUPS]> {
     let coords = column.coords();
     let mut nearest = [None; MAX_DEPTH_GROUPS];
     for ((best, group), seed) in nearest.iter_mut().zip(groups).zip(seeds) {
         let point = seed
-            .and_then(|slot| list.values.get(slot as usize))
+            .and_then(|slot| list.values.get(slot))
             .map(|(point, _)| point);
         let arithmetic = if is_exact_for(&group.tree, &coords) {
             Arithmetic::Exact
@@ -673,57 +735,81 @@ fn group_nearest<T>(
             group.bound(point, &coords),
             arithmetic,
         )?;
-        if let Some(Nearest::Unique { slot, .. }) = *best {
-            *seed = Some(slot);
+        if let Some(Nearest::Unique { entry, .. }) = *best {
+            *seed = Some(entry.slot);
         }
     }
     Some(nearest)
 }
 
-#[derive(Debug, Clone, Copy)]
-enum ColumnNearest {
+#[derive(Debug)]
+enum ColumnNearest<'a, T> {
     Unsearched,
-    Grouped([Option<Nearest>; MAX_DEPTH_GROUPS]),
+    Grouped([Option<Nearest<'a, T>>; MAX_DEPTH_GROUPS]),
     Overflowed,
 }
 
-#[derive(Debug, Clone)]
+impl<T> Clone for ColumnNearest<'_, T> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Unsearched => Self::Unsearched,
+            Self::Grouped(nearest) => Self::Grouped(*nearest),
+            Self::Overflowed => Self::Overflowed,
+        }
+    }
+}
+
+#[derive(Debug)]
 pub struct ClimateCursor<'a, T> {
     list: &'a ParameterList<T>,
     last: Option<usize>,
     column: Option<TargetPoint>,
-    nearest: ColumnNearest,
-    seeds: [Option<u32>; MAX_DEPTH_GROUPS],
+    nearest: ColumnNearest<'a, T>,
+    seeds: [Option<usize>; MAX_DEPTH_GROUPS],
+}
+
+impl<T> Clone for ClimateCursor<'_, T> {
+    fn clone(&self) -> Self {
+        Self {
+            list: self.list,
+            last: self.last,
+            column: self.column,
+            nearest: self.nearest.clone(),
+            seeds: self.seeds,
+        }
+    }
 }
 
 impl<'a, T> ClimateCursor<'a, T> {
-    pub fn find_value(&mut self, target: TargetPoint) -> Option<&'a T> {
-        let slot = self.find_slot(target);
-        self.list.value(slot)
+    pub fn find_value(&mut self, target: TargetPoint) -> &'a T {
+        self.find(target).value
     }
 
     pub fn find_slot(&mut self, target: TargetPoint) -> usize {
+        self.find(target).slot
+    }
+
+    fn find(&mut self, target: TargetPoint) -> Hit<'a, T> {
         match self.grouped_slot(target) {
-            ClimateMatch::Unique(slot) => {
-                self.last = Some(slot);
-                slot
+            ClimateMatch::Unique(hit) => {
+                self.last = Some(hit.slot);
+                hit
             }
             ClimateMatch::Ambiguous => self.list.nearest_from(target, &mut self.last),
         }
     }
 
-    pub fn find_planar_value(&mut self, target: TargetPoint) -> Option<&'a T> {
-        let slot = self.list.nearest_from(target, &mut self.last);
-        self.list.value(slot)
+    pub fn find_planar_value(&mut self, target: TargetPoint) -> &'a T {
+        self.list.nearest_from(target, &mut self.last).value
     }
 
-    pub fn find_unique_value(&mut self, target: TargetPoint) -> Option<ClimateMatch<&'a T>> {
+    pub fn find_unique_value(&mut self, target: TargetPoint) -> ClimateMatch<&'a T> {
         match self.grouped_slot(target) {
-            ClimateMatch::Unique(slot) => {
-                self.last = Some(slot);
-                self.list.value(slot).map(ClimateMatch::Unique)
+            ClimateMatch::Unique(hit) => {
+                self.last = Some(hit.slot);
+                ClimateMatch::Unique(hit.value)
             }
-            ClimateMatch::Ambiguous => Some(ClimateMatch::Ambiguous),
+            ClimateMatch::Ambiguous => ClimateMatch::Ambiguous,
         }
     }
 
@@ -732,31 +818,27 @@ impl<'a, T> ClimateCursor<'a, T> {
         column: TargetPoint,
         depths: &[f32],
         out: &mut [T],
-    ) -> Option<ClimateMatch<()>>
+    ) -> ClimateMatch<()>
     where
         T: Copy,
     {
         let list = self.list;
         let DepthGroups::Grouped(groups) = &list.depth_groups else {
-            return Some(ClimateMatch::Ambiguous);
+            return ClimateMatch::Ambiguous;
         };
         let Some(nearest) = self.column_nearest(groups, column_of(column)) else {
-            return Some(ClimateMatch::Ambiguous);
+            return ClimateMatch::Ambiguous;
         };
         let mut last = None;
-        let mut found = Some(ClimateMatch::Unique(()));
+        let mut found = ClimateMatch::Unique(());
         for (&depth, out) in depths.iter().zip(out) {
-            let ClimateMatch::Unique(slot) = depth_slot(groups, nearest, quantize_coord(depth))
+            let ClimateMatch::Unique(hit) = depth_slot(groups, nearest, quantize_coord(depth))
             else {
-                found = Some(ClimateMatch::Ambiguous);
+                found = ClimateMatch::Ambiguous;
                 break;
             };
-            let Some(value) = list.value(slot) else {
-                found = None;
-                break;
-            };
-            last = Some(slot);
-            *out = *value;
+            last = Some(hit.slot);
+            *out = *hit.value;
         }
         if last.is_some() {
             self.last = last;
@@ -764,7 +846,7 @@ impl<'a, T> ClimateCursor<'a, T> {
         found
     }
 
-    fn grouped_slot(&mut self, target: TargetPoint) -> ClimateMatch<usize> {
+    fn grouped_slot(&mut self, target: TargetPoint) -> ClimateMatch<Hit<'a, T>> {
         let list = self.list;
         let DepthGroups::Grouped(groups) = &list.depth_groups else {
             return ClimateMatch::Ambiguous;
@@ -777,9 +859,9 @@ impl<'a, T> ClimateCursor<'a, T> {
 
     fn column_nearest(
         &mut self,
-        groups: &[DepthGroup],
+        groups: &'a [DepthGroup<T>],
         column: TargetPoint,
-    ) -> Option<&[Option<Nearest>; MAX_DEPTH_GROUPS]> {
+    ) -> Option<&[Option<Nearest<'a, T>>; MAX_DEPTH_GROUPS]> {
         if self.column != Some(column) {
             self.column = Some(column);
             self.nearest = group_nearest(self.list, groups, column, &mut self.seeds)
@@ -792,12 +874,12 @@ impl<'a, T> ClimateCursor<'a, T> {
     }
 }
 
-fn depth_slot(
-    groups: &[DepthGroup],
-    nearest: &[Option<Nearest>; MAX_DEPTH_GROUPS],
+fn depth_slot<'a, T>(
+    groups: &[DepthGroup<T>],
+    nearest: &[Option<Nearest<'a, T>>; MAX_DEPTH_GROUPS],
     depth: i64,
-) -> ClimateMatch<usize> {
-    let mut best: Option<Nearest> = None;
+) -> ClimateMatch<Hit<'a, T>> {
+    let mut best: Option<Nearest<'a, T>> = None;
     for (group, nearest) in groups.iter().zip(nearest.iter()) {
         let Some(nearest) = nearest else {
             continue;
@@ -813,7 +895,7 @@ fn depth_slot(
         };
     }
     match best {
-        Some(Nearest::Unique { slot, .. }) => ClimateMatch::Unique(slot as usize),
+        Some(Nearest::Unique { entry, .. }) => ClimateMatch::Unique(entry.hit()),
         Some(Nearest::Tied { .. }) | None => ClimateMatch::Ambiguous,
     }
 }
@@ -827,7 +909,7 @@ fn union_with(mut space: [Parameter; 7], other: &[Parameter; 7]) -> [Parameter; 
     space
 }
 
-fn union_space(leaves: &Run<Leaf>) -> [Parameter; 7] {
+fn union_space<V>(leaves: &Run<Leaf<V>>) -> [Parameter; 7] {
     leaves.tail.iter().fold(leaves.head.space, |space, leaf| {
         union_with(space, &leaf.space)
     })
@@ -871,7 +953,7 @@ fn space_cost(space: &[Parameter; 7]) -> i64 {
         .sum()
 }
 
-fn bucketed_cost(leaves: &Run<Leaf>, per_bucket: NonZeroUsize) -> i64 {
+fn bucketed_cost<V>(leaves: &Run<Leaf<V>>, per_bucket: NonZeroUsize) -> i64 {
     let mut rest = leaves.iter();
     std::iter::from_fn(|| {
         let first = rest.next()?;
@@ -885,23 +967,23 @@ fn bucketed_cost(leaves: &Run<Leaf>, per_bucket: NonZeroUsize) -> i64 {
     .sum()
 }
 
-struct Built {
-    node: Node,
-    leftmost: Leaf,
+struct Built<V> {
+    node: Node<V>,
+    leftmost: Leaf<V>,
 }
 
-fn build_node(leaves: Run<Leaf>, children_per_node: usize) -> Built {
+fn build_node<V: Clone>(leaves: Run<Leaf<V>>, children_per_node: usize) -> Built<V> {
     if leaves.tail.is_empty() {
         return Built {
+            leftmost: leaves.head.clone(),
             node: Node::Leaf(leaves.head),
-            leftmost: leaves.head,
         };
     }
     let space = union_space(&leaves);
     if leaves.len() <= children_per_node {
         let children = leaves.sorted_by(|leaf| total_magnitude(&leaf.space));
         return Built {
-            leftmost: children.head,
+            leftmost: children.head.clone(),
             node: Node::SubTree {
                 space,
                 children: children.into_iter().map(Node::Leaf).collect(),
@@ -922,52 +1004,36 @@ fn build_node(leaves: Run<Leaf>, children_per_node: usize) -> Built {
         }
     }
 
-    let subtrees = leaves
+    let Run { head, tail } = leaves
         .sorted_by(|leaf| centres(&leaf.space, best_dimension, Bounds::Relative))
         .chunked(per_bucket)
         .map(|bucket| (union_space(&bucket), bucket))
         .sorted_by(|(space, _)| centres(space, best_dimension, Bounds::Absolute))
         .map(|(_, bucket)| build_node(bucket, children_per_node));
+    let nodes = tail.into_iter().map(|subtree| subtree.node);
     Built {
-        leftmost: subtrees.head.leftmost,
         node: Node::SubTree {
             space,
-            children: subtrees.into_iter().map(|subtree| subtree.node).collect(),
+            children: std::iter::once(head.node).chain(nodes).collect(),
         },
+        leftmost: head.leftmost,
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct ParameterList<T> {
-    values: Vec<(ParameterPoint, T)>,
-    tree: Tree,
-    leftmost: Leaf,
-    depth_groups: DepthGroups,
+    values: Run<(ParameterPoint, T)>,
+    tree: Tree<Entry<T>>,
+    leftmost: Leaf<Entry<T>>,
+    depth_groups: DepthGroups<T>,
 }
 
-impl<T> ParameterList<T> {
+impl<T: Clone> ParameterList<T> {
     pub fn new(first: (ParameterPoint, T), rest: Vec<(ParameterPoint, T)>) -> Self {
-        let leaf = |slot: usize, point: &ParameterPoint| Leaf {
-            space: point.space(),
-            value: slot as u32,
-        };
-        let leaves = Run {
-            head: leaf(0, &first.0),
-            tail: rest
-                .iter()
-                .enumerate()
-                .map(|(slot, (point, _))| leaf(slot + 1, point))
-                .collect(),
-        };
-        let built = build_node(leaves, CHILDREN_PER_NODE);
-        let values: Vec<(ParameterPoint, T)> = std::iter::once(first).chain(rest).collect();
-        let depth_groups = depth_groups(&values);
-        ParameterList {
-            values,
-            tree: flatten(built.node),
-            leftmost: built.leftmost,
-            depth_groups,
-        }
+        Self::build(Run {
+            head: first,
+            tail: rest,
+        })
     }
 
     pub fn try_new(values: Vec<(ParameterPoint, T)>) -> Result<Self, EmptyParameterList> {
@@ -976,36 +1042,58 @@ impl<T> ParameterList<T> {
         Ok(Self::new(first, values.collect()))
     }
 
-    pub fn map_values<U>(&self, mut f: impl FnMut(&T) -> U) -> ParameterList<U> {
-        ParameterList {
-            values: self
-                .values
-                .iter()
-                .map(|(point, value)| (*point, f(value)))
+    fn build(values: Run<(ParameterPoint, T)>) -> Self {
+        let leaf = |slot: usize, (point, value): &(ParameterPoint, T)| Leaf {
+            space: point.space(),
+            value: Entry {
+                slot,
+                value: value.clone(),
+            },
+        };
+        let leaves = Run {
+            head: leaf(0, &values.head),
+            tail: (values.tail.iter().enumerate())
+                .map(|(slot, entry)| leaf(slot + 1, entry))
                 .collect(),
-            tree: self.tree.clone(),
-            leftmost: self.leftmost,
-            depth_groups: self.depth_groups.clone(),
+        };
+        let built = build_node(leaves, CHILDREN_PER_NODE);
+        let depth_groups = depth_groups(&values);
+        ParameterList {
+            values,
+            tree: flatten(built.node),
+            leftmost: built.leftmost,
+            depth_groups,
         }
     }
+}
 
-    pub fn try_map_values<U, E>(
-        &self,
-        mut f: impl FnMut(&T) -> Result<U, E>,
-    ) -> Result<ParameterList<U>, E> {
-        Ok(ParameterList {
-            values: self
-                .values
-                .iter()
-                .map(|(point, value)| Ok((*point, f(value)?)))
-                .collect::<Result<_, E>>()?,
-            tree: self.tree.clone(),
-            leftmost: self.leftmost,
-            depth_groups: self.depth_groups.clone(),
+impl<T> ParameterList<T> {
+    pub fn map_values<U: Clone>(&self, mut f: impl FnMut(&T) -> U) -> ParameterList<U> {
+        let (point, value) = &self.values.head;
+        let head = (*point, f(value));
+        ParameterList::build(Run {
+            head,
+            tail: (self.values.tail.iter())
+                .map(|(point, value)| (*point, f(value)))
+                .collect(),
         })
     }
 
-    pub fn values(&self) -> impl ExactSizeIterator<Item = &T> {
+    pub fn try_map_values<U: Clone, E>(
+        &self,
+        mut f: impl FnMut(&T) -> Result<U, E>,
+    ) -> Result<ParameterList<U>, E> {
+        let (point, value) = &self.values.head;
+        let head = (*point, f(value)?);
+        Ok(ParameterList::build(Run {
+            head,
+            tail: (self.values.tail.iter())
+                .map(|(point, value)| Ok((*point, f(value)?)))
+                .collect::<Result<_, E>>()?,
+        }))
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &T> {
         self.values.iter().map(|(_, value)| value)
     }
 
@@ -1018,7 +1106,7 @@ impl<T> ParameterList<T> {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
+        false
     }
 
     pub fn cursor(&self) -> ClimateCursor<'_, T> {
@@ -1031,21 +1119,21 @@ impl<T> ParameterList<T> {
         }
     }
 
-    pub fn find_value(&self, target: TargetPoint) -> Option<&T> {
+    pub fn find_value(&self, target: TargetPoint) -> &T {
         self.cursor().find_value(target)
     }
 
-    fn nearest_from(&self, target: TargetPoint, last: &mut Option<usize>) -> usize {
+    fn nearest_from(&self, target: TargetPoint, last: &mut Option<usize>) -> Hit<'_, T> {
         let coords = target.coords();
         let warm = last.and_then(|slot| {
-            let (point, _) = self.values.get(slot)?;
+            let (point, value) = self.values.get(slot)?;
             Some(Candidate {
-                slot: slot as u32,
+                hit: Hit { slot, value },
                 distance: bound_distance(&point.space(), &coords),
             })
         });
         let seed = warm.unwrap_or(Candidate {
-            slot: self.leftmost.value,
+            hit: self.leftmost.value.hit(),
             distance: bound_distance(&self.leftmost.space, &coords),
         });
         let arithmetic = if is_exact_for(&self.tree, &coords) {
@@ -1053,22 +1141,22 @@ impl<T> ParameterList<T> {
         } else {
             Arithmetic::Checked
         };
-        let slot = search(&self.tree, 0, &coords, seed, arithmetic).slot as usize;
-        *last = Some(slot);
-        slot
+        let hit = search(&self.tree, 0, &coords, seed, arithmetic).hit;
+        *last = Some(hit.slot);
+        hit
     }
 
-    pub fn find_value_brute_force(&self, target: TargetPoint) -> Option<&T> {
-        let (mut best, rest) = self.values.split_first()?;
+    pub fn find_value_brute_force(&self, target: TargetPoint) -> &T {
+        let mut best = &self.values.head;
         let mut best_fitness = best.0.fitness(target);
-        for candidate in rest {
+        for candidate in &self.values.tail {
             let fitness = candidate.0.fitness(target);
             if fitness < best_fitness {
                 best_fitness = fitness;
                 best = candidate;
             }
         }
-        Some(&best.1)
+        &best.1
     }
 }
 
@@ -1076,7 +1164,7 @@ impl<T> ParameterList<T> {
 mod tests {
     use super::*;
 
-    fn list_of<T>(values: Vec<(ParameterPoint, T)>) -> ParameterList<T> {
+    fn list_of<T: Clone>(values: Vec<(ParameterPoint, T)>) -> ParameterList<T> {
         ParameterList::try_new(values).expect("a test list holds entries")
     }
 
@@ -1138,7 +1226,7 @@ mod tests {
         assert_eq!(plain.fitness(target), 6);
         assert_eq!(penalized.fitness(target), 6 + 1000 * 1000);
         let table = list_of(vec![(penalized, "penalized"), (plain, "plain")]);
-        assert_eq!(*table.find_value(target).unwrap(), "plain");
+        assert_eq!(*table.find_value(target), "plain");
     }
 
     #[test]
@@ -1149,15 +1237,11 @@ mod tests {
             (point(0.5, 0.0), "warm duplicate"),
         ]);
         assert_eq!(
-            *table
-                .find_value(TargetPoint::new(-0.4, 0.0, 0.0, 0.0, 0.0, 0.0))
-                .unwrap(),
+            *table.find_value(TargetPoint::new(-0.4, 0.0, 0.0, 0.0, 0.0, 0.0)),
             "cold"
         );
         assert_eq!(
-            *table
-                .find_value(TargetPoint::new(0.6, 0.0, 0.0, 0.0, 0.0, 0.0))
-                .unwrap(),
+            *table.find_value(TargetPoint::new(0.6, 0.0, 0.0, 0.0, 0.0, 0.0)),
             "warm"
         );
     }
@@ -1207,15 +1291,15 @@ mod tests {
         for step in 0..2000 {
             let target = TargetPoint::new(next(), next(), next(), next(), next(), next());
             let indexed = if step % 2 == 0 {
-                *table.find_value(target).unwrap()
+                *table.find_value(target)
             } else {
-                *cursor.find_value(target).unwrap()
+                *cursor.find_value(target)
             };
-            let scanned = *table.find_value_brute_force(target).unwrap();
+            let scanned = *table.find_value_brute_force(target);
             if indexed != scanned {
                 assert_eq!(
-                    table.values[indexed].0.fitness(target),
-                    table.values[scanned].0.fitness(target),
+                    table.values.get(indexed).unwrap().0.fitness(target),
+                    table.values.get(scanned).unwrap().0.fitness(target),
                     "the index found a worse entry than the scan"
                 );
             }
@@ -1302,7 +1386,7 @@ mod tests {
                     depth,
                     weirdness,
                 );
-                let expected = table.nearest_from(target, &mut last);
+                let expected = table.nearest_from(target, &mut last).slot;
                 grouped += usize::from(matches!(
                     cursor.clone().grouped_slot(target),
                     ClimateMatch::Unique(_)
@@ -1374,8 +1458,8 @@ mod tests {
         let table = list_of(vec![(at(-5000), "cold"), (at(5001), "warm")]);
         let target = TargetPoint::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         assert_eq!(
-            table.values[0].0.fitness(target),
-            table.values[1].0.fitness(target),
+            table.values.head.0.fitness(target),
+            table.values.get(1).unwrap().0.fitness(target),
             "the two entries are equally far from the middle"
         );
         for lead in [-0.4, 0.4] {
@@ -1385,7 +1469,7 @@ mod tests {
                 let target = TargetPoint::new(temperature, 0.0, 0.0, 0.0, 0.0, 0.0);
                 assert_eq!(
                     cursor.find_slot(target),
-                    table.nearest_from(target, &mut last),
+                    table.nearest_from(target, &mut last).slot,
                     "after a lead at {lead}"
                 );
             }
@@ -1417,7 +1501,7 @@ mod tests {
             for _ in 0..2 {
                 assert_eq!(
                     cursor.find_slot(target),
-                    table.nearest_from(target, &mut last),
+                    table.nearest_from(target, &mut last).slot,
                     "the outlier is pruned by the full search"
                 );
             }
@@ -1463,7 +1547,7 @@ mod tests {
                 };
                 assert_eq!(
                     cursor.find_slot(target),
-                    table.nearest_from(target, &mut last),
+                    table.nearest_from(target, &mut last).slot,
                     "at temperature {temperature}, erosion {erosion}"
                 );
             }
@@ -1492,8 +1576,8 @@ mod tests {
             (vec![(point(0.0, 0.0), "only")], far, "only"),
         ] {
             let table = list_of(values);
-            assert_eq!(table.find_value(target), Some(&expected));
-            assert_eq!(table.cursor().find_value(target), Some(&expected));
+            assert_eq!(table.find_value(target), &expected);
+            assert_eq!(table.cursor().find_value(target), &expected);
         }
     }
 

@@ -76,28 +76,20 @@ impl ColumnBiomes {
 
 pub const UNSOURCED_BIOME: u8 = 0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum SourceBiomeError {
-    #[error("no biome of the table matches the climate")]
-    NoClimateMatch,
-}
-
 impl ColumnBiomes {
     pub fn source_biome_at(
         &self,
         noise_router: &NoiseRouter,
         buffers: &mut BiomeBuffers,
         quart: QuartPos,
-    ) -> Result<u8, SourceBiomeError> {
+    ) -> u8 {
         let workspace = buffers.workspace();
         match self {
             Self::MultiNoise(table) => {
                 let target = climate_target_at(noise_router, workspace, quart.x, quart.y, quart.z);
-                table
-                    .biome_at(target)
-                    .ok_or(SourceBiomeError::NoClimateMatch)
+                table.biome_at(target)
             }
-            Self::Fixed(biome) => Ok(*biome),
+            Self::Fixed(biome) => *biome,
             Self::Beta(beta) => {
                 let volume = SampleGrid::new(
                     IVec3::ONE,
@@ -112,14 +104,14 @@ impl ColumnBiomes {
                     &mut climate,
                 );
                 let [temperature, rain] = climate;
-                Ok(beta.biome_at(temperature, rain))
+                beta.biome_at(temperature, rain)
             }
-            Self::TheEnd(end) => Ok(end.at(
+            Self::TheEnd(end) => end.at(
                 noise_router,
                 workspace,
                 IVec3::new(quart.x, quart.y, quart.z),
-            )),
-            Self::None => Ok(UNSOURCED_BIOME),
+            ),
+            Self::None => UNSOURCED_BIOME,
         }
     }
 }

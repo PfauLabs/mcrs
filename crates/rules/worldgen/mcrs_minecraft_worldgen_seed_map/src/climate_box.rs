@@ -26,8 +26,6 @@ pub enum ClimateSampleError {
     TooManyColumns,
     #[error("a column or section coordinate is out of range")]
     OutOfRange,
-    #[error("no biome of the table matches the climate")]
-    NoClimateMatch,
     #[error("the climate sample does not cover a quart of its columns")]
     Unsampled,
 }
@@ -337,7 +335,7 @@ fn search_shared(
     ids: &mut [u8],
     quarts: &mut [Quart],
 ) -> Result<(), ClimateSampleError> {
-    use ClimateSampleError::{NoClimateMatch, Unsampled};
+    use ClimateSampleError::Unsampled;
     let height = height.get();
     let mut cursor = table.cursor();
     let mut rest = &mut *ids;
@@ -348,17 +346,16 @@ fn search_shared(
             continue;
         }
         if let Some(flat) = roots.flat_column(at, height) {
-            let found = cursor
-                .find_unique_values_along_depth(flat.target, flat.depths, column)
-                .ok_or(NoClimateMatch)?;
-            if found == ClimateMatch::Ambiguous {
+            if cursor.find_unique_values_along_depth(flat.target, flat.depths, column)
+                == ClimateMatch::Ambiguous
+            {
                 *quart = Quart::Tied;
             }
             continue;
         }
         for (y, id) in column.iter_mut().enumerate() {
             let target = roots.target(at + y).ok_or(Unsampled)?;
-            match cursor.find_unique_value(target).ok_or(NoClimateMatch)? {
+            match cursor.find_unique_value(target) {
                 ClimateMatch::Unique(&found) => *id = found,
                 ClimateMatch::Ambiguous => {
                     *quart = Quart::Tied;
@@ -394,7 +391,7 @@ fn sample_alone(
     column_x: i32,
     column_z: i32,
 ) -> Result<Vec<u8>, ClimateSampleError> {
-    use ClimateSampleError::{NoClimateMatch, Unsampled};
+    use ClimateSampleError::Unsampled;
     let height = usize::try_from(size.y).map_err(|_| Unsampled)?;
     let mut cursor = table.cursor();
     let mut ids = Vec::with_capacity(height * (WINDOW * WINDOW) as usize);
@@ -402,7 +399,7 @@ fn sample_alone(
         for quart in row.ok_or(Unsampled)? {
             for y in 0..height {
                 let target = roots.target(quart * height + y).ok_or(Unsampled)?;
-                ids.push(*cursor.find_value(target).ok_or(NoClimateMatch)?);
+                ids.push(*cursor.find_value(target));
             }
         }
     }

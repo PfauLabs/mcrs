@@ -362,7 +362,7 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
                         );
                         assert_eq!(
                             biomes.source_biome_at(router, &mut point, quart),
-                            Ok(grid.get(x, row, z)),
+                            grid.get(x, row, z),
                             "{name}, column {col:?}, quart {quart:?}"
                         );
                     }
@@ -374,7 +374,7 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
     let quart = QuartPos::new(-40, 12, 7);
     assert_eq!(
         ColumnBiomes::Fixed(9).source_biome_at(&overworld, &mut point, quart),
-        Ok(9)
+        9
     );
     let unsourced = column_biome_palettes(
         &overworld,
@@ -390,9 +390,7 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
         .0
         .get(0, 0, 0);
     assert_eq!(
-        ColumnBiomes::None
-            .source_biome_at(&overworld, &mut point, quart)
-            .ok(),
+        Some(ColumnBiomes::None.source_biome_at(&overworld, &mut point, quart)),
         unsourced,
         "a dimension with no source reads the biome of its column grid"
     );

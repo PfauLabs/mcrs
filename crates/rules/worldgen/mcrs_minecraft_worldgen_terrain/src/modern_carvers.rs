@@ -350,9 +350,7 @@ impl CarverBiomeTable {
         let SourceBiomes::Climate(table) = &self.biomes else {
             panic!("only a climate table answers a climate target");
         };
-        table
-            .find_value(target)
-            .expect("a climate table answers every target")
+        table.find_value(target)
     }
 
     #[cfg(test)]

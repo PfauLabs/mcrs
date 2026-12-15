@@ -90,8 +90,8 @@ impl MultiNoiseBiomeTable {
     }
 
     #[inline]
-    pub fn biome_at(&self, target: TargetPoint) -> Option<u8> {
-        self.table.find_value(target).copied()
+    pub fn biome_at(&self, target: TargetPoint) -> u8 {
+        *self.table.find_value(target)
     }
 
     #[inline]
@@ -164,13 +164,13 @@ mod tests {
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 -1.0, 0.0, 0.0, 0.0, 0.0, 0.0
             )),
-            Some(plains.narrow::<u8>().unwrap())
+            plains.narrow::<u8>().unwrap()
         );
         assert_eq!(
             table.biome_at(mcrs_minecraft_biome::climate::TargetPoint::new(
                 1.0, 0.0, 0.0, 0.0, 0.0, 0.0
             )),
-            Some(desert.narrow::<u8>().unwrap())
+            desert.narrow::<u8>().unwrap()
         );
     }
 
