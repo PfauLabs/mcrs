@@ -467,7 +467,7 @@ fn overworld_context(seed: u64) -> Checked<DimensionContext> {
         .id_of("minecraft:bedrock")
         .or_fault("the corpus holds bedrock")?;
     if let ColumnGenerator::Modern { carver_blocks, .. } = &mut context.terrain.program.generator {
-        *carver_blocks = Arc::new(ModernCarverBlockIds::resolve(corpus(), [bedrock]));
+        *carver_blocks = ModernCarverBlockIds::resolve(corpus(), [bedrock]);
     }
     Ok(context)
 }

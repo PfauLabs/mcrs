@@ -321,7 +321,7 @@ mod exhaustive {
                 predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
                 program: ColumnProgram {
                     generator: ColumnGenerator::Beta {
-                        ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                        ids: BetaCaveBlockIds::resolve(&blocks().0),
                     },
                     biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
                     carvers: Some(Arc::new(beta_carver_table(&source))),

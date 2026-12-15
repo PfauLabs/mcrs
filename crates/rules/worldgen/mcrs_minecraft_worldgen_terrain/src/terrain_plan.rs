@@ -55,7 +55,7 @@ pub struct TerrainPlan {
     preset_tables: PresetBiomeTables,
     predicates: HeightmapPredicates,
     carvers: Option<Arc<CarverBiomeTable>>,
-    surface_ids: Arc<SurfaceIds>,
+    surface_ids: SurfaceIds,
     fill_ids: FillIds,
 }
 
@@ -80,11 +80,11 @@ pub struct ColumnProgram {
 #[derive(Clone)]
 pub enum ColumnGenerator {
     Beta {
-        ids: Arc<BetaCaveBlockIds>,
+        ids: BetaCaveBlockIds,
     },
     Modern {
-        surface: Option<(Arc<SurfaceIds>, SurfaceStates)>,
-        carver_blocks: Arc<ModernCarverBlockIds>,
+        surface: Option<(SurfaceIds, SurfaceStates)>,
+        carver_blocks: ModernCarverBlockIds,
     },
 }
 
@@ -171,7 +171,7 @@ impl TerrainPlan {
                 preset_tables,
                 predicates: tables.predicates.clone(),
                 carvers: table.map(Arc::new),
-                surface_ids: Arc::clone(surface),
+                surface_ids: *surface,
                 fill_ids: fill.clone(),
             }),
             (ids, presets) => Err(TerrainPlanError::MissingNames(missing_names(
@@ -203,15 +203,15 @@ impl TerrainPlan {
         let fill_ids = &self.fill_ids;
         let generator = match biome.as_ref() {
             BiomeSource::Beta { .. } => ColumnGenerator::Beta {
-                ids: Arc::new(BetaCaveBlockIds::resolve(blocks)),
+                ids: BetaCaveBlockIds::resolve(blocks),
             },
             _ => ColumnGenerator::Modern {
-                surface: Some((Arc::clone(&self.surface_ids), SurfaceStates::new(blocks))),
-                carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                surface: Some((self.surface_ids, SurfaceStates::new(blocks))),
+                carver_blocks: ModernCarverBlockIds::resolve(
                     blocks,
                     (fill_ids.uncarvable.into_iter())
                         .flat_map(|tag| fill_ids.block_tags.members(tag)),
-                )),
+                ),
             },
         };
         let biomes = ColumnBiomes::new(Some(biome.as_ref()), multi_noise, Some(fill_ids.end))
@@ -274,11 +274,11 @@ impl TerrainPlan {
 
 impl TerrainContext {
     #[must_use]
-    pub fn region_inputs(&self) -> RegionInputs {
+    pub fn region_inputs(&self) -> RegionInputs<'_> {
         RegionInputs {
-            blocks: Arc::clone(&self.blocks),
-            y_sections: Arc::clone(&self.y_sections),
-            predicates: self.predicates.clone(),
+            blocks: &self.blocks,
+            y_sections: &self.y_sections,
+            predicates: &self.predicates,
             height: self.height_context(),
         }
     }

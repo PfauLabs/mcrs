@@ -124,10 +124,10 @@ pub fn dimension_with(
                         crate::fill_contexts::surface_ids_over(&registry),
                         SurfaceStates::new(&blocks().0),
                     )),
-                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                    carver_blocks: ModernCarverBlockIds::resolve(
                         &mcrs_minecraft_registry_fixtures::blocks().0,
                         [],
-                    )),
+                    ),
                 },
                 biomes,
                 carvers: None,

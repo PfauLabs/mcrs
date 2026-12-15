@@ -85,7 +85,7 @@ impl Default for SchedulerConfig {
 }
 
 pub(crate) struct GenerationStage<D: Decoration> {
-    pub(crate) ctx: Option<NoiseContext<D>>,
+    pub(crate) ctx: Option<Arc<NoiseContext<D>>>,
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
@@ -717,7 +717,7 @@ struct GroupFill {
 }
 
 struct DispatchBatch<'a, D> {
-    ctx: &'a NoiseContext<D>,
+    ctx: &'a Arc<NoiseContext<D>>,
     fills: Vec<(ColumnPos, ColumnPlan)>,
     jobs: Vec<PlanJob>,
 }
@@ -738,7 +738,7 @@ impl<D: Decoration> mcrs_engine_link::Stage for GenerationStage<D> {
     fn receive(&mut self, input: GenerationInput<D>) {
         match input {
             GenerationInput::Context(ctx) => {
-                self.ctx = Some(*ctx);
+                self.ctx = Some(Arc::new(*ctx));
                 self.planner.reset();
                 self.wake_parked();
             }
@@ -848,11 +848,11 @@ impl<D: Decoration> GenerationStage<D> {
             .push(id, InFlightStage::Column(col), Some(task));
     }
 
-    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &NoiseContext<D>, job: PlanJob) {
+    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<NoiseContext<D>>, job: PlanJob) {
         let end = step.begin_task();
         let id = end.id();
         let ticket = job.ticket();
-        let ctx = ctx.clone();
+        let ctx = Arc::clone(ctx);
         let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
             if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
@@ -884,7 +884,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn spawn_fill_groups(
         &mut self,
         step: &mut Step<'_, Self>,
-        ctx: &NoiseContext<D>,
+        ctx: &Arc<NoiseContext<D>>,
         groups: Vec<Vec<(ColumnPos, ColumnPlan)>>,
     ) {
         let mut fills = Vec::with_capacity(groups.iter().map(Vec::len).sum());
@@ -902,7 +902,7 @@ impl<D: Decoration> GenerationStage<D> {
                 });
             }
         }
-        let ctx = ctx.clone();
+        let ctx = Arc::clone(ctx);
         let mut worker = Some(self.warmest_fill_worker(&fills));
         let mut task = Some(self.pool.spawn(async move {
             let mut climate = None;
@@ -1138,11 +1138,11 @@ impl<D: Decoration> GenerationStage<D> {
                     }
                     _ => Vec::new(),
                 };
-                let ctx = ctx.clone();
+                let ctx = Arc::clone(ctx);
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
                     let deltas = run_region(
-                        &ctx.region,
+                        &ctx.terrain.region_inputs(),
                         &ctx.decoration,
                         &region,
                         rung,
@@ -1173,14 +1173,13 @@ impl<D: Decoration> GenerationStage<D> {
                     return;
                 }
                 self.store.release_base(v, rung);
-                let predicates = ctx.terrain.predicates.clone();
-                let decoration = ctx.decoration.clone();
+                let ctx = Arc::clone(ctx);
                 self.spawn(step, v, Stage::Merging(rung as u8), async move {
                     let merged = merge_column(
                         Arc::unwrap_or_clone(base),
                         &deltas,
-                        &predicates,
-                        decoration
+                        &ctx.terrain.predicates,
+                        ctx.decoration
                             .world_states()
                             .map(|world| &world.has_block_entity),
                     );

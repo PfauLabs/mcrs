@@ -16,13 +16,10 @@ use mcrs_minecraft_worldgen_staging::{
     FilledSnapshot, RegionSnapshots, TerrainHeightmaps, region_column,
 };
 
-pub fn surface_ids_over(
-    registries: &Registries,
-) -> std::sync::Arc<mcrs_minecraft_worldgen_terrain::SurfaceIds> {
+pub fn surface_ids_over(registries: &Registries) -> mcrs_minecraft_worldgen_terrain::SurfaceIds {
     let mut diagnostics = mcrs_minecraft_registries::Diagnostics::default();
-    let ids = mcrs_minecraft_worldgen_terrain::SurfaceIds::resolve(registries, &mut diagnostics)
-        .unwrap_or_else(|| panic!("the registries hold the surface biomes: {diagnostics}"));
-    std::sync::Arc::new(ids)
+    mcrs_minecraft_worldgen_terrain::SurfaceIds::resolve(registries, &mut diagnostics)
+        .unwrap_or_else(|| panic!("the registries hold the surface biomes: {diagnostics}"))
 }
 
 #[derive(Clone)]
@@ -102,8 +99,9 @@ pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
     mcrs_minecraft_worldgen_terrain::ColumnProgram {
         generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
             surface: None,
-            carver_blocks: Arc::new(
-                mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(&blocks().0, []),
+            carver_blocks: mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(
+                &blocks().0,
+                [],
             ),
         },
         biomes: mcrs_minecraft_worldgen_seed_map::ColumnBiomes::None,

@@ -65,7 +65,7 @@ fn table_over(ids: &HashMap<String, u16>) -> Checked<MultiNoiseBiomeTable> {
     Ok(table)
 }
 
-fn surface_ids(ids: &HashMap<String, u16>) -> std::sync::Arc<SurfaceIds> {
+fn surface_ids(ids: &HashMap<String, u16>) -> SurfaceIds {
     mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::surface_ids_over(&corpus_over(ids))
 }
 

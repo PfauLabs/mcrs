@@ -34,7 +34,7 @@ pub struct TerrainTables {
 }
 
 pub(crate) struct WorldIds {
-    pub(crate) surface: Arc<SurfaceIds>,
+    pub(crate) surface: SurfaceIds,
     pub(crate) fill: FillIds,
 }
 
@@ -79,10 +79,7 @@ fn world_ids(registries: &Registries) -> Result<WorldIds, Diagnostics> {
     let surface = SurfaceIds::resolve(registries, &mut diagnostics);
     let fill = FillIds::resolve(registries, &mut diagnostics);
     match (surface, fill) {
-        (Some(surface), Some(fill)) => Ok(WorldIds {
-            surface: Arc::new(surface),
-            fill,
-        }),
+        (Some(surface), Some(fill)) => Ok(WorldIds { surface, fill }),
         _ => Err(diagnostics),
     }
 }

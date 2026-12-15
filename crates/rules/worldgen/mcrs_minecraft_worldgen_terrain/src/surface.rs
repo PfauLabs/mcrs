@@ -18,6 +18,7 @@ use mcrs_minecraft_worldgen_surface::{
     MaterialBuffers, MaterialEval, NO_WATER, SettledState, SurfaceNoise,
 };
 
+#[derive(Clone, Copy)]
 pub struct SurfaceIds {
     pub eroded_badlands: Id<Biome>,
     pub frozen_ocean: Id<Biome>,

@@ -8,6 +8,7 @@ use mcrs_minecraft_worldgen_carver::water::WaterMask;
 use crate::modern_carvers::{CarverBiomeTable, SourceWindow, carve_sources};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
+#[derive(Clone, Copy)]
 pub struct BetaCaveBlockIds {
     pub air: VoxelId,
     pub lava: VoxelId,

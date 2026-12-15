@@ -34,7 +34,6 @@ fn noise_context(ctx: &DimensionContext) -> Box<NoiseContext<FeatureDecoration>>
     Box::new(NoiseContext {
         terrain: ctx.terrain.clone(),
         structures: ctx.structures.clone(),
-        region: ctx.terrain.region_inputs(),
         decoration: ctx.decoration.clone(),
     })
 }

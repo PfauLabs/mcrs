@@ -372,6 +372,7 @@ impl CarverBiomeTable {
     }
 }
 
+#[derive(Clone)]
 pub struct ModernCarverBlockIds {
     uncarvable: Box<[VoxelId]>,
 }

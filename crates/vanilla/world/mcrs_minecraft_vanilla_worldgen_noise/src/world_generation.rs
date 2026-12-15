@@ -50,7 +50,6 @@ pub(crate) fn build_world_generation<D: Decoration>(
         .terrain
         .context(build.type_config.min_y, build.type_config.section_count);
     let context = NoiseContext {
-        region: terrain.region_inputs(),
         terrain,
         structures: cell.get_resource::<SeedMap>().map(SeedMap::shared),
         decoration: plan.decoration.clone(),

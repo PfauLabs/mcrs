@@ -97,11 +97,9 @@ pub fn fill_context(
             program: mcrs_minecraft_worldgen_terrain::ColumnProgram {
                 generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
                     surface: Some(surface),
-                    carver_blocks: std::sync::Arc::new(
-                        mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(
-                            &mcrs_minecraft_registry_fixtures::blocks().0,
-                            [],
-                        ),
+                    carver_blocks: mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(
+                        &mcrs_minecraft_registry_fixtures::blocks().0,
+                        [],
                     ),
                 },
                 biomes,

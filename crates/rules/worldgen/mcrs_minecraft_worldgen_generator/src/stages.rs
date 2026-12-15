@@ -196,7 +196,7 @@ impl Decoration for FeatureDecoration {
 
         let origin = BlockPos::new(col.x * 16, region.inputs().height.min_y, col.z * 16);
         let seed = decoration_seed(self.seed as i64, origin.x, origin.z);
-        let clip = column_clip(col, &region.inputs().y_sections);
+        let clip = column_clip(col, region.inputs().y_sections);
         let mut run = program.run(nested, ore);
         for step in steps {
             let mut denied = DeniedAccesses::default();

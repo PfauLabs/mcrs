@@ -64,10 +64,10 @@ fn the_end_spikes_stand_around_the_origin() {
                         ),
                         SurfaceStates::new(&blocks().0),
                     )),
-                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                    carver_blocks: ModernCarverBlockIds::resolve(
                         mcrs_minecraft_registry_fixtures::corpus(),
                         [],
-                    )),
+                    ),
                 },
                 biomes: ColumnBiomes::new(Some(&source), None, Some(end)).unwrap(),
                 carvers: None,

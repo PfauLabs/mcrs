@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
-use std::sync::Arc;
 
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::source::BiomeSource;
@@ -119,11 +118,11 @@ impl Decoration for NoDecoration {
     }
 }
 
-#[derive(Clone)]
-pub struct RegionInputs {
-    pub blocks: Arc<BlockDefinitions>,
-    pub y_sections: Arc<[i32]>,
-    pub predicates: HeightmapPredicates,
+#[derive(Clone, Copy)]
+pub struct RegionInputs<'a> {
+    pub blocks: &'a BlockDefinitions,
+    pub y_sections: &'a [i32],
+    pub predicates: &'a HeightmapPredicates,
     pub height: HeightContext,
 }
 
@@ -148,7 +147,7 @@ pub struct ColumnRegion<'a, D: Decoration> {
     layout: ColumnLayout,
     snapshots: &'a RegionSnapshots,
     blocks: &'a mut ColumnBlocks,
-    inputs: &'a RegionInputs,
+    inputs: &'a RegionInputs<'a>,
     decoration: &'a D,
     state_count: usize,
     maps: Option<ColumnHeightmapSet>,
@@ -163,7 +162,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
     pub fn new(
         snapshots: &'a RegionSnapshots,
         blocks: &'a mut ColumnBlocks,
-        inputs: &'a RegionInputs,
+        inputs: &'a RegionInputs<'a>,
         decoration: &'a D,
         cubes: &'a mut RingCubes,
     ) -> Self {
@@ -198,7 +197,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         self.snapshots
     }
 
-    pub fn inputs(&self) -> &RegionInputs {
+    pub fn inputs(&self) -> &RegionInputs<'a> {
         self.inputs
     }
 
@@ -427,7 +426,7 @@ impl<D: Decoration> VoxelStoreMut for ColumnRegion<'_, D> {
         self.blocks.set(lx as i32, p.y, lz as i32, state);
         self.own.push((cell, state));
         if let Some(maps) = self.maps.as_mut() {
-            let predicates = &self.inputs.predicates;
+            let predicates = self.inputs.predicates;
             let kinds = predicates.get(state);
             let read = |at: i32| {
                 self.blocks
@@ -574,7 +573,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
 }
 
 pub fn run_region<D: Decoration>(
-    inputs: &RegionInputs,
+    inputs: &RegionInputs<'_>,
     decoration: &D,
     snapshots: &RegionSnapshots,
     rung: usize,

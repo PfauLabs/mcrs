@@ -81,7 +81,7 @@ struct Bench<'a> {
 }
 
 struct Ids {
-    surface: std::sync::Arc<SurfaceIds>,
+    surface: SurfaceIds,
     states: SurfaceStates,
 }
 
@@ -89,7 +89,7 @@ fn surface_ids(registries: &Registries) -> Ids {
     let surface = SurfaceIds::resolve(registries, &mut Diagnostics::default())
         .expect("the corpus holds the surface biomes");
     Ids {
-        surface: std::sync::Arc::new(surface),
+        surface,
         states: SurfaceStates::new(corpus()),
     }
 }

@@ -175,7 +175,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
         Consumer::BetaOre => (
             ColumnProgram {
                 generator: ColumnGenerator::Beta {
-                    ids: Arc::new(BetaCaveBlockIds::resolve(&blocks().0)),
+                    ids: BetaCaveBlockIds::resolve(&blocks().0),
                 },
                 biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
                 carvers: source
@@ -194,7 +194,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                         crate::fill_contexts::surface_ids_over(&registry),
                         SurfaceStates::new(&blocks().0),
                     )),
-                    carver_blocks: Arc::new(ModernCarverBlockIds::resolve(
+                    carver_blocks: ModernCarverBlockIds::resolve(
                         &blocks().0,
                         block_tags().unwrap().members(
                             block_tags()
@@ -202,7 +202,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                                 .id(mcrs_minecraft_block_key::block_tag_keys::UNCARVABLE)
                                 .expect("the corpus holds the uncarvable tag"),
                         ),
-                    )),
+                    ),
                 },
                 biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
                 carvers: None,
