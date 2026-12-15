@@ -218,7 +218,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const NYLIUM: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);
@@ -246,33 +247,31 @@ mod tests {
         }
     }
 
-    fn open_air() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn open_air() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.replaceable = mask_of([AIR.0]);
         volume
     }
 
-    fn shaft() -> FakeVolume {
+    fn shaft() -> BoxRegion {
         let mut volume = open_air();
         for x in ORIGIN.x - 6..=ORIGIN.x + 6 {
             for z in ORIGIN.z - 6..=ORIGIN.z + 6 {
                 for y in ORIGIN.y - 1..ORIGIN.y + 80 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
         for y in ORIGIN.y..ORIGIN.y + 80 {
-            volume.blocks.insert((ORIGIN.x, y, ORIGIN.z), AIR);
+            volume.seed(BlockPos::new(ORIGIN.x, y, ORIGIN.z), AIR);
         }
-        volume
-            .blocks
-            .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
         volume
     }
 
     fn place(
         cfg: &CompiledHugeFungus,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -331,11 +330,11 @@ mod tests {
         }
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, _, z), _)| *x == ORIGIN.x && *z == ORIGIN.z),
             "stone walls take nothing: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 
@@ -343,14 +342,12 @@ mod tests {
     fn the_wrong_ground_draws_nothing() {
         let cfg = config();
         let mut volume = shaft();
-        volume
-            .blocks
-            .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(1);
         let before = rng.clone();
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -358,7 +355,7 @@ mod tests {
         let cfg = config();
         let mut volume = open_air();
         let high = BlockPos::new(0, 380, 0);
-        volume.blocks.insert((high.x, high.y - 1, high.z), NYLIUM);
+        volume.seed(BlockPos::new(high.x, high.y - 1, high.z), NYLIUM);
         let mut rng = WorldgenRandom::new(4);
         assert!(!place(&cfg, &mut volume, &mut rng, high));
 
@@ -366,7 +363,7 @@ mod tests {
         replay.next_i32_bound(10);
         replay.next_i32_bound(12);
         assert_eq!(rng, replay, "the huge roll is never reached");
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -375,12 +372,10 @@ mod tests {
         cfg.place_vines = true;
         for seed in 0..8u64 {
             let mut volume = open_air();
-            volume
-                .blocks
-                .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
+            volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
             let mut rng = WorldgenRandom::new(seed);
             place(&cfg, &mut volume, &mut rng, ORIGIN);
-            for ((x, _, z), _) in &volume.writes {
+            for ((x, _, z), _) in &volume.written() {
                 assert!(
                     (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                     "seed {seed} wrote at {x},{z}"
@@ -398,12 +393,10 @@ mod tests {
             cfg.place_vines = true;
             for seed in 0..64u64 {
                 let mut volume = open_air();
-                volume
-                    .blocks
-                    .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
+                volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
                 let mut rng = WorldgenRandom::new(seed);
                 place(&cfg, &mut volume, &mut rng, ORIGIN);
-                for ((x, _, z), _) in &volume.writes {
+                for ((x, _, z), _) in &volume.written() {
                     assert!(
                         (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                         "seed {seed} wrote at {x},{z}"

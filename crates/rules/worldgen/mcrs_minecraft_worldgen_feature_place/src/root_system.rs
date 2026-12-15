@@ -167,7 +167,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const DIRT: VoxelId = VoxelId(1);
     const ROOTED: VoxelId = VoxelId(2);
@@ -176,7 +177,7 @@ mod tests {
     const ORIGIN: BlockPos = BlockPos::new(0, 30, 0);
     const SURFACE: i32 = 63;
 
-    fn fixture() -> (CompiledRootSystem, FakeVolume) {
+    fn fixture() -> (CompiledRootSystem, BoxRegion) {
         let config = CompiledRootSystem {
             required_vertical_space_for_tree: 3,
             level_test_distance: 0,
@@ -198,17 +199,17 @@ mod tests {
             hanging_survive: None,
         };
 
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         volume.world.solid = mask_of([DIRT]);
         for x in -8..=8 {
             for z in -8..=8 {
                 for y in 0..=SURFACE {
-                    volume.blocks.insert((x, y, z), DIRT);
+                    volume.seed(BlockPos::new(x, y, z), DIRT);
                 }
-                volume.heights.insert((x, z), 200);
+                volume.set_height(x, z, 200);
             }
         }
-        volume.blocks.insert((ORIGIN.x, ORIGIN.y, ORIGIN.z), AIR);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y, ORIGIN.z), AIR);
         (config, volume)
     }
 
@@ -253,25 +254,25 @@ mod tests {
         );
 
         let rooted = volume
-            .writes
+            .written()
             .iter()
             .filter(|(_, state)| *state == ROOTED)
             .count();
         assert!(rooted > 0, "the column under the tree is rooted");
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((_, y, _), state)| *state != ROOTED || (ORIGIN.y..SURFACE).contains(y)),
             "rooted dirt stays between the origin and the tree: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 
     #[test]
     fn an_origin_that_is_not_air_places_nothing() {
         let (config, mut volume) = fixture();
-        volume.blocks.insert((ORIGIN.x, ORIGIN.y, ORIGIN.z), DIRT);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y, ORIGIN.z), DIRT);
         let mut rng = WorldgenRandom::new(4242);
         let before = rng.clone();
         assert!(!with_site(&mut volume, &mut rng, |site| place_root_system(
@@ -280,7 +281,7 @@ mod tests {
             ORIGIN,
             |_, _| panic!("no tree is planted")
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(rng, before, "and it draws nothing");
     }
 
@@ -299,6 +300,6 @@ mod tests {
             }
         )));
         assert!(attempts > 0, "the nested feature was offered a position");
-        assert!(volume.writes.is_empty(), "{:?}", volume.writes);
+        assert!(volume.written().is_empty(), "{:?}", volume.written());
     }
 }

@@ -149,7 +149,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const BASALT: VoxelId = VoxelId(4);
     const STONE: VoxelId = VoxelId(5);
@@ -180,9 +181,9 @@ mod tests {
         }
     }
 
-    fn floor() -> FakeVolume {
+    fn floor() -> BoxRegion {
         let cells = (-8..=8).flat_map(|x| (-8..=8).map(move |z| ((x, AT.y - 1, z), STONE)));
-        FakeVolume::with(cells)
+        BoxRegion::arena_with(cells)
     }
 
     #[test]
@@ -193,7 +194,7 @@ mod tests {
             IntProvider::Constant(1),
             IntProvider::Constant(5),
         );
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(6);
         let before = rng.clone();
 
@@ -201,7 +202,7 @@ mod tests {
             place_stepped_column_cluster(&config, site, AT)
         }));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -245,7 +246,7 @@ mod tests {
         assert!(!with_site(&mut volume, &mut rng, |site| {
             place_stepped_column_cluster(&config, site, AT)
         }));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -265,7 +266,7 @@ mod tests {
 
         let mut heights: std::collections::HashMap<(i32, i32), i32> =
             std::collections::HashMap::new();
-        for ((x, _, z), state) in &volume.writes {
+        for ((x, _, z), state) in &volume.written() {
             assert_eq!(*state, BASALT);
             *heights.entry((*x, *z)).or_default() += 1;
         }

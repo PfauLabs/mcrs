@@ -391,7 +391,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
 
     const PACKED_ICE: VoxelId = VoxelId(1);
     const BLUE_ICE: VoxelId = VoxelId(2);
@@ -413,14 +413,14 @@ mod tests {
         }
     }
 
-    fn ocean() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn ocean() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.water = WATER;
         volume.world.water_states = mask_of([WATER.0]);
         for x in ORIGIN.x - 20..=ORIGIN.x + 20 {
             for z in ORIGIN.z - 20..=ORIGIN.z + 20 {
                 for y in SEA_LEVEL - 24..=SEA_LEVEL {
-                    volume.blocks.insert((x, y, z), WATER);
+                    volume.seed(BlockPos::new(x, y, z), WATER);
                 }
             }
         }
@@ -482,7 +482,7 @@ mod tests {
                 assert!(with_site(&mut volume, &mut rng, |site| place_iceberg(
                     &cfg, site, ORIGIN
                 )));
-                for ((x, y, z), _) in &volume.writes {
+                for ((x, y, z), _) in &volume.written() {
                     assert!(
                         *y <= SEA_LEVEL + over_water && *y > SEA_LEVEL - under_water,
                         "seed {seed} wrote at y {y}, outside {} .. {}",
@@ -495,7 +495,10 @@ mod tests {
                     );
                 }
                 assert!(
-                    volume.writes.iter().any(|(_, state)| *state == PACKED_ICE),
+                    volume
+                        .written()
+                        .iter()
+                        .any(|(_, state)| *state == PACKED_ICE),
                     "seed {seed} produced no ice at all"
                 );
             }

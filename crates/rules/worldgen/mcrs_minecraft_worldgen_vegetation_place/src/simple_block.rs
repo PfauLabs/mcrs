@@ -205,7 +205,8 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::AIR;
     use mcrs_minecraft_worldgen_tree_place::tables::DoublePlant;
 
     const FLOWER: VoxelId = VoxelId(5);
@@ -220,7 +221,7 @@ mod tests {
 
     const AT: BlockPos = BlockPos::new(3, 70, -4);
 
-    fn pond(mut volume: FakeVolume) -> FakeVolume {
+    fn pond(mut volume: BoxRegion) -> BoxRegion {
         volume.world.replaceable = mask_of([AIR, WATER, FLOWING]);
         volume.world.water_fluid = mask_of([WATER, TALL_WET_LOWER, TALL_WET_UPPER, FLOWING]);
         let mut fluid_states = vec![0; 13];
@@ -257,7 +258,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledSimpleBlock,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -275,7 +276,7 @@ mod tests {
     #[test]
     fn a_plain_state_is_one_write_and_the_providers_own_draws() {
         let cfg = config(StateProvider::Weighted(vec![(FLOWER, 1)]));
-        let mut volume = pond(FakeVolume::default());
+        let mut volume = pond(BoxRegion::arena());
         let mut rng = WorldgenRandom::new(77);
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
@@ -283,13 +284,13 @@ mod tests {
         let mut replay = WorldgenRandom::new(77);
         replay.next_i32_bound(1);
         assert_eq!(rng, replay, "only the provider draws");
-        assert_eq!(volume.writes, vec![((AT.x, AT.y, AT.z), FLOWER)]);
+        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), FLOWER)]);
     }
 
     #[test]
     fn a_double_plant_takes_the_cell_above_it_too() {
         let cfg = config(StateProvider::Simple(TALL));
-        let mut volume = pond(FakeVolume::default());
+        let mut volume = pond(BoxRegion::arena());
         let mut rng = WorldgenRandom::new(1);
         let before = rng.clone();
 
@@ -297,7 +298,7 @@ mod tests {
 
         assert_eq!(rng, before, "a simple provider draws nothing");
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y, AT.z), TALL_LOWER),
                 ((AT.x, AT.y + 1, AT.z), TALL_UPPER),
@@ -308,7 +309,7 @@ mod tests {
     #[test]
     fn a_double_plant_in_water_waterlogs_both_halves() {
         let cfg = config(StateProvider::Simple(TALL_WET_LOWER));
-        let mut volume = pond(FakeVolume::with([
+        let mut volume = pond(BoxRegion::arena_with([
             ((AT.x, AT.y, AT.z), WATER),
             ((AT.x, AT.y + 1, AT.z), WATER),
         ]));
@@ -316,7 +317,7 @@ mod tests {
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y, AT.z), TALL_WET_LOWER),
                 ((AT.x, AT.y + 1, AT.z), TALL_WET_UPPER),
@@ -327,12 +328,12 @@ mod tests {
     #[test]
     fn a_dry_double_plant_in_flowing_water_waterlogs_only_the_half_in_water() {
         let cfg = config(StateProvider::Simple(TALL));
-        let mut volume = pond(FakeVolume::with([((AT.x, AT.y, AT.z), FLOWING)]));
+        let mut volume = pond(BoxRegion::arena_with([((AT.x, AT.y, AT.z), FLOWING)]));
         let mut rng = WorldgenRandom::new(1);
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y, AT.z), TALL_WET_LOWER),
                 ((AT.x, AT.y + 1, AT.z), TALL_UPPER),
@@ -344,24 +345,24 @@ mod tests {
     fn a_double_plant_is_refused_under_a_solid_block_or_a_foreign_fluid() {
         for (placed, above) in [(TALL, STONE), (TALL, WATER), (TALL_WET_LOWER, FLOWING)] {
             let cfg = config(StateProvider::Simple(placed));
-            let mut volume = pond(FakeVolume::with([((AT.x, AT.y + 1, AT.z), above)]));
+            let mut volume = pond(BoxRegion::arena_with([((AT.x, AT.y + 1, AT.z), above)]));
             let mut rng = WorldgenRandom::new(1);
 
             assert!(!place(&cfg, &mut volume, &mut rng, AT));
-            assert!(volume.writes.is_empty());
+            assert!(volume.written().is_empty());
         }
     }
 
     #[test]
     fn an_empty_provider_places_nothing_and_keeps_its_draw() {
         let cfg = config(StateProvider::Weighted(Vec::new()));
-        let mut volume = pond(FakeVolume::default());
+        let mut volume = pond(BoxRegion::arena());
         let mut rng = WorldgenRandom::new(5);
         let before = rng.clone();
 
         assert!(!place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(rng, before, "an empty weighted list draws nothing");
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 }
 

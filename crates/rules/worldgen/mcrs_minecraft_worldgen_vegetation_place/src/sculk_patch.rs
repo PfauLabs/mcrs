@@ -620,7 +620,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const STONE: VoxelId = VoxelId(1);
     const SCULK: VoxelId = VoxelId(2);
@@ -660,15 +661,15 @@ mod tests {
         }
     }
 
-    fn cave(mut volume: FakeVolume) -> FakeVolume {
+    fn cave(mut volume: BoxRegion) -> BoxRegion {
         volume.world.water = VoxelId(9);
         volume.world.replaceable = mask_of([AIR]);
         volume.world.sturdy_up = mask_of([STONE, SCULK]);
         volume
     }
 
-    fn floor() -> FakeVolume {
-        cave(FakeVolume::with(
+    fn floor() -> BoxRegion {
+        cave(BoxRegion::arena_with(
             (-6..=6)
                 .flat_map(|x| (-6..=6).map(move |z| ((x, AT.y - 1, z), STONE)))
                 .collect::<Vec<_>>(),
@@ -677,7 +678,7 @@ mod tests {
 
     fn place(
         config: &CompiledSculkPatch,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -694,13 +695,13 @@ mod tests {
 
     #[test]
     fn a_patch_with_no_support_places_nothing_and_draws_nothing() {
-        let mut volume = cave(FakeVolume::default());
+        let mut volume = cave(BoxRegion::arena());
         let mut rng = WorldgenRandom::new(7);
         let before = rng.clone();
 
         assert!(!place(&config(), &mut volume, &mut rng, AT));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -711,11 +712,11 @@ mod tests {
 
         assert!(place(&config, &mut volume, &mut rng, AT));
 
-        let (down_face, _) = (config.vein.faces_of(volume.writes[0].1)).expect("a vein first");
+        let (down_face, _) = (config.vein.faces_of(volume.written()[0].1)).expect("a vein first");
         assert_eq!(down_face, face_bit(Direction::Down));
-        assert_eq!(volume.writes[0].0, (AT.x, AT.y, AT.z));
+        assert_eq!(volume.written()[0].0, (AT.x, AT.y, AT.z));
         assert!(
-            volume.writes.iter().any(|(_, state)| *state == SCULK),
+            volume.written().iter().any(|(_, state)| *state == SCULK),
             "no sculk grew under the patch"
         );
     }

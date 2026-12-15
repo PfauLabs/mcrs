@@ -251,7 +251,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const STONE: VoxelId = VoxelId(1);
     const CALCITE: VoxelId = VoxelId(2);
@@ -301,12 +302,12 @@ mod tests {
 
     const ORIGIN: BlockPos = BlockPos::new(0, 30, 0);
 
-    fn solid_rock() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn solid_rock() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in -24..=24 {
             for z in -24..=24 {
                 for y in 0..=60 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -315,7 +316,7 @@ mod tests {
 
     #[test]
     fn an_invalid_point_ends_the_run_before_its_offset() {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let config = amethyst_geode();
         let mut rng = WorldgenRandom::new(11);
         let mut replay = rng.clone();
@@ -348,7 +349,7 @@ mod tests {
             place_geode(&config, site, ORIGIN)
         });
         assert!(
-            !volume.writes.iter().any(|(_, state)| *state == CLUSTER),
+            !volume.written().iter().any(|(_, state)| *state == CLUSTER),
             "no budding block means no crystal"
         );
     }
@@ -364,7 +365,7 @@ mod tests {
         )));
         for expected in [SMOOTH_BASALT, CALCITE, AMETHYST, AIR] {
             assert!(
-                volume.writes.iter().any(|(_, state)| *state == expected),
+                volume.written().iter().any(|(_, state)| *state == expected),
                 "no {expected:?} in the shell"
             );
         }

@@ -1198,7 +1198,7 @@ pub(crate) mod harness {
 
     use super::{TreeContext, TreeStates};
     use crate::provider::StateProvider;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     pub const AIR: VoxelId = VoxelId(0);
     pub const LOG: VoxelId = VoxelId(1);
@@ -1257,13 +1257,13 @@ pub(crate) mod harness {
 
     pub fn run<F>(seed: u64, body: F) -> Pin
     where
-        F: FnOnce(&mut TreeContext<'_>, &mut Site<'_, FakeVolume>),
+        F: FnOnce(&mut TreeContext<'_>, &mut Site<'_, BoxRegion>),
     {
         let states = states();
         let trunk = StateProvider::Simple(LOG);
         let foliage = StateProvider::Simple(LEAF);
         let below = StateProvider::Simple(DIRT);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(seed);
         let writes = {
             let world = volume.world.clone();
@@ -1276,7 +1276,7 @@ pub(crate) mod harness {
             };
             let mut cx = TreeContext::new(&states, &trunk, &foliage, &below);
             body(&mut cx, &mut site);
-            std::mem::take(&mut site.volume.writes)
+            site.volume.written()
         };
         Pin {
             writes: writes.len(),
@@ -1459,7 +1459,8 @@ mod tests {
     fn upwards_branching_grows_through_its_own_set() {
         let states = states();
         let trunk = StateProvider::Simple(LOG);
-        let mut volume = mcrs_minecraft_worldgen_fixtures::FakeVolume::with([((0, 0, 0), DIRT)]);
+        let mut volume =
+            mcrs_minecraft_worldgen_feature::placer::BoxRegion::arena_with([((0, 0, 0), DIRT)]);
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         let mut rng = WorldgenRandom::new(0);

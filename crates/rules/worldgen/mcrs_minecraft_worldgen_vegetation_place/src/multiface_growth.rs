@@ -214,7 +214,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);
@@ -239,7 +239,7 @@ mod tests {
         MultifaceStates { by_faces, of_state }
     }
 
-    fn cave(volume: FakeVolume) -> FakeVolume {
+    fn cave(volume: BoxRegion) -> BoxRegion {
         let mut volume = volume;
         volume.world.sturdy_up = mask_of([STONE]);
         volume.world.water = WATER;
@@ -250,9 +250,9 @@ mod tests {
     }
 
     fn on_site<T>(
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+        run: impl FnOnce(&mut Site<'_, BoxRegion>) -> T,
     ) -> T {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn a_growth_on_a_ceiling_shuffles_its_faces_then_spends_the_spread_draws() {
         let cfg = config();
-        let mut volume = cave(FakeVolume::with([((AT.x, AT.y + 1, AT.z), STONE)]));
+        let mut volume = cave(BoxRegion::arena_with([((AT.x, AT.y + 1, AT.z), STONE)]));
         let mut rng = WorldgenRandom::new(31);
 
         assert!(on_site(&mut volume, &mut rng, |site| {
@@ -313,7 +313,7 @@ mod tests {
         assert_eq!(rng, replay, "four shuffle draws, one float, five more");
 
         assert_eq!(
-            volume.writes[0],
+            volume.written()[0],
             ((AT.x, AT.y, AT.z), growth(1 << Direction::Up as u8, false)),
             "the lichen takes the face it found stone on"
         );
@@ -322,7 +322,7 @@ mod tests {
     #[test]
     fn a_growth_with_no_neighbour_writes_nothing_and_spends_the_shuffles() {
         let cfg = config();
-        let mut volume = cave(FakeVolume::default());
+        let mut volume = cave(BoxRegion::arena());
         let mut rng = WorldgenRandom::new(5);
 
         assert!(!on_site(&mut volume, &mut rng, |site| {
@@ -345,7 +345,7 @@ mod tests {
             }
         }
         assert_eq!(rng, replay, "one shuffle per search direction");
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -353,7 +353,7 @@ mod tests {
         for (water, waterlogged) in [(WATER, true), (FLOWING, false)] {
             let mut cfg = config();
             cfg.chance_of_spreading = 0.0;
-            let mut volume = cave(FakeVolume::with([
+            let mut volume = cave(BoxRegion::arena_with([
                 ((AT.x, AT.y, AT.z), water),
                 ((AT.x, AT.y + 1, AT.z), STONE),
             ]));
@@ -363,7 +363,7 @@ mod tests {
                 place_multiface_growth(&cfg, site, AT)
             }));
             assert_eq!(
-                volume.writes[0],
+                volume.written()[0],
                 (
                     (AT.x, AT.y, AT.z),
                     growth(1 << Direction::Up as u8, waterlogged)
@@ -377,7 +377,7 @@ mod tests {
     fn a_spread_stays_off_the_axis_of_the_face_it_grew_on() {
         let cfg = config();
         let state = growth(1 << Direction::Up as u8, false);
-        let mut volume = cave(FakeVolume::with([
+        let mut volume = cave(BoxRegion::arena_with([
             ((AT.x, AT.y, AT.z), state),
             ((AT.x, AT.y + 1, AT.z), STONE),
             ((AT.x, AT.y, AT.z - 1), STONE),
@@ -386,13 +386,13 @@ mod tests {
         assert!(!on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
             spread_toward(&cfg, site, state, AT, Direction::Up, Direction::Down)
         }));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
 
         assert!(on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
             spread_toward(&cfg, site, state, AT, Direction::Up, Direction::North)
         }));
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![(
                 (AT.x, AT.y, AT.z),
                 growth(

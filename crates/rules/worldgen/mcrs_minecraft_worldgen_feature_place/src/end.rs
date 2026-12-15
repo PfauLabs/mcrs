@@ -338,7 +338,8 @@ pub(crate) fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) 
 mod tests {
     use super::*;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const OBSIDIAN: VoxelId = VoxelId(1);
     const BEDROCK: VoxelId = VoxelId(2);
@@ -350,7 +351,7 @@ mod tests {
     const FIRE: VoxelId = VoxelId(8);
     const TORCH: [VoxelId; 4] = [VoxelId(10), VoxelId(11), VoxelId(12), VoxelId(13)];
 
-    fn quiet<T>(volume: &mut FakeVolume, run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T) -> T {
+    fn quiet<T>(volume: &mut BoxRegion, run: impl FnOnce(&mut Site<'_, BoxRegion>) -> T) -> T {
         with_site(volume, &mut WorldgenRandom::new(0), run)
     }
 
@@ -361,9 +362,9 @@ mod tests {
     #[test]
     fn an_end_platform_floors_five_by_five_and_skips_what_already_matches() {
         let config = CompiledEndPlatform { obsidian: OBSIDIAN };
-        let mut volume = FakeVolume::default();
-        volume.blocks.insert((1, -1, 1), OBSIDIAN);
-        volume.blocks.insert((0, 1, 0), STONE);
+        let mut volume = BoxRegion::arena();
+        volume.seed(BlockPos::new(1, -1, 1), OBSIDIAN);
+        volume.seed(BlockPos::new(0, 1, 0), STONE);
         assert!(quiet(&mut volume, |site| place_end_platform(
             &config,
             site,
@@ -377,22 +378,22 @@ mod tests {
             "the stone over the floor is cleared"
         );
         assert_eq!(
-            volume.writes.len(),
+            volume.written().len(),
             25,
             "twenty-four floor cells plus the one air cell that differed"
         );
         assert!(
             volume
-                .writes
+                .written()
                 .windows(2)
                 .all(|pair| (pair[0].0.2, pair[0].0.0, pair[0].0.1)
                     < (pair[1].0.2, pair[1].0.0, pair[1].0.1)),
             "z outermost, then x, then y: {:?}",
-            volume.writes
+            volume.written()
         );
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, y, z), _)| (-2..=2).contains(x)
                     && (-2..=2).contains(z)
@@ -402,7 +403,7 @@ mod tests {
 
     #[test]
     fn the_fixed_stamps_stay_inside_one_column_of_their_origin() {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let at = BlockPos::new(100, 49, 0);
         quiet(&mut volume, |site| {
             place_end_platform(&CompiledEndPlatform { obsidian: OBSIDIAN }, site, at)
@@ -410,7 +411,7 @@ mod tests {
         quiet(&mut volume, |site| {
             place_end_podium(&podium(false), site, at)
         });
-        for ((x, _, z), _) in &volume.writes {
+        for ((x, _, z), _) in &volume.written() {
             assert!((x - at.x).abs() <= 15 && (z - at.z).abs() <= 15, "{x} {z}");
         }
     }
@@ -427,7 +428,7 @@ mod tests {
 
     #[test]
     fn an_end_podium_builds_its_pillar_rim_and_torches() {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         assert!(quiet(&mut volume, |site| place_end_podium(
             &podium(false),
             site,
@@ -466,7 +467,7 @@ mod tests {
             "end stone under the rim"
         );
 
-        let mut active = FakeVolume::default();
+        let mut active = BoxRegion::arena();
         quiet(&mut active, |site| {
             place_end_podium(&podium(true), site, BlockPos::new(0, 0, 0))
         });
@@ -475,19 +476,19 @@ mod tests {
 
     #[test]
     fn an_active_podium_skips_cells_that_already_match() {
-        let mut volume = FakeVolume::default();
-        volume.blocks.insert((1, 3, 0), AIR);
+        let mut volume = BoxRegion::arena();
+        volume.seed(BlockPos::new(1, 3, 0), AIR);
         quiet(&mut volume, |site| {
             place_end_podium(&podium(true), site, BlockPos::new(0, 0, 0))
         });
-        let rewrote = volume.writes.iter().any(|(pos, _)| *pos == (1, 3, 0));
+        let rewrote = volume.written().iter().any(|(pos, _)| *pos == (1, 3, 0));
         assert!(!rewrote, "an air cell above an active podium stays put");
 
-        let mut inactive = FakeVolume::default();
+        let mut inactive = BoxRegion::arena();
         quiet(&mut inactive, |site| {
             place_end_podium(&podium(false), site, BlockPos::new(0, 0, 0))
         });
-        assert!(inactive.writes.iter().any(|(pos, _)| *pos == (1, 3, 0)));
+        assert!(inactive.written().iter().any(|(pos, _)| *pos == (1, 3, 0)));
     }
 
     fn gateway(exit: Option<[i32; 3]>, exact: bool) -> CompiledEndGateway {
@@ -501,7 +502,7 @@ mod tests {
 
     #[test]
     fn an_end_gateway_stamps_its_frame_and_records_its_exit() {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         assert!(quiet(&mut volume, |site| place_end_gateway(
             &gateway(Some([100, 50, 0]), true),
             site,
@@ -534,7 +535,7 @@ mod tests {
             AIR,
             "a corner of the cap"
         );
-        assert_eq!(volume.writes.len(), 3 * 5 * 3);
+        assert_eq!(volume.written().len(), 3 * 5 * 3);
         assert_eq!(
             volume.block_entities,
             vec![GeneratedBlockEntity::EndGateway(EndGatewayData {
@@ -553,7 +554,7 @@ mod tests {
         let config = CompiledEndIsland {
             end_stone: END_STONE,
         };
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(4242);
         assert!(with_site(&mut volume, &mut rng, |site| place_end_island(
             &config,
@@ -572,7 +573,7 @@ mod tests {
         assert!(layers >= 2);
 
         let written: std::collections::BTreeSet<i32> =
-            volume.writes.iter().map(|((_, y, _), _)| *y).collect();
+            volume.written().iter().map(|((_, y, _), _)| *y).collect();
         assert_eq!(
             written,
             (60 - layers + 1..=60).collect(),
@@ -581,7 +582,7 @@ mod tests {
         assert_eq!(volume.voxel_in_area(BlockPos::new(0, 60, 0)), END_STONE);
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, _, z), _)| x.abs() <= 7 && z.abs() <= 7)
         );
@@ -639,7 +640,7 @@ mod tests {
             guarded: true,
         };
         let config = spikes_config(vec![spike]);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(4242);
         assert!(with_site(&mut volume, &mut rng, |site| place_end_spike(
             &config,
@@ -664,7 +665,7 @@ mod tests {
         );
         assert_eq!(volume.voxel_in_area(BlockPos::new(4, 81, 4)), FIRE);
         assert!(
-            volume.writes.contains(&((6, 70, 6), AIR)),
+            volume.written().contains(&((6, 70, 6), AIR)),
             "inside the box but outside the radius, above 65"
         );
         assert_eq!(
@@ -688,7 +689,7 @@ mod tests {
             height: 80,
             guarded: false,
         }]);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(4242);
         let before = rng.clone();
         assert!(with_site(&mut volume, &mut rng, |site| place_end_spike(
@@ -696,10 +697,10 @@ mod tests {
             site,
             BlockPos::new(0, 0, 0)
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(rng, before);
 
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(4242);
         with_site(&mut volume, &mut rng, |site| {
             place_end_spike(&config, site, BlockPos::new(32, 0, 0))
@@ -707,7 +708,7 @@ mod tests {
         assert_ne!(rng, before, "the spike in this chunk draws its yaw");
         assert!(
             !volume
-                .writes
+                .written()
                 .iter()
                 .any(|(_, state)| config.iron_bars.contains(state)),
             "an unguarded spike has no cage"
@@ -720,30 +721,30 @@ mod tests {
             stone: STONE,
             cobblestone: COBBLESTONE,
         };
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         assert!(quiet(&mut volume, |site| place_void_start_platform(
             &config,
             site,
             BlockPos::new(0, 60, 0)
         )));
-        assert_eq!(volume.writes.len(), 16 * 16);
+        assert_eq!(volume.written().len(), 16 * 16);
         assert_eq!(volume.voxel_in_area(BlockPos::new(8, 63, 8)), COBBLESTONE);
         assert_eq!(volume.voxel_in_area(BlockPos::new(0, 63, 0)), STONE);
 
-        let mut edge = FakeVolume::default();
+        let mut edge = BoxRegion::arena();
         quiet(&mut edge, |site| {
             place_void_start_platform(&config, site, BlockPos::new(16, 60, 16))
         });
         assert_eq!(
-            edge.writes.len(),
+            edge.written().len(),
             9 * 9,
             "the checkerboard radius clips the far corner chunk"
         );
 
-        let mut far = FakeVolume::default();
+        let mut far = BoxRegion::arena();
         quiet(&mut far, |site| {
             place_void_start_platform(&config, site, BlockPos::new(32, 60, 0))
         });
-        assert!(far.writes.is_empty());
+        assert!(far.written().is_empty());
     }
 }

@@ -75,7 +75,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const LAVA: VoxelId = VoxelId(2);
@@ -91,7 +91,7 @@ mod tests {
         }
     }
 
-    fn place(config: &CompiledSpring, volume: &mut FakeVolume, rng: &mut WorldgenRandom) -> bool {
+    fn place(config: &CompiledSpring, volume: &mut BoxRegion, rng: &mut WorldgenRandom) -> bool {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         let mut site = Site {
@@ -103,14 +103,14 @@ mod tests {
         place_spring(config, &mut site, ORIGIN)
     }
 
-    fn encased() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn encased() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for side in SIDES {
             let pos = ORIGIN + side;
-            volume.blocks.insert((pos.x, pos.y, pos.z), STONE);
+            volume.seed(BlockPos::new(pos.x, pos.y, pos.z), STONE);
         }
         let above = ORIGIN + IVec3::Y;
-        volume.blocks.insert((above.x, above.y, above.z), STONE);
+        volume.seed(BlockPos::new(above.x, above.y, above.z), STONE);
         volume
     }
 
@@ -118,7 +118,7 @@ mod tests {
     fn requires_block_below_gates_before_the_counts() {
         let mut volume = encased();
         let below = ORIGIN + IVec3::NEG_Y;
-        volume.blocks.remove(&(below.x, below.y, below.z));
+        volume.seed(BlockPos::new(below.x, below.y, below.z), VoxelId(0));
         assert!(!place(
             &config(4, 1),
             &mut volume,

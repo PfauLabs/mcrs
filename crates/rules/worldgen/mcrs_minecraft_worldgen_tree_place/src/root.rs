@@ -175,8 +175,9 @@ mod tests {
     use super::*;
     use crate::trunk::TreeStates;
     use mcrs_minecraft_chunk::VoxelId;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, WorldStates};
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const MUD: VoxelId = VoxelId(1);
     const STONE: VoxelId = VoxelId(2);
@@ -211,21 +212,21 @@ mod tests {
         }
     }
 
-    fn volume() -> FakeVolume {
-        let mut volume = FakeVolume {
+    fn volume() -> BoxRegion {
+        let mut volume = BoxRegion {
             world: WorldStates {
                 air_states: mask_of([AIR]),
                 replaceable: mask_of([AIR]),
                 solid_render: mask_of([STONE, MUD]),
                 ..WorldStates::default()
             },
-            ..FakeVolume::default()
+            ..BoxRegion::arena()
         };
         for x in -16..=16 {
             for z in -16..=16 {
-                volume.blocks.insert((x, 64, z), MUD);
+                volume.seed(BlockPos::new(x, 64, z), MUD);
                 for y in 60..64 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -289,7 +290,7 @@ mod tests {
     #[test]
     fn a_blocked_column_refuses_and_writes_nothing() {
         let mut volume = volume();
-        volume.blocks.insert((0, 65, 0), STONE);
+        volume.seed(BlockPos::new(0, 65, 0), STONE);
         let placer = placer();
         let states = states();
         let provider = StateProvider::Simple(AIR);
@@ -310,6 +311,6 @@ mod tests {
                 .is_none()
         );
         assert_eq!(rng, before, "the column check draws nothing");
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 }

@@ -63,7 +63,8 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const GLOWSTONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 80, 0);
@@ -90,7 +91,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledNeighborSpread,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
     ) -> bool {
         let world = volume.world.clone();
@@ -107,7 +108,7 @@ mod tests {
     #[test]
     fn every_attempt_draws_its_three_offsets_in_order() {
         let cfg = config(12);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(2024);
 
         assert!(place(&cfg, &mut volume, &mut rng));
@@ -120,11 +121,11 @@ mod tests {
         }
         assert_eq!(rng, replay, "three offsets an attempt, and nothing else");
 
-        assert_eq!(volume.writes[0], ((AT.x, AT.y, AT.z), GLOWSTONE));
+        assert_eq!(volume.written()[0], ((AT.x, AT.y, AT.z), GLOWSTONE));
         assert!(
-            volume.writes.len() > 1,
+            volume.written().len() > 1,
             "the seed block should have grown neighbours: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 
@@ -133,13 +134,13 @@ mod tests {
         let mut cfg = config(1);
         cfg.xz_offset = IntProvider::Constant(0);
         cfg.y_offset = IntProvider::Constant(1);
-        let mut volume = FakeVolume::with([((AT.x, AT.y + 2, AT.z), GLOWSTONE)]);
+        let mut volume = BoxRegion::arena_with([((AT.x, AT.y + 2, AT.z), GLOWSTONE)]);
         let mut rng = WorldgenRandom::new(7);
 
         place(&cfg, &mut volume, &mut rng);
 
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![((AT.x, AT.y, AT.z), GLOWSTONE)],
             "the candidate above the origin sits between two glowstones"
         );

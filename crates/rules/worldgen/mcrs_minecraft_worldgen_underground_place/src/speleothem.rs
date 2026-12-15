@@ -786,7 +786,7 @@ pub(crate) mod tests {
     use mcrs_minecraft_value_provider::DispatchedFloatProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const DRIPSTONE: VoxelId = VoxelId(2);
@@ -835,8 +835,8 @@ pub(crate) mod tests {
         }
     }
 
-    fn cave(floor: i32, ceiling: i32) -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn cave(floor: i32, ceiling: i32) -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.water = WATER;
         volume.world.water_states = mask_of([WATER]);
         volume.world.water_fluid = mask_of([WATER]);
@@ -846,19 +846,19 @@ pub(crate) mod tests {
             for z in -8..=8 {
                 for y in floor - 8..=ceiling + 8 {
                     if y <= floor || y >= ceiling {
-                        volume.blocks.insert((x, y, z), STONE);
+                        volume.seed(BlockPos::new(x, y, z), STONE);
                     }
                 }
-                volume.heights.insert((x, z), 1000);
+                volume.set_height(x, z, 1000);
             }
         }
         volume
     }
 
     fn on_site<T>(
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
-        place: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+        place: impl FnOnce(&mut Site<'_, BoxRegion>) -> T,
     ) -> T {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
@@ -934,13 +934,16 @@ pub(crate) mod tests {
             place_speleothem_cluster(&cluster(), site, BlockPos::new(0, 15, 0))
         }));
         let grown = volume
-            .writes
+            .written()
             .iter()
             .filter(|(_, state)| state.0 >= POINTED)
             .count();
         assert!(grown > 0, "a full-density cluster grows something");
         assert!(
-            volume.writes.iter().any(|(_, state)| *state == DRIPSTONE),
+            volume
+                .written()
+                .iter()
+                .any(|(_, state)| *state == DRIPSTONE),
             "the layer under each end is replaced with the base block"
         );
         assert_eq!(rng.next_java_long(), CLUSTER_PIN);
@@ -966,8 +969,8 @@ pub(crate) mod tests {
             |site| { place_speleothem_cluster(&config, site, BlockPos::new(0, 15, 0)) }
         ));
 
-        let grown: Vec<_> = volume
-            .writes
+        let written = volume.written();
+        let grown: Vec<_> = written
             .iter()
             .filter(|(_, state)| state.0 >= POINTED)
             .collect();
@@ -1028,6 +1031,11 @@ pub(crate) mod tests {
             &mut WorldgenRandom::new(0x1234_5678),
             |site| { place_large_speleothem(&dripstone(), site, BlockPos::new(0, 20, 0)) }
         ));
-        assert!(volume.writes.iter().any(|(_, state)| *state == DRIPSTONE));
+        assert!(
+            volume
+                .written()
+                .iter()
+                .any(|(_, state)| *state == DRIPSTONE)
+        );
     }
 }

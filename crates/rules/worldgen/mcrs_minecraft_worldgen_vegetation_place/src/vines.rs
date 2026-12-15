@@ -31,12 +31,12 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const AT: BlockPos = BlockPos::new(0, 70, 0);
 
-    fn cave(mut volume: FakeVolume) -> FakeVolume {
+    fn cave(mut volume: BoxRegion) -> BoxRegion {
         volume.world.sturdy_up = single_state(STONE);
         volume
     }
@@ -55,7 +55,7 @@ mod tests {
     #[test]
     fn the_walls_are_tried_north_south_west_east() {
         let cfg = config();
-        let mut volume = cave(FakeVolume::with([
+        let mut volume = cave(BoxRegion::arena_with([
             ((AT.x, AT.y, AT.z + 1), STONE),
             ((AT.x, AT.y, AT.z - 1), STONE),
         ]));
@@ -70,6 +70,6 @@ mod tests {
             rng: &mut rng,
         };
         assert!(place_vines(&cfg, &mut site, AT));
-        assert_eq!(volume.writes, vec![((AT.x, AT.y, AT.z), cfg[2])]);
+        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), cfg[2])]);
     }
 }

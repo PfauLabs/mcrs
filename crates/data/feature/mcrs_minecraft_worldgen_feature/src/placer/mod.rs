@@ -26,7 +26,7 @@ mod site;
 mod states;
 
 #[cfg(any(test, feature = "test-support"))]
-pub use box_region::BoxRegion;
+pub use box_region::{BoxRegion, with_site};
 pub use decoration::ColumnDecoration;
 pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
 pub use modifier::Modifier;

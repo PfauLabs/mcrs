@@ -146,15 +146,16 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, StateMask, WorldStates};
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
     use mcrs_minecraft_worldgen_tree_place::tree_tables::TreePalette;
     use mcrs_minecraft_worldgen_tree_place::trunk::TreeStates;
 
     const DIRT: VoxelId = VoxelId(1);
     const LOG: VoxelId = VoxelId(2);
 
-    fn fixture() -> (CompiledFallenTree, FakeVolume) {
+    fn fixture() -> (CompiledFallenTree, BoxRegion) {
         let states = TreeStates {
             valid_tree_pos: mask_of([AIR]),
             logs: mask_of([LOG]),
@@ -179,7 +180,7 @@ mod tests {
             }),
         };
 
-        let mut volume = FakeVolume {
+        let mut volume = BoxRegion {
             world: WorldStates {
                 air_states: mask_of([AIR]),
                 replaceable: mask_of([AIR]),
@@ -187,11 +188,11 @@ mod tests {
                 sturdy_up: mask_of([DIRT]),
                 ..WorldStates::default()
             },
-            ..FakeVolume::default()
+            ..BoxRegion::arena()
         };
         for x in -8..=8 {
             for z in -8..=8 {
-                volume.blocks.insert((x, 63, z), DIRT);
+                volume.seed(BlockPos::new(x, 63, z), DIRT);
             }
         }
         (tree, volume)
@@ -258,8 +259,8 @@ mod tests {
     fn a_log_over_a_hole_is_refused_and_the_stump_stays() {
         let (mut tree, mut volume) = fixture();
         tree.log_length = IntProvider::Constant(7);
-        volume.blocks.clear();
-        volume.blocks.insert((0, 63, 0), DIRT);
+        volume.clear();
+        volume.seed(BlockPos::new(0, 63, 0), DIRT);
 
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
@@ -274,10 +275,10 @@ mod tests {
         assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
         assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
         assert_eq!(
-            volume.writes.len(),
+            volume.written().len(),
             1,
             "only the stump: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 }

@@ -71,7 +71,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const DIRT: VoxelId = VoxelId(1);
     const PODZOL: VoxelId = VoxelId(2);
@@ -95,12 +95,12 @@ mod tests {
         }
     }
 
-    fn ground() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn ground() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in ORIGIN.x - 8..=ORIGIN.x + 8 {
             for z in ORIGIN.z - 8..=ORIGIN.z + 8 {
-                volume.blocks.insert((x, ORIGIN.y - 1, z), DIRT);
-                volume.heights.insert((x, z), ORIGIN.y);
+                volume.seed(BlockPos::new(x, ORIGIN.y - 1, z), DIRT);
+                volume.set_height(x, z, ORIGIN.y);
             }
         }
         volume
@@ -108,7 +108,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledBamboo,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -172,7 +172,7 @@ mod tests {
         replay.next_f32();
         assert_eq!(rng, replay, "height and the roll, no radius");
         assert!(
-            volume.writes.iter().all(|(_, state)| *state != PODZOL),
+            volume.written().iter().all(|(_, state)| *state != PODZOL),
             "no podzol at probability zero"
         );
     }
@@ -182,12 +182,12 @@ mod tests {
         for (stone_at, succeeds) in [(ORIGIN.y - 1, true), (ORIGIN.y, false)] {
             let cfg = config(1.0);
             let mut volume = ground();
-            volume.blocks.insert((ORIGIN.x, stone_at, ORIGIN.z), STONE);
+            volume.seed(BlockPos::new(ORIGIN.x, stone_at, ORIGIN.z), STONE);
             let mut rng = WorldgenRandom::new(7);
             let before = rng.clone();
             assert_eq!(place(&cfg, &mut volume, &mut rng, ORIGIN), succeeds);
             assert_eq!(rng, before);
-            assert!(volume.writes.is_empty());
+            assert!(volume.written().is_empty());
         }
     }
 
@@ -195,18 +195,16 @@ mod tests {
     fn a_shaft_under_three_blocks_gets_no_tip() {
         let cfg = config(0.0);
         let mut volume = ground();
-        volume
-            .blocks
-            .insert((ORIGIN.x, ORIGIN.y + 2, ORIGIN.z), STONE);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y + 2, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(5150);
         assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|(_, state)| *state == TRUNK || *state == PODZOL),
             "only shaft blocks: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 }

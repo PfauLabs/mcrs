@@ -172,7 +172,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
 
     const STONE: VoxelId = VoxelId(1);
     const LAVA: VoxelId = VoxelId(2);
@@ -196,8 +196,8 @@ mod tests {
 
     const ORIGIN: BlockPos = BlockPos::new(0, 40, 0);
 
-    fn solid_rock() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn solid_rock() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.cave_air = CAVE_AIR;
         volume.world.water_states = mask_of([WATER, FLOWING_WATER, FALLING_WATER]);
         volume.world.freezable_water = mask_of([WATER]);
@@ -206,7 +206,7 @@ mod tests {
         for x in -16..=16 {
             for z in -16..=16 {
                 for y in 20..=60 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -247,11 +247,11 @@ mod tests {
         }
         assert_eq!(rng, replay, "lake draw sequence");
         let below = volume
-            .writes
+            .written()
             .iter()
             .any(|((_, y, _), state)| *state == LAVA && *y < ORIGIN.y);
         let above = volume
-            .writes
+            .written()
             .iter()
             .any(|((_, y, _), state)| *state == CAVE_AIR && *y >= ORIGIN.y);
         assert!(below, "the bottom half is fluid");
@@ -279,7 +279,7 @@ mod tests {
         for x in -16..=16 {
             for z in -16..=16 {
                 for y in ORIGIN.y..=ORIGIN.y + 4 {
-                    volume.blocks.insert((x, y, z), WATER);
+                    volume.seed(BlockPos::new(x, y, z), WATER);
                 }
             }
         }
@@ -289,7 +289,7 @@ mod tests {
             site,
             ORIGIN
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -301,7 +301,7 @@ mod tests {
         ] {
             let mut volume = solid_rock();
             let corner = BlockPos::new(ORIGIN.x - 8, ORIGIN.y, ORIGIN.z - 8);
-            volume.blocks.insert((corner.x, corner.y, corner.z), water);
+            volume.seed(BlockPos::new(corner.x, corner.y, corner.z), water);
             let mut rng = WorldgenRandom::new(0x1a4e);
             assert!(with_site(&mut volume, &mut rng, |site| place_lake(
                 &config(WATER),

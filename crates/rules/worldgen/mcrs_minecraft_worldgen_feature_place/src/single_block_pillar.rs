@@ -45,7 +45,8 @@ mod tests {
     use glam::IVec3;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const BASALT: VoxelId = VoxelId(7);
     const STONE: VoxelId = VoxelId(8);
@@ -66,7 +67,7 @@ mod tests {
     #[test]
     fn a_certain_column_runs_to_the_floor_and_caps_its_last_cell() {
         let config = config(1.0);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(13);
         let mut capped = Vec::new();
 
@@ -78,7 +79,7 @@ mod tests {
         }));
 
         let floor = volume.extent().min_y;
-        let written: Vec<i32> = volume.writes.iter().map(|((_, y, _), _)| *y).collect();
+        let written: Vec<i32> = volume.written().iter().map(|((_, y, _), _)| *y).collect();
         assert_eq!(written, (floor..=AT.y).rev().collect::<Vec<_>>());
         assert_eq!(capped, vec![BlockPos::from(AT.with_y(floor))]);
 
@@ -96,7 +97,7 @@ mod tests {
     #[test]
     fn a_blocked_origin_still_caps_one_cell_behind_it() {
         let config = config(1.0);
-        let mut volume = FakeVolume::with([((AT.x, AT.y, AT.z), STONE)]);
+        let mut volume = BoxRegion::arena_with([((AT.x, AT.y, AT.z), STONE)]);
         let mut rng = WorldgenRandom::new(1);
         let before = rng.clone();
         let mut capped = Vec::new();
@@ -109,14 +110,14 @@ mod tests {
         }));
 
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(capped, vec![AT + IVec3::Y]);
     }
 
     #[test]
     fn a_chance_of_zero_spends_one_draw_and_writes_nothing() {
         let config = config(0.0);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(2);
         let mut capped = Vec::new();
 
@@ -130,7 +131,7 @@ mod tests {
         let mut replay = WorldgenRandom::new(2);
         replay.next_f32();
         assert_eq!(rng, replay);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(capped, vec![AT + IVec3::Y]);
     }
 }

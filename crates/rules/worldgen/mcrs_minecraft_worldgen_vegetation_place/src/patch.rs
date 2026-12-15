@@ -204,7 +204,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tables::Waterlogging;
     use rustc_hash::FxHashMap as HashMap;
 
@@ -234,14 +234,14 @@ mod tests {
         }
     }
 
-    fn flat_world() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn flat_world() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.sturdy_up = mask_of([STONE, MOSS, DRY, WET]);
         volume.world.block_of_state = Block::ALL.iter().take(64).map(|block| block.id()).collect();
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in 0..=FLOOR_TOP {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -250,10 +250,10 @@ mod tests {
 
     fn patch(
         config: &CompiledVegetationPatch,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         origin: BlockPos,
-        place_vegetation: impl FnMut(&mut Site<'_, FakeVolume>, BlockPos) -> bool,
+        place_vegetation: impl FnMut(&mut Site<'_, BoxRegion>, BlockPos) -> bool,
     ) -> bool {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
@@ -303,11 +303,8 @@ mod tests {
         );
         assert_eq!(seeded.len(), grown);
 
-        let moss: Vec<_> = volume
-            .writes
-            .iter()
-            .filter(|(_, state)| *state == MOSS)
-            .collect();
+        let written = volume.written();
+        let moss: Vec<_> = written.iter().filter(|(_, state)| *state == MOSS).collect();
         assert_eq!(moss.len(), interior, "one ground block per accepted column");
         assert!(
             moss.iter().all(|((_, y, _), _)| *y == FLOOR_TOP),
@@ -350,7 +347,7 @@ mod tests {
         assert_eq!(rng, replay, "one roll per edge column, then a depth each");
         assert_eq!(
             volume
-                .writes
+                .written()
                 .iter()
                 .filter(|(_, state)| *state == MOSS)
                 .count(),
@@ -379,7 +376,7 @@ mod tests {
             config.depth.sample(&mut replay);
         }
         assert_eq!(rng, replay);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -388,12 +385,12 @@ mod tests {
         let mut volume = flat_world();
         for x in -12..=12 {
             for z in -12..=12 {
-                volume.blocks.insert((x, FLOOR_TOP, z), MOSS);
+                volume.seed(BlockPos::new(x, FLOOR_TOP, z), MOSS);
             }
         }
         let mut rng = WorldgenRandom::new(SEED);
         assert!(patch(&config, &mut volume, &mut rng, ORIGIN, |_, _| true));
-        assert!(volume.writes.is_empty(), "{:?}", volume.writes);
+        assert!(volume.written().is_empty(), "{:?}", volume.written());
     }
 
     #[test]
@@ -419,7 +416,7 @@ mod tests {
             &mut volume,
             &mut rng,
             ORIGIN,
-            |site: &mut Site<'_, FakeVolume>, at: BlockPos| {
+            |site: &mut Site<'_, BoxRegion>, at: BlockPos| {
                 seeded.push(at);
                 site.set(at, DRY);
                 true
@@ -427,7 +424,7 @@ mod tests {
         ));
 
         let water: Vec<_> = volume
-            .writes
+            .written()
             .iter()
             .filter(|(_, state)| *state == WATER)
             .map(|((x, y, z), _)| BlockPos::new(*x, *y, *z))
@@ -443,7 +440,7 @@ mod tests {
         );
         assert_eq!(
             volume
-                .writes
+                .written()
                 .iter()
                 .filter(|(_, state)| *state == WET)
                 .count(),
@@ -459,12 +456,12 @@ mod tests {
         config.vegetation_chance = 0.0;
 
         let mut volume = flat_world();
-        volume.blocks.clear();
+        volume.clear();
         const ROOF: i32 = 50;
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in ROOF..=ROOF + 3 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -478,11 +475,11 @@ mod tests {
         ));
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((_, y, _), state)| *state == MOSS && *y == ROOF),
             "{:?}",
-            volume.writes
+            volume.written()
         );
     }
 }

@@ -110,13 +110,13 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     fn grow(
-        shape: impl FnOnce(&mut Site<'_, FakeVolume>) -> bool,
+        shape: impl FnOnce(&mut Site<'_, BoxRegion>) -> bool,
         rng: &mut WorldgenRandom,
     ) -> bool {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         let mut site = Site {

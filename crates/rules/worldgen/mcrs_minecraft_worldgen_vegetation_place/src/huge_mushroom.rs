@@ -186,7 +186,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_tree_place::tables::MushroomFaces;
 
     const DIRT: VoxelId = VoxelId(1);
@@ -224,11 +224,11 @@ mod tests {
         }
     }
 
-    fn clearing() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn clearing() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in ORIGIN.x - 6..=ORIGIN.x + 6 {
             for z in ORIGIN.z - 6..=ORIGIN.z + 6 {
-                volume.blocks.insert((x, ORIGIN.y - 1, z), DIRT);
+                volume.seed(BlockPos::new(x, ORIGIN.y - 1, z), DIRT);
             }
         }
         volume
@@ -236,7 +236,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledHugeMushroom,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -274,7 +274,7 @@ mod tests {
 
         let height = height_of(0x00b2_0117);
         let cap_cells = volume
-            .writes
+            .written()
             .iter()
             .filter(|((_, y, _), _)| *y == ORIGIN.y + height)
             .count();
@@ -299,14 +299,14 @@ mod tests {
 
         for dy in height - 3..height {
             let ring = volume
-                .writes
+                .written()
                 .iter()
                 .filter(|((x, y, z), _)| *y == ORIGIN.y + dy && (*x != ORIGIN.x || *z != ORIGIN.z))
                 .count();
             assert_eq!(ring, 12, "a five-wide ring around the stem at dy {dy}");
         }
         let plate = volume
-            .writes
+            .written()
             .iter()
             .filter(|((_, y, _), _)| *y == ORIGIN.y + height)
             .count();
@@ -317,9 +317,7 @@ mod tests {
     fn a_refused_position_still_spends_the_height_draws() {
         let cfg = config(MushroomCap::Red, 2);
         let mut volume = clearing();
-        volume
-            .blocks
-            .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(5);
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
 
@@ -327,7 +325,7 @@ mod tests {
         replay.next_i32_bound(3);
         replay.next_i32_bound(12);
         assert_eq!(rng, replay);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -335,11 +333,12 @@ mod tests {
         let cfg = config(MushroomCap::Red, 2);
         let mut volume = clearing();
         let height = height_of(5);
-        volume
-            .blocks
-            .insert((ORIGIN.x + 2, ORIGIN.y + height, ORIGIN.z), STONE);
+        volume.seed(
+            BlockPos::new(ORIGIN.x + 2, ORIGIN.y + height, ORIGIN.z),
+            STONE,
+        );
         let mut rng = WorldgenRandom::new(5);
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 }

@@ -103,7 +103,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
 
     const SNOW: VoxelId = VoxelId(1);
     const PACKED_ICE: VoxelId = VoxelId(2);
@@ -124,13 +124,13 @@ mod tests {
         }
     }
 
-    fn snowfield() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn snowfield() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in ORIGIN.x - 20..=ORIGIN.x + 20 {
             for z in ORIGIN.z - 20..=ORIGIN.z + 20 {
-                volume.blocks.insert((x, 70, z), SNOW);
+                volume.seed(BlockPos::new(x, 70, z), SNOW);
                 for y in 40..70 {
-                    volume.blocks.insert((x, y, z), BEDROCK);
+                    volume.seed(BlockPos::new(x, y, z), BEDROCK);
                 }
             }
         }
@@ -196,17 +196,22 @@ mod tests {
             }
         }
         assert_eq!(rng, replay, "shape, rim, then one draw per diagonal root");
-        assert!(volume.writes.iter().all(|(_, state)| *state == PACKED_ICE));
+        assert!(
+            volume
+                .written()
+                .iter()
+                .all(|(_, state)| *state == PACKED_ICE)
+        );
     }
 
     #[test]
     fn ground_the_predicate_refuses_draws_nothing() {
         let cfg = config();
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         for x in ORIGIN.x - 4..=ORIGIN.x + 4 {
             for z in ORIGIN.z - 4..=ORIGIN.z + 4 {
                 for y in 40..=70 {
-                    volume.blocks.insert((x, y, z), BEDROCK);
+                    volume.seed(BlockPos::new(x, y, z), BEDROCK);
                 }
             }
         }
@@ -216,7 +221,7 @@ mod tests {
             &cfg, site, ORIGIN
         )));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     mod exhaustive {
@@ -231,7 +236,7 @@ mod tests {
                 with_site(&mut volume, &mut rng, |site| {
                     place_spike(&cfg, site, ORIGIN)
                 });
-                for ((x, _, z), _) in &volume.writes {
+                for ((x, _, z), _) in &volume.written() {
                     assert!(
                         (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                         "write at {x},{z} left the volume on seed {seed}"

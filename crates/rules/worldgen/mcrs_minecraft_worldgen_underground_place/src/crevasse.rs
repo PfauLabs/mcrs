@@ -311,7 +311,7 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);
@@ -341,20 +341,20 @@ mod tests {
         }
     }
 
-    fn stone_plain() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn stone_plain() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.any_fluid = mask_of([WATER]);
         for x in -24..=24 {
             for z in -24..=24 {
                 for y in 0..=SURFACE_Y {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
         volume
     }
 
-    fn place(volume: &mut FakeVolume, origin: BlockPos) -> bool {
+    fn place(volume: &mut BoxRegion, origin: BlockPos) -> bool {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         let mut rng = WorldgenRandom::new(42);
@@ -372,15 +372,15 @@ mod tests {
         let mut volume = stone_plain();
         assert!(place(&mut volume, BlockPos::new(0, SURFACE_Y, 0)));
         let fill_level = SURFACE_Y - 4;
-        let block = |volume: &FakeVolume, x, y, z| volume.voxel_in_area(BlockPos::new(x, y, z));
+        let block = |volume: &BoxRegion, x, y, z| volume.voxel_in_area(BlockPos::new(x, y, z));
 
         let lids: Vec<(i32, i32)> = volume
             .blocks
             .iter()
-            .filter(|(_, state)| **state == LID)
-            .map(|((x, y, z), _)| {
-                assert_eq!(*y, SURFACE_Y);
-                (*x, *z)
+            .filter(|(_, state)| VoxelId(state.number()) == LID)
+            .map(|(at, _)| {
+                assert_eq!(at.y, SURFACE_Y);
+                (at.x, at.z)
             })
             .collect();
         assert!(lids.len() >= 10, "{} columns", lids.len());
@@ -394,14 +394,14 @@ mod tests {
             volume
                 .blocks
                 .iter()
-                .all(|((_, y, _), state)| *state != WATER || *y <= fill_level)
+                .all(|(at, state)| VoxelId(state.number()) != WATER || at.y <= fill_level)
         );
     }
 
     #[test]
     fn a_crevasse_too_close_to_the_bottom_writes_nothing() {
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         assert!(!place(&mut volume, BlockPos::new(0, -64 + 8, 0)));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 }

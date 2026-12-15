@@ -98,7 +98,7 @@ mod tests {
 
     use super::*;
     use crate::speleothem::{FRUSTUM, TIP};
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const STONE: VoxelId = VoxelId(1);
     const WATER: VoxelId = VoxelId(2);
@@ -122,7 +122,7 @@ mod tests {
 
     fn place(
         config: &CompiledSpeleothem,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
     ) -> bool {
         let world = volume.world.clone();
@@ -139,20 +139,20 @@ mod tests {
     #[test]
     fn a_speleothem_with_no_base_either_side_draws_nothing() {
         let config = config();
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(4);
         let before = rng.clone();
 
         assert!(!place(&config, &mut volume, &mut rng));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
     fn the_tip_direction_costs_a_boolean_only_when_both_sides_can_root_it() {
-        let ceiling = FakeVolume::with([((AT.x, AT.y + 1, AT.z), STONE)]);
-        let floor = FakeVolume::with([((AT.x, AT.y - 1, AT.z), STONE)]);
-        let both = FakeVolume::with([
+        let ceiling = BoxRegion::arena_with([((AT.x, AT.y + 1, AT.z), STONE)]);
+        let floor = BoxRegion::arena_with([((AT.x, AT.y - 1, AT.z), STONE)]);
+        let both = BoxRegion::arena_with([
             ((AT.x, AT.y + 1, AT.z), STONE),
             ((AT.x, AT.y - 1, AT.z), STONE),
         ]);
@@ -194,14 +194,14 @@ mod tests {
         let mut config = config();
         config.chance_of_taller_generation = 1.0;
         config.chance_of_directional_spread = 0.0;
-        let mut volume = FakeVolume::with([((AT.x, AT.y + 1, AT.z), STONE)]);
+        let mut volume = BoxRegion::arena_with([((AT.x, AT.y + 1, AT.z), STONE)]);
         let mut rng = WorldgenRandom::new(7);
 
         assert!(place(&config, &mut volume, &mut rng));
 
         let down = |thickness: usize| VoxelId(POINTED.0 + 10 + thickness as u16 * 2);
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y + 1, AT.z), BASE),
                 ((AT.x, AT.y, AT.z), down(FRUSTUM)),
@@ -216,7 +216,7 @@ mod tests {
         config.chance_of_taller_generation = 0.0;
         config.chance_of_directional_spread = 0.0;
         let mut volume =
-            FakeVolume::with([((AT.x, AT.y - 1, AT.z), STONE), ((AT.x, AT.y, AT.z), WATER)]);
+            BoxRegion::arena_with([((AT.x, AT.y - 1, AT.z), STONE), ((AT.x, AT.y, AT.z), WATER)]);
         volume.world.water_states = mask_of([WATER]);
         volume.world.water_fluid = mask_of([WATER]);
         let mut rng = WorldgenRandom::new(7);
@@ -224,7 +224,7 @@ mod tests {
         assert!(place(&config, &mut volume, &mut rng));
 
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y - 1, AT.z), BASE),
                 ((AT.x, AT.y, AT.z), VoxelId(POINTED.0 + TIP as u16 * 2 + 1)),
@@ -243,13 +243,13 @@ mod tests {
             (AT.x + 1, AT.y + 1, AT.z),
             (AT.x, AT.y + 1, AT.z - 1),
         ];
-        let mut volume = FakeVolume::with(stone.map(|at| (at, STONE)));
+        let mut volume = BoxRegion::arena_with(stone.map(|at| (at, STONE)));
         let mut rng = WorldgenRandom::new(21);
 
         assert!(place(&config, &mut volume, &mut rng));
 
         let base: Vec<_> = volume
-            .writes
+            .written()
             .iter()
             .filter(|(_, state)| *state == BASE)
             .map(|(at, _)| *at)

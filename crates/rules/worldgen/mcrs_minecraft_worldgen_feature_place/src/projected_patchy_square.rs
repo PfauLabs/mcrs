@@ -54,7 +54,8 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::single_state;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const BASALT: VoxelId = VoxelId(6);
     const STONE: VoxelId = VoxelId(7);
@@ -75,7 +76,7 @@ mod tests {
     #[test]
     fn every_cell_of_the_square_costs_one_draw() {
         let config = config(3, 0);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(31);
 
         assert!(with_site(&mut volume, &mut rng, |site| {
@@ -95,27 +96,27 @@ mod tests {
     #[test]
     fn a_square_of_one_cell_writes_the_origin() {
         let config = config(0, 3);
-        let mut volume = FakeVolume::with([((AT.x, AT.y - 1, AT.z), STONE)]);
+        let mut volume = BoxRegion::arena_with([((AT.x, AT.y - 1, AT.z), STONE)]);
         let mut rng = WorldgenRandom::new(8);
 
         assert!(with_site(&mut volume, &mut rng, |site| {
             place_projected_random_patchy_square(&config, site, AT)
         }));
-        assert_eq!(volume.writes, vec![((AT.x, AT.y, AT.z), BASALT)]);
+        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), BASALT)]);
     }
 
     #[test]
     fn a_cell_falls_through_air_up_to_its_allowance() {
         for (allowance, expected) in [(1, AT.y - 1), (3, AT.y - 3), (9, AT.y - 5)] {
             let config = config(0, allowance);
-            let mut volume = FakeVolume::with([((AT.x, AT.y - 6, AT.z), STONE)]);
+            let mut volume = BoxRegion::arena_with([((AT.x, AT.y - 6, AT.z), STONE)]);
             let mut rng = WorldgenRandom::new(8);
 
             assert!(with_site(&mut volume, &mut rng, |site| {
                 place_projected_random_patchy_square(&config, site, AT)
             }));
             assert_eq!(
-                volume.writes,
+                volume.written(),
                 vec![((AT.x, expected, AT.z), BASALT)],
                 "allowance {allowance}"
             );

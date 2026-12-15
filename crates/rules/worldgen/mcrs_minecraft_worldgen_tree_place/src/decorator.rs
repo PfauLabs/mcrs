@@ -664,8 +664,9 @@ mod tests {
     use super::*;
     use crate::tree_tables::TreePalette;
     use crate::trunk::TreeStates;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates};
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const LOG: VoxelId = VoxelId(1);
     const DIRT: VoxelId = VoxelId(3);
@@ -705,7 +706,7 @@ mod tests {
     }
 
     struct Placed {
-        volume: FakeVolume,
+        volume: BoxRegion,
         block_entities: Vec<GeneratedBlockEntity>,
     }
 
@@ -734,7 +735,7 @@ mod tests {
             leaf_distance: LeafDistances::default(),
             survive: HashMap::default(),
         };
-        let mut volume = FakeVolume::with(world);
+        let mut volume = BoxRegion::arena_with(world);
         volume.world = WorldStates {
             air_states: mask_of([AIR]),
             replaceable: mask_of([AIR]),
@@ -782,7 +783,7 @@ mod tests {
         assert!(
             placed
                 .volume
-                .writes
+                .written()
                 .iter()
                 .all(|(_, state)| (50..54).contains(&state.0)),
             "only vines are written"
@@ -804,7 +805,7 @@ mod tests {
         );
         let hanging: Vec<i32> = placed
             .volume
-            .writes
+            .written()
             .iter()
             .filter(|((x, _, z), _)| *x == -1 && *z == 0)
             .map(|((_, y, _), _)| *y)
@@ -838,7 +839,7 @@ mod tests {
         assert_eq!(bees.len() as i32, expected_bees);
         assert!(bees.iter().all(|bee| (0..599).contains(&bee.ticks_in_hive)
             && bee.min_ticks_in_hive == BEE_MIN_TICKS_IN_HIVE));
-        assert_eq!(placed.volume.blocks[&(*x, *y, *z)], NEST);
+        assert_eq!(placed.volume.voxel_in_area(BlockPos::new(*x, *y, *z)), NEST);
         assert_eq!(*y, 67, "one below the lowest leaf");
     }
 
@@ -896,7 +897,7 @@ mod tests {
                 }
             },
         );
-        for ((_, y, _), state) in &placed.volume.writes {
+        for ((_, y, _), state) in &placed.volume.written() {
             assert_eq!(*state, GRASS);
             assert_eq!(*y, 64, "grass sits one above the solid block it found");
             volume_writes += 1;
@@ -926,7 +927,7 @@ mod tests {
         assert!(
             placed
                 .volume
-                .writes
+                .written()
                 .iter()
                 .all(|(_, state)| (10..22).contains(&state.0))
         );
@@ -952,7 +953,7 @@ mod tests {
                 }
             },
         );
-        assert_eq!(placed.volume.writes.len(), 3);
+        assert_eq!(placed.volume.written().len(), 3);
     }
 
     #[test]
@@ -978,7 +979,7 @@ mod tests {
             },
         );
         assert_eq!(
-            placed.volume.writes.len(),
+            placed.volume.written().len(),
             1,
             "the first leaf blacklists the box the other two would land in"
         );
@@ -1010,7 +1011,7 @@ mod tests {
         assert!(
             placed
                 .volume
-                .writes
+                .written()
                 .iter()
                 .all(|((_, y, _), state)| (64..68).contains(y) && (30..38).contains(&state.0))
         );
@@ -1044,7 +1045,7 @@ mod tests {
                 }
             },
         );
-        assert_eq!(placed.volume.writes, [((0, 65, 0), HEART)]);
+        assert_eq!(placed.volume.written(), [((0, 65, 0), HEART)]);
     }
 
     #[test]
@@ -1064,9 +1065,9 @@ mod tests {
             },
         );
         assert!(
-            placed.volume.writes.len() >= 4 * 21 && placed.volume.writes.len() % 21 == 0,
+            placed.volume.written().len() >= 4 * 21 && placed.volume.written().len() % 21 == 0,
             "a simple provider never declines, so every circle writes all 21 of its cells: {}",
-            placed.volume.writes.len()
+            placed.volume.written().len()
         );
     }
 
@@ -1091,7 +1092,7 @@ mod tests {
             },
         );
         assert_eq!(
-            placed.volume.writes,
+            placed.volume.written(),
             [((0, 66, 0), MOSS_TIP)],
             "the log below stops the hanger at once"
         );

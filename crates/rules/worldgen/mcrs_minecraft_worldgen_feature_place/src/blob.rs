@@ -186,7 +186,7 @@ mod tests {
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
 
     const NETHERRACK: VoxelId = VoxelId(1);
     const BASALT: VoxelId = VoxelId(2);
@@ -200,12 +200,12 @@ mod tests {
         WorldgenRandom::new(0x0b10b)
     }
 
-    fn solid_below(top: i32, state: VoxelId) -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn solid_below(top: i32, state: VoxelId) -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in -8..=top {
-                    volume.blocks.insert((x, y, z), state);
+                    volume.seed(BlockPos::new(x, y, z), state);
                 }
             }
         }
@@ -238,21 +238,21 @@ mod tests {
         assert_eq!(rng, replay, "three boxes of six draws each");
 
         assert!(
-            volume.writes.iter().all(|(_, state)| *state == MOSSY),
+            volume.written().iter().all(|(_, state)| *state == MOSSY),
             "the blob writes only its own state"
         );
         assert!(
-            volume.writes.iter().any(|((_, y, _), _)| *y == 41),
+            volume.written().iter().any(|((_, y, _), _)| *y == 41),
             "the first box sits on the first accepted position: {:?}",
-            volume.writes
+            volume.written()
         );
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, y, z), _)| x.abs() <= 3 && z.abs() <= 3 && (36..=42).contains(y)),
             "the three boxes stay inside the drift: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 
@@ -265,7 +265,7 @@ mod tests {
                 states: mask_of([STONE]),
             },
         };
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = seeded();
         let before = rng.clone();
         assert!(!with_site(&mut volume, &mut rng, |site| place_block_blob(
@@ -273,7 +273,7 @@ mod tests {
             site,
             BlockPos::new(0, 50, 0)
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(rng, before);
     }
 
@@ -301,11 +301,11 @@ mod tests {
         assert_eq!(rng, replay, "one radius per axis, and nothing else");
 
         assert!(
-            volume.writes.iter().all(|(_, state)| *state == BASALT),
+            volume.written().iter().all(|(_, state)| *state == BASALT),
             "every replacement is the blob's state"
         );
         assert!(
-            volume.writes.iter().all(|((x, y, z), _)| {
+            volume.written().iter().all(|((x, y, z), _)| {
                 let manhattan = x.abs() + (y - 40).abs() + z.abs();
                 manhattan <= reach.max_element()
                     && x.abs() <= reach.x
@@ -329,7 +329,7 @@ mod tests {
         assert!(!with_site(&mut volume, &mut rng, |site| {
             place_replace_blobs(&cfg, site, BlockPos::new(0, 50, 0))
         }));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(rng, before);
     }
 
@@ -354,7 +354,7 @@ mod tests {
             site,
             BlockPos::new(0, 40, 0)
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -388,22 +388,22 @@ mod tests {
 
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|(_, state)| *state == LAVA || *state == MAGMA),
             "a delta writes only its contents and its rim"
         );
         assert!(
-            volume.writes.iter().all(|((_, y, _), _)| *y == 40),
+            volume.written().iter().all(|((_, y, _), _)| *y == 40),
             "a delta is flat"
         );
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, _, z), _)| inside(*x, *z) || inside(*x - rim_x, *z - rim_z)),
             "every write is a patch cell or the rim offset from one: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 }

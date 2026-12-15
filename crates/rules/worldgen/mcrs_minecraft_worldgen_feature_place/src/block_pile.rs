@@ -66,7 +66,7 @@ mod tests {
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
 
     const SNOW: VoxelId = VoxelId(2);
     const DIRT: VoxelId = VoxelId(3);
@@ -80,12 +80,12 @@ mod tests {
         }
     }
 
-    fn ground(state: VoxelId) -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn ground(state: VoxelId) -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.sturdy_up = mask_of([DIRT, PATH]);
         for x in -8..=8 {
             for z in -8..=8 {
-                volume.blocks.insert((x, AT.y - 1, z), state);
+                volume.seed(BlockPos::new(x, AT.y - 1, z), state);
             }
         }
         volume
@@ -120,9 +120,9 @@ mod tests {
         }
         assert_eq!(rng, replay, "two radii and two or three floats per cell");
 
-        let written: Vec<(i32, i32, i32)> = volume.writes.iter().map(|(pos, _)| *pos).collect();
+        let written: Vec<(i32, i32, i32)> = volume.written().iter().map(|(pos, _)| *pos).collect();
         assert_eq!(written, expected);
-        assert!(volume.writes.iter().all(|(_, state)| *state == SNOW));
+        assert!(volume.written().iter().all(|(_, state)| *state == SNOW));
     }
 
     #[test]
@@ -156,6 +156,6 @@ mod tests {
             BlockPos::new(0, -60, 0)
         )));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 }

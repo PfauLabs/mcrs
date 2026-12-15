@@ -278,7 +278,7 @@ mod tests {
     use mcrs_minecraft_value_provider::{DispatchedIntProvider, IntProvider};
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const DIRT: VoxelId = VoxelId(1);
     const CLAY: VoxelId = VoxelId(2);
@@ -299,9 +299,9 @@ mod tests {
     }
 
     fn on_site<T>(
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
-        place: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+        place: impl FnOnce(&mut Site<'_, BoxRegion>) -> T,
     ) -> T {
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
@@ -314,7 +314,7 @@ mod tests {
         place(&mut site)
     }
 
-    fn shore(mut volume: FakeVolume) -> FakeVolume {
+    fn shore(mut volume: BoxRegion) -> BoxRegion {
         volume.world.water_states = mask_of([WATER, FLOWING_WATER, FALLING_WATER]);
         volume.world.freezable_water = mask_of([WATER]);
         volume.world.solid_render = mask_of([STONE, DIRT]);
@@ -322,12 +322,12 @@ mod tests {
         volume
     }
 
-    fn filled(state: VoxelId, top: i32) -> FakeVolume {
-        let mut volume = shore(FakeVolume::default());
+    fn filled(state: VoxelId, top: i32) -> BoxRegion {
+        let mut volume = shore(BoxRegion::arena());
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in -8..=top {
-                    volume.blocks.insert((x, y, z), state);
+                    volume.seed(BlockPos::new(x, y, z), state);
                 }
             }
         }
@@ -365,7 +365,8 @@ mod tests {
             .filter(|(dx, dz)| dx * dx + dz * dz <= radius * radius)
             .flat_map(|(dx, dz)| [(dx, 31, dz), (dx, 30, dz), (dx, 29, dz)])
             .collect();
-        let mut written: Vec<(i32, i32, i32)> = volume.writes.iter().map(|(pos, _)| *pos).collect();
+        let mut written: Vec<(i32, i32, i32)> =
+            volume.written().iter().map(|(pos, _)| *pos).collect();
         let mut wanted = expected.clone();
         written.sort_unstable();
         wanted.sort_unstable();
@@ -373,7 +374,7 @@ mod tests {
             written, wanted,
             "half_height 1 reaches one above the origin and two below"
         );
-        assert!(volume.writes.iter().all(|(_, state)| *state == CLAY));
+        assert!(volume.written().iter().all(|(_, state)| *state == CLAY));
     }
 
     #[test]
@@ -398,7 +399,7 @@ mod tests {
             site,
             BlockPos::new(0, 30, 0)
         )));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
 
         let mut replay = seeded();
         radius.sample(&mut replay);
@@ -417,7 +418,7 @@ mod tests {
     fn blue_ice_spends_six_draws_on_each_of_its_two_hundred_attempts() {
         let cfg = blue_ice_config();
         let mut volume = filled(WATER, 40);
-        volume.blocks.insert((0, 31, 0), PACKED_ICE);
+        volume.seed(BlockPos::new(0, 31, 0), PACKED_ICE);
         let mut rng = seeded();
         assert!(on_site(&mut volume, &mut rng, |site| place_blue_ice(
             &cfg,
@@ -438,19 +439,16 @@ mod tests {
         assert_eq!(rng, replay);
 
         assert_eq!(
-            volume.writes.first().map(|(pos, _)| *pos),
+            volume.written().first().map(|(pos, _)| *pos),
             Some((0, 30, 0)),
             "the seed goes down before the attempts start"
         );
-        assert!(volume.writes.iter().all(|(_, state)| *state == BLUE_ICE));
+        assert!(volume.written().iter().all(|(_, state)| *state == BLUE_ICE));
     }
 
     #[test]
     fn blue_ice_refuses_without_spending_a_draw() {
         let cfg = blue_ice_config();
-        let mut volume = filled(WATER, 40);
-        volume.blocks.insert((0, 31, 0), PACKED_ICE);
-
         for origin in [
             BlockPos::new(0, 63, 0),
             BlockPos::new(0, 45, 0),
@@ -458,14 +456,15 @@ mod tests {
         ] {
             let mut rng = seeded();
             let before = rng.clone();
-            let mut volume = shore(FakeVolume::with(volume.blocks.clone()));
+            let mut volume = filled(WATER, 40);
+            volume.seed(BlockPos::new(0, 31, 0), PACKED_ICE);
             assert!(
                 !on_site(&mut volume, &mut rng, |site| place_blue_ice(
                     &cfg, site, origin
                 )),
                 "{origin} should be refused"
             );
-            assert!(volume.writes.is_empty());
+            assert!(volume.written().is_empty());
             assert_eq!(rng, before);
         }
     }
@@ -486,7 +485,7 @@ mod tests {
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in 31..=40 {
-                    volume.blocks.insert((x, y, z), WATER);
+                    volume.seed(BlockPos::new(x, y, z), WATER);
                 }
             }
         }
@@ -501,14 +500,14 @@ mod tests {
         }
         assert_eq!(rng, replay, "a radius of one is a cube of twenty-seven");
 
-        assert!(volume.writes.iter().all(|(_, state)| *state == MAGMA));
+        assert!(volume.written().iter().all(|(_, state)| *state == MAGMA));
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, y, z), _)| { x.abs() <= 1 && z.abs() <= 1 && (29..=31).contains(y) }),
             "the cube is centred on the floor at y=30: {:?}",
-            volume.writes
+            volume.written()
         );
     }
 
@@ -521,7 +520,7 @@ mod tests {
         assert!(!on_site(&mut volume, &mut rng, |site| {
             place_underwater_magma(&cfg, site, BlockPos::new(0, 34, 0))
         }));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
         assert_eq!(rng, before);
     }
 
@@ -553,17 +552,17 @@ mod tests {
         has_precipitation: true,
     };
 
-    fn frozen_surface(climate: BiomeClimate) -> (CompiledFreezeTopLayer, FakeVolume) {
-        let mut volume = shore(FakeVolume::default());
+    fn frozen_surface(climate: BiomeClimate) -> (CompiledFreezeTopLayer, BoxRegion) {
+        let mut volume = shore(BoxRegion::arena());
         for x in 0..16 {
             for z in 0..16 {
-                volume.blocks.insert((x, 62, z), GRASS);
-                volume.heights.insert((x, z), 63);
+                volume.seed(BlockPos::new(x, 62, z), GRASS);
+                volume.set_height(x, z, 63);
             }
         }
-        volume.blocks.insert((3, 62, 4), WATER);
-        volume.blocks.insert((5, 62, 4), FLOWING_WATER);
-        volume.blocks.insert((7, 62, 4), FALLING_WATER);
+        volume.seed(BlockPos::new(3, 62, 4), WATER);
+        volume.seed(BlockPos::new(5, 62, 4), FLOWING_WATER);
+        volume.seed(BlockPos::new(7, 62, 4), FALLING_WATER);
         (freeze_config(climate), volume)
     }
 
@@ -574,31 +573,31 @@ mod tests {
             place_freeze_top_layer(&cfg, site, BlockPos::new(0, 0, 0))
         }));
 
-        assert_eq!(volume.blocks.get(&(3, 62, 4)), Some(&ICE));
+        assert_eq!(volume.voxel_in_area(BlockPos::new(3, 62, 4)), ICE);
         for (x, flowing) in [(5, FLOWING_WATER), (7, FALLING_WATER)] {
             assert_eq!(
-                volume.blocks.get(&(x, 62, 4)),
-                Some(&flowing),
+                volume.voxel_in_area(BlockPos::new(x, 62, 4)),
+                flowing,
                 "only a water source freezes"
             );
         }
         assert_eq!(
-            volume.blocks.get(&(0, 63, 0)),
-            Some(&SNOW),
+            volume.voxel_in_area(BlockPos::new(0, 63, 0)),
+            SNOW,
             "the free position over the ground takes the layer"
         );
         assert_eq!(
-            volume.blocks.get(&(0, 62, 0)),
-            Some(&SNOWY_GRASS),
+            volume.voxel_in_area(BlockPos::new(0, 62, 0)),
+            SNOWY_GRASS,
             "and the ground under it is marked"
         );
         assert!(
-            volume.blocks.get(&(3, 63, 4)) != Some(&SNOW),
+            volume.voxel_in_area(BlockPos::new(3, 63, 4)) != SNOW,
             "ice cannot support a snow layer"
         );
         assert!(
             volume
-                .writes
+                .written()
                 .iter()
                 .all(|((x, _, z), _)| (0..16).contains(x) && (0..16).contains(z)),
             "the footprint is the column and nothing else"
@@ -611,7 +610,7 @@ mod tests {
         assert!(on_site(&mut volume, &mut seeded(), |site| {
             place_freeze_top_layer(&cfg, site, BlockPos::new(0, 0, 0))
         }));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]

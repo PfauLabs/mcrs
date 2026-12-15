@@ -203,7 +203,8 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, with_site};
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const STONE: VoxelId = VoxelId(1);
     const COBBLE: VoxelId = VoxelId(2);
@@ -225,8 +226,8 @@ mod tests {
         }
     }
 
-    fn cave() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn cave() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         volume.world.cave_air = CAVE_AIR;
         volume.world.air_states = mask_of([AIR, CAVE_AIR]);
         volume.world.solid = mask_of([STONE, COBBLE, MOSSY]);
@@ -237,18 +238,18 @@ mod tests {
 
     const ORIGIN: BlockPos = BlockPos::new(0, 20, 0);
 
-    fn stone_with_one_hole() -> FakeVolume {
+    fn stone_with_one_hole() -> BoxRegion {
         let mut volume = cave();
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in 0..=40 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
         for dy in 0..=1 {
-            volume.blocks.insert((0, ORIGIN.y + dy, -3), AIR);
-            volume.blocks.insert((0, ORIGIN.y + dy, -4), AIR);
+            volume.seed(BlockPos::new(0, ORIGIN.y + dy, -3), AIR);
+            volume.seed(BlockPos::new(0, ORIGIN.y + dy, -4), AIR);
         }
         volume
     }
@@ -259,7 +260,7 @@ mod tests {
         for x in -12..=12 {
             for z in -12..=12 {
                 for y in 0..=40 {
-                    volume.blocks.insert((x, y, z), STONE);
+                    volume.seed(BlockPos::new(x, y, z), STONE);
                 }
             }
         }
@@ -329,8 +330,8 @@ mod tests {
         let mut volume = cave();
         for x in -2..18 {
             for z in -2..18 {
-                volume.heights.insert((x, z), 64);
-                volume.blocks.insert((x, 63, z), STONE);
+                volume.set_height(x, z, 64);
+                volume.seed(BlockPos::new(x, 63, z), STONE);
             }
         }
         let mut rng = WorldgenRandom::new(99);
@@ -361,8 +362,8 @@ mod tests {
         let mut volume = cave();
         for x in 0..16 {
             for z in 0..16 {
-                volume.heights.insert((x, z), 64);
-                volume.blocks.insert((x, 64, z), STONE);
+                volume.set_height(x, z, 64);
+                volume.seed(BlockPos::new(x, 64, z), STONE);
             }
         }
         let mut rng = WorldgenRandom::new(99);

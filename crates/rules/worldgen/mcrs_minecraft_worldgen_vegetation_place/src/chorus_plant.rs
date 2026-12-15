@@ -137,7 +137,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
 
     const END_STONE: VoxelId = VoxelId(1);
     const PLANT_BASE: u16 = 64;
@@ -157,11 +157,11 @@ mod tests {
         }
     }
 
-    fn island() -> FakeVolume {
-        let mut volume = FakeVolume::default();
+    fn island() -> BoxRegion {
+        let mut volume = BoxRegion::arena();
         for x in ORIGIN.x - 12..=ORIGIN.x + 12 {
             for z in ORIGIN.z - 12..=ORIGIN.z + 12 {
-                volume.blocks.insert((x, ORIGIN.y - 1, z), END_STONE);
+                volume.seed(BlockPos::new(x, ORIGIN.y - 1, z), END_STONE);
             }
         }
         volume
@@ -169,7 +169,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledChorusPlant,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -188,16 +188,14 @@ mod tests {
     fn a_refused_origin_draws_nothing() {
         let cfg = config();
         let mut volume = island();
-        volume
-            .blocks
-            .insert((ORIGIN.x, ORIGIN.y, ORIGIN.z), END_STONE);
+        volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y, ORIGIN.z), END_STONE);
         let mut rng = WorldgenRandom::new(3);
         let before = rng.clone();
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
 
-        let mut bare = FakeVolume::default();
+        let mut bare = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(3);
         assert!(!place(&cfg, &mut bare, &mut rng, ORIGIN));
         assert_eq!(rng, before);
@@ -207,9 +205,10 @@ mod tests {
     fn a_blocked_column_spends_one_draw_and_writes_only_the_root() {
         let cfg = config();
         let mut volume = island();
-        volume
-            .blocks
-            .insert((ORIGIN.x + 1, ORIGIN.y + 1, ORIGIN.z), END_STONE);
+        volume.seed(
+            BlockPos::new(ORIGIN.x + 1, ORIGIN.y + 1, ORIGIN.z),
+            END_STONE,
+        );
         let mut rng = WorldgenRandom::new(0x00c0_ffee);
         assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
@@ -219,9 +218,9 @@ mod tests {
             rng, replay,
             "the height, and nothing after the early return"
         );
-        assert_eq!(volume.writes.len(), 1);
+        assert_eq!(volume.written().len(), 1);
         assert_eq!(
-            volume.writes[0],
+            volume.written()[0],
             (
                 (ORIGIN.x, ORIGIN.y, ORIGIN.z),
                 VoxelId(
@@ -239,10 +238,10 @@ mod tests {
             let mut rng = WorldgenRandom::new(seed);
             assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
             assert!(
-                volume.writes.iter().any(|(_, state)| *state == FLOWER),
+                volume.written().iter().any(|(_, state)| *state == FLOWER),
                 "seed {seed} grew no flower"
             );
-            for ((x, y, z), _) in &volume.writes {
+            for ((x, y, z), _) in &volume.written() {
                 assert!(
                     (x - ORIGIN.x).abs() <= MAX_HORIZONTAL_SPREAD
                         && (z - ORIGIN.z).abs() <= MAX_HORIZONTAL_SPREAD,
@@ -263,10 +262,10 @@ mod tests {
                 let mut rng = WorldgenRandom::new(seed);
                 assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
                 assert!(
-                    volume.writes.iter().any(|(_, state)| *state == FLOWER),
+                    volume.written().iter().any(|(_, state)| *state == FLOWER),
                     "seed {seed} grew no flower"
                 );
-                for ((x, y, z), _) in &volume.writes {
+                for ((x, y, z), _) in &volume.written() {
                     assert!(
                         (x - ORIGIN.x).abs() <= MAX_HORIZONTAL_SPREAD
                             && (z - ORIGIN.z).abs() <= MAX_HORIZONTAL_SPREAD,

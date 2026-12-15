@@ -81,7 +81,8 @@ mod tests {
     use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const STEM: VoxelId = VoxelId(3);
     const TIP: VoxelId = VoxelId(4);
@@ -114,7 +115,7 @@ mod tests {
 
     fn place(
         cfg: &CompiledBlockColumn,
-        volume: &mut FakeVolume,
+        volume: &mut BoxRegion,
         rng: &mut WorldgenRandom,
         at: BlockPos,
     ) -> bool {
@@ -132,7 +133,7 @@ mod tests {
     #[test]
     fn the_layer_heights_are_drawn_first_and_the_column_writes_bottom_up() {
         let cfg = config(true);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(9);
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
@@ -148,7 +149,7 @@ mod tests {
             .map(|step| ((AT.x, AT.y + step, AT.z), STEM))
             .collect();
         expected.push(((AT.x, AT.y + stem, AT.z), TIP));
-        assert_eq!(volume.writes, expected);
+        assert_eq!(volume.written(), expected);
     }
 
     #[test]
@@ -156,11 +157,11 @@ mod tests {
         for (prioritize_tip, expected) in [(true, vec![TIP]), (false, vec![STEM])] {
             let mut cfg = config(prioritize_tip);
             cfg.layers[0].height = IntProvider::Constant(3);
-            let mut volume = FakeVolume::with([((AT.x, AT.y + 2, AT.z), STONE)]);
+            let mut volume = BoxRegion::arena_with([((AT.x, AT.y + 2, AT.z), STONE)]);
             let mut rng = WorldgenRandom::new(3);
 
             assert!(place(&cfg, &mut volume, &mut rng, AT));
-            let written: Vec<VoxelId> = volume.writes.iter().map(|(_, state)| *state).collect();
+            let written: Vec<VoxelId> = volume.written().iter().map(|(_, state)| *state).collect();
             assert_eq!(written, expected, "prioritize_tip = {prioritize_tip}");
         }
     }
@@ -172,11 +173,11 @@ mod tests {
             height: IntProvider::Constant(0),
             provider: StateProvider::Simple(STEM),
         }];
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(1);
 
         assert!(!place(&cfg, &mut volume, &mut rng, AT));
-        assert!(volume.writes.is_empty());
+        assert!(volume.written().is_empty());
     }
 
     #[test]
@@ -184,12 +185,12 @@ mod tests {
         let mut cfg = config(true);
         cfg.direction = Direction::Down;
         cfg.layers[0].height = IntProvider::Constant(2);
-        let mut volume = FakeVolume::default();
+        let mut volume = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(2);
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.writes,
+            volume.written(),
             vec![
                 ((AT.x, AT.y, AT.z), STEM),
                 ((AT.x, AT.y - 1, AT.z), STEM),
