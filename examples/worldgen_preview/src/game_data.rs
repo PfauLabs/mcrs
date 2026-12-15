@@ -39,7 +39,7 @@ pub struct GameData {
     pub min_y: i32,
     pub height: u32,
     pub terrain: TerrainContext,
-    pub structures: Option<Arc<StructureIndex>>,
+    pub structures: Arc<StructureIndex>,
     pub decoration: FeatureDecoration,
 }
 

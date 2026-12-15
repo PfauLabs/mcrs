@@ -283,7 +283,7 @@ fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usiz
 #[test]
 fn reaching_over_tiles_lists_the_starts_the_memo_lists_in_its_order() {
     let village = structure_dimension("minecraft:village_plains", "minecraft:plains");
-    let fixed = assert_tiles_agree(village.ctx.structures.as_deref().unwrap(), village.centre);
+    let fixed = assert_tiles_agree(&village.ctx.structures, village.centre);
     let index = overworld().expect("the overworld index");
     let villages = set("minecraft:villages").expect("the villages set");
     let centre = outward()

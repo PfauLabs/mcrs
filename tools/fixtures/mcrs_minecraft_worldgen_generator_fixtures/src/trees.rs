@@ -14,7 +14,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use crate::fill_contexts::DimensionContext;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
@@ -76,7 +76,7 @@ pub fn tree_tables(biome: &str, placed_id: &str) -> FeatureTables {
     )
 }
 
-pub fn tree_dimension(biome: &str, placed_id: &str, seed: u64) -> (DimensionContext, Arc<[i32]>) {
+pub fn tree_dimension(biome: &str, placed_id: &str, seed: u64) -> (DimensionWorldgen, Arc<[i32]>) {
     dimension_over(biome, Arc::new(tree_tables(biome, placed_id)), seed)
 }
 
@@ -84,7 +84,7 @@ pub fn dimension_over(
     biome: &str,
     tables: Arc<FeatureTables>,
     seed: u64,
-) -> (DimensionContext, Arc<[i32]>) {
+) -> (DimensionWorldgen, Arc<[i32]>) {
     dimension_with(
         biome,
         |registry| build_program(&tables, corpus_features(), registry, seed as i64),
@@ -96,7 +96,7 @@ pub fn dimension_with(
     biome: &str,
     program: impl FnOnce(&Registries) -> FeatureProgram,
     seed: u64,
-) -> (DimensionContext, Arc<[i32]>) {
+) -> (DimensionWorldgen, Arc<[i32]>) {
     let registry = biome_registry();
     let (terrain, material) = mcrs_minecraft_worldgen_corpus_fixtures::support::material_router(
         "overworld",
@@ -112,8 +112,8 @@ pub fn dimension_with(
     });
     let biomes = crate::fill_contexts::column_biomes(&source);
     let decoration = crate::fill_contexts::feature_decoration(&terrain, Some(Arc::new(program)));
-    let ctx = DimensionContext {
-        terrain: TerrainContext {
+    let ctx = crate::fill_contexts::dimension_worldgen(
+        TerrainContext {
             blocks: blocks().0.clone(),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program: ColumnProgram {
@@ -134,8 +134,7 @@ pub fn dimension_with(
             material: Some(Arc::new(material)),
             y_sections: y_sections.clone(),
         },
-        structures: None,
         decoration,
-    };
+    );
     (ctx, y_sections)
 }

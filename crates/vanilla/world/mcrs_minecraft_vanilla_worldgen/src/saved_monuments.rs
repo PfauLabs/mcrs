@@ -97,11 +97,7 @@ mod tests {
 
     fn generated_monument() -> (ColumnPos, i64, ChunkStructures) {
         let dim = structure_dimension("minecraft:monument", "minecraft:deep_frozen_ocean");
-        let index = dim
-            .ctx
-            .structures
-            .as_deref()
-            .expect("the dimension has structures");
+        let index = &*dim.ctx.structures;
         let name = ResourceLocationBuf::minecraft("monument").unwrap();
         let id = index
             .structure_named(&name)

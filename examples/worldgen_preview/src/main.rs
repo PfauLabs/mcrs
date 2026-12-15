@@ -74,7 +74,7 @@ fn run() -> anyhow::Result<()> {
     }
     let columns = generate_area(
         &data.terrain,
-        data.structures.as_deref(),
+        Some(&*data.structures),
         &data.decoration,
         arguments.from,
         arguments.to,

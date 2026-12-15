@@ -15,7 +15,7 @@ pub(crate) fn build_dimension_world(
     let Some(index) = host
         .get_resource::<DimensionPlans>()
         .and_then(|plans| plans.0.get(build.dimension.location()))
-        .and_then(|worldgen| worldgen.structures.as_ref())
+        .map(|worldgen| &worldgen.structures)
     else {
         return;
     };

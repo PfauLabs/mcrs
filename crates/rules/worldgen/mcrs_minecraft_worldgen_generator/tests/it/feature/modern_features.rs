@@ -32,6 +32,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::TEMPERATE;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::with_program;
 
 const ORE: &str = r#"{
   "type": "minecraft:ore",
@@ -120,7 +121,7 @@ fn run_tables(
     let registry = biome_registry(&[BIOME])?;
     let program = Arc::new(program_of(&tables, &registry));
     let ctx = bare_fill_context(terrain);
-    let decoration = ctx.with_program(Arc::clone(&program));
+    let decoration = with_program(&ctx, Arc::clone(&program));
 
     let snapshots = region(center, &y_sections)?;
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);

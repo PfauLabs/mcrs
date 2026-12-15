@@ -15,7 +15,7 @@ use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
 
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
-use crate::fill_contexts::DimensionContext;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
@@ -80,7 +80,7 @@ const CORPUS_SEED: u64 = 0xC0FFEE;
 const STRUCTURE_SEED: u64 = 0x51A6E;
 
 pub struct Dimension {
-    pub ctx: DimensionContext,
+    pub ctx: DimensionWorldgen,
     pub centre: ColumnPos,
 }
 
@@ -127,12 +127,12 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         !index.starts_reaching(centre).is_empty(),
         "{structure} at {centre:?} does not reach its own column"
     );
-    ctx.structures = Some(Arc::new(index));
+    ctx.structures = Arc::new(index);
     ctx.decoration.structures = tables;
     Dimension { ctx, centre }
 }
 
-fn feature_dimension(ctx: DimensionContext) -> Dimension {
+fn feature_dimension(ctx: DimensionWorldgen) -> Dimension {
     Dimension {
         ctx,
         centre: ColumnPos::new(0, 0),
@@ -210,8 +210,8 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
         ),
     };
     let decoration = crate::fill_contexts::feature_decoration(&terrain, features);
-    let ctx = DimensionContext {
-        terrain: TerrainContext {
+    let ctx = crate::fill_contexts::dimension_worldgen(
+        TerrainContext {
             blocks: blocks().0.clone(),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program,
@@ -219,9 +219,8 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             material: None,
             y_sections: y_sections.clone(),
         },
-        structures: None,
         decoration,
-    };
+    );
     Dimension {
         ctx,
         centre: ColumnPos::new(0, 0),

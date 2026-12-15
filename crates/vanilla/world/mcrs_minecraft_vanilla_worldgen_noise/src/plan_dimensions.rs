@@ -77,8 +77,9 @@ pub(crate) fn build_dimension_plans(
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(dimension_type))
         else {
-            error!(%dimension, "the dimension names a dimension type the registry does not hold; it will generate nothing");
-            continue;
+            error!(%dimension, "the dimension names a dimension type the registry does not hold");
+            exit.write(AppExit::error());
+            return;
         };
         let config = DimensionTypeConfig::new(file.min_y, file.height);
         let build = *next_build;

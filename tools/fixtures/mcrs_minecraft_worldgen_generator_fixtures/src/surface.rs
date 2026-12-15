@@ -59,7 +59,7 @@ pub fn fill_context(
     material: MaterialProgram,
     registry: Registries,
     source: mcrs_minecraft_biome::source::BiomeSource,
-) -> crate::fill_contexts::DimensionContext {
+) -> mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen {
     use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 
     use mcrs_minecraft_registry_fixtures::blocks;
@@ -82,8 +82,8 @@ pub fn fill_context(
         MultiNoiseBiomeSource::Biomes(_) => PresetBiomeTables::default().table_of(multi),
     });
     let bare = crate::fill_contexts::bare_fill_context(terrain);
-    crate::fill_contexts::DimensionContext {
-        terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
+    crate::fill_contexts::dimension_worldgen(
+        mcrs_minecraft_worldgen_terrain::TerrainContext {
             program: mcrs_minecraft_worldgen_terrain::ColumnProgram {
                 generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
                     surface: Some(surface),
@@ -98,6 +98,6 @@ pub fn fill_context(
             material: Some(std::sync::Arc::new(material)),
             ..bare.terrain
         },
-        ..bare
-    }
+        bare.decoration,
+    )
 }

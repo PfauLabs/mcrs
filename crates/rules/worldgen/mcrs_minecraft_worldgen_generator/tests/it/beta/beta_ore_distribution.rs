@@ -10,6 +10,7 @@ use mcrs_voxel::BlockPos;
 use super::counting_rng::CountingRng;
 use crate::fault::Checked;
 use mcrs_minecraft_worldgen_generator::{BetaOreBlockIds, place_all_ores};
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::with_program;
 
 fn stone_volume(stone: VoxelId) -> BoxRegion {
     BoxRegion::new(
@@ -133,7 +134,7 @@ fn the_region_takes_the_veins_the_box_takes() {
             &registry, 12345,
         );
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(std::sync::Arc::new(program));
+    let decoration = with_program(&ctx, std::sync::Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,

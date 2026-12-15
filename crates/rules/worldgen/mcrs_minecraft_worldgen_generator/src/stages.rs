@@ -34,7 +34,7 @@ use tracing::error;
 #[derive(Clone)]
 pub struct DimensionWorldgen {
     pub terrain: TerrainContext,
-    pub structures: Option<Arc<StructureIndex>>,
+    pub structures: Arc<StructureIndex>,
     pub decoration: FeatureDecoration,
 }
 
@@ -83,7 +83,7 @@ impl DimensionWorldgen {
         })?;
         Ok(DimensionWorldgen {
             terrain,
-            structures: Some(Arc::new(structures)),
+            structures: Arc::new(structures),
             decoration,
         })
     }

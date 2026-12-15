@@ -122,11 +122,7 @@ mod exhaustive {
 
 fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i32) -> Checked {
     let dim = structure_dimension("minecraft:village_plains", "minecraft:plains");
-    let index = dim
-        .ctx
-        .structures
-        .as_deref()
-        .or_fault("a structure dimension carries its index")?;
+    let index = &*dim.ctx.structures;
     let terrain = &*dim.ctx.terrain.terrain;
     let y_sections = &dim.ctx.terrain.y_sections[..];
     let stone = terrain.router.default_block_state;

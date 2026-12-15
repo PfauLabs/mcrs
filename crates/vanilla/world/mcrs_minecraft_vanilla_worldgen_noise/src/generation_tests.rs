@@ -10,9 +10,7 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
@@ -28,14 +26,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
-
-fn noise_context(ctx: &DimensionContext) -> Box<DimensionWorldgen> {
-    Box::new(DimensionWorldgen {
-        terrain: ctx.terrain.clone(),
-        structures: ctx.structures.clone(),
-        decoration: ctx.decoration.clone(),
-    })
-}
 
 fn all_rows(y_sections: &[i32]) -> Range<i32> {
     let first = y_sections.first().copied().unwrap_or(0);
@@ -168,7 +158,7 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
         all_rows(y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(noise_context(&dim.ctx)));
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
 
     let rungs = dim.ctx.decoration.rung_count();
     let requests = ordered(wanted, drive.order);
@@ -302,7 +292,7 @@ fn run_oracle(dim: &Dimension, wanted: &[ColumnPos]) -> Region {
     );
     generate_area(
         &dim.ctx.terrain,
-        dim.ctx.structures.as_deref(),
+        Some(&*dim.ctx.structures),
         &dim.ctx.decoration,
         min,
         max,
@@ -423,7 +413,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
         Arc::new(
             fill_pooled(
                 &ctx.terrain,
-                ctx.structures.as_deref(),
+                Some(&*ctx.structures),
                 col,
                 plan_alone(ctx, col),
                 &mut FillGroup::default(),
@@ -672,7 +662,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
         ),
         placement,
     );
-    link.send(GenerationInput::Context(noise_context(&ctx)));
+    link.send(GenerationInput::Context(Box::new(ctx.clone())));
 
     want(&mut link, col);
     let generated = generated_rows(&mut link);
@@ -687,7 +677,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     let mut column = ColumnBlocks::new(&[]);
     let alone = fill_pooled(
         &ctx.terrain,
-        ctx.structures.as_deref(),
+        Some(&*ctx.structures),
         col,
         plan_alone(&ctx, col),
         &mut group,
@@ -732,7 +722,7 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
             all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(noise_context(&ctx)));
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         for &col in &square {
             stage.receive(view_want(col));
         }
@@ -802,7 +792,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(noise_context(&ctx)));
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
         center: mcrs_voxel::SectionPos::new(100, 0, 100),
         distance: 2,
@@ -839,7 +829,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(noise_context(&ctx)));
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let col = ColumnPos::new(0, 0);
     stage.receive(view_want(col));
     assert_eq!(
@@ -884,7 +874,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
             all_rows(&ctx.terrain.y_sections),
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(noise_context(&ctx)));
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
         let view = |center: i32| ChunkTrackingView {
             center: mcrs_voxel::SectionPos::new(center, 0, center),
@@ -979,7 +969,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
             rows,
         );
         let mut end = InlineEnd::new();
-        stage.receive(GenerationInput::Context(noise_context(&ctx)));
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
         for ask in 0..2 {
             stage.receive(view_want(col));
@@ -1027,7 +1017,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
         all_rows(&ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(noise_context(&ctx)));
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let wanted = [ColumnPos::new(0, 0), ColumnPos::new(1, 0)];
     for col in wanted {
         stage.receive(view_want(col));
@@ -1098,7 +1088,7 @@ fn a_filled_column_lays_its_bedrock_floor() {
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
-        ctx.structures.as_deref(),
+        Some(&*ctx.structures),
         col,
         plan_alone(&ctx, col),
         &mut group,
@@ -1165,7 +1155,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
-        ctx.structures.as_deref(),
+        Some(&*ctx.structures),
         ColumnPos::new(3, -7),
         plan_alone(&ctx, ColumnPos::new(3, -7)),
         &mut group,
@@ -1255,7 +1245,7 @@ fn a_generated_mineshaft_leaves_its_cave_spider_spawner_in_a_stored_column() {
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
+    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let wanted: Vec<ColumnPos> = region_columns(1)
         .into_iter()
         .map(|col| ColumnPos::new(col.x + dim.centre.x, col.z + dim.centre.z))
@@ -1288,7 +1278,7 @@ fn generated_monument_column() -> (Dimension, GenerationAnswer) {
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
+    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
     want(&mut link, dim.centre);
     block_on(link.answered());
     let answer = link.outputs().next().expect("the column was answered");
@@ -1303,7 +1293,7 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         all_rows(&dim.ctx.terrain.y_sections),
     );
     let mut end = InlineEnd::new();
-    stage.receive(GenerationInput::Context(noise_context(&dim.ctx)));
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let column = dim.centre;
     let mut structures = Vec::new();
     for _ in 0..2 {
@@ -1318,7 +1308,7 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         let answer = answered.expect("the column was answered");
         structures.push(stored(answer).expect("the column was stored").structures);
         let ctx = stage.ctx.clone().expect("the context arrived");
-        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+        let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
         stage.planner.retain(&inputs, [], 0);
     }
     assert!(
@@ -1354,7 +1344,7 @@ fn a_generated_monument_start_and_references_are_saved_with_the_column() {
         ),
         Placement::Inline,
     );
-    link.send(GenerationInput::Context(noise_context(&dim.ctx)));
+    link.send(GenerationInput::Context(Box::new(dim.ctx.clone())));
     want(&mut link, neighbour);
     block_on(link.answered());
     let touched = link

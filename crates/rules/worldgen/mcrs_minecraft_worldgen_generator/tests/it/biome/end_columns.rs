@@ -9,7 +9,7 @@ use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::dimension_worldgen;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
@@ -49,8 +49,8 @@ fn the_end_spikes_stand_around_the_origin() {
         &terrain,
         Some(Arc::new(program)),
     );
-    let ctx = DimensionContext {
-        terrain: TerrainContext {
+    let ctx = dimension_worldgen(
+        TerrainContext {
             blocks: blocks().0.clone(),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program: ColumnProgram {
@@ -73,9 +73,8 @@ fn the_end_spikes_stand_around_the_origin() {
             material: Some(Arc::new(material)),
             y_sections,
         },
-        structures: None,
         decoration,
-    };
+    );
     let obsidian = VoxelId::from(
         blocks()
             .0
@@ -86,7 +85,7 @@ fn the_end_spikes_stand_around_the_origin() {
 
     let region = generate_area(
         &ctx.terrain,
-        ctx.structures.as_deref(),
+        Some(&*ctx.structures),
         &ctx.decoration,
         ColumnPos::new(-3, -3),
         ColumnPos::new(2, 2),

@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{
-    DimensionContext, bare_fill_context,
+    bare_fill_context, dimension_worldgen, with_program,
 };
 use mcrs_minecraft_worldgen_staging::StagingStore;
 
@@ -72,7 +72,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(idle_program()?));
+    let decoration = with_program(&ctx, Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
@@ -141,7 +141,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(idle_program()?));
+    let decoration = with_program(&ctx, Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
@@ -336,8 +336,8 @@ mod exhaustive {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::feature_decoration(
                 &terrain, None,
             );
-        let carved = DimensionContext {
-            terrain: TerrainContext {
+        let carved = dimension_worldgen(
+            TerrainContext {
                 y_sections: dimension_y_sections(&terrain.router, -64, 24),
                 blocks: blocks().0.clone(),
                 predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
@@ -360,9 +360,8 @@ mod exhaustive {
                 terrain,
                 material: None,
             },
-            structures: None,
             decoration,
-        };
+        );
         let mut uncarved = carved.clone();
         uncarved.terrain.program.carvers = None;
 
@@ -374,7 +373,7 @@ mod exhaustive {
         for col in columns {
             let after = fill_pooled(
                 &carved.terrain,
-                carved.structures.as_deref(),
+                Some(&*carved.structures),
                 col,
                 plan_alone(&carved, col),
                 &mut group,
@@ -384,7 +383,7 @@ mod exhaustive {
             .unwrap();
             let before = fill_pooled(
                 &uncarved.terrain,
-                uncarved.structures.as_deref(),
+                Some(&*uncarved.structures),
                 col,
                 plan_alone(&uncarved, col),
                 &mut group,

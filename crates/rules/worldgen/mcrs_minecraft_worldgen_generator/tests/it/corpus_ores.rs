@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
 use mcrs_minecraft_worldgen_generator::structure_place::column_clip;
 
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
 
@@ -109,7 +109,7 @@ fn snapshot(
 fn veins_of(
     program: &FeatureProgram,
     named: &[String],
-    ctx: &DimensionContext,
+    ctx: &DimensionWorldgen,
     y_sections: &Arc<[i32]>,
     col: ColumnPos,
     terrain: Terrain,

@@ -21,8 +21,8 @@ use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::carvers_of;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
-use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_biome_registry;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::overworld_material_router;
@@ -452,7 +452,7 @@ fn a_beta_table_refuses_a_region() {
             .is_none()
     );
 }
-fn overworld_context(seed: u64) -> Checked<DimensionContext> {
+fn overworld_context(seed: u64) -> Checked<DimensionWorldgen> {
     let (registry, ids) = overworld_biome_registry();
     let (terrain, material) = overworld_material_router(seed, &ids);
     let source = BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
@@ -471,7 +471,7 @@ fn overworld_context(seed: u64) -> Checked<DimensionContext> {
 }
 
 fn fill(
-    context: &DimensionContext,
+    context: &DimensionWorldgen,
     (x, z): (i32, i32),
     plan: ColumnPlan,
 ) -> Checked<(ColumnBlocks, Vec<u16>)> {
@@ -480,7 +480,7 @@ fn fill(
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &context.terrain,
-        context.structures.as_deref(),
+        Some(&*context.structures),
         ColumnPos::new(x, z),
         plan,
         &mut group,
@@ -499,11 +499,11 @@ fn fill(
 }
 
 fn generate(
-    context: &DimensionContext,
+    context: &DimensionWorldgen,
     order: &[(i32, i32)],
     threads: usize,
 ) -> Checked<HashMap<(i32, i32), Vec<u16>>> {
-    let inputs = context.terrain.plan_inputs(context.structures.as_deref());
+    let inputs = context.terrain.plan_inputs(Some(&*context.structures));
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
     let planned: Checked<Vec<_>> = order
@@ -590,7 +590,7 @@ fn assert_blocks_independent_of_region_order_and_cache(
     if !surfaced {
         context.terrain.material = None;
     }
-    let with = |context: &mut DimensionContext, width| -> Checked {
+    let with = |context: &mut DimensionWorldgen, width| -> Checked {
         context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)?));
         Ok(())
     };
@@ -638,7 +638,7 @@ fn a_columns_blocks_do_not_depend_on_the_region_the_order_or_the_cache() -> Chec
 type Pair = ((i32, i32), (i32, i32));
 
 fn wet_border_pairs(
-    context: &DimensionContext,
+    context: &DimensionWorldgen,
     filled: &HashMap<(i32, i32), ColumnBlocks>,
 ) -> Checked<Vec<Pair>> {
     let router = &context.terrain.terrain.router;

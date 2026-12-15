@@ -8,7 +8,9 @@ use std::sync::{Arc, LazyLock};
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_worldgen_generator::stages::{FeatureDecoration, FeaturePlan};
+use mcrs_minecraft_worldgen_generator::stages::{
+    DimensionWorldgen, FeatureDecoration, FeaturePlan,
+};
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_staging::ColumnSource;
@@ -22,25 +24,37 @@ pub fn surface_ids_over(registries: &Registries) -> mcrs_minecraft_worldgen_terr
         .unwrap_or_else(|| panic!("the registries hold the surface biomes: {diagnostics}"))
 }
 
-#[derive(Clone)]
-pub struct DimensionContext {
-    pub terrain: mcrs_minecraft_worldgen_terrain::TerrainContext,
-    pub structures: Option<Arc<mcrs_minecraft_worldgen_seed_map::StructureIndex>>,
-    pub decoration: FeatureDecoration,
+pub fn dimension_worldgen(
+    terrain: mcrs_minecraft_worldgen_terrain::TerrainContext,
+    decoration: FeatureDecoration,
+) -> DimensionWorldgen {
+    let structures = mcrs_minecraft_worldgen_seed_map::StructureIndex::new(
+        Arc::clone(&decoration.structures),
+        Arc::clone(&terrain.terrain),
+        terrain.program.biomes.clone(),
+        terrain.predicates.clone(),
+        Arc::clone(&decoration.features.world),
+        Arc::from([]),
+        &terrain.y_sections,
+    )
+    .unwrap_or_else(|error| panic!("the fixture tables place no set at the origin: {error}"));
+    DimensionWorldgen {
+        terrain,
+        structures: Arc::new(structures),
+        decoration,
+    }
 }
 
-impl DimensionContext {
-    pub fn with_program(
-        &self,
-        program: Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
-    ) -> FeatureDecoration {
-        FeatureDecoration {
-            features: FeaturePlan {
-                program,
-                world: Arc::clone(world_states()),
-            },
-            ..self.decoration.clone()
-        }
+pub fn with_program(
+    worldgen: &DimensionWorldgen,
+    program: Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
+) -> FeatureDecoration {
+    FeatureDecoration {
+        features: FeaturePlan {
+            program,
+            world: Arc::clone(world_states()),
+        },
+        ..worldgen.decoration.clone()
     }
 }
 
@@ -65,7 +79,7 @@ pub fn feature_decoration(
 
 pub fn bare_fill_context(
     terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
-) -> DimensionContext {
+) -> DimensionWorldgen {
     fill_context_with(terrain, None)
 }
 
@@ -74,11 +88,11 @@ pub fn fill_context_with(
     features: Option<
         std::sync::Arc<mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram>,
     >,
-) -> DimensionContext {
+) -> DimensionWorldgen {
     let terrain = terrain.into();
-    DimensionContext {
-        decoration: feature_decoration(&terrain, features),
-        terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
+    let decoration = feature_decoration(&terrain, features);
+    dimension_worldgen(
+        mcrs_minecraft_worldgen_terrain::TerrainContext {
             y_sections: mcrs_minecraft_worldgen_terrain::dimension_y_sections(
                 &terrain.router,
                 -64,
@@ -93,8 +107,8 @@ pub fn fill_context_with(
             ),
             program: modern_program(),
         },
-        structures: None,
-    }
+        decoration,
+    )
 }
 
 pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {

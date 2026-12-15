@@ -144,7 +144,7 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() -> Checked {
 
     let region = generate_area(
         &ctx.terrain,
-        ctx.structures.as_deref(),
+        Some(&*ctx.structures),
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),

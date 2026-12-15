@@ -462,7 +462,7 @@ impl GenerationStage {
         } = self;
         let inputs = ctx
             .as_ref()
-            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()));
+            .map(|ctx| ctx.terrain.plan_inputs(Some(&*ctx.structures)));
         parked.retain(|&col| {
             let stage = store.stage(col);
             let waits = inputs.as_ref().is_some_and(|inputs| match stage {
@@ -492,7 +492,7 @@ impl GenerationStage {
         if let Some(inputs) = self
             .ctx
             .as_ref()
-            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
+            .map(|ctx| ctx.terrain.plan_inputs(Some(&*ctx.structures)))
         {
             self.planner
                 .retain(&inputs, self.priority_index.keys().copied(), reach);
@@ -503,7 +503,7 @@ impl GenerationStage {
     fn awaits_starts(&self, col: ColumnPos) -> bool {
         self.ctx
             .as_ref()
-            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
+            .map(|ctx| ctx.terrain.plan_inputs(Some(&*ctx.structures)))
             .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
     }
 
@@ -605,10 +605,8 @@ fn structures_for(
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {
-    let Some(index) = ctx.structures.as_deref() else {
-        return ChunkStructures::default();
-    };
-    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+    let index = &*ctx.structures;
+    let inputs = ctx.terrain.plan_inputs(Some(index));
     let Some(starts) = planner.reaching(&inputs, column) else {
         error!(
             ?column,
@@ -830,7 +828,7 @@ impl GenerationStage {
     }
 
     fn prefetch_plans(&mut self, ctx: &DimensionWorldgen, jobs: &mut Vec<PlanJob>) {
-        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+        let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
         let reach = self.fill_reach();
         self.prefetch.sort_unstable();
         for key in self.prefetch.drain(..) {
@@ -867,7 +865,7 @@ impl GenerationStage {
         let ctx = Arc::clone(ctx);
         let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
-            let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+            let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
             let planned = job.run(&inputs, &mut worker);
             end.finish(StageOutput {
                 result: StageResult::Planned(planned),
@@ -887,7 +885,7 @@ impl GenerationStage {
         col: ColumnPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Option<ColumnPlan> {
-        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+        let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
         self.planner.fill(&inputs, col, fill_group_span(col), jobs)
     }
 
@@ -958,7 +956,7 @@ impl GenerationStage {
                 }
                 match fill_pooled(
                     &ctx.terrain,
-                    ctx.structures.as_deref(),
+                    Some(&*ctx.structures),
                     fill.col,
                     fill.plan,
                     &mut fill_group,
@@ -1170,7 +1168,7 @@ impl GenerationStage {
                 };
                 let starts = match ctx.decoration.structure_steps(rung) {
                     Some(steps) => {
-                        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+                        let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
                         if let Some(starts) =
                             self.planner.starts(&inputs, v, &steps, &mut batch.jobs)
                         {

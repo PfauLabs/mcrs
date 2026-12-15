@@ -27,6 +27,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::with_program;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::{parameter_list_id, preset_tables};
 use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes, column_biome_palettes};
@@ -170,7 +171,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
+    let decoration = with_program(&ctx, Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
@@ -323,7 +324,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
+    let decoration = with_program(&ctx, Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
@@ -411,7 +412,7 @@ fn a_rewrite_answers_the_earlier_write() {
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
+    let decoration = with_program(&ctx, Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
@@ -466,7 +467,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
+    let decoration = with_program(&ctx, Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
@@ -551,7 +552,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
-    let decoration = ctx.with_program(Arc::new(program));
+    let decoration = with_program(&ctx, Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut blocks,
