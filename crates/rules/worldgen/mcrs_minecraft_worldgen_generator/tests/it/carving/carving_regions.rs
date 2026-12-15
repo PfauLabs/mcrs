@@ -216,8 +216,7 @@ fn long_canyon_table(width: i32) -> Checked<CarverBiomeTable> {
     shape.distance_factor = FloatProvider::Constant(5.0);
     let entries: Vec<(ParameterPoint, String)> =
         vec![(whole_climate_space(), "minecraft:plains".to_owned())];
-    CarverBiomeTable::from_entries(entries, move |_| Arc::from([canyon.clone()]))
-        .or_fault("one biome")?
+    CarverBiomeTable::from_entries(entries, move |_| Arc::from([canyon.clone()]))?
         .with_region(width)
         .or_fault("a modern table takes a region width")
 }

@@ -1,5 +1,7 @@
 use glam::IVec3;
-use mcrs_minecraft_biome::climate::{ParameterList, ParameterPoint, TargetPoint};
+use mcrs_minecraft_biome::climate::{
+    EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
+};
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -202,10 +204,7 @@ impl CarverBiomeTable {
     pub fn from_entries<B: Clone + Eq + Hash>(
         entries: Vec<(ParameterPoint, B)>,
         lookup: impl Fn(&B) -> Arc<[CarverConfig]>,
-    ) -> Option<CarverBiomeTable> {
-        if entries.is_empty() {
-            return None;
-        }
+    ) -> Result<CarverBiomeTable, EmptyParameterList> {
         let mut resolved = HashMap::new();
         let values = entries
             .into_iter()
@@ -217,8 +216,8 @@ impl CarverBiomeTable {
                 (point, carvers)
             })
             .collect();
-        Some(CarverBiomeTable {
-            biomes: SourceBiomes::Climate(Box::new(ParameterList::new(values))),
+        Ok(CarverBiomeTable {
+            biomes: SourceBiomes::Climate(Box::new(ParameterList::try_new(values)?)),
             width: REGION_CELLS,
         })
     }
@@ -318,8 +317,7 @@ impl CarverBiomeTable {
                         let root = |index: usize| root_at(&values, index * points + at);
                         let target =
                             TargetPoint::new(root(0), root(1), root(2), root(3), root(4), root(5));
-                        if let Some(slot) = cursor.find_slot(target)
-                            && let Ok(slot) = u16::try_from(slot)
+                        if let Ok(slot) = u16::try_from(cursor.find_slot(target))
                             && let Some(cell) = slots.get_mut((dx * TILE + dz) as usize)
                         {
                             *cell = slot;

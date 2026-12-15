@@ -1,5 +1,7 @@
 use glam::IVec3;
-use mcrs_minecraft_biome::climate::{ClimateCursor, ParameterList, ParameterPoint, TargetPoint};
+use mcrs_minecraft_biome::climate::{
+    ClimateCursor, EmptyParameterList, ParameterList, ParameterPoint, TargetPoint,
+};
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome_file::BiomeFile;
@@ -25,6 +27,8 @@ pub enum BiomeTableError {
     Narrow(#[from] NarrowError),
     #[error("{0}")]
     NoTable(String),
+    #[error(transparent)]
+    Empty(#[from] EmptyParameterList),
 }
 
 pub trait BiomeNames {
@@ -58,27 +62,10 @@ impl MultiNoiseBiomeTable {
         preset: Preset,
         biomes: &impl BiomeNames,
     ) -> Result<MultiNoiseBiomeTable, BiomeTableError> {
-        let mut failure = None;
         let table = preset.parameter_list().try_map_values(|name| {
-            match biomes
-                .biome_named(*name)
-                .map_err(BiomeTableError::from)
-                .and_then(|id| narrow_biome(id).map_err(BiomeTableError::from))
-            {
-                Ok(id) => Some(id),
-                Err(error) => {
-                    failure.get_or_insert(error);
-                    None
-                }
-            }
-        });
-        match (table, failure) {
-            (Some(table), _) => Ok(MultiNoiseBiomeTable { table }),
-            (None, Some(error)) => Err(error),
-            (None, None) => Err(BiomeTableError::NoTable(String::from(
-                "the parameter list of the preset maps to no table",
-            ))),
-        }
+            narrow_biome(biomes.biome_named(*name)?).map_err(BiomeTableError::from)
+        })?;
+        Ok(MultiNoiseBiomeTable { table })
     }
 
     pub fn from_entries(
@@ -94,7 +81,7 @@ impl MultiNoiseBiomeTable {
             })
             .collect::<Result<_, NarrowError>>()?;
         Ok(MultiNoiseBiomeTable {
-            table: ParameterList::new(values),
+            table: ParameterList::try_new(values)?,
         })
     }
 
@@ -185,6 +172,14 @@ mod tests {
             )),
             Some(desert.narrow::<u8>().unwrap())
         );
+    }
+
+    #[test]
+    fn an_empty_entry_list_is_refused() {
+        assert!(matches!(
+            MultiNoiseBiomeTable::from_entries(&[]),
+            Err(BiomeTableError::Empty(EmptyParameterList))
+        ));
     }
 
     #[test]

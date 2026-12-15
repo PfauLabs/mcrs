@@ -361,19 +361,18 @@ fn carver_table(
             })
         }
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Biomes(entries)) => {
-            CarverBiomeTable::from_entries(
+            Some(CarverBiomeTable::from_entries(
                 entries
                     .iter()
                     .map(|entry| (ParameterPoint::from(&entry.parameters), entry.biome))
                     .collect(),
                 |biome| carvers_of(biome.index()),
-            )
+            )?)
         }
-        BiomeSource::Fixed { biome } => {
-            CarverBiomeTable::from_entries(vec![(whole_climate_space(), *biome)], |biome| {
-                carvers_of(biome.index())
-            })
-        }
+        BiomeSource::Fixed { biome } => Some(CarverBiomeTable::from_entries(
+            vec![(whole_climate_space(), *biome)],
+            |biome| carvers_of(biome.index()),
+        )?),
         _ => return Ok(None),
     };
     if let Some(table) = table {

@@ -3,7 +3,7 @@ use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use core::num::NonZeroUsize;
 use core::ops::Range;
 use glam::IVec3;
-use mcrs_minecraft_biome::climate::TargetPoint;
+use mcrs_minecraft_biome::climate::{ClimateMatch, TargetPoint};
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -289,20 +289,20 @@ fn search_shared(
             continue;
         }
         if let Some(flat) = roots.flat_column(at, height) {
-            if cursor
-                .find_unique_values_along_depth(flat.target, flat.depths, column)
-                .is_none()
-            {
+            let found = cursor.find_unique_values_along_depth(flat.target, flat.depths, column)?;
+            if found == ClimateMatch::Ambiguous {
                 *quart = Quart::Tied;
             }
             continue;
         }
         for (y, id) in column.iter_mut().enumerate() {
-            let Some(&found) = cursor.find_unique_value(roots.target(at + y)?) else {
-                *quart = Quart::Tied;
-                break;
-            };
-            *id = found;
+            match cursor.find_unique_value(roots.target(at + y)?)? {
+                ClimateMatch::Unique(&found) => *id = found,
+                ClimateMatch::Ambiguous => {
+                    *quart = Quart::Tied;
+                    break;
+                }
+            }
         }
     }
     Some(())

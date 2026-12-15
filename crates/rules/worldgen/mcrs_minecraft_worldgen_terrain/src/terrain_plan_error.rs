@@ -1,3 +1,4 @@
+use mcrs_minecraft_biome::climate::EmptyParameterList;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
@@ -43,6 +44,8 @@ pub enum TerrainPlanError {
         dimension: ResourceLocationBuf,
         set: ResourceLocationBuf,
     },
+    #[error("a biome source lists no climate entry: {0}")]
+    EmptyClimateList(#[from] EmptyParameterList),
 }
 
 impl TerrainPlanError {
@@ -52,7 +55,8 @@ impl TerrainPlanError {
             TerrainPlanError::BetaCaveOutsideBetaSource { .. }
             | TerrainPlanError::BeardifierMisplaced { .. }
             | TerrainPlanError::BeardifierMissing { .. }
-            | TerrainPlanError::OriginNeedsSpawn { .. } => true,
+            | TerrainPlanError::OriginNeedsSpawn { .. }
+            | TerrainPlanError::EmptyClimateList(_) => true,
             TerrainPlanError::NoColumnGenerator
             | TerrainPlanError::NoNoiseSettingsRegistry
             | TerrainPlanError::UnknownNoiseSettings { .. }

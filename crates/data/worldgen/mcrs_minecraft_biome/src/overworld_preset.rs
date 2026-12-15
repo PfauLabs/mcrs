@@ -188,6 +188,30 @@ fn cells(temperatures: [Parameter; 5], humidities: [Parameter; 5]) -> impl Itera
     )
 }
 
+fn surface_entries(
+    temperature: Parameter,
+    humidity: Parameter,
+    continentalness: Parameter,
+    erosion: Parameter,
+    weirdness: Parameter,
+    biome: BiomeKey,
+) -> [(ParameterPoint, ResourceLocation<'static>); 2] {
+    [Parameter::point(0.0), Parameter::point(1.0)].map(|depth| {
+        (
+            ParameterPoint {
+                temperature,
+                humidity,
+                continentalness,
+                erosion,
+                depth,
+                weirdness,
+                offset: super::climate::quantize_coord(0.0),
+            },
+            biome.location(),
+        )
+    })
+}
+
 struct Builder {
     full_range: Parameter,
     temperatures: [Parameter; 5],
@@ -257,20 +281,15 @@ impl Builder {
         weirdness: Parameter,
         biome: BiomeKey,
     ) {
-        for depth in [Parameter::point(0.0), Parameter::point(1.0)] {
-            self.emit(
-                ParameterPoint {
-                    temperature,
-                    humidity,
-                    continentalness,
-                    erosion,
-                    depth,
-                    weirdness,
-                    offset: super::climate::quantize_coord(0.0),
-                },
-                biome,
-            );
-        }
+        let entries = surface_entries(
+            temperature,
+            humidity,
+            continentalness,
+            erosion,
+            weirdness,
+            biome,
+        );
+        self.out.extend(entries);
     }
 
     fn underground(
@@ -431,9 +450,10 @@ impl Builder {
         c.shattered.unwrap_or_else(|| self.middle(c, weirdness))
     }
 
-    fn add_off_coast_biomes(&mut self) {
+    fn add_off_coast_biomes(&mut self) -> (ParameterPoint, ResourceLocation<'static>) {
         let (full, mushroom) = (self.full_range, self.mushroom_fields);
-        self.surface(full, full, mushroom, full, full, MUSHROOM_FIELDS);
+        let [first, second] = surface_entries(full, full, mushroom, full, full, MUSHROOM_FIELDS);
+        self.out.push(second);
         let [deep_oceans, oceans] = OCEANS;
         for ((temperature, deep_biome), ocean_biome) in
             self.temperatures.into_iter().zip(deep_oceans).zip(oceans)
@@ -443,6 +463,7 @@ impl Builder {
             self.surface(temperature, full, deep, full, full, deep_biome);
             self.surface(temperature, full, ocean, full, full, ocean_biome);
         }
+        first
     }
 
     fn add_inland_biomes(&mut self) {
@@ -787,10 +808,10 @@ impl Builder {
 pub fn overworld_parameter_list() -> &'static ParameterList<ResourceLocation<'static>> {
     static LIST: LazyLock<ParameterList<ResourceLocation<'static>>> = LazyLock::new(|| {
         let mut builder = Builder::new();
-        builder.add_off_coast_biomes();
+        let first = builder.add_off_coast_biomes();
         builder.add_inland_biomes();
         builder.add_underground_biomes();
-        ParameterList::new(builder.out)
+        ParameterList::new(first, builder.out)
     });
     &LIST
 }
@@ -812,33 +833,35 @@ pub fn nether_parameter_list() -> &'static ParameterList<ResourceLocation<'stati
                 biome.location(),
             )
         };
-        ParameterList::new(vec![
+        ParameterList::new(
             entry(point, point, 0.0, NETHER_WASTES),
-            entry(
-                Parameter::point(0.0),
-                Parameter::point(-0.5),
-                0.0,
-                SOUL_SAND_VALLEY,
-            ),
-            entry(
-                Parameter::point(0.4),
-                Parameter::point(0.0),
-                0.0,
-                CRIMSON_FOREST,
-            ),
-            entry(
-                Parameter::point(0.0),
-                Parameter::point(0.5),
-                0.375,
-                WARPED_FOREST,
-            ),
-            entry(
-                Parameter::point(-0.5),
-                Parameter::point(0.0),
-                0.175,
-                BASALT_DELTAS,
-            ),
-        ])
+            vec![
+                entry(
+                    Parameter::point(0.0),
+                    Parameter::point(-0.5),
+                    0.0,
+                    SOUL_SAND_VALLEY,
+                ),
+                entry(
+                    Parameter::point(0.4),
+                    Parameter::point(0.0),
+                    0.0,
+                    CRIMSON_FOREST,
+                ),
+                entry(
+                    Parameter::point(0.0),
+                    Parameter::point(0.5),
+                    0.375,
+                    WARPED_FOREST,
+                ),
+                entry(
+                    Parameter::point(-0.5),
+                    Parameter::point(0.0),
+                    0.175,
+                    BASALT_DELTAS,
+                ),
+            ],
+        )
     });
     &LIST
 }
