@@ -1,8 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
 use mcrs_voxel::BlockPos;
@@ -21,31 +20,30 @@ pub struct CompiledSteppedColumnCluster {
 
 pub fn place_stepped_column_cluster<W>(
     config: &CompiledSteppedColumnCluster,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool
 where
     W: WorldGenVolume,
 {
-    if !can_place_at(config, volume, origin) {
+    if !can_place_at(config, site, origin) {
         return false;
     }
-    let column_height = config.height.sample(rng);
-    let cluster_reach = column_height.min(config.cluster_reach.sample(rng));
-    let count = config.column_count.sample(rng);
+    let column_height = config.height.sample(site.rng);
+    let cluster_reach = column_height.min(config.cluster_reach.sample(site.rng));
+    let count = config.column_count.sample(site.rng);
     let span = 2 * cluster_reach + 1;
 
     let mut placed = false;
     for _ in 0..count {
-        let x = origin.x - cluster_reach + rng.next_i32_bound(span);
-        let y = origin.y + rng.next_i32_bound(1);
-        let z = origin.z - cluster_reach + rng.next_i32_bound(span);
+        let x = origin.x - cluster_reach + site.rng.next_i32_bound(span);
+        let y = origin.y + site.rng.next_i32_bound(1);
+        let z = origin.z - cluster_reach + site.rng.next_i32_bound(span);
         let center = BlockPos::new(x, y, z);
         let height = column_height - (center.as_ivec3() - origin.as_ivec3()).abs().element_sum();
         if height >= 0 {
-            let reach = config.column_reach.sample(rng);
-            placed |= place_column(config, volume, rng, center, height, reach);
+            let reach = config.column_reach.sample(site.rng);
+            placed |= place_column(config, site, center, height, reach);
         }
     }
     placed
@@ -53,8 +51,7 @@ where
 
 fn place_column<W>(
     config: &CompiledSteppedColumnCluster,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     center: BlockPos,
     column_height: i32,
     reach: i32,
@@ -67,21 +64,21 @@ where
         for dx in -reach..=reach {
             let at = center + IVec3::new(dx, 0, dz);
             let step_limit = (at.as_ivec3() - center.as_ivec3()).abs().element_sum();
-            let start = if config.can_replace.test(volume, at) {
-                find_surface(config, volume, at, step_limit)
+            let start = if config.can_replace.test(site, at) {
+                find_surface(config, site, at, step_limit)
             } else {
-                find_air(config, volume, at, step_limit)
+                find_air(config, site, at, step_limit)
             };
             let Some(mut cursor) = start else {
                 continue;
             };
             let mut remaining = column_height - step_limit / 2;
             while remaining >= 0 {
-                if config.can_replace.test(volume, cursor) {
-                    let state = config.block.state(volume, rng, cursor);
-                    volume.set(cursor, state);
+                if config.can_replace.test(site, cursor) {
+                    let state = config.block.state(site, cursor);
+                    site.set(cursor, state);
                     placed_any = true;
-                } else if !config.continue_through.test(volume, cursor) {
+                } else if !config.continue_through.test(site, cursor) {
                     break;
                 }
                 cursor += IVec3::Y;
@@ -94,15 +91,15 @@ where
 
 fn find_surface<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     from: BlockPos,
     mut limit: i32,
 ) -> Option<BlockPos> {
-    let floor = volume.extent().min_y + 1;
+    let floor = site.volume.extent().min_y + 1;
     let mut cursor = from;
     while cursor.y > floor && limit > 0 {
         limit -= 1;
-        if can_place_at(config, volume, cursor) {
+        if can_place_at(config, site, cursor) {
             return Some(cursor);
         }
         cursor -= IVec3::Y;
@@ -112,19 +109,19 @@ fn find_surface<W: WorldGenVolume>(
 
 fn find_air<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     from: BlockPos,
     mut limit: i32,
 ) -> Option<BlockPos> {
-    let extent = volume.extent();
+    let extent = site.volume.extent();
     let ceiling = extent.min_y + extent.depth - 1;
     let mut cursor = from;
     while cursor.y <= ceiling && limit > 0 {
         limit -= 1;
-        if volume.holds(&config.cannot_place_on, cursor) {
+        if site.holds(&config.cannot_place_on, cursor) {
             return None;
         }
-        if volume.is_air(cursor) {
+        if site.is_air(cursor) {
             return Some(cursor);
         }
         cursor += IVec3::Y;
@@ -134,19 +131,19 @@ fn find_air<W: WorldGenVolume>(
 
 fn can_place_at<W: WorldGenVolume>(
     config: &CompiledSteppedColumnCluster,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) -> bool {
-    if !config.can_replace.test(volume, pos) {
+    if !config.can_replace.test(site, pos) {
         return false;
     }
     let below = pos - IVec3::Y;
-    !volume.is_air(below) && !volume.holds(&config.cannot_place_on, below)
+    !site.is_air(below) && !site.holds(&config.cannot_place_on, below)
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -158,6 +155,21 @@ mod tests {
     const STONE: VoxelId = VoxelId(5);
     const BLACKSTONE: VoxelId = VoxelId(6);
     const AT: BlockPos = BlockPos::new(0, 50, 0);
+
+    fn with_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let states = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        run(&mut Site {
+            volume,
+            states: &states,
+            denied: &mut denied,
+            rng,
+        })
+    }
 
     fn config(
         cluster_reach: IntProvider,
@@ -200,12 +212,9 @@ mod tests {
         let mut rng = WorldgenRandom::new(6);
         let before = rng.clone();
 
-        assert!(!place_stepped_column_cluster(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT
-        ));
+        assert!(!with_site(&mut volume, &mut rng, |site| {
+            place_stepped_column_cluster(&config, site, AT)
+        }));
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
     }
@@ -221,12 +230,9 @@ mod tests {
         let mut volume = floor();
         let mut rng = WorldgenRandom::new(19);
 
-        assert!(place_stepped_column_cluster(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT
-        ));
+        assert!(with_site(&mut volume, &mut rng, |site| {
+            place_stepped_column_cluster(&config, site, AT)
+        }));
 
         let mut replay = WorldgenRandom::new(19);
         for _ in 0..4 {
@@ -251,12 +257,9 @@ mod tests {
         let mut volume = floor();
         let mut rng = WorldgenRandom::new(19);
 
-        assert!(!place_stepped_column_cluster(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT
-        ));
+        assert!(!with_site(&mut volume, &mut rng, |site| {
+            place_stepped_column_cluster(&config, site, AT)
+        }));
         assert!(volume.writes.is_empty());
     }
 
@@ -271,12 +274,9 @@ mod tests {
         let mut volume = floor();
         let mut rng = WorldgenRandom::new(19);
 
-        assert!(place_stepped_column_cluster(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT
-        ));
+        assert!(with_site(&mut volume, &mut rng, |site| {
+            place_stepped_column_cluster(&config, site, AT)
+        }));
 
         let mut heights: std::collections::HashMap<(i32, i32), i32> =
             std::collections::HashMap::new();

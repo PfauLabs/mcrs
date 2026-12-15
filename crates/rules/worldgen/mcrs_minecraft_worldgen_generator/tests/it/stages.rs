@@ -2,7 +2,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -72,38 +72,39 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(idle_program()?));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut column,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
 
     let (cx, cz) = (center.x * 16 + 3, center.z * 16 + 4);
-    region.set(BlockPos::new(cx, 20, cz), VoxelId(7));
-    region.set(BlockPos::new(cx - 16, 20, cz), VoxelId(8));
-    region.set(BlockPos::new(cx, 20, cz + 16), VoxelId(9));
-    region.set(BlockPos::new(cx, 300, cz), VoxelId(10));
+    let mut denied = DeniedAccesses::default();
+    let mut rng = WorldgenRandom::new(0);
+    let mut site = Site {
+        volume: &mut region,
+        states: world_states(),
+        denied: &mut denied,
+        rng: &mut rng,
+    };
+    site.set(BlockPos::new(cx, 20, cz), VoxelId(7));
+    site.set(BlockPos::new(cx - 16, 20, cz), VoxelId(8));
+    site.set(BlockPos::new(cx, 20, cz + 16), VoxelId(9));
+    site.set(BlockPos::new(cx, 300, cz), VoxelId(10));
 
     assert_eq!(
-        region.get(BlockPos::new(cx, 20, cz)),
+        site.get(BlockPos::new(cx, 20, cz)),
         VoxelId(7),
         "own centre write"
     );
     assert_eq!(
-        region.get(BlockPos::new(cx - 16, 20, cz)),
+        site.get(BlockPos::new(cx - 16, 20, cz)),
         VoxelId(8),
         "own ring write"
     );
     assert_eq!(
-        region.get(BlockPos::new(cx, 21, cz)),
+        site.get(BlockPos::new(cx, 21, cz)),
         VoxelId(1),
         "the filled block"
     );
     assert_eq!(
-        region.get(BlockPos::new(cx, 300, cz)),
+        site.get(BlockPos::new(cx, 300, cz)),
         world_states().void_air,
         "above the column"
     );
@@ -131,14 +132,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(idle_program()?));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut column,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
     let mut rng = WorldgenRandom::new(3);
     let own = witch(
         BlockPos::new(center.x * 16 + 3, 20, center.z * 16 + 4),

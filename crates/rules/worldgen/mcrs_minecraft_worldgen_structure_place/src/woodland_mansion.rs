@@ -3,10 +3,9 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
@@ -29,7 +28,7 @@ pub struct WoodlandMansionBlocks {
 impl WoodlandMansionBlocks {
     pub fn after_place<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
+        site: &mut Site<'_, W>,
         clip: BoundingBox,
         piece_bounds: &[PieceBox],
     ) {
@@ -40,21 +39,18 @@ impl WoodlandMansionBlocks {
         else {
             return;
         };
-        let min_y = volume.extent().min_y;
+        let min_y = site.volume.extent().min_y;
         let floor = bounds.min.y;
-        let world = volume.world();
-        let (air, water, lava) = (
-            world.air_states.clone(),
-            world.water_states.clone(),
-            world.lava_states.clone(),
-        );
-        let empty = |state: VoxelId| air.contains(state.0 as usize);
-        let liquid =
-            |state: VoxelId| water.contains(state.0 as usize) || lava.contains(state.0 as usize);
+        let world = site.states;
+        let empty = |state: VoxelId| world.air_states.contains(state.0 as usize);
+        let liquid = |state: VoxelId| {
+            world.water_states.contains(state.0 as usize)
+                || world.lava_states.contains(state.0 as usize)
+        };
         for x in clip.min.x..=clip.max.x {
             for z in clip.min.z..=clip.max.z {
                 let pos = BlockPos::new(x, floor, z);
-                if empty(volume.get(pos))
+                if empty(site.get(pos))
                     || !bounds.is_inside(pos)
                     || !piece_bounds
                         .iter()
@@ -64,11 +60,11 @@ impl WoodlandMansionBlocks {
                 }
                 for y in (min_y + 1..floor).rev() {
                     let pos = BlockPos::new(x, y, z);
-                    let state = volume.get(pos);
+                    let state = site.get(pos);
                     if !empty(state) && !liquid(state) {
                         break;
                     }
-                    volume.set(pos, self.cobblestone);
+                    site.set(pos, self.cobblestone);
                 }
             }
         }
@@ -97,8 +93,7 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
     piece: &WoodlandMansionPiece,
     reference: IVec3,
     clip: BoundingBox,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) {
     let Some(palette) = place_positional(
@@ -112,14 +107,13 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Skip,
         reference,
-        volume,
-        rng,
+        site,
         spawns,
     ) else {
         return;
     };
     let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
-    let air = volume.world().air;
+    let air = site.states.air;
     for (pos, marker) in data_markers(
         markers,
         piece.position,
@@ -137,29 +131,30 @@ pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
                 "ChestNorth" => piece.rotation.rotate(Direction::North),
                 _ => Direction::North,
             };
-            if volume.holds(&b.chest.states, pos) {
+            if site.holds(&b.chest.states, pos) {
                 continue;
             }
             let Some(chest) = b.chest.facing(facing) else {
                 continue;
             };
-            volume.set(pos, chest);
-            volume.add_block_entity(GeneratedBlockEntity::chest(
+            site.set(pos, chest);
+            let seed = site.rng.next_java_long();
+            site.add_block_entity(GeneratedBlockEntity::chest(
                 pos,
                 mcrs_minecraft_loot::loot_table_keys::CHESTS_WOODLAND_MANSION.to_string(),
-                rng.next_java_long(),
+                seed,
             ));
             continue;
         }
         let mobs = match marker {
-            "Mage" => vec![evoker(pos, rng)],
-            "Warrior" => vec![vindicator(pos, rng)],
-            "Group of Allays" => allays(pos, rng),
+            "Mage" => vec![evoker(pos, site.rng)],
+            "Warrior" => vec![vindicator(pos, site.rng)],
+            "Group of Allays" => allays(pos, site.rng),
             _ => continue,
         };
         for mob in mobs {
             spawns.push(mob);
-            volume.set(pos, air);
+            site.set(pos, air);
         }
     }
 }

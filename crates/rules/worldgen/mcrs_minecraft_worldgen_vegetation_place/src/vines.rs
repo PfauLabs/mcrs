@@ -1,19 +1,23 @@
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-pub fn place_vines<W: WorldGenVolume>(vine: &[VoxelId; 6], volume: &mut W, at: BlockPos) -> bool {
-    if !volume.is_air(at) {
+pub fn place_vines<W: WorldGenVolume>(
+    vine: &[VoxelId; 6],
+    site: &mut Site<'_, W>,
+    at: BlockPos,
+) -> bool {
+    if !site.is_air(at) {
         return false;
     }
     for (direction, &state) in Direction::ALL.into_iter().zip(vine) {
         if direction == Direction::Down {
             continue;
         }
-        let neighbour = volume.get(at + direction.normal());
-        if volume.world().sturdy_up.contains(neighbour.0 as usize) {
-            volume.set(at, state);
+        let neighbour = site.get(at + direction.normal());
+        if site.states.sturdy_up.contains(neighbour.0 as usize) {
+            site.set(at, state);
             return true;
         }
     }
@@ -23,7 +27,8 @@ pub fn place_vines<W: WorldGenVolume>(vine: &[VoxelId; 6], volume: &mut W, at: B
 #[cfg(test)]
 mod tests {
 
-    use mcrs_minecraft_worldgen_feature::placer::single_state;
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
     use mcrs_minecraft_worldgen_fixtures::FakeVolume;
@@ -55,7 +60,16 @@ mod tests {
             ((AT.x, AT.y, AT.z - 1), STONE),
         ]));
 
-        assert!(place_vines(&cfg, &mut volume, AT));
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(0);
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        assert!(place_vines(&cfg, &mut site, AT));
         assert_eq!(volume.writes, vec![((AT.x, AT.y, AT.z), cfg[2])]);
     }
 }

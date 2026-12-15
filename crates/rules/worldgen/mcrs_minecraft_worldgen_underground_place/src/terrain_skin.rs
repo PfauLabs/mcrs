@@ -6,9 +6,8 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_feature::column::scan_column;
@@ -25,13 +24,12 @@ pub struct CompiledDisk {
 
 pub fn place_disk<W: WorldGenVolume>(
     cfg: &CompiledDisk,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
     let top = at.y + cfg.half_height;
     let bottom = at.y - cfg.half_height - 1;
-    let radius = cfg.radius.sample(rng);
+    let radius = cfg.radius.sample(site.rng);
 
     let mut placed = false;
     for dz in -radius..=radius {
@@ -41,11 +39,11 @@ pub fn place_disk<W: WorldGenVolume>(
             }
             for y in (bottom + 1..=top).rev() {
                 let pos = BlockPos::new(at.x + dx, y, at.z + dz);
-                if !cfg.target.test(volume, pos) {
+                if !cfg.target.test(site, pos) {
                     continue;
                 }
-                if let Some(state) = cfg.state_provider.optional_state(volume, rng, pos) {
-                    volume.set(pos, state);
+                if let Some(state) = cfg.state_provider.optional_state(site, pos) {
+                    site.set(pos, state);
                     placed = true;
                 }
             }
@@ -63,27 +61,27 @@ pub struct CompiledBlueIce {
 
 pub fn place_blue_ice<W: WorldGenVolume>(
     cfg: &CompiledBlueIce,
-    world: &WorldStates,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if at.y > volume.extent().sea_level - 1 {
+    if at.y > site.volume.extent().sea_level - 1 {
         return false;
     }
-    if !volume.holds(&world.water_states, at) && !volume.holds(&world.water_states, at - IVec3::Y) {
+    if !site.holds(&site.states.water_states, at)
+        && !site.holds(&site.states.water_states, at - IVec3::Y)
+    {
         return false;
     }
     let beside_packed_ice = Direction::ALL[1..]
         .iter()
-        .any(|direction| volume.get(at + direction.normal()) == cfg.packed_ice);
+        .any(|direction| site.get(at + direction.normal()) == cfg.packed_ice);
     if !beside_packed_ice {
         return false;
     }
 
-    volume.set(at, cfg.blue_ice);
+    site.set(at, cfg.blue_ice);
     for _ in 0..200 {
-        let y_offset = rng.next_i32_bound(5) - rng.next_i32_bound(6);
+        let y_offset = site.rng.next_i32_bound(5) - site.rng.next_i32_bound(6);
         let mut reach = 3;
         if y_offset < 2 {
             reach += y_offset / 2;
@@ -93,13 +91,13 @@ pub fn place_blue_ice<W: WorldGenVolume>(
         }
         let pos = at
             + IVec3::new(
-                rng.next_i32_bound(reach) - rng.next_i32_bound(reach),
+                site.rng.next_i32_bound(reach) - site.rng.next_i32_bound(reach),
                 y_offset,
-                rng.next_i32_bound(reach) - rng.next_i32_bound(reach),
+                site.rng.next_i32_bound(reach) - site.rng.next_i32_bound(reach),
             );
-        let state = volume.get(pos);
-        if !volume.is_air(pos)
-            && !volume.holds(&world.water_states, pos)
+        let state = site.get(pos);
+        if !site.is_air(pos)
+            && !site.holds(&site.states.water_states, pos)
             && state != cfg.packed_ice
             && state != cfg.ice
         {
@@ -107,8 +105,8 @@ pub fn place_blue_ice<W: WorldGenVolume>(
         }
         for direction in Direction::ALL {
             let neighbour = pos + direction.normal();
-            if volume.get(neighbour) == cfg.blue_ice {
-                volume.set(pos, cfg.blue_ice);
+            if site.get(neighbour) == cfg.blue_ice {
+                site.set(pos, cfg.blue_ice);
                 break;
             }
         }
@@ -126,12 +124,10 @@ pub struct CompiledUnderwaterMagma {
 
 pub fn place_underwater_magma<W: WorldGenVolume>(
     cfg: &CompiledUnderwaterMagma,
-    world: &WorldStates,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let Some(floor) = water_floor(cfg, world, volume, at) else {
+    let Some(floor) = water_floor(cfg, site, at) else {
         return false;
     };
     let radius = cfg.placement_radius_around_floor;
@@ -139,12 +135,12 @@ pub fn place_underwater_magma<W: WorldGenVolume>(
     for z in -radius..=radius {
         for y in -radius..=radius {
             for x in -radius..=radius {
-                if rng.next_f32() >= cfg.placement_probability_per_valid_position {
+                if site.rng.next_f32() >= cfg.placement_probability_per_valid_position {
                     continue;
                 }
                 let pos = BlockPos::new(at.x + x, floor + y, at.z + z);
-                if is_valid_placement(world, volume, pos) {
-                    volume.set(pos, cfg.magma);
+                if is_valid_placement(site, pos) {
+                    site.set(pos, cfg.magma);
                     placed = true;
                 }
             }
@@ -155,13 +151,12 @@ pub fn place_underwater_magma<W: WorldGenVolume>(
 
 fn water_floor<W: WorldGenVolume>(
     cfg: &CompiledUnderwaterMagma,
-    world: &WorldStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> Option<i32> {
-    let water = &world.water_states;
+    let water = &site.states.water_states;
     scan_column(
-        volume,
+        site,
         at,
         cfg.floor_search_range,
         |s| water.contains(s.0 as usize),
@@ -170,20 +165,16 @@ fn water_floor<W: WorldGenVolume>(
     .and_then(|column| column.floor)
 }
 
-fn is_valid_placement<W: WorldGenVolume>(
-    world: &WorldStates,
-    volume: &mut W,
-    pos: BlockPos,
-) -> bool {
-    if volume.holds(&world.water_states, pos) || volume.is_air(pos) {
+fn is_valid_placement<W: WorldGenVolume>(site: &mut Site<'_, W>, pos: BlockPos) -> bool {
+    if site.holds(&site.states.water_states, pos) || site.is_air(pos) {
         return false;
     }
-    if !volume.holds(&world.solid_render, pos - IVec3::Y) {
+    if !site.holds(&site.states.solid_render, pos - IVec3::Y) {
         return false;
     }
     Direction::HORIZONTAL
         .iter()
-        .all(|side| volume.holds(&world.solid_render, pos + side.normal()))
+        .all(|side| site.holds(&site.states.solid_render, pos + side.normal()))
 }
 
 #[derive(Clone, Debug)]
@@ -200,30 +191,29 @@ pub struct CompiledFreezeTopLayer {
 
 pub fn place_freeze_top_layer<W: WorldGenVolume>(
     cfg: &CompiledFreezeTopLayer,
-    world: &WorldStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let sea_level = volume.extent().sea_level;
+    let sea_level = site.volume.extent().sea_level;
     for dx in 0..16 {
         for dz in 0..16 {
             let x = at.x + dx;
             let z = at.z + dz;
-            let y = volume.height(HeightmapName::MotionBlocking, x, z);
+            let y = site.height(HeightmapName::MotionBlocking, x, z);
             let top = BlockPos::new(x, y, z);
             let below = top - IVec3::Y;
-            let Some(climate) = cfg.biomes.get(usize::from(volume.biome(top))) else {
+            let Some(climate) = cfg.biomes.get(usize::from(site.biome(top))) else {
                 continue;
             };
 
-            if should_freeze(climate, world, volume, below, sea_level) {
-                volume.set(below, cfg.ice);
+            if should_freeze(climate, site, below, sea_level) {
+                site.set(below, cfg.ice);
             }
-            if should_snow(cfg, climate, world, volume, top, sea_level) {
-                volume.set(top, cfg.snow);
-                let under = volume.get(below);
+            if should_snow(cfg, climate, site, top, sea_level) {
+                site.set(top, cfg.snow);
+                let under = site.get(below);
                 if let Some(snowy) = cfg.tables.snowy.get(&under) {
-                    volume.set(below, *snowy);
+                    site.set(below, *snowy);
                 }
             }
         }
@@ -233,50 +223,47 @@ pub fn place_freeze_top_layer<W: WorldGenVolume>(
 
 fn should_freeze<W: WorldGenVolume>(
     climate: &BiomeClimate,
-    world: &WorldStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     sea_level: i32,
 ) -> bool {
-    if warm_enough_to_rain(climate, pos, sea_level) || !volume.extent().contains(pos.y) {
+    if warm_enough_to_rain(climate, pos, sea_level) || !site.volume.extent().contains(pos.y) {
         return false;
     }
-    volume.holds(&world.freezable_water, pos)
+    site.holds(&site.states.freezable_water, pos)
 }
 
 fn should_snow<W: WorldGenVolume>(
     cfg: &CompiledFreezeTopLayer,
     climate: &BiomeClimate,
-    world: &WorldStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     sea_level: i32,
 ) -> bool {
     if !climate.has_precipitation || warm_enough_to_rain(climate, pos, sea_level) {
         return false;
     }
-    if !volume.extent().contains(pos.y) {
+    if !site.volume.extent().contains(pos.y) {
         return false;
     }
-    if !volume.is_air(pos) && !volume.holds(&cfg.snow_states, pos) {
+    if !site.is_air(pos) && !site.holds(&cfg.snow_states, pos) {
         return false;
     }
-    snow_survives(cfg, world, volume, pos - IVec3::Y)
+    snow_survives(cfg, site, pos - IVec3::Y)
 }
 
 fn snow_survives<W: WorldGenVolume>(
     cfg: &CompiledFreezeTopLayer,
-    world: &WorldStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     below: BlockPos,
 ) -> bool {
-    if volume.holds(&cfg.cannot_support_snow, below) {
+    if site.holds(&cfg.cannot_support_snow, below) {
         return false;
     }
-    if volume.holds(&cfg.support_override_snow, below) {
+    if site.holds(&cfg.support_override_snow, below) {
         return true;
     }
-    volume.holds(&world.sturdy_up, below) || volume.get(below) == cfg.snow_layers_8
+    site.holds(&site.states.sturdy_up, below) || site.get(below) == cfg.snow_layers_8
 }
 
 fn warm_enough_to_rain(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> bool {
@@ -285,7 +272,7 @@ fn warm_enough_to_rain(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) ->
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::{DispatchedIntProvider, IntProvider};
@@ -309,6 +296,22 @@ mod tests {
 
     fn seeded() -> WorldgenRandom {
         WorldgenRandom::new(0x5ca1e)
+    }
+
+    fn on_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        place: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place(&mut site)
     }
 
     fn shore(mut volume: FakeVolume) -> FakeVolume {
@@ -347,12 +350,11 @@ mod tests {
         };
         let mut volume = filled(DIRT, 40);
         let mut rng = seeded();
-        assert!(place_disk(
+        assert!(on_site(&mut volume, &mut rng, |site| place_disk(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 30, 0)
-        ));
+        )));
 
         let mut replay = seeded();
         let radius = cfg.radius.sample(&mut replay);
@@ -391,12 +393,11 @@ mod tests {
         };
         let mut volume = filled(DIRT, 40);
         let mut rng = seeded();
-        assert!(!place_disk(
+        assert!(!on_site(&mut volume, &mut rng, |site| place_disk(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 30, 0)
-        ));
+        )));
         assert!(volume.writes.is_empty());
 
         let mut replay = seeded();
@@ -418,14 +419,11 @@ mod tests {
         let mut volume = filled(WATER, 40);
         volume.blocks.insert((0, 31, 0), PACKED_ICE);
         let mut rng = seeded();
-        let world = volume.world.clone();
-        assert!(place_blue_ice(
+        assert!(on_site(&mut volume, &mut rng, |site| place_blue_ice(
             &cfg,
-            &world,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 30, 0)
-        ));
+        )));
 
         let mut replay = seeded();
         for _ in 0..200 {
@@ -461,9 +459,10 @@ mod tests {
             let mut rng = seeded();
             let before = rng.clone();
             let mut volume = shore(FakeVolume::with(volume.blocks.clone()));
-            let world = volume.world.clone();
             assert!(
-                !place_blue_ice(&cfg, &world, &mut volume, &mut rng, origin),
+                !on_site(&mut volume, &mut rng, |site| place_blue_ice(
+                    &cfg, site, origin
+                )),
                 "{origin} should be refused"
             );
             assert!(volume.writes.is_empty());
@@ -492,8 +491,9 @@ mod tests {
             }
         }
         let mut rng = seeded();
-        let world = volume.world.clone();
-        place_underwater_magma(&cfg, &world, &mut volume, &mut rng, BlockPos::new(0, 34, 0));
+        on_site(&mut volume, &mut rng, |site| {
+            place_underwater_magma(&cfg, site, BlockPos::new(0, 34, 0))
+        });
 
         let mut replay = seeded();
         for _ in 0..27 {
@@ -518,14 +518,9 @@ mod tests {
         let mut volume = filled(STONE, 40);
         let mut rng = seeded();
         let before = rng.clone();
-        let world = volume.world.clone();
-        assert!(!place_underwater_magma(
-            &cfg,
-            &world,
-            &mut volume,
-            &mut rng,
-            BlockPos::new(0, 34, 0)
-        ));
+        assert!(!on_site(&mut volume, &mut rng, |site| {
+            place_underwater_magma(&cfg, site, BlockPos::new(0, 34, 0))
+        }));
         assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
@@ -575,13 +570,9 @@ mod tests {
     #[test]
     fn a_cold_column_freezes_its_water_and_snows_on_its_ground() {
         let (cfg, mut volume) = frozen_surface(COLD);
-        let world = volume.world.clone();
-        assert!(place_freeze_top_layer(
-            &cfg,
-            &world,
-            &mut volume,
-            BlockPos::new(0, 0, 0)
-        ));
+        assert!(on_site(&mut volume, &mut seeded(), |site| {
+            place_freeze_top_layer(&cfg, site, BlockPos::new(0, 0, 0))
+        }));
 
         assert_eq!(volume.blocks.get(&(3, 62, 4)), Some(&ICE));
         for (x, flowing) in [(5, FLOWING_WATER), (7, FALLING_WATER)] {
@@ -617,13 +608,9 @@ mod tests {
     #[test]
     fn a_warm_column_is_left_alone() {
         let (cfg, mut volume) = frozen_surface(WARM);
-        let world = volume.world.clone();
-        assert!(place_freeze_top_layer(
-            &cfg,
-            &world,
-            &mut volume,
-            BlockPos::new(0, 0, 0)
-        ));
+        assert!(on_site(&mut volume, &mut seeded(), |site| {
+            place_freeze_top_layer(&cfg, site, BlockPos::new(0, 0, 0))
+        }));
         assert!(volume.writes.is_empty());
     }
 

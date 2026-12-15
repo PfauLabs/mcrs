@@ -4,9 +4,8 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -60,17 +59,16 @@ struct Footprint<'a> {
 
 pub fn place_crevasse<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool {
-    let carve_depth = config.carve_depth.sample(rng);
-    if origin.y <= volume.extent().min_y + carve_depth {
+    let carve_depth = config.carve_depth.sample(site.rng);
+    if origin.y <= site.volume.extent().min_y + carve_depth {
         return false;
     }
     let half_length = config.max_length / 2;
-    let yaw = rng.next_f32() * std::f32::consts::TAU;
-    let fill_depth = config.fill_depth.sample(rng);
+    let yaw = site.rng.next_f32() * std::f32::consts::TAU;
+    let fill_depth = config.fill_depth.sample(site.rng);
 
     let mut columns = Columns::new();
     for direction in 0..2 {
@@ -81,7 +79,7 @@ pub fn place_crevasse<W: WorldGenVolume>(
             steps: half_length,
             depth: carve_depth,
         };
-        walk_branch(config, volume, rng, branch, &mut columns);
+        walk_branch(config, site, branch, &mut columns);
     }
 
     let kept = connected_columns(&columns, origin);
@@ -103,7 +101,7 @@ pub fn place_crevasse<W: WorldGenVolume>(
     };
     for &key in &kept {
         if let Some(column) = columns.get(&key) {
-            carve_column(config, volume, rng, key, *column, &footprint);
+            carve_column(config, site, key, *column, &footprint);
         }
     }
     true
@@ -111,8 +109,7 @@ pub fn place_crevasse<W: WorldGenVolume>(
 
 fn walk_branch<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     branch: Branch,
     columns: &mut Columns,
 ) {
@@ -129,8 +126,8 @@ fn walk_branch<W: WorldGenVolume>(
     for step in 0..steps {
         cursor_x += f64::from(yaw).cos();
         cursor_z += f64::from(yaw).sin();
-        let turn_direction = rng.next_gaussian() as f32;
-        let turn_magnitude = rng.next_f32();
+        let turn_direction = site.rng.next_gaussian() as f32;
+        let turn_magnitude = site.rng.next_f32();
         acceleration = acceleration * 0.5 + turn_direction * turn_magnitude * config.twistiness;
         yaw += acceleration * config.turn_factor;
         let block_x = cursor_x.floor() as i32;
@@ -138,7 +135,7 @@ fn walk_branch<W: WorldGenVolume>(
 
         let Some((cursor, _)) = find_surface(
             config,
-            volume,
+            site,
             BlockPos::new(block_x, previous_y, block_z),
             config.cursor_surface_search_range,
         ) else {
@@ -159,7 +156,7 @@ fn walk_branch<W: WorldGenVolume>(
                 }
                 let Some((surface, surface_state)) = find_surface(
                     config,
-                    volume,
+                    site,
                     BlockPos::new(x, cursor.y, z),
                     config.column_surface_search_range,
                 ) else {
@@ -170,7 +167,7 @@ fn walk_branch<W: WorldGenVolume>(
                 while carved < max_depth
                     && config
                         .carvable_blocks
-                        .test(volume, BlockPos::new(x, below, z))
+                        .test(site, BlockPos::new(x, below, z))
                 {
                     carved += 1;
                     below -= 1;
@@ -191,19 +188,19 @@ fn walk_branch<W: WorldGenVolume>(
 
 fn find_surface<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     center: BlockPos,
     range: i32,
 ) -> Option<(BlockPos, VoxelId)> {
     let top = center.y + range / 2;
-    let bottom = volume.extent().min_y.max(top - range);
-    let mut above_empty = volume.is_air(BlockPos::new(center.x, top + 1, center.z));
+    let bottom = site.volume.extent().min_y.max(top - range);
+    let mut above_empty = site.is_air(BlockPos::new(center.x, top + 1, center.z));
     for y in (bottom..=top).rev() {
         let pos = BlockPos::new(center.x, y, center.z);
-        if above_empty && config.carvable_blocks.test(volume, pos) {
-            return Some((pos, volume.get(pos)));
+        if above_empty && config.carvable_blocks.test(site, pos) {
+            return Some((pos, site.get(pos)));
         }
-        above_empty = volume.is_air(pos);
+        above_empty = site.is_air(pos);
     }
     None
 }
@@ -245,8 +242,7 @@ fn connected_columns(columns: &Columns, origin: BlockPos) -> BTreeSet<(i32, i32)
 
 fn carve_column<W: WorldGenVolume>(
     config: &CompiledCrevasse,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     (x, z): (i32, i32),
     column: CrevasseColumn,
     footprint: &Footprint,
@@ -256,62 +252,63 @@ fn carve_column<W: WorldGenVolume>(
         kept,
         fill_level,
     } = *footprint;
-    let air = volume.world().air;
-    let air_block = volume.world().block_of(air);
+    let air = site.states.air;
+    let air_block = site.states.block_of(air);
     let bottom = column.surface_y - column.depth;
     let mut carved = false;
     for y in (bottom..=column.surface_y).rev() {
         let pos = BlockPos::new(x, y, z);
         let fill = config
             .fill_block
-            .optional_state(volume, rng, pos)
+            .optional_state(site, pos)
             .filter(|_| y <= fill_level);
         if fill.is_none()
             && Direction::HORIZONTAL.iter().any(|side| {
-                let state = volume.get(pos + side.normal());
-                volume.world().any_fluid.contains(state.0 as usize)
+                let state = site.get(pos + side.normal());
+                site.states.any_fluid.contains(state.0 as usize)
             })
         {
             break;
         }
         let placed = fill.unwrap_or(air);
-        let placed_block = fill.map_or(air_block, |state| volume.world().block_of(state));
+        let placed_block = fill.map_or(air_block, |state| site.states.block_of(state));
         for side in Direction::HORIZONTAL {
             let neighbour = pos + side.normal();
             let carved_alongside = kept.contains(&(neighbour.x, neighbour.z))
                 && columns
                     .get(&(neighbour.x, neighbour.z))
                     .is_some_and(|other| other.spans(y));
-            if !carved_alongside && !config.acceptable_barrier.test(volume, neighbour) && {
-                let state = volume.get(neighbour);
-                volume.world().block_of(state) != placed_block
+            if !carved_alongside && !config.acceptable_barrier.test(site, neighbour) && {
+                let state = site.get(neighbour);
+                site.states.block_of(state) != placed_block
             } {
-                volume.set(neighbour, column.surface_state);
+                site.set(neighbour, column.surface_state);
             }
         }
-        volume.set(pos, placed);
+        site.set(pos, placed);
         if fill.is_some() && y == bottom {
             let below = pos + IVec3::NEG_Y;
-            if !config.acceptable_barrier.test(volume, below) && {
-                let state = volume.get(below);
-                volume.world().block_of(state) != placed_block
+            if !config.acceptable_barrier.test(site, below) && {
+                let state = site.get(below);
+                site.states.block_of(state) != placed_block
             } {
-                volume.set(below, column.surface_state);
+                site.set(below, column.surface_state);
             }
         }
         carved = true;
     }
     if carved {
         let top = BlockPos::new(x, column.surface_y, z);
-        if let Some(lid) = config.surface_block.optional_state(volume, rng, top) {
-            volume.set(top, lid);
+        if let Some(lid) = config.surface_block.optional_state(site, top) {
+            site.set(top, lid);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use super::*;
     use mcrs_minecraft_worldgen_fixtures::FakeVolume;
@@ -357,17 +354,25 @@ mod tests {
         volume
     }
 
+    fn place(volume: &mut FakeVolume, origin: BlockPos) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(42);
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        place_crevasse(&crevasse(), &mut site, origin)
+    }
+
     #[test]
     fn a_crevasse_on_a_plain_is_lidded_open_below_and_flooded_from_the_fill_level() {
         let mut volume = stone_plain();
-        assert!(place_crevasse(
-            &crevasse(),
-            &mut volume,
-            &mut WorldgenRandom::new(42),
-            BlockPos::new(0, SURFACE_Y, 0)
-        ));
+        assert!(place(&mut volume, BlockPos::new(0, SURFACE_Y, 0)));
         let fill_level = SURFACE_Y - 4;
-        let block = |volume: &mut FakeVolume, x, y, z| volume.get(BlockPos::new(x, y, z));
+        let block = |volume: &FakeVolume, x, y, z| volume.voxel_in_area(BlockPos::new(x, y, z));
 
         let lids: Vec<(i32, i32)> = volume
             .blocks
@@ -382,9 +387,9 @@ mod tests {
         assert!(lids.contains(&(0, 0)), "the origin column is carved");
         for &(x, z) in &lids {
             let air = volume.world.air;
-            assert_eq!(block(&mut volume, x, SURFACE_Y - 1, z), air);
+            assert_eq!(block(&volume, x, SURFACE_Y - 1, z), air);
         }
-        assert_eq!(block(&mut volume, 0, fill_level, 0), WATER);
+        assert_eq!(block(&volume, 0, fill_level, 0), WATER);
         assert!(
             volume
                 .blocks
@@ -396,12 +401,7 @@ mod tests {
     #[test]
     fn a_crevasse_too_close_to_the_bottom_writes_nothing() {
         let mut volume = FakeVolume::default();
-        assert!(!place_crevasse(
-            &crevasse(),
-            &mut volume,
-            &mut WorldgenRandom::new(42),
-            BlockPos::new(0, -64 + 8, 0)
-        ));
+        assert!(!place(&mut volume, BlockPos::new(0, -64 + 8, 0)));
         assert!(volume.writes.is_empty());
     }
 }

@@ -3,7 +3,6 @@ use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_structure_piece::piece::{
     LiquidSettings, PortalPlacement, PortalPlacement::OnOceanFloor, PortalProperties,
@@ -11,7 +10,7 @@ use mcrs_minecraft_structure_piece::piece::{
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
@@ -195,22 +194,14 @@ fn processors(
     chain
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's placement"
-    )
-)]
 pub fn place_ruined_portal<W: WorldGenVolume>(
     b: &RuinedPortalBlocks,
     piece: &RuinedPortalPiece,
     template: &FrozenTemplate,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
     reference: IVec3,
     clip: BoundingBox,
-    rng: &mut WorldgenRandom,
 ) {
     let bounds = piece.bounds;
     if !clip.is_inside(bounds.block_box().center()) {
@@ -235,15 +226,13 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
         reference,
-        volume,
-        rng,
+        site,
         spawns,
     );
     let mut portal = Portal {
         b,
         piece,
-        volume,
-        rng,
+        site: site.reborrow(),
     };
     portal.spread_netherrack();
     portal.drip_columns_below_portal();
@@ -267,8 +256,7 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
 struct Portal<'a, W: WorldGenVolume> {
     b: &'a RuinedPortalBlocks,
     piece: &'a RuinedPortalPiece,
-    volume: &'a mut W,
-    rng: &'a mut WorldgenRandom,
+    site: Site<'a, W>,
 }
 
 impl<W: WorldGenVolume> Portal<'_, W> {
@@ -282,7 +270,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
         let centre = bounds.block_box().center();
         let max_distance = NETHERRACK_BY_DISTANCE.len() as i32;
         let average_width = (bounds.max.x - bounds.min.x + 1 + bounds.max.z - bounds.min.z + 1) / 2;
-        let adjustment = self.rng.next_i32_bound((8 - average_width / 2).max(1));
+        let adjustment = self.site.rng.next_i32_bound((8 - average_width / 2).max(1));
         for x in centre.x - max_distance..=centre.x + max_distance {
             for z in centre.z - max_distance..=centre.z + max_distance {
                 let distance = (x - centre.x).abs() + (z - centre.z).abs();
@@ -293,10 +281,10 @@ impl<W: WorldGenVolume> Portal<'_, W> {
                 let Some(&chance) = NETHERRACK_BY_DISTANCE.get(adjusted as usize) else {
                     continue;
                 };
-                if self.rng.next_f64() >= f64::from(chance) {
+                if self.site.rng.next_f64() >= f64::from(chance) {
                     continue;
                 }
-                let surface_y = self.volume.height(placement.heightmap(), x, z) - 1;
+                let surface_y = self.site.height(placement.heightmap(), x, z) - 1;
                 let y = if follows_ground {
                     surface_y
                 } else {
@@ -315,8 +303,8 @@ impl<W: WorldGenVolume> Portal<'_, W> {
     }
 
     fn replaceable_by_netherrack(&mut self, pos: BlockPos) -> bool {
-        let state = self.volume.get(pos);
-        let world = self.volume.world();
+        let state = self.site.get(pos);
+        let world = self.site.states;
         state != world.air
             && state != self.b.obsidian
             && !self.b.protects(state)
@@ -325,19 +313,20 @@ impl<W: WorldGenVolume> Portal<'_, W> {
     }
 
     fn place_netherrack_or_magma(&mut self, pos: BlockPos) {
-        let state =
-            if !self.piece.properties.cold && self.rng.next_f32() < MAGMA_INSTEAD_OF_NETHERRACK {
-                self.b.magma
-            } else {
-                self.b.netherrack
-            };
-        self.volume.set(pos, state);
+        let state = if !self.piece.properties.cold
+            && self.site.rng.next_f32() < MAGMA_INSTEAD_OF_NETHERRACK
+        {
+            self.b.magma
+        } else {
+            self.b.netherrack
+        };
+        self.site.set(pos, state);
     }
 
     fn drip_column(&mut self, mut pos: BlockPos) {
         self.place_netherrack_or_magma(pos);
         let mut remaining = DRIP_CAP;
-        while remaining > 0 && self.rng.next_f32() < 0.5 {
+        while remaining > 0 && self.site.rng.next_f32() < 0.5 {
             pos -= IVec3::Y;
             remaining -= 1;
             self.place_netherrack_or_magma(pos);
@@ -349,7 +338,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
         for x in bounds.min.x + 1..bounds.max.x {
             for z in bounds.min.z + 1..bounds.max.z {
                 let pos = BlockPos::new(x, bounds.min.y, z);
-                if self.volume.get(pos) == self.b.netherrack {
+                if self.site.get(pos) == self.b.netherrack {
                     self.drip_column(pos - IVec3::Y);
                 }
             }
@@ -357,32 +346,32 @@ impl<W: WorldGenVolume> Portal<'_, W> {
     }
 
     fn maybe_add_vines(&mut self, pos: BlockPos) {
-        let state = self.volume.get(pos);
-        if self.volume.world().air_states.contains(state.0 as usize) || self.b.is_vine(state) {
+        let state = self.site.get(pos);
+        if self.site.states.air_states.contains(state.0 as usize) || self.b.is_vine(state) {
             return;
         }
-        let side = match self.rng.next_i32_bound(4) {
+        let side = match self.site.rng.next_i32_bound(4) {
             0 => Direction::North,
             1 => Direction::East,
             2 => Direction::South,
             _ => Direction::West,
         };
         let neighbour = pos + side.normal();
-        if !self.volume.is_air(neighbour) {
+        if !self.site.is_air(neighbour) {
             return;
         }
         if let Some(vine) = self.b.vine_supported_by(side, state) {
-            self.volume.set(neighbour, vine);
+            self.site.set(neighbour, vine);
         }
     }
 
     fn maybe_add_leaves_above(&mut self, pos: BlockPos) {
         let above = pos + IVec3::Y;
-        if self.rng.next_f32() < 0.5
-            && self.volume.get(pos) == self.b.netherrack
-            && self.volume.is_air(above)
+        if self.site.rng.next_f32() < 0.5
+            && self.site.get(pos) == self.b.netherrack
+            && self.site.is_air(above)
         {
-            self.volume.set(above, self.b.persistent_jungle_leaves);
+            self.site.set(above, self.b.persistent_jungle_leaves);
         }
     }
 }

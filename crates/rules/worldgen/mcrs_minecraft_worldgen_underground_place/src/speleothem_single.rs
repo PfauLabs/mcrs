@@ -2,8 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_tree_place::random_direction::random_direction;
 use mcrs_voxel::BlockPos;
 
@@ -23,14 +22,13 @@ pub struct CompiledSpeleothem {
 
 pub fn place_speleothem<W: WorldGenVolume>(
     config: &CompiledSpeleothem,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool {
-    let above = volume.holds(&config.base_or_replaceable, origin + IVec3::Y);
-    let below = volume.holds(&config.base_or_replaceable, origin - IVec3::Y);
+    let above = site.holds(&config.base_or_replaceable, origin + IVec3::Y);
+    let below = site.holds(&config.base_or_replaceable, origin - IVec3::Y);
     let tip_direction = match (above, below) {
-        (true, true) if rng.next_bool() => TipDirection::Down,
+        (true, true) if site.rng.next_bool() => TipDirection::Down,
         (true, true) => TipDirection::Up,
         (true, false) => TipDirection::Down,
         (false, true) => TipDirection::Up,
@@ -38,10 +36,10 @@ pub fn place_speleothem<W: WorldGenVolume>(
     };
 
     let tip = IVec3::Y * tip_direction.step();
-    place_patch_of_base_blocks(config, volume, rng, origin - tip);
-    let taller = rng.next_f32() < config.chance_of_taller_generation && {
-        let above = volume.get(origin + tip);
-        volume.world().is_empty_or_water(above)
+    place_patch_of_base_blocks(config, site, origin - tip);
+    let taller = site.rng.next_f32() < config.chance_of_taller_generation && {
+        let above = site.get(origin + tip);
+        site.states.is_empty_or_water(above)
     };
     Growth {
         pointed: &config.pointed,
@@ -49,7 +47,7 @@ pub fn place_speleothem<W: WorldGenVolume>(
         set_attached: false,
     }
     .grow(
-        volume,
+        site,
         origin,
         tip_direction,
         if taller { 2 } else { 1 },
@@ -60,45 +58,43 @@ pub fn place_speleothem<W: WorldGenVolume>(
 
 fn place_patch_of_base_blocks<W: WorldGenVolume>(
     config: &CompiledSpeleothem,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     root: BlockPos,
 ) {
-    place_base_block_if_possible(config, volume, root);
+    place_base_block_if_possible(config, site, root);
     for direction in Direction::HORIZONTAL {
-        if rng.next_f32() > config.chance_of_directional_spread {
+        if site.rng.next_f32() > config.chance_of_directional_spread {
             continue;
         }
         let first = root + direction.normal();
-        place_base_block_if_possible(config, volume, first);
-        if rng.next_f32() > config.chance_of_spread_radius2 {
+        place_base_block_if_possible(config, site, first);
+        if site.rng.next_f32() > config.chance_of_spread_radius2 {
             continue;
         }
-        let second = first + random_direction(rng).normal();
-        place_base_block_if_possible(config, volume, second);
-        if rng.next_f32() > config.chance_of_spread_radius3 {
+        let second = first + random_direction(site.rng).normal();
+        place_base_block_if_possible(config, site, second);
+        if site.rng.next_f32() > config.chance_of_spread_radius3 {
             continue;
         }
-        let third = second + random_direction(rng).normal();
-        place_base_block_if_possible(config, volume, third);
+        let third = second + random_direction(site.rng).normal();
+        place_base_block_if_possible(config, site, third);
     }
 }
 
 fn place_base_block_if_possible<W: WorldGenVolume>(
     config: &CompiledSpeleothem,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) {
-    if volume.holds(&config.replaceable_blocks, pos) {
-        volume.set(pos, config.base_block);
+    if site.holds(&config.replaceable_blocks, pos) {
+        site.set(pos, config.base_block);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
-
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use super::*;
     use crate::speleothem::{FRUSTUM, TIP};
@@ -124,6 +120,22 @@ mod tests {
         }
     }
 
+    fn place(
+        config: &CompiledSpeleothem,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_speleothem(config, &mut site, AT)
+    }
+
     #[test]
     fn a_speleothem_with_no_base_either_side_draws_nothing() {
         let config = config();
@@ -131,7 +143,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(4);
         let before = rng.clone();
 
-        assert!(!place_speleothem(&config, &mut volume, &mut rng, AT));
+        assert!(!place(&config, &mut volume, &mut rng));
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
     }
@@ -150,7 +162,7 @@ mod tests {
             let mut rng = WorldgenRandom::new(11);
             let mut replay = WorldgenRandom::new(11);
 
-            assert!(place_speleothem(&config, &mut volume, &mut rng, AT));
+            assert!(place(&config, &mut volume, &mut rng));
 
             if boolean {
                 replay.next_bool();
@@ -185,7 +197,7 @@ mod tests {
         let mut volume = FakeVolume::with([((AT.x, AT.y + 1, AT.z), STONE)]);
         let mut rng = WorldgenRandom::new(7);
 
-        assert!(place_speleothem(&config, &mut volume, &mut rng, AT));
+        assert!(place(&config, &mut volume, &mut rng));
 
         let down = |thickness: usize| VoxelId(POINTED.0 + 10 + thickness as u16 * 2);
         assert_eq!(
@@ -209,7 +221,7 @@ mod tests {
         volume.world.water_fluid = mask_of([WATER]);
         let mut rng = WorldgenRandom::new(7);
 
-        assert!(place_speleothem(&config, &mut volume, &mut rng, AT));
+        assert!(place(&config, &mut volume, &mut rng));
 
         assert_eq!(
             volume.writes,
@@ -234,7 +246,7 @@ mod tests {
         let mut volume = FakeVolume::with(stone.map(|at| (at, STONE)));
         let mut rng = WorldgenRandom::new(21);
 
-        assert!(place_speleothem(&config, &mut volume, &mut rng, AT));
+        assert!(place(&config, &mut volume, &mut rng));
 
         let base: Vec<_> = volume
             .writes

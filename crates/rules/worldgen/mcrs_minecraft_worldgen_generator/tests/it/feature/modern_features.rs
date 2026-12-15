@@ -126,14 +126,7 @@ fn run_tables(
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut column,
-        &inputs,
-        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
     decoration.run(&mut region, 0, &[], &mut DecorationScratch::default());
     Ok(region
         .finish()

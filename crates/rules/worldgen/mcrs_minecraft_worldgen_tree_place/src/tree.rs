@@ -3,10 +3,9 @@ use std::sync::Arc;
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
-use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::tree::FeatureSize;
 
 use crate::decorator::{CompiledTreeDecorator, DecoratorContext, TreeSink};
@@ -33,21 +32,18 @@ const MAX_LEAF_DISTANCE: usize = 7;
 
 pub fn place_tree<W: WorldGenVolume>(
     tree: &CompiledTree,
-    world: &WorldStates,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
     origin: BlockPos,
 ) -> bool {
     let mut cx = TreeContext::new(
-        world,
-        volume,
+        site,
         &tree.tables.states,
         &tree.trunk_provider,
         &tree.foliage_provider,
         &tree.below_trunk_provider,
     );
-    let placed = do_place(tree, &mut cx, rng, origin);
+    let placed = do_place(tree, &mut cx, origin);
     let GrownTree { logs, leaves } = cx.into_grown();
 
     let Some(roots) = placed else {
@@ -59,10 +55,9 @@ pub fn place_tree<W: WorldGenVolume>(
 
     let mut decorations = Vec::new();
     if !tree.decorators.is_empty() {
-        let mut context =
-            DecoratorContext::new(world, volume, &tree.tables, sink, &logs, &leaves, &roots);
+        let mut context = DecoratorContext::new(site, &tree.tables, sink, &logs, &leaves, &roots);
         for decorator in &tree.decorators {
-            decorator.place(&mut context, rng);
+            decorator.place(&mut context);
         }
         decorations = context.into_decorations();
     }
@@ -81,22 +76,21 @@ pub fn place_tree<W: WorldGenVolume>(
     let Some(marks) = Marks::new(bounds) else {
         return true;
     };
-    update_leaves(tree, volume, marks, &logs, &decorations, &roots);
+    update_leaves(tree, site, marks, &logs, &decorations, &roots);
     true
 }
 
 fn do_place<W: WorldGenVolume>(
     tree: &CompiledTree,
     cx: &mut TreeContext<'_, W>,
-    rng: &mut WorldgenRandom,
     origin: BlockPos,
 ) -> Option<Vec<BlockPos>> {
-    let tree_height = tree.trunk.tree_height(rng);
-    let foliage_height = tree.foliage.foliage_height(rng, tree_height);
+    let tree_height = tree.trunk.tree_height(cx.site.rng);
+    let foliage_height = tree.foliage.foliage_height(cx.site.rng, tree_height);
     let trunk_height = tree_height - foliage_height;
-    let leaf_radius = tree.foliage.foliage_radius(rng, trunk_height);
+    let leaf_radius = tree.foliage.foliage_radius(cx.site.rng, trunk_height);
     let trunk_origin = match &tree.roots {
-        Some(roots) => roots.trunk_origin(rng, origin),
+        Some(roots) => roots.trunk_origin(cx.site.rng, origin),
         None => origin,
     };
 
@@ -114,13 +108,13 @@ fn do_place<W: WorldGenVolume>(
     }
 
     let roots = match &tree.roots {
-        Some(placer) => placer.place_roots(cx, rng, origin, trunk_origin)?,
+        Some(placer) => placer.place_roots(cx, origin, trunk_origin)?,
         None => Vec::new(),
     };
 
-    for attachment in tree.trunk.place_trunk(cx, rng, free_height, trunk_origin) {
+    for attachment in tree.trunk.place_trunk(cx, free_height, trunk_origin) {
         tree.foliage
-            .create_foliage(cx, rng, attachment, foliage_height, leaf_radius);
+            .create_foliage(cx, attachment, foliage_height, leaf_radius);
     }
     Some(roots)
 }
@@ -204,7 +198,7 @@ impl Marks {
 
 fn update_leaves<W: WorldGenVolume>(
     tree: &CompiledTree,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     mut shape: Marks,
     logs: &[BlockPos],
     decorations: &[BlockPos],
@@ -230,13 +224,13 @@ fn update_leaves<W: WorldGenVolume>(
             continue;
         }
         if smallest != 0 {
-            let state = volume.get(pos);
+            let state = site.get(pos);
             let lowered = tree
                 .tables
                 .leaf_distance
                 .with_distance(state, smallest as u8);
             if lowered != state {
-                volume.set(pos, lowered);
+                site.set(pos, lowered);
             }
         }
         shape.mark(pos);
@@ -246,7 +240,7 @@ fn update_leaves<W: WorldGenVolume>(
             if !shape.is_unmarked(neighbour) {
                 continue;
             }
-            let state = volume.get(neighbour);
+            let state = site.get(neighbour);
             let Some(distance) = tree.tables.leaf_distance.distance_at(state) else {
                 continue;
             };
@@ -314,7 +308,7 @@ mod tests {
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, WorldStates};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, WorldStates};
     use mcrs_minecraft_worldgen_feature::tree::TreeDecorator;
     use rustc_hash::FxHashMap as HashMap;
     use std::sync::Arc;
@@ -437,6 +431,23 @@ mod tests {
 
     const ORIGIN: BlockPos = BlockPos::new(8, 64, 8);
 
+    fn grow(
+        tree: &CompiledTree,
+        volume: &mut BoxRegion,
+        rng: &mut WorldgenRandom,
+        entities: &mut NoMoss,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_tree(tree, &mut site, entities, ORIGIN)
+    }
+
     fn height_of(seed: u64) -> i32 {
         let mut replay = WorldgenRandom::new(seed);
         5 + replay.next_i32_bound(3) + replay.next_i32_bound(1)
@@ -447,13 +458,11 @@ mod tests {
         let mut volume = flat();
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
-        assert!(place_tree(
+        assert!(grow(
             &tree(None, Vec::new()),
-            &volume.world.clone(),
             &mut volume,
             &mut rng,
-            &mut entities,
-            ORIGIN
+            &mut entities
         ));
 
         let mut replay = WorldgenRandom::new(1234);
@@ -467,10 +476,14 @@ mod tests {
         );
 
         for y in 0..height {
-            assert_eq!(volume.get(ORIGIN + IVec3::Y * y), LOG, "trunk at y={y}");
+            assert_eq!(
+                volume.voxel_in_area(ORIGIN + IVec3::Y * y),
+                LOG,
+                "trunk at y={y}"
+            );
         }
-        assert_eq!(volume.get(ORIGIN - IVec3::Y), DIRT);
-        assert_eq!(volume.get(ORIGIN + IVec3::Y * height), leaf(1));
+        assert_eq!(volume.voxel_in_area(ORIGIN - IVec3::Y), DIRT);
+        assert_eq!(volume.voxel_in_area(ORIGIN + IVec3::Y * height), leaf(1));
         assert!(volume.block_entities.is_empty());
     }
 
@@ -479,22 +492,20 @@ mod tests {
         let mut volume = flat();
         let mut rng = WorldgenRandom::new(7);
         let mut entities = NoMoss;
-        assert!(place_tree(
+        assert!(grow(
             &tree(None, Vec::new()),
-            &volume.world.clone(),
             &mut volume,
             &mut rng,
-            &mut entities,
-            ORIGIN
+            &mut entities
         ));
 
         let crown = ORIGIN + IVec3::Y * height_of(7);
-        assert_eq!(volume.get(crown), leaf(1));
-        assert_eq!(volume.get(crown + IVec3::X), leaf(2));
-        assert_eq!(volume.get(crown - IVec3::Z), leaf(2));
-        assert_eq!(volume.get(crown + IVec3::X * 2), leaf(3));
-        assert_eq!(volume.get(crown + IVec3::new(1, 0, 1)), leaf(3));
-        assert_eq!(volume.get(crown + IVec3::new(2, 0, 1)), leaf(4));
+        assert_eq!(volume.voxel_in_area(crown), leaf(1));
+        assert_eq!(volume.voxel_in_area(crown + IVec3::X), leaf(2));
+        assert_eq!(volume.voxel_in_area(crown - IVec3::Z), leaf(2));
+        assert_eq!(volume.voxel_in_area(crown + IVec3::X * 2), leaf(3));
+        assert_eq!(volume.voxel_in_area(crown + IVec3::new(1, 0, 1)), leaf(3));
+        assert_eq!(volume.voxel_in_area(crown + IVec3::new(2, 0, 1)), leaf(4));
     }
 
     #[test]
@@ -504,33 +515,33 @@ mod tests {
 
         let mut volume = blocked_at(flat(), blocked);
         let mut rng = WorldgenRandom::new(99);
-        assert!(!place_tree(
+        assert!(!grow(
             &tree(None, Vec::new()),
-            &volume.world.clone(),
             &mut volume,
             &mut rng,
-            &mut entities,
-            ORIGIN
+            &mut entities
         ));
         assert!(volume.writes.is_empty(), "a refused tree writes nothing");
 
         let mut volume = blocked_at(flat(), blocked);
         let mut rng = WorldgenRandom::new(99);
-        assert!(place_tree(
+        assert!(grow(
             &tree(Some(1), Vec::new()),
-            &volume.world.clone(),
             &mut volume,
             &mut rng,
-            &mut entities,
-            ORIGIN
+            &mut entities
         ));
-        assert_eq!(volume.get(ORIGIN), LOG);
+        assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
         assert_eq!(
-            volume.get(ORIGIN + IVec3::Y),
+            volume.voxel_in_area(ORIGIN + IVec3::Y),
             leaf(1),
             "the crown sits on the clip"
         );
-        assert_eq!(volume.get(blocked), DIRT, "the obstruction is untouched");
+        assert_eq!(
+            volume.voxel_in_area(blocked),
+            DIRT,
+            "the obstruction is untouched"
+        );
     }
 
     #[test]
@@ -547,18 +558,16 @@ mod tests {
         let mut volume = flat();
         let mut rng = WorldgenRandom::new(5);
         let mut entities = NoMoss;
-        assert!(place_tree(
+        assert!(grow(
             &tree(None, vec![decorator]),
-            &volume.world.clone(),
             &mut volume,
             &mut rng,
-            &mut entities,
-            ORIGIN
+            &mut entities
         ));
 
         let height = height_of(5);
         let attached = (0..height)
-            .filter(|y| volume.get(ORIGIN + IVec3::new(0, *y, -1)) == MUSHROOM)
+            .filter(|y| volume.voxel_in_area(ORIGIN + IVec3::new(0, *y, -1)) == MUSHROOM)
             .count();
         assert_eq!(attached, height as usize, "one per log, all of them north");
     }
@@ -573,20 +582,18 @@ mod tests {
 
             let mut rng = WorldgenRandom::new(3);
             let mut entities = NoMoss;
-            assert!(place_tree(
+            assert!(grow(
                 &tree(None, Vec::new()),
-                &volume.world.clone(),
                 &mut volume,
                 &mut rng,
-                &mut entities,
-                ORIGIN
+                &mut entities
             ));
             assert_eq!(
-                volume.get(crown + IVec3::X * 2),
+                volume.voxel_in_area(crown + IVec3::X * 2),
                 leaf(3),
                 "the cell the walk reaches it from"
             );
-            assert_eq!(volume.get(under_edge), expected);
+            assert_eq!(volume.voxel_in_area(under_edge), expected);
         }
     }
 

@@ -6,7 +6,7 @@ use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_trig::Sine;
-use mcrs_minecraft_worldgen_feature::placer::{Rule, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const MAX_DIST_FROM_ORIGIN: i32 = 7;
@@ -34,48 +34,41 @@ impl CompiledOre {
         }
     }
 
-    pub fn place_single<W: WorldGenVolume>(
-        &self,
-        volume: &mut W,
-        rng: &mut WorldgenRandom,
-        at: BlockPos,
-    ) -> bool {
-        let here = volume.get(at);
-        self.replace_first_target(volume, rng, here, at);
+    pub fn place_single<W: WorldGenVolume>(&self, site: &mut Site<'_, W>, at: BlockPos) -> bool {
+        let here = site.get(at);
+        self.replace_first_target(site, here, at);
         true
     }
 
     pub fn place_scattered<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
-        rng: &mut WorldgenRandom,
+        site: &mut Site<'_, W>,
         origin: BlockPos,
     ) -> bool {
-        let tries = rng.next_i32_bound(self.size + 1);
+        let tries = site.rng.next_i32_bound(self.size + 1);
         for try_index in 0..tries {
             let spread = try_index.min(MAX_DIST_FROM_ORIGIN);
             let offset = IVec3::new(
-                axis_offset(rng, spread),
-                axis_offset(rng, spread),
-                axis_offset(rng, spread),
+                axis_offset(site.rng, spread),
+                axis_offset(site.rng, spread),
+                axis_offset(site.rng, spread),
             );
             let at = origin + offset;
-            let state = volume.get(at);
-            self.replace_first_target(volume, rng, state, at);
+            let state = site.get(at);
+            self.replace_first_target(site, state, at);
         }
         true
     }
 
     fn replace_first_target<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
-        rng: &mut WorldgenRandom,
+        site: &mut Site<'_, W>,
         state: VoxelId,
         at: BlockPos,
     ) -> bool {
         for target in &self.targets {
-            if can_place_ore(self, volume, rng, target, state, at) {
-                volume.set(at, target.state);
+            if can_place_ore(self, site, target, state, at) {
+                site.set(at, target.state);
                 return true;
             }
         }
@@ -97,14 +90,13 @@ pub struct OreScratch {
 
 pub fn place_modern_ore<W: WorldGenVolume>(
     cfg: &CompiledOre,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
     scratch: &mut OreScratch,
 ) -> bool {
     let (origin_x, origin_y, origin_z) = (origin.x, origin.y, origin.z);
     let size = cfg.size;
-    let dir = rng.next_f32() * std::f32::consts::PI;
+    let dir = site.rng.next_f32() * std::f32::consts::PI;
     let spread_xy = size as f32 / 8.0;
     let max_radius = f64::from((size as f32 / 16.0 * 2.0 + 1.0) / 2.0).ceil() as i32;
     let sin_dir = f64::from(dir).sin();
@@ -113,8 +105,8 @@ pub fn place_modern_ore<W: WorldGenVolume>(
     let x1 = f64::from(origin_x) - sin_dir * f64::from(spread_xy);
     let z0 = f64::from(origin_z) + cos_dir * f64::from(spread_xy);
     let z1 = f64::from(origin_z) - cos_dir * f64::from(spread_xy);
-    let y0 = f64::from(origin_y + rng.next_i32_bound(3) - 2);
-    let y1 = f64::from(origin_y + rng.next_i32_bound(3) - 2);
+    let y0 = f64::from(origin_y + site.rng.next_i32_bound(3) - 2);
+    let y1 = f64::from(origin_y + site.rng.next_i32_bound(3) - 2);
 
     let ceil_spread = f64::from(spread_xy).ceil() as i32;
     let x_start = origin_x - ceil_spread - max_radius;
@@ -122,7 +114,7 @@ pub fn place_modern_ore<W: WorldGenVolume>(
     let z_start = origin_z - ceil_spread - max_radius;
     let size_xz = 2 * (ceil_spread + max_radius);
 
-    let reaches = volume.any_height_at_least(
+    let reaches = site.any_height_at_least(
         HeightmapName::OceanFloorWg,
         x_start..x_start + size_xz,
         z_start..z_start + size_xz,
@@ -131,8 +123,7 @@ pub fn place_modern_ore<W: WorldGenVolume>(
     reaches
         && do_place(
             cfg,
-            volume,
-            rng,
+            site,
             [x0, x1, z0, z1, y0, y1],
             [x_start, z_start],
             size_xz,
@@ -142,8 +133,7 @@ pub fn place_modern_ore<W: WorldGenVolume>(
 
 fn do_place<W: WorldGenVolume>(
     cfg: &CompiledOre,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     [x0, x1, z0, z1, y0, y1]: [f64; 6],
     [x_start, z_start]: [i32; 2],
     size_xz: i32,
@@ -156,12 +146,12 @@ fn do_place<W: WorldGenVolume>(
     } = scratch;
     let size = cfg.size;
     let mut placed = 0u32;
-    let largest_radius = fill_spheres(spheres, rng, size, [x0, x1, z0, z1, y0, y1]);
+    let largest_radius = fill_spheres(spheres, site.rng, size, [x0, x1, z0, z1, y0, y1]);
     let (dx, dy, dz) = (x1 - x0, y1 - y0, z1 - z0);
     let step_distance = (dx * dx + dy * dy + dz * dz).sqrt() / f64::from(size);
     drop_nested_spheres(spheres, step_distance, largest_radius);
 
-    let extent = volume.extent();
+    let extent = site.volume.extent();
     let lowest_y = extent.min_y;
     let highest_y = extent.min_y + extent.depth - 1;
     let grid_max_x = x_start + size_xz - 1;
@@ -230,8 +220,8 @@ fn do_place<W: WorldGenVolume>(
             let z = z_start + grid_z;
             for y in y_min..y_max + 1 {
                 let pos = BlockPos::new(x, y, z);
-                let current = volume.get(pos);
-                if cfg.replace_first_target(volume, rng, current, pos) {
+                let current = site.get(pos);
+                if cfg.replace_first_target(site, current, pos) {
                     placed += 1;
                 }
             }
@@ -297,19 +287,18 @@ fn drop_nested_spheres(spheres: &mut [[f64; 4]], step_distance: f64, largest_rad
 
 fn can_place_ore<W: WorldGenVolume>(
     cfg: &CompiledOre,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     target: &OreReplacement,
     state: VoxelId,
     pos: BlockPos,
 ) -> bool {
-    if !target.target.test(state, pos.y, rng) {
+    if !target.target.test(state, pos.y, site.rng) {
         return false;
     }
-    if should_skip_air_check(rng, cfg.discard_chance_on_air_exposure) {
+    if should_skip_air_check(site.rng, cfg.discard_chance_on_air_exposure) {
         return true;
     }
-    !is_adjacent_to_air(volume, pos)
+    !is_adjacent_to_air(site, pos)
 }
 
 fn should_skip_air_check(rng: &mut WorldgenRandom, discard_chance_on_air_exposure: f32) -> bool {
@@ -322,16 +311,16 @@ fn should_skip_air_check(rng: &mut WorldgenRandom, discard_chance_on_air_exposur
     }
 }
 
-fn is_adjacent_to_air<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) -> bool {
+fn is_adjacent_to_air<W: WorldGenVolume>(site: &mut Site<'_, W>, pos: BlockPos) -> bool {
     Direction::ALL
         .into_iter()
-        .any(|direction| volume.is_air(pos + direction.normal()))
+        .any(|direction| site.is_air(pos + direction.normal()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, single_state};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, single_state};
 
     const STONE: VoxelId = VoxelId(1);
     const DEBRIS: VoxelId = VoxelId(2);
@@ -340,6 +329,18 @@ mod tests {
 
     fn rock() -> BoxRegion {
         BoxRegion::columns(2, -64, 319, STONE)
+    }
+
+    fn scatter(config: &CompiledOre, volume: &mut BoxRegion, rng: &mut WorldgenRandom) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        config.place_scattered(&mut site, ORIGIN)
     }
 
     fn config(discard_chance_on_air_exposure: f32) -> CompiledOre {
@@ -358,7 +359,7 @@ mod tests {
         let config = config(1.0);
         let mut volume = rock();
         let mut rng = WorldgenRandom::new(SEED);
-        assert!(config.place_scattered(&mut volume, &mut rng, ORIGIN));
+        assert!(scatter(&config, &mut volume, &mut rng));
 
         let mut replay = WorldgenRandom::new(SEED);
         let tries = replay.next_i32_bound(config.size + 1);
@@ -379,7 +380,7 @@ mod tests {
         let config = config(1.0);
         let mut volume = rock();
         let mut rng = WorldgenRandom::new(SEED);
-        config.place_scattered(&mut volume, &mut rng, ORIGIN);
+        scatter(&config, &mut volume, &mut rng);
         assert_eq!(volume.writes.first().map(|(at, _)| *at), Some(ORIGIN));
     }
 
@@ -388,7 +389,7 @@ mod tests {
         let config = config(0.5);
         let mut volume = rock();
         let mut rng = WorldgenRandom::new(SEED);
-        config.place_scattered(&mut volume, &mut rng, ORIGIN);
+        scatter(&config, &mut volume, &mut rng);
 
         let mut replay = WorldgenRandom::new(SEED);
         let tries = replay.next_i32_bound(config.size + 1);
@@ -407,7 +408,7 @@ mod tests {
         config.size = 0;
         let mut volume = rock();
         let mut rng = WorldgenRandom::new(SEED);
-        assert!(config.place_scattered(&mut volume, &mut rng, ORIGIN));
+        assert!(scatter(&config, &mut volume, &mut rng));
 
         let mut replay = WorldgenRandom::new(SEED);
         replay.next_i32_bound(1);
@@ -421,7 +422,9 @@ mod replace_single_block_tests {
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, Rule, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{
+        BoxRegion, DeniedAccesses, Rule, WorldStates, mask_of,
+    };
 
     const STONE: VoxelId = VoxelId(1);
     const DEEPSLATE: VoxelId = VoxelId(2);
@@ -451,7 +454,15 @@ mod replace_single_block_tests {
     fn the_first_matching_rule_writes_and_the_rest_are_not_tested() {
         let mut volume = volume(STONE);
         let mut rng = WorldgenRandom::new(1);
-        assert!(config().place_single(&mut volume, &mut rng, BlockPos::new(1, 1, 1)));
-        assert_eq!(volume.get(BlockPos::new(1, 1, 1)), GOLD);
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        assert!(config().place_single(&mut site, BlockPos::new(1, 1, 1)));
+        assert_eq!(volume.voxel_in_area(BlockPos::new(1, 1, 1)), GOLD);
     }
 }

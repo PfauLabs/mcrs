@@ -2,9 +2,8 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 fn manhattan_ordered(reach: IVec3, max_depth: i32, mut visit: impl FnMut(IVec3)) {
@@ -34,13 +33,12 @@ pub struct CompiledBlockBlob {
 
 pub fn place_block_blob<W: WorldGenVolume>(
     cfg: &CompiledBlockBlob,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let floor = volume.extent().min_y + 3;
+    let floor = site.volume.extent().min_y + 3;
     let mut origin = at;
-    while origin.y > floor && !cfg.can_place_on.test(volume, origin - IVec3::Y) {
+    while origin.y > floor && !cfg.can_place_on.test(site, origin - IVec3::Y) {
         origin.y -= 1;
     }
     if origin.y <= floor {
@@ -48,15 +46,15 @@ pub fn place_block_blob<W: WorldGenVolume>(
     }
 
     for _ in 0..3 {
-        let reach_x = rng.next_i32_bound(2);
-        let reach_y = rng.next_i32_bound(2);
-        let reach_z = rng.next_i32_bound(2);
+        let reach_x = site.rng.next_i32_bound(2);
+        let reach_y = site.rng.next_i32_bound(2);
+        let reach_z = site.rng.next_i32_bound(2);
         let threshold = (reach_x + reach_y + reach_z) as f32 * 0.333 + 0.5;
         for z in -reach_z..=reach_z {
             for y in -reach_y..=reach_y {
                 for x in -reach_x..=reach_x {
                     if f64::from(x * x + y * y + z * z) <= f64::from(threshold * threshold) {
-                        volume.set(
+                        site.set(
                             BlockPos::new(origin.x + x, origin.y + y, origin.z + z),
                             cfg.state,
                         );
@@ -65,9 +63,9 @@ pub fn place_block_blob<W: WorldGenVolume>(
             }
         }
         origin += IVec3::new(
-            -1 + rng.next_i32_bound(2),
-            -rng.next_i32_bound(2),
-            -1 + rng.next_i32_bound(2),
+            -1 + site.rng.next_i32_bound(2),
+            -site.rng.next_i32_bound(2),
+            -1 + site.rng.next_i32_bound(2),
         );
     }
     true
@@ -82,11 +80,10 @@ pub struct CompiledReplaceBlobs {
 
 pub fn place_replace_blobs<W: WorldGenVolume>(
     cfg: &CompiledReplaceBlobs,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let extent = volume.extent();
+    let extent = site.volume.extent();
     let bottom = extent.min_y + 1;
     let mut y = at.y.clamp(bottom, extent.min_y + extent.depth - 1);
     let center = loop {
@@ -94,22 +91,22 @@ pub fn place_replace_blobs<W: WorldGenVolume>(
             return false;
         }
         let candidate = BlockPos::new(at.x, y, at.z);
-        if volume.holds(&cfg.target, candidate) {
+        if site.holds(&cfg.target, candidate) {
             break candidate;
         }
         y -= 1;
     };
 
     let reach = IVec3::new(
-        cfg.radius.sample(rng),
-        cfg.radius.sample(rng),
-        cfg.radius.sample(rng),
+        cfg.radius.sample(site.rng),
+        cfg.radius.sample(site.rng),
+        cfg.radius.sample(site.rng),
     );
     let mut replaced = false;
     manhattan_ordered(reach, reach.max_element(), |offset| {
         let pos = center + offset;
-        if volume.holds(&cfg.target, pos) {
-            volume.set(pos, cfg.state);
+        if site.holds(&cfg.target, pos) {
+            site.set(pos, cfg.state);
             replaced = true;
         }
     });
@@ -128,24 +125,23 @@ pub struct CompiledDelta {
 
 pub fn place_delta<W: WorldGenVolume>(
     cfg: &CompiledDelta,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let spawn_rim = rng.next_f64() < 0.9;
+    let spawn_rim = site.rng.next_f64() < 0.9;
     let rim_x = if spawn_rim {
-        cfg.rim_size.sample(rng)
+        cfg.rim_size.sample(site.rng)
     } else {
         0
     };
     let rim_z = if spawn_rim {
-        cfg.rim_size.sample(rng)
+        cfg.rim_size.sample(site.rng)
     } else {
         0
     };
     let has_rim = spawn_rim && rim_x != 0 && rim_z != 0;
-    let radius_x = cfg.size.sample(rng);
-    let radius_z = cfg.size.sample(rng);
+    let radius_x = cfg.size.sample(site.rng);
+    let radius_z = cfg.size.sample(site.rng);
 
     let mut placed = false;
     manhattan_ordered(
@@ -153,25 +149,25 @@ pub fn place_delta<W: WorldGenVolume>(
         radius_x.max(radius_z),
         |offset| {
             let pos = at + offset;
-            if !is_clear(cfg, volume, pos) {
+            if !is_clear(cfg, site, pos) {
                 return;
             }
             if has_rim {
                 placed = true;
-                volume.set(pos, cfg.rim);
+                site.set(pos, cfg.rim);
             }
             let rimmed = pos + IVec3::new(rim_x, 0, rim_z);
-            if is_clear(cfg, volume, rimmed) {
+            if is_clear(cfg, site, rimmed) {
                 placed = true;
-                volume.set(rimmed, cfg.contents);
+                site.set(rimmed, cfg.contents);
             }
         },
     );
     placed
 }
 
-fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &mut W, pos: BlockPos) -> bool {
-    let state = volume.get(pos);
+fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, site: &mut Site<'_, W>, pos: BlockPos) -> bool {
+    let state = site.get(pos);
     if cfg.contents_block.contains(state.0 as usize)
         || cfg.cannot_replace.contains(state.0 as usize)
     {
@@ -179,12 +175,12 @@ fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &mut W, pos: BlockPo
     }
     Direction::ALL
         .into_iter()
-        .all(|direction| volume.is_air(pos + direction.normal()) == (direction == Direction::Up))
+        .all(|direction| site.is_air(pos + direction.normal()) == (direction == Direction::Up))
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::IntProvider;
@@ -199,6 +195,21 @@ mod tests {
     const LAVA: VoxelId = VoxelId(5);
     const MAGMA: VoxelId = VoxelId(6);
     const BEDROCK: VoxelId = VoxelId(7);
+
+    fn with_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let states = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        run(&mut Site {
+            volume,
+            states: &states,
+            denied: &mut denied,
+            rng,
+        })
+    }
 
     fn seeded() -> WorldgenRandom {
         WorldgenRandom::new(0x0b10b)
@@ -227,12 +238,11 @@ mod tests {
         };
         let mut volume = solid_below(40, STONE);
         let mut rng = seeded();
-        assert!(place_block_blob(
+        assert!(with_site(&mut volume, &mut rng, |site| place_block_blob(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 50, 0)
-        ));
+        )));
 
         let mut replay = seeded();
         for _ in 0..3 {
@@ -273,12 +283,11 @@ mod tests {
         let mut volume = FakeVolume::default();
         let mut rng = seeded();
         let before = rng.clone();
-        assert!(!place_block_blob(
+        assert!(!with_site(&mut volume, &mut rng, |site| place_block_blob(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 50, 0)
-        ));
+        )));
         assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
@@ -292,11 +301,10 @@ mod tests {
         };
         let mut volume = solid_below(40, NETHERRACK);
         let mut rng = seeded();
-        assert!(place_replace_blobs(
-            &cfg,
+        assert!(with_site(
             &mut volume,
             &mut rng,
-            BlockPos::new(0, 50, 0)
+            |site| place_replace_blobs(&cfg, site, BlockPos::new(0, 50, 0))
         ));
 
         let mut replay = seeded();
@@ -333,12 +341,9 @@ mod tests {
         let mut volume = solid_below(40, STONE);
         let mut rng = seeded();
         let before = rng.clone();
-        assert!(!place_replace_blobs(
-            &cfg,
-            &mut volume,
-            &mut rng,
-            BlockPos::new(0, 50, 0)
-        ));
+        assert!(!with_site(&mut volume, &mut rng, |site| {
+            place_replace_blobs(&cfg, site, BlockPos::new(0, 50, 0))
+        }));
         assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
@@ -359,12 +364,11 @@ mod tests {
         let cfg = delta_config();
         let mut volume = solid_below(45, NETHERRACK);
         let mut rng = seeded();
-        assert!(!place_delta(
+        assert!(!with_site(&mut volume, &mut rng, |site| place_delta(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 40, 0)
-        ));
+        )));
         assert!(volume.writes.is_empty());
     }
 
@@ -373,12 +377,11 @@ mod tests {
         let cfg = delta_config();
         let mut volume = solid_below(40, NETHERRACK);
         let mut rng = seeded();
-        assert!(place_delta(
+        assert!(with_site(&mut volume, &mut rng, |site| place_delta(
             &cfg,
-            &mut volume,
-            &mut rng,
+            site,
             BlockPos::new(0, 40, 0)
-        ));
+        )));
 
         let mut replay = seeded();
         let spawn_rim = replay.next_f64() < 0.9;

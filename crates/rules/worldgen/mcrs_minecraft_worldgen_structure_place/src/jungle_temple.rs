@@ -106,12 +106,11 @@ impl JungleTempleBlocks {
 
 fn moss_box<W: WorldGenVolume, R: Random>(
     b: &JungleTempleBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
     min: [i32; 3],
     max: [i32; 3],
 ) {
-    c.generate_selected_box(min, max, AirPolicy::Place, |_| {
+    c.generate_selected_box(min, max, AirPolicy::Place, |_, rng| {
         if rng.next_f32() < 0.4 {
             &b.cobblestone
         } else {
@@ -126,27 +125,26 @@ fn moss_box<W: WorldGenVolume, R: Random>(
 )]
 pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     b: &JungleTempleBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     const W: i32 = JungleTemplePiece::WIDTH;
     const D: i32 = JungleTemplePiece::DEPTH;
     let air = &b.air;
     let mossy = &b.mossy_cobblestone;
 
-    moss_box(b, c, rng, [0, -4, 0], [W - 1, 0, D - 1]);
-    moss_box(b, c, rng, [2, 1, 2], [9, 2, 2]);
-    moss_box(b, c, rng, [2, 1, 12], [9, 2, 12]);
-    moss_box(b, c, rng, [2, 1, 3], [2, 2, 11]);
-    moss_box(b, c, rng, [9, 1, 3], [9, 2, 11]);
-    moss_box(b, c, rng, [1, 3, 1], [10, 6, 1]);
-    moss_box(b, c, rng, [1, 3, 13], [10, 6, 13]);
-    moss_box(b, c, rng, [1, 3, 2], [1, 6, 12]);
-    moss_box(b, c, rng, [10, 3, 2], [10, 6, 12]);
-    moss_box(b, c, rng, [2, 3, 2], [9, 3, 12]);
-    moss_box(b, c, rng, [2, 6, 2], [9, 6, 12]);
-    moss_box(b, c, rng, [3, 7, 3], [8, 7, 11]);
-    moss_box(b, c, rng, [4, 8, 4], [7, 8, 10]);
+    moss_box(b, c, [0, -4, 0], [W - 1, 0, D - 1]);
+    moss_box(b, c, [2, 1, 2], [9, 2, 2]);
+    moss_box(b, c, [2, 1, 12], [9, 2, 12]);
+    moss_box(b, c, [2, 1, 3], [2, 2, 11]);
+    moss_box(b, c, [9, 1, 3], [9, 2, 11]);
+    moss_box(b, c, [1, 3, 1], [10, 6, 1]);
+    moss_box(b, c, [1, 3, 13], [10, 6, 13]);
+    moss_box(b, c, [1, 3, 2], [1, 6, 12]);
+    moss_box(b, c, [10, 3, 2], [10, 6, 12]);
+    moss_box(b, c, [2, 3, 2], [9, 3, 12]);
+    moss_box(b, c, [2, 6, 2], [9, 6, 12]);
+    moss_box(b, c, [3, 7, 3], [8, 7, 11]);
+    moss_box(b, c, [4, 8, 4], [7, 8, 10]);
     c.generate_box([3, 1, 3], [8, 2, 11], air, air, AirPolicy::Place);
     c.generate_box([4, 3, 6], [7, 3, 9], air, air, AirPolicy::Place);
     c.generate_box([2, 4, 2], [9, 5, 12], air, air, AirPolicy::Place);
@@ -162,31 +160,31 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(air, 10, 5, 9);
 
     for z in [0, 14] {
-        moss_box(b, c, rng, [2, 4, z], [2, 5, z]);
-        moss_box(b, c, rng, [4, 4, z], [4, 5, z]);
-        moss_box(b, c, rng, [7, 4, z], [7, 5, z]);
-        moss_box(b, c, rng, [9, 4, z], [9, 5, z]);
+        moss_box(b, c, [2, 4, z], [2, 5, z]);
+        moss_box(b, c, [4, 4, z], [4, 5, z]);
+        moss_box(b, c, [7, 4, z], [7, 5, z]);
+        moss_box(b, c, [9, 4, z], [9, 5, z]);
     }
 
-    moss_box(b, c, rng, [5, 6, 0], [6, 6, 0]);
+    moss_box(b, c, [5, 6, 0], [6, 6, 0]);
 
     for x in [0, 11] {
         for z in (2..=12).step_by(2) {
-            moss_box(b, c, rng, [x, 4, z], [x, 5, z]);
+            moss_box(b, c, [x, 4, z], [x, 5, z]);
         }
-        moss_box(b, c, rng, [x, 6, 5], [x, 6, 5]);
-        moss_box(b, c, rng, [x, 6, 9], [x, 6, 9]);
+        moss_box(b, c, [x, 6, 5], [x, 6, 5]);
+        moss_box(b, c, [x, 6, 9], [x, 6, 9]);
     }
 
-    moss_box(b, c, rng, [2, 7, 2], [2, 9, 2]);
-    moss_box(b, c, rng, [9, 7, 2], [9, 9, 2]);
-    moss_box(b, c, rng, [2, 7, 12], [2, 9, 12]);
-    moss_box(b, c, rng, [9, 7, 12], [9, 9, 12]);
-    moss_box(b, c, rng, [4, 9, 4], [4, 9, 4]);
-    moss_box(b, c, rng, [7, 9, 4], [7, 9, 4]);
-    moss_box(b, c, rng, [4, 9, 10], [4, 9, 10]);
-    moss_box(b, c, rng, [7, 9, 10], [7, 9, 10]);
-    moss_box(b, c, rng, [5, 9, 7], [6, 9, 7]);
+    moss_box(b, c, [2, 7, 2], [2, 9, 2]);
+    moss_box(b, c, [9, 7, 2], [9, 9, 2]);
+    moss_box(b, c, [2, 7, 12], [2, 9, 12]);
+    moss_box(b, c, [9, 7, 12], [9, 9, 12]);
+    moss_box(b, c, [4, 9, 4], [4, 9, 4]);
+    moss_box(b, c, [7, 9, 4], [7, 9, 4]);
+    moss_box(b, c, [4, 9, 10], [4, 9, 10]);
+    moss_box(b, c, [7, 9, 10], [7, 9, 10]);
+    moss_box(b, c, [5, 9, 7], [6, 9, 7]);
     c.place(&b.stairs_north, 5, 9, 6);
     c.place(&b.stairs_north, 6, 9, 6);
     c.place(&b.stairs_south, 5, 9, 8);
@@ -201,10 +199,10 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(&b.stairs_north, 7, 1, 8);
     c.place(&b.stairs_north, 7, 2, 9);
     c.place(&b.stairs_north, 7, 3, 10);
-    moss_box(b, c, rng, [4, 1, 9], [4, 1, 9]);
-    moss_box(b, c, rng, [7, 1, 9], [7, 1, 9]);
-    moss_box(b, c, rng, [4, 1, 10], [7, 2, 10]);
-    moss_box(b, c, rng, [5, 4, 5], [6, 4, 5]);
+    moss_box(b, c, [4, 1, 9], [4, 1, 9]);
+    moss_box(b, c, [7, 1, 9], [7, 1, 9]);
+    moss_box(b, c, [4, 1, 10], [7, 2, 10]);
+    moss_box(b, c, [5, 4, 5], [6, 4, 5]);
     c.place(&b.stairs_east, 4, 4, 5);
     c.place(&b.stairs_west, 7, 4, 5);
 
@@ -219,17 +217,17 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.generate_box([1, -3, 1], [9, -1, 5], air, air, AirPolicy::Place);
 
     for z in (1..=13).step_by(2) {
-        moss_box(b, c, rng, [1, -3, z], [1, -2, z]);
+        moss_box(b, c, [1, -3, z], [1, -2, z]);
     }
 
     for z in (2..=12).step_by(2) {
-        moss_box(b, c, rng, [1, -1, z], [3, -1, z]);
+        moss_box(b, c, [1, -1, z], [3, -1, z]);
     }
 
-    moss_box(b, c, rng, [2, -2, 1], [5, -2, 1]);
-    moss_box(b, c, rng, [7, -2, 1], [9, -2, 1]);
-    moss_box(b, c, rng, [6, -3, 1], [6, -3, 1]);
-    moss_box(b, c, rng, [6, -1, 1], [6, -1, 1]);
+    moss_box(b, c, [2, -2, 1], [5, -2, 1]);
+    moss_box(b, c, [7, -2, 1], [9, -2, 1]);
+    moss_box(b, c, [6, -3, 1], [6, -3, 1]);
+    moss_box(b, c, [6, -1, 1], [6, -1, 1]);
     c.place(&b.hook_east, 1, -3, 8);
     c.place(&b.hook_west, 4, -3, 8);
     c.place(&b.tripwire_ew, 2, -3, 8);
@@ -244,7 +242,6 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(&b.wire_ew, 4, -3, 1);
     c.place(mossy, 3, -3, 1);
     c.create_dispenser(
-        rng,
         &b.dispenser_north,
         &b.dispenser_states,
         3,
@@ -265,7 +262,6 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(mossy, 9, -3, 4);
     c.place(&b.wire_ns, 9, -2, 4);
     c.create_dispenser(
-        rng,
         &b.dispenser_west,
         &b.dispenser_states,
         9,
@@ -277,7 +273,6 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(&b.vine_east, 8, -1, 3);
     c.place(&b.vine_east, 8, -2, 3);
     c.create_chest(
-        rng,
         &b.chest,
         8,
         -3,
@@ -294,7 +289,7 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(mossy, 7, -2, 5);
     c.place(mossy, 7, -1, 5);
     c.place(mossy, 8, -3, 5);
-    moss_box(b, c, rng, [9, -1, 1], [9, -1, 5]);
+    moss_box(b, c, [9, -1, 1], [9, -1, 5]);
     c.generate_box([8, -3, 8], [10, -1, 10], air, air, AirPolicy::Place);
     c.place(&b.chiseled_stone_bricks, 8, -2, 11);
     c.place(&b.chiseled_stone_bricks, 9, -2, 11);
@@ -302,8 +297,8 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(&b.lever, 8, -2, 12);
     c.place(&b.lever, 9, -2, 12);
     c.place(&b.lever, 10, -2, 12);
-    moss_box(b, c, rng, [8, -3, 8], [8, -3, 10]);
-    moss_box(b, c, rng, [10, -3, 8], [10, -3, 10]);
+    moss_box(b, c, [8, -3, 8], [8, -3, 10]);
+    moss_box(b, c, [10, -3, 8], [10, -3, 10]);
     c.place(mossy, 10, -2, 9);
     c.place(&b.wire_ns, 8, -2, 9);
     c.place(&b.wire_ns, 8, -2, 10);
@@ -313,7 +308,6 @@ pub fn paint_jungle_temple<W: WorldGenVolume, R: Random>(
     c.place(&b.piston_west, 10, -1, 8);
     c.place(&b.repeater_north, 10, -2, 10);
     c.create_chest(
-        rng,
         &b.chest,
         9,
         -3,

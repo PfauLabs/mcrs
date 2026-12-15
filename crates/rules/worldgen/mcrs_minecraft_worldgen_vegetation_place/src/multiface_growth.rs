@@ -4,8 +4,7 @@ use rustc_hash::FxHashMap as HashMap;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume, WorldStates};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::trunk::all_shuffled;
@@ -42,7 +41,7 @@ impl MultifaceStates {
 
     pub fn state_for_placement<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
+        site: &mut Site<'_, W>,
         old_state: VoxelId,
         pos: BlockPos,
         direction: Direction,
@@ -50,14 +49,13 @@ impl MultifaceStates {
         if self.has_face(old_state, direction) {
             return None;
         }
-        let support = volume.get(pos + direction.normal());
-        if !volume.world().sturdy_up.contains(support.0 as usize) {
+        let support = site.get(pos + direction.normal());
+        if !site.states.sturdy_up.contains(support.0 as usize) {
             return None;
         }
-        let (faces, waterlogged) = self.faces_of(old_state).unwrap_or((
-            0,
-            volume.world().water_source.contains(old_state.0 as usize),
-        ));
+        let (faces, waterlogged) = self
+            .faces_of(old_state)
+            .unwrap_or((0, site.states.water_source.contains(old_state.0 as usize)));
         self.with_face(faces, waterlogged, direction)
     }
 }
@@ -85,17 +83,16 @@ pub fn valid_directions(ceiling: bool, floor: bool, wall: bool) -> Vec<Direction
 }
 pub fn place_multiface_growth<W: WorldGenVolume>(
     cfg: &CompiledMultifaceGrowth,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let origin_state = volume.get(at);
-    if !is_air_or_water(volume, origin_state) {
+    let origin_state = site.get(at);
+    if !is_air_or_water(site.states, origin_state) {
         return false;
     }
 
-    let search_order = shuffled(&cfg.valid_directions, rng);
-    if place_growth_if_possible(cfg, volume, rng, at, origin_state, &search_order) {
+    let search_order = shuffled(&cfg.valid_directions, site.rng);
+    if place_growth_if_possible(cfg, site, at, origin_state, &search_order) {
         return true;
     }
 
@@ -106,47 +103,45 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
             .copied()
             .filter(|direction| *direction != search.opposite())
             .collect();
-        shuffle(&mut placement, rng);
+        shuffle(&mut placement, site.rng);
 
         let pos = at + search.normal();
-        let state = volume.get(pos);
-        if !is_air_or_water(volume, state) && cfg.states.faces_of(state).is_none() {
+        let state = site.get(pos);
+        if !is_air_or_water(site.states, state) && cfg.states.faces_of(state).is_none() {
             continue;
         }
-        if place_growth_if_possible(cfg, volume, rng, pos, state, &placement) {
+        if place_growth_if_possible(cfg, site, pos, state, &placement) {
             return true;
         }
     }
     false
 }
 
-fn is_air_or_water<W: WorldGenVolume>(volume: &mut W, state: VoxelId) -> bool {
-    let world = volume.world();
+fn is_air_or_water(world: &WorldStates, state: VoxelId) -> bool {
     world.air_states.contains(state.0 as usize) || world.water_states.contains(state.0 as usize)
 }
 
 fn place_growth_if_possible<W: WorldGenVolume>(
     cfg: &CompiledMultifaceGrowth,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     old_state: VoxelId,
     placement_directions: &[Direction],
 ) -> bool {
     for direction in placement_directions {
         let neighbour = pos + direction.normal();
-        if !volume.holds(&cfg.can_be_placed_on, neighbour) {
+        if !site.holds(&cfg.can_be_placed_on, neighbour) {
             continue;
         }
         let Some(new_state) = cfg
             .states
-            .state_for_placement(volume, old_state, pos, *direction)
+            .state_for_placement(site, old_state, pos, *direction)
         else {
             return false;
         };
-        volume.set(pos, new_state);
-        if rng.next_f32() < cfg.chance_of_spreading {
-            spread_from_face(cfg, volume, rng, new_state, pos, *direction);
+        site.set(pos, new_state);
+        if site.rng.next_f32() < cfg.chance_of_spreading {
+            spread_from_face(cfg, site, new_state, pos, *direction);
         }
         return true;
     }
@@ -155,14 +150,13 @@ fn place_growth_if_possible<W: WorldGenVolume>(
 
 fn spread_from_face<W: WorldGenVolume>(
     cfg: &CompiledMultifaceGrowth,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     state: VoxelId,
     pos: BlockPos,
     from_face: Direction,
 ) {
-    for spread in all_shuffled(rng) {
-        if spread_toward(cfg, volume, state, pos, from_face, spread) {
+    for spread in all_shuffled(site.rng) {
+        if spread_toward(cfg, site, state, pos, from_face, spread) {
             return;
         }
     }
@@ -183,7 +177,7 @@ pub(crate) fn spread_positions(
 
 fn spread_toward<W: WorldGenVolume>(
     cfg: &CompiledMultifaceGrowth,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     state: VoxelId,
     pos: BlockPos,
     from_face: Direction,
@@ -197,20 +191,17 @@ fn spread_toward<W: WorldGenVolume>(
     }
 
     for (target, face) in spread_positions(pos, spread, from_face) {
-        let existing = volume.get(target);
-        let replaceable = volume.world().air_states.contains(existing.0 as usize)
+        let existing = site.get(target);
+        let replaceable = site.states.air_states.contains(existing.0 as usize)
             || cfg.states.faces_of(existing).is_some()
-            || existing == volume.world().water;
+            || existing == site.states.water;
         if !replaceable {
             continue;
         }
-        let Some(new_state) = cfg
-            .states
-            .state_for_placement(volume, existing, target, face)
-        else {
+        let Some(new_state) = cfg.states.state_for_placement(site, existing, target, face) else {
             continue;
         };
-        volume.set(target, new_state);
+        site.set(target, new_state);
         return true;
     }
     false
@@ -218,7 +209,7 @@ fn spread_toward<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -258,6 +249,22 @@ mod tests {
         volume
     }
 
+    fn on_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        run(&mut site)
+    }
+
     fn config() -> CompiledMultifaceGrowth {
         CompiledMultifaceGrowth {
             states: states(),
@@ -289,7 +296,9 @@ mod tests {
         let mut volume = cave(FakeVolume::with([((AT.x, AT.y + 1, AT.z), STONE)]));
         let mut rng = WorldgenRandom::new(31);
 
-        assert!(place_multiface_growth(&cfg, &mut volume, &mut rng, AT));
+        assert!(on_site(&mut volume, &mut rng, |site| {
+            place_multiface_growth(&cfg, site, AT)
+        }));
 
         let mut replay = WorldgenRandom::new(31);
         for size in (2..=5).rev() {
@@ -316,7 +325,9 @@ mod tests {
         let mut volume = cave(FakeVolume::default());
         let mut rng = WorldgenRandom::new(5);
 
-        assert!(!place_multiface_growth(&cfg, &mut volume, &mut rng, AT));
+        assert!(!on_site(&mut volume, &mut rng, |site| {
+            place_multiface_growth(&cfg, site, AT)
+        }));
 
         let mut replay = WorldgenRandom::new(5);
         for size in (2..=5).rev() {
@@ -348,7 +359,9 @@ mod tests {
             ]));
             let mut rng = WorldgenRandom::new(31);
 
-            assert!(place_multiface_growth(&cfg, &mut volume, &mut rng, AT));
+            assert!(on_site(&mut volume, &mut rng, |site| {
+                place_multiface_growth(&cfg, site, AT)
+            }));
             assert_eq!(
                 volume.writes[0],
                 (
@@ -370,24 +383,14 @@ mod tests {
             ((AT.x, AT.y, AT.z - 1), STONE),
         ]));
 
-        assert!(!spread_toward(
-            &cfg,
-            &mut volume,
-            state,
-            AT,
-            Direction::Up,
-            Direction::Down
-        ));
+        assert!(!on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
+            spread_toward(&cfg, site, state, AT, Direction::Up, Direction::Down)
+        }));
         assert!(volume.writes.is_empty());
 
-        assert!(spread_toward(
-            &cfg,
-            &mut volume,
-            state,
-            AT,
-            Direction::Up,
-            Direction::North
-        ));
+        assert!(on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
+            spread_toward(&cfg, site, state, AT, Direction::Up, Direction::North)
+        }));
         assert_eq!(
             volume.writes,
             vec![(

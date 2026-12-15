@@ -1,6 +1,5 @@
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::orient::Oriented;
@@ -99,7 +98,7 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
     }
 
     fn water_box(&mut self, min: [i32; 3], max: [i32; 3]) {
-        let sea_level = self.c.volume.extent().sea_level;
+        let sea_level = self.c.site.volume.extent().sea_level;
         let Some(([x0, y0, z0], [x1, y1, z1])) = self.c.clipped_box(min, max) else {
             return;
         };
@@ -166,10 +165,10 @@ impl<W: WorldGenVolume> Room<'_, '_, W> {
             && clip.min.z <= a.z.max(b.z)
     }
 
-    fn spawn_elder(&mut self, rng: &mut WorldgenRandom, x: i32, y: i32, z: i32) {
+    fn spawn_elder(&mut self, x: i32, y: i32, z: i32) {
         let pos = self.c.world_pos(x, y, z);
         if self.c.clip.is_inside(pos) {
-            self.c.spawns.push(elder_guardian(pos, rng));
+            self.c.spawns.push(elder_guardian(pos, self.c.site.rng));
         }
     }
 }
@@ -178,14 +177,13 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
     b: &OceanMonumentBlocks,
     piece: &OceanMonumentPiece,
     c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
 ) {
     let clip = c.clip;
     let orientation = c.orientation;
     let mut r = Room {
         b,
         c: PieceCanvas {
-            volume: &mut *c.volume,
+            site: c.site.reborrow(),
             spawns: &mut *c.spawns,
             bounds: piece.bounds,
             orientation,
@@ -202,7 +200,7 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
         let mut r = Room {
             b,
             c: PieceCanvas {
-                volume: &mut *c.volume,
+                site: c.site.reborrow(),
                 spawns: &mut *c.spawns,
                 bounds: child.bounds,
                 orientation,
@@ -220,11 +218,11 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
             MonumentRoomKind::DoubleYZ { room } => double_yz_room(&mut r, room),
             MonumentRoomKind::DoubleZ { room } => double_z_room(&mut r, room),
             MonumentRoomKind::Simple { room, main_design } => {
-                simple_room(&mut r, rng, room, main_design);
+                simple_room(&mut r, room, main_design);
             }
-            MonumentRoomKind::SimpleTop { room } => simple_top_room(&mut r, rng, room),
-            MonumentRoomKind::Wing { main_design } => wing_room(&mut r, rng, main_design),
-            MonumentRoomKind::Penthouse => penthouse(&mut r, rng),
+            MonumentRoomKind::SimpleTop { room } => simple_top_room(&mut r, room),
+            MonumentRoomKind::Wing { main_design } => wing_room(&mut r, main_design),
+            MonumentRoomKind::Penthouse => penthouse(&mut r),
         }
     }
 }
@@ -235,7 +233,7 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
 )]
 fn building<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     let (gray, light, black, lamp) = (r.b.gray, r.b.light, r.b.black, r.b.lamp);
-    let water_height = r.c.volume.extent().sea_level.max(64) - r.c.bounds.min.y;
+    let water_height = r.c.site.volume.extent().sea_level.max(64) - r.c.bounds.min.y;
     r.water_box([0, 0, 0], [58, water_height, 58]);
     wing(r, WingFlip::Straight, 0);
     wing(r, WingFlip::Flipped, 33);
@@ -1022,7 +1020,7 @@ fn entry_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
     }
 }
 
-fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, rng: &mut WorldgenRandom) {
+fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>) {
     let (gray, light, black, lamp) = (r.b.gray, r.b.light, r.b.black, r.b.lamp);
     r.c.solid(&light, [2, -1, 2], [11, -1, 11]);
     r.c.solid(&gray, [0, -1, 0], [1, -1, 11]);
@@ -1057,19 +1055,14 @@ fn penthouse<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, rng: &mut WorldgenRando
     r.c.solid(&light, [8, 0, 10], [8, 2, 10]);
     r.c.solid(&black, [6, -1, 7], [7, -1, 8]);
     r.water_box([6, -1, 3], [7, -1, 4]);
-    r.spawn_elder(rng, 6, 1, 6);
+    r.spawn_elder(6, 1, 6);
 }
 
 #[expect(
     clippy::too_many_lines,
     reason = "one case per room design in the reference's order"
 )]
-fn simple_room<W: WorldGenVolume>(
-    r: &mut Room<'_, '_, W>,
-    rng: &mut WorldgenRandom,
-    room: u8,
-    main_design: i32,
-) {
+fn simple_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8, main_design: i32) {
     let (gray, light, black, lamp) = (r.b.gray, r.b.light, r.b.black, r.b.lamp);
     if r.above_ground_floor(room) {
         r.default_floor(0, 0, r.open(room, DOWN));
@@ -1081,7 +1074,7 @@ fn simple_room<W: WorldGenVolume>(
         room.has_opening.iter().filter(|open| **open).count()
     });
     let centre_pillar = main_design != 0
-        && rng.next_bool()
+        && r.c.site.rng.next_bool()
         && !r.open(room, DOWN)
         && !r.open(room, UP)
         && openings > 1;
@@ -1216,7 +1209,7 @@ fn simple_room<W: WorldGenVolume>(
     }
 }
 
-fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, rng: &mut WorldgenRandom, room: u8) {
+fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, room: u8) {
     let (gray, light, black, wet_sponge) = (r.b.gray, r.b.light, r.b.black, r.b.wet_sponge);
     if r.above_ground_floor(room) {
         r.default_floor(0, 0, r.open(room, DOWN));
@@ -1226,8 +1219,12 @@ fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, rng: &mut Worldge
     }
     for x in 1..=6 {
         for z in 1..=6 {
-            if rng.next_i32_bound(3) != 0 {
-                let y0 = 2 + if rng.next_i32_bound(4) == 0 { 0 } else { 1 };
+            if r.c.site.rng.next_i32_bound(3) != 0 {
+                let y0 = 2 + if r.c.site.rng.next_i32_bound(4) == 0 {
+                    0
+                } else {
+                    1
+                };
                 r.c.solid(&wet_sponge, [x, y0, z], [x, 3, z]);
             }
         }
@@ -1253,11 +1250,7 @@ fn simple_top_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, rng: &mut Worldge
     }
 }
 
-fn wing_room<W: WorldGenVolume>(
-    r: &mut Room<'_, '_, W>,
-    rng: &mut WorldgenRandom,
-    main_design: i32,
-) {
+fn wing_room<W: WorldGenVolume>(r: &mut Room<'_, '_, W>, main_design: i32) {
     let (light, black, lamp) = (r.b.light, r.b.black, r.b.lamp);
     if main_design == 0 {
         for i in 0..4 {
@@ -1302,7 +1295,7 @@ fn wing_room<W: WorldGenVolume>(
         r.place(&light, 13, 7, 20);
         r.c.solid(&light, [6, 0, 21], [7, 4, 21]);
         r.c.solid(&light, [15, 0, 21], [16, 4, 21]);
-        r.spawn_elder(rng, 11, 2, 16);
+        r.spawn_elder(11, 2, 16);
     } else if main_design == 1 {
         r.c.solid(&light, [9, 3, 18], [13, 3, 20]);
         r.c.solid(&light, [9, 0, 18], [9, 2, 18]);
@@ -1327,6 +1320,6 @@ fn wing_room<W: WorldGenVolume>(
         }
         r.c.solid(&black, [8, 3, 8], [8, 3, 13]);
         r.c.solid(&black, [14, 3, 8], [14, 3, 13]);
-        r.spawn_elder(rng, 11, 5, 13);
+        r.spawn_elder(11, 5, 13);
     }
 }

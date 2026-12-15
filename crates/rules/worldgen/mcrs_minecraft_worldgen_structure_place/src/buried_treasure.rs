@@ -47,16 +47,15 @@ impl BuriedTreasureBlocks {
 
 pub fn paint_buried_treasure<W: WorldGenVolume, R: Random>(
     b: &BuriedTreasureBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     let (x, z) = (c.bounds.min.x, c.bounds.min.z);
-    let floor = c.volume.extent().min_y;
-    let mut pos = BlockPos::new(x, c.volume.height(HeightmapName::OceanFloorWg, x, z), z);
+    let floor = c.site.volume.extent().min_y;
+    let mut pos = BlockPos::new(x, c.site.height(HeightmapName::OceanFloorWg, x, z), z);
     while pos.y > floor {
-        let below = c.volume.get(pos + IVec3::NEG_Y);
+        let below = c.site.get(pos + IVec3::NEG_Y);
         if b.resting.contains(below.0 as usize) {
-            let current = c.volume.get(pos);
+            let current = c.site.get(pos);
             let soft = if b.open.contains(current.0 as usize) {
                 b.sand
             } else {
@@ -64,19 +63,18 @@ pub fn paint_buried_treasure<W: WorldGenVolume, R: Random>(
             };
             for direction in Direction::ALL {
                 let relative = pos + direction.normal();
-                if !c.volume.holds(&b.open, relative) {
+                if !c.site.holds(&b.open, relative) {
                     continue;
                 }
-                let open_below = c.volume.holds(&b.open, relative + IVec3::NEG_Y);
+                let open_below = c.site.holds(&b.open, relative + IVec3::NEG_Y);
                 let fill = if open_below && direction != Direction::Up {
                     below
                 } else {
                     soft
                 };
-                c.volume.set(relative, fill);
+                c.site.set(relative, fill);
             }
             c.create_chest(
-                rng,
                 &b.chest,
                 pos.x,
                 pos.y,
@@ -93,7 +91,7 @@ pub fn paint_buried_treasure<W: WorldGenVolume, R: Random>(
 mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, Site, mask_of};
     use mcrs_minecraft_worldgen_structure::PieceBox;
     use mcrs_voxel::BoundingBox;
 
@@ -137,9 +135,17 @@ mod tests {
         region.seed(BlockPos::new(9, 5, 9), WATER);
         region.seed(BlockPos::new(10, 5, 9), WATER);
         region.seed(BlockPos::new(10, 4, 9), AIR);
+        let world = region.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = LegacyRandom::new(7);
         let mut spawns = Vec::new();
         let mut canvas = PieceCanvas {
-            volume: &mut region,
+            site: Site {
+                volume: &mut region,
+                states: &world,
+                denied: &mut denied,
+                rng: &mut rng,
+            },
             spawns: &mut spawns,
             bounds: PieceBox::new(BoundingBox::from_corners(
                 BlockPos::new(9, 90, 9),
@@ -152,8 +158,7 @@ mod tests {
             },
             keep: None,
         };
-        let mut rng = LegacyRandom::new(7);
-        paint_buried_treasure(&blocks(), &mut canvas, &mut rng);
+        paint_buried_treasure(&blocks(), &mut canvas);
         assert_eq!(
             region.writes,
             vec![
@@ -175,9 +180,17 @@ mod tests {
         for y in 0..=4 {
             region.seed_layer(y, GRAVEL);
         }
+        let world = region.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = LegacyRandom::new(7);
         let mut spawns = Vec::new();
         let mut canvas = PieceCanvas {
-            volume: &mut region,
+            site: Site {
+                volume: &mut region,
+                states: &world,
+                denied: &mut denied,
+                rng: &mut rng,
+            },
             spawns: &mut spawns,
             bounds: PieceBox::new(BoundingBox::from_corners(
                 BlockPos::new(9, 90, 9),
@@ -190,8 +203,7 @@ mod tests {
             },
             keep: None,
         };
-        let mut rng = LegacyRandom::new(7);
-        paint_buried_treasure(&blocks(), &mut canvas, &mut rng);
+        paint_buried_treasure(&blocks(), &mut canvas);
         assert!(region.writes.is_empty());
         assert!(region.block_entities.is_empty());
         assert_eq!(rng, LegacyRandom::new(7));

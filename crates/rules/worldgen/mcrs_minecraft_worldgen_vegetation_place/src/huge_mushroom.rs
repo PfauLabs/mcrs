@@ -3,8 +3,7 @@ use std::sync::Arc;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -30,24 +29,23 @@ pub struct CompiledHugeMushroom {
 
 pub fn place_huge_mushroom<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let mut height = rng.next_i32_bound(3) + 4;
-    if rng.next_i32_bound(12) == 0 {
+    let mut height = site.rng.next_i32_bound(3) + 4;
+    if site.rng.next_i32_bound(12) == 0 {
         height *= 2;
     }
-    if !valid_position(cfg, volume, at, height) {
+    if !valid_position(cfg, site, at, height) {
         return false;
     }
     match cfg.cap {
-        MushroomCap::Brown => brown_cap(cfg, volume, rng, at, height),
-        MushroomCap::Red => red_cap(cfg, volume, rng, at, height),
+        MushroomCap::Brown => brown_cap(cfg, site, at, height),
+        MushroomCap::Red => red_cap(cfg, site, at, height),
     }
     for dy in 0..height {
-        let state = cfg.stem_provider.state(volume, rng, at);
-        place_block(cfg, volume, at + IVec3::Y * dy, state);
+        let state = cfg.stem_provider.state(site, at);
+        place_block(cfg, site, at + IVec3::Y * dy, state);
     }
     true
 }
@@ -75,23 +73,23 @@ impl CompiledHugeMushroom {
 
 fn valid_position<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     at: BlockPos,
     height: i32,
 ) -> bool {
-    let extent = volume.extent();
+    let extent = site.volume.extent();
     if at.y < extent.min_y + 1 || at.y + height + 1 > extent.min_y + extent.depth - 1 {
         return false;
     }
-    if !cfg.can_place_on.test(volume, at - IVec3::Y) {
+    if !cfg.can_place_on.test(site, at - IVec3::Y) {
         return false;
     }
     for dy in 0..=height {
         let radius = cfg.scan_radius(dy, height);
         for dx in -radius..=radius {
             for dz in -radius..=radius {
-                let state = volume.get(at + IVec3::new(dx, dy, dz));
-                if !volume.world().air_states.contains(state.0 as usize)
+                let state = site.get(at + IVec3::new(dx, dy, dz));
+                if !site.states.air_states.contains(state.0 as usize)
                     && !cfg.leaves.contains(state.0 as usize)
                 {
                     return false;
@@ -104,8 +102,7 @@ fn valid_position<W: WorldGenVolume>(
 
 fn brown_cap<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
     height: i32,
 ) {
@@ -123,20 +120,19 @@ fn brown_cap<W: WorldGenVolume>(
             let east = max_x || (z_edge && dx == radius - 1);
             let north = min_z || (x_edge && dz == 1 - radius);
             let south = max_z || (x_edge && dz == radius - 1);
-            let state = cfg.cap_provider.state(volume, rng, at);
+            let state = cfg.cap_provider.state(site, at);
             let state = cfg
                 .tables
                 .mushroom_faces
                 .with_faces(state, None, west, east, north, south);
-            place_block(cfg, volume, at + IVec3::new(dx, height, dz), state);
+            place_block(cfg, site, at + IVec3::new(dx, height, dz), state);
         }
     }
 }
 
 fn red_cap<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
     height: i32,
 ) {
@@ -154,7 +150,7 @@ fn red_cap<W: WorldGenVolume>(
                 if dy < height && x_edge == z_edge {
                     continue;
                 }
-                let state = cfg.cap_provider.state(volume, rng, at);
+                let state = cfg.cap_provider.state(site, at);
                 let state = cfg.tables.mushroom_faces.with_faces(
                     state,
                     Some(dy >= height - 1),
@@ -163,7 +159,7 @@ fn red_cap<W: WorldGenVolume>(
                     dz < -center,
                     dz > center,
                 );
-                place_block(cfg, volume, at + IVec3::new(dx, dy, dz), state);
+                place_block(cfg, site, at + IVec3::new(dx, dy, dz), state);
             }
         }
     }
@@ -171,21 +167,21 @@ fn red_cap<W: WorldGenVolume>(
 
 fn place_block<W: WorldGenVolume>(
     cfg: &CompiledHugeMushroom,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     state: VoxelId,
 ) {
-    let current = volume.get(pos);
-    if volume.world().air_states.contains(current.0 as usize)
+    let current = site.get(pos);
+    if site.states.air_states.contains(current.0 as usize)
         || cfg.replaceable_by_mushrooms.contains(current.0 as usize)
     {
-        volume.set(pos, state);
+        site.set(pos, state);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -238,6 +234,23 @@ mod tests {
         volume
     }
 
+    fn place(
+        cfg: &CompiledHugeMushroom,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_huge_mushroom(cfg, &mut site, at)
+    }
+
     fn height_of(seed: u64) -> i32 {
         let mut rng = WorldgenRandom::new(seed);
         let mut height = rng.next_i32_bound(3) + 4;
@@ -252,7 +265,7 @@ mod tests {
         let cfg = config(MushroomCap::Brown, 3);
         let mut volume = clearing();
         let mut rng = WorldgenRandom::new(0x00b2_0117);
-        assert!(place_huge_mushroom(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(0x00b2_0117);
         replay.next_i32_bound(3);
@@ -267,10 +280,10 @@ mod tests {
             .count();
         assert_eq!(cap_cells, 7 * 7 - 4, "a seven-wide plate less its corners");
         for dy in 0..height {
-            assert_eq!(volume.get(ORIGIN + IVec3::Y * dy), STEM);
+            assert_eq!(volume.voxel_in_area(ORIGIN + IVec3::Y * dy), STEM);
         }
         assert_eq!(
-            volume.get(ORIGIN + IVec3::new(-3, height, 0)),
+            volume.voxel_in_area(ORIGIN + IVec3::new(-3, height, 0)),
             VoxelId(CAP.0 + 1 + 0b01000),
             "the west rim carries only its west face"
         );
@@ -281,7 +294,7 @@ mod tests {
         let cfg = config(MushroomCap::Red, 2);
         let mut volume = clearing();
         let mut rng = WorldgenRandom::new(0x02ed_ca95);
-        assert!(place_huge_mushroom(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
         let height = height_of(0x02ed_ca95);
 
         for dy in height - 3..height {
@@ -308,7 +321,7 @@ mod tests {
             .blocks
             .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(5);
-        assert!(!place_huge_mushroom(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(5);
         replay.next_i32_bound(3);
@@ -326,7 +339,7 @@ mod tests {
             .blocks
             .insert((ORIGIN.x + 2, ORIGIN.y + height, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(5);
-        assert!(!place_huge_mushroom(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert!(volume.writes.is_empty());
     }
 }

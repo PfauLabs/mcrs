@@ -1,45 +1,43 @@
 use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_random::shuffle;
 
 pub fn place_coral_tree<W>(
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
-    mut place_block: impl FnMut(&mut W, &mut WorldgenRandom, BlockPos) -> bool,
+    mut place_block: impl FnMut(&mut Site<'_, W>, BlockPos) -> bool,
 ) -> bool
 where
     W: WorldGenVolume,
 {
-    let trunk_height = rng.next_i32_bound(3) + 1;
+    let trunk_height = site.rng.next_i32_bound(3) + 1;
     let mut top = origin;
     for _ in 0..trunk_height {
-        if !place_block(volume, rng, top) {
+        if !place_block(site, top) {
             return true;
         }
         top += IVec3::Y;
     }
 
-    let branches = rng.next_i32_bound(3) + 2;
+    let branches = site.rng.next_i32_bound(3) + 2;
     let mut directions = Direction::HORIZONTAL;
-    shuffle(&mut directions, rng);
+    shuffle(&mut directions, site.rng);
 
     for direction in directions.iter().take(branches as usize) {
         let mut pos = top + direction.normal();
-        let branch_height = rng.next_i32_bound(5) + 2;
+        let branch_height = site.rng.next_i32_bound(5) + 2;
         let mut segment = 0;
         for rung in 0..branch_height {
-            if !place_block(volume, rng, pos) {
+            if !place_block(site, pos) {
                 break;
             }
             segment += 1;
             pos += IVec3::Y;
-            if rung == 0 || (segment >= 2 && rng.next_f32() < 0.25) {
+            if rung == 0 || (segment >= 2 && site.rng.next_f32() < 0.25) {
                 pos += direction.normal();
                 segment = 0;
             }
@@ -49,45 +47,44 @@ where
 }
 
 pub fn place_coral_claw<W>(
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
-    mut place_block: impl FnMut(&mut W, &mut WorldgenRandom, BlockPos) -> bool,
+    mut place_block: impl FnMut(&mut Site<'_, W>, BlockPos) -> bool,
 ) -> bool
 where
     W: WorldGenVolume,
 {
-    if !place_block(volume, rng, origin) {
+    if !place_block(site, origin) {
         return false;
     }
     let claw = Direction::HORIZONTAL
-        .get(rng.next_i32_bound(4) as usize)
+        .get(site.rng.next_i32_bound(4) as usize)
         .copied()
         .unwrap_or(Direction::North);
-    let branches = rng.next_i32_bound(2) + 2;
+    let branches = site.rng.next_i32_bound(2) + 2;
     let mut directions = [
         claw,
         Rotation::Clockwise90.rotate(claw),
         Rotation::Counterclockwise90.rotate(claw),
     ];
-    shuffle(&mut directions, rng);
+    shuffle(&mut directions, site.rng);
 
     for direction in directions.iter().take(branches as usize) {
-        let sideways = rng.next_i32_bound(2) + 1;
+        let sideways = site.rng.next_i32_bound(2) + 1;
         let mut pos = origin + direction.normal();
         let (segment_direction, inward) = if *direction == claw {
-            (claw, rng.next_i32_bound(3) + 2)
+            (claw, site.rng.next_i32_bound(3) + 2)
         } else {
             pos += IVec3::Y;
-            let picked = match rng.next_i32_bound(2) {
+            let picked = match site.rng.next_i32_bound(2) {
                 0 => *direction,
                 _ => Direction::Up,
             };
-            (picked, rng.next_i32_bound(3) + 3)
+            (picked, site.rng.next_i32_bound(3) + 3)
         };
 
         for _ in 0..sideways {
-            if !place_block(volume, rng, pos) {
+            if !place_block(site, pos) {
                 break;
             }
             pos += segment_direction.normal();
@@ -96,10 +93,10 @@ where
 
         for _ in 0..inward {
             pos += claw.normal();
-            if !place_block(volume, rng, pos) {
+            if !place_block(site, pos) {
                 break;
             }
-            if rng.next_f32() < 0.25 {
+            if site.rng.next_f32() < 0.25 {
                 pos += IVec3::Y;
             }
         }
@@ -110,22 +107,43 @@ where
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
 
     use super::*;
     use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+
+    fn grow(
+        shape: impl FnOnce(&mut Site<'_, FakeVolume>) -> bool,
+        rng: &mut WorldgenRandom,
+    ) -> bool {
+        let mut volume = FakeVolume::default();
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        shape(&mut site)
+    }
 
     const AT: BlockPos = BlockPos::new(0, 60, 0);
 
     #[test]
     fn a_coral_tree_offers_its_trunk_upward_from_the_origin() {
         let mut seen: Vec<BlockPos> = Vec::new();
-        let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(3);
 
-        assert!(place_coral_tree(&mut volume, &mut rng, AT, |_, _, pos| {
-            seen.push(pos);
-            true
-        }));
+        assert!(grow(
+            |site| {
+                place_coral_tree(site, AT, |_, pos| {
+                    seen.push(pos);
+                    true
+                })
+            },
+            &mut rng,
+        ));
 
         let trunk = WorldgenRandom::new(3).next_i32_bound(3) + 1;
         assert_eq!(
@@ -137,13 +155,17 @@ mod tests {
     #[test]
     fn a_refused_trunk_stops_the_tree_after_one_placement() {
         let mut seen: Vec<BlockPos> = Vec::new();
-        let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(3);
 
-        assert!(place_coral_tree(&mut volume, &mut rng, AT, |_, _, pos| {
-            seen.push(pos);
-            false
-        }));
+        assert!(grow(
+            |site| {
+                place_coral_tree(site, AT, |_, pos| {
+                    seen.push(pos);
+                    false
+                })
+            },
+            &mut rng,
+        ));
 
         let mut replay = WorldgenRandom::new(3);
         replay.next_i32_bound(3);
@@ -154,14 +176,18 @@ mod tests {
     #[test]
     fn a_refused_origin_stops_the_claw_before_it_draws() {
         let mut seen: Vec<BlockPos> = Vec::new();
-        let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(5);
         let before = rng.clone();
 
-        assert!(!place_coral_claw(&mut volume, &mut rng, AT, |_, _, pos| {
-            seen.push(pos);
-            false
-        }));
+        assert!(!grow(
+            |site| {
+                place_coral_claw(site, AT, |_, pos| {
+                    seen.push(pos);
+                    false
+                })
+            },
+            &mut rng,
+        ));
 
         assert_eq!(rng, before);
         assert_eq!(seen, vec![AT]);
@@ -170,13 +196,17 @@ mod tests {
     #[test]
     fn a_coral_claw_walks_every_branch_in_shuffled_order() {
         let mut seen: Vec<BlockPos> = Vec::new();
-        let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(5);
 
-        assert!(place_coral_claw(&mut volume, &mut rng, AT, |_, _, pos| {
-            seen.push(pos);
-            pos == AT
-        }));
+        assert!(grow(
+            |site| {
+                place_coral_claw(site, AT, |_, pos| {
+                    seen.push(pos);
+                    pos == AT
+                })
+            },
+            &mut rng,
+        ));
 
         let mut replay = WorldgenRandom::new(5);
         let claw = Direction::HORIZONTAL[replay.next_i32_bound(4) as usize];

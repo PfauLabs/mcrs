@@ -42,6 +42,7 @@ use mcrs_minecraft_registry_fixtures::biome_registry;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structure_place::place_element;
@@ -881,18 +882,23 @@ mod exhaustive {
                     placement.floor,
                 )?;
                 let world = region.world.clone();
-                let mut run = program.run(&world, RunScratch::default());
+                let mut run = program.run(RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
+                let mut denied = DeniedAccesses::default();
                 let placed = place_element(
                     program,
                     &mut run,
-                    &mut region,
+                    &mut Site {
+                        volume: &mut region,
+                        states: &world,
+                        denied: &mut denied,
+                        rng: &mut rng,
+                    },
                     element,
                     IVec3::from_array(case.position),
                     IVec3::from_array(case.reference),
                     rotation,
                     case.clip,
-                    &mut rng,
                     liquid,
                 );
                 let entities = std::mem::take(&mut region.block_entities);
@@ -956,12 +962,17 @@ mod exhaustive {
                     placement.floor,
                 )?;
                 let world = region.world.clone();
-                let mut run = program.run(&world, RunScratch::default());
+                let mut run = program.run(RunScratch::default());
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
+                let mut denied = DeniedAccesses::default();
                 let placed = generator.place(
                     &mut run,
-                    &mut region,
-                    &mut rng,
+                    &mut Site {
+                        volume: &mut region,
+                        states: &world,
+                        denied: &mut denied,
+                        rng: &mut rng,
+                    },
                     IVec3::from_array(case.position).into(),
                     &|_| true,
                 );
@@ -1026,7 +1037,9 @@ mod exhaustive {
                     BlockPos::new(63, 319, 63),
                     placement.floor,
                 )?;
+                let world = region.world.clone();
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
+                let mut denied = DeniedAccesses::default();
                 let placed = place_template(
                     &Placement {
                         template,
@@ -1043,8 +1056,12 @@ mod exhaustive {
                         liquid: LiquidSettings::ApplyWaterlogging,
                         entities: EntitySpawning::Skip,
                     },
-                    &mut region,
-                    &mut rng,
+                    &mut Site {
+                        volume: &mut region,
+                        states: &world,
+                        denied: &mut denied,
+                        rng: &mut rng,
+                    },
                     &mut Vec::new(),
                 );
                 let outcome = Outcome {

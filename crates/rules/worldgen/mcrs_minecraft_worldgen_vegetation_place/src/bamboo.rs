@@ -2,8 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]
@@ -20,20 +19,19 @@ pub struct CompiledBamboo {
 
 pub fn place_bamboo<W: WorldGenVolume>(
     cfg: &CompiledBamboo,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if !volume.is_air(at) {
+    if !site.is_air(at) {
         return false;
     }
-    if !volume.holds(&cfg.supports_bamboo, at - IVec3::Y) {
+    if !site.holds(&cfg.supports_bamboo, at - IVec3::Y) {
         return true;
     }
 
-    let height = rng.next_i32_bound(12) + 5;
-    if rng.next_f32() < cfg.probability {
-        let radius = rng.next_i32_bound(4) + 1;
+    let height = site.rng.next_i32_bound(12) + 5;
+    if site.rng.next_f32() < cfg.probability {
+        let radius = site.rng.next_i32_bound(4) + 1;
         for x in at.x - radius..=at.x + radius {
             for z in at.z - radius..=at.z + radius {
                 let dx = x - at.x;
@@ -41,9 +39,9 @@ pub fn place_bamboo<W: WorldGenVolume>(
                 if dx * dx + dz * dz > radius * radius {
                     continue;
                 }
-                let y = volume.height(HeightmapName::WorldSurface, x, z) - 1;
-                if volume.holds(&cfg.beneath_podzol_replaceable, BlockPos::new(x, y, z)) {
-                    volume.set(BlockPos::new(x, y, z), cfg.podzol);
+                let y = site.height(HeightmapName::WorldSurface, x, z) - 1;
+                if site.holds(&cfg.beneath_podzol_replaceable, BlockPos::new(x, y, z)) {
+                    site.set(BlockPos::new(x, y, z), cfg.podzol);
                 }
             }
         }
@@ -51,24 +49,24 @@ pub fn place_bamboo<W: WorldGenVolume>(
 
     let mut y = at.y;
     for _ in 0..height {
-        if !volume.is_air(BlockPos::new(at.x, y, at.z)) {
+        if !site.is_air(BlockPos::new(at.x, y, at.z)) {
             break;
         }
-        volume.set(BlockPos::new(at.x, y, at.z), cfg.trunk);
+        site.set(BlockPos::new(at.x, y, at.z), cfg.trunk);
         y += 1;
     }
 
     if y - at.y >= 3 {
-        volume.set(BlockPos::new(at.x, y, at.z), cfg.final_large);
-        volume.set(BlockPos::new(at.x, y - 1, at.z), cfg.top_large);
-        volume.set(BlockPos::new(at.x, y - 2, at.z), cfg.top_small);
+        site.set(BlockPos::new(at.x, y, at.z), cfg.final_large);
+        site.set(BlockPos::new(at.x, y - 1, at.z), cfg.top_large);
+        site.set(BlockPos::new(at.x, y - 2, at.z), cfg.top_small);
     }
     true
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -108,12 +106,29 @@ mod tests {
         volume
     }
 
+    fn place(
+        cfg: &CompiledBamboo,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_bamboo(cfg, &mut site, at)
+    }
+
     #[test]
     fn a_stalk_grows_to_its_height_and_the_disc_costs_one_more_draw() {
         let cfg = config(1.0);
         let mut volume = ground();
         let mut rng = WorldgenRandom::new(0x2b00_b1e5);
-        assert!(place_bamboo(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(0x2b00_b1e5);
         let height = replay.next_i32_bound(12) + 5;
@@ -126,20 +141,20 @@ mod tests {
 
         let top = ORIGIN.y + height;
         assert_eq!(
-            volume.get(BlockPos::new(ORIGIN.x, top, ORIGIN.z)),
+            volume.voxel_in_area(BlockPos::new(ORIGIN.x, top, ORIGIN.z)),
             FINAL_LARGE
         );
         assert_eq!(
-            volume.get(BlockPos::new(ORIGIN.x, top - 1, ORIGIN.z)),
+            volume.voxel_in_area(BlockPos::new(ORIGIN.x, top - 1, ORIGIN.z)),
             TOP_LARGE
         );
         assert_eq!(
-            volume.get(BlockPos::new(ORIGIN.x, top - 2, ORIGIN.z)),
+            volume.voxel_in_area(BlockPos::new(ORIGIN.x, top - 2, ORIGIN.z)),
             TOP_SMALL
         );
-        assert_eq!(volume.get(ORIGIN), TRUNK);
+        assert_eq!(volume.voxel_in_area(ORIGIN), TRUNK);
         assert_eq!(
-            volume.get(ORIGIN - IVec3::Y),
+            volume.voxel_in_area(ORIGIN - IVec3::Y),
             PODZOL,
             "the disc replaces the ground it stands on"
         );
@@ -150,7 +165,7 @@ mod tests {
         let cfg = config(0.0);
         let mut volume = ground();
         let mut rng = WorldgenRandom::new(99);
-        assert!(place_bamboo(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(99);
         replay.next_i32_bound(12);
@@ -170,7 +185,7 @@ mod tests {
             volume.blocks.insert((ORIGIN.x, stone_at, ORIGIN.z), STONE);
             let mut rng = WorldgenRandom::new(7);
             let before = rng.clone();
-            assert_eq!(place_bamboo(&cfg, &mut volume, &mut rng, ORIGIN), succeeds);
+            assert_eq!(place(&cfg, &mut volume, &mut rng, ORIGIN), succeeds);
             assert_eq!(rng, before);
             assert!(volume.writes.is_empty());
         }
@@ -184,7 +199,7 @@ mod tests {
             .blocks
             .insert((ORIGIN.x, ORIGIN.y + 2, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(5150);
-        assert!(place_bamboo(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert!(
             volume
                 .writes

@@ -1,8 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -19,27 +18,26 @@ pub struct CompiledNeighborSpread {
 
 pub fn place_random_neighbor_spread<W: WorldGenVolume>(
     cfg: &CompiledNeighborSpread,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let state = cfg.block.state(volume, rng, at);
-    volume.set(at, state);
+    let state = cfg.block.state(site, at);
+    site.set(at, state);
 
-    let attempts = cfg.attempts.sample(rng);
+    let attempts = cfg.attempts.sample(site.rng);
     for _ in 0..attempts {
-        let x = cfg.xz_offset.sample(rng);
-        let y = cfg.y_offset.sample(rng);
-        let z = cfg.xz_offset.sample(rng);
+        let x = cfg.xz_offset.sample(site.rng);
+        let y = cfg.y_offset.sample(site.rng);
+        let z = cfg.xz_offset.sample(site.rng);
         let pos = at + IVec3::new(x, y, z);
-        if !cfg.can_replace.test(volume, pos) {
+        if !cfg.can_replace.test(site, pos) {
             continue;
         }
 
         let mut neighbours = 0;
         for direction in Direction::ALL {
             let neighbour = pos + direction.normal();
-            if volume.holds(&cfg.accepted_neighbors, neighbour) {
+            if site.holds(&cfg.accepted_neighbors, neighbour) {
                 neighbours += 1;
             }
             if neighbours > 1 {
@@ -48,8 +46,8 @@ pub fn place_random_neighbor_spread<W: WorldGenVolume>(
         }
 
         if neighbours == 1 {
-            let state = cfg.block.state(volume, rng, pos);
-            volume.set(pos, state);
+            let state = cfg.block.state(site, pos);
+            site.set(pos, state);
         }
     }
     true
@@ -58,7 +56,7 @@ pub fn place_random_neighbor_spread<W: WorldGenVolume>(
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_random::Random;
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -90,18 +88,29 @@ mod tests {
         }
     }
 
+    fn place(
+        cfg: &CompiledNeighborSpread,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_random_neighbor_spread(cfg, &mut site, AT)
+    }
+
     #[test]
     fn every_attempt_draws_its_three_offsets_in_order() {
         let cfg = config(12);
         let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(2024);
 
-        assert!(place_random_neighbor_spread(
-            &cfg,
-            &mut volume,
-            &mut rng,
-            AT
-        ));
+        assert!(place(&cfg, &mut volume, &mut rng));
 
         let mut replay = WorldgenRandom::new(2024);
         for _ in 0..12 {
@@ -127,7 +136,7 @@ mod tests {
         let mut volume = FakeVolume::with([((AT.x, AT.y + 2, AT.z), GLOWSTONE)]);
         let mut rng = WorldgenRandom::new(7);
 
-        place_random_neighbor_spread(&cfg, &mut volume, &mut rng, AT);
+        place(&cfg, &mut volume, &mut rng);
 
         assert_eq!(
             volume.writes,

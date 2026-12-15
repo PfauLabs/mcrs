@@ -6,7 +6,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::BlockResolver;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::{SharedNoise, StateProvider};
@@ -79,11 +79,10 @@ fn inv_sqrt(value: f64) -> f64 {
 
 pub fn place_geode<W: WorldGenVolume>(
     config: &CompiledGeode,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool {
-    let point_count = config.distribution_points.sample(rng);
+    let point_count = config.distribution_points.sample(site.rng);
     let crack_adjustment = f64::from(point_count) / f64::from(config.outer_wall_distance_max);
     let inner_air = inv_sqrt(config.filling_thickness);
     let innermost_layer = inv_sqrt(config.inner_layer_thickness + crack_adjustment);
@@ -91,20 +90,20 @@ pub fn place_geode<W: WorldGenVolume>(
     let outer_crust = inv_sqrt(config.outer_layer_thickness + crack_adjustment);
     let crack_size = inv_sqrt(
         config.base_crack_size
-            + rng.next_f64() / 2.0
+            + site.rng.next_f64() / 2.0
             + if point_count > 3 {
                 crack_adjustment
             } else {
                 0.0
             },
     );
-    let crack = f64::from(rng.next_f32()) < config.generate_crack_chance;
+    let crack = f64::from(site.rng.next_f32()) < config.generate_crack_chance;
 
-    let Some(points) = sample_points(config, volume, rng, origin, point_count) else {
+    let Some(points) = sample_points(config, site, origin, point_count) else {
         return false;
     };
     let crack_points = if crack {
-        crack_points(rng, origin, point_count)
+        crack_points(site.rng, origin, point_count)
     } else {
         Vec::new()
     };
@@ -128,8 +127,8 @@ pub fn place_geode<W: WorldGenVolume>(
                     continue;
                 }
                 if shell >= inner_air {
-                    let state = config.filling.state(volume, rng, pos);
-                    volume.set_unless(&config.cannot_replace, pos, state);
+                    let state = config.filling.state(site, pos);
+                    site.set_unless(&config.cannot_replace, pos, state);
                     continue;
                 }
                 let mut crack_distance = 0.0;
@@ -140,40 +139,40 @@ pub fn place_geode<W: WorldGenVolume>(
                     ) + noise;
                 }
                 if crack && crack_distance >= crack_size {
-                    volume.set_unless(&config.cannot_replace, pos, volume.world().air);
+                    site.set_unless(&config.cannot_replace, pos, site.states.air);
                 } else if shell >= innermost_layer {
-                    let alternate = f64::from(rng.next_f32()) < config.use_alternate_layer0_chance;
+                    let alternate =
+                        f64::from(site.rng.next_f32()) < config.use_alternate_layer0_chance;
                     let provider = if alternate {
                         &config.alternate_inner_layer
                     } else {
                         &config.inner_layer
                     };
-                    let state = provider.state(volume, rng, pos);
-                    volume.set_unless(&config.cannot_replace, pos, state);
+                    let state = provider.state(site, pos);
+                    site.set_unless(&config.cannot_replace, pos, state);
                     if (!config.placements_require_layer0_alternate || alternate)
-                        && f64::from(rng.next_f32()) < config.use_potential_placements_chance
+                        && f64::from(site.rng.next_f32()) < config.use_potential_placements_chance
                     {
                         crystal_spots.push(pos);
                     }
                 } else if shell >= inner_crust {
-                    let state = config.middle_layer.state(volume, rng, pos);
-                    volume.set_unless(&config.cannot_replace, pos, state);
+                    let state = config.middle_layer.state(site, pos);
+                    site.set_unless(&config.cannot_replace, pos, state);
                 } else if shell >= outer_crust {
-                    let state = config.outer_layer.state(volume, rng, pos);
-                    volume.set_unless(&config.cannot_replace, pos, state);
+                    let state = config.outer_layer.state(site, pos);
+                    site.set_unless(&config.cannot_replace, pos, state);
                 }
             }
         }
     }
 
-    grow_crystals(config, volume, rng, crystal_spots);
+    grow_crystals(config, site, crystal_spots);
     true
 }
 
 fn sample_points<W: WorldGenVolume>(
     config: &CompiledGeode,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
     point_count: i32,
 ) -> Option<Vec<(BlockPos, i32)>> {
@@ -181,19 +180,19 @@ fn sample_points<W: WorldGenVolume>(
     let mut invalid = 0;
     for _ in 0..point_count {
         let offset = IVec3::new(
-            config.outer_wall_distance.sample(rng),
-            config.outer_wall_distance.sample(rng),
-            config.outer_wall_distance.sample(rng),
+            config.outer_wall_distance.sample(site.rng),
+            config.outer_wall_distance.sample(site.rng),
+            config.outer_wall_distance.sample(site.rng),
         );
         let pos = origin + offset;
-        let state = volume.get(pos).0 as usize;
-        if volume.world().air_states.contains(state) || config.invalid_blocks.contains(state) {
+        let state = site.get(pos).0 as usize;
+        if site.states.air_states.contains(state) || config.invalid_blocks.contains(state) {
             invalid += 1;
             if invalid > config.invalid_blocks_threshold {
                 return None;
             }
         }
-        points.push((pos, config.point_offset.sample(rng)));
+        points.push((pos, config.point_offset.sample(site.rng)));
     }
     Some(points)
 }
@@ -215,25 +214,24 @@ fn crack_points(rng: &mut WorldgenRandom, origin: BlockPos, point_count: i32) ->
 
 fn grow_crystals<W: WorldGenVolume>(
     config: &CompiledGeode,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     crystal_spots: Vec<BlockPos>,
 ) {
     for spot in crystal_spots {
-        let Some(crystal) = config
-            .inner_placements
-            .get(rng.next_i32_bound(config.inner_placements.len() as i32) as usize)
-        else {
+        let Some(crystal) = config.inner_placements.get(
+            site.rng
+                .next_i32_bound(config.inner_placements.len() as i32) as usize,
+        ) else {
             continue;
         };
         for (direction, &[dry, wet]) in Direction::ALL.into_iter().zip(&crystal.states) {
             let at = spot + direction.normal();
-            let target = volume.get(at).0 as usize;
+            let target = site.get(at).0 as usize;
             if !config.cluster_growable.contains(target) {
                 continue;
             }
-            let waterlogged = volume.world().any_source_fluid.contains(target);
-            volume.set_unless(
+            let waterlogged = site.states.any_source_fluid.contains(target);
+            site.set_unless(
                 &config.cannot_replace,
                 at,
                 if waterlogged { wet } else { dry },
@@ -245,7 +243,7 @@ fn grow_crystals<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
     use std::sync::Arc;
 
     use mcrs_minecraft_noise::normal;
@@ -301,6 +299,21 @@ mod tests {
         }
     }
 
+    fn with_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let states = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        run(&mut Site {
+            volume,
+            states: &states,
+            denied: &mut denied,
+            rng,
+        })
+    }
+
     const ORIGIN: BlockPos = BlockPos::new(0, 30, 0);
 
     fn solid_rock() -> FakeVolume {
@@ -321,7 +334,9 @@ mod tests {
         let config = amethyst_geode();
         let mut rng = WorldgenRandom::new(11);
         let mut replay = rng.clone();
-        assert!(!place_geode(&config, &mut volume, &mut rng, ORIGIN));
+        assert!(!with_site(&mut volume, &mut rng, |site| place_geode(
+            &config, site, ORIGIN
+        )));
 
         let points = config.distribution_points.sample(&mut replay);
         assert!(points >= 3);
@@ -344,7 +359,9 @@ mod tests {
         config.use_alternate_layer0_chance = 0.0;
         config.placements_require_layer0_alternate = true;
         let mut rng = WorldgenRandom::new(0x0009_e0de);
-        place_geode(&config, &mut volume, &mut rng, ORIGIN);
+        with_site(&mut volume, &mut rng, |site| {
+            place_geode(&config, site, ORIGIN)
+        });
         assert!(
             !volume.writes.iter().any(|(_, state)| *state == CLUSTER),
             "no budding block means no crystal"
@@ -355,12 +372,11 @@ mod tests {
     fn geode_draw_count_anchor() {
         let mut volume = solid_rock();
         let mut rng = WorldgenRandom::new(0x0009_e0de);
-        assert!(place_geode(
+        assert!(with_site(&mut volume, &mut rng, |site| place_geode(
             &amethyst_geode(),
-            &mut volume,
-            &mut rng,
+            site,
             ORIGIN
-        ));
+        )));
         for expected in [SMOOTH_BASALT, CALCITE, AMETHYST, AIR] {
             assert!(
                 volume.writes.iter().any(|(_, state)| *state == expected),

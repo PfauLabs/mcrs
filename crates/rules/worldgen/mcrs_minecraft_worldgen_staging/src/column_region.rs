@@ -18,8 +18,7 @@ use mcrs_minecraft_volume::{
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    AccessKind, DeniedAccesses, GenerationKinds, Reach, WorldGenVolume, WorldStates,
-    scan_height_at_least, set_held,
+    GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -152,7 +151,6 @@ pub struct ColumnRegion<'a, D: Decoration> {
     snapshots: &'a RegionSnapshots,
     blocks: &'a mut ColumnBlocks,
     inputs: &'a RegionInputs,
-    world: &'a WorldStates,
     decoration: &'a D,
     state_count: usize,
     maps: Option<ColumnHeightmapSet>,
@@ -161,7 +159,6 @@ pub struct ColumnRegion<'a, D: Decoration> {
     block_entities: Vec<GeneratedBlockEntity>,
     entities: Vec<GeneratedEntity>,
     ticks: Vec<PendingTick<GenerationKinds>>,
-    denied_accesses: DeniedAccesses,
 }
 
 impl<'a, D: Decoration> ColumnRegion<'a, D> {
@@ -169,7 +166,6 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         snapshots: &'a RegionSnapshots,
         blocks: &'a mut ColumnBlocks,
         inputs: &'a RegionInputs,
-        world: &'a WorldStates,
         decoration: &'a D,
         cubes: &'a mut RingCubes,
     ) -> Self {
@@ -185,7 +181,6 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             snapshots,
             blocks,
             inputs,
-            world,
             decoration,
             state_count: inputs.blocks.state_count(),
             maps: snapshots[4].maps.clone(),
@@ -194,7 +189,6 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),
-            denied_accesses: DeniedAccesses::default(),
         }
     }
 
@@ -518,35 +512,20 @@ impl<D: Decoration> ScheduleTicks<GenerationKinds> for ColumnRegion<'_, D> {
 }
 
 impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
-    fn world(&self) -> &WorldStates {
-        self.world
+    fn voxel_in_area(&self, p: BlockPos) -> VoxelId {
+        VoxelId(self.voxel(p).number())
     }
 
-    fn denied_accesses(&mut self) -> &mut DeniedAccesses {
-        &mut self.denied_accesses
-    }
-
-    fn get(&mut self, p: BlockPos) -> VoxelId {
-        match self.reach(p) {
-            Reach::Area => VoxelId(self.voxel(p).number()),
-            Reach::OutsideExtent => self.world.void_air,
-            Reach::OutsideArea => {
-                self.denied_accesses
-                    .record(p, AccessKind::Read, Denied::Outside);
-                self.world.air
-            }
-        }
-    }
-
-    fn any_height_at_least(
-        &mut self,
+    fn reaches_height(
+        &self,
         kind: HeightmapName,
         xs: Range<i32>,
         zs: Range<i32>,
         floor: i32,
+        mut outside: impl FnMut(BlockPos),
     ) -> bool {
         if !matches!(kind, HeightmapName::OceanFloorWg) || xs.is_empty() || zs.is_empty() {
-            return scan_height_at_least(self, kind, xs, zs, floor);
+            return scan_height_at_least(self, kind, xs, zs, floor, outside);
         }
         let min_y = self.extent().min_y;
         let outside_reaches = min_y >= floor;
@@ -557,9 +536,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
                 let z_from = zs.start.max(chunk_z * 16);
                 let z_to = zs.end.min(chunk_z * 16 + 16);
                 let Some(slot) = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z)) else {
-                    let at = BlockPos::new(x_from, min_y, z_from);
-                    self.denied_accesses
-                        .record(at, AccessKind::Read, Denied::Outside);
+                    outside(BlockPos::new(x_from, min_y, z_from));
                     if outside_reaches {
                         return true;
                     }
@@ -583,28 +560,18 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         false
     }
 
-    fn set(&mut self, p: BlockPos, state: VoxelId) {
-        if self.reach(p) == Reach::OutsideExtent {
-            return;
-        }
-        let Some(state) = BlockStateId::checked(state.0, self.state_count) else {
-            return;
-        };
-        match self.access(SectionPos::from(p)).check_write() {
-            Ok(()) => {
-                self.set_voxel(p, state);
-            }
-            Err(why) => self.denied_accesses.record(p, AccessKind::Write, why),
-        }
+    fn write(&mut self, p: BlockPos, state: BlockStateId) -> Result<(), Denied> {
+        self.access(SectionPos::from(p)).check_write()?;
+        self.set_voxel(p, state);
+        Ok(())
     }
 
     fn extent(&self) -> HeightContext {
         self.inputs.height
     }
 
-    fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool {
-        let decoration = self.decoration;
-        decoration.would_survive(state, p, |q| self.get(q))
+    fn survives(&self, state: VoxelId, p: BlockPos, get: impl FnMut(BlockPos) -> VoxelId) -> bool {
+        self.decoration.would_survive(state, p, get)
     }
 }
 
@@ -616,9 +583,9 @@ pub fn run_region<D: Decoration>(
     starts: &[(ColumnPos, Start)],
     scratch: &mut RegionScratch<D::Scratch>,
 ) -> Vec<(ColumnPos, ColumnDelta)> {
-    let Some(world) = decoration.world_states() else {
+    if decoration.world_states().is_none() {
         return Vec::new();
-    };
+    }
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
     let RegionScratch {
@@ -628,7 +595,7 @@ pub fn run_region<D: Decoration>(
     } = scratch;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
-    let mut region = ColumnRegion::new(snapshots, column, inputs, world, decoration, cubes);
+    let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes);
     decoration.run(&mut region, rung, starts, host);
     region.finish()
 }

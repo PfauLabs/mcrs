@@ -1,7 +1,6 @@
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -22,14 +21,13 @@ pub struct CompiledBlockColumn {
 
 pub fn place_block_column<W: WorldGenVolume>(
     cfg: &CompiledBlockColumn,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
     let mut heights: Vec<i32> = cfg
         .layers
         .iter()
-        .map(|layer| layer.height.sample(rng))
+        .map(|layer| layer.height.sample(site.rng))
         .collect();
     let total: i32 = heights.iter().sum();
     if total == 0 {
@@ -38,7 +36,7 @@ pub fn place_block_column<W: WorldGenVolume>(
 
     let mut probe = at + cfg.direction.normal();
     for reached in 0..total {
-        if !cfg.allowed_placement.test(volume, probe) {
+        if !cfg.allowed_placement.test(site, probe) {
             truncate(&mut heights, total, reached, cfg.prioritize_tip);
             break;
         }
@@ -48,8 +46,8 @@ pub fn place_block_column<W: WorldGenVolume>(
     let mut place = at;
     for (layer, count) in cfg.layers.iter().zip(&heights) {
         for _ in 0..*count {
-            let state = layer.provider.state(volume, rng, place);
-            volume.set(place, state);
+            let state = layer.provider.state(site, place);
+            site.set(place, state);
             place += cfg.direction.normal();
         }
     }
@@ -80,7 +78,7 @@ mod tests {
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
-    use mcrs_minecraft_worldgen_feature::placer::single_state;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use super::*;
     use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
@@ -114,13 +112,30 @@ mod tests {
         }
     }
 
+    fn place(
+        cfg: &CompiledBlockColumn,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_block_column(cfg, &mut site, at)
+    }
+
     #[test]
     fn the_layer_heights_are_drawn_first_and_the_column_writes_bottom_up() {
         let cfg = config(true);
         let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(9);
 
-        assert!(place_block_column(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
 
         let mut replay = WorldgenRandom::new(9);
         let stem = replay.next_int_between_inclusive(2, 4);
@@ -144,7 +159,7 @@ mod tests {
             let mut volume = FakeVolume::with([((AT.x, AT.y + 2, AT.z), STONE)]);
             let mut rng = WorldgenRandom::new(3);
 
-            assert!(place_block_column(&cfg, &mut volume, &mut rng, AT));
+            assert!(place(&cfg, &mut volume, &mut rng, AT));
             let written: Vec<VoxelId> = volume.writes.iter().map(|(_, state)| *state).collect();
             assert_eq!(written, expected, "prioritize_tip = {prioritize_tip}");
         }
@@ -160,7 +175,7 @@ mod tests {
         let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(1);
 
-        assert!(!place_block_column(&cfg, &mut volume, &mut rng, AT));
+        assert!(!place(&cfg, &mut volume, &mut rng, AT));
         assert!(volume.writes.is_empty());
     }
 
@@ -172,7 +187,7 @@ mod tests {
         let mut volume = FakeVolume::default();
         let mut rng = WorldgenRandom::new(2);
 
-        assert!(place_block_column(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
             volume.writes,
             vec![

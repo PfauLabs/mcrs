@@ -1,7 +1,6 @@
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_tree_place::provider::StateProvider;
@@ -16,24 +15,23 @@ pub struct CompiledSingleBlockPillar {
 
 pub fn place_single_block_pillar<W>(
     config: &CompiledSingleBlockPillar,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
-    mut place_cap: impl FnMut(&mut W, &mut WorldgenRandom, BlockPos) -> bool,
+    mut place_cap: impl FnMut(&mut Site<'_, W>, BlockPos) -> bool,
 ) -> bool
 where
     W: WorldGenVolume,
 {
     let mut pos = origin;
-    while config.can_replace.test(volume, pos)
-        && rng.next_f32() < config.chance_to_continue
-        && volume.extent().contains(pos.y)
+    while config.can_replace.test(site, pos)
+        && site.rng.next_f32() < config.chance_to_continue
+        && site.volume.extent().contains(pos.y)
     {
-        let state = config.block.state(volume, rng, pos);
-        volume.set(pos, state);
+        let state = config.block.state(site, pos);
+        site.set(pos, state);
         pos += config.direction.normal();
     }
-    place_cap(volume, rng, pos + config.direction.opposite().normal());
+    place_cap(site, pos + config.direction.opposite().normal());
     true
 }
 
@@ -42,7 +40,7 @@ mod tests {
 
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::single_state;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
 
     use glam::IVec3;
 
@@ -52,6 +50,21 @@ mod tests {
     const BASALT: VoxelId = VoxelId(7);
     const STONE: VoxelId = VoxelId(8);
     const AT: BlockPos = BlockPos::new(2, 40, -5);
+
+    fn with_site<T>(
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
+    ) -> T {
+        let states = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        run(&mut Site {
+            volume,
+            states: &states,
+            denied: &mut denied,
+            rng,
+        })
+    }
 
     fn config(chance_to_continue: f32) -> CompiledSingleBlockPillar {
         CompiledSingleBlockPillar {
@@ -72,16 +85,12 @@ mod tests {
         let mut rng = WorldgenRandom::new(13);
         let mut capped = Vec::new();
 
-        assert!(place_single_block_pillar(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT,
-            |_, _, pos| {
+        assert!(with_site(&mut volume, &mut rng, |site| {
+            place_single_block_pillar(&config, site, AT, |_, pos| {
                 capped.push(pos);
                 true
-            }
-        ));
+            })
+        }));
 
         let floor = volume.extent().min_y;
         let written: Vec<i32> = volume.writes.iter().map(|((_, y, _), _)| *y).collect();
@@ -107,16 +116,12 @@ mod tests {
         let before = rng.clone();
         let mut capped = Vec::new();
 
-        assert!(place_single_block_pillar(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT,
-            |_, _, pos| {
+        assert!(with_site(&mut volume, &mut rng, |site| {
+            place_single_block_pillar(&config, site, AT, |_, pos| {
                 capped.push(pos);
                 true
-            }
-        ));
+            })
+        }));
 
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
@@ -130,16 +135,12 @@ mod tests {
         let mut rng = WorldgenRandom::new(2);
         let mut capped = Vec::new();
 
-        assert!(place_single_block_pillar(
-            &config,
-            &mut volume,
-            &mut rng,
-            AT,
-            |_, _, pos| {
+        assert!(with_site(&mut volume, &mut rng, |site| {
+            place_single_block_pillar(&config, site, AT, |_, pos| {
                 capped.push(pos);
                 true
-            }
-        ));
+            })
+        }));
 
         let mut replay = WorldgenRandom::new(2);
         replay.next_f32();

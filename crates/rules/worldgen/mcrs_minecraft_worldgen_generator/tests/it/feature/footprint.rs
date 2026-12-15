@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
+use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_volume::{Access, BlockVolume, BlockVolumeMut, Denied, Unavailable, Volume};
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::ColumnPos;
@@ -76,32 +77,33 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut blocks, &inputs, &decoration, &mut cubes);
+    let mut denied = DeniedAccesses::default();
+    let mut rng = WorldgenRandom::new(0);
+    let mut site = Site {
+        volume: &mut region,
+        states: world_states(),
+        denied: &mut denied,
+        rng: &mut rng,
+    };
     for (name, read, [x, y, z], recorded) in cases {
         let at = BlockPos::new(x, y, z);
         match read {
-            Read::Block => assert_eq!(region.get(at), world_states().air, "{name} at {at}"),
+            Read::Block => assert_eq!(site.get(at), world_states().air, "{name} at {at}"),
             Read::Biome => {
-                region.biome(at);
+                site.biome(at);
             }
             Read::Height => {
-                let min_y = region.extent().min_y;
+                let min_y = site.volume.extent().min_y;
                 assert_eq!(
-                    region.height(HeightmapName::MotionBlocking, x, z),
+                    site.height(HeightmapName::MotionBlocking, x, z),
                     min_y,
                     "{name} at {at}"
                 );
             }
             Read::HeightScan => {
-                let floor = region.extent().min_y + 1;
-                let reaches = region.any_height_at_least(
+                let floor = site.volume.extent().min_y + 1;
+                let reaches = site.any_height_at_least(
                     HeightmapName::OceanFloorWg,
                     x..x + 8,
                     z..z + 1,
@@ -110,13 +112,13 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
                 assert!(!reaches, "{name} at {at}");
             }
         }
-        assert_eq!(region.denied_accesses().count(), recorded, "{name} at {at}");
+        assert_eq!(site.denied.count(), recorded, "{name} at {at}");
     }
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
-    region.set(BlockPos::new(-33, 4, 0), dirt);
-    assert_eq!(region.denied_accesses().count(), 5);
+    site.set(BlockPos::new(-33, 4, 0), dirt);
+    assert_eq!(site.denied.count(), 5);
     assert_eq!(
-        region.denied_accesses().first(),
+        site.denied.first(),
         Some(DeniedAccess {
             at: BlockPos::new(0, 8, -17),
             kind: AccessKind::Read,
@@ -135,14 +137,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut blocks, &inputs, &decoration, &mut cubes);
     let state = corpus().default_state("minecraft:stone").unwrap();
     let (bottom, top) = (0, 15);
     let corners: [((i32, i32), &[(i32, i32)]); 4] = [
@@ -157,8 +152,16 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
             assert_eq!(region.access(SectionPos::from(at)), Access::Write, "{at}");
             assert_eq!(region.set_block(at, state), Ok(BlockStateId::AIR), "{at}");
             assert_eq!(region.block(at), Ok(state), "{at}");
-            region.set(at, VoxelId(state.number()));
-            assert_eq!(region.get(at), VoxelId(state.number()), "{at}");
+            let mut denied = DeniedAccesses::default();
+            let mut rng = WorldgenRandom::new(0);
+            let mut site = Site {
+                volume: &mut region,
+                states: world_states(),
+                denied: &mut denied,
+                rng: &mut rng,
+            };
+            site.set(at, VoxelId(state.number()));
+            assert_eq!(site.get(at), VoxelId(state.number()), "{at}");
         }
         for &(dx, dz) in outward {
             let past = BlockPos::new(x + dx, bottom, z + dz);
@@ -213,14 +216,7 @@ fn a_rewrite_answers_the_earlier_write() {
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut blocks, &inputs, &decoration, &mut cubes);
     let (first, second) = (
         corpus().default_state("minecraft:dirt").unwrap(),
         corpus().default_state("minecraft:gravel").unwrap(),
@@ -266,51 +262,52 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut blocks, &inputs, &decoration, &mut cubes);
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
+    let mut denied = DeniedAccesses::default();
+    let mut rng = WorldgenRandom::new(0);
+    let mut site = Site {
+        volume: &mut region,
+        states: world_states(),
+        denied: &mut denied,
+        rng: &mut rng,
+    };
     for (name, write, [x, y, z], recorded) in cases {
         let at = BlockPos::new(x, y, z);
         match write {
-            Write::Block => region.set(at, dirt),
-            Write::Tick => region.schedule(PendingTick::Fluid {
+            Write::Block => site.set(at, dirt),
+            Write::Tick => site.schedule(PendingTick::Fluid {
                 pos: at,
                 fluid: Fluid::Water,
                 delay: 0,
                 priority: TickUrgency::Normal,
             }),
         }
-        assert_eq!(region.denied_accesses().count(), recorded, "{name} at {at}");
+        assert_eq!(site.denied.count(), recorded, "{name} at {at}");
     }
     let void_air = world_states().void_air;
     assert_ne!(void_air, world_states().air);
     assert_eq!(
-        region.get(BlockPos::new(0, 16, 0)),
+        site.get(BlockPos::new(0, 16, 0)),
         void_air,
         "FEA-BND-001 read above the top"
     );
     assert_eq!(
-        region.get(BlockPos::new(20, -1, -3)),
+        site.get(BlockPos::new(20, -1, -3)),
         void_air,
         "FEA-BND-001 read below the bottom in the ring"
     );
     assert_eq!(
-        region.get(BlockPos::new(0, 15, 0)),
+        site.get(BlockPos::new(0, 15, 0)),
         stone,
         "the top layer is in the extent"
     );
 
     let near = BlockPos::new(20, 4, -3);
-    region.set(near, dirt);
-    assert_eq!(region.get(near), dirt, "the placement goes on");
+    site.set(near, dirt);
+    assert_eq!(site.get(near), dirt, "the placement goes on");
     assert_eq!(
-        region.denied_accesses().first(),
+        site.denied.first(),
         Some(DeniedAccess {
             at: BlockPos::new(32, 4, 0),
             kind: AccessKind::Write,
@@ -341,14 +338,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
-    let mut region = ColumnRegion::new(
-        &snapshots,
-        &mut blocks,
-        &inputs,
-        world_states(),
-        &decoration,
-        &mut cubes,
-    );
+    let mut region = ColumnRegion::new(&snapshots, &mut blocks, &inputs, &decoration, &mut cubes);
     let tick = |pos| PendingTick::Fluid {
         pos,
         fluid: Fluid::Water,

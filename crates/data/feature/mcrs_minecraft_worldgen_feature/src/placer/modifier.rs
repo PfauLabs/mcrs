@@ -8,46 +8,45 @@ use mcrs_minecraft_biome::biome_climate::biome_info_noise;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_value_provider::BoundedIntProvider;
 
-use super::{Predicate, WorldGenVolume};
+use super::{Predicate, Site, WorldGenVolume};
 
 pub type Modifier = PlacementModifier<Predicate>;
 
 impl PlacementModifier<Predicate> {
     pub(super) fn apply<W: WorldGenVolume, R: Random>(
         &self,
-        volume: &mut W,
-        rng: &mut R,
+        site: &mut Site<'_, W, R>,
         origin: BlockPos,
         carries: &impl Fn(u16) -> bool,
         out: &mut Vec<BlockPos>,
     ) {
         match self {
             Self::BlockPredicateFilter { predicate } => {
-                out.extend(predicate.test(volume, origin).then_some(origin));
+                out.extend(predicate.test(site, origin).then_some(origin));
             }
             Self::RarityFilter { chance } => {
-                out.extend((rng.next_f32() < 1.0 / chance.0 as f32).then_some(origin));
+                out.extend((site.rng.next_f32() < 1.0 / chance.0 as f32).then_some(origin));
             }
             Self::RandomChance { chance } => {
-                out.extend((rng.next_f32() < chance.0 as f32).then_some(origin));
+                out.extend((site.rng.next_f32() < chance.0 as f32).then_some(origin));
             }
             Self::SurfaceRelativeThresholdFilter {
                 heightmap,
                 min_inclusive,
                 max_inclusive,
             } => {
-                let surface = i64::from(volume.height(*heightmap, origin.x, origin.z));
+                let surface = i64::from(site.height(*heightmap, origin.x, origin.z));
                 let range =
                     surface + i64::from(min_inclusive.0)..=surface + i64::from(max_inclusive.0);
                 out.extend(range.contains(&i64::from(origin.y)).then_some(origin));
             }
             Self::SurfaceWaterDepthFilter { max_water_depth } => {
-                let floor = volume.height(HeightmapName::OceanFloor, origin.x, origin.z);
-                let surface = volume.height(HeightmapName::WorldSurface, origin.x, origin.z);
+                let floor = site.height(HeightmapName::OceanFloor, origin.x, origin.z);
+                let surface = site.height(HeightmapName::WorldSurface, origin.x, origin.z);
                 out.extend((surface - floor <= *max_water_depth).then_some(origin));
             }
-            Self::Biome {} => out.extend(carries(volume.biome(origin)).then_some(origin)),
-            Self::Count { count } => push_repeated(out, origin, count.sample(rng)),
+            Self::Biome {} => out.extend(carries(site.biome(origin)).then_some(origin)),
+            Self::Count { count } => push_repeated(out, origin, count.sample(site.rng)),
             Self::NoiseBasedCount {
                 noise_to_count_ratio,
                 noise_factor,
@@ -73,17 +72,15 @@ impl PlacementModifier<Predicate> {
                 };
                 push_repeated(out, origin, *count);
             }
-            Self::CountOnEveryLayer { count } => {
-                count_on_every_layer(volume, rng, origin, count, out);
-            }
+            Self::CountOnEveryLayer { count } => count_on_every_layer(site, origin, count, out),
             Self::Cuboid {
                 xz_size,
                 y_size,
                 include_edges,
                 include_interior,
             } => {
-                let height = y_size.sample(rng);
-                let size = [xz_size.sample(rng), height, xz_size.sample(rng)];
+                let height = y_size.sample(site.rng);
+                let size = [xz_size.sample(site.rng), height, xz_size.sample(site.rng)];
                 push_cuboid(origin, size, *include_edges, *include_interior, out);
             }
             Self::EnvironmentScan {
@@ -92,7 +89,7 @@ impl PlacementModifier<Predicate> {
                 allowed_search_condition,
                 max_steps,
             } => environment_scan(
-                volume,
+                site,
                 origin,
                 *direction_of_search,
                 target_condition,
@@ -100,23 +97,24 @@ impl PlacementModifier<Predicate> {
                 max_steps.0,
                 out,
             ),
-            Self::Heightmap { heightmap } => out.extend(surface_top(volume, *heightmap, origin)),
+            Self::Heightmap { heightmap } => out.extend(surface_top(site, *heightmap, origin)),
             Self::HeightRange { height } => {
-                let y = height.sample(rng, volume.extent());
+                let y = height.sample(site.rng, site.volume.extent());
                 out.push(BlockPos::new(origin.x, y, origin.z));
             }
             Self::InSquare {} => {
-                let x = rng.next_i32_bound(16) + origin.x;
-                let z = rng.next_i32_bound(16) + origin.z;
+                let x = site.rng.next_i32_bound(16) + origin.x;
+                let z = site.rng.next_i32_bound(16) + origin.z;
                 out.push(BlockPos::new(x, origin.y, z));
             }
             Self::Offset { x, y, z } => {
+                let rng = &mut *site.rng;
                 out.push(origin + IVec3::new(x.sample(rng), y.sample(rng), z.sample(rng)));
             }
             Self::RandomlySelected { placements } => {
-                let chosen = rng.next_i32_bound(placements.0.len() as i32) as usize;
+                let chosen = site.rng.next_i32_bound(placements.0.len() as i32) as usize;
                 if let Some(placement) = placements.0.get(chosen) {
-                    placement.apply(volume, rng, origin, carries, out);
+                    placement.apply(site, origin, carries, out);
                 }
             }
             Self::FixedPlacement { positions } => push_fixed_in_chunk(origin, &positions.0, out),
@@ -125,8 +123,7 @@ impl PlacementModifier<Predicate> {
 }
 
 fn count_on_every_layer<W: WorldGenVolume, R: Random>(
-    volume: &mut W,
-    rng: &mut R,
+    site: &mut Site<'_, W, R>,
     origin: BlockPos,
     count: &BoundedIntProvider<0, 256>,
     out: &mut Vec<BlockPos>,
@@ -135,11 +132,11 @@ fn count_on_every_layer<W: WorldGenVolume, R: Random>(
     loop {
         let mut found_any = false;
         let mut i = 0;
-        while i < count.sample(rng) {
-            let x = rng.next_i32_bound(16) + origin.x;
-            let z = rng.next_i32_bound(16) + origin.z;
-            let start = volume.height(HeightmapName::MotionBlocking, x, z);
-            if let Some(y) = on_ground_y(volume, x, start, z, layer) {
+        while i < count.sample(site.rng) {
+            let x = site.rng.next_i32_bound(16) + origin.x;
+            let z = site.rng.next_i32_bound(16) + origin.z;
+            let start = site.height(HeightmapName::MotionBlocking, x, z);
+            if let Some(y) = on_ground_y(site, x, start, z, layer) {
                 out.push(BlockPos::new(x, y, z));
                 found_any = true;
             }
@@ -175,8 +172,8 @@ fn push_cuboid(
     }
 }
 
-fn environment_scan<W: WorldGenVolume>(
-    volume: &mut W,
+fn environment_scan<W: WorldGenVolume, R>(
+    site: &mut Site<'_, W, R>,
     origin: BlockPos,
     direction_of_search: VerticalDirection,
     target_condition: &Predicate,
@@ -185,18 +182,18 @@ fn environment_scan<W: WorldGenVolume>(
     out: &mut Vec<BlockPos>,
 ) {
     let allowed =
-        |volume: &mut W, pos| allowed_search_condition.is_none_or(|p| p.test(volume, pos));
-    if !allowed(volume, origin) {
+        |site: &mut Site<'_, W, R>, pos| allowed_search_condition.is_none_or(|p| p.test(site, pos));
+    if !allowed(site, origin) {
         return;
     }
     let step = match direction_of_search {
         VerticalDirection::Up => 1,
         VerticalDirection::Down => -1,
     };
-    let extent = volume.extent();
+    let extent = site.volume.extent();
     let mut pos = origin;
     for _ in 0..max_steps {
-        if target_condition.test(volume, pos) {
+        if target_condition.test(site, pos) {
             out.push(pos);
             return;
         }
@@ -204,22 +201,22 @@ fn environment_scan<W: WorldGenVolume>(
         if !extent.contains(pos.y) {
             return;
         }
-        if !allowed(volume, pos) {
+        if !allowed(site, pos) {
             break;
         }
     }
-    if target_condition.test(volume, pos) {
+    if target_condition.test(site, pos) {
         out.push(pos);
     }
 }
 
-fn surface_top<W: WorldGenVolume>(
-    volume: &mut W,
+fn surface_top<W: WorldGenVolume, R>(
+    site: &mut Site<'_, W, R>,
     heightmap: HeightmapName,
     origin: BlockPos,
 ) -> Option<BlockPos> {
-    let height = volume.height(heightmap, origin.x, origin.z);
-    (height > volume.extent().min_y).then(|| BlockPos::new(origin.x, height, origin.z))
+    let height = site.height(heightmap, origin.x, origin.z);
+    (height > site.volume.extent().min_y).then(|| BlockPos::new(origin.x, height, origin.z))
 }
 
 fn push_repeated(out: &mut Vec<BlockPos>, origin: BlockPos, count: i32) {
@@ -237,20 +234,20 @@ fn push_fixed_in_chunk(origin: BlockPos, positions: &[[i32; 3]], out: &mut Vec<B
     }
 }
 
-fn on_ground_y<W: WorldGenVolume>(
-    volume: &mut W,
+fn on_ground_y<W: WorldGenVolume, R>(
+    site: &mut Site<'_, W, R>,
     x: i32,
     y_start: i32,
     z: i32,
     layer_to_place_on: i32,
 ) -> Option<i32> {
-    let min_y = volume.extent().min_y;
+    let min_y = site.volume.extent().min_y;
     let mut current_layer = 0;
-    let mut current = volume.get(BlockPos::new(x, y_start, z));
+    let mut current = site.get(BlockPos::new(x, y_start, z));
     let mut y = y_start;
     while y > min_y {
-        let below = volume.get(BlockPos::new(x, y - 1, z));
-        let world = volume.world();
+        let below = site.get(BlockPos::new(x, y - 1, z));
+        let world = site.states;
         let is_empty = |state: VoxelId| world.is_empty_or_water_or_lava(state);
         if !is_empty(below) && is_empty(current) && !world.bedrock.contains(below.0 as usize) {
             if current_layer == layer_to_place_on {

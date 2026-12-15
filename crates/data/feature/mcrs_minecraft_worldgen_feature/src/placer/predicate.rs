@@ -7,7 +7,7 @@ use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_value_provider::VerticalAnchor;
 
-use super::{BiomeMask, StateMask, WorldGenVolume};
+use super::{BiomeMask, Site, StateMask, WorldGenVolume};
 use mcrs_minecraft_core::HeightmapName;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,39 +41,39 @@ pub enum Predicate {
 }
 
 impl Predicate {
-    pub fn test<W: WorldGenVolume>(&self, volume: &mut W, pos: BlockPos) -> bool {
+    pub fn test<W: WorldGenVolume, R>(&self, site: &mut Site<'_, W, R>, pos: BlockPos) -> bool {
         match self {
             Predicate::True => true,
             Predicate::MatchingStates { offset, states } => {
-                states.contains(volume.get(pos + *offset).0 as usize)
+                states.contains(site.get(pos + *offset).0 as usize)
             }
-            Predicate::MatchingBiomes(biomes) => biomes.contains(usize::from(volume.biome(pos))),
-            Predicate::WouldSurvive { offset, state } => {
-                volume.would_survive(*state, pos + *offset)
+            Predicate::MatchingBiomes(biomes) => biomes.contains(usize::from(site.biome(pos))),
+            Predicate::WouldSurvive { offset, state } => site.would_survive(*state, pos + *offset),
+            Predicate::InsideWorldBounds { offset_y } => {
+                site.volume.extent().contains(pos.y + offset_y)
             }
-            Predicate::InsideWorldBounds { offset_y } => volume.extent().contains(pos.y + offset_y),
             Predicate::HeightRange {
                 min_inclusive,
                 max_inclusive,
             } => {
-                let extent = volume.extent();
+                let extent = site.volume.extent();
                 pos.y >= min_inclusive.resolve_y(extent) && pos.y <= max_inclusive.resolve_y(extent)
             }
             Predicate::VolumeMatch { min, max, matches } => {
                 for x in min[0]..=max[0] {
                     for z in min[2]..=max[2] {
                         let mut column = min[1]..=max[1];
-                        if !column.all(|y| matches.test(volume, pos + IVec3::new(x, y, z))) {
+                        if !column.all(|y| matches.test(site, pos + IVec3::new(x, y, z))) {
                             return false;
                         }
                     }
                 }
                 true
             }
-            Predicate::BelowHeightmap(kind) => pos.y < volume.height(*kind, pos.x, pos.z),
-            Predicate::AnyOf(predicates) => predicates.iter().any(|p| p.test(volume, pos)),
-            Predicate::AllOf(predicates) => predicates.iter().all(|p| p.test(volume, pos)),
-            Predicate::Not(predicate) => !predicate.test(volume, pos),
+            Predicate::BelowHeightmap(kind) => pos.y < site.height(*kind, pos.x, pos.z),
+            Predicate::AnyOf(predicates) => predicates.iter().any(|p| p.test(site, pos)),
+            Predicate::AllOf(predicates) => predicates.iter().all(|p| p.test(site, pos)),
+            Predicate::Not(predicate) => !predicate.test(site, pos),
         }
     }
 }
@@ -131,7 +131,8 @@ impl Rule {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::placer::BoxRegion;
+    use crate::placer::{BoxRegion, DeniedAccesses};
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     #[test]
     fn below_heightmap_is_true_under_the_height_and_false_at_it() {
@@ -140,8 +141,17 @@ mod tests {
                 .floor(64, VoxelId(1))
                 .with_height(|_, _, _, _| 65);
         let predicate = Predicate::BelowHeightmap(HeightmapName::MotionBlocking);
-        assert!(predicate.test(&mut volume, BlockPos::new(0, 64, 0)));
-        assert!(!predicate.test(&mut volume, BlockPos::new(0, 65, 0)));
-        assert!(!predicate.test(&mut volume, BlockPos::new(0, 66, 0)));
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(0);
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        assert!(predicate.test(&mut site, BlockPos::new(0, 64, 0)));
+        assert!(!predicate.test(&mut site, BlockPos::new(0, 65, 0)));
+        assert!(!predicate.test(&mut site, BlockPos::new(0, 66, 0)));
     }
 }

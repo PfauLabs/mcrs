@@ -4,11 +4,10 @@ use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature};
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{
     ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };
@@ -116,9 +115,8 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     piece: &OceanRuinPiece,
     reference: IVec3,
     clip: BoundingBox,
-    region: &mut W,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
-    rng: &mut WorldgenRandom,
 ) {
     let position = piece.position.with_y(piece.floor_y);
     let (Some(template), Some(manifest), Some(chain)) = (
@@ -139,8 +137,7 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
         reference,
-        region,
-        rng,
+        site,
         spawns,
     ) else {
         return;
@@ -157,9 +154,9 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
         let pos = BlockPos::from(pos);
         match marker {
             "chest" => {
-                let current = region.get(pos);
-                let wet = region.world().water_fluid.contains(current.0 as usize);
-                region.set(
+                let current = site.get(pos);
+                let wet = site.states.water_fluid.contains(current.0 as usize);
+                site.set(
                     pos,
                     if wet {
                         blocks.chest_waterlogged
@@ -172,28 +169,25 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
                 } else {
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_UNDERWATER_RUIN_SMALL
                 };
-                region.add_block_entity(GeneratedBlockEntity::chest(
-                    pos,
-                    loot.to_string(),
-                    rng.next_java_long(),
-                ));
+                let seed = site.rng.next_java_long();
+                site.add_block_entity(GeneratedBlockEntity::chest(pos, loot.to_string(), seed));
             }
             "drowned" => {
-                let biome = region.biome(pos);
+                let biome = site.biome(pos);
                 let ctx = SpawnContext {
                     structure: Some(structure.0),
                     biome,
                     moon_brightness: 1.0,
                 };
                 let frequent = config.frequent_drowned.contains(usize::from(biome));
-                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, rng));
-                let world = region.world();
-                let fill = if pos.y > region.extent().sea_level {
+                spawns.push(drowned(pos, &ctx, &frozen.variants, frequent, site.rng));
+                let world = site.states;
+                let fill = if pos.y > site.volume.extent().sea_level {
                     world.air
                 } else {
                     world.water
                 };
-                region.set(pos, fill);
+                site.set(pos, fill);
             }
             _ => {}
         }

@@ -5,11 +5,12 @@ use glam::IVec3;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{
+    BiomeMask, Site, StateMask, WorldGenVolume, WorldStates,
+};
 use mcrs_minecraft_worldgen_structure::MineshaftType;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::Oriented;
@@ -116,16 +117,15 @@ impl MineshaftBlocks {
 pub fn paint_mineshaft<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     piece: &MineshaftPiece,
-    region: &mut W,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
     clip: BoundingBox,
-    rng: &mut WorldgenRandom,
 ) {
-    if in_invalid_location(b, region, piece.bounds, clip) {
+    if in_invalid_location(b, site, piece.bounds, clip) {
         return;
     }
     let mut c = PieceCanvas {
-        volume: region,
+        site: site.reborrow(),
         spawns,
         bounds: piece.bounds,
         orientation: piece.orientation(),
@@ -142,7 +142,6 @@ pub fn paint_mineshaft<W: WorldGenVolume>(
         } => corridor(
             b,
             &mut c,
-            rng,
             *has_rails,
             *spider_corridor,
             *num_sections,
@@ -155,21 +154,19 @@ pub fn paint_mineshaft<W: WorldGenVolume>(
 
 fn in_invalid_location<W: WorldGenVolume>(
     b: &MineshaftBlocks,
-    region: &mut W,
+    site: &mut Site<'_, W>,
     bounds: PieceBox,
     clip: BoundingBox,
 ) -> bool {
     let min = (*bounds.min - IVec3::ONE).max(*clip.min);
     let max = (*bounds.max + IVec3::ONE).min(*clip.max);
     let centre = (min + max) / 2;
-    if b.blocking
-        .contains(usize::from(region.biome(centre.into())))
-    {
+    if b.blocking.contains(usize::from(site.biome(centre.into()))) {
         return true;
     }
     let mut liquid = |x, y, z| {
-        let state = region.get(BlockPos::new(x, y, z));
-        region.world().any_fluid.contains(state.0 as usize)
+        let state = site.get(BlockPos::new(x, y, z));
+        site.states.any_fluid.contains(state.0 as usize)
     };
     for x in min.x..=max.x {
         for z in min.z..=max.z {
@@ -206,8 +203,8 @@ fn air<W: WorldGenVolume>(
 
 fn sturdy_up<W: WorldGenVolume>(c: &mut PieceCanvas<'_, W>, pos: BlockPos) -> bool {
     {
-        let state = c.volume.get(pos);
-        c.volume.world().sturdy_up.contains(state.0 as usize)
+        let state = c.site.get(pos);
+        c.site.states.sturdy_up.contains(state.0 as usize)
     }
 }
 
@@ -223,7 +220,7 @@ fn set_planks<W: WorldGenVolume>(
     }
     let pos = c.world_pos(x, y, z);
     if !sturdy_up(c, pos) {
-        c.volume.set(pos, b.planks.unoriented());
+        c.site.set(pos, b.planks.unoriented());
     }
 }
 
@@ -323,7 +320,6 @@ fn crossing<W: WorldGenVolume>(b: &MineshaftBlocks, c: &mut PieceCanvas<'_, W>, 
 fn corridor<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
     has_rails: bool,
     spider_corridor: bool,
     num_sections: i32,
@@ -336,7 +332,6 @@ fn corridor<W: WorldGenVolume>(
     let hosts_spawner = spawner_host == Some(column);
     air(b, c, [0, 0, 0], [2, 1, length]);
     c.generate_maybe_box(
-        rng,
         0.8,
         [0, 2, 0],
         [2, 2, length],
@@ -347,7 +342,6 @@ fn corridor<W: WorldGenVolume>(
     );
     if spider_corridor {
         c.generate_maybe_box(
-            rng,
             0.6,
             [0, 0, 0],
             [2, 1, length],
@@ -360,24 +354,24 @@ fn corridor<W: WorldGenVolume>(
     let mut placed_spider = false;
     for section in 0..num_sections {
         let z = 2 + section * 5;
-        place_support(b, c, rng, z);
+        place_support(b, c, z);
         for (probability, dz) in [(0.1, -1), (0.1, 1), (0.05, -2), (0.05, 2)] {
-            maybe_cobweb(b, c, rng, probability, 0, 2, z + dz);
-            maybe_cobweb(b, c, rng, probability, 2, 2, z + dz);
+            maybe_cobweb(b, c, probability, 0, 2, z + dz);
+            maybe_cobweb(b, c, probability, 2, 2, z + dz);
         }
-        if rng.next_i32_bound(100) == 0 {
-            create_minecart(b, c, rng, 2, 0, z - 1);
+        if c.site.rng.next_i32_bound(100) == 0 {
+            create_minecart(b, c, 2, 0, z - 1);
         }
-        if rng.next_i32_bound(100) == 0 {
-            create_minecart(b, c, rng, 0, 0, z + 1);
+        if c.site.rng.next_i32_bound(100) == 0 {
+            create_minecart(b, c, 0, 0, z + 1);
         }
         if draws_spawner && !placed_spider {
-            let spawner_z = z - 1 + rng.next_i32_bound(3);
+            let spawner_z = z - 1 + c.site.rng.next_i32_bound(3);
             let pos = c.world_pos(1, 0, spawner_z);
             if hosts_spawner && c.clip.is_inside(pos) && c.is_interior(1, 0, spawner_z) {
                 placed_spider = true;
-                c.volume.set(pos, b.spawner);
-                c.volume.add_block_entity(GeneratedBlockEntity::mob_spawner(
+                c.site.set(pos, b.spawner);
+                c.site.add_block_entity(GeneratedBlockEntity::mob_spawner(
                     pos,
                     mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::CaveSpider
                         .as_static_str(),
@@ -397,23 +391,18 @@ fn corridor<W: WorldGenVolume>(
     if has_rails {
         for z in 0..=length {
             let floor = c.get(1, -1, z);
-            let world = c.volume.world();
+            let world = c.site.states;
             if !world.air_states.contains(floor.0 as usize)
                 && world.solid_render.contains(floor.0 as usize)
             {
                 let probability = if c.is_interior(1, 0, z) { 0.7 } else { 0.9 };
-                c.maybe_generate_block(rng, probability, 1, 0, z, &b.rail_ns);
+                c.maybe_generate_block(probability, 1, 0, z, &b.rail_ns);
             }
         }
     }
 }
 
-fn place_support<W: WorldGenVolume>(
-    b: &MineshaftBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
-    z: i32,
-) {
+fn place_support<W: WorldGenVolume>(b: &MineshaftBlocks, c: &mut PieceCanvas<'_, W>, z: i32) {
     if (0..=2).any(|x| c.is_air(x, 3, z)) {
         return;
     }
@@ -431,7 +420,7 @@ fn place_support<W: WorldGenVolume>(
         &b.cave_air,
         AirPolicy::Place,
     );
-    if rng.next_i32_bound(4) == 0 {
+    if c.site.rng.next_i32_bound(4) == 0 {
         c.generate_box(
             [0, 2, z],
             [0, 2, z],
@@ -454,21 +443,23 @@ fn place_support<W: WorldGenVolume>(
             &b.cave_air,
             AirPolicy::Place,
         );
-        c.maybe_generate_block(rng, 0.05, 1, 2, z - 1, &b.torch_south);
-        c.maybe_generate_block(rng, 0.05, 1, 2, z + 1, &b.torch_north);
+        c.maybe_generate_block(0.05, 1, 2, z - 1, &b.torch_south);
+        c.maybe_generate_block(0.05, 1, 2, z + 1, &b.torch_north);
     }
 }
 
 fn maybe_cobweb<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
     probability: f32,
     x: i32,
     y: i32,
     z: i32,
 ) {
-    if c.is_interior(x, y, z) && rng.next_f32() < probability && sturdy_neighbours(c, x, y, z, 2) {
+    if c.is_interior(x, y, z)
+        && c.site.rng.next_f32() < probability
+        && sturdy_neighbours(c, x, y, z, 2)
+    {
         c.place(&b.cobweb, x, y, z);
     }
 }
@@ -502,18 +493,16 @@ fn sturdy_neighbours<W: WorldGenVolume>(
 fn create_minecart<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
     x: i32,
     y: i32,
     z: i32,
 ) {
     let pos = c.world_pos(x, y, z);
     let below = BlockPos::from(*pos - IVec3::Y);
-    let volume = &mut *c.volume;
-    if !c.clip.is_inside(pos) || !volume.is_air(pos) || volume.is_air(below) {
+    if !c.clip.is_inside(pos) || !c.site.is_air(pos) || c.site.is_air(below) {
         return;
     }
-    let rail = if rng.next_bool() {
+    let rail = if c.site.rng.next_bool() {
         &b.rail_ns
     } else {
         &b.rail_ew
@@ -522,15 +511,15 @@ fn create_minecart<W: WorldGenVolume>(
     c.spawns.push(chest_minecart(
         pos,
         mcrs_minecraft_loot::loot_table_keys::CHESTS_ABANDONED_MINESHAFT.to_string(),
-        rng,
+        c.site.rng,
     ));
 }
 
 fn double_support<W: WorldGenVolume>(b: &MineshaftBlocks, c: &mut PieceCanvas<'_, W>, z: i32) {
-    let planks = c.volume.world().block_of(b.planks.unoriented());
+    let planks = c.site.states.block_of(b.planks.unoriented());
     for x in [0, 2] {
         let below = c.get(x, -1, z);
-        if c.volume.world().block_of(below) == planks {
+        if c.site.states.block_of(below) == planks {
             pillar_down_or_chain_up(b, c, x, -1, z);
         }
     }
@@ -547,28 +536,28 @@ fn pillar_down_or_chain_up<W: WorldGenVolume>(
     if !c.clip.is_inside(pos) {
         return;
     }
-    let extent = c.volume.extent();
+    let extent = c.site.volume.extent();
     let (floor, ceiling) = (extent.min_y + 1, extent.min_y + extent.depth - 1);
     let world_y = pos.y;
     let at = |dy: i32| BlockPos::new(pos.x, dy, pos.z);
-    let volume = &mut *c.volume;
+    let site = &mut c.site;
     let mut distance = 1;
     let mut check_below = true;
     let mut check_above = true;
     while check_below || check_above {
         if check_below {
             let probe = at(world_y - distance);
-            let empty = volume.holds(&b.replaceable_by_structures, probe)
+            let empty = site.holds(&b.replaceable_by_structures, probe)
                 && !{
-                    let state = volume.get(probe);
-                    volume.world().lava_states.contains(state.0 as usize)
+                    let state = site.get(probe);
+                    site.states.lava_states.contains(state.0 as usize)
                 };
             if !empty && {
-                let state = volume.get(probe);
-                volume.world().sturdy_up.contains(state.0 as usize)
+                let state = site.get(probe);
+                site.states.sturdy_up.contains(state.0 as usize)
             } {
                 for fill_y in world_y - distance + 1..world_y {
-                    volume.set(at(fill_y), b.wood);
+                    site.set(at(fill_y), b.wood);
                 }
                 return;
             }
@@ -576,11 +565,11 @@ fn pillar_down_or_chain_up<W: WorldGenVolume>(
         }
         if check_above {
             let probe = at(world_y + distance);
-            let empty = volume.holds(&b.replaceable_by_structures, probe);
-            if !empty && volume.holds(&b.chain_support, probe) {
-                volume.set(at(world_y + 1), b.fence);
+            let empty = site.holds(&b.replaceable_by_structures, probe);
+            if !empty && site.holds(&b.chain_support, probe) {
+                site.set(at(world_y + 1), b.fence);
                 for fill_y in world_y + 2..world_y + distance {
-                    volume.set(at(fill_y), b.chain);
+                    site.set(at(fill_y), b.chain);
                 }
                 return;
             }

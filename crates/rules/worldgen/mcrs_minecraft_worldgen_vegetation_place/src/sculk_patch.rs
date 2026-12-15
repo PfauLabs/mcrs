@@ -3,7 +3,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 
 use crate::multiface_growth::{MultifaceStates, face_bit, spread_positions};
 use mcrs_minecraft_worldgen_tree_place::trunk::all_shuffled;
@@ -76,11 +76,10 @@ impl CompiledSculkPatch {
 
 pub fn place_sculk_patch<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool {
-    if !can_spread_from(config, volume, origin) {
+    if !can_spread_from(config, site, origin) {
         return false;
     }
     let mut cursors: Vec<Cursor> = Vec::new();
@@ -90,7 +89,7 @@ pub fn place_sculk_patch<W: WorldGenVolume>(
         }
         let spread_veins = round < config.spread_rounds;
         for _ in 0..config.spread_attempts {
-            update_cursors(config, volume, rng, &mut cursors, origin, spread_veins);
+            update_cursors(config, site, &mut cursors, origin, spread_veins);
         }
         cursors.clear();
     }
@@ -99,19 +98,19 @@ pub fn place_sculk_patch<W: WorldGenVolume>(
 
 fn can_spread_from<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     origin: BlockPos,
 ) -> bool {
-    let state = volume.get(origin);
+    let state = site.get(origin);
     if config.behaviour(state) != Behaviour::Default {
         return true;
     }
-    if !volume.world().air_states.contains(state.0 as usize) && state != volume.world().water {
+    if !site.states.air_states.contains(state.0 as usize) && state != site.states.water {
         return false;
     }
     Direction::ALL.into_iter().any(|direction| {
-        let neighbour = volume.get(origin + direction.normal());
-        volume.world().sturdy_up.contains(neighbour.0 as usize)
+        let neighbour = site.get(origin + direction.normal());
+        site.states.sturdy_up.contains(neighbour.0 as usize)
     })
 }
 
@@ -133,8 +132,7 @@ fn add_cursors(cursors: &mut Vec<Cursor>, pos: BlockPos, mut charge: i32) {
 
 fn update_cursors<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     cursors: &mut Vec<Cursor>,
     origin: BlockPos,
     spread_veins: bool,
@@ -143,15 +141,14 @@ fn update_cursors<W: WorldGenVolume>(
         if (cursor.pos - origin).abs().max_element() > MAX_CURSOR_DISTANCE {
             return false;
         }
-        update_cursor(config, volume, rng, cursor, origin, spread_veins);
+        update_cursor(config, site, cursor, origin, spread_veins);
         cursor.charge > 0
     });
 }
 
 fn update_cursor<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     cursor: &mut Cursor,
     origin: BlockPos,
     spread_veins: bool,
@@ -164,38 +161,30 @@ fn update_cursor<W: WorldGenVolume>(
         return;
     }
 
-    let mut current = volume.get(cursor.pos);
+    let mut current = site.get(cursor.pos);
     let mut behaviour = config.behaviour(current);
     if spread_veins
-        && attempt_spread_vein(
-            config,
-            volume,
-            cursor.pos,
-            current,
-            behaviour,
-            cursor.facings,
-        )
+        && attempt_spread_vein(config, site, cursor.pos, current, behaviour, cursor.facings)
         && behaviour != Behaviour::Sculk
     {
-        current = volume.get(cursor.pos);
+        current = site.get(cursor.pos);
         behaviour = config.behaviour(current);
     }
 
-    cursor.charge =
-        attempt_use_charge(config, volume, rng, cursor, behaviour, origin, spread_veins);
+    cursor.charge = attempt_use_charge(config, site, cursor, behaviour, origin, spread_veins);
     if cursor.charge <= 0 {
-        on_discharged(config, volume, current, cursor.pos);
+        on_discharged(config, site, current, cursor.pos);
         return;
     }
 
-    let Some(next) = valid_movement_pos(config, volume, rng, cursor.pos, origin) else {
-        on_discharged(config, volume, current, cursor.pos);
+    let Some(next) = valid_movement_pos(config, site, cursor.pos, origin) else {
+        on_discharged(config, site, current, cursor.pos);
         cursor.charge = 0;
         return;
     };
-    on_discharged(config, volume, current, cursor.pos);
+    on_discharged(config, site, current, cursor.pos);
     cursor.pos = next;
-    current = volume.get(next);
+    current = site.get(next);
 
     match config.behaviour(current) {
         Behaviour::Default => {}
@@ -213,7 +202,7 @@ fn update_cursor<W: WorldGenVolume>(
 
 fn attempt_spread_vein<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     state: VoxelId,
     behaviour: Behaviour,
@@ -221,15 +210,15 @@ fn attempt_spread_vein<W: WorldGenVolume>(
 ) -> bool {
     match behaviour {
         Behaviour::Sculk | Behaviour::Vein => {
-            spread_all(config, volume, state, pos, DEFAULT_SPREAD_ORDER)
+            spread_all(config, site, state, pos, DEFAULT_SPREAD_ORDER)
         }
         Behaviour::Default => match facings {
-            None => spread_all(config, volume, state, pos, SAME_SPACE_ORDER),
-            Some(0) => spread_all(config, volume, state, pos, DEFAULT_SPREAD_ORDER),
+            None => spread_all(config, site, state, pos, SAME_SPACE_ORDER),
+            Some(0) => spread_all(config, site, state, pos, DEFAULT_SPREAD_ORDER),
             Some(faces) => {
-                (volume.world().air_states.contains(state.0 as usize)
-                    || volume.world().water_source.contains(state.0 as usize))
-                    && regrow(config, volume, pos, state, faces)
+                (site.states.air_states.contains(state.0 as usize)
+                    || site.states.water_source.contains(state.0 as usize))
+                    && regrow(config, site, pos, state, faces)
             }
         },
     }
@@ -237,7 +226,7 @@ fn attempt_spread_vein<W: WorldGenVolume>(
 
 fn regrow<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     existing: VoxelId,
     faces: u8,
@@ -245,8 +234,8 @@ fn regrow<W: WorldGenVolume>(
     let mut grown = 0u8;
     for direction in Direction::ALL {
         if faces & face_bit(direction) != 0 && {
-            let neighbour = volume.get(pos + direction.normal());
-            volume.world().sturdy_up.contains(neighbour.0 as usize)
+            let neighbour = site.get(pos + direction.normal());
+            site.states.sturdy_up.contains(neighbour.0 as usize)
         } {
             grown |= face_bit(direction);
         }
@@ -254,17 +243,17 @@ fn regrow<W: WorldGenVolume>(
     if grown == 0 {
         return false;
     }
-    let waterlogged = volume.world().any_fluid.contains(existing.0 as usize);
+    let waterlogged = site.states.any_fluid.contains(existing.0 as usize);
     let Some(vein) = config.vein_state(grown, waterlogged) else {
         return false;
     };
-    volume.set(pos, vein);
+    site.set(pos, vein);
     true
 }
 
 fn spread_all<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     source: VoxelId,
     pos: BlockPos,
     spreads: usize,
@@ -276,15 +265,7 @@ fn spread_all<W: WorldGenVolume>(
             continue;
         }
         for spread in Direction::ALL {
-            placed |= spread_toward(
-                config,
-                volume,
-                source_faces,
-                pos,
-                from_face,
-                spread,
-                spreads,
-            );
+            placed |= spread_toward(config, site, source_faces, pos, from_face, spread, spreads);
         }
     }
     placed
@@ -292,7 +273,7 @@ fn spread_all<W: WorldGenVolume>(
 
 fn spread_toward<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     source_faces: Option<u8>,
     pos: BlockPos,
     from_face: Direction,
@@ -311,14 +292,14 @@ fn spread_toward<W: WorldGenVolume>(
         .into_iter()
         .take(spreads)
     {
-        if !can_spread_into(config, volume, pos, target, face) {
+        if !can_spread_into(config, site, pos, target, face) {
             continue;
         }
-        let old = volume.get(target);
-        let Some(state) = config.vein.state_for_placement(volume, old, target, face) else {
+        let old = site.get(target);
+        let Some(state) = config.vein.state_for_placement(site, old, target, face) else {
             return false;
         };
-        volume.set(target, state);
+        site.set(target, state);
         return true;
     }
     false
@@ -326,44 +307,43 @@ fn spread_toward<W: WorldGenVolume>(
 
 fn can_spread_into<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     source: BlockPos,
     target: BlockPos,
     face: Direction,
 ) -> bool {
-    if volume.holds(&config.blocks_vein, target + face.normal()) {
+    if site.holds(&config.blocks_vein, target + face.normal()) {
         return false;
     }
     if (source.as_ivec3() - target.as_ivec3()).abs().element_sum() == 2 && {
-        let behind = volume.get(source + face.opposite().normal());
-        volume.world().sturdy_up.contains(behind.0 as usize)
+        let behind = site.get(source + face.opposite().normal());
+        site.states.sturdy_up.contains(behind.0 as usize)
     } {
         return false;
     }
-    let existing = volume.get(target);
-    if volume.world().any_fluid.contains(existing.0 as usize)
-        && !volume.world().water_source.contains(existing.0 as usize)
+    let existing = site.get(target);
+    if site.states.any_fluid.contains(existing.0 as usize)
+        && !site.states.water_source.contains(existing.0 as usize)
     {
         return false;
     }
     if config.fire.contains(existing.0 as usize) {
         return false;
     }
-    let replaceable = volume.world().replaceable.contains(existing.0 as usize)
-        || volume.world().air_states.contains(existing.0 as usize)
+    let replaceable = site.states.replaceable.contains(existing.0 as usize)
+        || site.states.air_states.contains(existing.0 as usize)
         || config.vein.faces_of(existing).is_some()
-        || existing == volume.world().water;
+        || existing == site.states.water;
     replaceable
         && config
             .vein
-            .state_for_placement(volume, existing, target, face)
+            .state_for_placement(site, existing, target, face)
             .is_some()
 }
 
 fn attempt_use_charge<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     cursor: &Cursor,
     behaviour: Behaviour,
     origin: BlockPos,
@@ -378,40 +358,39 @@ fn attempt_use_charge<W: WorldGenVolume>(
             }
         }
         Behaviour::Vein => {
-            if spread_veins && attempt_place_sculk(config, volume, rng, cursor.pos) {
+            if spread_veins && attempt_place_sculk(config, site, cursor.pos) {
                 cursor.charge - 1
-            } else if rng.next_i32_bound(CHARGE_DECAY_RATE) == 0 {
+            } else if site.rng.next_i32_bound(CHARGE_DECAY_RATE) == 0 {
                 (cursor.charge as f32 * 0.5).floor() as i32
             } else {
                 cursor.charge
             }
         }
-        Behaviour::Sculk => sculk_use_charge(config, volume, rng, cursor, origin),
+        Behaviour::Sculk => sculk_use_charge(config, site, cursor, origin),
     }
 }
 
 fn attempt_place_sculk<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) -> bool {
-    let state = volume.get(pos);
+    let state = site.get(pos);
     let Some((faces, _)) = config.vein.faces_of(state) else {
         return false;
     };
-    for support in all_shuffled(rng) {
+    for support in all_shuffled(site.rng) {
         if faces & face_bit(support) == 0 {
             continue;
         }
         let support_pos = pos + support.normal();
-        if !volume.holds(&config.replaceable_world_gen, support_pos) {
+        if !site.holds(&config.replaceable_world_gen, support_pos) {
             continue;
         }
-        volume.set(support_pos, config.sculk);
+        site.set(support_pos, config.sculk);
         spread_all(
             config,
-            volume,
+            site,
             config.sculk,
             support_pos,
             DEFAULT_SPREAD_ORDER,
@@ -422,9 +401,9 @@ fn attempt_place_sculk<W: WorldGenVolume>(
                 continue;
             }
             let vein_pos = support_pos + direction.normal();
-            let vein_state = volume.get(vein_pos);
+            let vein_state = site.get(vein_pos);
             if config.vein.faces_of(vein_state).is_some() {
-                on_discharged(config, volume, vein_state, vein_pos);
+                on_discharged(config, site, vein_state, vein_pos);
             }
         }
         return true;
@@ -434,26 +413,25 @@ fn attempt_place_sculk<W: WorldGenVolume>(
 
 fn sculk_use_charge<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     cursor: &Cursor,
     origin: BlockPos,
 ) -> i32 {
     let charge = cursor.charge;
-    if charge == 0 || rng.next_i32_bound(CHARGE_DECAY_RATE) != 0 {
+    if charge == 0 || site.rng.next_i32_bound(CHARGE_DECAY_RATE) != 0 {
         return charge;
     }
     let distance = (cursor.pos - origin).as_dvec3().length_squared();
     let close = distance < f64::from(NO_GROWTH_RADIUS * NO_GROWTH_RADIUS);
-    if !close && can_place_growth(config, volume, cursor.pos) {
-        if rng.next_i32_bound(GROWTH_SPAWN_COST) < charge {
+    if !close && can_place_growth(config, site, cursor.pos) {
+        if site.rng.next_i32_bound(GROWTH_SPAWN_COST) < charge {
             let growth = cursor.pos + IVec3::Y;
-            let state = random_growth_state(config, volume, rng, growth);
-            volume.set(growth, state);
+            let state = random_growth_state(config, site, growth);
+            site.set(growth, state);
         }
         return (charge - GROWTH_SPAWN_COST).max(0);
     }
-    if rng.next_i32_bound(ADDITIONAL_DECAY_RATE) != 0 {
+    if site.rng.next_i32_bound(ADDITIONAL_DECAY_RATE) != 0 {
         return charge;
     }
     charge
@@ -473,18 +451,17 @@ fn decay_penalty(distance_sq: f64, charge: i32) -> i32 {
 
 fn random_growth_state<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) -> VoxelId {
-    let family = if rng.next_i32_bound(SHRIEKER_PLACEMENT_RATE) == 0 {
+    let family = if site.rng.next_i32_bound(SHRIEKER_PLACEMENT_RATE) == 0 {
         &config.shrieker
     } else {
         &config.sensor
     };
     let [dry, wet] = *family;
-    let state = volume.get(pos);
-    if volume.world().any_fluid.contains(state.0 as usize) {
+    let state = site.get(pos);
+    if site.states.any_fluid.contains(state.0 as usize) {
         wet
     } else {
         dry
@@ -493,18 +470,18 @@ fn random_growth_state<W: WorldGenVolume>(
 
 fn can_place_growth<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) -> bool {
-    let above = volume.get(pos + IVec3::Y);
-    if !volume.world().air_states.contains(above.0 as usize) && above != volume.world().water {
+    let above = site.get(pos + IVec3::Y);
+    if !site.states.air_states.contains(above.0 as usize) && above != site.states.water {
         return false;
     }
     let mut found = 0;
     for z in pos.z - GROWTH_INHIBITOR_RANGE..=pos.z + GROWTH_INHIBITOR_RANGE {
         for y in pos.y..=pos.y + 2 {
             for x in pos.x - GROWTH_INHIBITOR_RANGE..=pos.x + GROWTH_INHIBITOR_RANGE {
-                if volume.holds(&config.growth_inhibitors, BlockPos::new(x, y, z)) {
+                if site.holds(&config.growth_inhibitors, BlockPos::new(x, y, z)) {
                     found += 1;
                     if found > 2 {
                         return false;
@@ -518,7 +495,7 @@ fn can_place_growth<W: WorldGenVolume>(
 
 fn on_discharged<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     state: VoxelId,
     pos: BlockPos,
 ) {
@@ -527,16 +504,16 @@ fn on_discharged<W: WorldGenVolume>(
     };
     for direction in Direction::ALL {
         if faces & face_bit(direction) != 0
-            && volume.holds(&config.sculk_states, pos + direction.normal())
+            && site.holds(&config.sculk_states, pos + direction.normal())
         {
             faces &= !face_bit(direction);
         }
     }
     let next = if faces == 0 {
         if waterlogged {
-            volume.world().water
+            site.states.water
         } else {
-            volume.world().air
+            site.states.air
         }
     } else {
         let Some(vein) = config.vein_state(faces, waterlogged) else {
@@ -544,7 +521,7 @@ fn on_discharged<W: WorldGenVolume>(
         };
         vein
     };
-    volume.set(pos, next);
+    site.set(pos, next);
 }
 
 const NON_CORNER_NEIGHBOURS: [IVec3; 18] = [
@@ -576,27 +553,26 @@ fn shuffled_neighbours(rng: &mut WorldgenRandom) -> [IVec3; 18] {
 
 fn valid_movement_pos<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     origin: BlockPos,
 ) -> Option<BlockPos> {
     let mut found = pos;
-    for offset in shuffled_neighbours(rng) {
+    for offset in shuffled_neighbours(site.rng) {
         let neighbour = pos + offset;
         let dx = origin.x - neighbour.x;
         let dz = origin.z - neighbour.z;
         if dx * dx + dz * dz > MAX_WORLDGEN_SPREAD_SQ {
             continue;
         }
-        let transferee = volume.get(neighbour);
+        let transferee = site.get(neighbour);
         if config.behaviour(transferee) == Behaviour::Default
-            || !movement_unobstructed(volume, pos, neighbour)
+            || !movement_unobstructed(site, pos, neighbour)
         {
             continue;
         }
         found = neighbour;
-        if has_substrate_access(config, volume, transferee, neighbour) {
+        if has_substrate_access(config, site, transferee, neighbour) {
             break;
         }
     }
@@ -605,7 +581,7 @@ fn valid_movement_pos<W: WorldGenVolume>(
 
 fn has_substrate_access<W: WorldGenVolume>(
     config: &CompiledSculkPatch,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     state: VoxelId,
     pos: BlockPos,
 ) -> bool {
@@ -613,12 +589,15 @@ fn has_substrate_access<W: WorldGenVolume>(
         return false;
     };
     Direction::ALL.into_iter().any(|direction| {
-        faces & face_bit(direction) != 0
-            && volume.holds(&config.substrate, pos + direction.normal())
+        faces & face_bit(direction) != 0 && site.holds(&config.substrate, pos + direction.normal())
     })
 }
 
-fn movement_unobstructed<W: WorldGenVolume>(volume: &mut W, from: BlockPos, to: BlockPos) -> bool {
+fn movement_unobstructed<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
+    from: BlockPos,
+    to: BlockPos,
+) -> bool {
     if (from.as_ivec3() - to.as_ivec3()).abs().element_sum() == 1 {
         return true;
     }
@@ -628,14 +607,14 @@ fn movement_unobstructed<W: WorldGenVolume>(volume: &mut W, from: BlockPos, to: 
         .map(|axis| axis * delta)
         .filter(|step| *step != IVec3::ZERO)
         .any(|step| {
-            let state = volume.get(from + step);
-            !volume.world().sturdy_up.contains(state.0 as usize)
+            let state = site.get(from + step);
+            !site.states.sturdy_up.contains(state.0 as usize)
         })
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
     use rustc_hash::FxHashMap as HashMap;
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -696,13 +675,30 @@ mod tests {
         ))
     }
 
+    fn place(
+        config: &CompiledSculkPatch,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_sculk_patch(config, &mut site, at)
+    }
+
     #[test]
     fn a_patch_with_no_support_places_nothing_and_draws_nothing() {
         let mut volume = cave(FakeVolume::default());
         let mut rng = WorldgenRandom::new(7);
         let before = rng.clone();
 
-        assert!(!place_sculk_patch(&config(), &mut volume, &mut rng, AT));
+        assert!(!place(&config(), &mut volume, &mut rng, AT));
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
     }
@@ -713,7 +709,7 @@ mod tests {
         let mut volume = floor();
         let mut rng = WorldgenRandom::new(7);
 
-        assert!(place_sculk_patch(&config, &mut volume, &mut rng, AT));
+        assert!(place(&config, &mut volume, &mut rng, AT));
 
         let (down_face, _) = (config.vein.faces_of(volume.writes[0].1)).expect("a vein first");
         assert_eq!(down_face, face_bit(Direction::Down));

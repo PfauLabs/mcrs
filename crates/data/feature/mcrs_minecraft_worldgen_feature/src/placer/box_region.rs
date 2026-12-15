@@ -16,7 +16,7 @@ use mcrs_minecraft_value_provider::HeightContext;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
-use super::{DeniedAccesses, GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
+use super::{GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
 
 fn test_state(voxel: VoxelId) -> BlockStateId {
     BlockStateId::checked(voxel.0, StateCount::default().0).expect("a test world has no table")
@@ -33,7 +33,6 @@ pub struct BoxRegion {
     pub writes: Vec<(BlockPos, VoxelId)>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
     pub block_entities: Vec<GeneratedBlockEntity>,
-    pub denied_accesses: DeniedAccesses,
 }
 
 impl BoxRegion {
@@ -52,7 +51,6 @@ impl BoxRegion {
             writes: Vec::new(),
             ticks: Vec::new(),
             block_entities: Vec::new(),
-            denied_accesses: DeniedAccesses::default(),
         }
     }
 
@@ -176,19 +174,11 @@ impl BlockEntityVolumeMut for BoxRegion {
 }
 
 impl WorldGenVolume for BoxRegion {
-    fn world(&self) -> &WorldStates {
-        &self.world
-    }
-
-    fn denied_accesses(&mut self) -> &mut DeniedAccesses {
-        &mut self.denied_accesses
-    }
-
     fn extent(&self) -> HeightContext {
         self.extent
     }
 
-    fn would_survive(&mut self, _: VoxelId, _: BlockPos) -> bool {
+    fn survives(&self, _: VoxelId, _: BlockPos, _: impl FnMut(BlockPos) -> VoxelId) -> bool {
         true
     }
 }

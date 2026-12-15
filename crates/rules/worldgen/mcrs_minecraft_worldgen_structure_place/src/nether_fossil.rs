@@ -3,10 +3,9 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
@@ -38,21 +37,13 @@ impl NetherFossilBlocks {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's paint"
-    )
-)]
 pub fn paint_nether_fossil<W: WorldGenVolume>(
     b: &NetherFossilBlocks,
     template: &FrozenTemplate,
     piece: &NetherFossilPiece,
     reference: IVec3,
     clip: BoundingBox,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) {
     if template.palettes.is_empty() {
@@ -70,16 +61,15 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
         reference,
-        volume,
-        rng,
+        site,
         spawns,
     );
-    place_dried_ghast(b, volume, piece.bounds, clip);
+    place_dried_ghast(b, site, piece.bounds, clip);
 }
 
 fn place_dried_ghast<W: WorldGenVolume>(
     b: &NetherFossilBlocks,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     fossil: PieceBox,
     clip: BoundingBox,
 ) {
@@ -90,18 +80,19 @@ fn place_dried_ghast<W: WorldGenVolume>(
     let x = fossil.min.x + rng.next_i32_bound(fossil.max.x - fossil.min.x + 1);
     let z = fossil.min.z + rng.next_i32_bound(fossil.max.z - fossil.min.z + 1);
     let pos = BlockPos::new(x, fossil.min.y, z);
-    let air = volume.is_air(pos);
+    let air = site.is_air(pos);
     if air && clip.is_inside(pos) {
         let rotation = random_rotation(&mut rng);
-        let state = volume.world().rotate_state(b.dried_ghast, rotation);
-        volume.set(pos, state);
+        let state = site.states.rotate_state(b.dried_ghast, rotation);
+        site.set(pos, state);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, mask_of};
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, mask_of};
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);
@@ -127,6 +118,19 @@ mod tests {
         region
     }
 
+    fn ghast(b: &NetherFossilBlocks, region: &mut BoxRegion, fossil: PieceBox, clip: BoundingBox) {
+        let world = region.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(0);
+        let mut site = Site {
+            volume: region,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        place_dried_ghast(b, &mut site, fossil, clip);
+    }
+
     fn coin_passes(world_seed: i64) -> bool {
         LegacyRandom::new(world_seed as u64)
             .fork_at(*FOSSIL.block_box().center())
@@ -141,7 +145,7 @@ mod tests {
         let everything = FOSSIL.block_box().inflated(16);
 
         let mut region = floored(11);
-        place_dried_ghast(&blocks(passing), &mut region, FOSSIL, everything);
+        ghast(&blocks(passing), &mut region, FOSSIL, everything);
         let [(pos, state)] = region.writes[..] else {
             panic!("one write, got {:?}", region.writes);
         };
@@ -150,16 +154,16 @@ mod tests {
         assert!(FOSSIL.block_box().is_inside(pos));
 
         let mut region = floored(11);
-        place_dried_ghast(&blocks(failing), &mut region, FOSSIL, everything);
+        ghast(&blocks(failing), &mut region, FOSSIL, everything);
         assert!(region.writes.is_empty());
 
         let mut region = floored(12);
-        place_dried_ghast(&blocks(passing), &mut region, FOSSIL, everything);
+        ghast(&blocks(passing), &mut region, FOSSIL, everything);
         assert!(region.writes.is_empty());
 
         let mut region = floored(11);
         let elsewhere = BoundingBox::from_corners(BlockPos::new(0, 0, 0), BlockPos::new(0, 0, 0));
-        place_dried_ghast(&blocks(passing), &mut region, FOSSIL, elsewhere);
+        ghast(&blocks(passing), &mut region, FOSSIL, elsewhere);
         assert!(region.writes.is_empty());
     }
 }

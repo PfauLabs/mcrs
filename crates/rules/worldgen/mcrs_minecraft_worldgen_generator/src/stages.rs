@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{PlacerScratch, WorldGenVolume, WorldStates, decorate},
+    placer::{DeniedAccesses, PlacerScratch, WorldStates, decorate},
     proto::FeatureStepList,
     template::Template,
 };
@@ -198,14 +198,17 @@ impl Decoration for FeatureDecoration {
         let seed = decoration_seed(self.seed as i64, origin.x, origin.z);
         let clip = column_clip(col, &region.inputs().y_sections);
         let DecorationScratch { placer, pool } = decoration;
-        let mut run = program.run(world, std::mem::take(pool));
+        let mut run = program.run(std::mem::take(pool));
         for step in steps {
+            let mut denied = DeniedAccesses::default();
             if let Some(tables) = &self.structures
                 && let Err(error) = place_structures(
                     &tables.frozen,
                     program,
                     &mut run,
                     region,
+                    world,
+                    &mut denied,
                     starts,
                     step,
                     clip,
@@ -214,19 +217,20 @@ impl Decoration for FeatureDecoration {
             {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
             }
-            report_structures(region, col, step);
+            report_structures(&denied, col, step);
             decorate(
                 program.rows(&present, step..step + 1),
                 |feature| &feature.nested.placement,
                 |biome, step, index| program.carries(biome, step, index),
                 region,
+                world,
                 placer,
                 origin,
                 seed,
-                |(step, index), feature, region, rng, at| match &feature.nested.generator {
+                |(step, index), feature, site, at| match &feature.nested.generator {
                     Some(generator) => {
                         let carries = |biome: u16| program.carries(biome, step, index);
-                        generator.place(&mut run, region, rng, at, &carries)
+                        generator.place(&mut run, site, at, &carries)
                     }
                     None => false,
                 },
@@ -245,12 +249,7 @@ impl Decoration for FeatureDecoration {
     }
 }
 
-fn report_structures(
-    region: &mut ColumnRegion<'_, FeatureDecoration>,
-    column: ColumnPos,
-    step: usize,
-) {
-    let denied = std::mem::take(region.denied_accesses());
+fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
     let Some(first) = denied.first() else {
         return;
     };

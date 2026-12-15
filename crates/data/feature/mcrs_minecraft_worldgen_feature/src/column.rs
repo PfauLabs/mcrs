@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_voxel::BlockPos;
 
-use crate::placer::WorldGenVolume;
+use crate::placer::{Site, WorldGenVolume};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Column {
@@ -18,24 +18,24 @@ impl Column {
     }
 }
 
-pub fn scan_column<W: WorldGenVolume>(
-    volume: &mut W,
+pub fn scan_column<W: WorldGenVolume, R>(
+    site: &mut Site<'_, W, R>,
     pos: BlockPos,
     search_range: i32,
     inside: impl Fn(VoxelId) -> bool,
     edge: impl Fn(VoxelId) -> bool,
 ) -> Option<Column> {
-    if !inside(volume.get(pos)) {
+    if !inside(site.get(pos)) {
         return None;
     }
     let mut scan = |direction: i32| {
         let mut y = pos.y;
         let mut step = 1;
-        while step < search_range && inside(volume.get(BlockPos::new(pos.x, y, pos.z))) {
+        while step < search_range && inside(site.get(BlockPos::new(pos.x, y, pos.z))) {
             y += direction;
             step += 1;
         }
-        edge(volume.get(BlockPos::new(pos.x, y, pos.z))).then_some(y)
+        edge(site.get(BlockPos::new(pos.x, y, pos.z))).then_some(y)
     };
     Some(Column {
         ceiling: scan(1),

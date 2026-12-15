@@ -2,8 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const MAX_HORIZONTAL_SPREAD: i32 = 8;
@@ -35,48 +34,46 @@ pub(crate) fn connection_index(
 
 pub fn place_chorus_plant<W: WorldGenVolume>(
     cfg: &CompiledChorusPlant,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if !volume.is_air(at) || !volume.holds(&cfg.supports, at - IVec3::Y) {
+    if !site.is_air(at) || !site.holds(&cfg.supports, at - IVec3::Y) {
         return false;
     }
-    connect(cfg, volume, at);
-    grow(cfg, volume, rng, at, at, 0);
+    connect(cfg, site, at);
+    grow(cfg, site, at, at, 0);
     true
 }
 
 fn grow<W: WorldGenVolume>(
     cfg: &CompiledChorusPlant,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     current: BlockPos,
     start: BlockPos,
     depth: i32,
 ) {
-    let mut height = rng.next_i32_bound(4) + 1;
+    let mut height = site.rng.next_i32_bound(4) + 1;
     if depth == 0 {
         height += 1;
     }
 
     for step in 1..=height {
         let target = BlockPos::new(current.x, current.y + step, current.z);
-        if !neighbours_empty(volume, target, None) {
+        if !neighbours_empty(site, target, None) {
             return;
         }
-        connect(cfg, volume, target);
-        connect(cfg, volume, target - IVec3::Y);
+        connect(cfg, site, target);
+        connect(cfg, site, target - IVec3::Y);
     }
 
     let mut placed_stem = false;
     if depth < MAX_BRANCHING_DEPTH {
-        let mut stems = rng.next_i32_bound(4);
+        let mut stems = site.rng.next_i32_bound(4);
         if depth == 0 {
             stems += 1;
         }
         for _ in 0..stems {
-            let facing = rng.next_i32_bound(4) as usize;
+            let facing = site.rng.next_i32_bound(4) as usize;
             let Some(side) = Direction::HORIZONTAL.get(facing) else {
                 continue;
             };
@@ -84,58 +81,58 @@ fn grow<W: WorldGenVolume>(
             let below = target - IVec3::Y;
             if (target.x - start.x).abs() < MAX_HORIZONTAL_SPREAD
                 && (target.z - start.z).abs() < MAX_HORIZONTAL_SPREAD
-                && volume.is_air(target)
-                && volume.is_air(below)
-                && neighbours_empty(volume, target, Some(facing ^ 2))
+                && site.is_air(target)
+                && site.is_air(below)
+                && neighbours_empty(site, target, Some(facing ^ 2))
             {
                 placed_stem = true;
-                connect(cfg, volume, target);
-                connect(cfg, volume, BlockPos::new(current.x, target.y, current.z));
-                grow(cfg, volume, rng, target, start, depth + 1);
+                connect(cfg, site, target);
+                connect(cfg, site, BlockPos::new(current.x, target.y, current.z));
+                grow(cfg, site, target, start, depth + 1);
             }
         }
     }
 
     if !placed_stem {
         let tip = BlockPos::new(current.x, current.y + height, current.z);
-        volume.set(tip, cfg.flower_age5);
+        site.set(tip, cfg.flower_age5);
     }
 }
 
 fn neighbours_empty<W: WorldGenVolume>(
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     ignore: Option<usize>,
 ) -> bool {
     Direction::HORIZONTAL
         .iter()
         .enumerate()
-        .all(|(index, side)| ignore == Some(index) || volume.is_air(pos + side.normal()))
+        .all(|(index, side)| ignore == Some(index) || site.is_air(pos + side.normal()))
 }
 
-fn connect<W: WorldGenVolume>(cfg: &CompiledChorusPlant, volume: &mut W, pos: BlockPos) {
-    let joins = |volume: &mut W, x: i32, y: i32, z: i32| {
-        volume.holds(&cfg.plant_or_flower, BlockPos::new(x, y, z))
+fn connect<W: WorldGenVolume>(cfg: &CompiledChorusPlant, site: &mut Site<'_, W>, pos: BlockPos) {
+    let joins = |site: &mut Site<'_, W>, x: i32, y: i32, z: i32| {
+        site.holds(&cfg.plant_or_flower, BlockPos::new(x, y, z))
     };
-    let below = volume.get(pos - IVec3::Y);
+    let below = site.get(pos - IVec3::Y);
     let down =
         cfg.plant_or_flower.contains(below.0 as usize) || cfg.supports.contains(below.0 as usize);
     let index = connection_index(
         down,
-        joins(volume, pos.x, pos.y + 1, pos.z),
-        joins(volume, pos.x, pos.y, pos.z - 1),
-        joins(volume, pos.x + 1, pos.y, pos.z),
-        joins(volume, pos.x, pos.y, pos.z + 1),
-        joins(volume, pos.x - 1, pos.y, pos.z),
+        joins(site, pos.x, pos.y + 1, pos.z),
+        joins(site, pos.x, pos.y, pos.z - 1),
+        joins(site, pos.x + 1, pos.y, pos.z),
+        joins(site, pos.x, pos.y, pos.z + 1),
+        joins(site, pos.x - 1, pos.y, pos.z),
     );
     if let Some(&state) = cfg.plant_by_connections.get(index) {
-        volume.set(pos, state);
+        site.set(pos, state);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -170,6 +167,23 @@ mod tests {
         volume
     }
 
+    fn place(
+        cfg: &CompiledChorusPlant,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_chorus_plant(cfg, &mut site, at)
+    }
+
     #[test]
     fn a_refused_origin_draws_nothing() {
         let cfg = config();
@@ -179,13 +193,13 @@ mod tests {
             .insert((ORIGIN.x, ORIGIN.y, ORIGIN.z), END_STONE);
         let mut rng = WorldgenRandom::new(3);
         let before = rng.clone();
-        assert!(!place_chorus_plant(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
 
         let mut bare = FakeVolume::default();
         let mut rng = WorldgenRandom::new(3);
-        assert!(!place_chorus_plant(&cfg, &mut bare, &mut rng, ORIGIN));
+        assert!(!place(&cfg, &mut bare, &mut rng, ORIGIN));
         assert_eq!(rng, before);
     }
 
@@ -197,7 +211,7 @@ mod tests {
             .blocks
             .insert((ORIGIN.x + 1, ORIGIN.y + 1, ORIGIN.z), END_STONE);
         let mut rng = WorldgenRandom::new(0x00c0_ffee);
-        assert!(place_chorus_plant(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(0x00c0_ffee);
         replay.next_i32_bound(4);
@@ -223,7 +237,7 @@ mod tests {
         for seed in 0..8u64 {
             let mut volume = island();
             let mut rng = WorldgenRandom::new(seed);
-            assert!(place_chorus_plant(&cfg, &mut volume, &mut rng, ORIGIN));
+            assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
             assert!(
                 volume.writes.iter().any(|(_, state)| *state == FLOWER),
                 "seed {seed} grew no flower"
@@ -247,7 +261,7 @@ mod tests {
             for seed in 0..64u64 {
                 let mut volume = island();
                 let mut rng = WorldgenRandom::new(seed);
-                assert!(place_chorus_plant(&cfg, &mut volume, &mut rng, ORIGIN));
+                assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
                 assert!(
                     volume.writes.iter().any(|(_, state)| *state == FLOWER),
                     "seed {seed} grew no flower"

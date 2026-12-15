@@ -1,8 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Predicate, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const HUGE_PROBABILITY: f32 = 0.06;
@@ -23,33 +22,31 @@ pub struct CompiledHugeFungus {
 
 pub fn place_huge_fungus<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if !volume.holds(&cfg.valid_base, at - IVec3::Y) {
+    if !site.holds(&cfg.valid_base, at - IVec3::Y) {
         return false;
     }
 
-    let mut total_height = rng.next_i32_bound(10) + 4;
-    if rng.next_i32_bound(12) == 0 {
+    let mut total_height = site.rng.next_i32_bound(10) + 4;
+    if site.rng.next_i32_bound(12) == 0 {
         total_height *= 2;
     }
-    if !cfg.planted && at.y + total_height + 1 >= volume.extent().depth {
+    if !cfg.planted && at.y + total_height + 1 >= site.volume.extent().depth {
         return false;
     }
 
-    let huge = !cfg.planted && rng.next_f32() < HUGE_PROBABILITY;
-    volume.set(at, volume.world().air);
-    place_stem(cfg, volume, rng, at, total_height, huge);
-    place_hat(cfg, volume, rng, at, total_height, huge);
+    let huge = !cfg.planted && site.rng.next_f32() < HUGE_PROBABILITY;
+    site.set(at, site.states.air);
+    place_stem(cfg, site, at, total_height, huge);
+    place_hat(cfg, site, at, total_height, huge);
     true
 }
 
 fn place_stem<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
     total_height: i32,
     huge: bool,
@@ -60,18 +57,18 @@ fn place_stem<W: WorldGenVolume>(
             let corner = huge && dx.abs() == radius && dz.abs() == radius;
             for dy in 0..total_height {
                 let pos = at + IVec3::new(dx, dy, dz);
-                if !replaceable(cfg, volume, pos, PlantCheck::Check) {
+                if !replaceable(cfg, site, pos, PlantCheck::Check) {
                     continue;
                 }
                 if cfg.planted {
-                    clear_below(volume, pos);
-                    volume.set(pos, cfg.stem_state);
+                    clear_below(site, pos);
+                    site.set(pos, cfg.stem_state);
                 } else if corner {
-                    if rng.next_f32() < 0.1 {
-                        volume.set(pos, cfg.stem_state);
+                    if site.rng.next_f32() < 0.1 {
+                        site.set(pos, cfg.stem_state);
                     }
                 } else {
-                    volume.set(pos, cfg.stem_state);
+                    site.set(pos, cfg.stem_state);
                 }
             }
         }
@@ -80,18 +77,17 @@ fn place_stem<W: WorldGenVolume>(
 
 fn place_hat<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
     total_height: i32,
     huge: bool,
 ) {
-    let hat_height = (rng.next_i32_bound(1 + total_height / 3) + 5).min(total_height);
+    let hat_height = (site.rng.next_i32_bound(1 + total_height / 3) + 5).min(total_height);
     let hat_start = total_height - hat_height;
     let vines = |probability: f32| if cfg.place_vines { probability } else { 0.0 };
 
     for dy in hat_start..=total_height {
-        let mut radius = if dy < total_height - rng.next_i32_bound(3) {
+        let mut radius = if dy < total_height - site.rng.next_i32_bound(3) {
             2
         } else {
             1
@@ -111,22 +107,22 @@ fn place_hat<W: WorldGenVolume>(
                 let corner = edge_x && edge_z;
                 let skirt = dy < hat_start + 3;
                 let pos = at + IVec3::new(dx, dy, dz);
-                if !replaceable(cfg, volume, pos, PlantCheck::Skip) {
+                if !replaceable(cfg, site, pos, PlantCheck::Skip) {
                     continue;
                 }
                 if cfg.planted {
-                    clear_below(volume, pos);
+                    clear_below(site, pos);
                 }
                 if skirt {
                     if !inside {
-                        place_skirt_block(cfg, volume, rng, pos);
+                        place_skirt_block(cfg, site, pos);
                     }
                 } else if inside {
-                    place_hat_block(cfg, volume, rng, pos, 0.1, 0.2, vines(0.1));
+                    place_hat_block(cfg, site, pos, 0.1, 0.2, vines(0.1));
                 } else if corner {
-                    place_hat_block(cfg, volume, rng, pos, 0.01, 0.7, vines(0.083));
+                    place_hat_block(cfg, site, pos, 0.01, 0.7, vines(0.083));
                 } else {
-                    place_hat_block(cfg, volume, rng, pos, 5.0e-4, 0.98, vines(0.07));
+                    place_hat_block(cfg, site, pos, 5.0e-4, 0.98, vines(0.07));
                 }
             }
         }
@@ -135,71 +131,64 @@ fn place_hat<W: WorldGenVolume>(
 
 fn place_hat_block<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     decor_probability: f32,
     hat_probability: f32,
     vines_probability: f32,
 ) {
-    if rng.next_f32() < decor_probability {
-        volume.set(pos, cfg.decor_state);
-    } else if rng.next_f32() < hat_probability {
-        volume.set(pos, cfg.hat_state);
-        if rng.next_f32() < vines_probability {
-            hang_vines(cfg, volume, rng, pos);
+    if site.rng.next_f32() < decor_probability {
+        site.set(pos, cfg.decor_state);
+    } else if site.rng.next_f32() < hat_probability {
+        site.set(pos, cfg.hat_state);
+        if site.rng.next_f32() < vines_probability {
+            hang_vines(cfg, site, pos);
         }
     }
 }
 
 fn place_skirt_block<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
 ) {
-    if volume.holds(&cfg.hat_block, pos - IVec3::Y) {
-        volume.set(pos, cfg.hat_state);
-    } else if rng.next_f32() < 0.15 {
-        volume.set(pos, cfg.hat_state);
-        if cfg.place_vines && rng.next_i32_bound(11) == 0 {
-            hang_vines(cfg, volume, rng, pos);
+    if site.holds(&cfg.hat_block, pos - IVec3::Y) {
+        site.set(pos, cfg.hat_state);
+    } else if site.rng.next_f32() < 0.15 {
+        site.set(pos, cfg.hat_state);
+        if cfg.place_vines && site.rng.next_i32_bound(11) == 0 {
+            hang_vines(cfg, site, pos);
         }
     }
 }
 
-fn hang_vines<W: WorldGenVolume>(
-    cfg: &CompiledHugeFungus,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
-    hat: BlockPos,
-) {
+fn hang_vines<W: WorldGenVolume>(cfg: &CompiledHugeFungus, site: &mut Site<'_, W>, hat: BlockPos) {
     let mut pos = hat - IVec3::Y;
-    if !volume.is_air(pos) {
+    if !site.is_air(pos) {
         return;
     }
-    let mut goal = rng.next_i32_bound(5) + 1;
-    if rng.next_i32_bound(7) == 0 {
+    let mut goal = site.rng.next_i32_bound(5) + 1;
+    if site.rng.next_i32_bound(7) == 0 {
         goal *= 2;
     }
     for step in 0..=goal {
-        if volume.is_air(pos) {
-            if step == goal || !volume.is_air(pos - IVec3::Y) {
-                let age = rng.next_i32_bound(3) as usize;
+        if site.is_air(pos) {
+            if step == goal || !site.is_air(pos - IVec3::Y) {
+                let age = site.rng.next_i32_bound(3) as usize;
                 if let Some(&vines) = cfg.weeping_vines_by_age.get(age) {
-                    volume.set(pos, vines);
+                    site.set(pos, vines);
                 }
                 break;
             }
-            volume.set(pos, cfg.weeping_vines_plant);
+            site.set(pos, cfg.weeping_vines_plant);
         }
         pos.y -= 1;
     }
 }
 
-fn clear_below<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) {
-    if !volume.is_air(pos - IVec3::Y) {
-        volume.set(pos, volume.world().air);
+fn clear_below<W: WorldGenVolume>(site: &mut Site<'_, W>, pos: BlockPos) {
+    if !site.is_air(pos - IVec3::Y) {
+        site.set(pos, site.states.air);
     }
 }
 
@@ -211,20 +200,20 @@ enum PlantCheck {
 
 fn replaceable<W: WorldGenVolume>(
     cfg: &CompiledHugeFungus,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     plants: PlantCheck,
 ) -> bool {
-    let state = volume.get(pos);
-    if volume.world().replaceable.contains(state.0 as usize) {
+    let state = site.get(pos);
+    if site.states.replaceable.contains(state.0 as usize) {
         return true;
     }
-    plants == PlantCheck::Check && cfg.replaceable_blocks.test(volume, pos)
+    plants == PlantCheck::Check && cfg.replaceable_blocks.test(site, pos)
 }
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -281,6 +270,23 @@ mod tests {
         volume
     }
 
+    fn place(
+        cfg: &CompiledHugeFungus,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_huge_fungus(cfg, &mut site, at)
+    }
+
     fn shape(seed: u64) -> (i32, bool, i32) {
         let mut rng = WorldgenRandom::new(seed);
         let mut total_height = rng.next_i32_bound(10) + 4;
@@ -301,7 +307,7 @@ mod tests {
 
         let mut volume = shaft();
         let mut rng = WorldgenRandom::new(seed);
-        assert!(place_huge_fungus(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
 
         let mut replay = WorldgenRandom::new(seed);
         replay.next_i32_bound(10);
@@ -321,7 +327,7 @@ mod tests {
         assert_eq!(rng, replay, "one layer draw per layer, then the crown");
 
         for dy in 0..total_height {
-            assert_eq!(volume.get(ORIGIN + IVec3::Y * dy), STEM);
+            assert_eq!(volume.voxel_in_area(ORIGIN + IVec3::Y * dy), STEM);
         }
         assert!(
             volume
@@ -342,7 +348,7 @@ mod tests {
             .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), STONE);
         let mut rng = WorldgenRandom::new(1);
         let before = rng.clone();
-        assert!(!place_huge_fungus(&cfg, &mut volume, &mut rng, ORIGIN));
+        assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
         assert!(volume.writes.is_empty());
     }
@@ -354,7 +360,7 @@ mod tests {
         let high = BlockPos::new(0, 380, 0);
         volume.blocks.insert((high.x, high.y - 1, high.z), NYLIUM);
         let mut rng = WorldgenRandom::new(4);
-        assert!(!place_huge_fungus(&cfg, &mut volume, &mut rng, high));
+        assert!(!place(&cfg, &mut volume, &mut rng, high));
 
         let mut replay = WorldgenRandom::new(4);
         replay.next_i32_bound(10);
@@ -373,7 +379,7 @@ mod tests {
                 .blocks
                 .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
             let mut rng = WorldgenRandom::new(seed);
-            place_huge_fungus(&cfg, &mut volume, &mut rng, ORIGIN);
+            place(&cfg, &mut volume, &mut rng, ORIGIN);
             for ((x, _, z), _) in &volume.writes {
                 assert!(
                     (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
@@ -396,7 +402,7 @@ mod tests {
                     .blocks
                     .insert((ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
                 let mut rng = WorldgenRandom::new(seed);
-                place_huge_fungus(&cfg, &mut volume, &mut rng, ORIGIN);
+                place(&cfg, &mut volume, &mut rng, ORIGIN);
                 for ((x, _, z), _) in &volume.writes {
                     assert!(
                         (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,

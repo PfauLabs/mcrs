@@ -3,7 +3,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use std::sync::Arc;
@@ -21,17 +21,16 @@ pub struct CompiledSimpleBlock {
 
 pub fn place_simple_block<W: WorldGenVolume>(
     cfg: &CompiledSimpleBlock,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if !place_state(cfg, volume, rng, at) {
+    if !place_state(cfg, site, at) {
         return false;
     }
     if cfg.schedule_tick {
-        let placed = volume.get(at);
-        if let Some(block) = BlockStateId::checked(placed.0, volume.world().state_count.0) {
-            volume.schedule(PendingTick::Block {
+        let placed = site.get(at);
+        if let Some(block) = BlockStateId::checked(placed.0, site.states.state_count.0) {
+            site.schedule(PendingTick::Block {
                 pos: at,
                 block,
                 delay: 1,
@@ -44,14 +43,13 @@ pub fn place_simple_block<W: WorldGenVolume>(
 
 fn place_state<W: WorldGenVolume>(
     cfg: &CompiledSimpleBlock,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    let Some(state) = cfg.to_place.optional_state(volume, rng, at) else {
+    let Some(state) = cfg.to_place.optional_state(site, at) else {
         return false;
     };
-    if !volume.would_survive(state, at) {
+    if !site.would_survive(state, at) {
         return false;
     }
 
@@ -62,27 +60,26 @@ fn place_state<W: WorldGenVolume>(
             .as_ref()
             .filter(|carpet| carpet.holds(state))
         {
-            Some(carpet) => place_mossy_carpet(carpet, volume, at),
-            None => volume.set(at, state),
+            Some(carpet) => place_mossy_carpet(carpet, site, at),
+            None => site.set(at, state),
         }
         return true;
     };
 
     let above = at + IVec3::Y;
-    let above_state = volume.get(above);
-    let current = volume.get(at);
-    let world = volume.world();
-    if !world.air_states.contains(above_state.0 as usize)
-        && (world.fluid_state_of(state) != world.fluid_state_of(above_state)
-            || !world.replaceable.contains(above_state.0 as usize))
+    let above_state = site.get(above);
+    let current = site.get(at);
+    if !site.states.air_states.contains(above_state.0 as usize)
+        && (site.states.fluid_state_of(state) != site.states.fluid_state_of(above_state)
+            || !site.states.replaceable.contains(above_state.0 as usize))
     {
         return false;
     }
 
-    let lower_wet = world.water_fluid.contains(current.0 as usize);
-    let upper_wet = world.water_fluid.contains(above_state.0 as usize);
-    volume.set(at, halves.half(DoubleHalf::Lower, lower_wet));
-    volume.set(above, halves.half(DoubleHalf::Upper, upper_wet));
+    let lower_wet = site.states.water_fluid.contains(current.0 as usize);
+    let upper_wet = site.states.water_fluid.contains(above_state.0 as usize);
+    site.set(at, halves.half(DoubleHalf::Lower, lower_wet));
+    site.set(above, halves.half(DoubleHalf::Upper, upper_wet));
     true
 }
 
@@ -98,17 +95,17 @@ fn position_seed(pos: BlockPos) -> i64 {
 }
 
 fn can_attach<W: WorldGenVolume>(
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     attaches: &StateMask,
     pos: BlockPos,
     direction: Direction,
 ) -> bool {
-    volume.holds(attaches, pos + direction.normal())
+    site.holds(attaches, pos + direction.normal())
 }
 
 fn updated<W: WorldGenVolume>(
     states: &MossyCarpetStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     mut shape: CarpetShape,
     pos: BlockPos,
 ) -> CarpetShape {
@@ -118,14 +115,14 @@ fn updated<W: WorldGenVolume>(
     let base = shape.base;
     let faces = Direction::HORIZONTAL.into_iter().zip(&states.attaches);
     for (face, (slot, (direction, attaches))) in shape.sides.iter_mut().zip(faces).enumerate() {
-        let mut side = if can_attach(volume, attaches, pos, direction) {
+        let mut side = if can_attach(site, attaches, pos, direction) {
             WallSide::Low
         } else {
             WallSide::None
         };
 
         if side == WallSide::Low {
-            let up = *above.get_or_insert_with(|| states.shape(volume.get(pos + IVec3::Y)));
+            let up = *above.get_or_insert_with(|| states.shape(site.get(pos + IVec3::Y)));
             if let Some(up) = up
                 && up
                     .sides
@@ -137,7 +134,7 @@ fn updated<W: WorldGenVolume>(
             }
 
             if !base {
-                let down = *below.get_or_insert_with(|| states.shape(volume.get(pos - IVec3::Y)));
+                let down = *below.get_or_insert_with(|| states.shape(site.get(pos - IVec3::Y)));
                 if let Some(down) = down
                     && down.sides.get(face) == Some(&WallSide::None)
                 {
@@ -153,22 +150,22 @@ fn updated<W: WorldGenVolume>(
 
 fn topper<W: WorldGenVolume>(
     states: &MossyCarpetStates,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     mut side_survives: impl FnMut() -> bool,
 ) -> Option<CarpetShape> {
     let above = pos + IVec3::Y;
-    let previous = volume.get(above);
+    let previous = site.get(above);
     let previous_shape = states.shape(previous);
     let carpet_above = previous_shape.is_some();
 
     let takes_a_topper = !previous_shape.is_some_and(|shape| shape.base)
-        && (carpet_above || volume.world().replaceable.contains(previous.0 as usize));
+        && (carpet_above || site.states.replaceable.contains(previous.0 as usize));
     if !takes_a_topper {
         return None;
     }
 
-    let mut shape = updated(states, volume, CarpetShape::default(), above);
+    let mut shape = updated(states, site, CarpetShape::default(), above);
     for side in &mut shape.sides {
         if *side != WallSide::None && !side_survives() {
             *side = WallSide::None;
@@ -178,27 +175,31 @@ fn topper<W: WorldGenVolume>(
     (shape.has_faces() && states.state(shape) != previous).then_some(shape)
 }
 
-fn place_mossy_carpet<W: WorldGenVolume>(states: &MossyCarpetStates, volume: &mut W, at: BlockPos) {
+fn place_mossy_carpet<W: WorldGenVolume>(
+    states: &MossyCarpetStates,
+    site: &mut Site<'_, W>,
+    at: BlockPos,
+) {
     let base = CarpetShape {
         base: true,
         ..CarpetShape::default()
     };
-    let placed = updated(states, volume, base, at);
-    volume.set(at, states.state(placed));
+    let placed = updated(states, site, base, at);
+    site.set(at, states.state(placed));
 
     let mut rng = WorldgenRandom::new((states.world_seed ^ position_seed(at)) as u64);
-    let Some(topper) = topper(states, volume, at, || rng.next_bool()) else {
+    let Some(topper) = topper(states, site, at, || rng.next_bool()) else {
         return;
     };
-    volume.set(at + IVec3::Y, states.state(topper));
-    let settled = updated(states, volume, placed, at);
-    volume.set(at, states.state(settled));
+    site.set(at + IVec3::Y, states.state(topper));
+    let settled = updated(states, site, placed, at);
+    site.set(at, states.state(settled));
 }
 
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_random::Random;
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -254,13 +255,30 @@ mod tests {
         }
     }
 
+    fn place(
+        cfg: &CompiledSimpleBlock,
+        volume: &mut FakeVolume,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+    ) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_simple_block(cfg, &mut site, at)
+    }
+
     #[test]
     fn a_plain_state_is_one_write_and_the_providers_own_draws() {
         let cfg = config(StateProvider::Weighted(vec![(FLOWER, 1)]));
         let mut volume = pond(FakeVolume::default());
         let mut rng = WorldgenRandom::new(77);
 
-        assert!(place_simple_block(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
 
         let mut replay = WorldgenRandom::new(77);
         replay.next_i32_bound(1);
@@ -275,7 +293,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(1);
         let before = rng.clone();
 
-        assert!(place_simple_block(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
 
         assert_eq!(rng, before, "a simple provider draws nothing");
         assert_eq!(
@@ -296,7 +314,7 @@ mod tests {
         ]));
         let mut rng = WorldgenRandom::new(1);
 
-        assert!(place_simple_block(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
             volume.writes,
             vec![
@@ -312,7 +330,7 @@ mod tests {
         let mut volume = pond(FakeVolume::with([((AT.x, AT.y, AT.z), FLOWING)]));
         let mut rng = WorldgenRandom::new(1);
 
-        assert!(place_simple_block(&cfg, &mut volume, &mut rng, AT));
+        assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
             volume.writes,
             vec![
@@ -329,7 +347,7 @@ mod tests {
             let mut volume = pond(FakeVolume::with([((AT.x, AT.y + 1, AT.z), above)]));
             let mut rng = WorldgenRandom::new(1);
 
-            assert!(!place_simple_block(&cfg, &mut volume, &mut rng, AT));
+            assert!(!place(&cfg, &mut volume, &mut rng, AT));
             assert!(volume.writes.is_empty());
         }
     }
@@ -341,7 +359,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(5);
         let before = rng.clone();
 
-        assert!(!place_simple_block(&cfg, &mut volume, &mut rng, AT));
+        assert!(!place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(rng, before, "an empty weighted list draws nothing");
         assert!(volume.writes.is_empty());
     }
@@ -352,7 +370,9 @@ mod carpet_tests {
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_worldgen_feature::placer::StateMask;
-    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, WorldStates, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::{
+        BoxRegion, DeniedAccesses, WorldStates, mask_of,
+    };
     use mcrs_minecraft_worldgen_tree_place::mossy_carpet::{CarpetShape, SHAPE_COUNT, WallSide};
     use rustc_hash::FxHashMap as HashMap;
     use std::sync::Arc;
@@ -404,17 +424,32 @@ mod carpet_tests {
         volume
     }
 
+    fn carpet(states: &MossyCarpetStates, volume: &mut BoxRegion, at: BlockPos) {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut rng = WorldgenRandom::new(0);
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        place_mossy_carpet(states, &mut site, at);
+    }
+
     #[test]
     fn a_carpet_with_no_wall_beside_it_keeps_every_side_none() {
         let states = states(&[STONE]);
         let mut volume = volume();
-        place_mossy_carpet(&states, &mut volume, ORIGIN);
+        carpet(&states, &mut volume, ORIGIN);
 
-        let shape = states.shape(volume.get(ORIGIN)).expect("a carpet");
+        let shape = states
+            .shape(volume.voxel_in_area(ORIGIN))
+            .expect("a carpet");
         assert!(shape.base);
         assert_eq!(shape.sides, [WallSide::None; 4]);
         assert_eq!(
-            volume.get(ORIGIN + IVec3::Y),
+            volume.voxel_in_area(ORIGIN + IVec3::Y),
             AIR,
             "no side to climb means no topper"
         );
@@ -424,10 +459,12 @@ mod carpet_tests {
     fn a_wall_to_the_north_grows_that_side_on_the_base() {
         let states = states(&[STONE]);
         let mut volume = volume();
-        volume.set(ORIGIN + Direction::North.normal(), STONE);
+        volume.seed(ORIGIN + Direction::North.normal(), STONE);
 
-        place_mossy_carpet(&states, &mut volume, ORIGIN);
-        let shape = states.shape(volume.get(ORIGIN)).expect("a carpet");
+        carpet(&states, &mut volume, ORIGIN);
+        let shape = states
+            .shape(volume.voxel_in_area(ORIGIN))
+            .expect("a carpet");
         assert!(shape.base);
         assert_ne!(
             shape.sides[0],
@@ -441,19 +478,19 @@ mod carpet_tests {
     fn the_topper_only_grows_where_the_wall_reaches_above_the_carpet() {
         let states = states(&[STONE]);
         let mut short = volume();
-        short.set(ORIGIN + Direction::North.normal(), STONE);
-        place_mossy_carpet(&states, &mut short, ORIGIN);
+        short.seed(ORIGIN + Direction::North.normal(), STONE);
+        carpet(&states, &mut short, ORIGIN);
         assert_eq!(
-            short.get(ORIGIN + IVec3::Y),
+            short.voxel_in_area(ORIGIN + IVec3::Y),
             AIR,
             "nothing for a topper to hold"
         );
 
         let mut tall = volume();
-        tall.set(ORIGIN + Direction::North.normal(), STONE);
-        tall.set(ORIGIN + Direction::North.normal() + IVec3::Y, STONE);
-        place_mossy_carpet(&states, &mut tall, ORIGIN);
-        let topper = states.shape(tall.get(ORIGIN + IVec3::Y));
+        tall.seed(ORIGIN + Direction::North.normal(), STONE);
+        tall.seed(ORIGIN + Direction::North.normal() + IVec3::Y, STONE);
+        carpet(&states, &mut tall, ORIGIN);
+        let topper = states.shape(tall.voxel_in_area(ORIGIN + IVec3::Y));
         assert!(
             topper.is_some_and(|shape| !shape.base),
             "the topper is a sideways layer, never a base"

@@ -7,7 +7,6 @@ use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_numeric::remap_clamped;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed, shuffled};
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -15,7 +14,7 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, compile_rule, state_of, states_of,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Rule, StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{
     LinearPos, PosRuleTest, ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };
@@ -497,17 +496,16 @@ pub struct Placement<'a> {
 
 fn run_processor<W: WorldGenVolume>(
     processor: &CompiledProcessor,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     p: &Placement<'_>,
     b: &mut Processed,
-    rng: &mut WorldgenRandom,
 ) -> bool {
     match p.random {
         SettingsRandom::Positional => {
             let mut positional = LegacyRandom::new(block_pos_seed(b.world_pos));
-            processor.process(volume, p, b, &mut positional)
+            processor.process(&mut site.with_rng(&mut positional), p, b)
         }
-        SettingsRandom::Stream => processor.process(volume, p, b, rng),
+        SettingsRandom::Stream => processor.process(site, p, b),
     }
 }
 
@@ -544,15 +542,15 @@ fn replace_jigsaw(jigsaw: &StateMask, p: &Placement<'_>, b: &mut Processed) -> b
     }
 }
 
-fn apply_rules<W: WorldGenVolume>(
+fn apply_rules<W: WorldGenVolume, R>(
     rules: &[CompiledRule],
-    volume: &mut W,
+    site: &mut Site<'_, W, R>,
     p: &Placement<'_>,
     b: &mut Processed,
 ) {
     let mut rng = LegacyRandom::new(block_pos_seed(b.world_pos));
     let y = b.world_pos.y;
-    let location = volume.get(b.world_pos.into());
+    let location = site.get(b.world_pos.into());
     for rule in rules {
         let passes = rule.input.test(b.state, y, &mut rng)
             && rule.location.test(location, y, &mut rng)
@@ -570,12 +568,7 @@ fn apply_rules<W: WorldGenVolume>(
     }
 }
 
-fn replace_blackstone<W: WorldGenVolume>(
-    table: &[(StateMask, VoxelId)],
-    volume: &mut W,
-    b: &mut Processed,
-) {
-    let world = volume.world();
+fn replace_blackstone(table: &[(StateMask, VoxelId)], world: &WorldStates, b: &mut Processed) {
     let Some((_, target)) = table
         .iter()
         .find(|(mask, _)| mask.contains(b.state.0 as usize))
@@ -596,20 +589,19 @@ fn replace_blackstone<W: WorldGenVolume>(
 impl CompiledProcessor {
     fn process<W: WorldGenVolume, R: Random>(
         &self,
-        volume: &mut W,
+        site: &mut Site<'_, W, R>,
         p: &Placement<'_>,
         b: &mut Processed,
-        rng: &mut R,
     ) -> bool {
         match self {
             CompiledProcessor::BlockIgnore(mask) => !mask.contains(b.state.0 as usize),
             CompiledProcessor::JigsawReplacement { jigsaw } => replace_jigsaw(jigsaw, p, b),
             CompiledProcessor::Rule(rules) => {
-                apply_rules(rules, volume, p, b);
+                apply_rules(rules, site, p, b);
                 true
             }
             CompiledProcessor::ProtectedBlocks(mask) => {
-                !mask.contains(volume.get(b.world_pos.into()).0 as usize)
+                !mask.contains(site.get(b.world_pos.into()).0 as usize)
             }
             CompiledProcessor::BlockRot {
                 rottable,
@@ -618,32 +610,31 @@ impl CompiledProcessor {
                 !rottable
                     .as_ref()
                     .is_none_or(|mask| mask.contains(b.state.0 as usize))
-                    || rng.next_f32() <= *integrity
+                    || site.rng.next_f32() <= *integrity
             }
             CompiledProcessor::Gravity { heightmap, offset } => {
-                b.world_pos.y = volume.height(*heightmap, b.world_pos.x, b.world_pos.z)
+                b.world_pos.y = site.height(*heightmap, b.world_pos.x, b.world_pos.z)
                     + offset
                     + b.template_pos.y;
                 true
             }
             CompiledProcessor::Capped { .. } => true,
             CompiledProcessor::BlockAge(age) => {
-                if let Some(aged) = age.age(volume.world(), b.state, rng) {
+                if let Some(aged) = age.age(site.states, b.state, site.rng) {
                     b.state = aged;
                 }
                 true
             }
             CompiledProcessor::BlackstoneReplace(table) => {
-                replace_blackstone(table, volume, b);
+                replace_blackstone(table, site.states, b);
                 true
             }
             CompiledProcessor::LavaSubmergedBlock { full_outline } => {
-                let current = volume.get(b.world_pos.into());
-                let world = volume.world();
-                if world.lava_states.contains(current.0 as usize)
+                let current = site.get(b.world_pos.into());
+                if site.states.lava_states.contains(current.0 as usize)
                     && !full_outline.contains(b.state.0 as usize)
                 {
-                    b.state = world.lava;
+                    b.state = site.states.lava;
                 }
                 true
             }
@@ -652,10 +643,9 @@ impl CompiledProcessor {
 
     fn finalize<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
+        site: &mut Site<'_, W>,
         p: &Placement<'_>,
         processed: &mut [Processed],
-        stream: &mut WorldgenRandom,
     ) {
         let CompiledProcessor::Capped {
             delegate,
@@ -684,7 +674,7 @@ impl CompiledProcessor {
                 continue;
             };
             let mut altered = slot.clone();
-            if run_processor(delegate, volume, p, &mut altered, stream) && altered != *slot {
+            if run_processor(delegate, site, p, &mut altered) && altered != *slot {
                 *slot = altered;
                 replaced += 1;
             }
@@ -698,8 +688,13 @@ fn has_waterlogged(world: &WorldStates, state: VoxelId) -> bool {
         .is_some_and(|layout| layout.property("waterlogged").is_some())
 }
 
-fn place_liquid<W: WorldGenVolume>(volume: &mut W, pos: BlockPos, state: VoxelId, fluid: VoxelId) {
-    let world = volume.world();
+fn place_liquid<W: WorldGenVolume>(
+    site: &mut Site<'_, W>,
+    pos: BlockPos,
+    state: VoxelId,
+    fluid: VoxelId,
+) {
+    let world = site.states;
     let Some(layout) = world.layout_of(state) else {
         return;
     };
@@ -711,13 +706,12 @@ fn place_liquid<W: WorldGenVolume>(volume: &mut W, pos: BlockPos, state: VoxelId
     }
     let mut wet = layout.try_set(state, "waterlogged", "true");
     wet = layout.try_set(wet, "lit", "false");
-    volume.set(pos, wet);
+    site.set(pos, wet);
 }
 
 pub fn place_template<W: WorldGenVolume>(
     p: &Placement<'_>,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) -> bool {
     let Some(blocks) = p.template.palettes.get(p.palette) else {
@@ -747,13 +741,13 @@ pub fn place_template<W: WorldGenVolume>(
         };
         if p.chain
             .iter()
-            .all(|processor| run_processor(processor, volume, p, &mut b, rng))
+            .all(|processor| run_processor(processor, site, p, &mut b))
         {
             processed.push(b);
         }
     }
     for processor in p.chain {
-        processor.finalize(volume, p, &mut processed, rng);
+        processor.finalize(site, p, &mut processed);
     }
 
     let mut to_fill = Vec::new();
@@ -763,32 +757,33 @@ pub fn place_template<W: WorldGenVolume>(
             continue;
         }
         let pos = BlockPos::from(b.world_pos);
-        let previous = (p.liquid == LiquidSettings::ApplyWaterlogging).then(|| volume.get(pos));
-        let world = volume.world();
+        let previous = (p.liquid == LiquidSettings::ApplyWaterlogging).then(|| site.get(pos));
+        let world = site.states;
         let state = world.rotate_state(world.mirror_state(b.state, p.mirror), p.rotation);
-        volume.set(pos, state);
-        let holds_entity = volume.world().has_block_entity.contains(state.0 as usize);
+        site.set(pos, state);
+        let holds_entity = world.has_block_entity.contains(state.0 as usize);
         if let Some(nbt) = b.nbt.as_ref().filter(|_| holds_entity) {
-            let seed = GeneratedBlockEntity::wants_loot_seed(nbt).then(|| rng.next_java_long());
+            let seed =
+                GeneratedBlockEntity::wants_loot_seed(nbt).then(|| site.rng.next_java_long());
             match GeneratedBlockEntity::from_template(nbt, pos, seed) {
-                Ok(Some(entity)) => volume.add_block_entity(entity),
+                Ok(Some(entity)) => site.add_block_entity(entity),
                 Ok(None) => {}
                 Err(error) => debug_assert!(false, "block entity at {pos} failed to load: {error}"),
             }
         }
         if let Some(previous) = previous {
-            if is_source_fluid(volume, state) {
+            if is_source_fluid(world, state) {
                 locked.push(pos);
-            } else if has_waterlogged(volume.world(), state) {
-                place_liquid(volume, pos, state, previous);
-                if !is_source_fluid(volume, previous) {
+            } else if has_waterlogged(world, state) {
+                place_liquid(site, pos, state, previous);
+                if !is_source_fluid(world, previous) {
                     to_fill.push(pos);
                 }
             }
         }
     }
 
-    spread_waterlog(volume, &mut to_fill, &locked);
+    spread_waterlog(site, &mut to_fill, &locked);
 
     if p.entities == EntitySpawning::Skip {
         return true;
@@ -799,42 +794,43 @@ pub fn place_template<W: WorldGenVolume>(
         if !inside(block_pos) {
             continue;
         }
-        if let Some(spawn) =
-            GeneratedEntity::from_template(entity, p.mirror, p.rotation, p.pivot, p.position, rng)
-        {
+        if let Some(spawn) = GeneratedEntity::from_template(
+            entity, p.mirror, p.rotation, p.pivot, p.position, site.rng,
+        ) {
             spawns.push(spawn);
         }
     }
     true
 }
 
-fn is_source_fluid<W: WorldGenVolume>(volume: &mut W, state: VoxelId) -> bool {
-    volume.world().any_source_fluid.contains(state.0 as usize)
+fn is_source_fluid(world: &WorldStates, state: VoxelId) -> bool {
+    world.any_source_fluid.contains(state.0 as usize)
 }
 
 fn spread_waterlog<W: WorldGenVolume>(
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     to_fill: &mut Vec<BlockPos>,
     locked: &[BlockPos],
 ) {
+    let world = site.states;
     let mut filled = true;
     while filled && !to_fill.is_empty() {
         filled = false;
         to_fill.retain(|&pos| {
-            let mut fluid = volume.get(pos);
+            let mut fluid = site.get(pos);
             for direction in [Direction::Up].into_iter().chain(Direction::HORIZONTAL) {
-                if is_source_fluid(volume, fluid) {
+                if is_source_fluid(world, fluid) {
                     break;
                 }
                 let neighbor = pos + direction.normal();
-                let candidate = volume.get(neighbor);
-                if is_source_fluid(volume, candidate) && !locked.contains(&neighbor) {
+                let candidate = site.get(neighbor);
+                if is_source_fluid(world, candidate) && !locked.contains(&neighbor) {
                     fluid = candidate;
                 }
             }
-            let state = volume.get(pos);
-            if is_source_fluid(volume, fluid) && has_waterlogged(volume.world(), state) {
-                place_liquid(volume, pos, state, fluid);
+            let state = site.get(pos);
+            if is_source_fluid(world, fluid) && has_waterlogged(world, state) {
+                place_liquid(site, pos, state, fluid);
                 filled = true;
                 return false;
             }
@@ -870,8 +866,7 @@ pub fn place_positional<W: WorldGenVolume>(
     liquid: LiquidSettings,
     entities: EntitySpawning,
     reference: IVec3,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) -> Option<usize> {
     if template.palettes.is_empty() {
@@ -895,8 +890,7 @@ pub fn place_positional<W: WorldGenVolume>(
             liquid,
             entities,
         },
-        volume,
-        rng,
+        site,
         spawns,
     )
     .then_some(palette)
@@ -909,9 +903,10 @@ mod tests {
     use fixedbitset::FixedBitSet;
 
     use super::*;
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placer::{
-        BlockLayout, BoxRegion, PropertyLayout, mask_of,
+        BlockLayout, BoxRegion, DeniedAccesses, PropertyLayout, mask_of,
     };
     use mcrs_minecraft_worldgen_feature::template::FrozenBlock;
 
@@ -1089,9 +1084,26 @@ mod tests {
     fn place(p: &Placement<'_>) -> (BoxRegion, Vec<GeneratedBlockEntity>, WorldgenRandom, bool) {
         let mut region = new_region();
         let mut rng = WorldgenRandom::new(7);
-        let placed = place_template(p, &mut region, &mut rng, &mut Vec::new());
+        let placed = place_into(p, &mut region, &mut rng, &mut Vec::new());
         let block_entities = std::mem::take(&mut region.block_entities);
         (region, block_entities, rng, placed)
+    }
+
+    fn place_into(
+        p: &Placement<'_>,
+        region: &mut BoxRegion,
+        rng: &mut WorldgenRandom,
+        spawns: &mut Vec<GeneratedEntity>,
+    ) -> bool {
+        let world = region.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume: region,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_template(p, &mut site, spawns)
     }
 
     fn rule(input: Rule, output: VoxelId, modifier: Option<AppendLoot>) -> CompiledProcessor {
@@ -1156,7 +1168,7 @@ mod tests {
         let clip = BoundingBox::from_corners(BlockPos::new(0, 0, 0), BlockPos::new(15, 12, 15));
         let mut region = new_region().with_height(|_, _, _, _| 30);
         let mut rng = WorldgenRandom::new(7);
-        assert!(place_template(
+        assert!(place_into(
             &placement(&template, &chain, Rotation::None, Some(clip)),
             &mut region,
             &mut rng,
@@ -1348,11 +1360,11 @@ mod tests {
         p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
         let mut rng = WorldgenRandom::new(1);
-        place_template(&p, &mut region, &mut rng, &mut Vec::new());
+        place_into(&p, &mut region, &mut rng, &mut Vec::new());
         let wet = with(fence, &[("waterlogged", "true")]);
-        assert_eq!(region.get(BlockPos::new(4, 5, 4)), wet);
+        assert_eq!(region.voxel_in_area(BlockPos::new(4, 5, 4)), wet);
         assert_eq!(
-            region.get(BlockPos::new(5, 5, 4)),
+            region.voxel_in_area(BlockPos::new(5, 5, 4)),
             wet,
             "flooded from the west"
         );
@@ -1368,9 +1380,9 @@ mod tests {
 
         p.liquid = LiquidSettings::IgnoreWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
-        place_template(&p, &mut region, &mut rng, &mut Vec::new());
-        assert_eq!(region.get(BlockPos::new(4, 5, 4)), fence);
-        assert_eq!(region.get(BlockPos::new(5, 5, 4)), fence);
+        place_into(&p, &mut region, &mut rng, &mut Vec::new());
+        assert_eq!(region.voxel_in_area(BlockPos::new(4, 5, 4)), fence);
+        assert_eq!(region.voxel_in_area(BlockPos::new(5, 5, 4)), fence);
     }
 
     #[test]
@@ -1394,14 +1406,14 @@ mod tests {
         p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(7, 5, 4));
         let mut rng = WorldgenRandom::new(1);
-        place_template(&p, &mut region, &mut rng, &mut Vec::new());
+        place_into(&p, &mut region, &mut rng, &mut Vec::new());
         assert_eq!(
-            region.get(BlockPos::new(5, 5, 4)),
+            region.voxel_in_area(BlockPos::new(5, 5, 4)),
             fence,
             "the template's own water does not flood the fence"
         );
         assert_eq!(
-            region.get(BlockPos::new(7, 5, 4)),
+            region.voxel_in_area(BlockPos::new(7, 5, 4)),
             with(CANDLE, &[("lit", "false"), ("waterlogged", "true")])
         );
     }
@@ -1419,8 +1431,8 @@ mod tests {
         p.liquid = LiquidSettings::ApplyWaterlogging;
         let mut region = region_with_water_at(BlockPos::new(4, 5, 4));
         let mut rng = WorldgenRandom::new(1);
-        place_template(&p, &mut region, &mut rng, &mut Vec::new());
-        assert_eq!(region.get(BlockPos::new(4, 5, 4)), slab);
+        place_into(&p, &mut region, &mut rng, &mut Vec::new());
+        assert_eq!(region.voxel_in_area(BlockPos::new(4, 5, 4)), slab);
     }
 
     #[test]
@@ -1507,13 +1519,13 @@ mod tests {
         let mut region = new_region();
         region.seed(BlockPos::new(4, 5, 4), STONE);
         let mut rng = WorldgenRandom::new(1);
-        place_template(
+        place_into(
             &placement(&template, &chain, Rotation::None, None),
             &mut region,
             &mut rng,
             &mut Vec::new(),
         );
-        assert_eq!(region.get(BlockPos::new(4, 5, 4)), STONE);
+        assert_eq!(region.voxel_in_area(BlockPos::new(4, 5, 4)), STONE);
         assert_eq!(region.writes.len(), template.palettes[0].len() - 1);
     }
 
@@ -1588,7 +1600,7 @@ mod tests {
             p.clip = Some(clip);
             let mut region = new_region();
             let mut rng = WorldgenRandom::new(7);
-            place_template(&p, &mut region, &mut rng, &mut spawns);
+            place_into(&p, &mut region, &mut rng, &mut spawns);
         }
         let [villager] = spawns.as_slice() else {
             panic!("{spawns:?}");

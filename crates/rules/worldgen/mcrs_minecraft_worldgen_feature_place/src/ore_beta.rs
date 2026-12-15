@@ -1,7 +1,7 @@
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Debug)]
@@ -11,16 +11,15 @@ pub struct OreConfig {
     pub size: i32,
 }
 
-pub fn place_beta_ore<V: WorldGenVolume, R: Random>(
+pub fn place_beta_ore<W: WorldGenVolume, R: Random>(
     config: &OreConfig,
+    site: &mut Site<'_, W, R>,
     origin: BlockPos,
-    volume: &mut V,
-    rng: &mut R,
 ) {
     let (origin_x, origin_y, origin_z) = (origin.x, origin.y, origin.z);
     let size = config.size;
 
-    let f = rng.next_f32() * std::f32::consts::PI;
+    let f = site.rng.next_f32() * std::f32::consts::PI;
 
     let d0 =
         f64::from(origin_x) + 8.0 + f64::from(Sine::Beta.sin(f64::from(f)) * size as f32 / 8.0);
@@ -30,28 +29,28 @@ pub fn place_beta_ore<V: WorldGenVolume, R: Random>(
         f64::from(origin_z) + 8.0 + f64::from(Sine::Beta.cos(f64::from(f)) * size as f32 / 8.0);
     let d3 =
         f64::from(origin_z) + 8.0 - f64::from(Sine::Beta.cos(f64::from(f)) * size as f32 / 8.0);
-    let d4 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
-    let d5 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
+    let d4 = f64::from(origin_y) + f64::from(site.rng.next_i32_bound(3)) + 2.0;
+    let d5 = f64::from(origin_y) + f64::from(site.rng.next_i32_bound(3)) + 2.0;
 
     for l in 0..=size {
         let d6 = d0 + (d1 - d0) * f64::from(l) / f64::from(size);
         let d7 = d4 + (d5 - d4) * f64::from(l) / f64::from(size);
         let d8 = d2 + (d3 - d2) * f64::from(l) / f64::from(size);
 
-        let d9 = rng.next_f64() * f64::from(size) / 16.0;
+        let d9 = site.rng.next_f64() * f64::from(size) / 16.0;
         let sin_step = f64::from(
             Sine::Beta.sin(f64::from(l as f32 * std::f32::consts::PI / size as f32)) + 1.0,
         );
         let d10 = sin_step * d9 + 1.0;
         let d11 = sin_step * d9 + 1.0;
 
-        fill_blob(config, volume, [d6, d7, d8], [d10, d11]);
+        fill_blob(config, site, [d6, d7, d8], [d10, d11]);
     }
 }
 
-fn fill_blob<V: WorldGenVolume>(
+fn fill_blob<W: WorldGenVolume, R>(
     config: &OreConfig,
-    volume: &mut V,
+    site: &mut Site<'_, W, R>,
     [d6, d7, d8]: [f64; 3],
     [d10, d11]: [f64; 2],
 ) {
@@ -78,8 +77,8 @@ fn fill_blob<V: WorldGenVolume>(
                 let d14 = (f64::from(i3) + 0.5 - d8) / (d10 / 2.0);
                 if d12 * d12 + d13 * d13 + d14 * d14 < 1.0 {
                     let at = BlockPos::new(k2, l2, i3);
-                    if volume.get(at) == target {
-                        volume.set(at, state);
+                    if site.get(at) == target {
+                        site.set(at, state);
                     }
                 }
             }
@@ -92,7 +91,22 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_volume::BlockVolume;
-    use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses};
+
+    fn place(config: &OreConfig, origin: BlockPos, world: &mut BoxRegion, rng: &mut LegacyRandom) {
+        let states = world.world.clone();
+        let mut denied = DeniedAccesses::default();
+        place_beta_ore(
+            config,
+            &mut Site {
+                volume: world,
+                states: &states,
+                denied: &mut denied,
+                rng,
+            },
+            origin,
+        );
+    }
 
     fn anonymous_states() -> Vec<BlockStateId> {
         (0..3).filter_map(|n| BlockStateId::checked(n, 3)).collect()
@@ -131,7 +145,7 @@ mod tests {
         let non = BlockPos::new(12, 50, 12);
         world.seed(non, VoxelId(BlockStateId::AIR.number()));
 
-        place_beta_ore(
+        place(
             &config,
             BlockPos::new(0, 50, 0),
             &mut world,
@@ -160,7 +174,7 @@ mod tests {
 
         for seed in [12345u64, 381, 7, 99, 2024] {
             let mut world = all_stone(64, 128);
-            place_beta_ore(
+            place(
                 &config,
                 BlockPos::new(16, origin_y, 16),
                 &mut world,
@@ -194,7 +208,7 @@ mod tests {
         let mut rng = LegacyRandom::new(12345);
         let state_before = rng.clone();
 
-        place_beta_ore(&config, BlockPos::new(8, 40, 8), &mut world, &mut rng);
+        place(&config, BlockPos::new(8, 40, 8), &mut world, &mut rng);
 
         let mut replay = state_before;
         replay.next_f32();

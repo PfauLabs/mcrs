@@ -321,9 +321,8 @@ impl FeatureProgram {
         present
     }
 
-    pub fn run<'a>(&'a self, world: &'a WorldStates, scratch: RunScratch) -> Run<'a> {
+    pub fn run(&self, scratch: RunScratch) -> Run<'_> {
         Run {
-            world,
             spawns: Vec::new(),
             moss_patch: self.moss_patch.as_deref(),
             scratch,

@@ -1,10 +1,10 @@
-use crate::ore_vein_parity::{MIN_Y, stone_world};
+use crate::ore_vein_parity::{MIN_Y, place_vein, stone_world};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::Rule;
 use mcrs_minecraft_worldgen_underground_place::ore_modern::{
-    CompiledOre, OreReplacement, OreScratch, place_modern_ore,
+    CompiledOre, OreReplacement, OreScratch,
 };
 use mcrs_voxel::BlockPos;
 
@@ -21,7 +21,7 @@ fn the_probe_box_is_the_reference_box() {
     let probe = |floor_at: Option<[i32; 2]>| {
         let mut world = stone_world([0, 64, 0], VoxelId(1), VoxelId(0), 59)
             .with_height(move |_, _, x, z| if floor_at == Some([x, z]) { 60 } else { 59 });
-        place_modern_ore(
+        place_vein(
             &cfg,
             &mut world,
             &mut WorldgenRandom::new(42),
@@ -49,7 +49,7 @@ fn a_failed_probe_still_costs_the_segment_draws() {
     };
     let mut world = stone_world([0, 200, 0], VoxelId(1), VoxelId(0), MIN_Y);
     let mut rng = WorldgenRandom::new(42);
-    assert!(!place_modern_ore(
+    assert!(!place_vein(
         &cfg,
         &mut world,
         &mut rng,

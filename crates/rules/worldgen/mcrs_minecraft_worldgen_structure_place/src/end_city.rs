@@ -1,9 +1,8 @@
 use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Mirror};
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::template::data_markers;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::piece::EndCityPiece;
@@ -31,21 +30,13 @@ impl EndCityChains {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one piece's post-process"
-    )
-)]
 pub fn place_end_city_piece<W: WorldGenVolume>(
     chains: &EndCityChains,
     frozen: &FrozenStructures,
     piece: &EndCityPiece,
     reference: IVec3,
     clip: BoundingBox,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     spawns: &mut Vec<GeneratedEntity>,
 ) {
     let (Some(template), Some(manifest)) = (
@@ -70,8 +61,7 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Skip,
         reference,
-        volume,
-        rng,
+        site,
         spawns,
     ) else {
         return;
@@ -89,18 +79,17 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
             let chest = BlockPos::from(pos - IVec3::Y);
             if clip.is_inside(chest) {
                 seed_container_loot(
-                    volume,
+                    site,
                     chest,
                     mcrs_minecraft_loot::loot_table_keys::CHESTS_END_CITY_TREASURE,
-                    rng,
                 );
             }
         } else if clip.is_inside(pos.into()) {
             if metadata.starts_with("Sentry") {
-                spawns.push(shulker(pos.into(), rng));
+                spawns.push(shulker(pos.into(), site.rng));
             } else if metadata.starts_with("Elytra") {
                 let facing = piece.rotation.rotate(Direction::South);
-                spawns.push(elytra_frame(pos.into(), facing, rng));
+                spawns.push(elytra_frame(pos.into(), facing, site.rng));
             }
         }
     }

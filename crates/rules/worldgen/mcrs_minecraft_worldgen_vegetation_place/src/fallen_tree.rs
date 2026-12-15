@@ -1,9 +1,8 @@
 use glam::IVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -28,80 +27,73 @@ pub struct CompiledFallenTree {
 
 pub fn place_fallen_tree<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
-    world: &WorldStates,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
     origin: BlockPos,
 ) -> bool {
-    let stump = place_log(tree, volume, rng, origin, None);
-    decorate(
-        tree,
-        &tree.stump_decorators,
-        world,
-        volume,
-        rng,
-        sink,
-        &[stump],
-    );
+    let stump = place_log(tree, site, origin, None);
+    decorate(tree, &tree.stump_decorators, site, sink, &[stump]);
 
     let direction = Direction::HORIZONTAL
-        .get(rng.next_i32_bound(4) as usize)
+        .get(site.rng.next_i32_bound(4) as usize)
         .copied()
         .unwrap_or(Direction::North);
-    let log_length = tree.log_length.sample(rng) - 2;
-    let mut start = origin + direction.normal() * (2 + rng.next_i32_bound(2));
+    let log_length = tree.log_length.sample(site.rng) - 2;
+    let mut start = origin + direction.normal() * (2 + site.rng.next_i32_bound(2));
 
     start.y += 1;
     for _ in 0..MAX_FALL_HEIGHT {
-        if is_valid(tree, volume, start) && is_over_solid_ground(volume, start) {
+        if is_valid(tree, site, start) && is_over_solid_ground(site, start) {
             break;
         }
         start.y -= 1;
     }
 
-    if !can_place_entire_log(tree, volume, log_length, start, direction) {
+    if !can_place_entire_log(tree, site, log_length, start, direction) {
         return true;
     }
 
     let mut logs = Vec::with_capacity(log_length.max(0) as usize);
     let mut pos = start;
     for _ in 0..log_length {
-        logs.push(place_log(tree, volume, rng, pos, Some(direction)));
+        logs.push(place_log(tree, site, pos, Some(direction)));
         pos += direction.normal();
     }
-    decorate(tree, &tree.log_decorators, world, volume, rng, sink, &logs);
+    decorate(tree, &tree.log_decorators, site, sink, &logs);
     true
 }
 
 fn place_log<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     pos: BlockPos,
     sideways: Option<Direction>,
 ) -> BlockPos {
-    let state = tree.trunk_provider.state(volume, rng, pos);
+    let state = tree.trunk_provider.state(site, pos);
     let state = match sideways {
         Some(direction) => tree.tables.states.with_axis(state, direction.axis()),
         None => state,
     };
-    volume.set(pos, state);
+    site.set(pos, state);
     pos
 }
 
-fn is_valid<W: WorldGenVolume>(tree: &CompiledFallenTree, volume: &mut W, pos: BlockPos) -> bool {
-    volume.holds(&tree.tables.states.valid_tree_pos, pos)
+fn is_valid<W: WorldGenVolume>(
+    tree: &CompiledFallenTree,
+    site: &mut Site<'_, W>,
+    pos: BlockPos,
+) -> bool {
+    site.holds(&tree.tables.states.valid_tree_pos, pos)
 }
 
-fn is_over_solid_ground<W: WorldGenVolume>(volume: &mut W, pos: BlockPos) -> bool {
-    let below = volume.get(pos - IVec3::Y);
-    volume.world().sturdy_up.contains(below.0 as usize)
+fn is_over_solid_ground<W: WorldGenVolume>(site: &mut Site<'_, W>, pos: BlockPos) -> bool {
+    let below = site.get(pos - IVec3::Y);
+    site.states.sturdy_up.contains(below.0 as usize)
 }
 
 fn can_place_entire_log<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
-    volume: &mut W,
+    site: &mut Site<'_, W>,
     log_length: i32,
     start: BlockPos,
     direction: Direction,
@@ -109,10 +101,10 @@ fn can_place_entire_log<W: WorldGenVolume>(
     let mut gap = 0;
     let mut pos = start;
     for _ in 0..log_length {
-        if !is_valid(tree, volume, pos) {
+        if !is_valid(tree, site, pos) {
             return false;
         }
-        if is_over_solid_ground(volume, pos) {
+        if is_over_solid_ground(site, pos) {
             gap = 0;
         } else {
             gap += 1;
@@ -128,18 +120,16 @@ fn can_place_entire_log<W: WorldGenVolume>(
 fn decorate<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
     decorators: &[CompiledTreeDecorator],
-    world: &WorldStates,
-    volume: &mut W,
-    rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
     logs: &[BlockPos],
 ) {
     if decorators.is_empty() {
         return;
     }
-    let mut context = DecoratorContext::new(world, volume, &tree.tables, sink, logs, &[], &[]);
+    let mut context = DecoratorContext::new(site, &tree.tables, sink, logs, &[], &[]);
     for decorator in decorators {
-        decorator.place(&mut context, rng);
+        decorator.place(&mut context);
     }
 }
 
@@ -156,7 +146,7 @@ mod tests {
     use mcrs_minecraft_value_provider::DispatchedIntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, StateMask, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
     use mcrs_minecraft_worldgen_tree_place::tree_tables::TreePalette;
     use mcrs_minecraft_worldgen_tree_place::trunk::TreeStates;
@@ -228,14 +218,14 @@ mod tests {
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
         let world = volume.world.clone();
-        assert!(place_fallen_tree(
-            &tree,
-            &world,
-            &mut volume,
-            &mut rng,
-            &mut entities,
-            ORIGIN
-        ));
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
 
         let mut replay = WorldgenRandom::new(1234);
         replay.next_i32_bound(1);
@@ -250,11 +240,15 @@ mod tests {
             "one provider draw per log, and three of its own"
         );
 
-        assert_eq!(volume.get(ORIGIN), LOG, "the stump");
+        assert_eq!(volume.voxel_in_area(ORIGIN), LOG, "the stump");
         let start = ORIGIN + direction.normal() * gap;
         for step in 0..log_length {
             let at = start + direction.normal() * step;
-            assert_eq!(volume.get(at), LOG, "the log at {step} of {log_length}");
+            assert_eq!(
+                volume.voxel_in_area(at),
+                LOG,
+                "the log at {step} of {log_length}"
+            );
             assert_eq!(at.y, 64, "the log rests on the ground it searched down to");
         }
         assert!(volume.block_entities.is_empty());
@@ -270,15 +264,15 @@ mod tests {
         let mut rng = WorldgenRandom::new(1234);
         let mut entities = NoMoss;
         let world = volume.world.clone();
-        assert!(place_fallen_tree(
-            &tree,
-            &world,
-            &mut volume,
-            &mut rng,
-            &mut entities,
-            ORIGIN
-        ));
-        assert_eq!(volume.get(ORIGIN), LOG);
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume: &mut volume,
+            states: &world,
+            denied: &mut denied,
+            rng: &mut rng,
+        };
+        assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
+        assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
         assert_eq!(
             volume.writes.len(),
             1,

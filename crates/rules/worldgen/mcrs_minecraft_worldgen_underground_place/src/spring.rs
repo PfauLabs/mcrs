@@ -1,9 +1,8 @@
 use glam::IVec3;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const SIDES: [IVec3; 5] = [
@@ -25,49 +24,41 @@ pub struct CompiledSpring {
 
 pub fn place_spring<W: WorldGenVolume>(
     config: &CompiledSpring,
-    volume: &mut W,
-    _rng: &mut WorldgenRandom,
+    site: &mut Site<'_, W>,
     at: BlockPos,
 ) -> bool {
-    if !volume.holds(&config.valid_blocks, at + IVec3::Y) {
+    if !site.holds(&config.valid_blocks, at + IVec3::Y) {
         return false;
     }
-    if config.requires_block_below && !volume.holds(&config.valid_blocks, at + IVec3::NEG_Y) {
+    if config.requires_block_below && !site.holds(&config.valid_blocks, at + IVec3::NEG_Y) {
         return false;
     }
-    let current = volume.get(at);
-    if !volume.world().air_states.contains(current.0 as usize)
+    let current = site.get(at);
+    if !site.states.air_states.contains(current.0 as usize)
         && !config.valid_blocks.contains(current.0 as usize)
     {
         return false;
     }
 
-    let count = |volume: &mut W, mask: &StateMask| {
-        SIDES
-            .iter()
-            .filter(|side| volume.holds(mask, at + **side))
-            .count() as i32
-    };
-    if count(volume, &config.valid_blocks) != config.rock_count
-        || SIDES
-            .iter()
-            .filter(|side| volume.is_air(at + **side))
-            .count() as i32
-            != config.hole_count
+    let rocks = SIDES
+        .iter()
+        .filter(|side| site.holds(&config.valid_blocks, at + **side))
+        .count() as i32;
+    if rocks != config.rock_count
+        || SIDES.iter().filter(|side| site.is_air(at + **side)).count() as i32 != config.hole_count
     {
         return false;
     }
-    volume.set(at, config.state);
-    let world = volume.world();
-    let fluid = if world.water_fluid.contains(config.state.0 as usize) {
+    site.set(at, config.state);
+    let fluid = if site.states.water_fluid.contains(config.state.0 as usize) {
         Some(Fluid::Water)
-    } else if world.lava_fluid.contains(config.state.0 as usize) {
+    } else if site.states.lava_fluid.contains(config.state.0 as usize) {
         Some(Fluid::Lava)
     } else {
         None
     };
     if let Some(fluid) = fluid {
-        volume.schedule(PendingTick::Fluid {
+        site.schedule(PendingTick::Fluid {
             pos: at,
             fluid,
             delay: 0,
@@ -79,7 +70,7 @@ pub fn place_spring<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
@@ -100,6 +91,18 @@ mod tests {
         }
     }
 
+    fn place(config: &CompiledSpring, volume: &mut FakeVolume, rng: &mut WorldgenRandom) -> bool {
+        let world = volume.world.clone();
+        let mut denied = DeniedAccesses::default();
+        let mut site = Site {
+            volume,
+            states: &world,
+            denied: &mut denied,
+            rng,
+        };
+        place_spring(config, &mut site, ORIGIN)
+    }
+
     fn encased() -> FakeVolume {
         let mut volume = FakeVolume::default();
         for side in SIDES {
@@ -116,20 +119,14 @@ mod tests {
         let mut volume = encased();
         let below = ORIGIN + IVec3::NEG_Y;
         volume.blocks.remove(&(below.x, below.y, below.z));
-        assert!(!place_spring(
+        assert!(!place(
             &config(4, 1),
             &mut volume,
-            &mut WorldgenRandom::new(1),
-            ORIGIN
+            &mut WorldgenRandom::new(1)
         ));
         let mut open = config(4, 1);
         open.requires_block_below = false;
-        assert!(place_spring(
-            &open,
-            &mut volume,
-            &mut WorldgenRandom::new(1),
-            ORIGIN
-        ));
+        assert!(place(&open, &mut volume, &mut WorldgenRandom::new(1)));
     }
 
     #[test]
@@ -137,7 +134,7 @@ mod tests {
         let mut volume = encased();
         let mut rng = WorldgenRandom::new(0x5eed);
         let before = rng.clone();
-        place_spring(&config(5, 0), &mut volume, &mut rng, ORIGIN);
+        place(&config(5, 0), &mut volume, &mut rng);
         assert_eq!(rng, before, "a spring spends no draw");
     }
 
@@ -145,11 +142,10 @@ mod tests {
     fn a_placed_spring_asks_for_a_tick_of_its_fluid_at_once() {
         let mut volume = encased();
         volume.world.lava_fluid = mask_of([LAVA]);
-        assert!(place_spring(
+        assert!(place(
             &config(5, 0),
             &mut volume,
-            &mut WorldgenRandom::new(1),
-            ORIGIN
+            &mut WorldgenRandom::new(1)
         ));
         assert_eq!(
             volume.ticks,

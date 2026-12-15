@@ -126,7 +126,6 @@ fn veins_of(
         &snapshots,
         &mut column,
         &inputs,
-        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         &ctx.decoration,
         &mut cubes,
     );
@@ -144,14 +143,15 @@ fn veins_of(
         |feature| &feature.nested.placement,
         |biome, step, index| program.carries(biome, step, index),
         &mut region,
+        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
         &mut scratch,
         origin,
         seed,
-        |(_, index), feature, region, rng, at| {
+        |(_, index), feature, site, at| {
             let Some(Generator::Ore(ore)) = &feature.nested.generator else {
                 return false;
             };
-            let placed = place_modern_ore(ore, region, rng, at, &mut ore_scratch);
+            let placed = place_modern_ore(ore, site, at, &mut ore_scratch);
             if placed {
                 match named.get(index) {
                     Some(feature) => *counts.entry(feature.clone()).or_default() += 1,

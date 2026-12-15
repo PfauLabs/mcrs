@@ -84,8 +84,7 @@ impl FortressBlocks {
 pub fn paint_fortress<W: WorldGenVolume, R: Random>(
     b: &FortressBlocks,
     kind: FortressKind,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     match kind {
         FortressKind::BridgeCrossing => bridge_crossing(b, c),
@@ -95,10 +94,10 @@ pub fn paint_fortress<W: WorldGenVolume, R: Random>(
         FortressKind::CorridorBalcony => corridor_balcony(b, c),
         FortressKind::CastleEntrance => castle_entrance(b, c),
         FortressKind::SmallCorridorCrossing => small_corridor_crossing(b, c),
-        FortressKind::SmallCorridorLeftTurn { chest } => small_corridor_left_turn(b, c, rng, chest),
+        FortressKind::SmallCorridorLeftTurn { chest } => small_corridor_left_turn(b, c, chest),
         FortressKind::SmallCorridor => small_corridor(b, c),
         FortressKind::SmallCorridorRightTurn { chest } => {
-            small_corridor_right_turn(b, c, rng, chest);
+            small_corridor_right_turn(b, c, chest);
         }
         FortressKind::StalkRoom => stalk_room(b, c),
         FortressKind::MonsterThrone => monster_throne(b, c),
@@ -107,7 +106,12 @@ pub fn paint_fortress<W: WorldGenVolume, R: Random>(
     }
 }
 
-fn fill_down<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>, x: i32, z: i32) {
+fn fill_down<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+    x: i32,
+    z: i32,
+) {
     c.fill_column_down(
         &b.replaceable_by_structures,
         b.bricks.unoriented(),
@@ -117,7 +121,10 @@ fn fill_down<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>, 
     );
 }
 
-fn bridge_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn bridge_crossing<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     c.solid(nb, [7, 3, 0], [11, 4, 18]);
     c.solid(nb, [0, 3, 7], [18, 4, 11]);
@@ -153,7 +160,11 @@ fn bridge_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_
     }
 }
 
-fn bridge_end_filler<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>, seed: i32) {
+fn bridge_end_filler<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+    seed: i32,
+) {
     let nb = &b.bricks;
     let mut own = LegacyRandom::new(i64::from(seed) as u64);
     for x in 0..=4 {
@@ -178,7 +189,10 @@ fn bridge_end_filler<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<
     }
 }
 
-fn bridge_straight<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn bridge_straight<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     c.solid(nb, [0, 3, 0], [4, 4, 18]);
     c.solid(&b.air, [1, 5, 0], [3, 7, 18]);
@@ -204,7 +218,10 @@ fn bridge_straight<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_
     c.solid(&b.fence_nsw, [4, 1, 17], [4, 4, 17]);
 }
 
-fn corridor_stairs<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn corridor_stairs<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     for step in 0..=9 {
         let floor = (7 - step).max(1);
@@ -229,7 +246,10 @@ fn corridor_stairs<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_
     }
 }
 
-fn corridor_balcony<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn corridor_balcony<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [8, 1, 8]);
     c.solid(&b.air, [0, 2, 0], [8, 5, 8]);
@@ -259,7 +279,7 @@ fn corridor_balcony<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'
     }
 }
 
-fn castle_hall<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn castle_hall<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     c.solid(nb, [0, 3, 0], [12, 4, 12]);
     c.solid(&b.air, [0, 5, 0], [12, 13, 12]);
@@ -274,7 +294,7 @@ fn castle_hall<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>
     c.solid(nb, [2, 11, 2], [10, 12, 10]);
 }
 
-fn castle_rail<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn castle_rail<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     for i in (1..=11).step_by(2) {
         c.solid(&b.fence_we, [i, 10, 0], [i, 11, 0]);
@@ -302,7 +322,10 @@ fn castle_rail<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>
     }
 }
 
-fn castle_foundation<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn castle_foundation<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     c.solid(nb, [4, 2, 0], [8, 2, 12]);
     c.solid(nb, [0, 2, 4], [12, 2, 8]);
@@ -324,7 +347,10 @@ fn castle_foundation<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<
     }
 }
 
-fn castle_entrance<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn castle_entrance<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     castle_hall(b, c);
     c.solid(&b.fence, [5, 8, 0], [7, 8, 0]);
@@ -336,7 +362,10 @@ fn castle_entrance<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_
     c.place(&b.lava, 6, 5, 6);
 }
 
-fn small_corridor_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn small_corridor_crossing<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [4, 1, 4]);
     c.solid(&b.air, [0, 2, 0], [4, 5, 4]);
@@ -347,7 +376,10 @@ fn small_corridor_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceC
     small_corridor_roof(b, c);
 }
 
-fn small_corridor_roof<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn small_corridor_roof<W: WorldGenVolume, R: Random>(
+    b: &FortressBlocks,
+    c: &mut PieceCanvas<'_, W, R>,
+) {
     c.solid(&b.bricks, [0, 6, 0], [4, 6, 4]);
     for x in 0..=4 {
         for z in 0..=4 {
@@ -358,8 +390,7 @@ fn small_corridor_roof<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanva
 
 fn small_corridor_left_turn<W: WorldGenVolume, R: Random>(
     b: &FortressBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
     chest: bool,
 ) {
     let nb = &b.bricks;
@@ -374,7 +405,6 @@ fn small_corridor_left_turn<W: WorldGenVolume, R: Random>(
     c.solid(&b.fence_we, [3, 3, 4], [3, 4, 4]);
     if chest {
         c.create_chest(
-            rng,
             &b.chest,
             3,
             2,
@@ -385,7 +415,7 @@ fn small_corridor_left_turn<W: WorldGenVolume, R: Random>(
     small_corridor_roof(b, c);
 }
 
-fn small_corridor<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn small_corridor<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [4, 1, 4]);
     c.solid(&b.air, [0, 2, 0], [4, 5, 4]);
@@ -400,8 +430,7 @@ fn small_corridor<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_,
 
 fn small_corridor_right_turn<W: WorldGenVolume, R: Random>(
     b: &FortressBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
     chest: bool,
 ) {
     let nb = &b.bricks;
@@ -416,7 +445,6 @@ fn small_corridor_right_turn<W: WorldGenVolume, R: Random>(
     c.solid(&b.fence_we, [3, 3, 4], [3, 4, 4]);
     if chest {
         c.create_chest(
-            rng,
             &b.chest,
             1,
             2,
@@ -427,7 +455,7 @@ fn small_corridor_right_turn<W: WorldGenVolume, R: Random>(
     small_corridor_roof(b, c);
 }
 
-fn stalk_room<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn stalk_room<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     castle_hall(b, c);
     castle_rail(b, c);
@@ -472,7 +500,7 @@ fn stalk_room<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>)
     castle_foundation(b, c);
 }
 
-fn monster_throne<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn monster_throne<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     c.solid(&b.air, [0, 2, 0], [6, 7, 7]);
     c.solid(nb, [1, 0, 0], [5, 1, 7]);
@@ -503,8 +531,8 @@ fn monster_throne<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_,
     c.place(&b.fence_w, 4, 8, 8);
     let pos = c.world_pos(3, 5, 5);
     if c.clip.is_inside(pos) {
-        c.volume.set(pos, b.spawner);
-        c.volume.add_block_entity(GeneratedBlockEntity::mob_spawner(
+        c.site.set(pos, b.spawner);
+        c.site.add_block_entity(GeneratedBlockEntity::mob_spawner(
             pos,
             mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Blaze.as_static_str(),
         ));
@@ -516,7 +544,7 @@ fn monster_throne<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_,
     }
 }
 
-fn room_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn room_crossing<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [6, 1, 6]);
     c.solid(&b.air, [0, 2, 0], [6, 7, 6]);
@@ -543,7 +571,7 @@ fn room_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, 
     }
 }
 
-fn stairs_room<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>) {
+fn stairs_room<W: WorldGenVolume, R: Random>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W, R>) {
     let nb = &b.bricks;
     c.solid(nb, [0, 0, 0], [6, 1, 6]);
     c.solid(&b.air, [0, 2, 0], [6, 10, 6]);

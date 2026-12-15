@@ -2,10 +2,9 @@ use glam::IVec3;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, Oriented, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
@@ -43,17 +42,17 @@ pub struct DesertPyramidBlocks {
 impl DesertPyramidBlocks {
     pub fn after_place<W: WorldGenVolume>(
         &self,
-        volume: &mut W,
+        site: &mut Site<'_, W>,
         clip: BoundingBox,
         bounds: PieceBox,
         orientation: Orientation,
     ) {
-        let suspicious = |volume: &mut W, pos: BlockPos| {
+        let suspicious = |site: &mut Site<'_, W>, pos: BlockPos| {
             if !clip.is_inside(pos) {
                 return;
             }
-            volume.set(pos, self.suspicious_sand);
-            volume.add_block_entity(GeneratedBlockEntity::BrushableBlock {
+            site.set(pos, self.suspicious_sand);
+            site.add_block_entity(GeneratedBlockEntity::BrushableBlock {
                 x: pos.x,
                 y: pos.y,
                 z: pos.z,
@@ -67,7 +66,7 @@ impl DesertPyramidBlocks {
         };
 
         suspicious(
-            volume,
+            site,
             collapsed_roof_pos(self.world_seed, bounds, orientation),
         );
 
@@ -83,9 +82,9 @@ impl DesertPyramidBlocks {
         for pos in placements {
             if to_place > 0 {
                 to_place -= 1;
-                suspicious(volume, pos);
+                suspicious(site, pos);
             } else if clip.is_inside(pos) {
-                volume.set(pos, sand);
+                site.set(pos, sand);
             }
         }
     }
@@ -130,12 +129,11 @@ impl DesertPyramidBlocks {
 )]
 pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     const W: i32 = DesertPyramidPiece::WIDTH;
     const D: i32 = DesertPyramidPiece::DEPTH;
-    rng.next_i32_bound(3);
+    c.site.rng.next_i32_bound(3);
 
     c.generate_box(
         [0, -4, 0],
@@ -491,7 +489,6 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
 
     for (step_x, step_z) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
         c.create_chest(
-            rng,
             &b.chest,
             10 + step_x * 2,
             -11,
@@ -500,20 +497,19 @@ pub fn paint_desert_pyramid<W: WorldGenVolume, R: Random>(
         );
     }
 
-    add_cellar_stairs(b, c, rng);
-    add_cellar_room(b, c, rng);
+    add_cellar_stairs(b, c);
+    add_cellar_room(b, c);
 }
 
 fn add_cellar_stairs<W: WorldGenVolume, R: Random>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     c.place(&b.stairs_west, 13, -1, 17);
     c.place(&b.stairs_west, 14, -2, 17);
     c.place(&b.stairs_west, 15, -3, 17);
-    let variant = rng.next_bool();
+    let variant = c.site.rng.next_bool();
     c.place(&b.sand, x - 4, y + 4, z + 4);
     c.place(&b.sand, x - 3, y + 4, z + 4);
     c.place(&b.sand, x - 2, y + 4, z + 4);
@@ -539,8 +535,7 @@ fn add_cellar_stairs<W: WorldGenVolume, R: Random>(
 
 fn add_cellar_room<W: WorldGenVolume, R: Random>(
     b: &DesertPyramidBlocks,
-    c: &mut PieceCanvas<'_, W>,
-    rng: &mut R,
+    c: &mut PieceCanvas<'_, W, R>,
 ) {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     let cut = &b.cut_sandstone;
@@ -557,7 +552,7 @@ fn add_cellar_room<W: WorldGenVolume, R: Random>(
     }
     for roof_x in x - 2..=x + 2 {
         for roof_z in z - 2..=z + 2 {
-            let state = if rng.next_f32() < 0.33 {
+            let state = if c.site.rng.next_f32() < 0.33 {
                 &b.sandstone
             } else {
                 &b.sand
@@ -680,7 +675,6 @@ impl SwampHutBlocks {
 pub fn paint_swamp_hut<W: WorldGenVolume>(
     b: &SwampHutBlocks,
     c: &mut PieceCanvas<'_, W>,
-    rng: &mut WorldgenRandom,
     structure: u16,
     variants: &VariantTables,
 ) {
@@ -750,11 +744,11 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
     if !c.clip.is_inside(at) {
         return;
     }
-    c.spawns.push(witch(at, rng));
+    c.spawns.push(witch(at, c.site.rng));
     let ctx = SpawnContext {
         structure: Some(structure),
-        biome: c.volume.biome(at),
+        biome: c.site.biome(at),
         moon_brightness: 1.0,
     };
-    c.spawns.push(cat(at, &ctx, variants, rng));
+    c.spawns.push(cat(at, &ctx, variants, c.site.rng));
 }
