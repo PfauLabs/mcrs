@@ -1,4 +1,4 @@
-use crate::chunk_lattice::{CellFill, ChunkLattice, DensityBuffers, LatticePlanes, chunk_cells};
+use crate::chunk_lattice::{CellFill, DensityBuffers, KEPT_COLUMNS, LatticePlanes, chunk_cells};
 use crate::climate_box::BiomeBuffers;
 use crate::climate_box::ClimateBox;
 use crate::column_biomes::{ColumnBiomes, column_biome_palettes};
@@ -18,7 +18,6 @@ use mcrs_minecraft_worldgen_seed_map::{column_block, volume_barrier};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 
-#[derive(Default)]
 pub struct FillCache {
     owner: Option<RouterKey>,
     pub(crate) planes: LatticePlanes,
@@ -26,7 +25,22 @@ pub struct FillCache {
     pub(crate) fiddle: FiddleCache,
 }
 
+impl Default for FillCache {
+    fn default() -> Self {
+        Self::with_capacity(KEPT_COLUMNS)
+    }
+}
+
 impl FillCache {
+    pub fn with_capacity(columns: usize) -> Self {
+        Self {
+            owner: None,
+            planes: LatticePlanes::with_capacity(columns),
+            aquifer: AquiferMemory::default(),
+            fiddle: FiddleCache::default(),
+        }
+    }
+
     pub fn retarget(&mut self, router: &NoiseRouter) {
         let owner = router.key();
         if self.owner != Some(owner) {
@@ -78,7 +92,7 @@ fn fill_column(
     let Some(cells) = chunk_cells(noise_router, block_x, block_z) else {
         return fill_column_dense(column, block_x, block_z, terrain, tops, fluid, beard, fill);
     };
-    let mut lattice = ChunkLattice::fill(noise_router, &cells, beard, fill, planes);
+    fill.fill_lattice(noise_router, &cells, beard, planes);
     let cell = cells.step_block();
 
     for cell_z in 0..cells.size().z {
@@ -98,10 +112,10 @@ fn fill_column(
                 let verdict = if beard.is_some_and(|beard| beard.reaches(&grid)) {
                     CellFill::Mixed
                 } else {
-                    lattice.classify(noise_router, at, &grid, fluid, fill)
+                    fill.classify_cell(noise_router, at, &grid, fluid)
                 };
-                if verdict == CellFill::Mixed && !lattice.holds(cell_y) {
-                    lattice.extend(noise_router, &cells, fill, planes);
+                if verdict == CellFill::Mixed && !fill.holds_row(cell_y) {
+                    fill.extend_lattice(noise_router, &cells, planes);
                 }
                 match verdict {
                     CellFill::Solid => {
@@ -325,9 +339,6 @@ pub fn fill_column_dense_any<'a>(
     fluid: &'a mut Workspace,
     biome_buffers: &mut BiomeBuffers,
 ) -> FilledColumn<'a> {
-    let block_x = section_x * 16;
-    let block_z = section_z * 16;
-    cache.retarget(&terrain.router);
     let (biomes, material_surface) = column_biome_palettes(
         &terrain.router,
         biomes,
@@ -337,6 +348,44 @@ pub fn fill_column_dense_any<'a>(
         &mut cache.fiddle,
         biome_buffers,
     );
+    let FilledBlocks { tops, fluid } = fill_column_blocks(
+        column, section_x, section_z, y_sections, terrain, cells, beard, cache, density, fluid,
+    );
+    FilledColumn {
+        biomes,
+        tops,
+        material_surface,
+        fluid,
+    }
+}
+
+pub struct FilledBlocks<'a> {
+    pub tops: [i32; 256],
+    pub fluid: FluidField<'a>,
+}
+
+#[cfg_attr(
+    mcrs_lint,
+    expect(
+        mcrs::too_many_arguments,
+        reason = "independent inputs of one dense fill"
+    )
+)]
+pub fn fill_column_blocks<'a>(
+    column: &mut ColumnBlocks,
+    section_x: i32,
+    section_z: i32,
+    y_sections: &[i32],
+    terrain: &'a NoiseTerrain,
+    cells: &'a mut AquiferCells,
+    beard: Option<&Beard>,
+    cache: &mut FillCache,
+    density: &mut DensityBuffers,
+    fluid: &'a mut Workspace,
+) -> FilledBlocks<'a> {
+    let block_x = section_x * 16;
+    let block_z = section_z * 16;
+    cache.retarget(&terrain.router);
     column.reset(y_sections);
 
     let mut tops = [NO_TOP; 256];
@@ -353,12 +402,7 @@ pub fn fill_column_dense_any<'a>(
         density,
     );
     fluid.keep_memory(&mut cache.aquifer);
-    FilledColumn {
-        biomes,
-        tops,
-        material_surface,
-        fluid,
-    }
+    FilledBlocks { tops, fluid }
 }
 
 pub fn column_fluid_field<'a>(

@@ -4,6 +4,8 @@ mod chunk_lattice;
 mod climate_box;
 mod column_biomes;
 mod column_fill;
+#[cfg(test)]
+mod fill_allocation;
 mod generation_planner;
 mod modern_carvers;
 mod surface;
@@ -20,8 +22,8 @@ pub use column_biomes::{
     BetaBiomes, BiomeGrid, ColumnBiomes, beta_biome_grid, multi_noise_grid, multi_noise_palettes,
 };
 pub use column_fill::{
-    FillCache, FilledColumn, NO_TOP, column_fluid_field, cover_fill_group, fill_column_dense_any,
-    generate_column,
+    FillCache, FilledBlocks, FilledColumn, NO_TOP, column_fluid_field, cover_fill_group,
+    fill_column_blocks, fill_column_dense_any, generate_column,
 };
 pub use generation_planner::{
     ColumnCarving, ColumnPlan, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs, PlanJob,
