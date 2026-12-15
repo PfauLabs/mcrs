@@ -384,7 +384,7 @@ mod exhaustive {
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
                 &mut generated,
                 &mut worker,
-            );
+            )?;
 
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(*cx, *cz);
             let mut column = ColumnBlocks::from_sections(&sections, &y_sections);

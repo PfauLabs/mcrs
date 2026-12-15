@@ -20,14 +20,14 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
-use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ClimateBox};
+use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ClimateBox, ClimateSampleError};
 use mcrs_minecraft_worldgen_seed_map::{StructureIndex, extent};
 use mcrs_minecraft_worldgen_staging::{
     ColumnBlocks, ColumnSource, FilledSnapshot, TerrainHeightmaps,
 };
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_voxel::{BlockStateId, ColumnPos};
-use tracing::{error, info_span};
+use tracing::info_span;
 
 #[derive(Default)]
 pub struct FillBuffers {
@@ -51,6 +51,16 @@ pub struct FillGroup {
     pub cells: AquiferCells,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ColumnFillError {
+    #[error("a noise dimension has no noise router")]
+    NoNoiseRouter,
+    #[error("a Beta column generator has no Beta biome source")]
+    NoBetaBiomeSource,
+    #[error(transparent)]
+    Biomes(#[from] ClimateSampleError),
+}
+
 #[cfg_attr(
     feature = "telemetry-tracy",
     tracing::instrument(name = "world::column_gen", skip_all)
@@ -63,7 +73,7 @@ pub fn generate_column(
     biomes: &ColumnBiomes,
     column: &mut ColumnBlocks,
     worker: &mut FillWorker,
-) -> Vec<Option<(BlockPalette, BiomePalette)>> {
+) -> Result<Vec<Option<(BlockPalette, BiomePalette)>>, ClimateSampleError> {
     let FillWorker { buffers, cache } = worker;
     let FillBuffers {
         density,
@@ -75,9 +85,9 @@ pub fn generate_column(
     let filled = cache.fill_column_dense_any(
         column, section_x, section_z, y_sections, terrain, cells, biomes, None, None, density,
         fluid, climate,
-    );
+    )?;
 
-    column.into_sections(&filled.biomes)
+    Ok(column.into_sections(&filled.biomes))
 }
 
 pub fn build_terrain_heightmaps(
@@ -106,15 +116,10 @@ fn beta_surface_and_caves(
     carving: &ColumnCarving,
     ids: &BetaCaveBlockIds,
     biomes: &mut BiomeBuffers,
-) -> Option<()> {
+) -> Result<(), ColumnFillError> {
     let climate = biomes.workspace();
     let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
-        error!(
-            x = col.x,
-            z = col.z,
-            "a Beta column generator has no Beta biome source"
-        );
-        return None;
+        return Err(ColumnFillError::NoBetaBiomeSource);
     };
     let mut rng = beta_surface_rng(col.x, col.z);
     apply_beta_surface(column, col, terrain, lookup, &ctx.blocks, &mut rng, climate);
@@ -125,7 +130,7 @@ fn beta_surface_and_caves(
             column, col.x, col.z, world_seed, carvers, window, height, ids,
         );
     }
-    Some(())
+    Ok(())
 }
 
 fn column_beard(
@@ -147,7 +152,7 @@ pub fn fill_pooled(
     group: &mut FillGroup,
     column: &mut ColumnBlocks,
     worker: &mut FillWorker,
-) -> Option<FilledSnapshot> {
+) -> Result<FilledSnapshot, ColumnFillError> {
     let FillGroup { climate, cells } = group;
     let FillWorker { buffers, cache } = worker;
     let FillBuffers {
@@ -161,14 +166,10 @@ pub fn fill_pooled(
     let _span = info_span!("world::column_load").entered();
     let y_sections = &ctx.y_sections;
 
-    let Some(terrain) = ctx.terrain.as_deref() else {
-        error!(
-            x = col.x,
-            z = col.z,
-            "a noise dimension has no noise router"
-        );
-        return None;
-    };
+    let terrain = ctx
+        .terrain
+        .as_deref()
+        .ok_or(ColumnFillError::NoNoiseRouter)?;
 
     let beard = column_beard(index, col, &plan);
     let mut filled = {
@@ -187,7 +188,7 @@ pub fn fill_pooled(
             fluid,
             climate_ws,
         )
-    };
+    }?;
 
     let router = &terrain.router;
     let modern_mask = match (&ctx.program.generator, &plan.carving) {
@@ -252,7 +253,7 @@ pub fn fill_pooled(
 
     let terrain = terrain_maps(ctx, column);
 
-    Some(pack(ctx, col, column, &filled.biomes, terrain))
+    Ok(pack(ctx, col, column, &filled.biomes, terrain))
 }
 
 fn pack(
@@ -444,19 +445,18 @@ pub fn fill_group_climate<I>(
     ctx: &TerrainContext,
     columns: I,
     buffers: &mut BiomeBuffers,
-) -> Option<ClimateBox>
+) -> Result<Option<ClimateBox>, ColumnFillError>
 where
     I: IntoIterator<Item = ColumnPos>,
     I::IntoIter: Clone,
 {
     let ColumnBiomes::MultiNoise(table) = &ctx.program.biomes else {
-        return None;
+        return Ok(None);
     };
-    ClimateBox::sample(
-        &ctx.terrain.as_deref()?.router,
-        table,
-        columns,
-        &ctx.y_sections,
-        buffers,
-    )
+    let terrain = ctx
+        .terrain
+        .as_deref()
+        .ok_or(ColumnFillError::NoNoiseRouter)?;
+    let climate = ClimateBox::sample(&terrain.router, table, columns, &ctx.y_sections, buffers)?;
+    Ok(Some(climate))
 }

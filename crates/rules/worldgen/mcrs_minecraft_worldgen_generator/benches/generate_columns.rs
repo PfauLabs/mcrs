@@ -29,7 +29,8 @@ fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::Noise
             &ColumnBiomes::None,
             &mut ColumnBlocks::new(&[]),
             &mut FillWorker::default(),
-        );
+        )
+        .unwrap();
         for (blocks, _) in results.iter().flatten() {
             for y in 0..16 {
                 for z in 0..16 {
@@ -67,6 +68,7 @@ fn bench_settings(c: &mut Criterion, label: &str) {
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             ))
+            .unwrap()
         });
     });
     group.finish();

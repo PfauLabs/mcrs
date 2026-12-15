@@ -486,8 +486,7 @@ fn fill(
         &mut group,
         &mut column,
         &mut scratch,
-    )
-    .or_fault("the dimension has a noise router")?;
+    )?;
     let mut blocks = Vec::new();
     for section in &snapshot.sections {
         match section {

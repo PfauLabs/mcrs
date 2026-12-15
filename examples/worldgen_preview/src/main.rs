@@ -78,7 +78,8 @@ fn run() -> anyhow::Result<()> {
         &data.decoration,
         arguments.from,
         arguments.to,
-    );
+    )
+    .context("the area cannot be generated")?;
     let view = AreaView {
         data: &data,
         columns: &columns,

@@ -58,7 +58,8 @@ fn beta_sections_outside_noise_range_are_air() {
         &ColumnBiomes::None,
         &mut ColumnBlocks::new(&[]),
         &mut FillWorker::default(),
-    );
+    )
+    .expect("the column samples its biomes");
     assert_eq!(results.len(), y_sections.len());
 
     for (&sy, result) in y_sections.iter().zip(results.iter()) {

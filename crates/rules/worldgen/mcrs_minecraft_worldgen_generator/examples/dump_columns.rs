@@ -58,7 +58,8 @@ fn main() {
                 &ColumnBiomes::None,
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
-            );
+            )
+            .expect("the column samples its biomes");
             for (blocks, _) in results.iter().flatten() {
                 dump_section(blocks, &mut ids, &mut legend);
             }

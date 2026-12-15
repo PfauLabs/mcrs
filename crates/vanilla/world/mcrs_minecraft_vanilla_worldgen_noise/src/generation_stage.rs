@@ -917,6 +917,7 @@ impl<D: Decoration> GenerationStage<D> {
         let mut task = Some(self.pool.spawn(async move {
             let mut fill_group = FillGroup::default();
             let mut current = None;
+            let mut sampled = true;
             let mut fills = fills.into_iter();
             while let Some(fill) = fills.next() {
                 let (Some(pooled), Some(blocks)) = (worker.as_mut(), column.as_mut()) else {
@@ -929,14 +930,34 @@ impl<D: Decoration> GenerationStage<D> {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    fill_group.climate =
-                        fill_group_climate(&ctx.terrain, group(), &mut pooled.buffers.climate);
+                    sampled = match fill_group_climate(
+                        &ctx.terrain,
+                        group(),
+                        &mut pooled.buffers.climate,
+                    ) {
+                        Ok(climate) => {
+                            fill_group.climate = climate;
+                            true
+                        }
+                        Err(err) => {
+                            error!(
+                                x = fill.col.x,
+                                z = fill.col.z,
+                                %err,
+                                "a fill group has no climate"
+                            );
+                            false
+                        }
+                    };
                     fill_group.cells = AquiferCells::default();
                     if let Some(terrain) = ctx.terrain.terrain.as_deref() {
                         cover_fill_group(terrain, group(), &mut fill_group.cells);
                     }
                 }
-                if let Some(snapshot) = fill_pooled(
+                if !sampled {
+                    continue;
+                }
+                match fill_pooled(
                     &ctx.terrain,
                     ctx.structures.as_deref(),
                     fill.col,
@@ -945,14 +966,24 @@ impl<D: Decoration> GenerationStage<D> {
                     blocks,
                     pooled,
                 ) {
-                    let last = fills.len() == 0;
-                    fill.end.finish(StageOutput {
-                        result: StageResult::Filled(Box::new(snapshot)),
-                        column: if last { column.take() } else { None },
-                        fill_worker: if last { worker.take() } else { None },
-                        plan_buffers: None,
-                        place_buffers: None,
-                    });
+                    Ok(snapshot) => {
+                        let last = fills.len() == 0;
+                        fill.end.finish(StageOutput {
+                            result: StageResult::Filled(Box::new(snapshot)),
+                            column: if last { column.take() } else { None },
+                            fill_worker: if last { worker.take() } else { None },
+                            plan_buffers: None,
+                            place_buffers: None,
+                        });
+                    }
+                    Err(err) => {
+                        error!(
+                            x = fill.col.x,
+                            z = fill.col.z,
+                            %err,
+                            "a column cannot be filled"
+                        );
+                    }
                 }
             }
         }));

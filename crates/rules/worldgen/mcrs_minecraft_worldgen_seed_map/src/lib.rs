@@ -14,7 +14,7 @@ pub use base_height::{
     ColumnStates, base_column, base_height, column_block, extent, heightmap_kind, volume_barrier,
 };
 pub use biome_window::BiomeWindow;
-pub use climate_box::{BiomeBuffers, ClimateBox};
+pub use climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError};
 pub use column_biomes::{
     BetaBiomes, BiomeGrid, ColumnBiomes, SourceBiomeError, beta_biome_grid, column_biome_palettes,
     end_biome_grid, multi_noise_grid, multi_noise_palettes, upscale_biomes,

@@ -307,6 +307,7 @@ fn run_oracle(dim: &Dimension, wanted: &[ColumnPos]) -> Region {
         min,
         max,
     )
+    .expect("the area generates")
     .into_iter()
     .map(|(col, merged)| (col, decode(&merged.sections)))
     .collect()

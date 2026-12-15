@@ -70,7 +70,7 @@ pub(crate) fn decorate_region(
         &ctx.decoration,
         ColumnPos::new(centre.x - radius, centre.z - radius),
         ColumnPos::new(centre.x + radius, centre.z + radius),
-    );
+    )?;
 
     let height = y_sections.len() * 16;
     let mut censuses = BTreeMap::new();
@@ -204,7 +204,7 @@ fn a_generated_bee_nest_carries_its_occupants() -> Checked {
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
-    );
+    )?;
     let nests: Vec<GeneratedBlockEntity> = region
         .values()
         .flat_map(|merged| merged.block_entities.iter().cloned())
@@ -252,7 +252,8 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
-    );
+    )
+    .expect("the area generates");
     let wanted = [
         "minecraft:pale_oak_log",
         "minecraft:pale_oak_leaves",

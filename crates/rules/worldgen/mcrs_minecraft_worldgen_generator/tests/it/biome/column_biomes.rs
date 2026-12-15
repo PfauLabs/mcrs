@@ -124,7 +124,8 @@ fn an_end_column_near_the_origin_stores_the_end_alone() {
         &y_sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
-    );
+    )
+    .expect("the column samples its biomes");
     let mut stored = BTreeSet::new();
     for palette in &palettes {
         palette.for_each_distinct(|biome| {
@@ -157,8 +158,7 @@ fn real_column() -> Checked<RealColumn> {
             ColumnPos::new(chunk_x, 0),
             &sections,
             &mut BiomeBuffers::default(),
-        )
-        .or_fault("the multi-noise path builds a grid")?;
+        )?;
         let containers = upscale_biomes(
             grid.window(),
             zoom_seed,
@@ -292,17 +292,15 @@ fn column_grid(
 ) -> Checked<BiomeGrid> {
     let (block_x, block_z) = (col.x * 16, col.z * 16);
     match biomes {
-        ColumnBiomes::MultiNoise(table) => {
-            multi_noise_grid(router, table, None, col, y_sections, buffers)
-                .or_fault("a multi-noise column has a grid")
-        }
+        ColumnBiomes::MultiNoise(table) => Ok(multi_noise_grid(
+            router, table, None, col, y_sections, buffers,
+        )?),
         ColumnBiomes::Beta(beta) => Ok(BiomeGrid::from_window(beta_biome_grid(
             router, beta, block_x, block_z, buffers,
         ))),
         ColumnBiomes::TheEnd(end) => {
-            end_biome_grid(router, end, block_x, block_z, y_sections, buffers)
-                .map(BiomeGrid::from_window)
-                .or_fault("an end column has rows")
+            let grid = end_biome_grid(router, end, block_x, block_z, y_sections, buffers)?;
+            Ok(BiomeGrid::from_window(grid))
         }
         ColumnBiomes::Fixed(_) | ColumnBiomes::None => Err(Fault::new("the variant has no grid")),
     }

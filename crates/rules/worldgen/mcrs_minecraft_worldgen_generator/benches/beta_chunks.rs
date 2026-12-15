@@ -132,6 +132,7 @@ fn generate_chunk(
             &mut fluid_ws,
             &mut BiomeBuffers::default(),
         )
+        .expect("the column samples its biomes")
         .biomes;
     stages.terrain = t.elapsed().as_secs_f64() * 1000.0;
 
@@ -211,20 +212,22 @@ fn report_content(y_sections: &[i32], seed: u64) {
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
-    let _ = FillCache::default().fill_column_dense_any(
-        &mut column,
-        0,
-        0,
-        y_sections,
-        &terrain,
-        &mut cells,
-        &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-        None,
-        None,
-        &mut DensityBuffers::default(),
-        &mut fluid_ws,
-        &mut BiomeBuffers::default(),
-    );
+    let _ = FillCache::default()
+        .fill_column_dense_any(
+            &mut column,
+            0,
+            0,
+            y_sections,
+            &terrain,
+            &mut cells,
+            &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+            None,
+            None,
+            &mut DensityBuffers::default(),
+            &mut fluid_ws,
+            &mut BiomeBuffers::default(),
+        )
+        .expect("the column samples its biomes");
     let mut rng = beta_surface_rng(0, 0);
     apply_beta_surface(
         &mut column,

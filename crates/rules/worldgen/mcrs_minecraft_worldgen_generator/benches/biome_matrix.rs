@@ -153,20 +153,22 @@ fn run_pinned(
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let mut filled = FillCache::default().fill_column_dense_any(
-                column,
-                cx,
-                cz,
-                y_sections,
-                terrain,
-                &mut cells,
-                &ColumnBiomes::new(Some(source), None, None).unwrap(),
-                None,
-                None,
-                &mut DensityBuffers::default(),
-                &mut fluid_ws,
-                &mut BiomeBuffers::default(),
-            );
+            let mut filled = FillCache::default()
+                .fill_column_dense_any(
+                    column,
+                    cx,
+                    cz,
+                    y_sections,
+                    terrain,
+                    &mut cells,
+                    &ColumnBiomes::new(Some(source), None, None).unwrap(),
+                    None,
+                    None,
+                    &mut DensityBuffers::default(),
+                    &mut fluid_ws,
+                    &mut BiomeBuffers::default(),
+                )
+                .expect("the column samples its biomes");
             let t = Instant::now();
             apply_material_surface(
                 column,
@@ -274,20 +276,22 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
             let (cx, cz) = (offset + x, offset + z);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let filled = FillCache::default().fill_column_dense_any(
-                &mut column,
-                cx,
-                cz,
-                y_sections,
-                terrain,
-                &mut cells,
-                &natural,
-                None,
-                None,
-                &mut DensityBuffers::default(),
-                &mut fluid_ws,
-                &mut BiomeBuffers::default(),
-            );
+            let filled = FillCache::default()
+                .fill_column_dense_any(
+                    &mut column,
+                    cx,
+                    cz,
+                    y_sections,
+                    terrain,
+                    &mut cells,
+                    &natural,
+                    None,
+                    None,
+                    &mut DensityBuffers::default(),
+                    &mut fluid_ws,
+                    &mut BiomeBuffers::default(),
+                )
+                .expect("the column samples its biomes");
             let dominant = dominant_biome(&filled.biomes);
 
             let mut tops = filled.tops;
@@ -311,20 +315,22 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
             let source = fixed_source(registry, &names[dominant as usize]);
             let mut cells = AquiferCells::default();
             let mut fluid_ws = Workspace::new();
-            let pinned_fill = FillCache::default().fill_column_dense_any(
-                &mut column,
-                cx,
-                cz,
-                y_sections,
-                terrain,
-                &mut cells,
-                &ColumnBiomes::new(Some(&source), None, None).unwrap(),
-                None,
-                None,
-                &mut DensityBuffers::default(),
-                &mut fluid_ws,
-                &mut BiomeBuffers::default(),
-            );
+            let pinned_fill = FillCache::default()
+                .fill_column_dense_any(
+                    &mut column,
+                    cx,
+                    cz,
+                    y_sections,
+                    terrain,
+                    &mut cells,
+                    &ColumnBiomes::new(Some(&source), None, None).unwrap(),
+                    None,
+                    None,
+                    &mut DensityBuffers::default(),
+                    &mut fluid_ws,
+                    &mut BiomeBuffers::default(),
+                )
+                .expect("the column samples its biomes");
             let mut tops = filled.tops;
             let t = Instant::now();
             apply_material_surface(

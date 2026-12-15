@@ -93,7 +93,8 @@ fn the_end_spikes_stand_around_the_origin() {
         &ctx.decoration,
         ColumnPos::new(-3, -3),
         ColumnPos::new(2, 2),
-    );
+    )
+    .expect("the area generates");
 
     let holds_obsidian = region.values().any(|column| {
         column.sections.iter().flatten().any(|(palette, _)| {

@@ -122,7 +122,7 @@ fn surfaced_column_with(
         &mut cells,
         None,
         &mut fluid_ws,
-    );
+    )?;
     let biomes = multi_noise_palettes(
         &terrain.router,
         &table,
@@ -131,7 +131,7 @@ fn surfaced_column_with(
         y_sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
-    );
+    )?;
 
     let mut mask = CarvingMask::new(-63, 319 - 7);
     if carved == Carved::Lattice {
@@ -312,7 +312,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             &mut cells,
             None,
             &mut fluid_ws,
-        );
+        )?;
         let biomes = multi_noise_palettes(
             &terrain.router,
             &table,
@@ -321,7 +321,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             &y_sections,
             &mut FiddleCache::default(),
             &mut BiomeBuffers::default(),
-        );
+        )?;
         let carver_ids =
             ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
         apply_material_surface(
@@ -459,8 +459,7 @@ fn grid_biomes(
         ColumnPos::new(section_x, section_z),
         y_sections,
         &mut BiomeBuffers::default(),
-    )
-    .or_fault("the multi-noise fill widens a grid")?;
+    )?;
     let mut present = [false; 256];
     for id in &grid.ids {
         *present
@@ -498,8 +497,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
             &mut group,
             &mut column,
             &mut scratch,
-        )
-        .or_fault("the dimension has a noise router")?;
+        )?;
 
         let mut states = Vec::new();
         let mut biomes = Vec::new();
@@ -588,7 +586,7 @@ fn surfaced_column_fixed(
         &mut cells,
         None,
         &mut fluid_ws,
-    );
+    )?;
 
     let id = u8::try_from(*ids.get(biome).or_fault(format!("{biome} has a biome id"))?)
         .ok()

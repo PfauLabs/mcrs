@@ -34,7 +34,8 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
             &mut cells,
             None,
             &mut Workspace::new(),
-        );
+        )
+        .expect("a bare column has no biomes to sample");
         let maps = build_terrain_heightmaps(&column, &predicates).expect("a dense column");
         for (lx, lz) in COLUMNS {
             let (x, z) = (chunk_x * 16 + lx, chunk_z * 16 + lz);

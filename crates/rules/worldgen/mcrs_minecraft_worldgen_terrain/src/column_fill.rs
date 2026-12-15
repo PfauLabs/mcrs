@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain, RouterKey};
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
-use mcrs_minecraft_worldgen_seed_map::ClimateBox;
+use mcrs_minecraft_worldgen_seed_map::{ClimateBox, ClimateSampleError};
 use mcrs_minecraft_worldgen_seed_map::{ColumnBiomes, column_biome_palettes};
 use mcrs_minecraft_worldgen_seed_map::{column_block, volume_barrier};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -70,7 +70,7 @@ impl FillCache {
         density: &mut DensityBuffers,
         fluid: &'a mut Workspace,
         biome_buffers: &mut BiomeBuffers,
-    ) -> FilledColumn<'a> {
+    ) -> Result<FilledColumn<'a>, ClimateSampleError> {
         let (biomes, material_surface) = column_biome_palettes(
             &terrain.router,
             biomes,
@@ -79,16 +79,16 @@ impl FillCache {
             y_sections,
             &mut self.fiddle,
             biome_buffers,
-        );
+        )?;
         let FilledBlocks { tops, fluid } = self.fill_column_blocks(
             column, section_x, section_z, y_sections, terrain, cells, beard, density, fluid,
         );
-        FilledColumn {
+        Ok(FilledColumn {
             biomes,
             tops,
             material_surface,
             fluid,
-        }
+        })
     }
 
     #[cfg_attr(

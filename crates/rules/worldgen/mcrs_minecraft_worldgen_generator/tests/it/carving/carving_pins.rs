@@ -254,8 +254,7 @@ fn column_digest(
         &mut group,
         &mut blocks,
         buffers,
-    )
-    .or_fault("the dimension has a noise router")?;
+    )?;
     let mut hash = FNV_OFFSET;
     let mut fault = None;
     for (index, section) in snapshot.sections.iter().enumerate() {

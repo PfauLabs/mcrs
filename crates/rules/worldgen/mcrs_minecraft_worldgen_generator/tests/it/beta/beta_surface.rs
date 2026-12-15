@@ -40,7 +40,8 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
         &mut ColumnBlocks::new(&[]),
         &mut FillWorker::default(),
-    );
+    )
+    .expect("the column samples its biomes");
 
     let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
     let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
@@ -201,6 +202,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             )
+            .expect("the column samples its biomes")
         });
 
         let rust_top = rust_stone_top_y(sections, lx, lz);

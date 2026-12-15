@@ -31,7 +31,10 @@ use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
 };
-use mcrs_minecraft_worldgen_seed_map::{ClimateBox, multi_noise_grid, multi_noise_palettes};
+use mcrs_minecraft_worldgen_seed_map::{
+    ClimateBox, ClimateSampleError, ColumnBiomes, column_biome_palettes, multi_noise_grid,
+    multi_noise_palettes,
+};
 use mcrs_minecraft_worldgen_terrain::PresetBiomeTables;
 
 struct NameList(Vec<String>);
@@ -105,7 +108,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         &sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
-    );
+    )?;
     let grid = multi_noise_grid(
         router,
         table,
@@ -113,8 +116,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         ColumnPos::new(0, 0),
         &sections,
         &mut BiomeBuffers::default(),
-    )
-    .or_fault("the multi-noise path builds a grid")?;
+    )?;
     let first = *sections.first().or_fault("the column has sections")?;
     let column: Vec<u8> = sections
         .iter()
@@ -324,7 +326,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
         &sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
-    );
+    )?;
     let grid = multi_noise_grid(
         &router,
         &table,
@@ -489,21 +491,70 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
     .expect("the overworld preset resolves");
     let router = build_settings_router("overworld", 0).unwrap().router;
     let sections = y_sections();
-    for columns in [
-        [ColumnPos::new(0, 0), ColumnPos::new(256, 256)],
-        [ColumnPos::new(i32::MAX, 0), ColumnPos::new(i32::MAX, 1)],
-        [ColumnPos::new(i32::MIN, 0), ColumnPos::new(i32::MAX, 0)],
+    for (columns, refused) in [
+        (
+            [ColumnPos::new(0, 0), ColumnPos::new(256, 256)],
+            ClimateSampleError::TooManyColumns,
+        ),
+        (
+            [ColumnPos::new(i32::MAX, 0), ColumnPos::new(i32::MAX, 1)],
+            ClimateSampleError::OutOfRange,
+        ),
+        (
+            [ColumnPos::new(i32::MIN, 0), ColumnPos::new(i32::MAX, 0)],
+            ClimateSampleError::OutOfRange,
+        ),
     ] {
+        let sampled = ClimateBox::sample(
+            &router,
+            &table,
+            columns,
+            &sections,
+            &mut BiomeBuffers::default(),
+        );
         assert!(
-            ClimateBox::sample(
-                &router,
-                &table,
-                columns,
-                &sections,
-                &mut BiomeBuffers::default(),
-            )
-            .is_none(),
+            matches!(sampled, Err(error) if error == refused),
             "{columns:?}"
+        );
+    }
+}
+
+#[test]
+fn a_column_that_cannot_be_sampled_reports_its_cause_instead_of_no_sections() {
+    let ids = preset_ids();
+    let table = MultiNoiseBiomeTable::of_preset(
+        Preset::Overworld,
+        biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
+    )
+    .expect("the overworld preset resolves");
+    let biomes = ColumnBiomes::MultiNoise(Arc::new(table));
+    let router = build_settings_router("overworld", 0).unwrap().router;
+    let sections = y_sections();
+    for (col, y_sections, refused) in [
+        (
+            ColumnPos::new(0, 0),
+            &[][..],
+            ClimateSampleError::NoSections,
+        ),
+        (
+            ColumnPos::new(i32::MAX, 0),
+            &sections[..],
+            ClimateSampleError::OutOfRange,
+        ),
+    ] {
+        let palettes = column_biome_palettes(
+            &router,
+            &biomes,
+            None,
+            col,
+            y_sections,
+            &mut FiddleCache::default(),
+            &mut BiomeBuffers::default(),
+        );
+        assert!(
+            matches!(palettes, Err(error) if error == refused),
+            "{col:?} {}",
+            y_sections.len()
         );
     }
 }

@@ -1,5 +1,5 @@
 use crate::biome_window::BiomeWindow;
-use crate::climate_box::{BiomeBuffers, ClimateBox, QUART_STEP};
+use crate::climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError, QUART_STEP};
 use crate::end_biomes::{EndBiomes, is_central_end_chunk};
 use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
 use core::num::NonZeroUsize;
@@ -140,9 +140,8 @@ pub fn column_biome_palettes(
     y_sections: &[i32],
     fiddle: &mut FiddleCache,
     buffers: &mut BiomeBuffers,
-) -> (Vec<BiomePalette>, bool) {
-    let (block_x, block_z) = (col.x * 16, col.z * 16);
-    match biomes {
+) -> Result<(Vec<BiomePalette>, bool), ClimateSampleError> {
+    Ok(match biomes {
         ColumnBiomes::MultiNoise(table) => {
             let palettes = multi_noise_palettes(
                 noise_router,
@@ -152,7 +151,7 @@ pub fn column_biome_palettes(
                 y_sections,
                 fiddle,
                 buffers,
-            );
+            )?;
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
@@ -160,6 +159,7 @@ pub fn column_biome_palettes(
             true,
         ),
         ColumnBiomes::Beta(beta) => {
+            let (block_x, block_z) = (col.x * 16, col.z * 16);
             let grid = beta_biome_grid(noise_router, beta, block_x, block_z, buffers);
             (
                 upscale_column(grid, noise_router, y_sections, fiddle),
@@ -167,14 +167,12 @@ pub fn column_biome_palettes(
             )
         }
         ColumnBiomes::TheEnd(end) => {
-            let palettes = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)
-                .map_or_else(Vec::new, |grid| {
-                    upscale_column(grid, noise_router, y_sections, fiddle)
-                });
-            (palettes, true)
+            let (block_x, block_z) = (col.x * 16, col.z * 16);
+            let grid = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)?;
+            (upscale_column(grid, noise_router, y_sections, fiddle), true)
         }
         ColumnBiomes::None => (vec![BiomePalette::default(); y_sections.len()], false),
-    }
+    })
 }
 
 fn upscale_column(
@@ -195,7 +193,7 @@ pub fn multi_noise_palettes(
     y_sections: &[i32],
     fiddle: &mut FiddleCache,
     buffers: &mut BiomeBuffers,
-) -> Vec<BiomePalette> {
+) -> Result<Vec<BiomePalette>, ClimateSampleError> {
     let upscale =
         |window: BiomeWindow<'_>| upscale_column(window, noise_router, y_sections, fiddle);
     with_column_window(
@@ -207,7 +205,6 @@ pub fn multi_noise_palettes(
         buffers,
         upscale,
     )
-    .unwrap_or_default()
 }
 
 pub fn multi_noise_grid(
@@ -217,7 +214,7 @@ pub fn multi_noise_grid(
     col: ColumnPos,
     y_sections: &[i32],
     buffers: &mut BiomeBuffers,
-) -> Option<BiomeGrid> {
+) -> Result<BiomeGrid, ClimateSampleError> {
     let copy = BiomeGrid::from_window;
     with_column_window(noise_router, table, climate, col, y_sections, buffers, copy)
 }
@@ -230,19 +227,22 @@ fn with_column_window<R>(
     y_sections: &[i32],
     buffers: &mut BiomeBuffers,
     lend: impl FnOnce(BiomeWindow<'_>) -> R,
-) -> Option<R> {
-    let (&first, &last) = (y_sections.first()?, y_sections.last()?);
+) -> Result<R, ClimateSampleError> {
+    let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
+        return Err(ClimateSampleError::NoSections);
+    };
     let spans_sections = |window: &BiomeWindow<'_>| {
         let volume = window.volume();
         volume.min_block().y == first * 16 && volume.size().y == (last - first + 1) * 4
     };
     let shared = climate.and_then(|climate| climate.window(col));
     if let Some(window) = shared.filter(spans_sections) {
-        return Some(lend(window));
+        return Ok(lend(window));
     }
     let BiomeBuffers { climate, alone, .. } = buffers;
     alone.resample(noise_router, table, [col], y_sections, climate)?;
-    Some(lend(alone.window(col)?))
+    let window = alone.window(col).ok_or(ClimateSampleError::Unsampled)?;
+    Ok(lend(window))
 }
 
 pub fn beta_biome_grid<'b>(
@@ -321,10 +321,17 @@ pub fn end_biome_grid<'b>(
     block_z: i32,
     y_sections: &[i32],
     buffers: &'b mut BiomeBuffers,
-) -> Option<BiomeWindow<'b>> {
-    let (&first, &last) = (y_sections.first()?, y_sections.last()?);
-    let rows = (last - first + 1) * 4;
-    let row_count = usize::try_from(rows).ok().and_then(NonZeroUsize::new)?;
+) -> Result<BiomeWindow<'b>, ClimateSampleError> {
+    use ClimateSampleError::{NoSections, OutOfRange, Unsampled};
+    let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
+        return Err(NoSections);
+    };
+    let rows = || last.checked_sub(first)?.checked_add(1)?.checked_mul(4);
+    let rows = rows().ok_or(OutOfRange)?;
+    let row_count = usize::try_from(rows)
+        .ok()
+        .and_then(NonZeroUsize::new)
+        .ok_or(OutOfRange)?;
     let volume = SampleGrid::new(
         IVec3::new(6, rows, 6),
         IVec3::new(block_x - 4, first * 16, block_z - 4),
@@ -341,7 +348,7 @@ pub fn end_biome_grid<'b>(
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
     if ring.all(|(x, z)| is_central_end_chunk(x, z)) {
         ids.resize(volume.len(), end.end);
-        return Some(BiomeWindow::new(volume, volume, 0, 0, ids));
+        return Ok(BiomeWindow::new(volume, volume, 0, 0, ids));
     }
     let centres = SampleGrid::new(
         IVec3::new(3, rows, 3),
@@ -357,8 +364,11 @@ pub fn end_biome_grid<'b>(
             let quart_chunk_x = volume.block_x(x) >> 4;
             let quart_chunk_z = volume.block_z(z) >> 4;
             let centre = (quart_chunk_x - chunk_x + 1) + (quart_chunk_z - chunk_z + 1) * 3;
-            let start = usize::try_from(centre).ok()?.checked_mul(row_count.get())?;
-            let column = erosion.get(start..start.checked_add(row_count.get())?)?;
+            let column = || {
+                let start = usize::try_from(centre).ok()?.checked_mul(row_count.get())?;
+                erosion.get(start..start.checked_add(row_count.get())?)
+            };
+            let column = column().ok_or(Unsampled)?;
             ids.extend(
                 column
                     .iter()
@@ -366,7 +376,7 @@ pub fn end_biome_grid<'b>(
             );
         }
     }
-    Some(BiomeWindow::new(volume, volume, 0, 0, ids))
+    Ok(BiomeWindow::new(volume, volume, 0, 0, ids))
 }
 
 const QUART_COLUMN_STEP: GridStep = GridStep::of(IVec3::new(4, 1, 4)).unwrap();

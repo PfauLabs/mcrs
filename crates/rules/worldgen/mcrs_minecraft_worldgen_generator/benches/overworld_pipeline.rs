@@ -191,20 +191,22 @@ fn fill_bare<'a>(
     z: i32,
     fluid: &'a mut Workspace,
 ) -> FilledColumn<'a> {
-    FillCache::default().fill_column_dense_any(
-        column,
-        x,
-        z,
-        pipeline.y_sections,
-        pipeline.terrain,
-        cells,
-        &ColumnBiomes::None,
-        None,
-        None,
-        &mut DensityBuffers::default(),
-        fluid,
-        &mut BiomeBuffers::default(),
-    )
+    FillCache::default()
+        .fill_column_dense_any(
+            column,
+            x,
+            z,
+            pipeline.y_sections,
+            pipeline.terrain,
+            cells,
+            &ColumnBiomes::None,
+            None,
+            None,
+            &mut DensityBuffers::default(),
+            fluid,
+            &mut BiomeBuffers::default(),
+        )
+        .unwrap()
 }
 
 fn run(
@@ -235,7 +237,8 @@ fn run(
         pipeline.y_sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
-    );
+    )
+    .unwrap();
     s.biomes = thread_time() - t;
 
     let grid = multi_noise_grid(

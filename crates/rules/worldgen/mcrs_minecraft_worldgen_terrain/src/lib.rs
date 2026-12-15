@@ -27,7 +27,7 @@ pub use modern_carvers::{
 };
 pub use surface::{SurfaceIds, SurfaceStates, apply_material_surface, spans_dimension};
 pub use terrain_column::{
-    FillBuffers, FillGroup, FillWorker, apply_beta_surface, beta_surface_rng,
+    ColumnFillError, FillBuffers, FillGroup, FillWorker, apply_beta_surface, beta_surface_rng,
     build_terrain_heightmaps, fill_group_climate, fill_pooled, generate_column,
 };
 pub use terrain_plan::{

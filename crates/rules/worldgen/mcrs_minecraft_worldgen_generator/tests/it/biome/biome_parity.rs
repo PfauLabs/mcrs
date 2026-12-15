@@ -136,7 +136,7 @@ mod exhaustive {
                 &sections,
                 &mut FiddleCache::default(),
                 &mut BiomeBuffers::default(),
-            );
+            )?;
             assert_eq!(containers.len(), sections.len());
 
             for (index, container) in containers.iter().enumerate() {

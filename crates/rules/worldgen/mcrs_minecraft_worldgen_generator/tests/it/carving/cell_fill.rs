@@ -10,6 +10,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
+use mcrs_minecraft_worldgen_seed_map::ClimateSampleError;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -34,7 +35,8 @@ fn cell_elimination_matches_the_block_by_block_fill() {
         &mut cells,
         None,
         &mut fluid_ws,
-    );
+    )
+    .expect("a bare column has no biomes to sample");
 
     let stone = terrain.router.default_block_state;
     let mut ws = Workspace::new();
@@ -154,11 +156,11 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                 &mut cells,
                 beard,
                 &mut Workspace::new(),
-            );
-            column
+            )?;
+            Ok::<_, ClimateSampleError>(column)
         };
-        let bearded = fill(Some(&beard));
-        let bare = fill(None);
+        let bearded = fill(Some(&beard))?;
+        let bare = fill(None)?;
 
         let mut ws = Workspace::new();
         let mut cells = AquiferCells::default();
@@ -235,7 +237,8 @@ fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
             cells,
             None,
             &mut Workspace::new(),
-        );
+        )
+        .expect("a bare column has no biomes to sample");
         let mut states = Vec::new();
         for y in -64..320 {
             for z in 0..16 {

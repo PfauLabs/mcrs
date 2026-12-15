@@ -16,6 +16,22 @@ pub(crate) const QUART_STEP: GridStep = GridStep::of(IVec3::splat(4)).unwrap();
 const WINDOW: i32 = QUARTS_PER_COLUMN + 2;
 const MAX_COLUMNS: i32 = 64;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ClimateSampleError {
+    #[error("the column lists no section")]
+    NoSections,
+    #[error("the climate sample lists no column")]
+    NoColumns,
+    #[error("the climate sample spans more than {MAX_COLUMNS} columns")]
+    TooManyColumns,
+    #[error("a column or section coordinate is out of range")]
+    OutOfRange,
+    #[error("no biome of the table matches the climate")]
+    NoClimateMatch,
+    #[error("the climate sample does not cover a quart of its columns")]
+    Unsampled,
+}
+
 pub struct ClimateBox {
     volume: SampleGrid,
     min: ColumnPos,
@@ -116,7 +132,7 @@ impl ClimateBox {
         columns: I,
         y_sections: &[i32],
         buffers: &mut BiomeBuffers,
-    ) -> Option<Self>
+    ) -> Result<Self, ClimateSampleError>
     where
         I: IntoIterator<Item = ColumnPos>,
         I::IntoIter: Clone,
@@ -129,7 +145,7 @@ impl ClimateBox {
             y_sections,
             &mut buffers.climate,
         )?;
-        Some(sampled)
+        Ok(sampled)
     }
 
     pub(crate) fn resample<I>(
@@ -139,59 +155,44 @@ impl ClimateBox {
         columns: I,
         y_sections: &[i32],
         buffers: &mut ClimateBuffers,
-    ) -> Option<()>
+    ) -> Result<(), ClimateSampleError>
     where
         I: IntoIterator<Item = ColumnPos>,
         I::IntoIter: Clone,
     {
-        let (&first, &last) = (y_sections.first()?, y_sections.last()?);
+        use ClimateSampleError::Unsampled;
         let columns = columns.into_iter();
-        let start = columns.clone().next()?;
-        let (min, max) = columns.clone().fold((start, start), |(min, max), col| {
-            (
-                ColumnPos::new(min.x.min(col.x), min.z.min(col.z)),
-                ColumnPos::new(max.x.max(col.x), max.z.max(col.z)),
-            )
-        });
-        let columns_x = max.x.checked_sub(min.x)?.checked_add(1)?;
-        let columns_z = max.z.checked_sub(min.z)?.checked_add(1)?;
-        if columns_x.checked_mul(columns_z)? > MAX_COLUMNS {
-            return None;
-        }
-        last.checked_add(1)?.checked_mul(16)?;
-        let volume = SampleGrid::new(
-            IVec3::new(
-                columns_x * QUARTS_PER_COLUMN + 2,
-                last.checked_sub(first)?
-                    .checked_add(1)?
-                    .checked_mul(QUARTS_PER_COLUMN)?,
-                columns_z * QUARTS_PER_COLUMN + 2,
-            ),
-            IVec3::new(
-                window_origin(min.x, max.x)?,
-                first.checked_mul(16)?,
-                window_origin(min.z, max.z)?,
-            ),
-            QUART_STEP,
-        );
+        let BoxLayout {
+            min,
+            columns_x,
+            columns_z,
+            volume,
+        } = BoxLayout::of(columns.clone(), y_sections)?;
         let size = volume.size();
         self.members.clear();
-        self.members
-            .resize(usize::try_from(columns_x * columns_z).ok()?, Member::Absent);
+        self.members.resize(
+            usize::try_from(columns_x * columns_z).map_err(|_| Unsampled)?,
+            Member::Absent,
+        );
         let quarts = &mut buffers.quarts;
         quarts.clear();
-        quarts.resize(usize::try_from(size.x * size.z).ok()?, Quart::Outside);
+        quarts.resize(
+            usize::try_from(size.x * size.z).map_err(|_| Unsampled)?,
+            Quart::Outside,
+        );
         for col in columns.clone() {
             let (column_x, column_z) = (col.x - min.x, col.z - min.z);
-            *self
-                .members
-                .get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)? = Member::Shared;
+            let member = usize::try_from(column_z * columns_x + column_x).map_err(|_| Unsampled)?;
+            *self.members.get_mut(member).ok_or(Unsampled)? = Member::Shared;
             for row in window_rows(size.x, column_x, column_z) {
-                quarts.get_mut(row?)?.fill(Quart::Inside);
+                quarts
+                    .get_mut(row.ok_or(Unsampled)?)
+                    .ok_or(Unsampled)?
+                    .fill(Quart::Inside);
             }
         }
 
-        let points = NonZeroUsize::new(volume.len())?;
+        let points = NonZeroUsize::new(volume.len()).ok_or(Unsampled)?;
         buffers.roots.clear();
         buffers
             .roots
@@ -199,37 +200,34 @@ impl ClimateBox {
         noise_router.fill_climate(&mut buffers.ws, &volume, &mut buffers.roots);
         let mut rest = buffers.roots.as_slice();
         let mut rows = core::iter::from_fn(|| rest.split_off(..points.get()));
+        let mut row = || rows.next().ok_or(Unsampled);
         let roots = Roots {
-            rows: [
-                rows.next()?,
-                rows.next()?,
-                rows.next()?,
-                rows.next()?,
-                rows.next()?,
-                rows.next()?,
-            ],
+            rows: [row()?, row()?, row()?, row()?, row()?, row()?],
         };
 
         self.ids.clear();
         self.ids.resize(points.get(), 0);
+        let height = usize::try_from(size.y).map_err(|_| Unsampled)?;
         search_shared(
             table,
             &roots,
-            NonZeroUsize::new(usize::try_from(size.y).ok()?)?,
+            NonZeroUsize::new(height).ok_or(Unsampled)?,
             &mut self.ids,
             quarts,
         )?;
         for col in columns {
             let (column_x, column_z) = (col.x - min.x, col.z - min.z);
-            let member = self
-                .members
-                .get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)?;
+            let member = usize::try_from(column_z * columns_x + column_x).map_err(|_| Unsampled)?;
+            let member = self.members.get_mut(member).ok_or(Unsampled)?;
             if !matches!(member, Member::Shared) {
                 continue;
             }
             let mut tied = false;
             for row in window_rows(size.x, column_x, column_z) {
-                tied |= quarts.get(row?)?.contains(&Quart::Tied);
+                tied |= quarts
+                    .get(row.ok_or(Unsampled)?)
+                    .ok_or(Unsampled)?
+                    .contains(&Quart::Tied);
             }
             if tied {
                 *member = Member::Alone(sample_alone(table, &roots, size, column_x, column_z)?);
@@ -238,7 +236,7 @@ impl ClimateBox {
         self.volume = volume;
         self.min = min;
         self.columns_x = columns_x;
-        Some(())
+        Ok(())
     }
 
     #[must_use]
@@ -272,13 +270,74 @@ impl ClimateBox {
     }
 }
 
+struct BoxLayout {
+    min: ColumnPos,
+    columns_x: i32,
+    columns_z: i32,
+    volume: SampleGrid,
+}
+
+impl BoxLayout {
+    fn of(
+        mut columns: impl Iterator<Item = ColumnPos>,
+        y_sections: &[i32],
+    ) -> Result<Self, ClimateSampleError> {
+        use ClimateSampleError::{NoColumns, NoSections, OutOfRange, TooManyColumns};
+        let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
+            return Err(NoSections);
+        };
+        let start = columns.next().ok_or(NoColumns)?;
+        let (min, max) = columns.fold((start, start), |(min, max), col| {
+            (
+                ColumnPos::new(min.x.min(col.x), min.z.min(col.z)),
+                ColumnPos::new(max.x.max(col.x), max.z.max(col.z)),
+            )
+        });
+        let span = |min: i32, max: i32| max.checked_sub(min)?.checked_add(1);
+        let columns_x = span(min.x, max.x).ok_or(OutOfRange)?;
+        let columns_z = span(min.z, max.z).ok_or(OutOfRange)?;
+        if columns_x.checked_mul(columns_z).ok_or(OutOfRange)? > MAX_COLUMNS {
+            return Err(TooManyColumns);
+        }
+        let height = || {
+            last.checked_add(1)?.checked_mul(16)?;
+            last.checked_sub(first)?
+                .checked_add(1)?
+                .checked_mul(QUARTS_PER_COLUMN)
+        };
+        let origin = || {
+            Some(IVec3::new(
+                window_origin(min.x, max.x)?,
+                first.checked_mul(16)?,
+                window_origin(min.z, max.z)?,
+            ))
+        };
+        let volume = SampleGrid::new(
+            IVec3::new(
+                columns_x * QUARTS_PER_COLUMN + 2,
+                height().ok_or(OutOfRange)?,
+                columns_z * QUARTS_PER_COLUMN + 2,
+            ),
+            origin().ok_or(OutOfRange)?,
+            QUART_STEP,
+        );
+        Ok(Self {
+            min,
+            columns_x,
+            columns_z,
+            volume,
+        })
+    }
+}
+
 fn search_shared(
     table: &MultiNoiseBiomeTable,
     roots: &Roots<'_>,
     height: NonZeroUsize,
     ids: &mut [u8],
     quarts: &mut [Quart],
-) -> Option<()> {
+) -> Result<(), ClimateSampleError> {
+    use ClimateSampleError::{NoClimateMatch, Unsampled};
     let height = height.get();
     let mut cursor = table.cursor();
     let mut rest = &mut *ids;
@@ -289,14 +348,17 @@ fn search_shared(
             continue;
         }
         if let Some(flat) = roots.flat_column(at, height) {
-            let found = cursor.find_unique_values_along_depth(flat.target, flat.depths, column)?;
+            let found = cursor
+                .find_unique_values_along_depth(flat.target, flat.depths, column)
+                .ok_or(NoClimateMatch)?;
             if found == ClimateMatch::Ambiguous {
                 *quart = Quart::Tied;
             }
             continue;
         }
         for (y, id) in column.iter_mut().enumerate() {
-            match cursor.find_unique_value(roots.target(at + y)?)? {
+            let target = roots.target(at + y).ok_or(Unsampled)?;
+            match cursor.find_unique_value(target).ok_or(NoClimateMatch)? {
                 ClimateMatch::Unique(&found) => *id = found,
                 ClimateMatch::Ambiguous => {
                     *quart = Quart::Tied;
@@ -305,7 +367,7 @@ fn search_shared(
             }
         }
     }
-    Some(())
+    Ok(())
 }
 
 fn window_origin(min: i32, max: i32) -> Option<i32> {
@@ -331,16 +393,18 @@ fn sample_alone(
     size: IVec3,
     column_x: i32,
     column_z: i32,
-) -> Option<Vec<u8>> {
-    let height = usize::try_from(size.y).ok()?;
+) -> Result<Vec<u8>, ClimateSampleError> {
+    use ClimateSampleError::{NoClimateMatch, Unsampled};
+    let height = usize::try_from(size.y).map_err(|_| Unsampled)?;
     let mut cursor = table.cursor();
     let mut ids = Vec::with_capacity(height * (WINDOW * WINDOW) as usize);
     for row in window_rows(size.x, column_x, column_z) {
-        for quart in row? {
+        for quart in row.ok_or(Unsampled)? {
             for y in 0..height {
-                ids.push(*cursor.find_value(roots.target(quart * height + y)?)?);
+                let target = roots.target(quart * height + y).ok_or(Unsampled)?;
+                ids.push(*cursor.find_value(target).ok_or(NoClimateMatch)?);
             }
         }
     }
-    Some(ids)
+    Ok(ids)
 }

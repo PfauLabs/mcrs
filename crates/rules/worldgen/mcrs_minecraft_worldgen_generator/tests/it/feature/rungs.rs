@@ -148,7 +148,7 @@ fn a_plant_never_grows_on_a_lake_a_neighbour_dug() -> Checked {
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
-    );
+    )?;
     let lava = state_of("minecraft:lava")?;
     let plant = state_of("minecraft:dead_bush")?;
 

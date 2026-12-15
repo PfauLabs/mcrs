@@ -10,19 +10,19 @@ use mcrs_minecraft_worldgen_staging::{
     merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnPlan, FillGroup, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext, fill_pooled,
+    ColumnFillError, ColumnPlan, FillGroup, FillWorker, GenerationPlanner, PlanBuffers,
+    TerrainContext, fill_pooled,
 };
 
-#[must_use]
 pub fn generate_area<D: Decoration>(
     terrain: &TerrainContext,
     index: Option<&StructureIndex>,
     decoration: &D,
     min: ColumnPos,
     max: ColumnPos,
-) -> BTreeMap<ColumnPos, FilledSnapshot> {
+) -> Result<BTreeMap<ColumnPos, FilledSnapshot>, ColumnFillError> {
     if min.x > max.x || min.z > max.z {
-        return BTreeMap::new();
+        return Ok(BTreeMap::new());
     }
     let mut store = StagingStore::default();
     let rungs = decoration.rung_count();
@@ -42,7 +42,7 @@ pub fn generate_area<D: Decoration>(
         let Some(plan) = plan else {
             continue;
         };
-        if let Some(snapshot) = fill_pooled(
+        let snapshot = fill_pooled(
             terrain,
             index,
             col,
@@ -50,9 +50,8 @@ pub fn generate_area<D: Decoration>(
             &mut fill_group,
             &mut column,
             &mut worker,
-        ) {
-            store.insert_filled(snapshot);
-        }
+        )?;
+        store.insert_filled(snapshot);
     }
     let mut kept = ladder_reach(rungs);
     for rung in 0..rungs {
@@ -105,10 +104,10 @@ pub fn generate_area<D: Decoration>(
         }
         kept = reach;
     }
-    Bounds::around(min, max, 0)
+    Ok(Bounds::around(min, max, 0)
         .columns()
         .filter_map(|col| Some((col, Arc::unwrap_or_clone(store.take_merged(col)?))))
-        .collect()
+        .collect())
 }
 
 struct Bounds {
