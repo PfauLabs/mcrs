@@ -1,4 +1,5 @@
 use bevy_ecs::resource::Resource;
+use core::num::NonZeroU8;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -15,12 +16,12 @@ impl<A: Send + Sync + 'static> AiDriver<A> {
     #[must_use]
     pub const fn new(
         seed: WorldSeed,
-        max_lag: u8,
+        max_lag: NonZeroU8,
         ai_for: fn(&'static EntityTypeData) -> Option<A>,
     ) -> Self {
         Self {
             seed,
-            max_lag,
+            max_lag: max_lag.get(),
             ai_for,
             tick: None,
             evaluations: 0,

@@ -479,8 +479,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 
 ### 5.4 Delay and `max_lag`
 
-The delay of a decision is 1 tick (AIT-LAG-002). No setting changes it, and no mode selects another
-delay. A decision is never older than 1 tick at its application (AIT-INV-004). The decisions of
+The delay of a decision is 1 tick (AIT-LAG-002). In the normal mode, no setting changes it. A decision is never older than 1 tick at its application (AIT-INV-004). The decisions of
 one tick do not depend on the thread count or on the cell layout (AIT-INV-002).
 
 In the exact-parity mode the delay is 0 (AIT-LAG-011). Each decision runs in the AI step of its

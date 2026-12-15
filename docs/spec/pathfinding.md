@@ -1005,9 +1005,12 @@ only where the reference depends on an order that is not part of the world, or o
 - **Rule:** PATH-RCP-003.
 - **Reference:** the trigger runs inside the block change, in the same tick, and the recompute reads
   the world at that time.
-- **Visible to the client:** no, within AIT-DEV-001. The new path applies 2 ticks later than in the
-  reference. The reference already makes a recompute wait for up to 20 ticks.
-- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 2 ticks.
+- **Visible to the client:** no, within AIT-DEV-001. When the recompute starts at once, the new
+  path applies 2 ticks later than in the reference. When the cooldown holds the recompute, both
+  servers wait for its end, and the new path applies 1 tick later than in the reference. The
+  reference already makes a recompute wait for up to 20 ticks.
+- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 tick when the
+  cooldown holds the recompute, and of 2 ticks otherwise.
 
 ### PATH-DEV-005: Fence gates by the tag
 

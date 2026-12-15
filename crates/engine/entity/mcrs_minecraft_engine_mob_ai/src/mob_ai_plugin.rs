@@ -1,8 +1,11 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
+use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::resource_exists;
@@ -12,6 +15,8 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
+use core::marker::PhantomData;
+use core::num::NonZeroU8;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -51,7 +56,10 @@ pub struct MobAiPlugin<A> {
 }
 
 impl<A> MobAiPlugin<A> {
-    pub const DEFAULT_MAX_LAG: u8 = 2;
+    pub const DEFAULT_MAX_LAG: NonZeroU8 = match NonZeroU8::new(2) {
+        Some(lag) => lag,
+        None => NonZeroU8::MIN,
+    };
 
     #[must_use]
     pub fn new(
@@ -59,7 +67,7 @@ impl<A> MobAiPlugin<A> {
         panic_causes: TagKey<'static, DamageType>,
     ) -> Self {
         Self {
-            max_lag: Self::DEFAULT_MAX_LAG,
+            max_lag: Self::DEFAULT_MAX_LAG.get(),
             ai_for,
             panic_causes,
         }
@@ -70,7 +78,33 @@ impl<A> MobAiPlugin<A> {
 pub struct MobAiSet;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct ThinkSet;
+struct ThinkSlot(u32);
+
+#[derive(Resource, Default, PartialEq)]
+struct AiSlots(u32);
+
+#[derive(Resource)]
+struct AiSlot<A> {
+    slot: u32,
+    ai: PhantomData<fn() -> A>,
+}
+
+#[derive(Component)]
+struct MindSlot {
+    slot: u32,
+    release: fn(&mut EntityWorldMut),
+}
+
+fn release_mind<A: Send + Sync + 'static>(mob: &mut EntityWorldMut) {
+    mob.remove::<(
+        AiBody,
+        MobAiState<A>,
+        AiCadence,
+        AiWake,
+        PendingIntents,
+        MindSlot,
+    )>();
+}
 
 struct AiPlayersPlugin;
 
@@ -99,6 +133,17 @@ where
         if !app.is_plugin_added::<AiPlayersPlugin>() {
             app.add_plugins(AiPlayersPlugin);
         }
+        let mut slots = app.world_mut().get_resource_or_init::<AiSlots>();
+        let slot = slots.0;
+        let Some(next) = slot.checked_add(1) else {
+            tracing::error!("the mob AI plugin is skipped: too many AI plugins");
+            return;
+        };
+        slots.set_if_neq(AiSlots(next));
+        app.insert_resource(AiSlot::<A> {
+            slot,
+            ai: PhantomData,
+        });
         app.init_resource::<AiPanicCauses<A>>();
         app.init_resource::<AiWindow<A>>();
         app.add_observer(admit_ai::<A>);
@@ -111,13 +156,15 @@ where
                     .before(MobAiSet),
                 think_mobs::<A>
                     .in_set(MobAiSet)
-                    .in_set(ThinkSet)
-                    .ambiguous_with(ThinkSet)
+                    .in_set(ThinkSlot(slot))
                     .after(rebuild_players)
                     .run_if(resource_exists::<AiDriver<A>>)
                     .run_if(resource_exists::<GameTime>),
             ),
         );
+        if let Some(previous) = slot.checked_sub(1) {
+            app.configure_sets(FixedUpdate, ThinkSlot(slot).after(ThinkSlot(previous)));
+        }
     }
 
     fn finish(&self, app: &mut App) {
@@ -126,15 +173,13 @@ where
                 .get_resource::<WorldSeed>()
                 .map_or(0, |seed| seed.0),
         );
-        let max_lag = if self.max_lag == 0 {
+        let max_lag = NonZeroU8::new(self.max_lag).unwrap_or_else(|| {
             tracing::error!(
-                default = Self::DEFAULT_MAX_LAG,
+                default = Self::DEFAULT_MAX_LAG.get(),
                 "max_lag must be 1 or more; the AI keeps its default"
             );
             Self::DEFAULT_MAX_LAG
-        } else {
-            self.max_lag
-        };
+        });
         app.insert_resource(AiDriver::new(seed, max_lag, self.ai_for));
     }
 }
@@ -143,13 +188,15 @@ fn admit_ai<A>(
     add: On<Add<Mob>>,
     mobs: Query<(&Mob, &MotionState)>,
     ai: Option<Res<AiDriver<A>>>,
+    slot: Option<Res<AiSlot<A>>>,
     time: Option<Res<GameTime>>,
     mut commands: Commands,
 ) where
     A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(ai), Some(time), Ok((mob, state))) = (ai, time, mobs.get(entity)) else {
+    let (Some(ai), Some(slot), Some(time), Ok((mob, state))) = (ai, slot, time, mobs.get(entity))
+    else {
         return;
     };
     if mob.looks.no_ai {
@@ -182,13 +229,22 @@ fn admit_ai<A>(
             path: PathWake::Quiet,
         },
         PendingIntents(None),
+        MindSlot {
+            slot: slot.slot,
+            release: release_mind::<A>,
+        },
     );
+    let slot = slot.slot;
     commands
         .entity(entity)
         .queue(move |mut mob: EntityWorldMut| {
-            if !mob.contains::<AiCadence>() {
-                mob.insert(bundle);
+            let held = mob.get::<MindSlot>().map(|held| (held.slot, held.release));
+            match held {
+                Some((held, _)) if held <= slot => return,
+                Some((_, release)) => release(&mut mob),
+                None => {}
             }
+            mob.insert(bundle);
         });
 }
 

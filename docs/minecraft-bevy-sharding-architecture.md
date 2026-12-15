@@ -798,9 +798,9 @@ For semantically nondeterministic systems, required invariants should match.
 
 This helps detect hidden dependencies that the shard formation failed to represent.
 
-Thread timing decides when a step beside the tick ends. A test of the whole tick therefore runs in lockstep: after each tick, it waits until the generation and light steps of the tick end. It applies nothing while it waits. Every run then receives the same writes at the same ticks. The test compares the blocks, light, heightmaps and entities after each tick between `Placement::Inline` and `Placement::Thread` of the worlds (`crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs`). It fails when the tick applies the writes by arrival, or at a moment between ticks.
+Thread timing decides when a step beside the tick ends. A test of the whole tick therefore runs in lockstep: after each tick, it waits until the generation and light steps of the tick end. It applies nothing while it waits. Every run then receives the same writes at the same ticks. The test compares the blocks, light, heightmaps and entities after each tick between `Placement::Inline` and `Placement::Thread` of the worlds (`crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs`). It fails when the tick applies the writes by arrival, or at a moment between ticks.
 
-The AI pass runs inside the tick with a fixed delay of one tick, so the same test covers it. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
+The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai/tests/it/engine_determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick, at one thread and at eight threads, in any spawn order. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
 
 ---
 
