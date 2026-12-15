@@ -855,8 +855,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 **AIT-LAG-008** (`design`, semantic, confidence: medium). A decision takes its random values from a
 stream. The stream is a function of the world seed, the UUID of the entity (PHY-CMP-013), the
 issue tick and the part. The `i`-th value of one decision is the `i`-th value of its stream. Thus
-the value does not depend on the order of the entities, on the thread count or on other uses of a
-random value. AIT-DEV-002 records the difference from the vanilla server.
+the value does not depend on the order of the entities, on the machine that runs the server or on
+other uses of a random value. AIT-DEV-002 records the difference from the vanilla server.
 
 A reflex takes its random values from a stream of the same form. The part names the reflex, for
 example the chance of `0.8F` of AIT-VAN-009.
@@ -897,8 +897,9 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 6. Keep the decisions of the run in the AI state, for their application in tick `T + 1`.
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits. Thus
-the order of the mobs in the tick does not change the result. The thread count and the division of
-the world into cells also do not change it, except for the effects across cells of AIT-INV-001.
+the order of the mobs in the tick does not change the result. The machine that runs the server and
+the division of the world into cells also do not change it, except for the effects across cells of
+AIT-INV-001.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -927,8 +928,8 @@ merge point, in the order of AIT-LAG-007. For each proposal, it does these steps
    names.
 
 Thus each pair action is atomic: each entity sees all of its changes in the same hot tick, or none.
-The result does not depend on the thread count or on the division into cells, except for the
-effects across cells of AIT-INV-001.
+The result does not depend on the machine that runs the server or on the division into cells,
+except for the effects across cells of AIT-INV-001.
 
 **AIT-CPL-003** (`design`, semantic, confidence: medium). An entity takes part in at most one
 granted pair action of one kind at one merge point, unless the kind permits more. The item merge
@@ -1036,7 +1037,8 @@ mobs, as a recorded deviation (AIT-DEV-006). This is off by default. When it is 
 apply:
 
 - The cadence class of a mob at an issue tick comes only from the distance to the nearest player in
-  the player table. It must not depend on the cell, the halo, the thread count or the load.
+  the player table. Two runs from the same world and the same client input give each mob the same
+  class, on each machine, at each load of the server and in each division of the world.
 - The class multiplies the period of each decision by a factor of the class. It does not change a
   reflex.
 - The class changes only at a full evaluation of the mob.
@@ -1051,7 +1053,7 @@ These rules are not cadence classes. This server keeps them in each mode.
 **AIT-INV-001** The content of each decision and the tick of its application do not depend on these
 values:
 
-- the thread count;
+- the machine that runs the server;
 - the division into cells;
 - the order of the entities in the tick;
 - the load of the server;
@@ -1066,14 +1068,14 @@ difference reaches, can differ from a world of one cell.
 
 Exception "exact-parity mode": each decision reads the live state in the order of PHY-ORD-010
 (AIT-LAG-011). Thus the order of the entities in the tick changes a decision, as in the vanilla
-server. In that mode, this rule holds only for the thread count, the load of the server and wall
-time.
+server. In that mode, this rule holds only for the machine that runs the server, the load of the
+server and wall time.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
-**AIT-INV-002** Two runs from the same world are equal tick by tick. A run with one thread and a run
-with many threads are also equal. A run with one cell and a run with many cells are also equal. The
-exceptions of PHY-INV-014 stay.
+**AIT-INV-002** Two runs from the same world and the same client input are equal tick by tick. This
+is true on each machine and at each load of the server. A run with one cell and a run with many
+cells are also equal. The exceptions of PHY-INV-014 stay.
 In the exact-parity mode, a run with one cell and a run with many cells can differ (AIT-INV-001).
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
