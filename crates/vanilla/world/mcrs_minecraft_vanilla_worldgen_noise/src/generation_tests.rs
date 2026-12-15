@@ -415,10 +415,7 @@ fn small_drives() -> Vec<Drive> {
 fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let ctx = &dim.ctx;
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("a noise context has a router");
+    let inputs = ctx.terrain.region_inputs();
     let mut place_buffers = PlaceBuffers::default();
     let mut fill_scratch = FillWorker::default();
     let mut column = ColumnBlocks::new(&[]);
@@ -955,16 +952,35 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         laddered.decoration.rung_count() > 0,
         "the neighbours of the column feed it"
     );
+    let registry = mcrs_minecraft_registry_fixtures::biome_registry(&[
+        "minecraft:the_end",
+        "minecraft:end_highlands",
+        "minecraft:end_midlands",
+        "minecraft:small_end_islands",
+        "minecraft:end_barrens",
+    ])
+    .unwrap();
+    let end = mcrs_minecraft_worldgen_seed_map::EndBiomes::from_lookup(|key| {
+        mcrs_minecraft_registries::Resolver::id(&registry, &key.into()).ok()
+    })
+    .unwrap();
     for mut ctx in [alone, laddered] {
         let rungs = ctx.decoration.rung_count();
-        ctx.terrain.terrain = None;
+        let rows = all_rows(&ctx.terrain.y_sections);
+        ctx.terrain.y_sections = Arc::from([]);
+        ctx.terrain.program.biomes = mcrs_minecraft_worldgen_seed_map::ColumnBiomes::new(
+            Some(&mcrs_minecraft_biome::source::BiomeSource::TheEnd),
+            None,
+            Some(end),
+        )
+        .unwrap();
         let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
                 num_threads: NonZeroUsize::new(1).unwrap(),
             },
-            all_rows(&ctx.terrain.y_sections),
+            rows,
         );
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(noise_context(&ctx)));
@@ -1306,10 +1322,7 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         let answer = answered.expect("the column was answered");
         structures.push(stored(answer).expect("the column was stored").structures);
         let ctx = stage.ctx.clone().expect("the context arrived");
-        let inputs = ctx
-            .terrain
-            .plan_inputs(ctx.structures.as_deref())
-            .expect("the dimension plans its columns");
+        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
         stage.planner.retain(&inputs, [], 0);
     }
     assert!(

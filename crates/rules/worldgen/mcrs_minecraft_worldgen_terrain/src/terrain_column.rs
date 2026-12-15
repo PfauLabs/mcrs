@@ -5,7 +5,7 @@ use crate::generation_planner::{ColumnCarving, ColumnPlan};
 use crate::modern_carvers::{TerrainCarving, carve_unsurfaced};
 use crate::surface::{apply_material_surface, spans_dimension};
 use crate::terrain_plan::{ColumnGenerator, TerrainContext};
-use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
+use mcrs_minecraft_biome::source::{BetaLandBiome, beta_biome_from_climate};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
@@ -53,10 +53,6 @@ pub struct FillGroup {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ColumnFillError {
-    #[error("a noise dimension has no noise router")]
-    NoNoiseRouter,
-    #[error("a Beta column generator has no Beta biome source")]
-    NoBetaBiomeSource,
     #[error(transparent)]
     Biomes(#[from] ClimateSampleError),
 }
@@ -112,15 +108,13 @@ fn beta_surface_and_caves(
     ctx: &TerrainContext,
     col: ColumnPos,
     column: &mut ColumnBlocks,
-    terrain: &NoiseTerrain,
     carving: &ColumnCarving,
     ids: &BetaCaveBlockIds,
+    lookup: &[[BetaLandBiome; 64]; 64],
     biomes: &mut BiomeBuffers,
-) -> Result<(), ColumnFillError> {
+) {
+    let terrain = &*ctx.terrain;
     let climate = biomes.workspace();
-    let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
-        return Err(ColumnFillError::NoBetaBiomeSource);
-    };
     let mut rng = beta_surface_rng(col.x, col.z);
     apply_beta_surface(column, col, terrain, lookup, &ctx.blocks, &mut rng, climate);
     if let (Some(carvers), ColumnCarving::Window(window)) = (&ctx.program.carvers, carving) {
@@ -130,7 +124,6 @@ fn beta_surface_and_caves(
             column, col.x, col.z, world_seed, carvers, window, height, ids,
         );
     }
-    Ok(())
 }
 
 fn column_beard(
@@ -166,10 +159,7 @@ pub fn fill_pooled(
     let _span = info_span!("world::column_load").entered();
     let y_sections = &ctx.y_sections;
 
-    let terrain = ctx
-        .terrain
-        .as_deref()
-        .ok_or(ColumnFillError::NoNoiseRouter)?;
+    let terrain = &*ctx.terrain;
 
     let beard = column_beard(index, col, &plan);
     let mut filled = {
@@ -197,8 +187,8 @@ pub fn fill_pooled(
     };
 
     match &ctx.program.generator {
-        ColumnGenerator::Beta { ids } => {
-            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, ids, climate_ws)?;
+        ColumnGenerator::Beta { ids, lookup } => {
+            beta_surface_and_caves(ctx, col, column, &plan.carving, ids, lookup, climate_ws);
         }
         ColumnGenerator::Modern {
             surface,
@@ -453,10 +443,7 @@ where
     let ColumnBiomes::MultiNoise(table) = &ctx.program.biomes else {
         return Ok(None);
     };
-    let terrain = ctx
-        .terrain
-        .as_deref()
-        .ok_or(ColumnFillError::NoNoiseRouter)?;
+    let terrain = &*ctx.terrain;
     let climate = ClimateBox::sample(&terrain.router, table, columns, &ctx.y_sections, buffers)?;
     Ok(Some(climate))
 }

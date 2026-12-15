@@ -116,7 +116,6 @@ pub fn dimension_with(
     let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
-            biome: Some(source),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program: ColumnProgram {
                 generator: ColumnGenerator::Modern {
@@ -132,7 +131,7 @@ pub fn dimension_with(
                 biomes,
                 carvers: None,
             },
-            terrain: Some(terrain),
+            terrain,
             material: Some(Arc::new(material)),
             y_sections: y_sections.clone(),
         },

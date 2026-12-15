@@ -123,7 +123,7 @@ mod tests {
                 pieces,
             },
         );
-        let seed = dim.ctx.terrain.terrain.as_ref().unwrap().router.world_seed as i64;
+        let seed = dim.ctx.terrain.terrain.router.world_seed as i64;
         (dim.centre, seed, structures)
     }
 

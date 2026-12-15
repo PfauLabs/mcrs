@@ -81,10 +81,9 @@ pub fn fill_context_with(
                 -64,
                 24,
             ),
-            terrain: Some(terrain),
+            terrain,
             material: None,
             blocks: blocks().0.clone(),
-            biome: None,
             predicates: mcrs_minecraft_heightmap::heightmap_predicates(
                 blocks(),
                 block_tags().unwrap(),

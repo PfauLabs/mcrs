@@ -461,7 +461,7 @@ impl<D: Decoration> GenerationStage<D> {
         } = self;
         let inputs = ctx
             .as_ref()
-            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()));
+            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()));
         parked.retain(|&col| {
             let stage = store.stage(col);
             let waits = inputs.as_ref().is_some_and(|inputs| match stage {
@@ -491,7 +491,7 @@ impl<D: Decoration> GenerationStage<D> {
         if let Some(inputs) = self
             .ctx
             .as_ref()
-            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
+            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
         {
             self.planner
                 .retain(&inputs, self.priority_index.keys().copied(), reach);
@@ -502,7 +502,7 @@ impl<D: Decoration> GenerationStage<D> {
     fn awaits_starts(&self, col: ColumnPos) -> bool {
         self.ctx
             .as_ref()
-            .and_then(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
+            .map(|ctx| ctx.terrain.plan_inputs(ctx.structures.as_deref()))
             .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
     }
 
@@ -604,12 +604,10 @@ fn structures_for<D: Decoration>(
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {
-    let (Some(index), Some(inputs)) = (
-        ctx.structures.as_deref(),
-        ctx.terrain.plan_inputs(ctx.structures.as_deref()),
-    ) else {
+    let Some(index) = ctx.structures.as_deref() else {
         return ChunkStructures::default();
     };
+    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
     let Some(starts) = planner.reaching(&inputs, column) else {
         error!(
             ?column,
@@ -831,9 +829,7 @@ impl<D: Decoration> GenerationStage<D> {
     }
 
     fn prefetch_plans(&mut self, ctx: &NoiseContext<D>, jobs: &mut Vec<PlanJob>) {
-        let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) else {
-            return;
-        };
+        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
         let reach = self.fill_reach();
         self.prefetch.sort_unstable();
         for key in self.prefetch.drain(..) {
@@ -865,16 +861,15 @@ impl<D: Decoration> GenerationStage<D> {
         let ctx = Arc::clone(ctx);
         let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
-            if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-                let planned = job.run(&inputs, &mut worker);
-                end.finish(StageOutput {
-                    result: StageResult::Planned(planned),
-                    column: None,
-                    fill_worker: None,
-                    plan_buffers: Some(worker),
-                    place_buffers: None,
-                });
-            }
+            let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+            let planned = job.run(&inputs, &mut worker);
+            end.finish(StageOutput {
+                result: StageResult::Planned(planned),
+                column: None,
+                fill_worker: None,
+                plan_buffers: Some(worker),
+                place_buffers: None,
+            });
         });
         self.in_flight
             .push(id, InFlightStage::Plan(ticket), Some(task));
@@ -886,10 +881,8 @@ impl<D: Decoration> GenerationStage<D> {
         col: ColumnPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Option<ColumnPlan> {
-        match ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-            Some(inputs) => self.planner.fill(&inputs, col, fill_group_span(col), jobs),
-            None => Some(ColumnPlan::default()),
-        }
+        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+        self.planner.fill(&inputs, col, fill_group_span(col), jobs)
     }
 
     fn spawn_fill_groups(
@@ -952,9 +945,7 @@ impl<D: Decoration> GenerationStage<D> {
                         }
                     };
                     fill_group.cells = AquiferCells::default();
-                    if let Some(terrain) = ctx.terrain.terrain.as_deref() {
-                        cover_fill_group(terrain, group(), &mut fill_group.cells);
-                    }
+                    cover_fill_group(&ctx.terrain.terrain, group(), &mut fill_group.cells);
                 }
                 if !sampled {
                     continue;
@@ -1171,11 +1162,9 @@ impl<D: Decoration> GenerationStage<D> {
                     self.fail(v);
                     return;
                 };
-                let starts = match (
-                    ctx.terrain.plan_inputs(ctx.structures.as_deref()),
-                    ctx.decoration.structure_steps(rung),
-                ) {
-                    (Some(inputs), Some(steps)) => {
+                let starts = match ctx.decoration.structure_steps(rung) {
+                    Some(steps) => {
+                        let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
                         if let Some(starts) =
                             self.planner.starts(&inputs, v, &steps, &mut batch.jobs)
                         {
@@ -1185,16 +1174,13 @@ impl<D: Decoration> GenerationStage<D> {
                             return;
                         }
                     }
-                    _ => Vec::new(),
+                    None => Vec::new(),
                 };
                 let ctx = Arc::clone(ctx);
                 let mut column = self.pooled_column();
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
-                    let Some(inputs) = ctx.terrain.region_inputs() else {
-                        error!(?v, "a column has no noise router to place its features");
-                        return None;
-                    };
+                    let inputs = ctx.terrain.region_inputs();
                     let deltas = run_region(
                         &inputs,
                         &ctx.decoration,

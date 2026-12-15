@@ -10,8 +10,8 @@ use mcrs_minecraft_worldgen_staging::{
     merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnFillError, ColumnPlan, FillGroup, FillWorker, GenerationPlanner, PlanBuffers,
-    TerrainContext, fill_pooled,
+    ColumnFillError, FillGroup, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext,
+    fill_pooled,
 };
 
 pub fn generate_area<D: Decoration>(
@@ -26,9 +26,7 @@ pub fn generate_area<D: Decoration>(
     }
     let mut store = StagingStore::default();
     let rungs = decoration.rung_count();
-    let region_inputs = terrain
-        .region_inputs()
-        .ok_or(ColumnFillError::NoNoiseRouter)?;
+    let region_inputs = terrain.region_inputs();
     let mut worker = FillWorker::default();
     let mut plan_buffers = PlanBuffers::default();
     let mut place_buffers = PlaceBuffers::default();
@@ -37,11 +35,7 @@ pub fn generate_area<D: Decoration>(
     let mut planner = GenerationPlanner::default();
     let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {
-        let plan = match &inputs {
-            Some(inputs) => planner.plan_now(inputs, col, &mut plan_buffers),
-            None => Some(ColumnPlan::default()),
-        };
-        let Some(plan) = plan else {
+        let Some(plan) = planner.plan_now(&inputs, col, &mut plan_buffers) else {
             continue;
         };
         let snapshot = fill_pooled(
@@ -62,11 +56,11 @@ pub fn generate_area<D: Decoration>(
             let Some(region) = store.region(col, rung) else {
                 continue;
             };
-            let starts = match (&inputs, decoration.structure_steps(rung)) {
-                (Some(inputs), Some(steps)) => planner
-                    .starts_now(inputs, col, &steps, &mut plan_buffers)
+            let starts = match decoration.structure_steps(rung) {
+                Some(steps) => planner
+                    .starts_now(&inputs, col, &steps, &mut plan_buffers)
                     .unwrap_or_default(),
-                _ => Vec::new(),
+                None => Vec::new(),
             };
             for (target, delta) in run_region(
                 &region_inputs,

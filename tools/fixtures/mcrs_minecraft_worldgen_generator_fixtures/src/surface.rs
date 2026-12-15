@@ -93,7 +93,6 @@ pub fn fill_context(
     let bare = crate::fill_contexts::bare_fill_context(terrain);
     crate::fill_contexts::DimensionContext {
         terrain: mcrs_minecraft_worldgen_terrain::TerrainContext {
-            biome: Some(std::sync::Arc::new(source)),
             program: mcrs_minecraft_worldgen_terrain::ColumnProgram {
                 generator: mcrs_minecraft_worldgen_terrain::ColumnGenerator::Modern {
                     surface: Some(surface),

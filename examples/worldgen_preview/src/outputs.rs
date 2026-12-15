@@ -243,9 +243,7 @@ pub fn write_world(
 }
 
 pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow::Result<()> {
-    let Some(router) = data.terrain.terrain.as_ref().map(|terrain| &terrain.router) else {
-        bail!("the dimension has no noise router, so it has no climate");
-    };
+    let router = &data.terrain.terrain.router;
     let indices = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];
     let Some(step) = GridStep::of(IVec3::splat(grid.step)) else {
         bail!("the climate step {} is not positive", grid.step);

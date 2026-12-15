@@ -125,10 +125,7 @@ fn veins_of(
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .or_fault("the context has a noise router")?;
+    let inputs = ctx.terrain.region_inputs();
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
@@ -138,7 +135,7 @@ fn veins_of(
         &mut biome,
     );
 
-    let noise = ctx.terrain.terrain.as_deref().or_fault("a noise context")?;
+    let noise = &ctx.terrain.terrain;
     let origin = BlockPos::new(col.x * 16, noise.router.noise.min_y, col.z * 16);
     let seed = decoration_seed(noise.router.world_seed as i64, origin.x, origin.z);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();

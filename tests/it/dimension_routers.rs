@@ -4,13 +4,10 @@ use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_cells::DimCells;
-use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_worldgen_noise::{DimensionPlans, WorldGeneration};
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use std::time::Duration;
 
@@ -56,19 +53,6 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
         "the overworld and the nether were given the same terrain block and fluid"
     );
 
-    let sources: Vec<_> = app
-        .world()
-        .resource::<DimensionList>()
-        .keys()
-        .iter()
-        .zip(&app.world().resource::<DimensionGenerators>().0)
-        .filter_map(|(key, generator)| match generator {
-            ChunkGenerator::Noise(generator) => {
-                Some((key.location().clone(), generator.biome_source.clone()))
-            }
-            _ => None,
-        })
-        .collect();
     let expected = plans.len();
     drain_dim_spawn_queue(&mut app);
 
@@ -88,24 +72,4 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
         "{} of {expected} noise dimensions got a generation link",
         generated.len()
     );
-
-    let plans = &app.world().resource::<DimensionPlans>().0;
-    for dimension in &generated {
-        let context = plans
-            .get(dimension)
-            .unwrap_or_else(|| panic!("{dimension} generates with no plan"))
-            .terrain
-            .context(0, 16);
-        let held = context
-            .biome
-            .as_ref()
-            .unwrap_or_else(|| panic!("{dimension} reached its generation with no biome source"));
-        let Some((_, expected_source)) = sources.iter().find(|(key, _)| key == dimension) else {
-            panic!("{dimension} has no noise generator in the list");
-        };
-        assert!(
-            **held == *expected_source,
-            "{dimension} was given another dimension's biome source"
-        );
-    }
 }

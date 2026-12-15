@@ -503,10 +503,7 @@ fn generate(
     order: &[(i32, i32)],
     threads: usize,
 ) -> Checked<HashMap<(i32, i32), Vec<u16>>> {
-    let inputs = context
-        .terrain
-        .plan_inputs(context.structures.as_deref())
-        .or_fault("the context carves")?;
+    let inputs = context.terrain.plan_inputs(context.structures.as_deref());
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
     let planned: Checked<Vec<_>> = order
@@ -644,12 +641,7 @@ fn wet_border_pairs(
     context: &DimensionContext,
     filled: &HashMap<(i32, i32), ColumnBlocks>,
 ) -> Checked<Vec<Pair>> {
-    let router = &context
-        .terrain
-        .terrain
-        .as_deref()
-        .or_fault("a noise context")?
-        .router;
+    let router = &context.terrain.terrain.router;
     let height = extent(router);
     let table = context
         .terrain
@@ -755,12 +747,7 @@ fn assert_blocks_independent_of_width(
 
         context.terrain.program.carvers = Some(Arc::new(table(Preset::Overworld, width)?));
 
-        let router = &context
-            .terrain
-            .terrain
-            .as_deref()
-            .or_fault("a noise context")?
-            .router;
+        let router = &context.terrain.terrain.router;
         let regional = context
             .terrain
             .program

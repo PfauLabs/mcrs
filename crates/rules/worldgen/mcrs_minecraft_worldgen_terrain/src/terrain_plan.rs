@@ -8,7 +8,7 @@ use crate::terrain_plan_error::TerrainPlanError;
 use crate::terrain_tables::{FillIds, PresetBiomeTables, TerrainTables, WorldIds};
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::climate::ParameterPoint;
-use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
+use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome::zoom::obfuscate_seed;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_predicate::block_state::try_resolve_state;
@@ -62,11 +62,10 @@ pub struct TerrainPlan {
 
 #[derive(Clone)]
 pub struct TerrainContext {
-    pub terrain: Option<Arc<NoiseTerrain>>,
+    pub terrain: Arc<NoiseTerrain>,
     pub material: Option<Arc<MaterialProgram>>,
     pub blocks: Arc<BlockDefinitions>,
     pub y_sections: Arc<[i32]>,
-    pub biome: Option<Arc<BiomeSource>>,
     pub predicates: HeightmapPredicates,
     pub program: ColumnProgram,
 }
@@ -82,6 +81,7 @@ pub struct ColumnProgram {
 pub enum ColumnGenerator {
     Beta {
         ids: BetaCaveBlockIds,
+        lookup: Arc<[[BetaLandBiome; 64]; 64]>,
     },
     Modern {
         surface: Option<(SurfaceIds, SurfaceStates)>,
@@ -203,8 +203,9 @@ impl TerrainPlan {
         };
         let fill_ids = &self.fill_ids;
         let generator = match biome.as_ref() {
-            BiomeSource::Beta { .. } => ColumnGenerator::Beta {
+            BiomeSource::Beta { lookup, .. } => ColumnGenerator::Beta {
                 ids: BetaCaveBlockIds::resolve(blocks),
+                lookup: Arc::clone(lookup),
             },
             _ => ColumnGenerator::Modern {
                 surface: Some((self.surface_ids, SurfaceStates::new(blocks))),
@@ -221,11 +222,10 @@ impl TerrainPlan {
                 ColumnBiomes::None
             });
         TerrainContext {
-            terrain: Some(Arc::clone(&self.terrain)),
+            terrain: Arc::clone(&self.terrain),
             material: Some(Arc::clone(&self.material)),
             blocks: Arc::clone(blocks),
             y_sections: dimension_y_sections(&self.terrain.router, min_y, section_count),
-            biome: Some(Arc::clone(biome)),
             predicates: self.predicates.clone(),
             program: ColumnProgram {
                 generator,
@@ -275,9 +275,9 @@ impl TerrainPlan {
 
 impl TerrainContext {
     #[must_use]
-    pub fn region_inputs(&self) -> Option<RegionInputs<'_>> {
-        let router = &self.terrain.as_deref()?.router;
-        Some(RegionInputs {
+    pub fn region_inputs(&self) -> RegionInputs<'_> {
+        let router = &self.terrain.router;
+        RegionInputs {
             blocks: &self.blocks,
             y_sections: &self.y_sections,
             predicates: &self.predicates,
@@ -285,40 +285,28 @@ impl TerrainContext {
             biomes: &self.program.biomes,
             router,
             zoom_seed: obfuscate_seed(router.world_seed as i64),
-        })
-    }
-
-    pub fn height_context(&self) -> HeightContext {
-        if let Some(terrain) = self.terrain.as_deref() {
-            extent(&terrain.router)
-        } else {
-            let min_y = self
-                .y_sections
-                .first()
-                .map_or(0, |&bottom| bottom << SectionPos::BITS);
-            HeightContext {
-                min_y,
-                depth: (self.y_sections.len() as i32) << SectionPos::BITS,
-                sea_level: min_y,
-            }
         }
     }
 
+    pub fn height_context(&self) -> HeightContext {
+        extent(&self.terrain.router)
+    }
+
     #[must_use]
-    pub fn plan_inputs<'a>(&'a self, index: Option<&'a StructureIndex>) -> Option<PlanInputs<'a>> {
-        let router = &self.terrain.as_deref()?.router;
+    pub fn plan_inputs<'a>(&'a self, index: Option<&'a StructureIndex>) -> PlanInputs<'a> {
+        let router = &self.terrain.router;
         let carving = match (&self.program.generator, self.program.carvers.as_deref()) {
             (ColumnGenerator::Modern { .. }, Some(table)) => PlanCarving::Regions(table),
             (ColumnGenerator::Beta { .. }, Some(table)) => PlanCarving::Windows(table),
             _ => PlanCarving::None,
         };
-        Some(PlanInputs {
+        PlanInputs {
             router,
             world_seed: router.world_seed as i64,
             height: extent(router),
             carving,
             structures: index,
-        })
+        }
     }
 }
 

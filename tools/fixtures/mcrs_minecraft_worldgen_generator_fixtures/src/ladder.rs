@@ -110,7 +110,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
     let index = StructureIndex::new(IndexInputs {
         tables: Arc::clone(&tables),
         seed: seed as i64,
-        terrain: Arc::clone(ctx.terrain.terrain.as_ref().expect("a noise context")),
+        terrain: Arc::clone(&ctx.terrain.terrain),
         biomes: BiomeLookup::Fixed(biome.number()),
         predicates: ctx.terrain.predicates.clone(),
         world: Arc::clone(
@@ -176,6 +176,12 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             ColumnProgram {
                 generator: ColumnGenerator::Beta {
                     ids: BetaCaveBlockIds::resolve(&blocks().0),
+                    lookup: match source.as_deref() {
+                        Some(mcrs_minecraft_biome::source::BiomeSource::Beta {
+                            lookup, ..
+                        }) => Arc::clone(lookup),
+                        _ => panic!("the Beta consumer has a Beta biome source"),
+                    },
                 },
                 biomes: ColumnBiomes::new(source.as_deref(), None, None).unwrap(),
                 carvers: source
@@ -214,10 +220,9 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
     let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
-            biome: source.clone(),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program,
-            terrain: Some(terrain),
+            terrain,
             material: None,
             y_sections: y_sections.clone(),
         },

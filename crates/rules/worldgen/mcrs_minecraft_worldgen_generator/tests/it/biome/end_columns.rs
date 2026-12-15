@@ -54,7 +54,6 @@ fn the_end_spikes_stand_around_the_origin() {
     let ctx = DimensionContext {
         terrain: TerrainContext {
             blocks: blocks().0.clone(),
-            biome: Some(Arc::new(source.clone())),
             predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
             program: ColumnProgram {
                 generator: ColumnGenerator::Modern {
@@ -72,7 +71,7 @@ fn the_end_spikes_stand_around_the_origin() {
                 biomes: ColumnBiomes::new(Some(&source), None, Some(end)).unwrap(),
                 carvers: None,
             },
-            terrain: Some(terrain),
+            terrain,
             material: Some(Arc::new(material)),
             y_sections,
         },

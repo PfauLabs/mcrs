@@ -72,10 +72,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -143,10 +140,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(idle_program()?));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -339,16 +333,21 @@ mod exhaustive {
             terrain: TerrainContext {
                 y_sections: dimension_y_sections(&terrain.router, -64, 24),
                 blocks: blocks().0.clone(),
-                biome: Some(Arc::clone(&source)),
                 predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
                 program: ColumnProgram {
                     generator: ColumnGenerator::Beta {
                         ids: BetaCaveBlockIds::resolve(&blocks().0),
+                        lookup: match &*source {
+                            mcrs_minecraft_biome::source::BiomeSource::Beta { lookup, .. } => {
+                                Arc::clone(lookup)
+                            }
+                            _ => panic!("the Beta fixture has a Beta biome source"),
+                        },
                     },
                     biomes: ColumnBiomes::new(Some(&source), None, None).unwrap(),
                     carvers: Some(Arc::new(beta_carver_table(&source))),
                 },
-                terrain: Some(terrain),
+                terrain,
                 material: None,
             },
             structures: None,

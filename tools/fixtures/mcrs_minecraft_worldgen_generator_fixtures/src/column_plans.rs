@@ -9,9 +9,9 @@ use crate::fill_contexts::DimensionContext;
 pub fn plan_alone(ctx: &DimensionContext, col: ColumnPos) -> ColumnPlan {
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
-    ctx.terrain
-        .plan_inputs(ctx.structures.as_deref())
-        .and_then(|inputs| planner.plan_now(&inputs, col, &mut buffers))
+    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+    planner
+        .plan_now(&inputs, col, &mut buffers)
         .unwrap_or_default()
 }
 
@@ -23,12 +23,9 @@ pub fn starts_alone(
 ) -> Vec<(ColumnPos, Start)> {
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
-    match ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-        Some(inputs) => ctx
-            .decoration
-            .structure_steps(rung)
-            .and_then(|steps| planner.starts_now(&inputs, col, &steps, &mut buffers))
-            .unwrap_or_default(),
-        None => Vec::new(),
-    }
+    let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
+    ctx.decoration
+        .structure_steps(rung)
+        .and_then(|steps| planner.starts_now(&inputs, col, &steps, &mut buffers))
+        .unwrap_or_default()
 }

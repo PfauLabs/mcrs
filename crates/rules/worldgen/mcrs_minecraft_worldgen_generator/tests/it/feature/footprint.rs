@@ -153,10 +153,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -320,10 +317,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -410,10 +404,7 @@ fn a_rewrite_answers_the_earlier_write() {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -467,10 +458,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
@@ -554,10 +542,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
-    let inputs = ctx
-        .terrain
-        .region_inputs()
-        .expect("the context has a noise router");
+    let inputs = ctx.terrain.region_inputs();
     let decoration = ctx.with_program(Arc::new(program));
     let mut region = ColumnRegion::new(
         &snapshots,
