@@ -1,13 +1,13 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::BrainRow;
-use mcrs_minecraft_mob_ai::BrainTick;
+use mcrs_minecraft_mob_ai::AiRow;
+use mcrs_minecraft_mob_ai::AiTick;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::RowMismatch;
 use mcrs_minecraft_mob_ai::WakeMode;
-use mcrs_minecraft_mob_ai::run_brains;
+use mcrs_minecraft_mob_ai::run_ai;
 use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::HashScope;
 use mcrs_minecraft_mob_fixtures::IdleRule;
@@ -15,7 +15,7 @@ use mcrs_minecraft_mob_fixtures::PenConfig;
 use mcrs_minecraft_mob_fixtures::PigPen;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 use rayon::ThreadPool;
 use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
@@ -38,17 +38,17 @@ fn pen_on_rows(config: PenConfig, wake: WakeMode) -> PigPen {
 fn run_split(
     pool: &ThreadPool,
     rows_per_task: usize,
-    rows: &mut [BrainRow<PigBrain>],
-    tick: &BrainTick<'_, FlatGround>,
+    rows: &mut [AiRow<PigGoals>],
+    tick: &AiTick<'_, FlatGround>,
 ) -> Result<usize, RowMismatch> {
     pool.install(|| {
         rows.par_chunks_mut(rows_per_task)
             .zip(tick.views.par_chunks(rows_per_task))
             .zip(tick.woken.par_chunks(rows_per_task))
             .map_init(Vec::new, |players, ((rows, views), woken)| {
-                run_brains(
+                run_ai(
                     rows,
-                    &BrainTick {
+                    &AiTick {
                         views,
                         woken,
                         ..*tick
@@ -82,7 +82,7 @@ fn assert_thread_layouts_agree(ticks: u32, layouts: &[(usize, usize)]) -> u64 {
         let mut pen = pen_on_rows(scene(), WakeMode::Sleep);
         let hashes: Vec<u64> = (0..ticks)
             .map(|_| {
-                pen.step(run_brains).unwrap();
+                pen.step(run_ai).unwrap();
                 pen.state_hash(HashScope::Everything)
             })
             .collect();
@@ -149,7 +149,7 @@ fn run_scene(wake: WakeMode, ticks: u32, hit_tick: u64) -> (Vec<u64>, u64) {
         .map(|_| {
             let tick = pen.tick();
             walk_and_hit(&mut pen, tick, hit_tick);
-            pen.step(run_brains).unwrap();
+            pen.step(run_ai).unwrap();
             pen.state_hash(HashScope::Decisions)
         })
         .collect();

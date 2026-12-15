@@ -2,30 +2,30 @@ use alloc::vec::Vec;
 use core::error::Error;
 use core::fmt;
 
-use crate::{Cadence, MobBrain, PlayerRow, PlayerTable, Turn, think};
+use crate::{Cadence, MobAi, PlayerRow, PlayerTable, Turn, think};
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct BrainRow<B> {
+pub struct AiRow<A> {
     pub key: EntityUuid,
     pub mob: EntityId,
     pub cadence: Cadence,
     pub wake: u64,
-    pub brain: B,
+    pub ai: A,
     pub pending: Option<Intents>,
 }
 
-impl<B> BrainRow<B> {
+impl<A> AiRow<A> {
     #[must_use]
-    pub const fn new(key: EntityUuid, mob: EntityId, cadence: Cadence, brain: B) -> Self {
+    pub const fn new(key: EntityUuid, mob: EntityId, cadence: Cadence, ai: A) -> Self {
         Self {
             key,
             mob,
             cadence,
             wake: cadence.next_evaluation(0),
-            brain,
+            ai,
             pending: None,
         }
     }
@@ -38,7 +38,7 @@ pub enum WakeMode {
 }
 
 #[derive(Debug)]
-pub struct BrainTick<'a, W: ?Sized> {
+pub struct AiTick<'a, W: ?Sized> {
     pub tick: u64,
     pub seed: WorldSeed,
     pub max_lag: u8,
@@ -68,9 +68,9 @@ impl fmt::Display for RowMismatch {
 
 impl Error for RowMismatch {}
 
-pub fn run_brains<W: ?Sized, B: MobBrain<W>>(
-    rows: &mut [BrainRow<B>],
-    tick: &BrainTick<'_, W>,
+pub fn run_ai<W: ?Sized, A: MobAi<W>>(
+    rows: &mut [AiRow<A>],
+    tick: &AiTick<'_, W>,
     players: &mut Vec<PlayerRow>,
 ) -> Result<usize, RowMismatch> {
     if rows.len() != tick.views.len() || rows.len() != tick.woken.len() {
@@ -88,7 +88,7 @@ pub fn run_brains<W: ?Sized, B: MobBrain<W>>(
         players.clear();
         if (woken || row.wake <= tick.tick) && row.cadence.is_full_evaluation(tick.tick) {
             tick.players
-                .collect_near(view.position, row.brain.rules().player_range, players);
+                .collect_near(view.position, row.ai.rules().player_range, players);
         }
         let turn = Turn {
             tick: tick.tick,
@@ -99,7 +99,7 @@ pub fn run_brains<W: ?Sized, B: MobBrain<W>>(
             players: players.as_slice(),
             world: tick.world,
         };
-        let Some(intents) = think(&mut row.brain, &mut row.wake, row.cadence, woken, &turn) else {
+        let Some(intents) = think(&mut row.ai, &mut row.wake, row.cadence, woken, &turn) else {
             continue;
         };
         evaluations += 1;

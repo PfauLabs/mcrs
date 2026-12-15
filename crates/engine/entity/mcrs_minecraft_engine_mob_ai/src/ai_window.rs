@@ -5,17 +5,17 @@ use std::mem;
 const LOG_PERIOD: u64 = 200;
 
 #[derive(Resource, Debug)]
-pub(crate) struct AiWindow<B: 'static> {
-    brain: PhantomData<fn() -> B>,
+pub(crate) struct AiWindow<A: 'static> {
+    ai: PhantomData<fn() -> A>,
     ticks: u64,
     mobs: u64,
     evaluations: u64,
 }
 
-impl<B> Default for AiWindow<B> {
+impl<A> Default for AiWindow<A> {
     fn default() -> Self {
         Self {
-            brain: PhantomData,
+            ai: PhantomData,
             ticks: 0,
             mobs: 0,
             evaluations: 0,
@@ -23,7 +23,7 @@ impl<B> Default for AiWindow<B> {
     }
 }
 
-impl<B> AiWindow<B> {
+impl<A> AiWindow<A> {
     pub(crate) fn record(&mut self, tick: u64, mobs: u64, evaluations: u64) {
         self.mobs = mobs;
         self.ticks += 1;

@@ -30,9 +30,9 @@ pub(crate) type Players<'w, 's> = Query<
 >;
 
 #[derive(Resource, Debug, Default)]
-pub(crate) struct BrainPlayers(pub(crate) PlayerTable);
+pub(crate) struct AiPlayers(pub(crate) PlayerTable);
 
-pub(crate) fn rebuild_players(players: Players, mut table: ResMut<BrainPlayers>) {
+pub(crate) fn rebuild_players(players: Players, mut table: ResMut<AiPlayers>) {
     table.0.rebuild(
         players
             .iter()

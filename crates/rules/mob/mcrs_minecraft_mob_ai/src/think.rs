@@ -1,8 +1,8 @@
-use crate::{Cadence, MobBrain, Turn};
+use crate::{Cadence, MobAi, Turn};
 use mcrs_minecraft_mob_view::Intents;
 
-pub fn think<W: ?Sized, B: MobBrain<W>>(
-    brain: &mut B,
+pub fn think<W: ?Sized, A: MobAi<W>>(
+    ai: &mut A,
     wake: &mut u64,
     cadence: Cadence,
     woken: bool,
@@ -20,7 +20,7 @@ pub fn think<W: ?Sized, B: MobBrain<W>>(
         return None;
     }
     let mut intents = Intents::default();
-    let next = brain.evaluate(turn, &mut intents);
+    let next = ai.evaluate(turn, &mut intents);
     *wake = next.max(tick.saturating_add(1));
     Some(intents)
 }

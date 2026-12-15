@@ -8,8 +8,8 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_goals::Part;
-use mcrs_minecraft_mob_ai::BrainRow;
-use mcrs_minecraft_mob_ai::BrainTick;
+use mcrs_minecraft_mob_ai::AiRow;
+use mcrs_minecraft_mob_ai::AiTick;
 use mcrs_minecraft_mob_ai::Cadence;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
@@ -32,7 +32,7 @@ use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_vanilla_mob_ai::IDLE_RESET_RANGE;
-use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 use mcrs_minecraft_vanilla_mob_ai::STROLL_IDLE_LIMIT;
 
 use crate::FlatGround;
@@ -72,7 +72,7 @@ struct RowAi {
     seed: WorldSeed,
     max_lag: u8,
     wake: WakeMode,
-    rows: Vec<BrainRow<PigBrain>>,
+    rows: Vec<AiRow<PigGoals>>,
     views: Vec<MobView>,
     woken: Vec<bool>,
     players: PlayerTable,
@@ -127,7 +127,7 @@ impl PigPen {
                 .iter()
                 .enumerate()
                 .map(|(index, pig)| {
-                    BrainRow::new(pig.key, mob(index), pig.cadence, PigBrain::default())
+                    AiRow::new(pig.key, mob(index), pig.cadence, PigGoals::default())
                 })
                 .collect();
             rows.sort_by_key(|row| row.key);
@@ -204,8 +204,8 @@ impl PigPen {
     pub fn step(
         &mut self,
         run: impl FnOnce(
-            &mut [BrainRow<PigBrain>],
-            &BrainTick<'_, FlatGround>,
+            &mut [AiRow<PigGoals>],
+            &AiTick<'_, FlatGround>,
             &mut Vec<PlayerRow>,
         ) -> Result<usize, RowMismatch>,
     ) -> Result<u64, StepError> {
@@ -235,7 +235,7 @@ impl PigPen {
                 Self::apply(&mut self.pigs, row.mob, intents);
             }
         }
-        let brain_tick = BrainTick {
+        let ai_tick = AiTick {
             tick,
             seed: ai.seed,
             max_lag: ai.max_lag,
@@ -245,8 +245,7 @@ impl PigPen {
             players: &ai.players,
             world: &self.ground,
         };
-        let evaluations =
-            run(&mut ai.rows, &brain_tick, &mut ai.scratch).map_err(StepError::Rows)?;
+        let evaluations = run(&mut ai.rows, &ai_tick, &mut ai.scratch).map_err(StepError::Rows)?;
         ai.evaluations += evaluations as u64;
         self.decisions += ai.rows.iter().filter(|row| row.pending.is_some()).count() as u64;
         self.hot_step(tick);
@@ -288,7 +287,7 @@ impl PigPen {
             if scope == HashScope::Everything {
                 row.wake.hash(&mut hasher);
             }
-            row.brain.hash(&mut hasher);
+            row.ai.hash(&mut hasher);
         }
         hasher.finish()
     }

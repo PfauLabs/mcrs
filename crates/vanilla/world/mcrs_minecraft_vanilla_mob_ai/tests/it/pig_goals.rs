@@ -2,12 +2,12 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_ai::Cadence;
-use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::WakeMode;
-use mcrs_minecraft_mob_ai::run_brains;
+use mcrs_minecraft_mob_ai::run_ai;
 use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::IdleRule;
 use mcrs_minecraft_mob_fixtures::PenConfig;
@@ -24,10 +24,10 @@ use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::ChickenBrain;
-use mcrs_minecraft_vanilla_mob_ai::CowBrain;
-use mcrs_minecraft_vanilla_mob_ai::PigBrain;
-use mcrs_minecraft_vanilla_mob_ai::SheepBrain;
+use mcrs_minecraft_vanilla_mob_ai::ChickenGoals;
+use mcrs_minecraft_vanilla_mob_ai::CowGoals;
+use mcrs_minecraft_vanilla_mob_ai::PigGoals;
+use mcrs_minecraft_vanilla_mob_ai::SheepGoals;
 
 fn walk_speed(modifier: f64) -> f64 {
     let speed = modifier * 0.25;
@@ -55,7 +55,7 @@ fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
     let pigs = 1_000;
     let mut pen = pen(pigs, 512, IdleRule::AlwaysFar);
     while pen.tick() < 20 {
-        pen.step(run_brains).unwrap();
+        pen.step(run_ai).unwrap();
     }
     for index in 0..pigs as usize {
         pen.hurt(index, DamageCause::Panic);
@@ -64,7 +64,7 @@ fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
     let mut starts = vec![Vec::new(); pigs as usize];
     let mut walking = vec![false; pigs as usize];
     while pen.tick() <= 130 {
-        let tick = pen.step(run_brains).unwrap();
+        let tick = pen.step(run_ai).unwrap();
         for (index, was) in walking.iter_mut().enumerate() {
             let now = is_speed(pen.pig(index).unwrap().walk_speed, 1.25);
             if now && !*was {
@@ -111,7 +111,7 @@ fn stroll_gaps(pigs: u32, ticks: u64) -> Vec<u64> {
     let mut walking = vec![false; pigs as usize];
     let mut gaps = Vec::new();
     while pen.tick() <= ticks {
-        let tick = pen.step(run_brains).unwrap();
+        let tick = pen.step(run_ai).unwrap();
         for (index, was) in walking.iter_mut().enumerate() {
             let walk = pen.pig(index).unwrap().walk_speed;
             let now = walk.is_some();
@@ -203,7 +203,7 @@ fn a_pig_looks_at_a_player_within_six_blocks_and_never_at_one_farther() {
     }]);
     let mut looked = vec![false; pigs as usize];
     while pen.tick() <= 2_000 {
-        pen.step(run_brains).unwrap();
+        pen.step(run_ai).unwrap();
         for (index, seen) in looked.iter_mut().enumerate() {
             *seen |= pen.pig(index).unwrap().look == PenLook::AtPlayer;
         }
@@ -227,7 +227,7 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
     pen.place_pig(0, start);
     let mut target = None;
     while target.is_none() && pen.tick() <= 3_000 {
-        pen.step(run_brains).unwrap();
+        pen.step(run_ai).unwrap();
         let pig = pen.pig(0).unwrap();
         if is_speed(pig.walk_speed, 1.0) {
             target = pig.walk_target;
@@ -256,13 +256,13 @@ fn a_burning_pig_panics_into_the_nearest_water() {
     });
     pen.place_pig(0, DVec3::new(10.5, 0.0, 32.5));
     while pen.tick() < 20 {
-        pen.step(run_brains).unwrap();
+        pen.step(run_ai).unwrap();
     }
     pen.set_on_fire(0, true);
     pen.hurt(0, DamageCause::Panic);
     let mut target = None;
     while target.is_none() && pen.tick() <= 30 {
-        pen.step(run_brains).unwrap();
+        pen.step(run_ai).unwrap();
         let pig = pen.pig(0).unwrap();
         if is_speed(pig.walk_speed, 1.25) {
             target = pig.walk_target;
@@ -275,7 +275,7 @@ fn a_burning_pig_panics_into_the_nearest_water() {
     );
 }
 
-fn panic_modifier<B: MobBrain<FlatGround> + Default>() -> Option<f32> {
+fn panic_modifier<A: MobAi<FlatGround> + Default>() -> Option<f32> {
     let ground = FlatGround {
         side: 64,
         pond: None,
@@ -305,7 +305,7 @@ fn panic_modifier<B: MobBrain<FlatGround> + Default>() -> Option<f32> {
             world: &ground,
         };
         let mut intents = Intents::default();
-        B::default().evaluate(&turn, &mut intents);
+        A::default().evaluate(&turn, &mut intents);
         match intents.path {
             Some(PathIntent::Walk { speed_modifier, .. }) => Some(speed_modifier),
             _ => None,
@@ -316,10 +316,10 @@ fn panic_modifier<B: MobBrain<FlatGround> + Default>() -> Option<f32> {
 #[test]
 fn each_farm_animal_panics_at_the_speed_of_its_goal_list() {
     let cases = [
-        ("pig", panic_modifier::<PigBrain>(), 1.25),
-        ("cow", panic_modifier::<CowBrain>(), 2.0),
-        ("sheep", panic_modifier::<SheepBrain>(), 1.25),
-        ("chicken", panic_modifier::<ChickenBrain>(), 1.4),
+        ("pig", panic_modifier::<PigGoals>(), 1.25),
+        ("cow", panic_modifier::<CowGoals>(), 2.0),
+        ("sheep", panic_modifier::<SheepGoals>(), 1.25),
+        ("chicken", panic_modifier::<ChickenGoals>(), 1.4),
     ];
     for (animal, modifier, expected) in cases {
         assert_eq!(modifier, Some(expected), "{animal}");

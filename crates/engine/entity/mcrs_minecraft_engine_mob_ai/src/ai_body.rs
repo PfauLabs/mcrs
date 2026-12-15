@@ -1,11 +1,11 @@
-use crate::brain_panic_causes::BrainPanicCauses;
+use crate::ai_panic_causes::AiPanicCauses;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_damage::LastHit;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_mob_ai::BrainRules;
+use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::PlayerTable;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
@@ -37,9 +37,9 @@ pub(crate) struct Observed {
 }
 
 #[derive(Component, Clone, Debug, PartialEq)]
-pub struct BrainState {
+pub struct AiBody {
     pub kind: &'static EntityTypeData,
-    pub rules: &'static BrainRules,
+    pub rules: &'static AiRules,
     pub control: MobControl,
     pub travelled: Option<ControlInput>,
     pub turned: Option<Orientation>,
@@ -52,9 +52,9 @@ pub struct BrainState {
     pub stalled: bool,
 }
 
-impl BrainState {
+impl AiBody {
     #[must_use]
-    pub fn new(kind: &'static EntityTypeData, rules: &'static BrainRules) -> Option<Self> {
+    pub fn new(kind: &'static EntityTypeData, rules: &'static AiRules) -> Option<Self> {
         let mob = kind.mob()?;
         Some(Self {
             kind,
@@ -75,9 +75,9 @@ impl BrainState {
         })
     }
 
-    pub(crate) fn observe<B>(
+    pub(crate) fn observe<A>(
         &mut self,
-        panic_causes: &BrainPanicCauses<B>,
+        panic_causes: &AiPanicCauses<A>,
         players: &PlayerTable,
         tick: u64,
         id: EntityId,

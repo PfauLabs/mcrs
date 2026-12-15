@@ -6,12 +6,12 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
 #[derive(Resource, Debug)]
-pub struct BrainPanicCauses<B: 'static> {
+pub struct AiPanicCauses<A: 'static> {
     ids: Vec<u32>,
-    brain: PhantomData<fn() -> B>,
+    ai: PhantomData<fn() -> A>,
 }
 
-impl<B> BrainPanicCauses<B> {
+impl<A> AiPanicCauses<A> {
     #[must_use]
     pub fn new(ids: impl IntoIterator<Item = u32>) -> Self {
         let mut ids: Vec<u32> = ids.into_iter().collect();
@@ -19,7 +19,7 @@ impl<B> BrainPanicCauses<B> {
         ids.dedup();
         Self {
             ids,
-            brain: PhantomData,
+            ai: PhantomData,
         }
     }
 
@@ -45,7 +45,7 @@ impl<B> BrainPanicCauses<B> {
     }
 }
 
-impl<B> Default for BrainPanicCauses<B> {
+impl<A> Default for AiPanicCauses<A> {
     fn default() -> Self {
         Self::new([])
     }

@@ -21,94 +21,94 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_mob_ai::Cadence;
-use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
+use crate::AiBody;
+use crate::AiCadence;
+use crate::AiDriver;
+use crate::AiWake;
 use crate::BlockGoalWorld;
-use crate::BrainCadence;
-use crate::BrainState;
-use crate::BrainWake;
-use crate::MobAi;
-use crate::MobMind;
+use crate::MobAiState;
 use crate::PendingIntents;
+use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_window::AiWindow;
-use crate::brain_panic_causes::BrainPanicCauses;
-use crate::player_table::BrainPlayers;
+use crate::player_table::AiPlayers;
 use crate::player_table::rebuild_players;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
-pub struct MobBrainPlugin<B> {
+pub struct MobAiPlugin<A> {
     pub max_lag: u8,
-    pub brain_for: fn(&'static EntityTypeData) -> Option<B>,
+    pub ai_for: fn(&'static EntityTypeData) -> Option<A>,
     pub panic_causes: TagKey<'static, DamageType>,
 }
 
-impl<B> MobBrainPlugin<B> {
+impl<A> MobAiPlugin<A> {
     pub const DEFAULT_MAX_LAG: u8 = 2;
 
     #[must_use]
     pub fn new(
-        brain_for: fn(&'static EntityTypeData) -> Option<B>,
+        ai_for: fn(&'static EntityTypeData) -> Option<A>,
         panic_causes: TagKey<'static, DamageType>,
     ) -> Self {
         Self {
             max_lag: Self::DEFAULT_MAX_LAG,
-            brain_for,
+            ai_for,
             panic_causes,
         }
     }
 }
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MobBrainSet;
+pub struct MobAiSet;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 struct ThinkSet;
 
-struct BrainPlayersPlugin;
+struct AiPlayersPlugin;
 
-impl Plugin for BrainPlayersPlugin {
+impl Plugin for AiPlayersPlugin {
     fn build(&self, app: &mut App) {
         app.configure_sets(
             FixedUpdate,
-            MobBrainSet
+            MobAiSet
                 .after(TickSet::ClientInput)
                 .after(DamageSet::PacketReport)
                 .before(TickSet::Simulate)
                 .run_if(resource_exists::<PhysicsTables>),
         );
-        app.init_resource::<BrainPlayers>();
-        app.add_systems(FixedUpdate, rebuild_players.in_set(MobBrainSet));
+        app.init_resource::<AiPlayers>();
+        app.add_systems(FixedUpdate, rebuild_players.in_set(MobAiSet));
     }
 }
 
-impl<B> Plugin for MobBrainPlugin<B>
+impl<A> Plugin for MobAiPlugin<A>
 where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<BrainPlayersPlugin>() {
-            app.add_plugins(BrainPlayersPlugin);
+        if !app.is_plugin_added::<AiPlayersPlugin>() {
+            app.add_plugins(AiPlayersPlugin);
         }
-        app.init_resource::<BrainPanicCauses<B>>();
-        app.init_resource::<AiWindow<B>>();
-        app.add_observer(admit_brain::<B>);
+        app.init_resource::<AiPanicCauses<A>>();
+        app.init_resource::<AiWindow<A>>();
+        app.add_observer(admit_ai::<A>);
         app.add_systems(
             FixedUpdate,
             (
-                set_panic_causes::<B>(self.panic_causes)
+                set_panic_causes::<A>(self.panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
-                    .before(MobBrainSet),
-                think_mobs::<B>
-                    .in_set(MobBrainSet)
+                    .before(MobAiSet),
+                think_mobs::<A>
+                    .in_set(MobAiSet)
                     .in_set(ThinkSet)
                     .ambiguous_with(ThinkSet)
                     .after(rebuild_players)
-                    .run_if(resource_exists::<MobAi<B>>),
+                    .run_if(resource_exists::<AiDriver<A>>),
             ),
         );
     }
@@ -128,17 +128,17 @@ where
         } else {
             self.max_lag
         };
-        app.insert_resource(MobAi::new(seed, max_lag, self.brain_for));
+        app.insert_resource(AiDriver::new(seed, max_lag, self.ai_for));
     }
 }
 
-fn admit_brain<B>(
+fn admit_ai<A>(
     add: On<Add<Mob>>,
     mobs: Query<(&Mob, &MotionState)>,
-    ai: Option<Res<MobAi<B>>>,
+    ai: Option<Res<AiDriver<A>>>,
     mut commands: Commands,
 ) where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let entity = add.event().entity;
     let (Some(ai), Ok((mob, state))) = (ai, mobs.get(entity)) else {
@@ -147,23 +147,23 @@ fn admit_brain<B>(
     if mob.looks.no_ai {
         return;
     }
-    let Some(brain) = ai.brain_for(mob.kind) else {
+    let Some(mob_ai) = ai.ai_for(mob.kind) else {
         return;
     };
-    let rules = MobBrain::<BlockGoalWorld<'_, DimensionView<'_>>>::rules(&brain);
-    let Some(brain_state) = BrainState::new(mob.kind, rules) else {
+    let rules = MobAi::<BlockGoalWorld<'_, DimensionView<'_>>>::rules(&mob_ai);
+    let Some(ai_body) = AiBody::new(mob.kind, rules) else {
         return;
     };
     let Some(first_tick) = ai.next_tick() else {
-        tracing::error!("a mob gets no brain: the AI tick counter is at the maximum");
+        tracing::error!("a mob gets no AI: the AI tick counter is at the maximum");
         return;
     };
     let cadence = Cadence::new(first_tick, state.0.phase);
     let bundle = (
-        brain_state,
-        MobMind(brain),
-        BrainCadence(cadence),
-        BrainWake {
+        ai_body,
+        MobAiState(mob_ai),
+        AiCadence(cadence),
+        AiWake {
             tick: cadence.next_evaluation(0),
             ended_path: None,
         },
@@ -172,16 +172,16 @@ fn admit_brain<B>(
     commands
         .entity(entity)
         .queue(move |mut mob: EntityWorldMut| {
-            if !mob.contains::<BrainCadence>() {
+            if !mob.contains::<AiCadence>() {
                 mob.insert(bundle);
             }
         });
 }
 
-fn set_panic_causes<B: Send + Sync + 'static>(
+fn set_panic_causes<A: Send + Sync + 'static>(
     panic_causes: TagKey<'static, DamageType>,
-) -> impl FnMut(Res<CurrentRegistries>, ResMut<BrainPanicCauses<B>>) {
+) -> impl FnMut(Res<CurrentRegistries>, ResMut<AiPanicCauses<A>>) {
     move |registries, mut causes| {
-        *causes = BrainPanicCauses::in_registries(&registries, panic_causes);
+        *causes = AiPanicCauses::in_registries(&registries, panic_causes);
     }
 }

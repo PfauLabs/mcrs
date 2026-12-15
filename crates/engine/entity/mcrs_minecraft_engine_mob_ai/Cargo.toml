@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_ai"
-description = "The AI of the mobs of a dimension world: the brain state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob"
+description = "The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob"
 version.workspace = true
 edition.workspace = true
 

@@ -3,7 +3,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::{BrainState, MobMind};
+use mcrs_minecraft_engine_mob_ai::{AiBody, MobAiState};
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_mob_ai::{VanillaBrain, VanillaMobBrainPlugin};
+use mcrs_minecraft_vanilla_mob_ai::{VanillaAi, VanillaMobAiPlugin};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -25,7 +25,7 @@ fn start() -> (PlayServer, Entity) {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
-    app.add_plugins(VanillaMobBrainPlugin);
+    app.add_plugins(VanillaMobAiPlugin);
     let mut server = PlayServer::start(app, &[(OPERATOR, 2)], 0);
     load_stone_column(&mut server);
     let (operator, _) = server.join(OPERATOR, "op");
@@ -48,12 +48,12 @@ fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
         .collect()
 }
 
-fn pig_panics(brain: &VanillaBrain) -> bool {
-    let selector = match brain {
-        VanillaBrain::Pig(brain) => brain.selector(),
-        VanillaBrain::Cow(brain) => brain.selector(),
-        VanillaBrain::Sheep(brain) => brain.selector(),
-        VanillaBrain::Chicken(brain) => brain.selector(),
+fn pig_panics(ai: &VanillaAi) -> bool {
+    let selector = match ai {
+        VanillaAi::Pig(goals) => goals.selector(),
+        VanillaAi::Cow(goals) => goals.selector(),
+        VanillaAi::Sheep(goals) => goals.selector(),
+        VanillaAi::Chicken(goals) => goals.selector(),
     };
     selector.is_running(PANIC)
 }
@@ -61,9 +61,9 @@ fn pig_panics(brain: &VanillaBrain) -> bool {
 fn any_pig_panics(server: &mut PlayServer) -> bool {
     let world = server.world();
     world
-        .query::<&MobMind<VanillaBrain>>()
+        .query::<&MobAiState<VanillaAi>>()
         .iter(world)
-        .any(|mind| pig_panics(&mind.0))
+        .any(|ai| pig_panics(&ai.0))
 }
 
 fn horizontal_distance(from: DVec3, to: DVec3) -> f64 {
@@ -177,7 +177,7 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
 }
 
 #[test]
-fn summoned_cows_sheep_and_chickens_get_their_brains_and_stroll() {
+fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let animals: [(&str, &EntityTypeData); 3] = [
         ("cow", &EntityTypeData::COW),
         ("sheep", &EntityTypeData::SHEEP),
@@ -214,22 +214,19 @@ fn summoned_cows_sheep_and_chickens_get_their_brains_and_stroll() {
         );
     }
     let world = server.world();
-    let mut brains = 0;
-    for (mob, mind) in world.query::<(&Mob, &MobMind<VanillaBrain>)>().iter(world) {
+    let mut with_ai = 0;
+    for (mob, ai) in world.query::<(&Mob, &MobAiState<VanillaAi>)>().iter(world) {
         let kind = mob.kind;
-        let expected = match &mind.0 {
-            VanillaBrain::Pig(_) => &EntityTypeData::PIG,
-            VanillaBrain::Cow(_) => &EntityTypeData::COW,
-            VanillaBrain::Sheep(_) => &EntityTypeData::SHEEP,
-            VanillaBrain::Chicken(_) => &EntityTypeData::CHICKEN,
+        let expected = match &ai.0 {
+            VanillaAi::Pig(_) => &EntityTypeData::PIG,
+            VanillaAi::Cow(_) => &EntityTypeData::COW,
+            VanillaAi::Sheep(_) => &EntityTypeData::SHEEP,
+            VanillaAi::Chicken(_) => &EntityTypeData::CHICKEN,
         };
-        assert_eq!(
-            kind, expected,
-            "the brain of a mob is the brain of its type"
-        );
-        brains += 1;
+        assert_eq!(kind, expected, "the AI of a mob is the AI of its type");
+        with_ai += 1;
     }
-    assert_eq!(brains, 9, "each animal has a brain");
+    assert_eq!(with_ai, 9, "each animal has an AI");
 
     server.ticks(operator, 1200);
 
@@ -266,11 +263,11 @@ fn pld_dth_006_a_player_without_health_resets_no_idle_time_of_a_pig() {
         server.ticks(operator, 40);
         let world = server.world();
         let idle: Vec<u32> = world
-            .query::<&BrainState>()
+            .query::<&AiBody>()
             .iter(world)
-            .map(|state| state.idle_time)
+            .map(|body| body.idle_time)
             .collect();
-        assert_eq!(idle.len(), 1, "health {health}: the pig has a brain");
+        assert_eq!(idle.len(), 1, "health {health}: the pig has an AI");
         assert_eq!(
             idle.iter().all(|idle| *idle == 0),
             resets,

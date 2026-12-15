@@ -6,9 +6,9 @@ use glam::DVec3;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::Selector;
-use mcrs_minecraft_mob_ai::BrainRules;
+use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -61,10 +61,10 @@ impl FarmAnimal for Chicken {
     const PANIC_SPEED: f32 = 1.4;
 }
 
-pub type PigBrain = FarmAnimalBrain<Pig>;
-pub type CowBrain = FarmAnimalBrain<Cow>;
-pub type SheepBrain = FarmAnimalBrain<Sheep>;
-pub type ChickenBrain = FarmAnimalBrain<Chicken>;
+pub type PigGoals = FarmAnimalGoals<Pig>;
+pub type CowGoals = FarmAnimalGoals<Cow>;
+pub type SheepGoals = FarmAnimalGoals<Sheep>;
+pub type ChickenGoals = FarmAnimalGoals<Chicken>;
 
 const PANIC: usize = 0;
 const STROLL: usize = 1;
@@ -74,21 +74,21 @@ const LOOK_AROUND: usize = 3;
 const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
-static PIG_RULES: BrainRules = BrainRules {
+static PIG_RULES: AiRules = AiRules {
     player_range: LOOK_RANGE,
     idle_limit: STROLL_IDLE_LIMIT,
     idle_reset_range: IDLE_RESET_RANGE,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct FarmAnimalBrain<A> {
+pub struct FarmAnimalGoals<A> {
     selector: Selector,
-    goals: PigGoals,
+    goals: GoalStates,
     animal: PhantomData<A>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-struct PigGoals {
+struct GoalStates {
     path: PathTrack,
     stroll: StrollGoal,
     look_at_player: LookAtPlayerGoal,
@@ -96,7 +96,7 @@ struct PigGoals {
     published: Panic,
 }
 
-impl<A: FarmAnimal> FarmAnimalBrain<A> {
+impl<A: FarmAnimal> FarmAnimalGoals<A> {
     #[must_use]
     pub fn selector(&self) -> &Selector {
         &self.selector
@@ -137,8 +137,8 @@ impl<A: FarmAnimal> FarmAnimalBrain<A> {
     }
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized> MobBrain<W> for FarmAnimalBrain<A> {
-    fn rules(&self) -> &'static BrainRules {
+impl<A: FarmAnimal, W: GoalWorld + ?Sized> MobAi<W> for FarmAnimalGoals<A> {
+    fn rules(&self) -> &'static AiRules {
         &PIG_RULES
     }
 
@@ -185,7 +185,7 @@ enum Changed {
 
 struct PigTurn<'s, 't, 'a, A, W: ?Sized> {
     turn: &'t Turn<'a, W>,
-    goals: &'s mut PigGoals,
+    goals: &'s mut GoalStates,
     intents: &'s mut Intents,
     destination: Option<DVec3>,
     eligible: u8,

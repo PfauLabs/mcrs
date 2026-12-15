@@ -17,11 +17,11 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_engine_mob_ai::BrainPanicCauses;
-use mcrs_minecraft_engine_mob_ai::BrainWake;
-use mcrs_minecraft_engine_mob_ai::MobAi;
-use mcrs_minecraft_engine_mob_ai::MobBrainPlugin;
-use mcrs_minecraft_engine_mob_ai::MobMind;
+use mcrs_minecraft_engine_mob_ai::AiDriver;
+use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
+use mcrs_minecraft_engine_mob_ai::AiWake;
+use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
+use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_physics::mob_vitals;
@@ -34,15 +34,15 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_mob_ai::BrainRules;
+use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
-use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;
@@ -53,8 +53,8 @@ const HIT_TICK: u64 = 50;
 const SHORT_GOLDEN: u64 = 2_951_590_022_844_871_952;
 const LONG_GOLDEN: u64 = 3_605_069_291_084_944_828;
 
-fn pig_brain(kind: &'static EntityTypeData) -> Option<PigBrain> {
-    (kind.entity_type == EntityType::Pig).then(PigBrain::default)
+fn pig_goals(kind: &'static EntityTypeData) -> Option<PigGoals> {
+    (kind.entity_type == EntityType::Pig).then(PigGoals::default)
 }
 
 fn positions() -> Vec<DVec3> {
@@ -94,14 +94,14 @@ impl Run {
         let mut scene = TestScene::new(HALF_TILES, 0, 0, 1);
         scene
             .app
-            .add_plugins(MobBrainPlugin::new(pig_brain, PANIC_CAUSES));
-        let ai = MobAi::new(
+            .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES));
+        let ai = AiDriver::new(
             WorldSeed(42),
-            MobBrainPlugin::<PigBrain>::DEFAULT_MAX_LAG,
-            pig_brain,
+            MobAiPlugin::<PigGoals>::DEFAULT_MAX_LAG,
+            pig_goals,
         );
         let world = scene.app.world_mut();
-        world.insert_resource(BrainPanicCauses::<PigBrain>::new([CACTUS]));
+        world.insert_resource(AiPanicCauses::<PigGoals>::new([CACTUS]));
         world.insert_resource(ai);
         world.spawn((
             Player,
@@ -197,19 +197,19 @@ impl Run {
             }
         }
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&MotionState, &MotionId, &BrainWake, &MobMind<PigBrain>)>();
+        let mut query = world.query::<(&MotionState, &MotionId, &AiWake, &MobAiState<PigGoals>)>();
         let mut entries: Vec<_> = query.iter(world).collect();
         entries.sort_unstable_by_key(|(state, ..)| state.0.key);
-        for (_, id, wake, mind) in entries {
+        for (_, id, wake, ai) in entries {
             id.0.hash(&mut hasher);
             wake.tick.hash(&mut hasher);
-            mind.0.hash(&mut hasher);
+            ai.0.hash(&mut hasher);
         }
         hasher.finish()
     }
 
-    fn ai(&self) -> &MobAi<PigBrain> {
-        self.scene.app.world().resource::<MobAi<PigBrain>>()
+    fn ai(&self) -> &AiDriver<PigGoals> {
+        self.scene.app.world().resource::<AiDriver<PigGoals>>()
     }
 
     fn positions(&mut self) -> Vec<DVec3> {
@@ -290,11 +290,11 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
     ));
 }
 
-struct SecondBrain(PigBrain);
+struct SecondAi(PigGoals);
 
-impl<W: GoalWorld + ?Sized> MobBrain<W> for SecondBrain {
-    fn rules(&self) -> &'static BrainRules {
-        MobBrain::<W>::rules(&self.0)
+impl<W: GoalWorld + ?Sized> MobAi<W> for SecondAi {
+    fn rules(&self) -> &'static AiRules {
+        MobAi::<W>::rules(&self.0)
     }
 
     fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64 {
@@ -302,27 +302,27 @@ impl<W: GoalWorld + ?Sized> MobBrain<W> for SecondBrain {
     }
 }
 
-fn second_brain(kind: &'static EntityTypeData) -> Option<SecondBrain> {
-    (kind.entity_type == EntityType::Pig).then(|| SecondBrain(PigBrain::default()))
+fn second_ai(kind: &'static EntityTypeData) -> Option<SecondAi> {
+    (kind.entity_type == EntityType::Pig).then(|| SecondAi(PigGoals::default()))
 }
 
 #[test]
-fn two_brain_plugins_share_an_app_and_a_pig_gets_the_first_mind() {
+fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
     use_threads(1);
     let mut scene = TestScene::new(1, 0, 0, 1);
     scene
         .app
-        .add_plugins(MobBrainPlugin::new(pig_brain, PANIC_CAUSES))
-        .add_plugins(MobBrainPlugin::new(second_brain, PANIC_CAUSES))
-        .insert_resource(MobAi::new(
+        .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
+        .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
+        .insert_resource(AiDriver::new(
             WorldSeed(42),
-            MobBrainPlugin::<PigBrain>::DEFAULT_MAX_LAG,
-            pig_brain,
+            MobAiPlugin::<PigGoals>::DEFAULT_MAX_LAG,
+            pig_goals,
         ))
-        .insert_resource(MobAi::new(
+        .insert_resource(AiDriver::new(
             WorldSeed(42),
-            MobBrainPlugin::<SecondBrain>::DEFAULT_MAX_LAG,
-            second_brain,
+            MobAiPlugin::<SecondAi>::DEFAULT_MAX_LAG,
+            second_ai,
         ));
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(1);
@@ -355,18 +355,18 @@ fn two_brain_plugins_share_an_app_and_a_pig_gets_the_first_mind() {
     }
     let pig = scene.app.world().entity(pig);
     assert!(
-        pig.contains::<MobMind<PigBrain>>(),
+        pig.contains::<MobAiState<PigGoals>>(),
         "the first plugin admits the pig"
     );
     assert!(
-        !pig.contains::<MobMind<SecondBrain>>(),
+        !pig.contains::<MobAiState<SecondAi>>(),
         "the second plugin leaves the pig alone"
     );
     assert!(
         scene
             .app
             .world()
-            .resource::<MobAi<PigBrain>>()
+            .resource::<AiDriver<PigGoals>>()
             .evaluations()
             > 0,
         "the schedule ran the first think system"

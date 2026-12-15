@@ -4,13 +4,13 @@ use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_view::Intents;
 
 #[derive(Component, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct MobMind<B: Send + Sync + 'static>(pub B);
+pub struct MobAiState<A: Send + Sync + 'static>(pub A);
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct BrainCadence(pub Cadence);
+pub struct AiCadence(pub Cadence);
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct BrainWake {
+pub struct AiWake {
     pub tick: u64,
     pub ended_path: Option<PathEnd>,
 }

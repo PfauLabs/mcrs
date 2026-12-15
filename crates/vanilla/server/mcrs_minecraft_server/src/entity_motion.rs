@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
-use mcrs_minecraft_engine_mob_ai::MobBrainSet;
+use mcrs_minecraft_engine_mob_ai::MobAiSet;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
@@ -30,7 +30,7 @@ pub(crate) fn build_dimension_mobs(_: &World, _: &DimensionBuild<'_>, sub_app: &
     sub_app.configure_sets(FixedUpdate, BlockSimulationSet.before(DamageSet::Collect));
     sub_app.configure_sets(
         FixedUpdate,
-        (MotionSteps, MobBrainSet, ItemEntitySet)
+        (MotionSteps, MobAiSet, ItemEntitySet)
             .distributive_run_if(tick_runs_normally)
             .in_set(GameTickSystems),
     );

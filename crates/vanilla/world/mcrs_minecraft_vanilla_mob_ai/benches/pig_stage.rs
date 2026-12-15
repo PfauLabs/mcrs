@@ -4,18 +4,18 @@ use std::time::Instant;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_mob_ai::BrainRow;
-use mcrs_minecraft_mob_ai::BrainTick;
+use mcrs_minecraft_mob_ai::AiRow;
+use mcrs_minecraft_mob_ai::AiTick;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::WakeMode;
-use mcrs_minecraft_mob_ai::run_brains;
+use mcrs_minecraft_mob_ai::run_ai;
 use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::IdleRule;
 use mcrs_minecraft_mob_fixtures::PenConfig;
 use mcrs_minecraft_mob_fixtures::PigPen;
 use mcrs_minecraft_mob_fixtures::StepError;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 use rayon::ThreadPool;
 use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
@@ -35,7 +35,7 @@ fn pen(wake: WakeMode, idle: IdleRule) -> Result<PigPen, StepError> {
     };
     let mut pen = PigPen::new(config, WorldSeed(0xBE7C4), 2, wake);
     for _ in 0..WARM_UP_TICKS {
-        pen.step(run_brains)?;
+        pen.step(run_ai)?;
     }
     Ok(pen)
 }
@@ -43,9 +43,7 @@ fn pen(wake: WakeMode, idle: IdleRule) -> Result<PigPen, StepError> {
 fn timed_step(pen: &mut PigPen, pool: &ThreadPool, threads: usize) -> Result<Duration, StepError> {
     let mut elapsed = Duration::ZERO;
     pen.step(
-        |rows: &mut [BrainRow<PigBrain>],
-         tick: &BrainTick<'_, FlatGround>,
-         _: &mut Vec<PlayerRow>| {
+        |rows: &mut [AiRow<PigGoals>], tick: &AiTick<'_, FlatGround>, _: &mut Vec<PlayerRow>| {
             let per_task = rows.len().div_ceil(threads * 4).max(1);
             let start = Instant::now();
             let evaluations = pool.install(|| {
@@ -53,9 +51,9 @@ fn timed_step(pen: &mut PigPen, pool: &ThreadPool, threads: usize) -> Result<Dur
                     .zip(tick.views.par_chunks(per_task))
                     .zip(tick.woken.par_chunks(per_task))
                     .map_init(Vec::new, |players, ((rows, views), woken)| {
-                        run_brains(
+                        run_ai(
                             rows,
-                            &BrainTick {
+                            &AiTick {
                                 views,
                                 woken,
                                 ..*tick

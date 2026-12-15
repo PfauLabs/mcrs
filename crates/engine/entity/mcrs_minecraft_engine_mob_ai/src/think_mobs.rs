@@ -18,26 +18,26 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::PlayerTable;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::think;
 use mcrs_minecraft_random::WorldSeed;
 
+use crate::AiBody;
+use crate::AiCadence;
+use crate::AiDriver;
+use crate::AiWake;
 use crate::BlockGoalWorld;
-use crate::BrainCadence;
-use crate::BrainState;
-use crate::BrainWake;
-use crate::MobAi;
-use crate::MobMind;
+use crate::MobAiState;
 use crate::PendingIntents;
+use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_window::AiWindow;
-use crate::brain_panic_causes::BrainPanicCauses;
-use crate::player_table::BrainPlayers;
+use crate::player_table::AiPlayers;
 use crate::sensed::Sensed;
 
-type Minds<'w, 's, B> = Query<
+type Thinkers<'w, 's, A> = Query<
     'w,
     's,
     (
@@ -45,25 +45,25 @@ type Minds<'w, 's, B> = Query<
         &'static MotionState,
         Option<&'static Vitals>,
         Option<&'static HitRecord>,
-        &'static mut BrainState,
+        &'static mut AiBody,
         &'static mut MobIntent,
-        &'static mut MobMind<B>,
-        &'static BrainCadence,
-        &'static mut BrainWake,
+        &'static mut MobAiState<A>,
+        &'static AiCadence,
+        &'static mut AiWake,
         &'static mut PendingIntents,
     ),
 >;
 
-type Mind<'a, B> = (
+type Thinker<'a, A> = (
     &'a MotionId,
     &'a MotionState,
     Option<&'a Vitals>,
     Option<&'a HitRecord>,
-    Mut<'a, BrainState>,
+    Mut<'a, AiBody>,
     Mut<'a, MobIntent>,
-    Mut<'a, MobMind<B>>,
-    &'a BrainCadence,
-    Mut<'a, BrainWake>,
+    Mut<'a, MobAiState<A>>,
+    &'a AiCadence,
+    Mut<'a, AiWake>,
     Mut<'a, PendingIntents>,
 );
 
@@ -74,27 +74,27 @@ pub(crate) struct ThinkScratch {
     evaluations: u64,
 }
 
-struct AiTick<'a, B: 'static> {
+struct ThinkPass<'a, A: 'static> {
     tick: u64,
     seed: WorldSeed,
     max_lag: u8,
     players: &'a PlayerTable,
-    panic_causes: &'a BrainPanicCauses<B>,
+    panic_causes: &'a AiPanicCauses<A>,
     world: &'a BlockGoalWorld<'a, DimensionView<'a>>,
 }
 
-pub(crate) fn think_mobs<B>(
+pub(crate) fn think_mobs<A>(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
     tables: Res<PhysicsTables>,
-    players: Res<BrainPlayers>,
-    panic_causes: Res<BrainPanicCauses<B>>,
-    mut minds: Minds<B>,
-    mut ai: ResMut<MobAi<B>>,
-    mut window: ResMut<AiWindow<B>>,
+    players: Res<AiPlayers>,
+    panic_causes: Res<AiPanicCauses<A>>,
+    mut thinkers: Thinkers<A>,
+    mut ai: ResMut<AiDriver<A>>,
+    mut window: ResMut<AiWindow<A>>,
     mut threads: Local<Parallel<ThinkScratch>>,
 ) where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let Some(blocks) = world.get(*dimension) else {
         return;
@@ -104,7 +104,7 @@ pub(crate) fn think_mobs<B>(
         return;
     };
     let goal_world = BlockGoalWorld::new(&blocks, tables.collision());
-    let pass = AiTick {
+    let pass = ThinkPass {
         tick,
         seed: ai.seed(),
         max_lag: ai.max_lag(),
@@ -113,10 +113,10 @@ pub(crate) fn think_mobs<B>(
         world: &goal_world,
     };
     let shared = &*threads;
-    minds.par_iter_mut().for_each_init(
+    thinkers.par_iter_mut().for_each_init(
         || shared.borrow_local_mut(),
-        |scratch, mind| {
-            pass.think(scratch, mind);
+        |scratch, thinker| {
+            pass.think(scratch, thinker);
         },
     );
     let mut mobs = 0;
@@ -131,28 +131,28 @@ pub(crate) fn think_mobs<B>(
     window.record(tick, mobs, evaluations);
 }
 
-impl<B> AiTick<'_, B>
+impl<A> ThinkPass<'_, A>
 where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
-    fn think(&self, scratch: &mut ThinkScratch, mind: Mind<'_, B>) {
-        let (id, state, vitals, hits, brain, mut intent, mind, cadence, wake, pending) = mind;
+    fn think(&self, scratch: &mut ThinkScratch, thinker: Thinker<'_, A>) {
+        let (id, state, vitals, hits, body, mut intent, mob_ai, cadence, wake, pending) = thinker;
         let sensed = Sensed {
             state: &state.0,
             vitals,
             hits,
         };
-        let brain = brain.into_inner();
-        let mind = &mut mind.into_inner().0;
+        let body = body.into_inner();
+        let mob_ai = &mut mob_ai.into_inner().0;
         let wake = wake.into_inner();
         let pending = &mut pending.into_inner().0;
         scratch.mobs += 1;
-        let observed = brain.observe(self.panic_causes, self.players, self.tick, id.0, sensed);
+        let observed = body.observe(self.panic_causes, self.players, self.tick, id.0, sensed);
         if let Some(intents) = pending.take() {
-            brain.apply(&intents, sensed.state);
+            body.apply(&intents, sensed.state);
         }
         let ended_before = wake.ended_path.take();
-        if let Some((steered, ended)) = brain.steer(self.world, self.tick, sensed) {
+        if let Some((steered, ended)) = body.steer(self.world, self.tick, sensed) {
             intent.set_if_neq(steered);
             wake.ended_path = ended;
         }
@@ -163,7 +163,7 @@ where
         if (woken || wake.tick <= self.tick) && cadence.is_full_evaluation(self.tick) {
             self.players.collect_near(
                 observed.view.position,
-                mind.rules().player_range,
+                mob_ai.rules().player_range,
                 &mut scratch.players,
             );
         }
@@ -176,7 +176,7 @@ where
             players: &scratch.players,
             world: self.world,
         };
-        let Some(intents) = think(mind, &mut wake.tick, cadence, woken, &turn) else {
+        let Some(intents) = think(mob_ai, &mut wake.tick, cadence, woken, &turn) else {
             return;
         };
         scratch.evaluations += 1;

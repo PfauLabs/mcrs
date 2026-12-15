@@ -3,25 +3,25 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(Resource, Debug)]
-pub struct MobAi<B: Send + Sync + 'static> {
+pub struct AiDriver<A: Send + Sync + 'static> {
     seed: WorldSeed,
     max_lag: u8,
-    brain_for: fn(&'static EntityTypeData) -> Option<B>,
+    ai_for: fn(&'static EntityTypeData) -> Option<A>,
     tick: u64,
     evaluations: u64,
 }
 
-impl<B: Send + Sync + 'static> MobAi<B> {
+impl<A: Send + Sync + 'static> AiDriver<A> {
     #[must_use]
     pub const fn new(
         seed: WorldSeed,
         max_lag: u8,
-        brain_for: fn(&'static EntityTypeData) -> Option<B>,
+        ai_for: fn(&'static EntityTypeData) -> Option<A>,
     ) -> Self {
         Self {
             seed,
             max_lag,
-            brain_for,
+            ai_for,
             tick: 0,
             evaluations: 0,
         }
@@ -45,8 +45,8 @@ impl<B: Send + Sync + 'static> MobAi<B> {
         self.max_lag
     }
 
-    pub(crate) fn brain_for(&self, kind: &'static EntityTypeData) -> Option<B> {
-        (self.brain_for)(kind)
+    pub(crate) fn ai_for(&self, kind: &'static EntityTypeData) -> Option<A> {
+        (self.ai_for)(kind)
     }
 
     pub(crate) const fn next_tick(&self) -> Option<u64> {
