@@ -17,7 +17,9 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
+use mcrs_minecraft_engine_tick::GameTickSystems;
 use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_mob_ai::Cadence;
@@ -78,7 +80,9 @@ impl Plugin for AiPlayersPlugin {
                 .after(TickSet::ClientInput)
                 .after(DamageSet::PacketReport)
                 .before(TickSet::Simulate)
-                .run_if(resource_exists::<PhysicsTables>),
+                .run_if(resource_exists::<PhysicsTables>)
+                .run_if(tick_runs_normally)
+                .in_set(GameTickSystems),
         );
         app.init_resource::<AiPlayers>();
         app.add_systems(FixedUpdate, rebuild_players.in_set(MobAiSet));

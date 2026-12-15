@@ -29,7 +29,6 @@ mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
@@ -108,6 +107,7 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_asset = { workspace = true, features = ["multi_threaded"] }
 
 [dev-dependencies]
+mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_profile.workspace = true
