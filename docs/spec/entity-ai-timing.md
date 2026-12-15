@@ -3,12 +3,13 @@
 Version: see `assets/minecraft/version.json`.
 
 This document states when the AI of a mob acts, but not what the AI does. It divides the AI into two
-parts. A reflex acts in the hot tick, in the same tick as in the vanilla server. A decision runs
-beside the tick and applies a small number of ticks later. This document states which parts can be
-late, and by how much. It also states the rules that keep a late decision deterministic.
+parts. A reflex acts in the hot tick, in the same tick as in the vanilla server. A decision runs in
+the AI step of its mob and applies in the next tick. This document states which parts can be late,
+and by how much. It also states the rules that keep a late decision deterministic.
 
-The aim has two parts. A player must not see a difference in the behaviour of the mobs. The AI must
-not add cost to the hot loop of movement, collision and push (`entity-physics.md`).
+The aim has two parts. A player must not see a difference in the behaviour of the mobs. A reflex
+must not add cost to the hot loop of movement, collision and push (`entity-physics.md`,
+AIT-SPL-003).
 
 Section 1 states the vanilla cadence of each part of the AI. The rules of section 1 come from the
 reference implementation. No experiment has confirmed them yet. Sections 2 to 7 state the model of
@@ -27,7 +28,8 @@ this server. Section 10 gives the experiments.
   `NoAI:1b` has no AI.
 - **Hot tick**: the part of the server tick that moves the entities, computes the push and applies
   the writes between entities (`entity-physics.md`, section 9).
-- **AI stage**: the part of the server that computes the decisions. It runs beside the hot tick.
+- **Decision run**: the step of the AI step of an entity that computes its decisions (AIT-LAG-012).
+  It runs in the hot tick.
 - **Part**: one unit of the AI with its own cadence, for example the goal selection or one sensor.
   Section 1 lists the parts.
 - **Period**: the number of ticks between two runs of a part in the vanilla server.
@@ -73,17 +75,18 @@ this server. Section 10 gives the experiments.
   each goal that runs, and the state of each reflex.
 - **Reflex**: a part of the AI that runs in the hot tick and acts in the same tick as in the vanilla
   server (section 2.1).
-- **Decision**: the result of one run of one part in the AI stage, for one mob (section 2.2).
+- **Decision**: the result of one run of one part in the decision run, for one mob (section 2.2).
 - **Issue tick**: the tick in which the vanilla server runs the part that gives a decision.
 - **Snapshot**: the state that a decision reads (AIT-LAG-001).
 - **Application**: the step in which the hot tick changes the guidance state from a decision.
-- **Tile task**: the unit of work of the entity pass that ticks the entities of one tile
-  (`physics-architecture.md`).
-- **Delay**: the number of ticks from the issue tick of a decision to its application. The symbol is
-  `k`.
+- **Brain state**: the state of the decisions of one entity. It contains the memories, the goals
+  and their timers, the cadence of each part, and the tick of the next decision run. It also
+  contains the decisions that wait for their application (AIT-DEC-008).
+- **Delay**: the number of ticks from the issue tick of a decision to its application. It is 1
+  (AIT-LAG-002), and 0 in the exact-parity mode (AIT-LAG-011).
 - **Allowed delay**: the largest delay of a part for which a player does not see a difference
   (AIT-DEC-002).
-- **`max_lag`**: the largest delay of each decision (AIT-LAG-003).
+- **`max_lag`**: the margin of a hold time, in ticks (AIT-LAG-003, AIT-LAG-009).
 - **Stale decision**: a decision whose validity check fails at its application (AIT-LAG-005).
 - **Fact**: a record of an event that the hot tick sends to the brain of a mob, for example damage
   that the mob took. A decision that the hot tick dropped also gives a fact.
@@ -102,12 +105,9 @@ this server. Section 10 gives the experiments.
   entity pass of the same tick. A write from another cell can apply in the apply step of the next
   tick (PHY-CMP-015). A claim does not apply at the merge point. It enters the
   arbitration of PHY-CMP-017.
-- **Player table**: the positions of all players of one dimension at the end of the previous tick.
-  Each cell has the same copy (AIT-CDN-002).
+- **Player table**: the positions of all players of one dimension at the end of the previous tick,
+  in the order of their UUID. Each cell has the same copy (AIT-CDN-002).
 - **Cadence class**: a group of mobs that use one reduced cadence (AIT-CDN-003).
-- **`AiDelay::Fixed(k)`**, **`AiDelay::AtLeast(k)`**: the two delay modes of the AI stage
-  (AIT-LAG-004).
-- **`AiDelay::Inline`**: the mode of the exact-parity mode, with `k = 0` (AIT-LAG-011).
 
 ### 0.2 Provenance
 
@@ -611,21 +611,23 @@ the body rotation. It moves the mob along its current path and turns it to its c
 The reason: a delay moves the mob in a wrong direction, or makes it stop, in each tick of the delay.
 The client sees the position in each update.
 
-**AIT-RFX-002** (`design`, semantic, confidence: medium). The creeper swell is a reflex
-(AIT-VAN-007). The reflex contains the start condition and the continue condition in full
-evaluations, the direction in each tick, the counter and the explosion. The attack target comes from
-a decision. The reason: a late direction lets the creeper explode after the player moved more than 7
-blocks away, or out of the line of sight. A late start lets the player stand next to the creeper for
-longer with no swell.
+**AIT-RFX-002** The creeper swell is a reflex (AIT-VAN-007). The reflex contains the start condition
+and the continue condition in full evaluations, the direction in each tick, the counter and the
+explosion. The attack target comes from a decision. The reason: a late direction lets the creeper
+explode after the player moved more than 7 blocks away, or out of the line of sight. A late start
+lets the player stand next to the creeper for longer with no swell.
 
 A creeper whose counter reaches `Fuse` in this tick explodes in this tick. The hot tick knows this
 at the start of the tick: the counter plus the direction is `Fuse` or more. Thus the creeper is a
 seed of an explosion group (PHY-CMP-020, step 1). A primed TNT with a fuse of 1 or less is a seed in
 the same way.
 
-When the swell starts, it takes the flag `move`, and the hot tick stops the current path. The AI
-stage reads the state of the swell from the replica of its next snapshot. It must not start a goal
-that takes `move` while the swell runs.
+When the swell starts, it takes the flag `move`, and the hot tick stops the current path. The
+decision run reads the state of the swell from its snapshot. It must not start a goal that takes
+`move` while the swell runs. A swell that starts after the snapshot makes such a decision stale
+(AIT-LAG-005).
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-RFX-003** (`design`, semantic, confidence: medium). The melee attack is a reflex: the
 cooldown, the reach test, the line of sight test and the hit (AIT-VAN-006). The look at the attack
@@ -682,8 +684,7 @@ vanilla server.
 
 ### 2.2 Decisions
 
-**AIT-DEC-001** (`design`, semantic, confidence: medium). These parts are decisions. The AI stage
-computes them.
+**AIT-DEC-001** These parts are decisions. The decision run of the entity computes them.
 
 - the goal selection, except the start and the continue of the reflexes of section 2.1;
 - the tick of each goal that ticks only in full evaluations, for example a random stroll, a look at
@@ -698,6 +699,8 @@ computes them.
 - the despawn check;
 - the acquisition of a point of interest;
 - the selection of a partner for a pair action (section 4).
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-DEC-002** (`design`, semantic, confidence: medium). Each decision has an allowed delay. The
 default is the vanilla period of its part (AIT-VAN-025). A delay up to the period keeps the result
@@ -738,78 +741,81 @@ While a new path waits, the guidance follows the current path (AIT-RFX-001). A v
 after a block change already waits for up to 20 ticks (AIT-VAN-015). A melee path waits 4 to 10
 ticks. Thus a delay of 2 ticks is inside the vanilla jitter for each trigger.
 
-**AIT-DEC-006** (`design`, semantic, confidence: medium). The despawn check has the period 1, but a
-delay is not visible. The random despawn needs each player more than 32 blocks away. The instant
-despawn needs each player more than 64 or 128 blocks away. The validity check of AIT-LAG-005 drops a
-despawn when a player came near, or the mob became persistent. Thus the despawn check gives no lower
-limit to `max_lag`.
+**AIT-DEC-006** The despawn check has the period 1, but a delay is not visible. The random despawn
+needs each player more than 32 blocks away. The instant despawn needs each player more than 64 or
+128 blocks away. The validity check of AIT-LAG-005 drops a despawn when a player came near, or the
+mob became persistent. Thus a player does not see the delay of the despawn check.
 
-**AIT-DEC-007** (`design`, semantic, confidence: medium). A decision writes only the brain state and
-the guidance state of its own entity. A change of another entity, or of shared world state, is a
-proposal (section 4). A change of a block is a block write at its application, and follows the rules
-of block writes.
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
+**AIT-DEC-007** A decision writes only the brain state and the guidance state of its own entity. A
+change of another entity, or of shared world state, is a proposal (section 4). A change of a block
+is a block write at its application, and follows the rules of block writes. Only proposals apply at
+the merge point. Thus a tick with no proposal has no work at the merge point.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
+**AIT-DEC-008** The brain state is a part of the state of its entity. These rules apply to it:
+
+- It exists from the tick in which the entity gets its AI to the removal of the entity.
+- A save of the entity holds it, and a load of the entity restores it.
+- A move of the entity to another cell carries it. The decisions after the move are equal to the
+  decisions with no move.
+- It does not depend on the division of the world into cells.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## 3. Rules for a delayed decision
 
-**AIT-LAG-001** (`design`, semantic, confidence: medium). A decision of issue tick `T` reads this
-snapshot:
+**AIT-LAG-001** A decision of issue tick `T` reads this snapshot:
 
-- its own brain state, after all decisions of the same entity with an earlier issue tick;
-- the bodies and the guidance states at the start of tick `T`;
+- its own brain state, after the application of the decisions of issue tick `T - 1`;
+- the state of its own entity at step 1 of AIT-LAG-012 in tick `T`, before the application and
+  the guidance;
+- the bodies and the guidance states of the other entities at the start of tick `T`;
 - the blocks of the copy of PHY-CMP-009 for tick `T`;
 - the player table of tick `T`;
-- the facts of the ticks before `T`.
+- the facts of the ticks before `T`, and the facts of step 1 of AIT-LAG-012 in tick `T`.
 
-The snapshot does not change while the AI stage computes the decision. A decision is a function of
-its snapshot and of its random values (AIT-LAG-008). It reads nothing else, for example no wall time
-and no state of the AI stage.
+A fact that the application or the guidance of tick `T` raises is not in this snapshot. It is in the
+snapshot of tick `T + 1`. An example is the end of a path in the guidance.
 
-**AIT-LAG-002** (`design`, semantic, confidence: medium). A decision of issue tick `T` applies in
-tick `T + k`, with `1 ≤ k ≤ max_lag`. It applies before the hot step of its entity, after the
-changes that the merge point of that tick makes to the entity. The vanilla server uses the decision
-in the tick `T` itself, so the extra delay is `k` ticks.
+A decision is a function of its snapshot and of its random values (AIT-LAG-008). It reads nothing
+else, for example no wall time and no state of another decision run.
 
-A decision writes only the guidance state of its own entity (AIT-DEC-007). Thus an implementation
-can apply it at the start of the tile task of its entity. The result is the same as an application
-at the merge point. A tick that applies all decisions at the merge point is one valid
-implementation, not a requirement.
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
-A proposal is not such a write. Each proposal goes to the merge point of tick `T + k`, and
-AIT-CPL-002 checks it there in one global order. A grant that makes a claim enters the arbitration
-of PHY-CMP-017 in the same tick `T + k`.
+**AIT-LAG-002** A decision of issue tick `T` applies in tick `T + 1`. It applies in the AI step of
+its entity, before the guidance (AIT-LAG-012). The changes that the merge point of tick `T + 1`
+makes to the entity come before it. The vanilla server uses the decision in the tick `T` itself, so
+the extra delay is 1 tick.
 
-**AIT-LAG-003** (`design`, semantic, confidence: medium). The default of `max_lag` is 2. The value
-comes from the smallest allowed delay in the table of AIT-DEC-003, which is 2 ticks. The goal
-selection, the target selection, the paths and the brain start checks have that limit. The despawn
-check has no limit (AIT-DEC-006).
+A proposal changes another entity or shared world state (AIT-DEC-007). Each proposal goes to the merge point of
+tick `T + 1`, and AIT-CPL-002 checks it there in one global order. A grant that makes a claim enters
+the arbitration of PHY-CMP-017 in the same tick `T + 1`.
 
-The default must not be more than the smallest allowed delay. An operator can set a larger value.
-Then each decision with an allowed delay less than `max_lag` is a deviation (AIT-DEV-001). The
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
+**AIT-LAG-003** `max_lag` is the margin of the hold time of AIT-LAG-009. It does not change the
+delay of a decision, which is always 1 tick (AIT-LAG-002). The default of `max_lag` is 2. This is
+the smallest allowed delay in the table of AIT-DEC-003. An operator can set another value. The
 server reports the value at start.
 
-**AIT-LAG-004** (`design`, semantic, confidence: medium). The AI stage has two delay modes:
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
-- `AiDelay::AtLeast(1)`, the default: a decision of issue tick `T` applies in the first tick
-  `T' ≥ T + 1` that starts after the decision is ready. When `T' = T + max_lag` and the decision is
-  not ready, the hot tick waits for it before it applies it.
-- `AiDelay::Fixed(k)`, with `1 ≤ k ≤ max_lag`: each decision applies at `T + k`. In tick `T'`, the
-  hot tick waits until each decision of issue tick `T' - k` is ready. The tests, the replay tool and
-  the determinism checks use this mode.
+**AIT-LAG-004** (`design`, semantic, confidence: medium). Withdrawn. The delay of each decision is
+always 1 tick (AIT-LAG-002), so no rule selects a delay mode.
 
-In both modes, the tick never applies a decision later than `T + max_lag`. A late AI stage makes the
-tick slower. It does not make a decision older. The server reports the time that the hot tick waits
-as a metric.
-
-**AIT-LAG-005** (`design`, semantic, confidence: medium). The hot tick checks each decision again at
-its application, against the current state. The decision is stale when one of these is true:
+**AIT-LAG-005** The hot tick checks each decision again at its application in tick `T + 1`, against
+the current state. The decision is stale when one of these is true:
 
 - its entity no longer exists, or changed dimension;
 - the attack target of the decision is not alive, or not in the dimension;
 - the mob cannot attack the attack target of the decision, or that target is outside the follow
   range;
 - the decision has a path, and the mob teleported after the issue tick;
-- a path of the decision starts more than `max_lag × s + 1` blocks from the position of the mob. `s`
-  is the largest speed of the mob in one tick;
+- a path of the decision starts more than `s + 1` blocks from the position of the mob. `s` is the
+  largest speed of the mob in one tick;
 - a path of the decision goes to an entity that is not alive or not in the dimension;
 - a reflex of the entity took a control flag that the decision needs, for example the creeper swell
   took `move`;
@@ -819,6 +825,8 @@ its application, against the current state. The decision is stale when one of th
 
 A block change on the path does not make the path stale. AIT-VAN-015 already triggers a recompute
 for it.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-LAG-006** (`design`, semantic, confidence: medium). The hot tick does these steps for a stale
 decision:
@@ -830,14 +838,12 @@ decision:
 The hot tick does not compute a new decision in its place. The part runs again at its next vanilla
 slot (section 5). The fact lets that run see the reason.
 
-**AIT-LAG-007** (`design`, semantic, confidence: medium). In one tick, the decisions apply in the
-order of the pair `(issue tick, UUID)`, from the lowest. The UUID compares as PHY-CMP-013
-states. Each decision writes only its own entity, so only the order inside one entity can change the
-result. The proposals at the merge point use the same order (AIT-CPL-002).
+**AIT-LAG-007** In tick `T`, each decision that applies has the issue tick `T - 1`. Each decision
+writes only its own entity, so only the order inside one entity can change the result. The decisions
+of one entity apply in the order of the steps of AIT-VAN-001. The proposals at the merge point apply
+in the order of the UUID, from the lowest (AIT-CPL-002). The UUID compares as PHY-CMP-013 states.
 
-The decisions of one entity and one issue tick apply in the order of the steps of AIT-VAN-001. A
-decision of one entity never applies before a decision of the same entity with an earlier issue
-tick.
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-LAG-008** (`design`, semantic, confidence: medium). A decision takes its random values from a
 stream. The stream is a function of the world seed, the UUID of the entity (PHY-CMP-013), the
@@ -848,37 +854,60 @@ random value. AIT-DEV-002 records the difference from the vanilla server.
 A reflex takes its random values from a stream of the same form. The part names the reflex, for
 example the chance of `0.8F` of AIT-VAN-009.
 
-**AIT-LAG-009** (`design`, semantic, confidence: medium). A hold time that a periodic decision sets
-again, for example the look target of 2 ticks (AIT-VAN-013), ends at the first of these events:
+**AIT-LAG-009** A hold time that a periodic decision sets again, for example the look target of 2
+ticks (AIT-VAN-013), ends at the first of these events:
 
 - the next decision of the same part applies;
 - `P + max_lag - 1` ticks pass after the application, where `P` is the period of the part.
 
-The delay of each decision can change by up to `max_lag - 1` ticks. Thus the interval between two
-applications can be up to `P + max_lag - 1` ticks. This rule keeps the head of the mob on its target
-in that interval. A decision that does not set the hold again ends it at the vanilla time after its
-own application.
+With the fixed delay of AIT-LAG-002, two applications of one part are `P` ticks apart. Thus the hold
+covers that interval, with a margin of `max_lag - 1` ticks. A decision that does not set the hold again ends it at the vanilla time
+after its own application.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-LAG-010** (`design`, semantic, confidence: medium). A timer that a decision starts counts from
 the application, not from the issue tick. Examples are the duration of a behaviour and the counter
 of a breed approach. Thus a late decision does not make a timer shorter.
 
-**AIT-LAG-011** (`design`, semantic, confidence: medium). In the exact-parity mode (PHY-ORD-010),
-the AI stage runs inline, with `k = 0`. Each decision of tick `T` applies in the AI step of its
-entity in tick `T`, and reads the live state. The rules AIT-LAG-001 to AIT-LAG-010 do not apply in
-that mode.
+**AIT-LAG-011** In the exact-parity mode (PHY-ORD-010), the delay is 0. The decision run of tick `T`
+reads the live state. Each of its decisions applies in the AI step of its entity in tick `T`, at the
+vanilla place of its part (AIT-VAN-001). The rules AIT-LAG-001 to AIT-LAG-010 and AIT-LAG-012 do not
+apply in that mode.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
+**AIT-LAG-012** In each tick `T`, the AI step of a mob does these steps in this order:
+
+1. Observe the state of the mob. Raise the facts that this observation finds. Examples are damage
+   that the mob took, a reset of the idle time, and a first AI step after a tick with no AI step.
+2. Apply the decisions of issue tick `T - 1` (AIT-LAG-002, AIT-LAG-005, AIT-LAG-006).
+3. Do the guidance and the other reflexes of the mob (section 2.1).
+4. Find the due parts. A fact in the snapshot of tick `T` wakes the next full evaluation at tick `T`
+   or later (`mob-goals.md`, GOAL-WAKE-005).
+5. When a part is due, do the decision run. It reads the snapshot of AIT-LAG-001. It reads the
+   players near the mob from the player table, in the order of their UUID.
+6. Keep the decisions of the run in the brain state, for their application in tick `T + 1`.
+
+Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits. Thus
+the order of the mobs in the tick does not change the result. The thread count and the division of
+the world into cells also do not change it.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## 4. Pair actions
 
-**AIT-CPL-001** (`design`, semantic, confidence: medium). A decision that wants to change another
-entity, or shared world state, gives a proposal. A proposal has these fields:
+**AIT-CPL-001** A decision that wants to change another entity, or shared world state, gives a
+proposal. A proposal has these fields:
 
 - the kind of the pair action;
 - the proposer, and each other entity or world object that the action changes;
 - the issue tick;
 - the values of the snapshot that the action needs, for example the gossip of the other villager.
 
-A proposal changes nothing in the AI stage. Only a grant in the hot tick changes the world.
+A proposal changes nothing in its decision run. Only a grant at the merge point changes the world.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-CPL-002** (`design`, semantic, confidence: medium). The hot tick checks the proposals at the
 merge point, in the order of AIT-LAG-007. For each proposal, it does these steps:
@@ -930,12 +959,12 @@ the two items. The arbitration decides between it and the other claims on the sa
 a pickup or a transfer into a hopper. PHY-CMP-015 does not apply to a merge. The writer key is the
 UUID of the item that tries. A despawn is a claim of the removal in the same way.
 
-**AIT-CPL-006** (`design`, semantic, confidence: medium). A raid itself is not a part of the AI. In
-the reference, the dimension ticks its raids before its entities in the same tick (step 3 of
-PHY-ORD-010). This server keeps that place. In each tick, the raid tick has this position:
+**AIT-CPL-006** A raid itself is not a part of the AI. In the reference, the dimension ticks its
+raids before its entities in the same tick (step 3 of PHY-ORD-010). This server keeps that place. In
+each tick, the raid tick has this position:
 
 1. after the merge point of the tick;
-2. before the entity pass of the tick, thus before each tile task;
+2. before the entity pass of the tick, thus before the AI step of each entity;
 3. after the block steps that PHY-ORD-010 puts before the raids.
 
 The raid tick reads the entities at their state after the merge point. The raid changes its raiders
@@ -944,26 +973,34 @@ a claim enters the arbitration of PHY-CMP-017. A raider that the raid adds follo
 PHY-ORD-011 for a new entity. The decisions of a raider, for example its path to the centre of the
 raid, follow section 3.
 
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
 ## 5. The cadence
 
-**AIT-CDN-001** (`design`, semantic, confidence: medium). By default, the AI stage issues each part
-at its vanilla period (AIT-VAN-025). The hot tick issues a decision of a part for an entity in each
-tick in which the vanilla server runs that part. A part whose vanilla phase reads the network id
-reads the phase offset of PHY-CMP-016 in its place (AIT-DEV-003). The issue never depends on the
-backlog of the AI stage, on wall time or on the load of the server.
+**AIT-CDN-001** By default, the decision run issues each part at its vanilla period (AIT-VAN-025).
+The decision run of an entity issues a decision of a part in each tick in which the vanilla server
+runs that part. A part whose vanilla phase reads the network id reads the phase offset of
+PHY-CMP-016 in its place (AIT-DEV-003). The issue never depends on wall time or on the load of the
+server.
 
-The goal selection of a mob is an exception. The AI stage can skip a full evaluation that
+The goal selection of a mob is an exception. The decision run can skip a full evaluation that
 `mob-goals.md`, GOAL-WAKE-002, states to be quiet. A quiet evaluation gives no change, so the skip
 is not visible.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 A reduced rate for far mobs is visible in mob farms and in villages. Other servers removed it for
 that reason. Thus this server keeps the vanilla periods by default.
 
-**AIT-CDN-002** (`design`, semantic, confidence: medium). Each cell keeps the player table of each
-dimension. The table holds the position of each player at the end of the previous tick, with the
-flags spectator and alive. `mob-goals.md`, GOAL-QRY-005, adds the values that the goals read. The coordinator sends each change to each cell at the sync point. Thus
-the table is the same in each cell and in each division of the world. The nearest player of the
-despawn check, of the idle time reset and of the orb attraction comes from this table.
+**AIT-CDN-002** Each cell keeps the player table of each dimension. The table holds the position of
+each player at the end of the previous tick, with the flags spectator and alive. `mob-goals.md`,
+GOAL-QRY-005, adds the values that the goals read. The coordinator sends each change to each cell at
+the sync point. Thus the table is the same in each cell and in each division of the world. The
+nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
+this table. The table holds the players in the order of their UUID. When two players are at the same
+distance, the player with the lower UUID comes first.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-CDN-003** (`design`, semantic, confidence: medium). A server can set reduced cadences for far
 mobs, as a recorded deviation (AIT-DEV-006). This is off by default. When it is on, these rules
@@ -982,66 +1019,73 @@ These rules are not cadence classes. This server keeps them in each mode.
 
 ## 6. Invariants
 
-**AIT-INV-001** (`design`, semantic, confidence: medium). The content of each decision does not
-depend on the thread count, the division into cells, the load of the AI stage or wall time. In the
-mode `AiDelay::AtLeast(1)`, only the tick of the application can change, and it stays in the range
-of AIT-LAG-002.
+**AIT-INV-001** The content of each decision and the tick of its application do not depend on these
+values:
 
-**AIT-INV-002** (`design`, semantic, confidence: medium). With `AiDelay::Fixed(k)`, two runs from
-the same world are equal tick by tick. A run with one thread and a run with many threads are also
-equal. A run with one cell and a run with many cells are also equal. The exceptions of PHY-INV-014
-stay.
+- the thread count;
+- the division into cells;
+- the order of the entities in the tick;
+- the load of the server;
+- wall time.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
+
+**AIT-INV-002** Two runs from the same world are equal tick by tick. A run with one thread and a run
+with many threads are also equal. A run with one cell and a run with many cells are also equal. The
+exceptions of PHY-INV-014 stay.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-INV-003** (`design`, semantic, confidence: medium). A reflex is never late. It acts in the
 tick in which the vanilla server acts, from the state of AIT-SPL-002.
 
-**AIT-INV-004** (`design`, semantic, confidence: medium). A decision is never older than `max_lag`
-at its application. Before the hot step of tick `T`, the hot tick applied or dropped each decision
-with an issue tick of `T - max_lag` or earlier.
+**AIT-INV-004** A decision is never older than 1 tick at its application. Before the guidance of an
+entity in tick `T`, the hot tick applied or dropped each decision of that entity with the issue tick
+`T - 1`.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-INV-005** (`design`, semantic, confidence: medium). A decision writes only its own entity.
 Each change of another entity or of shared state comes from a grant (AIT-CPL-002).
 
-**AIT-INV-006** (`design`, semantic, confidence: medium). The cost of the hot tick for one mob does
-not depend on the AI of the mob. It is the cost of the reflexes (AIT-SPL-003), of the issue of its
-jobs and of the application of its decisions.
+**AIT-INV-006** (`design`, semantic, confidence: medium). Withdrawn. The decision run is a step of
+the AI step in the hot tick (AIT-LAG-012), so the hot tick does the work of the AI.
 
 ## 7. Configuration
 
-**AIT-CFG-001** (`design`, semantic, confidence: high). Each value in this table is configurable.
-The default applies when the operator sets no value.
+**AIT-CFG-001** Each value in this table is configurable. The default applies when the operator sets
+no value.
 
 | Value | Default | Rule |
 |-------|---------|------|
-| `max_lag` | 2 ticks | AIT-LAG-003 |
-| `ai_delay` | `AiDelay::AtLeast(1)` | AIT-LAG-004 |
+| `max_lag` | 2 ticks | AIT-LAG-003, AIT-LAG-009 |
 | `far_cadence` | off | AIT-CDN-003 |
 | `far_cadence_classes` | none | AIT-CDN-003 |
+
+Provenance: `design`. Kind: semantic. Confidence: high.
 
 ## 8. Intentional deviations
 
 These entries record where this server differs from a vanilla server. AIT-DEV-001 to AIT-DEV-005
 apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when the operator sets it.
 
-### AIT-DEV-001: Decisions apply 1 to `max_lag` ticks late
+### AIT-DEV-001: Decisions apply 1 tick late
 
 - **Rule:** AIT-LAG-002.
 - **Reference:** the vanilla server applies each result of the AI in the tick of the part.
 - **Visible to the client:** no, within the allowed delays. Examples:
   - Creeper swell: no difference. The swell is a reflex (AIT-RFX-002). Only the attack target can be
-    late, by up to 2 ticks. The vanilla target wait is already about 10 ticks.
-  - Zombie target: the zombie raises its arms and walks to the player 1 or 2 ticks later. The
-    vanilla wait is a geometric distribution with a mean of about 10 ticks, and the melee start
-    waits up to 19 ticks more. The mean increases by 1 to 2 ticks.
+    late, by 1 tick. The vanilla target wait is already about 10 ticks.
+  - Zombie target: the zombie raises its arms and walks to the player 1 tick later. The vanilla
+    wait is a geometric distribution with a mean of about 10 ticks, and the melee start waits up to
+    19 ticks more. The mean increases by 1 tick.
   - Villager at a door: no difference for the door. The door check is a reflex (AIT-RFX-004), with
-    the vanilla cooldown. A new path can arrive 1 or 2 ticks later.
-  - Item merge in a stream of items: an item that falls from a farm merges 1 or 2 ticks later. Some
-    items reach a hopper or a player before the merge. Then the proposal is stale, and the hopper
-    takes two small stacks in place of one. The total count of items stays the same.
-  - When an operator sets `max_lag` above 2, the goal start, the target and the path can be late by
-    more than one evaluation unit.
+    the vanilla cooldown. A new path can arrive 1 tick later.
+  - Item merge in a stream of items: an item that falls from a farm merges 1 tick later. Some items
+    reach a hopper or a player before the merge. Then the proposal is stale, and the hopper takes
+    two small stacks in place of one. The total count of items stays the same.
 - **Test:** a differential test compares the distribution of the times of each decision, not each
-  time. For a fixed scenario, it accepts a shift of 1 to `max_lag` ticks for each decision.
+  time. For a fixed scenario, it accepts a shift of 1 tick for each decision.
 
 ### AIT-DEV-002: Keyed random values for the AI
 
@@ -1088,10 +1132,10 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
   animal breeds, the first villager claims the point of interest, and the alert changes the other
   mobs in the same tick.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
-  interest in one tick, a different mob can win. An alert reaches the pack 1 or 2 ticks later. The
-  total of children, golems and claims stays the same.
-- **Test:** a differential test accepts each winner of a conflict. It accepts a delay of 1 to
-  `max_lag` ticks for each pair action.
+  interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
+  of children, golems and claims stays the same.
+- **Test:** a differential test accepts each winner of a conflict. It accepts a delay of 1 tick for
+  each pair action.
 
 ### AIT-DEV-006: Reduced cadence for far mobs
 
@@ -1105,24 +1149,20 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
 
 - **U1**: closed. PHY-CMP-013 defines the order key (the UUID), and PHY-CMP-016 defines the phase
   offset.
-- **U2**: nobody measured the throughput of the AI stage with `max_lag` 2. A path search costs 50 to
-  500 microseconds. The AI stage can split one path search over several stage ticks. The search
-  reads a versioned snapshot of its issue tick. The stage keeps the old versions of the changed
-  sections for `max_lag + 1` ticks. Thus the split search obeys AIT-LAG-001. The risk that stays: a
-  burst of path searches can make the hot tick wait. A test must measure the share of the ticks that
-  wait.
+- **U2**: closed. The decision run is a step of the hot tick (AIT-LAG-012). Thus no tick waits for
+  a decision.
 - **U3**: AIT-DEC-004 assumes that each input of a brain start check changes only at a sensor scan
   or at a decision. A review must check each behaviour. A behaviour that reads the position of the
   mob or of its target in each tick can need to become a reflex.
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: the brain state lives in the AI stage. The save must read it, and it must move with an
-  entity to another cell. No rule states this yet.
-- **U6**: closed. The design adds the mode `AiDelay::Inline` with `k = 0` for the exact-parity mode,
-  as AIT-LAG-011 requires.
-- **U7**: the path search of the AI stage reads the blocks of the copy of PHY-CMP-009. The vanilla
-  path search reads the live world. A block change in the same tick can give a different path.
+- **U5**: closed. The brain state is a part of the state of its entity. A save and a move to
+  another cell carry it (AIT-DEC-008).
+- **U6**: closed. The exact-parity mode has the delay 0, as AIT-LAG-011 requires.
+- **U7**: the path search of the decision run reads the blocks of the copy of PHY-CMP-009. The
+  vanilla path search reads the live world. A block change in the same tick can give a different
+  path.
 - **U8**: the stale check of a path in AIT-LAG-005 uses a distance limit. The value comes from no
   experiment.
 
