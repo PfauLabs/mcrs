@@ -4,11 +4,11 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{
-    BoxRegion, DeniedAccesses, Rule, Site, WorldStates, single_state,
+    BoxRegion, DeniedAccesses, OreBuffers, Rule, Site, WorldStates, single_state,
 };
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 use mcrs_minecraft_worldgen_underground_place::ore_modern::{
-    CompiledOre, OreReplacement, OreScratch, place_modern_ore,
+    CompiledOre, OreReplacement, place_modern_ore,
 };
 use mcrs_voxel::BlockPos;
 use std::collections::HashMap;
@@ -123,7 +123,7 @@ pub(crate) fn place_vein(
     world: &mut BoxRegion,
     rng: &mut WorldgenRandom,
     origin: BlockPos,
-    scratch: &mut OreScratch,
+    scratch: &mut OreBuffers,
 ) -> bool {
     let states = world.world.clone();
     let mut denied = DeniedAccesses::default();
@@ -142,7 +142,7 @@ mod exhaustive {
     #[test]
     fn every_dumped_vein_matches_block_for_block() {
         let cases = read_dump();
-        let mut scratch = OreScratch::default();
+        let mut scratch = OreBuffers::default();
         for case in &cases {
             let mut interner = Interner::default();
             let stone = interner.id("minecraft:stone");

@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{
-    Modifier, PlacerScratch, Site, WorldGenVolume, place,
+    Modifier, OreBuffers, PlacerBuffers, Site, WorldGenVolume, place,
 };
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
@@ -52,9 +52,7 @@ use mcrs_minecraft_worldgen_underground_place::crevasse::{CompiledCrevasse, plac
 use mcrs_minecraft_worldgen_underground_place::neighbor_spread::{
     CompiledNeighborSpread, place_random_neighbor_spread,
 };
-use mcrs_minecraft_worldgen_underground_place::ore_modern::{
-    CompiledOre, OreScratch, place_modern_ore,
-};
+use mcrs_minecraft_worldgen_underground_place::ore_modern::{CompiledOre, place_modern_ore};
 use mcrs_minecraft_worldgen_underground_place::speleothem::{
     CompiledLargeSpeleothem, CompiledSpeleothemCluster, place_large_speleothem,
     place_speleothem_cluster,
@@ -209,8 +207,8 @@ pub struct Run<'a> {
 
 #[derive(Default)]
 pub struct RunScratch {
-    placers: Vec<PlacerScratch>,
-    ore: OreScratch,
+    placers: Vec<PlacerBuffers>,
+    ore: OreBuffers,
 }
 
 struct TreeRun<'r, 'a, 'c, C> {

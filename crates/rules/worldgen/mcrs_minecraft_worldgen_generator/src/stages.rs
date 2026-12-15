@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{DeniedAccesses, PlacerScratch, WorldStates, decorate},
+    placer::{DeniedAccesses, PlacerBuffers, WorldStates, decorate},
     proto::FeatureStepList,
     template::Template,
 };
@@ -28,7 +28,7 @@ use tracing::{error, warn};
 
 #[derive(Default)]
 pub struct DecorationScratch {
-    pub(crate) placer: PlacerScratch,
+    pub(crate) placer: PlacerBuffers,
     pub(crate) pool: RunScratch,
 }
 

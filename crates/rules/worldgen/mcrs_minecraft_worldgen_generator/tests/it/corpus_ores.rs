@@ -11,9 +11,9 @@ use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
 
-use mcrs_minecraft_worldgen_feature::placer::{PlacerScratch, decorate};
+use mcrs_minecraft_worldgen_feature::placer::{OreBuffers, PlacerBuffers, decorate};
 
-use mcrs_minecraft_worldgen_underground_place::ore_modern::{OreScratch, place_modern_ore};
+use mcrs_minecraft_worldgen_underground_place::ore_modern::place_modern_ore;
 
 use mcrs_voxel::ColumnPos;
 
@@ -135,8 +135,8 @@ fn veins_of(
     let seed = decoration_seed(noise.router.world_seed as i64, origin.x, origin.z);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut unnamed: Option<usize> = None;
-    let mut scratch = PlacerScratch::default();
-    let mut ore_scratch = OreScratch::default();
+    let mut scratch = PlacerBuffers::default();
+    let mut ore_scratch = OreBuffers::default();
     let present = program.present(&[0]);
     decorate(
         program.rows(&present, 0..1),

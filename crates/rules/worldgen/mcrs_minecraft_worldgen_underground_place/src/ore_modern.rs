@@ -6,7 +6,7 @@ use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_trig::Sine;
-use mcrs_minecraft_worldgen_feature::placer::{Rule, Site, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{OreBuffers, Rule, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 const MAX_DIST_FROM_ORIGIN: i32 = 7;
@@ -81,18 +81,11 @@ fn axis_offset(rng: &mut WorldgenRandom, max: i32) -> i32 {
     (f64::from(drift) + 0.5).floor() as i32
 }
 
-#[derive(Default)]
-pub struct OreScratch {
-    spheres: Vec<[f64; 4]>,
-    column_min_y: Vec<i32>,
-    column_max_y: Vec<i32>,
-}
-
 pub fn place_modern_ore<W: WorldGenVolume>(
     cfg: &CompiledOre,
     site: &mut Site<'_, W>,
     origin: BlockPos,
-    scratch: &mut OreScratch,
+    scratch: &mut OreBuffers,
 ) -> bool {
     let (origin_x, origin_y, origin_z) = (origin.x, origin.y, origin.z);
     let size = cfg.size;
@@ -137,9 +130,9 @@ fn do_place<W: WorldGenVolume>(
     [x0, x1, z0, z1, y0, y1]: [f64; 6],
     [x_start, z_start]: [i32; 2],
     size_xz: i32,
-    scratch: &mut OreScratch,
+    scratch: &mut OreBuffers,
 ) -> bool {
-    let OreScratch {
+    let OreBuffers {
         spheres,
         column_min_y,
         column_max_y,

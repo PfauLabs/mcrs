@@ -2,10 +2,8 @@ use crate::ore_vein_parity::{MIN_Y, place_vein, stone_world};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_worldgen_feature::placer::Rule;
-use mcrs_minecraft_worldgen_underground_place::ore_modern::{
-    CompiledOre, OreReplacement, OreScratch,
-};
+use mcrs_minecraft_worldgen_feature::placer::{OreBuffers, Rule};
+use mcrs_minecraft_worldgen_underground_place::ore_modern::{CompiledOre, OreReplacement};
 use mcrs_voxel::BlockPos;
 
 #[test]
@@ -26,7 +24,7 @@ fn the_probe_box_is_the_reference_box() {
             &mut world,
             &mut WorldgenRandom::new(42),
             BlockPos::new(0, 64, 0),
-            &mut OreScratch::default(),
+            &mut OreBuffers::default(),
         )
     };
     assert!(!probe(None), "every column below y 60 must abort the vein");
@@ -54,7 +52,7 @@ fn a_failed_probe_still_costs_the_segment_draws() {
         &mut world,
         &mut rng,
         BlockPos::new(0, 200, 0),
-        &mut OreScratch::default(),
+        &mut OreBuffers::default(),
     ));
     assert!(world.writes.is_empty());
 

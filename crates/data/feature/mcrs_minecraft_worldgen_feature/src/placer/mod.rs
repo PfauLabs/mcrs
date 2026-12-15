@@ -115,15 +115,22 @@ pub type StateMask = Arc<FixedBitSet>;
 pub type BiomeMask = Arc<FixedBitSet>;
 
 #[derive(Debug, Default)]
-pub struct PlacerScratch {
+pub struct PlacerBuffers {
     pending: Vec<(BlockPos, usize)>,
     outputs: Vec<BlockPos>,
+}
+
+#[derive(Debug, Default)]
+pub struct OreBuffers {
+    pub spheres: Vec<[f64; 4]>,
+    pub column_min_y: Vec<i32>,
+    pub column_max_y: Vec<i32>,
 }
 
 pub fn place<W: WorldGenVolume, R: Random>(
     modifiers: &[Modifier],
     site: &mut Site<'_, W, R>,
-    scratch: &mut PlacerScratch,
+    scratch: &mut PlacerBuffers,
     origin: BlockPos,
     carries: &impl Fn(u16) -> bool,
     mut generate: impl FnMut(&mut Site<'_, W, R>, BlockPos) -> bool,
@@ -175,7 +182,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     carries: impl Fn(u16, usize, usize) -> bool,
     volume: &mut W,
     states: &WorldStates,
-    scratch: &mut PlacerScratch,
+    scratch: &mut PlacerBuffers,
     origin: BlockPos,
     decoration_seed: i64,
     mut generate: impl FnMut((usize, usize), &N, &mut Site<'_, W>, BlockPos) -> bool,
@@ -277,7 +284,7 @@ mod tests {
 
     fn run(modifiers: &[Modifier], origin: BlockPos, seed: u64) -> (Vec<BlockPos>, WorldgenRandom) {
         let mut volume = stub();
-        let mut scratch = PlacerScratch::default();
+        let mut scratch = PlacerBuffers::default();
         let mut rng = WorldgenRandom::new(seed);
         let mut hits = Vec::new();
         let world = volume.world.clone();
@@ -480,7 +487,7 @@ mod tests {
     #[test]
     fn the_biome_filter_asks_the_window_and_draws_nothing() {
         let mut volume = stub();
-        let mut scratch = PlacerScratch::default();
+        let mut scratch = PlacerBuffers::default();
         let mut rng = WorldgenRandom::new(0);
         let mut hits = 0;
         let refuse = |biome: u16| biome != 7;
@@ -544,7 +551,7 @@ mod tests {
             Modifier::InSquare {},
         ];
         let mut volume = stub();
-        let mut scratch = PlacerScratch::default();
+        let mut scratch = PlacerBuffers::default();
         let mut rng = WorldgenRandom::new(13);
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
@@ -574,7 +581,7 @@ mod tests {
         let walk = |ranges: &[Range<usize>]| {
             let mut volume = stub();
             let world = volume.world.clone();
-            let mut scratch = PlacerScratch::default();
+            let mut scratch = PlacerBuffers::default();
             let mut hits = Vec::new();
             for range in ranges {
                 let rows = steps.iter().zip(&present).enumerate();
