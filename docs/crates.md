@@ -359,12 +359,12 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
 - `mcrs_minecraft_body_grid`: The grid of the bodies of a dimension and the push between entities
-- `mcrs_minecraft_brain`: What a host gives a mob brain for one turn, without Bevy: the brain trait, the turn with its cadence, seed and player rows, and the read of the world by a goal
+- `mcrs_minecraft_brain`: What a host gives a mob brain without Bevy: the brain trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the brain kernel and the runner over rows sorted by UUID
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
-- `mcrs_minecraft_goals`: The goals of passive mobs for the AI stage: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
+- `mcrs_minecraft_goals`: The goals of passive mobs: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
 - `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
@@ -602,7 +602,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### mob
 
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
-- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI stage on
+- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the brain runner on
 
 ### molang
 

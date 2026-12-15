@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_brain"
-description = "What a host gives a mob brain for one turn, without Bevy: the brain trait, the turn with its cadence, seed and player rows, and the read of the world by a goal"
+description = "What a host gives a mob brain without Bevy: the brain trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the brain kernel and the runner over rows sorted by UUID"
 version.workspace = true
 edition.workspace = true
 

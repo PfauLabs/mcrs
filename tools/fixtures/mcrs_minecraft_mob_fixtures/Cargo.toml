@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_mob_fixtures"
-description = "The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI stage on"
+description = "The pig pen scene on flat ground that the goal tests and the pig stage bench run the brain runner on"
 version.workspace = true
 edition.workspace = true
 publish = false
