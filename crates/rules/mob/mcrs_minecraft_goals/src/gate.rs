@@ -1,6 +1,6 @@
 use crate::KeyedRandom;
 use crate::Part;
-use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_mob_ai::Turn;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Gate {

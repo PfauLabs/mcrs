@@ -29,7 +29,7 @@ mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
-mcrs_minecraft_engine_brain.workspace = true
+mcrs_minecraft_engine_mob_ai.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }

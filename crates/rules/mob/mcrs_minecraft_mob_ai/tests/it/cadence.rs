@@ -1,4 +1,4 @@
-use mcrs_minecraft_brain::Cadence;
+use mcrs_minecraft_mob_ai::Cadence;
 
 #[test]
 fn full_evaluations_start_at_the_first_step_and_follow_the_phase() {

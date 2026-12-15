@@ -43,7 +43,7 @@ const NO_STD_PACKAGES: [&str; 37] = [
     "mcrs_command_reader",
     "mcrs_command_syntax",
     "mcrs_minecraft_block_break",
-    "mcrs_minecraft_brain",
+    "mcrs_minecraft_mob_ai",
     "mcrs_minecraft_cipher",
     "mcrs_minecraft_client_widget",
     "mcrs_minecraft_widget_kernel",

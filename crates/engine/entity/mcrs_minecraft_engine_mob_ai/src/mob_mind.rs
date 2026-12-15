@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_brain::Cadence;
+use mcrs_minecraft_mob_ai::Cadence;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_view::Intents;
 

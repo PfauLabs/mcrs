@@ -1,12 +1,12 @@
 use crate::brain_panic_causes::BrainPanicCauses;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_brain::BrainRules;
-use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_damage::LastHit;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_mob_ai::BrainRules;
+use mcrs_minecraft_mob_ai::PlayerTable;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;

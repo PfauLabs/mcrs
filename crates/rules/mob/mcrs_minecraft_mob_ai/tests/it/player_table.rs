@@ -1,6 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::{PlayerFlags, PlayerRow, PlayerTable};
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
+use mcrs_minecraft_mob_ai::{PlayerFlags, PlayerRow, PlayerTable};
 
 fn row(id: u64, x: f64, z: f64) -> PlayerRow {
     PlayerRow {

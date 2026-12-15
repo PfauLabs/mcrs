@@ -1,5 +1,5 @@
-use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

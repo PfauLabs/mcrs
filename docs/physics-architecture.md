@@ -543,7 +543,7 @@ A mob is a Bevy entity (planned). It has these components:
 | `MotionState` | the body, the rest and the age, as for the items |
 | `MotionKind` | the `MotionRow` of the kind |
 | `MobIntent` | the intent of the brain; the brain writes it, the step reads it |
-| `MobBrain` | the brain state (`mcrs_minecraft_engine_brain`) |
+| `MobBrain` | the brain state (`mcrs_minecraft_engine_mob_ai`) |
 | a component for each side column | for example the steering state and the attributes |
 
 The kernel steps one `EntityState` with its `MotionRow` (`tick_entity`). The step reads both from the
@@ -998,7 +998,7 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 | `mcrs_minecraft_move_validate` (new) | no | L0, L1 |
 | `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher`, `server_part` |
 | `mcrs_minecraft_engine_physics` (new) | yes | the resources of §6.2, `entity_tick`, the grid update, the apply step of the queues and claims, the life cycle, brick projection, tile events |
-| `mcrs_minecraft_brain` (new) | no | the kernel of the decision run |
+| `mcrs_minecraft_mob_ai` (new) | no | the kernel of the decision run |
 | `mcrs_minecraft_engine` (extended) | yes | L0/L1 hooks on the network threads, L2 systems, crossing, `PlayerRows` consumers |
 | `mcrs_minecraft_replication` (extended) | no | the codec for entities that are not players (REPL §7.11) |
 

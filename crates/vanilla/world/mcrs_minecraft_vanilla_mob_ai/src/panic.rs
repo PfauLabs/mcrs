@@ -1,8 +1,8 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::CellFlags;
-use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_goals::KeyedRandom;
+use mcrs_minecraft_mob_ai::CellFlags;
+use mcrs_minecraft_mob_ai::GoalWorld;
+use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;

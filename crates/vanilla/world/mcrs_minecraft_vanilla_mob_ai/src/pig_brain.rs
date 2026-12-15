@@ -3,13 +3,13 @@ use core::hash::Hash;
 use core::marker::PhantomData;
 
 use glam::DVec3;
-use mcrs_minecraft_brain::BrainRules;
-use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::MobBrain;
-use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_goals::GoalSpec;
 use mcrs_minecraft_goals::Goals;
 use mcrs_minecraft_goals::Selector;
+use mcrs_minecraft_mob_ai::BrainRules;
+use mcrs_minecraft_mob_ai::GoalWorld;
+use mcrs_minecraft_mob_ai::MobBrain;
+use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Panic;

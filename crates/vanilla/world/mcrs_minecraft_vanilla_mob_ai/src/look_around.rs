@@ -1,5 +1,5 @@
-use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_goals::KeyedRandom;
+use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 

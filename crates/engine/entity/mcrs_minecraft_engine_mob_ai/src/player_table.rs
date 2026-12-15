@@ -2,9 +2,6 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_brain::PlayerFlags;
-use mcrs_minecraft_brain::PlayerRow;
-use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -14,6 +11,9 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
+use mcrs_minecraft_mob_ai::PlayerFlags;
+use mcrs_minecraft_mob_ai::PlayerRow;
+use mcrs_minecraft_mob_ai::PlayerTable;
 
 pub(crate) type Players<'w, 's> = Query<
     'w,
