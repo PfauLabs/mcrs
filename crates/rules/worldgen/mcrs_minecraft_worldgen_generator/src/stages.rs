@@ -1,6 +1,6 @@
 use crate::feature_program::{FeatureProgram, biome_climates};
 use crate::features::{FeatureTables, possible_biomes};
-use crate::generator::{RunScratch, decoration_seed};
+use crate::generator::decoration_seed;
 use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structure_place::{column_clip, place_structures};
@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{DeniedAccesses, PlacerBuffers, WorldStates, decorate},
+    placer::{DeniedAccesses, FeatureBuffers, WorldStates, decorate},
     proto::FeatureStepList,
     template::Template,
 };
@@ -25,12 +25,6 @@ use mcrs_minecraft_worldgen_structure::{frozen::DimensionStructureTables, piece:
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 use tracing::{error, warn};
-
-#[derive(Default)]
-pub struct DecorationScratch {
-    pub(crate) placer: PlacerBuffers,
-    pub(crate) pool: RunScratch,
-}
 
 #[derive(Clone)]
 pub struct FeaturePlan {
@@ -48,7 +42,6 @@ pub struct FeatureDecoration {
 
 impl Decoration for FeatureDecoration {
     type Tables = WorldTables;
-    type Scratch = DecorationScratch;
     type Error = PlanError;
 
     fn tables(
@@ -157,7 +150,7 @@ impl Decoration for FeatureDecoration {
         region: &mut ColumnRegion<'_, Self>,
         rung: usize,
         starts: &[(ColumnPos, Start)],
-        decoration: &mut DecorationScratch,
+        buffers: &mut FeatureBuffers,
     ) {
         let Some(FeaturePlan { program, world, .. }) = &self.features else {
             return;
@@ -167,7 +160,14 @@ impl Decoration for FeatureDecoration {
             return;
         };
 
-        let mut slots: Vec<usize> = Vec::new();
+        let FeatureBuffers {
+            placer,
+            nested,
+            ore,
+            slots,
+            present,
+        } = buffers;
+        slots.clear();
         for snapshot in region.snapshots() {
             for section in snapshot.sections.iter().flatten() {
                 section.1.for_each_distinct(|biome| {
@@ -179,7 +179,7 @@ impl Decoration for FeatureDecoration {
                 });
             }
         }
-        let present = program.present(&slots);
+        program.present(slots, present);
         let starts = match &self.structures {
             Some(tables) if tables.places_in(&steps) => starts,
             _ => &[],
@@ -197,8 +197,7 @@ impl Decoration for FeatureDecoration {
         let origin = BlockPos::new(col.x * 16, region.inputs().height.min_y, col.z * 16);
         let seed = decoration_seed(self.seed as i64, origin.x, origin.z);
         let clip = column_clip(col, &region.inputs().y_sections);
-        let DecorationScratch { placer, pool } = decoration;
-        let mut run = program.run(std::mem::take(pool));
+        let mut run = program.run(nested, ore);
         for step in steps {
             let mut denied = DeniedAccesses::default();
             if let Some(tables) = &self.structures
@@ -219,7 +218,7 @@ impl Decoration for FeatureDecoration {
             }
             report_structures(&denied, col, step);
             decorate(
-                program.rows(&present, step..step + 1),
+                program.rows(present, step..step + 1),
                 |feature| &feature.nested.placement,
                 |biome, step, index| program.carries(biome, step, index),
                 region,
@@ -245,7 +244,6 @@ impl Decoration for FeatureDecoration {
             );
         }
         region.spawn_entities(run.spawns);
-        *pool = run.scratch;
     }
 }
 

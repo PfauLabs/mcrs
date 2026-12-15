@@ -2,7 +2,7 @@ use crate::fault::Checked;
 use crate::fault::OrFault;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
-use mcrs_minecraft_worldgen_generator::DecorationScratch;
+use mcrs_minecraft_worldgen_feature::placer::FeatureBuffers;
 use std::sync::Arc;
 
 use mcrs_minecraft_block_predicate::provider::Holder;
@@ -127,7 +127,7 @@ fn run_tables(
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
     let inputs = ctx.terrain.region_inputs();
     let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
-    decoration.run(&mut region, 0, &[], &mut DecorationScratch::default());
+    decoration.run(&mut region, 0, &[], &mut FeatureBuffers::default());
     Ok(region
         .finish()
         .into_iter()
@@ -160,13 +160,11 @@ fn a_biome_the_source_cannot_answer_with_carries_no_features() -> Checked {
     let program = program_of(&tables()?, &registry);
     assert!(program.slot_of(0).is_some());
     assert!(program.slot_of(1).is_none());
-    assert!(
-        program
-            .present(&[])
-            .iter()
-            .all(fixedbitset::FixedBitSet::is_clear)
-    );
-    assert!(!program.present(&[0])[0].is_clear());
+    let mut present = Vec::new();
+    program.present(&[], &mut present);
+    assert!(present.iter().all(fixedbitset::FixedBitSet::is_clear));
+    program.present(&[0], &mut present);
+    assert!(!present[0].is_clear());
     Ok(())
 }
 
@@ -198,10 +196,9 @@ fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() -> Check
         program.generator_at(0, 0).is_none(),
         "stone has no canSurvive rule to answer the filter with"
     );
-    assert!(
-        program.present(&[0])[0].contains(0),
-        "the biome still carries it"
-    );
+    let mut present = Vec::new();
+    program.present(&[0], &mut present);
+    assert!(present[0].contains(0), "the biome still carries it");
     Ok(())
 }
 

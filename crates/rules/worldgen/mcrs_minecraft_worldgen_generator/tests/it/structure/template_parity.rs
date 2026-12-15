@@ -42,9 +42,8 @@ use mcrs_minecraft_registry_fixtures::biome_registry;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
-use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
-use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structure_place::place_element;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program_with;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
@@ -882,7 +881,8 @@ mod exhaustive {
                     placement.floor,
                 )?;
                 let world = region.world.clone();
-                let mut run = program.run(RunScratch::default());
+                let mut buffers = FeatureBuffers::default();
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let mut denied = DeniedAccesses::default();
                 let placed = place_element(
@@ -962,7 +962,8 @@ mod exhaustive {
                     placement.floor,
                 )?;
                 let world = region.world.clone();
-                let mut run = program.run(RunScratch::default());
+                let mut buffers = FeatureBuffers::default();
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let mut denied = DeniedAccesses::default();
                 let placed = generator.place(

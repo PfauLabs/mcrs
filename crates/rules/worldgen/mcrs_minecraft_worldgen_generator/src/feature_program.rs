@@ -1,6 +1,6 @@
 use crate::feature_compile::{compile_generator, compile_nested, compile_placed};
 use crate::features::FeatureTables;
-use crate::generator::{Generator, Nested, Run, RunScratch, StepFeature};
+use crate::generator::{Generator, Nested, Run, StepFeature};
 use crate::resolver::{Compiled, Resolver, block_tag};
 use crate::trees::build_tree_tables;
 use fixedbitset::FixedBitSet;
@@ -13,7 +13,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
-use mcrs_minecraft_worldgen_feature::placer::{FeatureRow, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{FeatureRow, OreBuffers, PlacerBuffers, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::frozen::{
@@ -302,12 +302,12 @@ impl FeatureProgram {
             })
     }
 
-    pub fn present(&self, slots: &[usize]) -> Vec<FixedBitSet> {
-        let mut present: Vec<FixedBitSet> = self
-            .features
-            .iter()
-            .map(|features| FixedBitSet::with_capacity(features.len()))
-            .collect();
+    pub fn present(&self, slots: &[usize], present: &mut Vec<FixedBitSet>) {
+        present.resize_with(self.features.len(), FixedBitSet::new);
+        for (bits, features) in present.iter_mut().zip(&self.features) {
+            bits.clear();
+            bits.grow(features.len());
+        }
         let selected = self
             .slots
             .iter()
@@ -318,14 +318,18 @@ impl FeatureProgram {
                 wanted.union_with(bits);
             }
         }
-        present
     }
 
-    pub fn run(&self, scratch: RunScratch) -> Run<'_> {
+    pub fn run<'a>(
+        &'a self,
+        nested: &'a mut Vec<PlacerBuffers>,
+        ore: &'a mut OreBuffers,
+    ) -> Run<'a> {
         Run {
             spawns: Vec::new(),
             moss_patch: self.moss_patch.as_deref(),
-            scratch,
+            nested,
+            ore,
         }
     }
 

@@ -512,7 +512,7 @@ The random source is shared by every modifier and by the generator, so the trave
 
 **Fe4. The chain is compiled to an enum and driven by reused stacks.** One
 `Vec<Modifier>` per placed feature, no boxing, no recursion; one
-`PlacerScratch` per worker with the position stack, the index stack and the
+`PlacerBuffers` per worker with the position stack, the index stack and the
 output buffer, cleared between objects and never reallocated in steady state
 (F5). The traversal is the reference's, reverse push included; a placer that
 processed outputs in emission order without reversing would draw in a

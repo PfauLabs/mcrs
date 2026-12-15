@@ -127,6 +127,15 @@ pub struct OreBuffers {
     pub column_max_y: Vec<i32>,
 }
 
+#[derive(Debug, Default)]
+pub struct FeatureBuffers {
+    pub placer: PlacerBuffers,
+    pub nested: Vec<PlacerBuffers>,
+    pub ore: OreBuffers,
+    pub slots: Vec<usize>,
+    pub present: Vec<FixedBitSet>,
+}
+
 pub fn place<W: WorldGenVolume, R: Random>(
     modifiers: &[Modifier],
     site: &mut Site<'_, W, R>,

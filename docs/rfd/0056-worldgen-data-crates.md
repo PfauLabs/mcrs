@@ -212,7 +212,7 @@ structure_template  <-  worldgen_feature  <-  worldgen_decoration  <-  worldgen_
 |---|---|---|---|
 | `mcrs_minecraft_structure_template` (new) | `crates/data/worldgen` | `lib`, `template`, `processor` (the processor part of `proto.rs`, about 160 lines), `rule_test`, `processor_list_keys`, `structure_processor_keys`, `rule_test_type_keys`, `pos_rule_test_keys`, `rule_block_entity_modifier_keys`, `registry_keys` | 10 |
 | `worldgen_feature` (moves from `crates/data/feature`) | `crates/data/worldgen` | `lib`, `placement`, `proto` (features only), `tree`, `feature_keys`, `feature_type_keys`, `feature_size_type_keys`, `foliage_placer_type_keys`, `placement_modifier_type_keys`, `root_placer_type_keys`, `tree_decorator_type_keys`, `trunk_placer_type_keys`, `registry_keys` | 13 |
-| `mcrs_minecraft_worldgen_decoration` (new) | `crates/data/worldgen` | `lib`, `volume` (`WorldGenVolume`, `GenerationKinds`, the masks), `decorate` (`place`, `decorate`, `PlacerScratch`, `set_held`), `modifier`, `predicate`, `states`, `compile` (with `sort` folded in) | 7 |
+| `mcrs_minecraft_worldgen_decoration` (new) | `crates/data/worldgen` | `lib`, `volume` (`WorldGenVolume`, `GenerationKinds`, the masks), `decorate` (`place`, `decorate`, `PlacerBuffers`, `set_held`), `modifier`, `predicate`, `states`, `compile` (with `sort` folded in) | 7 |
 | `worldgen_structure` | | receives `pool`, `template_pool_keys`, `structure_pool_element_keys`, `registry_keys` | see problem 2 |
 | `worldgen_underground_place` | | receives `column` (its one user) | 8 to 9 |
 | `worldgen_fixtures` | | receives `BoxRegion` (test code in `src/`) | 9 to 10 |

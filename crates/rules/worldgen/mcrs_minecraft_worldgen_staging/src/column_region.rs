@@ -18,7 +18,7 @@ use mcrs_minecraft_volume::{
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
+    FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -36,7 +36,6 @@ use crate::{
 
 pub trait Decoration: Clone + Send + Sync + 'static {
     type Tables: Send + Sync;
-    type Scratch: Default + Send + Sync;
     type Error: core::error::Error;
 
     fn tables(
@@ -88,7 +87,7 @@ pub trait Decoration: Clone + Send + Sync + 'static {
         _region: &mut ColumnRegion<'_, Self>,
         _rung: usize,
         _starts: &[(ColumnPos, Start)],
-        _scratch: &mut Self::Scratch,
+        _buffers: &mut FeatureBuffers,
     ) {
     }
 }
@@ -98,7 +97,6 @@ pub struct NoDecoration;
 
 impl Decoration for NoDecoration {
     type Tables = ();
-    type Scratch = ();
     type Error = core::convert::Infallible;
 
     fn tables(
@@ -129,18 +127,18 @@ pub struct RegionInputs {
     pub height: HeightContext,
 }
 
-pub struct RegionScratch<S> {
+pub struct PlaceBuffers {
     column: ColumnBlocks,
     cubes: RingCubes,
-    decoration: S,
+    feature: FeatureBuffers,
 }
 
-impl<S: Default> Default for RegionScratch<S> {
+impl Default for PlaceBuffers {
     fn default() -> Self {
-        RegionScratch {
+        PlaceBuffers {
             column: ColumnBlocks::new(&[]),
             cubes: RingCubes::default(),
-            decoration: S::default(),
+            feature: FeatureBuffers::default(),
         }
     }
 }
@@ -581,21 +579,21 @@ pub fn run_region<D: Decoration>(
     snapshots: &RegionSnapshots,
     rung: usize,
     starts: &[(ColumnPos, Start)],
-    scratch: &mut RegionScratch<D::Scratch>,
+    buffers: &mut PlaceBuffers,
 ) -> Vec<(ColumnPos, ColumnDelta)> {
     if decoration.world_states().is_none() {
         return Vec::new();
     }
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
-    let RegionScratch {
+    let PlaceBuffers {
         column,
         cubes,
-        decoration: host,
-    } = scratch;
+        feature,
+    } = buffers;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
     let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes);
-    decoration.run(&mut region, rung, starts, host);
+    decoration.run(&mut region, rung, starts, feature);
     region.finish()
 }

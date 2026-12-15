@@ -1,11 +1,10 @@
-use mcrs_minecraft_worldgen_generator::DecorationScratch;
 use std::cell::Cell;
 use std::rc::Rc;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BoxVolume;
-use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, Site};
+use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, DeniedAccesses, FeatureBuffers, Site};
 use mcrs_voxel::BlockPos;
 
 use super::counting_rng::CountingRng;
@@ -222,7 +221,7 @@ fn the_populate_feature_is_the_populate_step() {
     let ids = BetaOreBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
     let through_program = writes(&|region| {
         ctx.decoration
-            .run(region, 0, &[], &mut DecorationScratch::default());
+            .run(region, 0, &[], &mut FeatureBuffers::default());
     });
     let direct = writes(&|region| {
         let mut denied = DeniedAccesses::default();

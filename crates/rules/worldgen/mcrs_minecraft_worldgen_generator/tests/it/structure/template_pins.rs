@@ -6,8 +6,7 @@ use super::template_parity::region;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
-use mcrs_minecraft_worldgen_generator::generator::RunScratch;
+use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, FeatureBuffers, Site};
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_voxel::BlockPos;
 
@@ -21,7 +20,8 @@ mod exhaustive {
         let generator = program.generator_at(0, 0).expect("a fossil compiles");
         let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0)?;
         let world = region.world.clone();
-        let mut run = program.run(RunScratch::default());
+        let mut buffers = FeatureBuffers::default();
+        let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
         let mut rng = WorldgenRandom::new(7);
         let mut denied = DeniedAccesses::default();
         let placed = generator.place(

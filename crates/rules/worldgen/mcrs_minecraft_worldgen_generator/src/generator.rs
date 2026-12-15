@@ -202,13 +202,8 @@ pub struct StepFeature {
 pub struct Run<'a> {
     pub spawns: Vec<GeneratedEntity>,
     pub moss_patch: Option<&'a Generator>,
-    pub scratch: RunScratch,
-}
-
-#[derive(Default)]
-pub struct RunScratch {
-    placers: Vec<PlacerBuffers>,
-    ore: OreBuffers,
+    pub nested: &'a mut Vec<PlacerBuffers>,
+    pub ore: &'a mut OreBuffers,
 }
 
 struct TreeRun<'r, 'a, 'c, C> {
@@ -239,16 +234,16 @@ impl Nested {
         carries: &impl Fn(u16) -> bool,
     ) -> bool {
         let generator = self.generator.as_ref();
-        let mut scratch = run.scratch.placers.pop().unwrap_or_default();
+        let mut buffers = run.nested.pop().unwrap_or_default();
         let placed = place(
             &self.placement,
             site,
-            &mut scratch,
+            &mut buffers,
             at,
             carries,
             |site, pos| generator.is_some_and(|generator| generator.place(run, site, pos, carries)),
         );
-        run.scratch.placers.push(scratch);
+        run.nested.push(buffers);
         placed
     }
 }
@@ -289,7 +284,7 @@ impl Generator {
         carries: &impl Fn(u16) -> bool,
     ) -> bool {
         match self {
-            Generator::Ore(ore) => place_modern_ore(ore, site, at, &mut run.scratch.ore),
+            Generator::Ore(ore) => place_modern_ore(ore, site, at, run.ore),
             Generator::Tree(tree) => place_tree::<W>(tree, site, &mut TreeRun { run, carries }, at),
             Generator::RandomSelector { features, default } => {
                 for (chance, nested) in features {

@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
 };
-use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch, merge_column, run_region};
+use mcrs_minecraft_worldgen_staging::{Decoration, PlaceBuffers, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
@@ -51,11 +51,11 @@ pub(crate) enum StageResult {
     Merged(usize, Box<FilledSnapshot>),
 }
 
-pub(crate) struct StageOutput<D: Decoration> {
+pub(crate) struct StageOutput {
     pub(crate) result: StageResult,
     pub(crate) fill_worker: Option<FillWorker>,
     pub(crate) plan_buffers: Option<PlanBuffers>,
-    pub(crate) run_scratch: Option<RegionScratch<D::Scratch>>,
+    pub(crate) place_buffers: Option<PlaceBuffers>,
 }
 
 #[derive(Clone, Debug)]
@@ -104,7 +104,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) config: SchedulerConfig,
     pub(crate) fill_pool: Vec<FillWorker>,
     pub(crate) plan_pool: Vec<PlanBuffers>,
-    pub(crate) run_scratches: Vec<RegionScratch<D::Scratch>>,
+    pub(crate) place_pool: Vec<PlaceBuffers>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
@@ -137,7 +137,7 @@ impl<D: Decoration> GenerationStage<D> {
             config,
             fill_pool: Vec::new(),
             plan_pool: Vec::new(),
-            run_scratches: Vec::new(),
+            place_pool: Vec::new(),
             planner: GenerationPlanner::default(),
             parked: Vec::new(),
             prefetch: Vec::new(),
@@ -313,7 +313,7 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput<D>>) {
+    pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
             let max = self.config.max_in_flight;
             if let Some(worker) = output.fill_worker.take()
@@ -326,10 +326,10 @@ impl<D: Decoration> GenerationStage<D> {
             {
                 self.plan_pool.push(worker);
             }
-            if let Some(scratch) = output.run_scratch.take()
-                && self.run_scratches.len() < max
+            if let Some(buffers) = output.place_buffers.take()
+                && self.place_pool.len() < max
             {
-                self.run_scratches.push(scratch);
+                self.place_pool.push(buffers);
             }
         }
         let col = match self.in_flight.retire(outcome.id()) {
@@ -709,11 +709,11 @@ fn owed(store: &StagingStore, v: ColumnPos, rungs: usize) -> Option<Owed> {
     store.neighbourhood_reached(v, stage).then_some(owed)
 }
 
-struct GroupFill<D: Decoration> {
+struct GroupFill {
     col: ColumnPos,
     group: usize,
     plan: ColumnPlan,
-    end: TaskEnd<StageOutput<D>>,
+    end: TaskEnd<StageOutput>,
 }
 
 struct DispatchBatch<'a, D> {
@@ -733,7 +733,7 @@ impl<D: Decoration> mcrs_engine_link::Stage for GenerationStage<D> {
 
     type Input = GenerationInput<D>;
     type Output = GenerationAnswer;
-    type TaskOutput = StageOutput<D>;
+    type TaskOutput = StageOutput;
 
     fn receive(&mut self, input: GenerationInput<D>) {
         match input {
@@ -747,7 +747,7 @@ impl<D: Decoration> mcrs_engine_link::Stage for GenerationStage<D> {
         }
     }
 
-    fn finish(&mut self, outcome: TaskOutcome<StageOutput<D>>) {
+    fn finish(&mut self, outcome: TaskOutcome<StageOutput>) {
         self.finish_stage(outcome);
     }
 
@@ -836,7 +836,7 @@ impl<D: Decoration> GenerationStage<D> {
 
     fn spawn<F>(&mut self, step: &mut Step<'_, Self>, col: ColumnPos, stage: Stage, work: F)
     where
-        F: Future<Output = StageOutput<D>> + Send + 'static,
+        F: Future<Output = StageOutput> + Send + 'static,
     {
         let end = step.begin_task();
         let id = end.id();
@@ -861,7 +861,7 @@ impl<D: Decoration> GenerationStage<D> {
                     result: StageResult::Planned(planned),
                     fill_worker: None,
                     plan_buffers: Some(worker),
-                    run_scratch: None,
+                    place_buffers: None,
                 });
             }
         });
@@ -941,7 +941,7 @@ impl<D: Decoration> GenerationStage<D> {
                         result: StageResult::Filled(Box::new(snapshot)),
                         fill_worker: if last { worker.take() } else { None },
                         plan_buffers: None,
-                        run_scratch: None,
+                        place_buffers: None,
                     });
                 }
             }
@@ -953,7 +953,7 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    fn warmest_fill_worker(&mut self, fills: &[GroupFill<D>]) -> FillWorker {
+    fn warmest_fill_worker(&mut self, fills: &[GroupFill]) -> FillWorker {
         let Some((last, rest)) = self.fill_pool.split_last_mut() else {
             return FillWorker::default();
         };
@@ -1139,7 +1139,7 @@ impl<D: Decoration> GenerationStage<D> {
                     _ => Vec::new(),
                 };
                 let ctx = ctx.clone();
-                let mut scratch = self.run_scratches.pop().unwrap_or_default();
+                let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
                     let deltas = run_region(
                         &ctx.region,
@@ -1147,13 +1147,13 @@ impl<D: Decoration> GenerationStage<D> {
                         &region,
                         rung,
                         &starts,
-                        &mut scratch,
+                        &mut buffers,
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
                         fill_worker: None,
                         plan_buffers: None,
-                        run_scratch: Some(scratch),
+                        place_buffers: Some(buffers),
                     }
                 });
             }
@@ -1188,7 +1188,7 @@ impl<D: Decoration> GenerationStage<D> {
                         result: StageResult::Merged(rung, Box::new(merged)),
                         fill_worker: None,
                         plan_buffers: None,
-                        run_scratch: None,
+                        place_buffers: None,
                     }
                 });
             }

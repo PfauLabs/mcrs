@@ -40,8 +40,8 @@ use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_registry_fixtures::corpus_state_of;
+use mcrs_minecraft_worldgen_feature::placer::FeatureBuffers;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
-use mcrs_minecraft_worldgen_generator::generator::RunScratch;
 use mcrs_minecraft_worldgen_generator::structure_place::{column_clip, place_start};
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::parse_state;
@@ -664,7 +664,8 @@ mod exhaustive {
             for chunk in &expected.chunks {
                 region.writes.clear();
                 let world = region.world.clone();
-                let mut run = program.run(RunScratch::default());
+                let mut buffers = FeatureBuffers::default();
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
                 let mut rng = WorldgenRandom::new(chunk.stream_seed as u64);
                 let mut denied = DeniedAccesses::default();
                 place_start(

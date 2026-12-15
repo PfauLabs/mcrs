@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_generator::DecorationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
@@ -22,7 +21,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, RegionScratch, run_region};
+use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
 use mcrs_minecraft_worldgen_terrain::{FillWorker, fill_pooled};
 use mcrs_voxel::ColumnPos;
@@ -418,7 +417,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let ctx = &dim.ctx;
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
     let inputs = ctx.terrain.region_inputs();
-    let mut scratch = RegionScratch::<DecorationScratch>::default();
+    let mut place_buffers = PlaceBuffers::default();
     let mut fill_scratch = FillWorker::default();
     let fill = |col: ColumnPos, scratch: &mut FillWorker| {
         Arc::new(
@@ -450,7 +449,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
                 &snapshots,
                 rung,
                 &starts_alone(ctx, col, rung),
-                &mut scratch,
+                &mut place_buffers,
             ) {
                 if delta.writes.is_empty() {
                     continue;

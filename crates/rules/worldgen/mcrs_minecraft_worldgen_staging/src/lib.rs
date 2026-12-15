@@ -7,7 +7,7 @@ mod worldgen_templates;
 
 pub use column_blocks::ColumnBlocks;
 pub use column_region::{
-    ColumnRegion, Decoration, NoDecoration, RegionInputs, RegionScratch, run_region,
+    ColumnRegion, Decoration, NoDecoration, PlaceBuffers, RegionInputs, run_region,
 };
 pub use ring_cubes::RingCubes;
 pub use staging::{

@@ -7,7 +7,7 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_staging::{
-    Decoration, FilledSnapshot, RegionScratch, StagingStore, ladder_reach, merge_column, run_region,
+    Decoration, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach, merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
     ColumnPlan, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext, fill_pooled,
@@ -29,7 +29,7 @@ pub fn generate_area<D: Decoration>(
     let region_inputs = terrain.region_inputs();
     let mut worker = FillWorker::default();
     let mut plan_buffers = PlanBuffers::default();
-    let mut scratch = RegionScratch::<D::Scratch>::default();
+    let mut place_buffers = PlaceBuffers::default();
     let mut cells = AquiferCells::default();
     let mut planner = GenerationPlanner::default();
     let inputs = terrain.plan_inputs(index);
@@ -66,7 +66,7 @@ pub fn generate_area<D: Decoration>(
                 &region,
                 rung,
                 &starts,
-                &mut scratch,
+                &mut place_buffers,
             ) {
                 store.push_delta(col, rung, target, delta);
             }

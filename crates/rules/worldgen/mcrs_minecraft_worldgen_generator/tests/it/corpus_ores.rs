@@ -137,7 +137,8 @@ fn veins_of(
     let mut unnamed: Option<usize> = None;
     let mut scratch = PlacerBuffers::default();
     let mut ore_scratch = OreBuffers::default();
-    let present = program.present(&[0]);
+    let mut present = Vec::new();
+    program.present(&[0], &mut present);
     decorate(
         program.rows(&present, 0..1),
         |feature| &feature.nested.placement,
