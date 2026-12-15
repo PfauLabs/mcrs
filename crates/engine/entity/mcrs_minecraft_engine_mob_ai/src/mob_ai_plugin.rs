@@ -3,11 +3,14 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
+use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
@@ -154,6 +157,13 @@ where
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
                     .before(MobAiSet),
+                admit_awaiting::<A>
+                    .run_if(any_with_component::<AwaitingAi<A>>)
+                    .run_if(resource_exists::<AiDriver<A>>)
+                    .run_if(resource_exists::<GameTime>)
+                    .in_set(MobAiSet)
+                    .in_set(ThinkSlot(slot))
+                    .before(think_mobs::<A>),
                 think_mobs::<A>
                     .in_set(MobAiSet)
                     .in_set(ThinkSlot(slot))
@@ -184,6 +194,11 @@ where
     }
 }
 
+#[derive(Component)]
+struct AwaitingAi<A> {
+    ai: PhantomData<fn() -> A>,
+}
+
 fn admit_ai<A>(
     add: On<Add<Mob>>,
     mobs: Query<(&Mob, &MotionState)>,
@@ -199,6 +214,41 @@ fn admit_ai<A>(
     else {
         return;
     };
+    admit(entity, mob, state, &ai, &slot, time.0, commands.reborrow());
+}
+
+fn admit_awaiting<A>(
+    awaiting: Query<Entity, With<AwaitingAi<A>>>,
+    mobs: Query<(&Mob, &MotionState)>,
+    ai: Res<AiDriver<A>>,
+    slot: Res<AiSlot<A>>,
+    time: Res<GameTime>,
+    mut commands: Commands,
+) where
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+{
+    if time.0 < 0 {
+        return;
+    }
+    for entity in &awaiting {
+        commands.entity(entity).remove::<AwaitingAi<A>>();
+        if let Ok((mob, state)) = mobs.get(entity) {
+            admit(entity, mob, state, &ai, &slot, time.0, commands.reborrow());
+        }
+    }
+}
+
+fn admit<A>(
+    entity: Entity,
+    mob: &Mob,
+    state: &MotionState,
+    ai: &AiDriver<A>,
+    slot: &AiSlot<A>,
+    game_time: i64,
+    mut commands: Commands,
+) where
+    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+{
     if mob.looks.no_ai {
         return;
     }
@@ -209,12 +259,15 @@ fn admit_ai<A>(
     let Some(ai_body) = AiBody::new(mob.kind, rules) else {
         return;
     };
-    let Some(first_tick) = u64::try_from(time.0)
-        .ok()
-        .and_then(|now| ai.first_tick(now))
-    else {
+    let Ok(now) = u64::try_from(game_time) else {
+        commands
+            .entity(entity)
+            .insert(AwaitingAi::<A> { ai: PhantomData });
+        return;
+    };
+    let Some(first_tick) = ai.first_tick(now) else {
         tracing::error!(
-            game_time = time.0,
+            game_time = now,
             "a mob gets no AI: the game time is out of the range of the AI ticks"
         );
         return;
