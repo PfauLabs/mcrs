@@ -1,11 +1,11 @@
 use glam::DVec3;
+use mcrs_minecraft_brain::BrainRow;
+use mcrs_minecraft_brain::BrainTick;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
+use mcrs_minecraft_brain::RowMismatch;
 use mcrs_minecraft_brain::WakeMode;
-use mcrs_minecraft_brain_stage::AiDelay;
-use mcrs_minecraft_brain_stage::StageConfig;
-use mcrs_minecraft_brain_stage::TickContext;
-use mcrs_minecraft_brain_stage::TileWork;
+use mcrs_minecraft_brain::run_brains;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::PigBrain;
@@ -14,7 +14,6 @@ use mcrs_minecraft_mob_fixtures::HashScope;
 use mcrs_minecraft_mob_fixtures::IdleRule;
 use mcrs_minecraft_mob_fixtures::PenConfig;
 use mcrs_minecraft_mob_fixtures::PigPen;
-use mcrs_minecraft_mob_fixtures::run_tiles;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_random::WorldSeed;
 use rayon::ThreadPool;
@@ -32,29 +31,47 @@ fn scene() -> PenConfig {
     }
 }
 
-fn stage_config(wake: WakeMode) -> StageConfig {
-    let config = StageConfig::new(WorldSeed(0x5EED)).with_wake(wake);
-    config.with_delay(2, AiDelay::Fixed(1)).unwrap_or(config)
+fn pen_on_rows(config: PenConfig, wake: WakeMode) -> PigPen {
+    PigPen::on_rows(config, WorldSeed(0x5EED), 2, wake)
+}
+
+fn run_split(
+    pool: &ThreadPool,
+    rows_per_task: usize,
+    rows: &mut [BrainRow<PigBrain>],
+    tick: &BrainTick<'_, FlatGround>,
+) -> Result<usize, RowMismatch> {
+    pool.install(|| {
+        rows.par_chunks_mut(rows_per_task)
+            .zip(tick.views.par_chunks(rows_per_task))
+            .zip(tick.woken.par_chunks(rows_per_task))
+            .map_init(Vec::new, |players, ((rows, views), woken)| {
+                run_brains(
+                    rows,
+                    &BrainTick {
+                        views,
+                        woken,
+                        ..*tick
+                    },
+                    players,
+                )
+            })
+            .try_reduce(|| 0, |left, right| Ok(left + right))
+    })
 }
 
 fn run_on(
     pool: &ThreadPool,
     ticks: u32,
-    tiles_per_task: usize,
+    rows_per_task: usize,
     scope: HashScope,
     wake: WakeMode,
 ) -> Vec<u64> {
-    let mut pen = PigPen::new(scene(), stage_config(wake));
+    let mut pen = pen_on_rows(scene(), wake);
     (0..ticks)
         .map(|_| {
-            pen.step(
-                |work: &mut [TileWork<'_, PigBrain>], cx: &TickContext<'_, FlatGround>| {
-                    pool.install(|| {
-                        work.par_chunks_mut(tiles_per_task)
-                            .for_each(|tasks| run_tiles(tasks, cx));
-                    });
-                },
-            );
+            pen.step_rows(|rows, tick, _| run_split(pool, rows_per_task, rows, tick))
+                .unwrap();
             pen.state_hash(scope)
         })
         .collect()
@@ -62,16 +79,16 @@ fn run_on(
 
 fn assert_thread_layouts_agree(ticks: u32, layouts: &[(usize, usize)]) -> u64 {
     let (serial, decisions) = {
-        let mut pen = PigPen::new(scene(), stage_config(WakeMode::Sleep));
+        let mut pen = pen_on_rows(scene(), WakeMode::Sleep);
         let hashes: Vec<u64> = (0..ticks)
             .map(|_| {
-                pen.step(run_tiles);
+                pen.step_rows(run_brains).unwrap();
                 pen.state_hash(HashScope::Everything)
             })
             .collect();
         (hashes, pen.decisions())
     };
-    for &(threads, tiles_per_task) in layouts {
+    for &(threads, rows_per_task) in layouts {
         let pool = ThreadPoolBuilder::new()
             .num_threads(threads)
             .build()
@@ -79,14 +96,14 @@ fn assert_thread_layouts_agree(ticks: u32, layouts: &[(usize, usize)]) -> u64 {
         let hashes = run_on(
             &pool,
             ticks,
-            tiles_per_task,
+            rows_per_task,
             HashScope::Everything,
             WakeMode::Sleep,
         );
         let first_difference = hashes.iter().zip(&serial).position(|(a, b)| a != b);
         assert_eq!(
             first_difference, None,
-            "{threads} threads with {tiles_per_task} tiles per task"
+            "{threads} threads with {rows_per_task} rows per task"
         );
     }
     decisions
@@ -127,12 +144,12 @@ fn run_scene(wake: WakeMode, ticks: u32, hit_tick: u64) -> (Vec<u64>, u64) {
         players: 0,
         ..scene()
     };
-    let mut pen = PigPen::new(config, stage_config(wake));
+    let mut pen = pen_on_rows(config, wake);
     let hashes = (0..ticks)
         .map(|_| {
             let tick = pen.tick();
             walk_and_hit(&mut pen, tick, hit_tick);
-            pen.step(run_tiles);
+            pen.step_rows(run_brains).unwrap();
             pen.state_hash(HashScope::Decisions)
         })
         .collect();
