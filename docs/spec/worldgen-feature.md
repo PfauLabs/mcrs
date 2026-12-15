@@ -189,12 +189,14 @@ not compare it. Confidence: medium.
 | a heightmap, of each type | `min_y`, the value of a block column with only air (`heightmap.md`, HM-003) |
 
 - The placement continues with these values.
-- The placement reports an error by FEA-BND-005.
+- The read reports no error. The placement records nothing for it, and FEA-BND-005 does not count
+  it.
 - A read in the placement area is not such a read. FEA-BND-006 states why each column of the
   placement area has content.
 - A biome read is not such a read. FEA-BND-007 states its value.
 
-Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 records the difference from
+Provenance: `design` for the values. `design` for the absence of an error: the owner decided that a
+read gives no error. Kind: deviation. Confidence: medium. FEA-DEV-003 records the difference from
 the game.
 
 ### FEA-BND-004: A write outside the placement area
@@ -214,19 +216,19 @@ deviation for a tick. Confidence: medium. FEA-DEV-004 records the difference fro
 ### FEA-BND-005: The error of a placement
 
 - **Observer:** a user of the library.
-- **Behavior:** a placement that makes one or more reads of FEA-BND-003 or writes of FEA-BND-004
-  reports one error. A placement with reads and writes of this kind also reports one error.
-- The error names the placed feature and the position of the first such read or write.
+- **Behavior:** a placement that makes one or more writes of FEA-BND-004 reports one error.
+- The error names the placed feature and the position of the first such write.
 - A write of FEA-BND-001 or FEA-BND-002 is not such a write. It gives no error.
-- A read in the placement area (FEA-BND-006) and a biome read (FEA-BND-007) give no error.
+- A read gives no error, and the placement records no read. This applies to a read of FEA-BND-003,
+  a read in the placement area (FEA-BND-006) and a biome read (FEA-BND-007).
 
-Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 and FEA-DEV-004 record the
-difference from the game.
+Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-004 records the difference from
+the game.
 
 ### FEA-BND-006: Each column of the placement area has content
 
 - **Observer:** a user of the library. A block read or a heightmap read in the placement area never
-  gives a value of FEA-BND-003, and never causes the error of FEA-BND-005.
+  gives a value of FEA-BND-003.
 - **Behavior:** before the step `minecraft:features` of the placement column starts, each column of
   the placement area is at `minecraft:terrain` or a later status (`generation-stages.md`,
   GEN-STG-002). The step reads the stage data of each such column for `minecraft:terrain`:
@@ -339,17 +341,13 @@ None.
 ### FEA-DEV-003: A read outside the placement area
 
 - **Rule:** FEA-BND-003.
-- **Reference:** the game holds each column within 8 of the placement column, at the status
-  `minecraft:structure_starts` or a later status. A block read or a heightmap read at a distance
-  from 2 to 8 logs an error. It gives the content of that column at that moment, and that content
-  depends on the order of the steps of the two columns (`generation-stages.md`, GEN-DEV-004). A
-  block read or a heightmap read at a distance of more than 8 makes the generation of the column
-  fail. A read of a column that the game does not hold also makes the generation fail. The game
-  starts the step only when it holds each column within 1 at `minecraft:terrain` or a later status.
-  Thus such a read never occurs in the placement area.
+- **Reference:** a block read or a heightmap read at a distance from 2 to 8 logs an error. It gives
+  the content of that column at that moment, and that content depends on the order of the steps of
+  the two columns (`generation-stages.md`, GEN-DEV-004). A read at a distance of more than 8, or a
+  read of a column that the game does not hold, makes the generation of the column fail.
 - **Reason:** the content of a column must depend only on the seed, the data pack and the position
   (`generation-stages.md`, GEN-STG-009). An error in a data pack must not stop the generation of
-  a column.
+  a column. The owner decided that a read gives no error.
 - **Visible to the client:** yes, only for a data pack with a feature that reads outside the
   placement area.
 - **Bug reference:** `none`.
