@@ -167,7 +167,7 @@ past the boundary reads at most `N + w/2 + 1 + |d|` blocks past it, where `w` is
 halo for `|d|` up to 21 blocks in a tick. Only an impulse, a command or a teleport moves an entity
 that fast.
 
-A mount tree crosses as one unit, and the AI state of an entity goes with it. The physics of one
+A mount tree crosses as one unit. The AI state of an entity is meant to go with it, but that carry is not implemented yet (issue #1268). The physics of one
 tick needs no groups. It reads blocks and collider boxes from the start of the tick (PHY-CMP-008,
 PHY-CMP-009), so each entity ticks alone, with the push from the start of the tick
 (PHY-CMP-012, PHY-INV-015).

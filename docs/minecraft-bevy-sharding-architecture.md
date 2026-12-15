@@ -438,7 +438,7 @@ AI does not run beside the tick. It is one parallel pass over the mobs inside th
 5. If the AI is due, read the players near the mob and run the AI.
 6. Store the issued intents on the mob.
 
-Each mob writes only itself. A fact of the observation at `T`, for example a hit, an idle reset or a resume, wakes the AI at `T`. A path-ended fact of the steer at `T` wakes it at `T + 1`. The AI reads the state of its mob as observed at `T`, before the application and the steer, and the blocks and the players of `T`. The players come from one engine-wide player index, in the order of the UUID. No merge step runs between the mobs, because no intent writes another entity. A serial step in the order of the UUID comes with the first cross-entity proposal, for example a pair action (`entity-ai-timing.md`, section 4).
+Each mob writes only itself. A fact of the observation at `T`, for example a hit, an idle reset or a resume, wakes the AI at `T`, but the AI runs only on a full evaluation tick. A wake that falls on another tick waits for the next full evaluation tick. A path-ended fact of the steer at `T` wakes it at `T + 1`, and the same rule applies. The AI reads the state of its mob as observed at `T`, before the application and the steer, and the blocks and the players of `T`. The players come from one engine-wide player index, in the order of the UUID. No merge step runs between the mobs, because no intent writes another entity. A serial step in the order of the UUID comes with the first cross-entity proposal, for example a pair action (`entity-ai-timing.md`, section 4).
 
 A runner without Bevy calls the same AI step kernel over rows sorted by the UUID. A shard step or a test uses it.
 
