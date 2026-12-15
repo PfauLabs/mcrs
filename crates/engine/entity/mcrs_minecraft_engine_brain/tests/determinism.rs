@@ -12,7 +12,6 @@ use mcrs_minecraft_brain::BrainRules;
 use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_brain::Turn;
-use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitRecord;
@@ -104,9 +103,7 @@ impl Run {
             pig_brain,
         );
         let world = scene.app.world_mut();
-        world.insert_resource(BrainPanicCauses::<PigBrain>::new(PanicCauses::new([
-            CACTUS,
-        ])));
+        world.insert_resource(BrainPanicCauses::<PigBrain>::new([CACTUS]));
         world.insert_resource(ai);
         world.spawn((
             Player,

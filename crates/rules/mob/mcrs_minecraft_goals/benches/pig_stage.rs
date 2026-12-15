@@ -33,16 +33,16 @@ fn pen(wake: WakeMode, idle: IdleRule) -> Result<PigPen, StepError> {
         idle,
         seed: 0xBE7C4,
     };
-    let mut pen = PigPen::on_rows(config, WorldSeed(0xBE7C4), 2, wake);
+    let mut pen = PigPen::new(config, WorldSeed(0xBE7C4), 2, wake);
     for _ in 0..WARM_UP_TICKS {
-        pen.step_rows(run_brains)?;
+        pen.step(run_brains)?;
     }
     Ok(pen)
 }
 
 fn timed_step(pen: &mut PigPen, pool: &ThreadPool, threads: usize) -> Result<Duration, StepError> {
     let mut elapsed = Duration::ZERO;
-    pen.step_rows(
+    pen.step(
         |rows: &mut [BrainRow<PigBrain>],
          tick: &BrainTick<'_, FlatGround>,
          _: &mut Vec<PlayerRow>| {

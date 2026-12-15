@@ -47,7 +47,7 @@ fn pen(pigs: u32, side: i32, idle: IdleRule) -> PigPen {
         idle,
         seed: 41,
     };
-    PigPen::on_rows(config, WorldSeed(41), 2, WakeMode::Sleep)
+    PigPen::new(config, WorldSeed(41), 2, WakeMode::Sleep)
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
     let pigs = 1_000;
     let mut pen = pen(pigs, 512, IdleRule::AlwaysFar);
     while pen.tick() < 20 {
-        pen.step_rows(run_brains).unwrap();
+        pen.step(run_brains).unwrap();
     }
     for index in 0..pigs as usize {
         pen.hurt(index, DamageCause::Panic);
@@ -64,7 +64,7 @@ fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
     let mut starts = vec![Vec::new(); pigs as usize];
     let mut walking = vec![false; pigs as usize];
     while pen.tick() <= 130 {
-        let tick = pen.step_rows(run_brains).unwrap();
+        let tick = pen.step(run_brains).unwrap();
         for (index, was) in walking.iter_mut().enumerate() {
             let now = is_speed(pen.pig(index).unwrap().walk_speed, 1.25);
             if now && !*was {
@@ -111,7 +111,7 @@ fn stroll_gaps(pigs: u32, ticks: u64) -> Vec<u64> {
     let mut walking = vec![false; pigs as usize];
     let mut gaps = Vec::new();
     while pen.tick() <= ticks {
-        let tick = pen.step_rows(run_brains).unwrap();
+        let tick = pen.step(run_brains).unwrap();
         for (index, was) in walking.iter_mut().enumerate() {
             let walk = pen.pig(index).unwrap().walk_speed;
             let now = walk.is_some();
@@ -203,7 +203,7 @@ fn a_pig_looks_at_a_player_within_six_blocks_and_never_at_one_farther() {
     }]);
     let mut looked = vec![false; pigs as usize];
     while pen.tick() <= 2_000 {
-        pen.step_rows(run_brains).unwrap();
+        pen.step(run_brains).unwrap();
         for (index, seen) in looked.iter_mut().enumerate() {
             *seen |= pen.pig(index).unwrap().look == PenLook::AtPlayer;
         }
@@ -227,7 +227,7 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
     pen.place_pig(0, start);
     let mut target = None;
     while target.is_none() && pen.tick() <= 3_000 {
-        pen.step_rows(run_brains).unwrap();
+        pen.step(run_brains).unwrap();
         let pig = pen.pig(0).unwrap();
         if is_speed(pig.walk_speed, 1.0) {
             target = pig.walk_target;
@@ -256,13 +256,13 @@ fn a_burning_pig_panics_into_the_nearest_water() {
     });
     pen.place_pig(0, DVec3::new(10.5, 0.0, 32.5));
     while pen.tick() < 20 {
-        pen.step_rows(run_brains).unwrap();
+        pen.step(run_brains).unwrap();
     }
     pen.set_on_fire(0, true);
     pen.hurt(0, DamageCause::Panic);
     let mut target = None;
     while target.is_none() && pen.tick() <= 30 {
-        pen.step_rows(run_brains).unwrap();
+        pen.step(run_brains).unwrap();
         let pig = pen.pig(0).unwrap();
         if is_speed(pig.walk_speed, 1.25) {
             target = pig.walk_target;

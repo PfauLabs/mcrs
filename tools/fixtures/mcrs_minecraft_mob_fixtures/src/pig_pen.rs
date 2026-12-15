@@ -1,4 +1,3 @@
-use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::hash::Hash;
 use core::hash::Hasher;
@@ -12,17 +11,9 @@ use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_brain::RowMismatch;
 use mcrs_minecraft_brain::WakeMode;
-use mcrs_minecraft_brain_stage::AiDriver;
-use mcrs_minecraft_brain_stage::Fact;
-use mcrs_minecraft_brain_stage::FactKind;
-use mcrs_minecraft_brain_stage::StageConfig;
-use mcrs_minecraft_brain_stage::TickContext;
-use mcrs_minecraft_brain_stage::TileWork;
-use mcrs_minecraft_brain_stage::WakeScope;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_goals::Part;
 use mcrs_minecraft_mob_view::Applied;
@@ -68,19 +59,12 @@ pub struct PenConfig {
 pub struct PigPen {
     config: PenConfig,
     ground: FlatGround,
-    ai: PenAi,
+    ai: RowAi,
     tick: u64,
     players: Vec<PlayerRow>,
     pigs: Vec<HostPig>,
-    facts: BTreeMap<TileKey, Vec<Fact>>,
-    moves: Vec<(EntityId, TileKey)>,
+    woken: Vec<EntityId>,
     decisions: u64,
-}
-
-#[derive(Debug)]
-enum PenAi {
-    Stage(AiDriver<PigBrain>),
-    Rows(RowAi),
 }
 
 #[derive(Debug)]
@@ -98,7 +82,6 @@ struct RowAi {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepError {
-    OtherRunner,
     LastTick,
     Rows(RowMismatch),
 }
@@ -107,7 +90,6 @@ pub enum StepError {
 struct HostPig {
     key: EntityUuid,
     position: DVec3,
-    tile: TileKey,
     cadence: Cadence,
     walk: Option<Walk>,
     path: Applied,
@@ -139,24 +121,7 @@ const FAR_IDLE: u32 = 1000;
 
 impl PigPen {
     #[must_use]
-    pub fn new(config: PenConfig, stage_config: StageConfig) -> Self {
-        Self::placed(config, |pigs| {
-            let mut driver = AiDriver::new(stage_config);
-            for (index, pig) in pigs.iter().enumerate() {
-                driver.spawn(
-                    pig.tile,
-                    mob(index),
-                    pig.key,
-                    pig.cadence,
-                    PigBrain::default(),
-                );
-            }
-            PenAi::Stage(driver)
-        })
-    }
-
-    #[must_use]
-    pub fn on_rows(config: PenConfig, seed: WorldSeed, max_lag: u8, wake: WakeMode) -> Self {
+    pub fn new(config: PenConfig, seed: WorldSeed, max_lag: u8, wake: WakeMode) -> Self {
         Self::placed(config, |pigs| {
             let mut rows: Vec<_> = pigs
                 .iter()
@@ -166,7 +131,7 @@ impl PigPen {
                 })
                 .collect();
             rows.sort_by_key(|row| row.key);
-            PenAi::Rows(RowAi {
+            RowAi {
                 seed,
                 max_lag,
                 wake,
@@ -176,11 +141,11 @@ impl PigPen {
                 players: PlayerTable::default(),
                 scratch: Vec::new(),
                 evaluations: 0,
-            })
+            }
         })
     }
 
-    fn placed(config: PenConfig, ai: impl FnOnce(&[HostPig]) -> PenAi) -> Self {
+    fn placed(config: PenConfig, ai: impl FnOnce(&[HostPig]) -> RowAi) -> Self {
         let seed = WorldSeed(config.seed);
         let side = f64::from(config.side);
         let pigs: Vec<HostPig> = (0..config.pigs)
@@ -192,7 +157,6 @@ impl PigPen {
                 HostPig {
                     key,
                     position,
-                    tile: TileKey::at(position),
                     cadence: Cadence::new(1, offset),
                     walk: None,
                     path: Applied::default(),
@@ -232,47 +196,12 @@ impl PigPen {
             tick: 0,
             players,
             pigs,
-            facts: BTreeMap::new(),
-            moves: Vec::new(),
+            woken: Vec::new(),
             decisions: 0,
         }
     }
 
     pub fn step(
-        &mut self,
-        run: impl FnOnce(&mut [TileWork<'_, PigBrain>], &TickContext<'_, FlatGround>),
-    ) -> Result<u64, StepError> {
-        let PenAi::Stage(driver) = &mut self.ai else {
-            return Err(StepError::OtherRunner);
-        };
-        let tick = driver.begin_tick();
-        self.tick = tick;
-        let mut tiles: BTreeMap<TileKey, Vec<MobView>> = BTreeMap::new();
-        for (index, pig) in self.pigs.iter().enumerate() {
-            tiles
-                .entry(pig.tile)
-                .or_default()
-                .push(view(index, pig, &self.ground));
-        }
-        for (tile, views) in tiles {
-            driver.publish_tile(tile, views);
-        }
-        for (tile, facts) in core::mem::take(&mut self.facts) {
-            driver.publish_facts(tile, facts);
-        }
-        driver.publish_players(PlayerTable::new(self.players.iter().copied()));
-        let decisions = driver.run_stage(&self.ground, run).decisions as u64;
-        self.decisions += decisions;
-        for issued in driver.take_due() {
-            for decision in issued.tiles.values().flatten() {
-                Self::apply(&mut self.pigs, decision.mob, decision.intents);
-            }
-        }
-        self.hot_step(tick);
-        Ok(tick)
-    }
-
-    pub fn step_rows(
         &mut self,
         run: impl FnOnce(
             &mut [BrainRow<PigBrain>],
@@ -280,9 +209,7 @@ impl PigPen {
             &mut Vec<PlayerRow>,
         ) -> Result<usize, RowMismatch>,
     ) -> Result<u64, StepError> {
-        let PenAi::Rows(ai) = &mut self.ai else {
-            return Err(StepError::OtherRunner);
-        };
+        let ai = &mut self.ai;
         let tick = self.tick.checked_add(1).ok_or(StepError::LastTick)?;
         self.tick = tick;
         ai.views.clear();
@@ -294,8 +221,8 @@ impl PigPen {
         );
         ai.woken.clear();
         ai.woken.resize(self.pigs.len(), false);
-        for fact in core::mem::take(&mut self.facts).into_values().flatten() {
-            if let Some(woken) = usize::try_from(fact.mob.0)
+        for mob in self.woken.drain(..) {
+            if let Some(woken) = usize::try_from(mob.0)
                 .ok()
                 .and_then(|index| ai.woken.get_mut(index))
             {
@@ -332,11 +259,8 @@ impl PigPen {
     }
 
     #[must_use]
-    pub fn evaluations(&self) -> u64 {
-        match &self.ai {
-            PenAi::Stage(driver) => driver.evaluations(),
-            PenAi::Rows(ai) => ai.evaluations,
-        }
+    pub const fn evaluations(&self) -> u64 {
+        self.ai.evaluations
     }
     #[must_use]
     pub const fn decisions(&self) -> u64 {
@@ -359,21 +283,12 @@ impl PigPen {
             pig.damage.hash(&mut hasher);
             pig.panic.hash(&mut hasher);
         }
-        let wake = match scope {
-            HashScope::Everything => WakeScope::Included,
-            HashScope::Decisions => WakeScope::Excluded,
-        };
-        match &self.ai {
-            PenAi::Stage(driver) => driver.hash_brains(&mut hasher, wake),
-            PenAi::Rows(ai) => {
-                for row in &ai.rows {
-                    row.mob.hash(&mut hasher);
-                    if wake == WakeScope::Included {
-                        row.wake.hash(&mut hasher);
-                    }
-                    row.brain.hash(&mut hasher);
-                }
+        for row in &self.ai.rows {
+            row.mob.hash(&mut hasher);
+            if scope == HashScope::Everything {
+                row.wake.hash(&mut hasher);
             }
+            row.brain.hash(&mut hasher);
         }
         hasher.finish()
     }
@@ -383,10 +298,7 @@ impl PigPen {
         if let Some(pig) = self.pigs.get_mut(index) {
             pig.damage = Some(DamageRecord { tick, cause });
             pig.idle_time = 0;
-            self.facts.entry(pig.tile).or_default().push(Fact {
-                mob: mob(index),
-                kind: FactKind::Hurt,
-            });
+            self.woken.push(mob(index));
         }
     }
 
@@ -407,10 +319,6 @@ impl PigPen {
     pub fn place_pig(&mut self, index: usize, position: DVec3) {
         if let Some(pig) = self.pigs.get_mut(index) {
             pig.position = position;
-            pig.tile = TileKey::at(position);
-            if let PenAi::Stage(driver) = &mut self.ai {
-                driver.relocate_all([(mob(index), pig.tile)]);
-            }
         }
     }
 
@@ -469,8 +377,7 @@ impl PigPen {
         let seed = WorldSeed(self.config.seed);
         for (index, pig) in self.pigs.iter_mut().enumerate() {
             let mob = mob(index);
-            let from = pig.tile;
-            let mut facts: [Option<FactKind>; 3] = [None; 3];
+            let mut wake = false;
             if let Some(walk) = pig.walk {
                 let dx = walk.target.x - pig.position.x;
                 let dz = walk.target.z - pig.position.z;
@@ -479,7 +386,7 @@ impl PigPen {
                     pig.position = walk.target;
                     pig.walk = None;
                     pig.path.progress = Progress::Ended;
-                    facts[0] = Some(FactKind::PathEnded);
+                    wake = true;
                 } else {
                     let share = walk.per_tick / distance;
                     pig.position.x += dx * share;
@@ -508,7 +415,7 @@ impl PigPen {
                 }
             };
             if idle_time == 0 && pig.idle_time >= STROLL_IDLE_LIMIT {
-                facts[1] = Some(FactKind::IdleReset);
+                wake = true;
             }
             pig.idle_time = idle_time;
             if KeyedRandom::new(seed, &pig.key, tick, HURT).chance(self.config.hurt_chance) {
@@ -517,22 +424,11 @@ impl PigPen {
                     cause: DamageCause::Panic,
                 });
                 pig.idle_time = 0;
-                facts[2] = Some(FactKind::Hurt);
+                wake = true;
             }
-            pig.tile = TileKey::at(pig.position);
-            if pig.tile != from {
-                self.moves.push((mob, pig.tile));
+            if wake {
+                self.woken.push(mob);
             }
-            for kind in facts.into_iter().flatten() {
-                self.facts
-                    .entry(pig.tile)
-                    .or_default()
-                    .push(Fact { mob, kind });
-            }
-        }
-        match &mut self.ai {
-            PenAi::Stage(driver) => driver.relocate_all(self.moves.drain(..)),
-            PenAi::Rows(_) => self.moves.clear(),
         }
     }
 }
@@ -556,12 +452,6 @@ pub enum PenLook {
 pub enum HashScope {
     Everything,
     Decisions,
-}
-
-pub fn run_tiles(work: &mut [TileWork<'_, PigBrain>], cx: &TickContext<'_, FlatGround>) {
-    for task in work {
-        task.run(cx);
-    }
 }
 
 fn mob(index: usize) -> EntityId {

@@ -14,7 +14,6 @@ use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_brain::think;
-use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_dimension::Dimension;
@@ -76,12 +75,12 @@ pub(crate) struct ThinkScratch {
     evaluations: u64,
 }
 
-struct AiTick<'a, V> {
+struct AiTick<'a, V, B: 'static> {
     tick: u64,
     seed: WorldSeed,
     max_lag: u8,
     players: &'a PlayerTable,
-    panic_causes: &'a PanicCauses,
+    panic_causes: &'a BrainPanicCauses<B>,
     world: &'a BlockGoalWorld<'a, V>,
 }
 
@@ -111,7 +110,7 @@ pub(crate) fn think_mobs<B>(
         seed: ai.seed(),
         max_lag: ai.max_lag(),
         players: &players.0,
-        panic_causes: &panic_causes.causes,
+        panic_causes: &panic_causes,
         world: &goal_world,
     };
     let shared = &*threads;
@@ -133,11 +132,11 @@ pub(crate) fn think_mobs<B>(
     window.record(tick, mobs, evaluations);
 }
 
-impl<V: BlockVolume> AiTick<'_, V> {
-    fn think<B>(&self, scratch: &mut ThinkScratch, mind: Mind<'_, B>)
-    where
-        B: for<'a> MobBrain<BlockGoalWorld<'a, V>> + Send + Sync + 'static,
-    {
+impl<V: BlockVolume, B> AiTick<'_, V, B>
+where
+    B: for<'a> MobBrain<BlockGoalWorld<'a, V>> + Send + Sync + 'static,
+{
+    fn think(&self, scratch: &mut ThinkScratch, mind: Mind<'_, B>) {
         let (id, state, vitals, hits, brain, mut intent, mind, cadence, wake, pending) = mind;
         let sensed = Sensed {
             state: &state.0,

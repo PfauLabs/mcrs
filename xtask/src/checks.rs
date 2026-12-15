@@ -37,14 +37,13 @@ const WASM32_PACKAGES: [&str; 18] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 38] = [
+const NO_STD_PACKAGES: [&str; 37] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
     "mcrs_command_syntax",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_brain",
-    "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_cipher",
     "mcrs_minecraft_client_widget",
     "mcrs_minecraft_widget_kernel",

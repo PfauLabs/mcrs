@@ -32,7 +32,7 @@ fn scene() -> PenConfig {
 }
 
 fn pen_on_rows(config: PenConfig, wake: WakeMode) -> PigPen {
-    PigPen::on_rows(config, WorldSeed(0x5EED), 2, wake)
+    PigPen::new(config, WorldSeed(0x5EED), 2, wake)
 }
 
 fn run_split(
@@ -70,7 +70,7 @@ fn run_on(
     let mut pen = pen_on_rows(scene(), wake);
     (0..ticks)
         .map(|_| {
-            pen.step_rows(|rows, tick, _| run_split(pool, rows_per_task, rows, tick))
+            pen.step(|rows, tick, _| run_split(pool, rows_per_task, rows, tick))
                 .unwrap();
             pen.state_hash(scope)
         })
@@ -82,7 +82,7 @@ fn assert_thread_layouts_agree(ticks: u32, layouts: &[(usize, usize)]) -> u64 {
         let mut pen = pen_on_rows(scene(), WakeMode::Sleep);
         let hashes: Vec<u64> = (0..ticks)
             .map(|_| {
-                pen.step_rows(run_brains).unwrap();
+                pen.step(run_brains).unwrap();
                 pen.state_hash(HashScope::Everything)
             })
             .collect();
@@ -149,7 +149,7 @@ fn run_scene(wake: WakeMode, ticks: u32, hit_tick: u64) -> (Vec<u64>, u64) {
         .map(|_| {
             let tick = pen.tick();
             walk_and_hit(&mut pen, tick, hit_tick);
-            pen.step_rows(run_brains).unwrap();
+            pen.step(run_brains).unwrap();
             pen.state_hash(HashScope::Decisions)
         })
         .collect();
