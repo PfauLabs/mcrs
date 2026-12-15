@@ -1102,9 +1102,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 
 - **Rule:** AIT-LAG-002.
 - **Reference:** the vanilla server applies each result of the AI in the tick of the part.
-- **Reason:** a decision of tick `T` reads a snapshot and applies in tick `T + 1` (AIT-LAG-012).
-  Thus the order of the mobs, the thread count and the division into cells do not change a decision
-  (AIT-INV-001).
+- **Reason:** two runs from the same world and the same client input give the same decisions in
+  each tick (AIT-INV-002). The order of the mobs and the division of the world do not change them.
 - **Visible to the client:** no, within the allowed delays. Examples:
   - Creeper swell: no difference. The swell is a reflex (AIT-RFX-002). Only the attack target can be
     late, by 1 tick. The vanilla target wait is already about 10 ticks.
@@ -1126,8 +1125,9 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
   the stream of PHY-CMP-014.
 - **Reference:** the goals take random values from the random source of the mob.
   Section 9 of [mob-brain.md](mob-brain.md#9-random-sources) gives the reference random sources for brain choices.
-- **Reason:** a keyed stream gives each decision the same values in each order of the entities, at
-  each thread count and in each division into cells (AIT-LAG-008).
+- **Reason:** two runs from the same world and the same client input give each decision the same
+  random values (AIT-LAG-008). The order of the entities and the division of the world do not change
+  them.
 - **Visible to the client:** no, as a distribution. Each chance and each range stays the same.
 - **Bug reference:** none.
 - **Test:** a differential test compares distributions over many runs. It does not compare one
@@ -1138,8 +1138,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Rule:** AIT-CDN-001, PHY-CMP-016 and PHY-CMP-013.
 - **Reference:** the phase of the goal selection uses the network id (AIT-VAN-002). The merge
   classes of the experience orbs use the network id modulo 40 (AIT-VAN-019).
-- **Reason:** an implementation can give network ids in a way that depends on the layout
-  (PHY-CMP-013). The UUID does not depend on the division into cells, and the save keeps it.
+- **Reason:** the phase of a mob stays the same after a save and a load, and in each division of
+  the world. The UUID gives this, and the network id does not (PHY-CMP-013).
 - **This server:** a full evaluation occurs when `(t + o)` is even, or when `t ≤ 1`. `o` is the
   phase offset of PHY-CMP-016. This is the rule of PHY-CMP-016: the phase offset replaces the
   network id in the choice of a tick. The merge class of an orb is not the choice of a tick, so
@@ -1160,9 +1160,9 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the AI of a mob reads the live world in its own tick. It sees the entities that
   ticked before it in the same tick at their new positions. It sees each block change before its own
   tick.
-- **Reason:** a decision that reads the live world sees the entities that ticked before it. Its
-  result then depends on the order of the entities, the thread count and the division into cells.
-  The snapshot removes this dependence (AIT-INV-001).
+- **Reason:** with a snapshot, the order of the entities in the tick and the division of the world
+  do not change a decision (AIT-INV-001). A decision that reads the live world sees the entities that
+  ticked before it, so the order changes its result.
 - **Visible to the client:** no, as a separate effect. The difference is one tick of motion of the
   other entities. AIT-DEV-001 already contains it.
 - **Bug reference:** none.
@@ -1174,9 +1174,9 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the mob that ticks first does the pair action in its own tick. Examples: the first
   animal breeds, the first villager claims the point of interest, and the alert changes the other
   mobs in the same tick.
-- **Reason:** the order of the mobs in a tick depends on when each mob entered the tick list. The
-  merge point applies the proposals in the order of the UUID (AIT-LAG-007). Thus the winner of a
-  conflict is the same in each division into cells.
+- **Reason:** the winner of a conflict stays the same after a save and a load, and in each division
+  of the world. The merge point applies the proposals in the order of the UUID (AIT-LAG-007). The
+  vanilla winner depends on when each mob entered the tick list.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
   interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
   of children, golems and claims stays the same.
@@ -1188,8 +1188,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 
 - **Rule:** AIT-CDN-003.
 - **Reference:** the vanilla server has no cadence class.
-- **Reason:** an operator can make far mobs do less AI work, so that a world with many mobs keeps
-  its tick rate. The vanilla periods stay the default (AIT-CDN-001).
+- **Reason:** with many mobs far from players, the server can keep its target tick rate. The
+  vanilla periods stay the default (AIT-CDN-001).
 - **Visible to the client:** yes. A far mob reacts later, and a farm far from players can change its
   rate. This is the reason why the default is off.
 - **Bug reference:** none.
@@ -1201,8 +1201,9 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
   and never in the exact-parity mode.
 - **Reference:** each mob of tick `T` sees each player of the dimension at the position that the
   server accepted from the client moves of tick `T`.
-- **Reason:** the AI reads the same player states as the physics under PHY-DEV-012. Thus no cell
-  waits inside a tick for the player rows of the other cells.
+- **Reason:** under PHY-DEV-012, the physics reads each player at its state from the end of the
+  previous tick. With this deviation, a mob sees each player at the same position as the physics in
+  the same tick.
 - **Visible to the client:** yes, a little. Each mob sees a player move 1 tick later. Examples are
   the despawn check, the start of a tempt and the look at a player. The difference is at most the
   displacement of the player in one tick.
