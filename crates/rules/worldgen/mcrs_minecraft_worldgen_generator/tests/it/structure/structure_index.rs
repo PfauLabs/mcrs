@@ -23,7 +23,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_seed_map::{
-    ColumnBiomes, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
+    ColumnBiomes, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
 };
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId, StructureId};
 use mcrs_minecraft_worldgen_structure::locate::locate_pos;
@@ -45,17 +45,15 @@ fn overworld() -> Checked<StructureIndex> {
         Preset::Overworld,
         corpus_biomes().or_fault("the corpus biomes")?,
     )?;
-    StructureIndex::new(IndexInputs {
-        tables: Arc::new(tables),
-        seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED)?),
-        biomes: ColumnBiomes::MultiNoise(Arc::new(biomes)),
-        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
-        world: Arc::default(),
-        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        accessor_min_y: -64,
-        accessor_height: 384,
-    })
+    StructureIndex::new(
+        Arc::new(tables),
+        Arc::new(build_settings_router("overworld", SEED)?),
+        ColumnBiomes::MultiNoise(Arc::new(biomes)),
+        heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
+        Arc::default(),
+        Arc::clone(corpus_climate().or_fault("the corpus climate")?),
+        &(-4..20).collect::<Vec<i32>>(),
+    )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 
@@ -75,17 +73,15 @@ fn plains_villages() -> Checked<StructureIndex> {
             .filter(|(set, _)| *set == villages)
             .collect(),
     };
-    StructureIndex::new(IndexInputs {
-        tables: Arc::new(tables),
-        seed: SEED as i64,
-        terrain: Arc::new(build_settings_router("overworld", SEED)?),
-        biomes: ColumnBiomes::Fixed(plains.narrow()?),
-        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
-        world: Arc::default(),
-        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        accessor_min_y: -64,
-        accessor_height: 384,
-    })
+    StructureIndex::new(
+        Arc::new(tables),
+        Arc::new(build_settings_router("overworld", SEED)?),
+        ColumnBiomes::Fixed(plains.narrow()?),
+        heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
+        Arc::default(),
+        Arc::clone(corpus_climate().or_fault("the corpus climate")?),
+        &(-4..20).collect::<Vec<i32>>(),
+    )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 

@@ -12,9 +12,8 @@ use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeBuffers, BiomeGrid, ColumnBiomes, EndBiomes, IndexInputs, MultiNoiseBiomeTable,
-    StructureIndex, beta_biome_grid, column_biome_palettes, end_biome_grid, multi_noise_grid,
-    upscale_biomes,
+    BiomeBuffers, BiomeGrid, ColumnBiomes, EndBiomes, MultiNoiseBiomeTable, StructureIndex,
+    beta_biome_grid, column_biome_palettes, end_biome_grid, multi_noise_grid, upscale_biomes,
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -50,20 +49,18 @@ fn end_terrain() -> Checked<&'static Arc<NoiseTerrain>> {
 }
 
 fn end_index() -> Checked<StructureIndex> {
-    let index = StructureIndex::new(IndexInputs {
-        tables: Arc::new(DimensionStructureTables {
+    let index = StructureIndex::new(
+        Arc::new(DimensionStructureTables {
             frozen: Arc::default(),
             live: Vec::new(),
         }),
-        seed: 7,
-        terrain: Arc::clone(end_terrain()?),
-        biomes: end_biomes()?,
-        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags load")?),
-        world: Arc::default(),
-        climate: Arc::from([]),
-        accessor_min_y: 0,
-        accessor_height: 256,
-    })?;
+        Arc::clone(end_terrain()?),
+        end_biomes()?,
+        heightmap_predicates(blocks(), block_tags().or_fault("the block tags load")?),
+        Arc::default(),
+        Arc::from([]),
+        &(0..16).collect::<Vec<i32>>(),
+    )?;
     Ok(index)
 }
 

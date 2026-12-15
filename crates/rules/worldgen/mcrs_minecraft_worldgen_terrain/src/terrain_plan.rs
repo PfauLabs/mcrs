@@ -6,7 +6,6 @@ use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, whole_climat
 use crate::surface::{SurfaceIds, SurfaceStates};
 use crate::terrain_plan_error::TerrainPlanError;
 use crate::terrain_tables::{FillIds, PresetBiomeTables, TerrainTables, WorldIds};
-use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::climate::ParameterPoint;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome::zoom::obfuscate_seed;
@@ -24,9 +23,8 @@ use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_density_router::{
     CompileError, NoiseRouter, NoiseTerrain, RouterBuild,
 };
-use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_seed_map::{
-    BiomeTableError, ColumnBiomes, IndexInputs, StructureIndex, extent, origin_needs_spawn,
+    BiomeTableError, ColumnBiomes, StructureIndex, extent, origin_needs_spawn,
 };
 use mcrs_minecraft_worldgen_staging::RegionInputs;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -173,11 +171,6 @@ impl TerrainPlan {
     }
 
     #[must_use]
-    pub fn router(&self) -> &NoiseRouter {
-        &self.terrain.router
-    }
-
-    #[must_use]
     pub fn context(&self, min_y: i32, section_count: u32) -> TerrainContext {
         let blocks = &self.blocks;
         let biome = &self.biome_source;
@@ -207,35 +200,6 @@ impl TerrainPlan {
                 biomes: self.biomes.clone(),
                 carvers: self.carvers.clone(),
             },
-        }
-    }
-
-    #[must_use]
-    pub fn index_inputs(
-        &self,
-        ctx: &TerrainContext,
-        tables: &DimensionStructureTables,
-        world: &WorldStates,
-        climate: &[BiomeClimate],
-    ) -> IndexInputs {
-        let router = &self.terrain.router;
-        let (accessor_min_y, accessor_height) = match ctx.y_sections.first() {
-            Some(&first) => (
-                first << SectionPos::BITS,
-                (ctx.y_sections.len() as i32) << SectionPos::BITS,
-            ),
-            None => (router.noise.min_y, router.noise.height.get() as i32),
-        };
-        IndexInputs {
-            tables: Arc::new(tables.clone()),
-            seed: router.world_seed as i64,
-            terrain: Arc::clone(&self.terrain),
-            biomes: self.biomes.clone(),
-            predicates: ctx.predicates.clone(),
-            world: Arc::new(world.clone()),
-            climate: Arc::from(climate),
-            accessor_min_y,
-            accessor_height,
         }
     }
 }

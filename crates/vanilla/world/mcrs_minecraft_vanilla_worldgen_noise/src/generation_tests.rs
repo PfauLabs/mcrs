@@ -1,4 +1,4 @@
-use crate::generation_input::{GenerationInput, NoiseContext};
+use crate::generation_input::GenerationInput;
 use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_generator::generate_area;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
@@ -28,8 +29,8 @@ use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
 
-fn noise_context(ctx: &DimensionContext) -> Box<NoiseContext> {
-    Box::new(NoiseContext {
+fn noise_context(ctx: &DimensionContext) -> Box<DimensionWorldgen> {
+    Box::new(DimensionWorldgen {
         terrain: ctx.terrain.clone(),
         structures: ctx.structures.clone(),
         decoration: ctx.decoration.clone(),
@@ -1433,11 +1434,11 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         let ChunkGenerator::Noise(generator) = &entry.generator else {
             continue;
         };
-        let plan = plans
+        let worldgen = plans
             .get(key.location())
             .unwrap_or_else(|| panic!("{} has no plan", key.location()));
-        let router = plan.terrain.router();
-        let held = plan.terrain.context(0, 16).program.biomes;
+        let router = &worldgen.terrain.terrain.router;
+        let held = &worldgen.terrain.program.biomes;
         let own = column_biomes(&generator.biome_source);
         for quart in [(0, 16, 0), (300, 0, -900), (-4000, 10, 2500), (17000, 4, 9)] {
             let quart = QuartPos::new(quart.0, quart.1, quart.2);

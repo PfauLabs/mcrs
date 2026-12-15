@@ -5,14 +5,15 @@ use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::structure_place::{column_clip, place_structures};
 use crate::structures::live_sets;
-use crate::world_tables::{FeatureSources, MissingTable, WorldTables, WorldTablesError};
+use crate::world_tables::{MissingTable, WorldTables, WorldTablesError};
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_biome::{biome_climate::BiomeClimate, source::BiomeSource};
+use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
     placer::{
@@ -20,17 +21,78 @@ use mcrs_minecraft_worldgen_feature::{
     },
     proto::FeatureStepList,
 };
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_structure::{frozen::DimensionStructureTables, piece::Start};
+use mcrs_minecraft_worldgen_terrain::{
+    TerrainContext, TerrainInputs, TerrainPlan, TerrainPlanError,
+};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::{ops::Range, sync::Arc};
 use tracing::error;
 
 #[derive(Clone)]
+pub struct DimensionWorldgen {
+    pub terrain: TerrainContext,
+    pub structures: Option<Arc<StructureIndex>>,
+    pub decoration: FeatureDecoration,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DimensionWorldgenError {
+    #[error(transparent)]
+    Terrain(#[from] TerrainPlanError),
+    #[error(transparent)]
+    Features(#[from] PlanError),
+}
+
+impl DimensionWorldgen {
+    pub fn build(
+        inputs: &TerrainInputs<'_>,
+        tables: &WorldTables,
+        dimension: &ResourceLocationBuf,
+        generator: &ChunkGenerator,
+        min_y: i32,
+        section_count: u32,
+    ) -> Result<Self, DimensionWorldgenError> {
+        let carvers = TerrainPlan::carvers(inputs.tables, dimension, generator)?;
+        let decoration = FeatureDecoration::plan(
+            tables,
+            inputs.registries,
+            inputs.blocks,
+            inputs.seed,
+            dimension,
+            &carvers.generator.biome_source,
+        )?;
+        let climate = biome_climates(&tables.features.climate, inputs.registries)
+            .map_err(PlanError::FeatureProgram)?;
+        let terrain = TerrainPlan::build(inputs, dimension, carvers, &decoration.structures)?
+            .context(min_y, section_count);
+        let structures = StructureIndex::new(
+            Arc::clone(&decoration.structures),
+            Arc::clone(&terrain.terrain),
+            terrain.program.biomes.clone(),
+            terrain.predicates.clone(),
+            Arc::clone(&decoration.features.world),
+            climate,
+            &terrain.y_sections,
+        )
+        .map_err(|error| TerrainPlanError::OriginNeedsSpawn {
+            dimension: dimension.clone(),
+            set: error.set,
+        })?;
+        Ok(DimensionWorldgen {
+            terrain,
+            structures: Some(Arc::new(structures)),
+            decoration,
+        })
+    }
+}
+
+#[derive(Clone)]
 pub struct FeaturePlan {
     pub program: Arc<FeatureProgram>,
     pub world: Arc<WorldStates>,
-    pub climate: Arc<[BiomeClimate]>,
 }
 
 #[derive(Clone)]
@@ -41,7 +103,7 @@ pub struct FeatureDecoration {
 }
 
 impl FeatureDecoration {
-    pub fn plan(
+    fn plan(
         tables: &WorldTables,
         registries: &Registries,
         blocks: &Blocks,
@@ -49,32 +111,50 @@ impl FeatureDecoration {
         dimension: &ResourceLocationBuf,
         source: &BiomeSource,
     ) -> Result<Self, PlanError> {
-        let inputs = PlanInputs {
-            tables,
-            registries,
-            blocks,
-            seed,
-        };
         let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
             .ok_or(PlanError::UnknownBiomeSource)?;
-        let structures = structure_tables(&inputs, dimension, &biome_order)?;
+        let structures = structure_tables(tables, registries, dimension, &biome_order)?;
         let sources = &tables.features;
         let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
-        let program = feature_program(
-            &inputs,
-            sources,
-            dimension,
-            biome_order,
-            &structures,
+        let biome_files = registries.registry::<BiomeFile>();
+        let steps = biome_order
+            .iter()
+            .map(|id| {
+                biome_files
+                    .and_then(|biomes| biomes.get(biomes.by_name(id)?))
+                    .map(|biome| {
+                        decoration_steps(&biome.features, registries, &sources.placed_tags)
+                    })
+                    .ok_or_else(|| PlanError::UnloadedBiome(id.clone()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let entries: Vec<&[FeatureStepList]> = steps.iter().map(Vec::as_slice).collect();
+        let built =
+            build_feature_steps(&entries, &sources.loaded).map_err(PlanError::FeatureSteps)?;
+        tracing::info!(
+            %dimension,
+            steps = built.steps.len(),
+            features = built.steps.iter().map(Vec::len).sum::<usize>(),
+            "resolved the feature steps"
+        );
+        let program = FeatureProgram::build(
+            &FeatureTables {
+                features: built,
+                biome_order,
+                climate: sources.climate.clone(),
+            },
+            &sources.loaded,
+            &blocks.0,
+            registries,
+            seed as i64,
+            Some(&structures.frozen),
             &world,
-        )?;
-        let climate =
-            biome_climates(&sources.climate, registries).map_err(PlanError::FeatureProgram)?;
+        )
+        .map_err(PlanError::FeatureProgram)?;
         Ok(FeatureDecoration {
             features: FeaturePlan {
                 program: Arc::new(program),
                 world: Arc::new(world),
-                climate,
             },
             structures,
             seed,
@@ -95,11 +175,6 @@ impl FeatureDecoration {
     #[must_use]
     pub fn world_states(&self) -> &WorldStates {
         &self.features.world
-    }
-
-    #[must_use]
-    pub fn climate(&self) -> &[BiomeClimate] {
-        &self.features.climate
     }
 
     #[must_use]
@@ -216,21 +291,14 @@ fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
     );
 }
 
-pub(crate) struct PlanInputs<'a> {
-    pub(crate) tables: &'a WorldTables,
-    pub(crate) registries: &'a Registries,
-    pub(crate) blocks: &'a Blocks,
-    pub(crate) seed: u64,
-}
-
-pub(crate) fn structure_tables(
-    inputs: &PlanInputs<'_>,
+fn structure_tables(
+    tables: &WorldTables,
+    registries: &Registries,
     dimension: &ResourceLocationBuf,
     biome_order: &[ResourceLocationBuf],
 ) -> Result<Arc<DimensionStructureTables>, PlanError> {
-    let frozen = &inputs.tables.structures;
-    let biomes = inputs
-        .registries
+    let frozen = &tables.structures;
+    let biomes = registries
         .registry::<BiomeFile>()
         .ok_or(WorldTablesError::Missing(MissingTable::Structures))?;
     let mut mask = FixedBitSet::with_capacity(biomes.len());
@@ -265,47 +333,4 @@ fn decoration_steps(
                 .collect()
         })
         .collect()
-}
-
-pub(crate) fn feature_program(
-    inputs: &PlanInputs<'_>,
-    sources: &FeatureSources,
-    dimension: &ResourceLocationBuf,
-    biome_order: Vec<ResourceLocationBuf>,
-    structures: &DimensionStructureTables,
-    world: &WorldStates,
-) -> Result<FeatureProgram, PlanError> {
-    let registries = inputs.registries;
-    let biome_files = registries.registry::<BiomeFile>();
-    let steps = biome_order
-        .iter()
-        .map(|id| {
-            biome_files
-                .and_then(|biomes| biomes.get(biomes.by_name(id)?))
-                .map(|biome| decoration_steps(&biome.features, registries, &sources.placed_tags))
-                .ok_or_else(|| PlanError::UnloadedBiome(id.clone()))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let entries: Vec<&[FeatureStepList]> = steps.iter().map(Vec::as_slice).collect();
-    let built = build_feature_steps(&entries, &sources.loaded).map_err(PlanError::FeatureSteps)?;
-    tracing::info!(
-        %dimension,
-        steps = built.steps.len(),
-        features = built.steps.iter().map(Vec::len).sum::<usize>(),
-        "resolved the feature steps"
-    );
-    FeatureProgram::build(
-        &FeatureTables {
-            features: built,
-            biome_order,
-            climate: sources.climate.clone(),
-        },
-        &sources.loaded,
-        &inputs.blocks.0,
-        registries,
-        inputs.seed as i64,
-        Some(&structures.frozen),
-        world,
-    )
-    .map_err(PlanError::FeatureProgram)
 }

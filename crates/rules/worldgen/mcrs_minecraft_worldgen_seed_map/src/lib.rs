@@ -28,6 +28,6 @@ pub use nearest_biome::nearest_biome;
 pub use probe_lattice::ProbeLattice;
 pub use seed_map::SeedMap;
 pub use structure_index::{
-    IndexInputs, MAX_STRUCTURE_DISTANCE, OriginNeedsSpawn, StartBuffers, StartTile, StructureIndex,
+    MAX_STRUCTURE_DISTANCE, OriginNeedsSpawn, StartBuffers, StartTile, StructureIndex,
     origin_needs_spawn,
 };

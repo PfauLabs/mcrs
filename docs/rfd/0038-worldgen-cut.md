@@ -364,7 +364,7 @@ the crate root re-exports their items.
 
 | File of the new crate | Items | From | The reader below the generator |
 |---|---|---|---|
-| `structure_index` | `StructureIndex`, `BiomeLookup`, `StartTile`, `MAX_STRUCTURE_DISTANCE`, `first_free_kind`, the private items of the file; new: `IndexInputs`, `OriginNeedsSpawn`, `origin_needs_spawn` | `structures/index.rs` | `locate.rs` |
+| `structure_index` | `StructureIndex`, `BiomeLookup`, `StartTile`, `MAX_STRUCTURE_DISTANCE`, `first_free_kind`, the private items of the file; new: `OriginNeedsSpawn`, `origin_needs_spawn` | `structures/index.rs` | `locate.rs` |
 | `nearest_biome` | `nearest_biome` and its 2 cases | `structures/nearest_biome.rs` | `locate.rs` |
 | `multi_noise_biomes` | `MultiNoiseBiomeTable`, `BiomeNames` and its implementation, `BiomeTableError`, `UnknownEntry`, `narrow_biome`, `climate_target_at` | `multi_noise_biomes.rs`, `modern_carvers.rs` | `structure_index` |
 | `end_biomes` | `EndBiomes`, its methods, `is_central_end_chunk` | `end_biome_grid.rs` | `structure_index` |
@@ -489,17 +489,16 @@ of them are in the items that move. The table gives each one.
 *The parameter shapes.* The lint `mcrs::too_many_arguments` allows seven parameters. Two items
 that move have an expectation for it, and the new crate gets none.
 
-- `StructureIndex::new` has nine parameters. It takes one value `IndexInputs` with nine public
-  fields, as `freeze` takes `StructureInputs`. The index holds that value and the ring sets.
-  `IndexInputs` lives in `structure_index.rs`, its one user.
+- `StructureIndex::new` has seven parameters. It takes the y sections of the dimension in place
+  of the accessor bottom and height, and it reads the seed from the router. The index holds its
+  inputs as fields, and the ring sets.
 - `base_height` has eight parameters. The predicates and the kind become one parameter
   `opaque: impl Fn(VoxelId) -> bool`, which gives seven. `free_height` passes the test of
   `first_free_kind`. The function then names no item of `heightmap`.
 - `base_column` returns the pair `(i32, Vec<VoxelId>)` today. It becomes a public item of a
   new crate, so it returns the struct `ColumnStates` with the fields `min_y` and `states`. The
   type `BaseColumn` of `worldgen_structure` has the name that is taken.
-- `OriginNeedsSpawn` implements `Display` and `Error`. `IndexInputs` is not `non_exhaustive`,
-  because its callers build it.
+- `OriginNeedsSpawn` implements `Display` and `Error`.
 - Two expectations of `mcrs::too_many_arguments` leave. `.lint-expectations` holds 55 today,
   and the debt check of `xtask` gives the new count.
 

@@ -20,8 +20,8 @@ use mcrs_minecraft_registry_fixtures::corpus_climate;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_seed_map::base_height;
-use mcrs_minecraft_worldgen_seed_map::{IndexInputs, StructureIndex};
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, StructureKind};
 use mcrs_minecraft_worldgen_structure::site::Site;
 
@@ -190,19 +190,17 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> Checked<Structure
         live: live_sets(frozen, &mask)?,
     };
     let biomes = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(source);
-    StructureIndex::new(IndexInputs {
-        tables: Arc::new(tables),
-        seed,
-        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64)?),
+    StructureIndex::new(
+        Arc::new(tables),
+        Arc::new(build_settings_router(dimension.settings, seed as u64)?),
         biomes,
-        predicates: heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
-        world: Arc::clone(
-            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
-        ),
-        climate: Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        accessor_min_y: dimension.accessor_min_y,
-        accessor_height: dimension.accessor_height,
-    })
+        heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
+        Arc::clone(mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states()),
+        Arc::clone(corpus_climate().or_fault("the corpus climate")?),
+        &((dimension.accessor_min_y >> 4)
+            ..((dimension.accessor_min_y + dimension.accessor_height) >> 4))
+            .collect::<Vec<i32>>(),
+    )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
 

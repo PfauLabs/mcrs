@@ -22,7 +22,7 @@ use mcrs_minecraft_worldgen_terrain::{
 
 use mcrs_minecraft_worldgen_staging::SectionData;
 
-use mcrs_minecraft_worldgen_seed_map::{IndexInputs, StructureIndex};
+use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
@@ -108,17 +108,15 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         live: live_sets(frozen, &mask).expect("every set names a frozen structure"),
     };
     let tables = Arc::new(tables);
-    let index = StructureIndex::new(IndexInputs {
-        tables: Arc::clone(&tables),
-        seed: seed as i64,
-        terrain: Arc::clone(&ctx.terrain.terrain),
-        biomes: ColumnBiomes::Fixed(biome.narrow().unwrap()),
-        predicates: ctx.terrain.predicates.clone(),
-        world: Arc::clone(&ctx.decoration.features.world),
-        climate: Arc::clone(corpus_climate().unwrap()),
-        accessor_min_y: -64,
-        accessor_height: 384,
-    })
+    let index = StructureIndex::new(
+        Arc::clone(&tables),
+        Arc::clone(&ctx.terrain.terrain),
+        ColumnBiomes::Fixed(biome.narrow().unwrap()),
+        ctx.terrain.predicates.clone(),
+        Arc::clone(&ctx.decoration.features.world),
+        Arc::clone(corpus_climate().unwrap()),
+        &(-4..20).collect::<Vec<i32>>(),
+    )
     .expect("the corpus places no set at the origin");
     let wanted = frozen.structure_ids[&ResourceLocationBuf::read(structure).unwrap()];
     let (pos, _) = index

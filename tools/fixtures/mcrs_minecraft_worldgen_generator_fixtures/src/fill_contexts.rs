@@ -38,7 +38,6 @@ impl DimensionContext {
             features: FeaturePlan {
                 program,
                 world: Arc::clone(world_states()),
-                climate: Arc::from([]),
             },
             ..self.decoration.clone()
         }
@@ -53,7 +52,6 @@ pub fn feature_decoration(
         features: FeaturePlan {
             program: features.unwrap_or_else(empty_program),
             world: Arc::clone(world_states()),
-            climate: Arc::from([]),
         },
         structures: Arc::new(
             mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables {

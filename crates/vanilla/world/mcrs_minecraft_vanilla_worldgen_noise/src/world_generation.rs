@@ -9,15 +9,14 @@ use bevy_ecs::world::World;
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
 use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_minecraft_worldgen_seed_map::SeedMap;
 use mcrs_voxel::SectionPos;
 use tracing::error;
 
-use crate::generation_input::{GenerationInput, NoiseContext};
+use crate::generation_input::GenerationInput;
 use crate::generation_stage::{
     GenerationStage, IN_FLIGHT_PER_THREAD, SchedulerConfig, available_threads,
 };
-use crate::plan_dimensions::{DimensionDecorations, DimensionPlans};
+use crate::plan_dimensions::DimensionPlans;
 
 #[derive(Component)]
 pub struct WorldGeneration {
@@ -37,38 +36,14 @@ pub(crate) fn build_world_generation(
     host: &mut World,
     label: Entity,
     build: &DimensionBuild<'_>,
-    cell: &World,
+    _cell: &World,
 ) {
-    let dimension = build.dimension.location();
-    let Some(terrain) = host
+    let Some(worldgen) = host
         .get_resource::<DimensionPlans>()
-        .and_then(|plans| plans.0.get(dimension))
-        .map(|plan| {
-            plan.terrain
-                .context(build.type_config.min_y, build.type_config.section_count)
-        })
+        .and_then(|plans| plans.0.get(build.dimension.location()))
+        .cloned()
     else {
         return;
-    };
-    let taken = host
-        .get_resource_mut::<DimensionDecorations>()
-        .and_then(|mut decorations| decorations.take(dimension));
-    let decoration = if let Some(decoration) = taken {
-        decoration
-    } else {
-        let Some(decorations) = host.get_resource::<DimensionDecorations>() else {
-            error!(%dimension, "the dimension has a plan but no decorations; it will generate nothing");
-            return;
-        };
-        let Some(decoration) = decorations.plan_again(host, build) else {
-            return;
-        };
-        decoration
-    };
-    let context = NoiseContext {
-        terrain,
-        structures: cell.get_resource::<SeedMap>().map(SeedMap::shared),
-        decoration,
     };
     let first = build.type_config.min_y >> SectionPos::BITS;
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
@@ -90,7 +65,7 @@ pub(crate) fn build_world_generation(
         return;
     }
     let mut link = Link::new(GenerationStage::new(config, rows), Placement::Thread);
-    link.send(GenerationInput::Context(Box::new(context)));
+    link.send(GenerationInput::Context(Box::new(worldgen)));
     entity.insert(WorldGeneration { link });
 }
 

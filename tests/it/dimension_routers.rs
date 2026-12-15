@@ -43,7 +43,7 @@ fn every_noise_dimension_reaches_its_sub_app_with_a_router() {
     }
     let block_of = |name: &str| {
         let id = ResourceLocationBuf::read(name).unwrap();
-        let router = plans[&id].terrain.router();
+        let router = &plans[&id].terrain.terrain.router;
         (router.default_block_state, router.default_fluid_state)
     };
     assert_ne!(

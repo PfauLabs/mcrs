@@ -304,17 +304,18 @@ survives, as in the generator today. The survival table is in `placer/survive.rs
 The caller gives a closure that calls `FeatureDecoration::run`. `merge_column` takes the block
 entity mask of the world states as a plain parameter.
 
-**Where the structure index is built.** The cell builder of `vanilla_worldgen_noise` builds the
-index. The y sections of a dimension exist only there. It does these steps for each dimension:
+**Where the structure index is built.** `DimensionWorldgen::build` of the generator builds the
+index, one time for each dimension. The plan system of `vanilla_worldgen_noise` calls it with the
+y extent of the dimension type. It does these steps:
 
-1. It calls `TerrainPlan::context(min_y, section_count)`. This gives the `TerrainContext`.
-2. It calls `TerrainPlan::index_inputs`. This method takes the context, and the structure
-   tables, the world states and the climate table of the decoration.
-3. It calls `StructureIndex::new` and inserts `SeedMap`. For an error it writes an `error!` line
-   and inserts no `SeedMap`, as `FillContext::build` does today.
+1. It calls `TerrainPlan::carvers`, then `FeatureDecoration::plan`.
+2. It calls `TerrainPlan::build`, then `TerrainPlan::context(min_y, section_count)`. This gives
+   the `TerrainContext`.
+3. It calls `StructureIndex::new` with the context, the structure tables, the world states and
+   the climate table. An error stops the plan of the dimension.
 
-The noise plugin names `worldgen_staging`, `worldgen_terrain`, `worldgen_seed_map` and the
-generator. It gets the three inputs of the index from `FeatureDecoration`.
+`DimensionWorldgen` holds the `TerrainContext`, the index and the `FeatureDecoration`. The cell
+builder inserts `SeedMap` from the index of the plan.
 
 The decoration side needs no index. `place_structures` takes `&FrozenStructures` in place of
 `&StructureIndex`. `places_in` becomes a method of `DimensionStructureTables` in `frozen.rs` of
@@ -472,9 +473,8 @@ the caches and the material scratch, and it has the method `warm_columns`. `Gene
 its own column, `DecorationScratch` and the ring cubes. `vanilla_worldgen` already keeps a pool for
 the fills and a pool for the runs, so the memory does not change.
 
-`DimensionPlan` holds a `TerrainPlan`, the structure tables, the world states and the feature
-program. `DimensionPlan::fill_context` calls `TerrainPlan::context` and `TerrainPlan::index_inputs`,
-and then `StructureIndex::new`. It then writes the struct literal of `FillContext`.
+`DimensionWorldgen::build` calls `TerrainPlan::context` and then `StructureIndex::new`. It
+writes the struct literal of `DimensionWorldgen`.
 `FillContext::build` and its expectation `too_many_arguments` are deleted.
 
 The callers change in `generation_dispatch.rs`, `generation_stage.rs` and `generation_tests.rs` of

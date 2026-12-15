@@ -1,79 +1,27 @@
 use std::collections::BTreeMap;
 
 use bevy_app::AppExit;
-use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource, World};
+use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimension::DimensionList;
+use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfig};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
-use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
-use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
+use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, DimensionWorldgenError};
 use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
 use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 use mcrs_minecraft_worldgen_terrain::{
-    MissingTerrainTable, TerrainInputs, TerrainPlan, TerrainPlanError, TerrainTables,
+    MissingTerrainTable, TerrainInputs, TerrainPlanError, TerrainTables,
 };
 use tracing::{error, warn};
 
-pub struct DimensionPlan {
-    pub terrain: TerrainPlan,
-}
-
 #[derive(Resource, Default)]
-pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionPlan>);
-
-#[derive(Resource)]
-pub(crate) struct DimensionDecorations {
-    tables: WorldTables,
-    planned: BTreeMap<ResourceLocationBuf, FeatureDecoration>,
-}
-
-impl DimensionDecorations {
-    pub(crate) fn get(&self, dimension: &ResourceLocationBuf) -> Option<&FeatureDecoration> {
-        self.planned.get(dimension)
-    }
-
-    pub(crate) fn take(&mut self, dimension: &ResourceLocationBuf) -> Option<FeatureDecoration> {
-        self.planned.remove(dimension)
-    }
-
-    pub(crate) fn plan_again(
-        &self,
-        host: &World,
-        build: &DimensionBuild<'_>,
-    ) -> Option<FeatureDecoration> {
-        let location = build.dimension.location();
-        let (Some(registries), Some(blocks), Some(seed), Some(list), Some(generators)) = (
-            host.get_resource::<CurrentRegistries>(),
-            host.get_resource::<Blocks>(),
-            host.get_resource::<WorldSeed>(),
-            host.get_resource::<DimensionList>(),
-            host.get_resource::<DimensionGenerators>(),
-        ) else {
-            error!(dimension = %location, "the inputs of the decoration plan are gone; it will not decorate");
-            return None;
-        };
-        let Some(ChunkGenerator::Noise(noise)) = generators.get(list, build.dimension) else {
-            error!(dimension = %location, "the dimension has no noise generator; it will not decorate");
-            return None;
-        };
-        FeatureDecoration::plan(
-            &self.tables,
-            registries,
-            blocks,
-            seed.0,
-            location,
-            &noise.biome_source,
-        )
-        .inspect_err(|error| error!(dimension = %location, "{error}"))
-        .ok()
-    }
-}
+pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Unplanned {
@@ -116,16 +64,23 @@ pub(crate) fn build_dimension_plans(
     }
 
     let mut plans = DimensionPlans::default();
-    let mut planned = BTreeMap::new();
-    for key in list.keys().iter() {
+    for (key, dimension_type) in list.iter() {
         let dimension = key.location();
         let Some(generator) = dimensions.get(&list, key) else {
             warn!(%dimension, "no noise router for this dimension; it will generate nothing");
             continue;
         };
-        let ChunkGenerator::Noise(noise) = generator else {
+        let ChunkGenerator::Noise(_) = generator else {
             continue;
         };
+        let Some(file) = registries
+            .registry::<DimensionTypeFile>()
+            .and_then(|types| types.get(dimension_type))
+        else {
+            error!(%dimension, "the dimension names a dimension type the registry does not hold; it will generate nothing");
+            continue;
+        };
+        let config = DimensionTypeConfig::new(file.min_y, file.height);
         let build = *next_build;
         *next_build = build.next();
         let inputs = TerrainInputs {
@@ -135,47 +90,32 @@ pub(crate) fn build_dimension_plans(
             seed: seed.0,
             build,
         };
-        let carvers = match TerrainPlan::carvers(&terrain_tables, dimension, generator) {
-            Ok(carvers) => carvers,
-            Err(error) => match unplanned(dimension, &error) {
-                Unplanned::Skip => continue,
-                Unplanned::Exit => {
-                    exit.write(AppExit::error());
-                    return;
-                }
-            },
-        };
-        let decoration = match FeatureDecoration::plan(
+        match DimensionWorldgen::build(
+            &inputs,
             &tables,
-            &registries,
-            &blocks,
-            seed.0,
             dimension,
-            &noise.biome_source,
+            generator,
+            config.min_y,
+            config.section_count,
         ) {
-            Ok(decoration) => decoration,
-            Err(error) => {
-                error!(%dimension, "{error}");
-                exit.write(AppExit::error());
-                return;
+            Ok(worldgen) => {
+                plans.0.insert(dimension.clone(), worldgen);
             }
-        };
-        match TerrainPlan::build(&inputs, dimension, carvers, &decoration.structures) {
-            Ok(terrain) => {
-                plans.0.insert(dimension.clone(), DimensionPlan { terrain });
-                planned.insert(dimension.clone(), decoration);
-            }
-            Err(error) => match unplanned(dimension, &error) {
+            Err(DimensionWorldgenError::Terrain(error)) => match unplanned(dimension, &error) {
                 Unplanned::Skip => {}
                 Unplanned::Exit => {
                     exit.write(AppExit::error());
                     return;
                 }
             },
+            Err(DimensionWorldgenError::Features(error)) => {
+                error!(%dimension, "{error}");
+                exit.write(AppExit::error());
+                return;
+            }
         }
     }
     commands.insert_resource(plans);
-    commands.insert_resource(DimensionDecorations { tables, planned });
 }
 
 fn unplanned(dimension: &ResourceLocationBuf, error: &TerrainPlanError) -> Unplanned {

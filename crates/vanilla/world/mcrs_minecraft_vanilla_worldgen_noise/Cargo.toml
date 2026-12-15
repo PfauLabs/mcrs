@@ -26,6 +26,7 @@ mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
+mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_columns.workspace = true

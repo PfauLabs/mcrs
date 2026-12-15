@@ -31,7 +31,8 @@ use std::sync::Arc;
 use tracing::{error, trace, warn};
 
 use crate::generated_ticks;
-use crate::generation_input::{GenerationInput, NoiseContext};
+use crate::generation_input::GenerationInput;
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
 pub(crate) struct ColumnKey {
@@ -86,7 +87,7 @@ impl Default for SchedulerConfig {
 }
 
 pub(crate) struct GenerationStage {
-    pub(crate) ctx: Option<Arc<NoiseContext>>,
+    pub(crate) ctx: Option<Arc<DimensionWorldgen>>,
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
@@ -600,7 +601,7 @@ impl GenerationStage {
 }
 
 fn structures_for(
-    ctx: &NoiseContext,
+    ctx: &DimensionWorldgen,
     planner: &GenerationPlanner,
     column: ColumnPos,
 ) -> ChunkStructures {
@@ -723,7 +724,7 @@ struct GroupFill {
 }
 
 struct DispatchBatch<'a> {
-    ctx: &'a Arc<NoiseContext>,
+    ctx: &'a Arc<DimensionWorldgen>,
     fills: Vec<(ColumnPos, ColumnPlan)>,
     jobs: Vec<PlanJob>,
 }
@@ -828,7 +829,7 @@ impl GenerationStage {
         }
     }
 
-    fn prefetch_plans(&mut self, ctx: &NoiseContext, jobs: &mut Vec<PlanJob>) {
+    fn prefetch_plans(&mut self, ctx: &DimensionWorldgen, jobs: &mut Vec<PlanJob>) {
         let inputs = ctx.terrain.plan_inputs(ctx.structures.as_deref());
         let reach = self.fill_reach();
         self.prefetch.sort_unstable();
@@ -854,7 +855,12 @@ impl GenerationStage {
             .push(id, InFlightStage::Column(col), Some(task));
     }
 
-    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<NoiseContext>, job: PlanJob) {
+    fn spawn_plan(
+        &mut self,
+        step: &mut Step<'_, Self>,
+        ctx: &Arc<DimensionWorldgen>,
+        job: PlanJob,
+    ) {
         let end = step.begin_task();
         let id = end.id();
         let ticket = job.ticket();
@@ -877,7 +883,7 @@ impl GenerationStage {
 
     fn plan_fill(
         &mut self,
-        ctx: &NoiseContext,
+        ctx: &DimensionWorldgen,
         col: ColumnPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Option<ColumnPlan> {
@@ -888,7 +894,7 @@ impl GenerationStage {
     fn spawn_fill_groups(
         &mut self,
         step: &mut Step<'_, Self>,
-        ctx: &Arc<NoiseContext>,
+        ctx: &Arc<DimensionWorldgen>,
         groups: Vec<Vec<(ColumnPos, ColumnPlan)>>,
     ) {
         let mut fills = Vec::with_capacity(groups.iter().map(Vec::len).sum());

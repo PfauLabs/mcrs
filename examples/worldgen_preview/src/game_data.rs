@@ -25,11 +25,11 @@ use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_feature::template::decode_template;
-use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
+use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, FeatureDecoration};
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
-use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainPlan, TerrainTables};
+use mcrs_minecraft_worldgen_terrain::{TerrainContext, TerrainInputs, TerrainTables};
 
 use crate::arguments::Arguments;
 
@@ -39,28 +39,8 @@ pub struct GameData {
     pub min_y: i32,
     pub height: u32,
     pub terrain: TerrainContext,
-    pub structures: Option<StructureIndex>,
+    pub structures: Option<Arc<StructureIndex>>,
     pub decoration: FeatureDecoration,
-}
-
-fn structure_index(
-    plan: &TerrainPlan,
-    terrain: &TerrainContext,
-    decoration: &FeatureDecoration,
-) -> Option<StructureIndex> {
-    let inputs = plan.index_inputs(
-        terrain,
-        &decoration.structures,
-        decoration.world_states(),
-        decoration.climate(),
-    );
-    match StructureIndex::new(inputs) {
-        Ok(index) => Some(index),
-        Err(error) => {
-            eprintln!("the dimension has no structure index: {error}");
-            None
-        }
-    }
 }
 
 impl GameData {
@@ -125,24 +105,18 @@ impl GameData {
             seed: arguments.seed,
             build: RouterBuild::default(),
         };
-        let carvers =
-            TerrainPlan::carvers(&terrain_tables, &arguments.dimension, &entry.generator)?;
-        let decoration = FeatureDecoration::plan(
-            &tables,
-            &registries,
-            &blocks,
-            arguments.seed,
-            &arguments.dimension,
-            &carvers.generator.biome_source,
-        )?;
-        let plan = TerrainPlan::build(
+        let DimensionWorldgen {
+            terrain,
+            structures,
+            decoration,
+        } = DimensionWorldgen::build(
             &inputs,
+            &tables,
             &arguments.dimension,
-            carvers,
-            &decoration.structures,
+            &entry.generator,
+            dimension_type.min_y,
+            dimension_type.height >> 4,
         )?;
-        let terrain = plan.context(dimension_type.min_y, dimension_type.height >> 4);
-        let structures = structure_index(&plan, &terrain, &decoration);
         let biome_names = registries
             .registry::<BiomeFile>()
             .context("the registries hold no biomes")?
