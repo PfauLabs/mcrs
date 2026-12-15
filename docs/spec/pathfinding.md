@@ -802,8 +802,8 @@ tick of a jump, and to false in each other tick. PHY-INP-004 then applies the ju
 **PATH-MOV-004** (`design`, semantic, confidence: medium). The guidance writes the result of the
 move control and the jump control into the walker row of `mcrs_minecraft_motion_state` in this way:
 
-- It runs in the tile task, before `tick_entity` of the row, in each tick in which the mob has a
-  navigation.
+- It runs in the one AI pass of the dimension world, before the simulation step of the tick, in
+  each tick in which the mob has a navigation.
 - It sets `Living::steering` in each such tick to `Steering { input, jump, speed }`. `input` has
   `sideways = f32(old sideways × 0.98F)`, `vertical = 0` and `forward` from the operation. `jump`
   is the value of the jump control. `speed` is the mob speed; a step that does not set the mob speed
@@ -891,8 +891,8 @@ PATH-DEV-002.
 
 **PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
 run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
-issue tick plus 1 (AIT-LAG-002). In the exact-parity mode, the search applies at once
-(AIT-LAG-011).
+issue tick plus 1 (AIT-LAG-002). In the exact-parity mode of AIT-LAG-011, the search applies at
+once. That mode is open (`entity-ai-timing.md`, U6).
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.

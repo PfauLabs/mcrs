@@ -105,8 +105,8 @@ this server. Section 10 gives the experiments.
   entity pass of the same tick. A write from another cell can apply in the apply step of the next
   tick (PHY-CMP-015). A claim does not apply at the merge point. It enters the
   arbitration of PHY-CMP-017.
-- **Player table**: the positions of all players of one dimension at the end of the previous tick,
-  in the order of their UUID. Each cell has the same copy (AIT-CDN-002).
+- **Player table**: the positions of all players of one dimension after the client input of tick
+  `T`, in the order of their UUID. Each cell has the same copy (AIT-CDN-002).
 - **Cadence class**: a group of mobs that use one reduced cadence (AIT-CDN-003).
 
 ### 0.2 Provenance
@@ -758,9 +758,9 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 **AIT-DEC-008** The AI state is a part of the state of its entity. These rules apply to it:
 
 - It exists from the tick in which the entity gets its AI to the removal of the entity.
-- A save of the entity holds it, and a load of the entity restores it.
+- A save of the entity holds it, and a load of the entity restores it. This part is open (U5).
 - A move of the entity to another cell carries it. The decisions after the move are equal to the
-  decisions with no move.
+  decisions with no move. This part is open (U5).
 - It does not depend on the division of the world into cells.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
@@ -993,7 +993,7 @@ A reduced rate for far mobs is visible in mob farms and in villages. Other serve
 that reason. Thus this server keeps the vanilla periods by default.
 
 **AIT-CDN-002** Each cell keeps the player table of each dimension. The table holds the position of
-each player at the end of the previous tick, with the flags spectator and alive. `mob-goals.md`,
+each player after the client input of tick `T`, with the flags spectator and alive. `mob-goals.md`,
 GOAL-QRY-005, adds the values that the goals read. The coordinator sends each change to each cell at
 the sync point. Thus the table is the same in each cell and in each division of the world. The
 nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
@@ -1157,9 +1157,12 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: closed. The AI state is a part of the state of its entity. A save and a move to
-  another cell carry it (AIT-DEC-008).
-- **U6**: closed. The exact-parity mode has the delay 0, as AIT-LAG-011 requires.
+- **U5**: AIT-DEC-008 requires that a save and a move to another cell carry the AI state. The save
+  shape of the AI state has no rule. No save and no move carries the AI state now. A mob that enters
+  a dimension world again gets a new AI state, as at its first admission. Thus the decisions after a
+  load or a move can differ from the decisions with no load or move.
+- **U6**: AIT-LAG-011 requires the delay 0 in the exact-parity mode. No exact-parity mode exists
+  now, and no setting gives the delay 0. Each decision applies with the delay 1.
 - **U7**: the path search of the decision run reads the blocks of the copy of PHY-CMP-009. The
   vanilla path search reads the live world. A block change in the same tick can give a different
   path.
