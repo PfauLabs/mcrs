@@ -2,7 +2,8 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_brain::{BrainState, MobAi};
+use mcrs_minecraft_engine_brain::{BrainState, MobMind};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_goals::VanillaBrain;
 use mcrs_minecraft_protocol::Bounded;
@@ -55,6 +56,14 @@ fn pig_panics(brain: &VanillaBrain) -> bool {
         VanillaBrain::Chicken(brain) => brain.selector(),
     };
     selector.is_running(PANIC)
+}
+
+fn any_pig_panics(server: &mut PlayServer) -> bool {
+    let world = server.world();
+    world
+        .query::<&MobMind<VanillaBrain>>()
+        .iter(world)
+        .any(|mind| pig_panics(&mind.0))
 }
 
 fn horizontal_distance(from: DVec3, to: DVec3) -> f64 {
@@ -111,11 +120,7 @@ fn a_cactus_hit_makes_a_resting_pig_panic_and_run() {
     let mut panicked = false;
     for _ in 0..10 {
         server.ticks(operator, 1);
-        let ai = server.world().resource::<MobAi<VanillaBrain>>();
-        panicked |= ai
-            .stage()
-            .tiles()
-            .any(|(_, brains)| brains.iter().any(|entry| pig_panics(entry.brain)));
+        panicked |= any_pig_panics(&mut server);
     }
     assert!(panicked, "the hit starts the panic within 10 ticks");
     server.ticks(operator, 40);
@@ -163,12 +168,7 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
         }
         for _ in 0..80 {
             server.ticks(operator, 1);
-            let ai = server.world().resource::<MobAi<VanillaBrain>>();
-            let panics = ai
-                .stage()
-                .tiles()
-                .any(|(_, brains)| brains.iter().any(|entry| pig_panics(entry.brain)));
-            assert!(!panics, "drown is not a panic cause");
+            assert!(!any_pig_panics(&mut server), "drown is not a panic cause");
         }
         let now = pig_positions(&mut server);
         farthest = farthest.max(horizontal_distance(rested[0], now[0]));
@@ -213,16 +213,11 @@ fn summoned_cows_sheep_and_chickens_get_their_brains_and_stroll() {
             kind.entity_type
         );
     }
-    let mobs = mob_entities(&mut server);
-    let ai = server.world().resource::<MobAi<VanillaBrain>>();
+    let world = server.world();
     let mut brains = 0;
-    for entry in ai.stage().tiles().flat_map(|(_, brains)| brains.iter()) {
-        let kind = mobs
-            .iter()
-            .find(|mob| mob.id == entry.mob)
-            .map(|mob| mob.mob.kind)
-            .unwrap();
-        let expected = match entry.brain {
+    for (mob, mind) in world.query::<(&Mob, &MobMind<VanillaBrain>)>().iter(world) {
+        let kind = mob.kind;
+        let expected = match &mind.0 {
             VanillaBrain::Pig(_) => &EntityTypeData::PIG,
             VanillaBrain::Cow(_) => &EntityTypeData::COW,
             VanillaBrain::Sheep(_) => &EntityTypeData::SHEEP,

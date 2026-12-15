@@ -30,12 +30,7 @@ pub(crate) fn build_dimension_mobs(_: &World, _: &DimensionBuild<'_>, sub_app: &
     sub_app.configure_sets(FixedUpdate, BlockSimulationSet.before(DamageSet::Collect));
     sub_app.configure_sets(
         FixedUpdate,
-        (
-            MotionSteps,
-            MobBrainSet::Prepare,
-            MobBrainSet::Stage,
-            ItemEntitySet,
-        )
+        (MotionSteps, MobBrainSet, ItemEntitySet)
             .distributive_run_if(tick_runs_normally)
             .in_set(GameTickSystems),
     );

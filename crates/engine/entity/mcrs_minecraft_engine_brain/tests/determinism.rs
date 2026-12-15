@@ -9,13 +9,14 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
 use glam::DVec3;
 use mcrs_minecraft_brain_stage::PanicCauses;
-use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_engine_brain::BrainPanicCauses;
+use mcrs_minecraft_engine_brain::BrainWake;
 use mcrs_minecraft_engine_brain::MobAi;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
+use mcrs_minecraft_engine_brain::MobMind;
 use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -92,7 +93,11 @@ impl Run {
         scene
             .app
             .add_plugins(MobBrainPlugin::new(pig_brain, PANIC_CAUSES));
-        let ai = MobAi::new(StageConfig::new(WorldSeed(42)), pig_brain);
+        let ai = MobAi::new(
+            WorldSeed(42),
+            MobBrainPlugin::<PigBrain>::DEFAULT_MAX_LAG,
+            pig_brain,
+        );
         let world = scene.app.world_mut();
         world.insert_resource(BrainPanicCauses::<PigBrain>::new(PanicCauses::new([
             CACTUS,
@@ -191,17 +196,14 @@ impl Run {
                 .hash(&mut hasher);
             }
         }
-        let mut entries: Vec<_> = self
-            .ai()
-            .stage()
-            .tiles()
-            .flat_map(|(_, brains)| brains.iter())
-            .collect();
-        entries.sort_unstable_by_key(|entry| entry.key);
-        for entry in entries {
-            entry.mob.hash(&mut hasher);
-            entry.wake.hash(&mut hasher);
-            entry.brain.hash(&mut hasher);
+        let world = self.scene.app.world_mut();
+        let mut query = world.query::<(&MotionState, &MotionId, &BrainWake, &MobMind<PigBrain>)>();
+        let mut entries: Vec<_> = query.iter(world).collect();
+        entries.sort_unstable_by_key(|(state, ..)| state.0.key);
+        for (_, id, wake, mind) in entries {
+            id.0.hash(&mut hasher);
+            wake.tick.hash(&mut hasher);
+            mind.0.hash(&mut hasher);
         }
         hasher.finish()
     }
@@ -249,7 +251,7 @@ fn run_orders(ticks: u64, orders: &[Vec<u32>]) -> Crowd {
     Crowd {
         hash,
         walked,
-        evaluations: runs[0].ai().stage().evaluations(),
+        evaluations: runs[0].ai().evaluations(),
     }
 }
 

@@ -6300,7 +6300,6 @@ dependencies = [
  "mcrs_minecraft_mob_control",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_motion_state",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_field",

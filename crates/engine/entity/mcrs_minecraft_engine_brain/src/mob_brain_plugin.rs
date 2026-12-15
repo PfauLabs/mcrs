@@ -1,70 +1,60 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
-use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
-use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
-use bevy_ecs::prelude::With;
 use bevy_ecs::schedule::IntoScheduleConfigs;
-use bevy_ecs::schedule::SystemCondition;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::schedule::common_conditions::resource_exists_and_changed;
 use bevy_ecs::system::Commands;
-use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use bevy_ecs::system::Single;
-use bevy_tasks::ComputeTaskPool;
-use bevy_utils::Parallel;
+use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::MobBrain;
-use mcrs_minecraft_brain_stage::AiDelay;
-use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
-use mcrs_minecraft_engine_section::{DimensionView, WorldView};
+use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 
 use crate::BlockGoalWorld;
+use crate::BrainCadence;
 use crate::BrainState;
+use crate::BrainWake;
 use crate::MobAi;
+use crate::MobMind;
+use crate::PendingIntents;
 use crate::ai_window::AiWindow;
 use crate::brain_panic_causes::BrainPanicCauses;
-use crate::mob_ai::Arrival;
-use crate::mob_ai::BrainOut;
-use crate::mob_ai::Thinking;
-use crate::player_table::Players;
-use crate::player_table::player_table;
+use crate::player_table::BrainPlayers;
+use crate::player_table::rebuild_players;
+use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
 pub struct MobBrainPlugin<B> {
     pub max_lag: u8,
-    pub delay: AiDelay,
     pub brain_for: fn(&'static EntityTypeData) -> Option<B>,
     pub panic_causes: TagKey<'static, DamageType>,
 }
 
 impl<B> MobBrainPlugin<B> {
+    pub const DEFAULT_MAX_LAG: u8 = 2;
+
     #[must_use]
     pub fn new(
         brain_for: fn(&'static EntityTypeData) -> Option<B>,
         panic_causes: TagKey<'static, DamageType>,
     ) -> Self {
         Self {
-            max_lag: StageConfig::DEFAULT_MAX_LAG,
-            delay: AiDelay::AtLeast(1),
+            max_lag: Self::DEFAULT_MAX_LAG,
             brain_for,
             panic_causes,
         }
@@ -72,9 +62,23 @@ impl<B> MobBrainPlugin<B> {
 }
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum MobBrainSet {
-    Prepare,
-    Stage,
+pub struct MobBrainSet;
+
+struct BrainPlayersPlugin;
+
+impl Plugin for BrainPlayersPlugin {
+    fn build(&self, app: &mut App) {
+        app.configure_sets(
+            FixedUpdate,
+            MobBrainSet
+                .after(TickSet::ClientInput)
+                .after(DamageSet::PacketReport)
+                .before(TickSet::Simulate)
+                .run_if(resource_exists::<PhysicsTables>),
+        );
+        app.init_resource::<BrainPlayers>();
+        app.add_systems(FixedUpdate, rebuild_players.in_set(MobBrainSet));
+    }
 }
 
 impl<B> Plugin for MobBrainPlugin<B>
@@ -82,31 +86,23 @@ where
     B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     fn build(&self, app: &mut App) {
-        let ready = resource_exists::<PhysicsTables>.and_then(resource_exists::<MobAi<B>>);
-        app.configure_sets(
-            FixedUpdate,
-            (
-                MobBrainSet::Prepare
-                    .after(TickSet::ClientInput)
-                    .after(DamageSet::PacketReport)
-                    .before(TickSet::Simulate)
-                    .run_if(ready.clone()),
-                MobBrainSet::Stage.in_set(TickSet::Simulate).run_if(ready),
-            ),
-        );
+        if !app.is_plugin_added::<BrainPlayersPlugin>() {
+            app.add_plugins(BrainPlayersPlugin);
+        }
         app.init_resource::<BrainPanicCauses<B>>();
         app.init_resource::<AiWindow<B>>();
         app.add_observer(admit_brain::<B>);
-        app.add_observer(release_brain::<B>);
         app.add_systems(
             FixedUpdate,
             (
                 set_panic_causes::<B>(self.panic_causes)
                     .run_if(resource_exists_and_changed::<CurrentRegistries>)
                     .after(TickSet::ClientInput)
-                    .before(MobBrainSet::Prepare),
-                prepare::<B>.in_set(MobBrainSet::Prepare),
-                run_stage::<B>.in_set(MobBrainSet::Stage),
+                    .before(MobBrainSet),
+                think_mobs::<B>
+                    .in_set(MobBrainSet)
+                    .after(rebuild_players)
+                    .run_if(resource_exists::<MobAi<B>>),
             ),
         );
     }
@@ -117,27 +113,29 @@ where
                 .get_resource::<WorldSeed>()
                 .map_or(0, |seed| seed.0),
         );
-        let config = match StageConfig::new(seed).with_delay(self.max_lag, self.delay) {
-            Ok(config) => config,
-            Err(error) => {
-                tracing::error!(%error, "the AI keeps its default delay");
-                StageConfig::new(seed)
-            }
+        let max_lag = if self.max_lag == 0 {
+            tracing::error!(
+                default = Self::DEFAULT_MAX_LAG,
+                "max_lag must be 1 or more; the AI keeps its default"
+            );
+            Self::DEFAULT_MAX_LAG
+        } else {
+            self.max_lag
         };
-        app.insert_resource(MobAi::new(config, self.brain_for));
+        app.insert_resource(MobAi::new(seed, max_lag, self.brain_for));
     }
 }
 
 fn admit_brain<B>(
     add: On<Add<Mob>>,
-    mobs: Query<(&Mob, &MotionId, &MotionState)>,
-    ai: Option<ResMut<MobAi<B>>>,
+    mobs: Query<(&Mob, &MotionState)>,
+    ai: Option<Res<MobAi<B>>>,
     mut commands: Commands,
 ) where
     B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(mut ai), Ok((mob, id, state))) = (ai, mobs.get(entity)) else {
+    let (Some(ai), Ok((mob, state))) = (ai, mobs.get(entity)) else {
         return;
     };
     if mob.looks.no_ai {
@@ -150,24 +148,21 @@ fn admit_brain<B>(
     let Some(brain_state) = BrainState::new(mob.kind, rules) else {
         return;
     };
-    ai.admit(Arrival {
-        id: id.0,
-        key: state.0.key,
-        tile: TileKey::at(state.0.body.position),
-        phase: state.0.phase,
-        brain,
-    });
-    commands.entity(entity).insert(brain_state);
-}
-
-fn release_brain<B: Send + Sync + 'static>(
-    remove: On<Remove<BrainState>>,
-    ids: Query<&MotionId>,
-    ai: Option<ResMut<MobAi<B>>>,
-) {
-    if let (Some(mut ai), Ok(id)) = (ai, ids.get(remove.event().entity)) {
-        ai.release(id.0);
-    }
+    let Some(first_tick) = ai.next_tick() else {
+        tracing::error!("a mob gets no brain: the AI tick counter is at the maximum");
+        return;
+    };
+    let cadence = Cadence::new(first_tick, state.0.phase);
+    commands.entity(entity).insert((
+        brain_state,
+        MobMind(brain),
+        BrainCadence(cadence),
+        BrainWake {
+            tick: cadence.next_evaluation(0),
+            ended_path: None,
+        },
+        PendingIntents(None),
+    ));
 }
 
 fn set_panic_causes<B: Send + Sync + 'static>(
@@ -176,76 +171,4 @@ fn set_panic_causes<B: Send + Sync + 'static>(
     move |registries, mut causes| {
         *causes = BrainPanicCauses::in_registries(&registries, panic_causes);
     }
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the wall clock measures the AI phases for the periodic mob AI profile log"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the tile tasks borrow the rows of this tick and move to the compute pool, so their lists cannot live in a reused buffer"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(6))]
-fn prepare<B>(
-    dimension: Single<Entity, With<Dimension>>,
-    world: WorldView,
-    tables: Res<PhysicsTables>,
-    players: Players,
-    mut mobs: Thinking,
-    panic_causes: Res<BrainPanicCauses<B>>,
-    mut ai: ResMut<MobAi<B>>,
-    mut threads: Local<Parallel<BrainOut>>,
-) where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
-{
-    let Some(blocks) = world.get(*dimension) else {
-        return;
-    };
-    let goal_world = BlockGoalWorld::new(&blocks, tables.collision());
-    ai.prepare(
-        &goal_world,
-        player_table(&players),
-        &panic_causes.causes,
-        mobs.reborrow(),
-        &mut threads,
-    );
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::blocking_in_system,
-        reason = "the wall clock measures the AI stage for the periodic mob AI profile log"
-    )
-)]
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "the stage driver builds the tile work lists, which borrow the rows of this tick and move to the compute pool"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
-fn run_stage<B>(
-    dimension: Single<Entity, With<Dimension>>,
-    world: WorldView,
-    tables: Res<PhysicsTables>,
-    mut ai: ResMut<MobAi<B>>,
-    mut window: ResMut<AiWindow<B>>,
-) where
-    B: for<'a, 'w> MobBrain<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
-{
-    let Some(blocks) = world.get(*dimension) else {
-        return;
-    };
-    let goal_world = BlockGoalWorld::new(&blocks, tables.collision());
-    let stats = ai.run_stage(ComputeTaskPool::get(), &goal_world);
-    window.record(ai.tick(), ai.prepared(), &stats);
 }
