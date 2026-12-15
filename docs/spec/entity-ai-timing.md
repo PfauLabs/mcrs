@@ -105,8 +105,8 @@ this server. Section 10 gives the experiments.
   entity pass of the same tick. A write from another cell can apply in the apply step of the next
   tick (PHY-CMP-015). A claim does not apply at the merge point. It enters the
   arbitration of PHY-CMP-017.
-- **Player table**: the positions of all players of one dimension after the client input of tick
-  `T`, in the order of their UUID. Each cell has the same copy (AIT-CDN-002).
+- **Player table**: the states of all players of one dimension at the start of tick `T`
+  (PHY-CMP-021), in the order of their UUID. Each cell reads the same table (AIT-CDN-002).
 - **Cadence class**: a group of mobs that use one reduced cadence (AIT-CDN-003).
 
 ### 0.2 Provenance
@@ -998,13 +998,31 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 A reduced rate for far mobs is visible in mob farms and in villages. Other servers removed it for
 that reason. Thus this server keeps the vanilla periods by default.
 
-**AIT-CDN-002** Each cell keeps the player table of each dimension. The table holds the position of
-each player after the client input of tick `T`, with the flags spectator and alive. `mob-goals.md`,
-GOAL-QRY-005, adds the values that the goals read. The coordinator sends each change to each cell at
-the sync point. Thus the table is the same in each cell and in each division of the world. The
-nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
-this table. The table holds the players in the order of their UUID. When two players are at the same
-distance, the player with the lower UUID comes first.
+**AIT-CDN-002** Each cell keeps the player table of each dimension. The table holds one row for
+each player of the dimension, in the order of the UUID. A row holds the state of the player at the
+start of tick `T` (PHY-CMP-021). The position comes after the server accepts the client moves of
+tick `T`. The other values come after the client input of tick `T`. These values are the flags
+spectator and alive, and the values of `mob-goals.md`, GOAL-QRY-005.
+
+The nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
+this table. When two players are at the same distance, the player with the lower UUID comes first.
+
+In tick `T`, each cell reads the same table, in each division of the world. This includes the rows
+of the players of other cells. A message between cells applies only in the next tick, so a message
+cannot carry these rows. Thus the owner of each player sends its row to each other cell of the
+dimension inside tick `T`, after it accepts the client moves. Each cell has all rows before its first
+read of the table in tick `T`. `cells.md`, section 4, states this exchange.
+
+The despawn check reads the nearest player at all distances. Thus the exchange carries the row of
+each player of the dimension, not only the rows near a cell boundary. Example: a mob that is not
+persistent stands 200 blocks from the only player of the dimension. The player stands in a column of
+another cell. The despawn check finds that player and removes the mob in the same tick as in a world
+of one cell. Without the row, the check finds no player, and the mob stays.
+
+When PHY-DEV-012 applies, the state of a player at the start of tick `T` is its state at the end of
+tick `T - 1`. Each cell then reads that state for each player, also for its own players. No exchange
+inside the tick is necessary: the rows of tick `T - 1` reach each cell at the sync point of tick `T`.
+AIT-DEV-007 records this choice.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -1073,7 +1091,8 @@ Provenance: `design`. Kind: semantic. Confidence: high.
 ## 8. Intentional deviations
 
 These entries record where this server differs from a vanilla server. AIT-DEV-001 to AIT-DEV-005
-apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when the operator sets it.
+apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when the operator sets
+it. AIT-DEV-007 applies only together with PHY-DEV-012.
 
 ### AIT-DEV-001: Decisions apply 1 tick late
 
@@ -1150,6 +1169,16 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
 - **Visible to the client:** yes. A far mob reacts later, and a farm far from players can change its
   rate. This is the reason why the default is off.
 - **Test:** a differential test runs with this deviation off.
+
+### AIT-DEV-007: The player table from the end of the previous tick
+
+- **Rule:** AIT-CDN-002, the last paragraph. It applies only together with PHY-DEV-012.
+- **Reference:** each mob of tick `T` sees each player of the dimension at the position that the
+  server accepted from the client moves of tick `T`.
+- **Visible to the client:** yes, a little. Each mob sees a player move 1 tick later. Examples are
+  the despawn check, the start of a tempt and the look at a player. The difference is at most the
+  displacement of the player in one tick.
+- **Test:** a differential test accepts a delay of 1 tick for each read of the player table.
 
 ## 9. Unresolved
 
