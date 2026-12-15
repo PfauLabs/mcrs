@@ -799,20 +799,19 @@ set the forward input. None of them sets the sideways input, so the sideways inp
 after the decay. The vertical input stays 0. The jump control sets the jump input to true in the
 tick of a jump, and to false in each other tick. PHY-INP-004 then applies the jump.
 
-**PATH-MOV-004** (`design`, semantic, confidence: medium). The guidance writes the result of the
-move control and the jump control into the walker row of `mcrs_minecraft_motion_state` in this way:
+**PATH-MOV-004** (`design`, semantic, confidence: medium). The path guidance of a mob applies the
+result of the move control and the jump control in this way:
 
-- It runs in the one AI pass of the dimension world, before the simulation step of the tick, in
-  each tick in which the mob has a navigation.
-- It sets `Living::steering` in each such tick to `Steering { input, jump, speed }`. `input` has
-  `sideways = f32(old sideways × 0.98F)`, `vertical = 0` and `forward` from the operation. `jump`
-  is the value of the jump control. `speed` is the mob speed; a step that does not set the mob speed
-  keeps the old `Living::speed`.
-- It sets `Living::yaw` to the yaw of PATH-MOV-002 step 3, when that step runs.
+- It runs in step 3 of AIT-LAG-012, in each tick in which the mob has a navigation. This is after
+  the decay of PHY-INP-003 and before the jump and the travel step of PHY-ORD-002.
+- The sideways input is the old sideways input multiplied by `0.98F`, as an f32 operation. The
+  vertical input is 0. The forward input comes from the operation.
+- The jump input is the value of the jump control.
+- The speed is the mob speed. A step that does not set the mob speed keeps the old speed.
+- The yaw is the yaw of PATH-MOV-002 step 3, when that step runs.
 
-`tick_living` multiplies the old input by `0.98F` and then replaces it with `Steering`. The product
-of the guidance is the same f32 operation on the same value, so the result is bit-equal to
-PHY-ORD-002. No kernel change is necessary.
+The sideways input is the same f32 operation on the same value as in PHY-ORD-002. Thus the result is
+bit-equal to PHY-ORD-002.
 
 The position, the on-ground flag and the box that the guidance reads are the values at the start of
 the tick. The base tick and the jump delay do not change them, so they are the values of step 4 of
