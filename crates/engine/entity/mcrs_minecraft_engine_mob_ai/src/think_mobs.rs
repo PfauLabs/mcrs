@@ -11,6 +11,7 @@ use bevy_utils::Parallel;
 use core::mem;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -86,6 +87,7 @@ struct ThinkPass<'a, A: 'static> {
 pub(crate) fn think_mobs<A>(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
+    time: Res<GameTime>,
     tables: Res<PhysicsTables>,
     players: Res<AiPlayers>,
     panic_causes: Res<AiPanicCauses<A>>,
@@ -99,8 +101,18 @@ pub(crate) fn think_mobs<A>(
     let Some(blocks) = world.get(*dimension) else {
         return;
     };
-    let Some(tick) = ai.begin_tick() else {
-        tracing::error!("the mob AI stops: its tick counter is at the maximum");
+    let Ok(now) = u64::try_from(time.0) else {
+        tracing::error!(
+            game_time = time.0,
+            "the mob AI stops: the game time is negative"
+        );
+        return;
+    };
+    let Some(tick) = ai.begin_tick(now) else {
+        tracing::error!(
+            game_time = now,
+            "the mob AI skips a pass: the game time did not advance since its last pass"
+        );
         return;
     };
     let goal_world = BlockGoalWorld::new(&blocks, tables.collision());

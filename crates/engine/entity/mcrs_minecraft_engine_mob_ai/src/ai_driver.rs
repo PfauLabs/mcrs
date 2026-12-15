@@ -7,7 +7,7 @@ pub struct AiDriver<A: Send + Sync + 'static> {
     seed: WorldSeed,
     max_lag: u8,
     ai_for: fn(&'static EntityTypeData) -> Option<A>,
-    tick: u64,
+    tick: Option<u64>,
     evaluations: u64,
 }
 
@@ -22,13 +22,13 @@ impl<A: Send + Sync + 'static> AiDriver<A> {
             seed,
             max_lag,
             ai_for,
-            tick: 0,
+            tick: None,
             evaluations: 0,
         }
     }
 
     #[must_use]
-    pub const fn tick(&self) -> u64 {
+    pub const fn tick(&self) -> Option<u64> {
         self.tick
     }
 
@@ -49,16 +49,19 @@ impl<A: Send + Sync + 'static> AiDriver<A> {
         (self.ai_for)(kind)
     }
 
-    pub(crate) const fn next_tick(&self) -> Option<u64> {
-        self.tick.checked_add(1)
+    pub(crate) fn first_tick(&self, now: u64) -> Option<u64> {
+        match self.tick {
+            Some(last) if last >= now => now.checked_add(1),
+            _ => Some(now),
+        }
     }
 
-    pub(crate) const fn begin_tick(&mut self) -> Option<u64> {
-        let Some(tick) = self.next_tick() else {
+    pub(crate) fn begin_tick(&mut self, now: u64) -> Option<u64> {
+        if self.tick.is_some_and(|last| last >= now) {
             return None;
-        };
-        self.tick = tick;
-        Some(tick)
+        }
+        self.tick = Some(now);
+        Some(now)
     }
 
     pub(crate) const fn count(&mut self, evaluations: u64) -> Option<u64> {

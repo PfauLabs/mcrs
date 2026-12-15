@@ -12,6 +12,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::EntityWorldMut;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
@@ -112,7 +113,8 @@ where
                     .in_set(ThinkSet)
                     .ambiguous_with(ThinkSet)
                     .after(rebuild_players)
-                    .run_if(resource_exists::<AiDriver<A>>),
+                    .run_if(resource_exists::<AiDriver<A>>)
+                    .run_if(resource_exists::<GameTime>),
             ),
         );
     }
@@ -140,12 +142,13 @@ fn admit_ai<A>(
     add: On<Add<Mob>>,
     mobs: Query<(&Mob, &MotionState)>,
     ai: Option<Res<AiDriver<A>>>,
+    time: Option<Res<GameTime>>,
     mut commands: Commands,
 ) where
     A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(ai), Ok((mob, state))) = (ai, mobs.get(entity)) else {
+    let (Some(ai), Some(time), Ok((mob, state))) = (ai, time, mobs.get(entity)) else {
         return;
     };
     if mob.looks.no_ai {
@@ -158,8 +161,14 @@ fn admit_ai<A>(
     let Some(ai_body) = AiBody::new(mob.kind, rules) else {
         return;
     };
-    let Some(first_tick) = ai.next_tick() else {
-        tracing::error!("a mob gets no AI: the AI tick counter is at the maximum");
+    let Some(first_tick) = u64::try_from(time.0)
+        .ok()
+        .and_then(|now| ai.first_tick(now))
+    else {
+        tracing::error!(
+            game_time = time.0,
+            "a mob gets no AI: the game time is out of the range of the AI ticks"
+        );
         return;
     };
     let cadence = Cadence::new(first_tick, state.0.phase);

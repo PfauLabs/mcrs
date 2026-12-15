@@ -1,10 +1,14 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
+use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::{AiBody, MobAiState};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
@@ -22,6 +26,10 @@ const PANIC: usize = 0;
 
 fn start() -> (PlayServer, Entity) {
     let mut app = host_app::make_host_app();
+    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
+    app.add_plugins(WorldClockPlugin);
+    app.insert_resource(AdvanceTime(false));
+    app.add_plugins(WorldClockHostPlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);

@@ -9,6 +9,7 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitRecord;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -91,6 +92,10 @@ struct Run {
 
 impl Run {
     fn new(order: &[u32]) -> Self {
+        Self::starting_at(order, 1)
+    }
+
+    fn starting_at(order: &[u32], game_time: i64) -> Self {
         let mut scene = TestScene::new(HALF_TILES, 0, 0, 1);
         scene
             .app
@@ -103,6 +108,7 @@ impl Run {
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<PigGoals>::new([CACTUS]));
         world.insert_resource(ai);
+        world.insert_resource(GameTime(game_time));
         world.spawn((
             Player,
             Owner(PlayerSession(1)),
@@ -158,6 +164,10 @@ impl Run {
                 ));
             }
         }
+        self.scene
+            .app
+            .world_mut()
+            .insert_resource(GameTime(i64::try_from(tick).unwrap()));
         self.scene.step();
         self.hash()
     }
@@ -323,7 +333,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             WorldSeed(42),
             MobAiPlugin::<SecondAi>::DEFAULT_MAX_LAG,
             second_ai,
-        ));
+        ))
+        .insert_resource(GameTime(1));
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(1);
     let pig = scene
@@ -350,7 +361,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             },
         ))
         .id();
-    for _ in 0..5 {
+    for tick in 1..=5 {
+        scene.app.world_mut().insert_resource(GameTime(tick));
         scene.step();
     }
     let pig = scene.app.world().entity(pig);
@@ -370,6 +382,28 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             .evaluations()
             > 0,
         "the schedule ran the first think system"
+    );
+}
+
+#[test]
+fn the_ai_takes_its_ticks_from_the_game_time() {
+    use_threads(1);
+    let mut run = Run::starting_at(&[0], 500);
+    let pig = run.struck[0];
+    assert_eq!(
+        run.scene
+            .app
+            .world()
+            .get::<AiWake>(pig)
+            .map(|wake| wake.tick),
+        Some(500),
+        "a mob admitted before the pass of game time 500 is first evaluated at 500"
+    );
+    run.tick(500);
+    assert_eq!(
+        run.ai().tick(),
+        Some(500),
+        "the pass of game time 500 has the issue tick 500"
     );
 }
 
