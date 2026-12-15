@@ -8,7 +8,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries, Resolver};
 use mcrs_minecraft_resource::{Registered, ResourceKey};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
+use mcrs_minecraft_worldgen_aquifer::fluid_status::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
@@ -657,7 +657,7 @@ pub(crate) fn require_id<R: Registered>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
+    use mcrs_minecraft_worldgen_aquifer::fluid_status::WAY_BELOW_MIN_Y;
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);
