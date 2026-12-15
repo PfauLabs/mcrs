@@ -452,3 +452,16 @@ None.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not compare blocks that the step `minecraft:features` of two
   or more columns wrote.
+
+### GEN-DEV-005: No write into a full column yet
+
+- **Rule:** GEN-STG-005.
+- **Reference:** the step `minecraft:features` of a column writes blocks into each column at
+  `minecraft:full` within 1. GEN-E3 shows these writes.
+- **Reason:** the world generator of mcrs does not implement the write into a full column of
+  GEN-STG-005 yet. Issue #1270 tracks it. GEN-STG-005 states the expected behaviour.
+- **Visible to the client:** yes, only beside a full column. A tree or an ore vein of a new column
+  stops at the border of the full column.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not compare the blocks that the step `minecraft:features` of
+  another column writes into a full column.
