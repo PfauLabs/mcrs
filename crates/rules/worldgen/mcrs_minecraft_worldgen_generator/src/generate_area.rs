@@ -26,7 +26,9 @@ pub fn generate_area<D: Decoration>(
     }
     let mut store = StagingStore::default();
     let rungs = decoration.rung_count();
-    let region_inputs = terrain.region_inputs();
+    let region_inputs = terrain
+        .region_inputs()
+        .ok_or(ColumnFillError::NoNoiseRouter)?;
     let mut worker = FillWorker::default();
     let mut plan_buffers = PlanBuffers::default();
     let mut place_buffers = PlaceBuffers::default();

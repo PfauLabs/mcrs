@@ -71,9 +71,20 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let inputs = ctx.terrain.region_inputs();
+    let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .expect("the context has a noise router");
     let decoration = ctx.with_program(Arc::new(idle_program()?));
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &inputs,
+        &decoration,
+        &mut cubes,
+        &mut biome,
+    );
 
     let (cx, cz) = (center.x * 16 + 3, center.z * 16 + 4);
     let mut denied = DeniedAccesses::default();
@@ -131,9 +142,20 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let inputs = ctx.terrain.region_inputs();
+    let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .expect("the context has a noise router");
     let decoration = ctx.with_program(Arc::new(idle_program()?));
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &inputs,
+        &decoration,
+        &mut cubes,
+        &mut biome,
+    );
     let mut rng = WorldgenRandom::new(3);
     let own = witch(
         BlockPos::new(center.x * 16 + 3, 20, center.z * 16 + 4),

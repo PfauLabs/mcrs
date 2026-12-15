@@ -844,12 +844,14 @@ impl<D: Decoration> GenerationStage<D> {
 
     fn spawn<F>(&mut self, step: &mut Step<'_, Self>, col: ColumnPos, stage: Stage, work: F)
     where
-        F: Future<Output = StageOutput> + Send + 'static,
+        F: Future<Output = Option<StageOutput>> + Send + 'static,
     {
         let end = step.begin_task();
         let id = end.id();
         let task = self.pool.spawn(async move {
-            end.finish(work.await);
+            if let Some(output) = work.await {
+                end.finish(output);
+            }
         });
         self.store.set_stage(col, stage);
         self.in_flight
@@ -1189,8 +1191,12 @@ impl<D: Decoration> GenerationStage<D> {
                 let mut column = self.pooled_column();
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
+                    let Some(inputs) = ctx.terrain.region_inputs() else {
+                        error!(?v, "a column has no noise router to place its features");
+                        return None;
+                    };
                     let deltas = run_region(
-                        &ctx.terrain.region_inputs(),
+                        &inputs,
                         &ctx.decoration,
                         &region,
                         rung,
@@ -1198,13 +1204,13 @@ impl<D: Decoration> GenerationStage<D> {
                         &mut column,
                         &mut buffers,
                     );
-                    StageOutput {
+                    Some(StageOutput {
                         result: StageResult::Ran(rung, deltas),
                         column: Some(column),
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: Some(buffers),
-                    }
+                    })
                 });
             }
             Owed::Merge(rung) => {
@@ -1233,13 +1239,13 @@ impl<D: Decoration> GenerationStage<D> {
                             .world_states()
                             .map(|world| &world.has_block_entity),
                     );
-                    StageOutput {
+                    Some(StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
                         column: None,
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: None,
-                    }
+                    })
                 });
             }
         }

@@ -10,12 +10,11 @@ use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeBuffers, BiomeGrid, BiomeLookup, ColumnBiomes, EndBiomes, IndexInputs,
-    MultiNoiseBiomeTable, SourceBiomeError, StructureIndex, beta_biome_grid, column_biome_palettes,
-    end_biome_grid, multi_noise_grid, upscale_biomes,
+    MultiNoiseBiomeTable, StructureIndex, beta_biome_grid, column_biome_palettes, end_biome_grid,
+    multi_noise_grid, upscale_biomes,
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
@@ -339,8 +338,8 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
             ],
         ),
     ];
-    let mut workspace = Workspace::new();
     let mut buffers = BiomeBuffers::default();
+    let mut point = BiomeBuffers::default();
     for (name, router, biomes, columns) in &cases {
         let y_sections = dimension_y_sections(router, 0, 16);
         for &col in columns {
@@ -362,7 +361,7 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
                             grid.volume.block_z(z) >> 2,
                         );
                         assert_eq!(
-                            biomes.source_biome_at(router, &mut workspace, quart),
+                            biomes.source_biome_at(router, &mut point, quart),
                             Ok(grid.get(x, row, z)),
                             "{name}, column {col:?}, quart {quart:?}"
                         );
@@ -374,11 +373,27 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
 
     let quart = QuartPos::new(-40, 12, 7);
     assert_eq!(
-        ColumnBiomes::Fixed(9).source_biome_at(&overworld, &mut workspace, quart),
+        ColumnBiomes::Fixed(9).source_biome_at(&overworld, &mut point, quart),
         Ok(9)
     );
+    let unsourced = column_biome_palettes(
+        &overworld,
+        &ColumnBiomes::None,
+        None,
+        ColumnPos::new(-10, 1),
+        &[3],
+        &mut FiddleCache::default(),
+        &mut buffers,
+    )
+    .unwrap()
+    .0[0]
+        .0
+        .get(0, 0, 0);
     assert_eq!(
-        ColumnBiomes::None.source_biome_at(&overworld, &mut workspace, quart),
-        Err(SourceBiomeError::NoSource)
+        ColumnBiomes::None
+            .source_biome_at(&overworld, &mut point, quart)
+            .ok(),
+        unsourced,
+        "a dimension with no source reads the biome of its column grid"
     );
 }

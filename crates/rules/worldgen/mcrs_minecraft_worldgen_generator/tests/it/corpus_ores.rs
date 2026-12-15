@@ -124,13 +124,18 @@ fn veins_of(
     });
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let inputs = ctx.terrain.region_inputs();
+    let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .or_fault("the context has a noise router")?;
     let mut region = ColumnRegion::new(
         &snapshots,
         &mut column,
         &inputs,
         &ctx.decoration,
         &mut cubes,
+        &mut biome,
     );
 
     let noise = ctx.terrain.terrain.as_deref().or_fault("a noise context")?;

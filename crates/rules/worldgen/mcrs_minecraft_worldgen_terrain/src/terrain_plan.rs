@@ -9,6 +9,7 @@ use crate::terrain_tables::{FillIds, PresetBiomeTables, TerrainTables, WorldIds}
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::climate::ParameterPoint;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
+use mcrs_minecraft_biome::zoom::obfuscate_seed;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_predicate::block_state::try_resolve_state;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
@@ -274,13 +275,17 @@ impl TerrainPlan {
 
 impl TerrainContext {
     #[must_use]
-    pub fn region_inputs(&self) -> RegionInputs<'_> {
-        RegionInputs {
+    pub fn region_inputs(&self) -> Option<RegionInputs<'_>> {
+        let router = &self.terrain.as_deref()?.router;
+        Some(RegionInputs {
             blocks: &self.blocks,
             y_sections: &self.y_sections,
             predicates: &self.predicates,
             height: self.height_context(),
-        }
+            biomes: &self.program.biomes,
+            router,
+            zoom_seed: obfuscate_seed(router.world_seed as i64),
+        })
     }
 
     pub fn height_context(&self) -> HeightContext {

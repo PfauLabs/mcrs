@@ -415,7 +415,10 @@ fn small_drives() -> Vec<Drive> {
 fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let ctx = &dim.ctx;
     let mut filled: BTreeMap<ColumnPos, Arc<FilledSnapshot>> = BTreeMap::new();
-    let inputs = ctx.terrain.region_inputs();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .expect("a noise context has a router");
     let mut place_buffers = PlaceBuffers::default();
     let mut fill_scratch = FillWorker::default();
     let mut column = ColumnBlocks::new(&[]);

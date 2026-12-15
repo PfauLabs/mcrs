@@ -3,6 +3,7 @@ use std::ops::Range;
 
 use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::source::BiomeSource;
+use mcrs_minecraft_biome::zoom::quart_cell;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
@@ -16,10 +17,15 @@ use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied,
     HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_feature::placer::{
-    FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates, scan_height_at_least, set_held,
+    FarBiomeError, FeatureBuffers, GenerationKinds, WorldGenVolume, WorldStates,
+    scan_height_at_least, set_held,
 };
 use mcrs_minecraft_worldgen_feature::template::Template;
+use mcrs_minecraft_worldgen_seed_map::{
+    BiomeBuffers, ColumnBiomes, SourceBiomeError, UNSOURCED_BIOME,
+};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
@@ -124,12 +130,16 @@ pub struct RegionInputs<'a> {
     pub y_sections: &'a [i32],
     pub predicates: &'a HeightmapPredicates,
     pub height: HeightContext,
+    pub biomes: &'a ColumnBiomes,
+    pub router: &'a NoiseRouter,
+    pub zoom_seed: i64,
 }
 
 #[derive(Default)]
 pub struct PlaceBuffers {
     cubes: RingCubes,
     feature: FeatureBuffers,
+    biome: BiomeBuffers,
 }
 
 pub struct ColumnRegion<'a, D: Decoration> {
@@ -143,6 +153,7 @@ pub struct ColumnRegion<'a, D: Decoration> {
     maps: Option<ColumnHeightmapSet>,
     own: Vec<(u32, VoxelId)>,
     cubes: &'a mut RingCubes,
+    biome: &'a mut BiomeBuffers,
     block_entities: Vec<GeneratedBlockEntity>,
     entities: Vec<GeneratedEntity>,
     ticks: Vec<PendingTick<GenerationKinds>>,
@@ -155,6 +166,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
         inputs: &'a RegionInputs<'a>,
         decoration: &'a D,
         cubes: &'a mut RingCubes,
+        biome: &'a mut BiomeBuffers,
     ) -> Self {
         let y_sections = &snapshots[4].y_sections;
         let layout = ColumnLayout {
@@ -173,6 +185,7 @@ impl<'a, D: Decoration> ColumnRegion<'a, D> {
             maps: snapshots[4].maps.clone(),
             own: Vec::new(),
             cubes,
+            biome,
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),
@@ -509,10 +522,10 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         xs: Range<i32>,
         zs: Range<i32>,
         floor: i32,
-        mut outside: impl FnMut(BlockPos),
+        mut refused: impl FnMut(BlockPos, Denied),
     ) -> bool {
         if !matches!(kind, HeightmapName::OceanFloorWg) || xs.is_empty() || zs.is_empty() {
-            return scan_height_at_least(self, kind, xs, zs, floor, outside);
+            return scan_height_at_least(self, kind, xs, zs, floor, refused);
         }
         let min_y = self.extent().min_y;
         let outside_reaches = min_y >= floor;
@@ -522,8 +535,9 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
                 let x_to = xs.end.min(chunk_x * 16 + 16);
                 let z_from = zs.start.max(chunk_z * 16);
                 let z_to = zs.end.min(chunk_z * 16 + 16);
+                let at = BlockPos::new(x_from, min_y, z_from);
                 let Some(slot) = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z)) else {
-                    outside(BlockPos::new(x_from, min_y, z_from));
+                    refused(at, Denied::Outside);
                     if outside_reaches {
                         return true;
                     }
@@ -534,6 +548,7 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
                     .get(slot)
                     .and_then(|snapshot| snapshot.terrain.as_ref())
                 else {
+                    refused(at, Denied::Unloaded);
                     if outside_reaches {
                         return true;
                     }
@@ -551,6 +566,20 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         self.access(SectionPos::from(p)).check_write()?;
         self.set_voxel(p, state);
         Ok(())
+    }
+
+    fn far_biome(&mut self, p: BlockPos) -> Result<u16, FarBiomeError> {
+        let inputs = self.inputs;
+        let quart = quart_cell(inputs.zoom_seed, p);
+        match inputs
+            .biomes
+            .source_biome_at(inputs.router, self.biome, quart)
+        {
+            Ok(biome) => Ok(u16::from(biome)),
+            Err(SourceBiomeError::NoClimateMatch) => Err(FarBiomeError::NoClimateMatch {
+                substitute: u16::from(UNSOURCED_BIOME),
+            }),
+        }
     }
 
     fn extent(&self) -> HeightContext {
@@ -576,10 +605,14 @@ pub fn run_region<D: Decoration>(
     }
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
-    let PlaceBuffers { cubes, feature } = buffers;
+    let PlaceBuffers {
+        cubes,
+        feature,
+        biome,
+    } = buffers;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
-    let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes);
+    let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes, biome);
     decoration.run(&mut region, rung, starts, feature);
     region.finish()
 }

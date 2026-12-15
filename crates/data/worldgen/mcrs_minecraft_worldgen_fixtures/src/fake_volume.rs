@@ -9,7 +9,7 @@ use mcrs_minecraft_volume::{
     Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_feature::placer::{
-    DeniedAccesses, GenerationKinds, Site, WorldGenVolume, WorldStates,
+    DeniedAccesses, FarBiomeError, GenerationKinds, Site, WorldGenVolume, WorldStates,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
@@ -144,6 +144,10 @@ impl mcrs_minecraft_volume::BlockEntityVolumeMut for FakeVolume {
 }
 
 impl WorldGenVolume for FakeVolume {
+    fn far_biome(&mut self, _: BlockPos) -> Result<u16, FarBiomeError> {
+        Ok(0)
+    }
+
     fn extent(&self) -> HeightContext {
         HeightContext {
             min_y: -64,

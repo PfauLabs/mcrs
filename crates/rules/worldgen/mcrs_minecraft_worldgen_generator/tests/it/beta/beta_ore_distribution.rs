@@ -125,15 +125,26 @@ fn the_region_takes_the_veins_the_box_takes() {
     let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
     column.unpack(&snapshots[4].sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let (_, registry) =
         mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source().unwrap();
     let program =
         mcrs_minecraft_worldgen_generator_fixtures::feature_programs::beta_populate_program(
             &registry, 12345,
         );
-    let inputs = ctx.terrain.region_inputs();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .expect("the context has a noise router");
     let decoration = ctx.with_program(std::sync::Arc::new(program));
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &inputs,
+        &decoration,
+        &mut cubes,
+        &mut biome,
+    );
     let mut denied = DeniedAccesses::default();
     apply_beta_ores_in(
         &mut Site {
@@ -199,17 +210,22 @@ fn the_populate_feature_is_the_populate_step() {
             )
         });
 
-    let inputs = ctx.terrain.region_inputs();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .expect("the context has a noise router");
     let writes = |populate: &dyn Fn(&mut ColumnRegion<'_, FeatureDecoration>)| {
         let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
         column.unpack(&snapshots[4].sections);
         let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+        let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
         let mut region = ColumnRegion::new(
             &snapshots,
             &mut column,
             &inputs,
             &ctx.decoration,
             &mut cubes,
+            &mut biome,
         );
         populate(&mut region);
         region

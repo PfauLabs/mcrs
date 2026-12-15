@@ -12,7 +12,6 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::NarrowError;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{EROSION, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
@@ -75,10 +74,10 @@ impl ColumnBiomes {
     }
 }
 
+pub const UNSOURCED_BIOME: u8 = 0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SourceBiomeError {
-    #[error("the dimension has no biome source")]
-    NoSource,
     #[error("no biome of the table matches the climate")]
     NoClimateMatch,
 }
@@ -87,9 +86,10 @@ impl ColumnBiomes {
     pub fn source_biome_at(
         &self,
         noise_router: &NoiseRouter,
-        workspace: &mut Workspace,
+        buffers: &mut BiomeBuffers,
         quart: QuartPos,
     ) -> Result<u8, SourceBiomeError> {
+        let workspace = buffers.workspace();
         match self {
             Self::MultiNoise(table) => {
                 let target = climate_target_at(noise_router, workspace, quart.x, quart.y, quart.z);
@@ -119,7 +119,7 @@ impl ColumnBiomes {
                 workspace,
                 IVec3::new(quart.x, quart.y, quart.z),
             )),
-            Self::None => Err(SourceBiomeError::NoSource),
+            Self::None => Ok(UNSOURCED_BIOME),
         }
     }
 }
@@ -171,7 +171,10 @@ pub fn column_biome_palettes(
             let grid = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)?;
             (upscale_column(grid, noise_router, y_sections, fiddle), true)
         }
-        ColumnBiomes::None => (vec![BiomePalette::default(); y_sections.len()], false),
+        ColumnBiomes::None => (
+            vec![BiomePalette::homogeneous(UNSOURCED_BIOME); y_sections.len()],
+            false,
+        ),
     })
 }
 

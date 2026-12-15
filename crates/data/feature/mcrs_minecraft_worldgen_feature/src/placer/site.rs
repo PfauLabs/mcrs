@@ -93,8 +93,8 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
 
     pub fn height(&mut self, kind: HeightmapName, x: i32, z: i32) -> i32 {
         let denied = &mut *self.denied;
-        column_height(&*self.volume, kind, x, z, |at| {
-            denied.record(at, AccessKind::Read, Denied::Outside);
+        column_height(&*self.volume, kind, x, z, |at, why| {
+            denied.record(at, AccessKind::Read, why);
         })
     }
 
@@ -106,16 +106,29 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         floor: i32,
     ) -> bool {
         let denied = &mut *self.denied;
-        self.volume.reaches_height(kind, xs, zs, floor, |at| {
-            denied.record(at, AccessKind::Read, Denied::Outside);
+        self.volume.reaches_height(kind, xs, zs, floor, |at, why| {
+            denied.record(at, AccessKind::Read, why);
         })
     }
 
     pub fn biome(&mut self, p: BlockPos) -> u16 {
-        if self.volume.reach(p) == Reach::OutsideArea {
-            self.denied.record(p, AccessKind::Read, Denied::Outside);
+        let refused = match self.volume.reach(p) {
+            Reach::OutsideArea => Denied::Outside,
+            Reach::Area | Reach::OutsideExtent => match self.volume.biome_at(p) {
+                Ok(biome) => return biome,
+                Err(why) => Denied::from(why),
+            },
+        };
+        match self.volume.far_biome(p) {
+            Ok(biome) => {
+                self.denied.record(p, AccessKind::Read, refused);
+                biome
+            }
+            Err(failure) => {
+                self.denied.record(p, AccessKind::Read, failure);
+                failure.substitute()
+            }
         }
-        self.volume.biome_at(p).unwrap_or(0)
     }
 
     pub fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool {

@@ -16,8 +16,8 @@ pub use base_height::{
 pub use biome_window::BiomeWindow;
 pub use climate_box::{BiomeBuffers, ClimateBox, ClimateSampleError};
 pub use column_biomes::{
-    BetaBiomes, BiomeGrid, ColumnBiomes, SourceBiomeError, beta_biome_grid, column_biome_palettes,
-    end_biome_grid, multi_noise_grid, multi_noise_palettes, upscale_biomes,
+    BetaBiomes, BiomeGrid, ColumnBiomes, SourceBiomeError, UNSOURCED_BIOME, beta_biome_grid,
+    column_biome_palettes, end_biome_grid, multi_noise_grid, multi_noise_palettes, upscale_biomes,
 };
 pub use end_biomes::{EndBiomes, is_central_end_chunk};
 pub use height_probe::HeightProbe;

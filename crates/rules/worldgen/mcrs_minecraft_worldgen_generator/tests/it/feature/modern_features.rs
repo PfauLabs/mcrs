@@ -125,8 +125,19 @@ fn run_tables(
     let snapshots = region(center, &y_sections)?;
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
-    let inputs = ctx.terrain.region_inputs();
-    let mut region = ColumnRegion::new(&snapshots, &mut column, &inputs, &decoration, &mut cubes);
+    let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
+    let inputs = ctx
+        .terrain
+        .region_inputs()
+        .or_fault("the context has a noise router")?;
+    let mut region = ColumnRegion::new(
+        &snapshots,
+        &mut column,
+        &inputs,
+        &decoration,
+        &mut cubes,
+        &mut biome,
+    );
     decoration.run(&mut region, 0, &[], &mut FeatureBuffers::default());
     Ok(region
         .finish()

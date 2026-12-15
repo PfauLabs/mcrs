@@ -30,7 +30,7 @@ mod states;
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
 pub use decoration::ColumnDecoration;
-pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
+pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses, FarBiomeError, Refusal};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
@@ -71,10 +71,12 @@ pub trait WorldGenVolume:
         xs: Range<i32>,
         zs: Range<i32>,
         floor: i32,
-        outside: impl FnMut(BlockPos),
+        refused: impl FnMut(BlockPos, Denied),
     ) -> bool {
-        scan_height_at_least(self, kind, xs, zs, floor, outside)
+        scan_height_at_least(self, kind, xs, zs, floor, refused)
     }
+
+    fn far_biome(&mut self, p: BlockPos) -> Result<u16, FarBiomeError>;
 
     fn extent(&self) -> HeightContext;
 
@@ -86,15 +88,21 @@ pub fn column_height<W: WorldGenVolume + ?Sized>(
     kind: HeightmapName,
     x: i32,
     z: i32,
-    mut outside: impl FnMut(BlockPos),
+    mut refused: impl FnMut(BlockPos, Denied),
 ) -> i32 {
     let min_y = volume.extent().min_y;
     let at = BlockPos::new(x, min_y, z);
     if volume.reach(at) == Reach::OutsideArea {
-        outside(at);
+        refused(at, Denied::Outside);
         return min_y;
     }
-    volume.heightmap(kind, x, z).unwrap_or(min_y)
+    match volume.heightmap(kind, x, z) {
+        Ok(height) => height,
+        Err(why) => {
+            refused(at, Denied::from(why));
+            min_y
+        }
+    }
 }
 
 pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
@@ -103,11 +111,11 @@ pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
     xs: Range<i32>,
     zs: Range<i32>,
     floor: i32,
-    mut outside: impl FnMut(BlockPos),
+    mut refused: impl FnMut(BlockPos, Denied),
 ) -> bool {
     xs.into_iter().any(|x| {
         zs.clone()
-            .any(|z| column_height(volume, kind, x, z, &mut outside) >= floor)
+            .any(|z| column_height(volume, kind, x, z, &mut refused) >= floor)
     })
 }
 

@@ -16,7 +16,7 @@ use mcrs_minecraft_value_provider::HeightContext;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
-use super::{GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
+use super::{FarBiomeError, GenerationKinds, StateCount, WorldGenVolume, WorldStates, set_held};
 
 fn test_state(voxel: VoxelId) -> BlockStateId {
     BlockStateId::checked(voxel.0, StateCount::default().0).expect("a test world has no table")
@@ -174,6 +174,10 @@ impl BlockEntityVolumeMut for BoxRegion {
 }
 
 impl WorldGenVolume for BoxRegion {
+    fn far_biome(&mut self, _: BlockPos) -> Result<u16, FarBiomeError> {
+        Ok(self.biome)
+    }
+
     fn extent(&self) -> HeightContext {
         self.extent
     }
