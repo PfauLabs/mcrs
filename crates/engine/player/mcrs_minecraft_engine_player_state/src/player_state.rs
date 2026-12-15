@@ -1,12 +1,12 @@
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::Cell;
 
 use bevy_ecs::component::Component;
+use mcrs_minecraft_mob_ai::Brain;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_int_array;
 use mcrs_minecraft_text::Text;
@@ -106,16 +106,6 @@ impl<'de> Deserialize<'de> for EntitySave {
         }
         Ok(Self(compound))
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum NoMemory {}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Brain {
-    #[serde(default)]
-    pub memories: BTreeMap<String, NoMemory>,
 }
 
 fn yes() -> bool {
