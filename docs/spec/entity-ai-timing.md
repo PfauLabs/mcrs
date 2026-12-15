@@ -1021,9 +1021,13 @@ When PHY-DEV-012 applies, each row holds the state of the player at the end of t
 applies to each player, also to a player in the same cell as the mob. AIT-DEV-007 records this
 choice.
 
-In the exact-parity mode, AIT-LAG-011 takes precedence over the previous paragraph, also when
-PHY-DEV-012 applies. Each read of the table in tick `T` then gets the state of each player after the
-client moves of tick `T`.
+In the exact-parity mode, AIT-LAG-011 takes precedence over each fixed row of this rule, also when
+PHY-DEV-012 applies. The rows are not fixed for the tick. Each read of the table gets the live
+values of each player at the time of the read: the position, the flags and the values of
+GOAL-QRY-005.
+Example: an entity kills a player earlier in the same tick. A later look query of a mob reads the
+flag alive as false, and the mob does not look at that player. The fixed rows of the other
+paragraphs apply in each other mode.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -1060,11 +1064,17 @@ one tick later than in a world of one cell (PHY-INV-014). An example is a hit fr
 arrival, not to the decisions that follow. A later decision of the target, or of each mob that the
 difference reaches, can differ from a world of one cell.
 
+Exception "exact-parity mode": each decision reads the live state in the order of PHY-ORD-010
+(AIT-LAG-011). Thus the order of the entities in the tick changes a decision, as in the vanilla
+server. In that mode, this rule holds only for the thread count, the load of the server and wall
+time.
+
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-INV-002** Two runs from the same world are equal tick by tick. A run with one thread and a run
 with many threads are also equal. A run with one cell and a run with many cells are also equal. The
 exceptions of PHY-INV-014 stay.
+In the exact-parity mode, a run with one cell and a run with many cells can differ (AIT-INV-001).
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
