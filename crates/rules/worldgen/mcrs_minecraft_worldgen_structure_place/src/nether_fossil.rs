@@ -47,7 +47,12 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
     if template.palettes.is_empty() {
         return;
     }
-    target.clip = target.clip.union(piece.bounds.block_box());
+    let mut widened = PieceTarget {
+        site: target.site.reborrow(),
+        spawns: &mut *target.spawns,
+        clip: target.clip.union(piece.bounds.block_box()),
+        reference: target.reference,
+    };
     place_positional(
         PosedTemplate {
             template,
@@ -59,9 +64,9 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
         &b.chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        target,
+        &mut widened,
     );
-    place_dried_ghast(b, &mut target.site, piece.bounds, target.clip);
+    place_dried_ghast(b, &mut widened.site, piece.bounds, widened.clip);
 }
 
 fn place_dried_ghast<W: WorldGenVolume>(

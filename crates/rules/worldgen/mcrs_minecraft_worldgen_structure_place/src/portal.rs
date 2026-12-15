@@ -212,7 +212,12 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         return;
     };
     let size = IVec3::from(template.size.map(i32::from));
-    target.clip = target.clip.union(bounds.block_box());
+    let mut widened = PieceTarget {
+        site: target.site.reborrow(),
+        spawns: &mut *target.spawns,
+        clip: target.clip.union(bounds.block_box()),
+        reference: target.reference,
+    };
     place_positional(
         PosedTemplate {
             template,
@@ -224,12 +229,12 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        target,
+        &mut widened,
     );
     let mut portal = Portal {
         b,
         piece,
-        site: target.site.reborrow(),
+        site: widened.site.reborrow(),
     };
     portal.spread_netherrack();
     portal.drip_columns_below_portal();
