@@ -229,8 +229,11 @@ difference from the game.
   gives a value of FEA-BND-003, and never causes the error of FEA-BND-005.
 - **Behavior:** before the step `minecraft:features` of the placement column starts, each column of
   the placement area is at `minecraft:terrain` or a later status (`generation-stages.md`,
-  GEN-STG-002). Its stage data for `minecraft:terrain` stays until the step completes
-  (GEN-STG-006).
+  GEN-STG-002). The step reads the stage data of each such column for `minecraft:terrain`:
+  - Below `minecraft:full`, that stage data stays until the step completes (GEN-STG-006). When
+    the world generator released it before, it makes it again before the step starts (GEN-STG-008
+    and GEN-STG-010).
+  - At `minecraft:full`, that stage data is the current content of the column (GEN-STG-005).
 - Thus a block read or a heightmap read at a position in the placement area always finds the
   content of its column:
   - At a `y` in the vertical extent, the value is that of GEN-STG-009.
@@ -240,24 +243,25 @@ difference from the game.
 
 Provenance: `source_suggested_black_box_confirmed` for the status of the columns, by GEN-E1 through
 the row of `minecraft:features` with `minecraft:terrain` in GEN-STG-002. `design` for the stage data
-that stays (GEN-STG-006). The game never runs the step with a column of the area absent, thus no
-experiment can show such a read. Kind: semantic. Confidence: medium. FEA-DEV-003 records the
-result in the game when a column is absent.
+that stays or that the world generator makes again (GEN-STG-006, GEN-STG-008 and GEN-STG-010).
+The game never runs the step with an absent column in the area. Thus no experiment can show such
+a read. Kind: semantic. Confidence: medium. FEA-DEV-003 records the result in the game when a
+column is absent.
 
 ### FEA-BND-007: A biome read
 
 - **Observer:** a data pack and a player. A placement modifier `minecraft:biome` reads the biome at
   each position. Another biome can give other blocks.
-- **Behavior:** a placement reads the biome at the position `p`. The value depends only on the
-  seed, the data pack and `p`:
-  - When `p` is in the placement area, the value is the stored biome that the column of `p` gets at
-    the status `minecraft:biomes` (`section-biomes.md`, BIO-SEC-003 and BIO-SEC-004). The `y` of
-    `p` clamps to the vertical extent.
-  - When `p` is outside the placement area, the value is the zoom of BIO-SEC-004 over source
-    biomes, as BIO-SEC-008 states for a position with no held chunk. This zoom has no vertical
-    clamp. This value applies also when the server holds that column.
+- **Behavior:** a placement reads the biome at the position `p`. The value is one function of the
+  seed, the data pack and `p`. The same function applies in the placement area and outside it:
+  1. Clamp the `y` of `p` to the vertical extent.
+  2. The value is the stored biome at that position that its column gets at the status
+     `minecraft:biomes` (`section-biomes.md`, BIO-SEC-002 to BIO-SEC-004).
+- These rules make the stored biome only from source biomes. Thus the value needs no column of
+  `p`, and it does not depend on whether the server holds that column.
 - A change of the biomes of a column after its generation does not change the value.
 - The read reports no error. It is not a read of FEA-BND-003.
+- The zoom of BIO-SEC-008 for a position with no held chunk does not apply to a placement.
 
 Provenance: `source_suggested` for the value in the placement area, as BIO-SEC-008 states for a
 held chunk. `design` for the value outside the placement area. Kind: semantic in the placement area,
