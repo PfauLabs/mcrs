@@ -7,10 +7,11 @@
 
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::{ClimateBox, ColumnBiomes};
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
-use mcrs_minecraft_worldgen_terrain::{ClimateBox, ColumnBiomes, cover_fill_group};
+use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,18 +23,18 @@ use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_seed_map::{multi_noise_grid, multi_noise_palettes};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
-use mcrs_minecraft_worldgen_terrain::BiomeGrid;
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds, TerrainCarving};
 use mcrs_minecraft_worldgen_terrain::{
     ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
 };
 use mcrs_minecraft_worldgen_terrain::{
     FilledColumn, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
-    multi_noise_grid, multi_noise_palettes,
 };
 
 use mcrs_minecraft_registry_fixtures::{biome_id, biomes_of, corpus, registries_over};

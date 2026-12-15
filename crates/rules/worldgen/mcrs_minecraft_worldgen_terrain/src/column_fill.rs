@@ -1,7 +1,4 @@
 use crate::chunk_lattice::{CellFill, DensityBuffers, KEPT_COLUMNS, LatticePlanes, chunk_cells};
-use crate::climate_box::BiomeBuffers;
-use crate::climate_box::ClimateBox;
-use crate::column_biomes::{ColumnBiomes, column_biome_palettes};
 use crate::terrain_column::{FillBuffers, FillWorker};
 use glam::IVec3;
 use mcrs_minecraft_biome::zoom::FiddleCache;
@@ -14,6 +11,9 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain, RouterKey};
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::ClimateBox;
+use mcrs_minecraft_worldgen_seed_map::{ColumnBiomes, column_biome_palettes};
 use mcrs_minecraft_worldgen_seed_map::{column_block, volume_barrier};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;

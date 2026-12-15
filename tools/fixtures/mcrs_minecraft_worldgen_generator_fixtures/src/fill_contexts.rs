@@ -106,7 +106,7 @@ pub fn modern_program() -> mcrs_minecraft_worldgen_terrain::ColumnProgram {
                 mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds::resolve(&blocks().0, []),
             ),
         },
-        biomes: mcrs_minecraft_worldgen_terrain::ColumnBiomes::None,
+        biomes: mcrs_minecraft_worldgen_seed_map::ColumnBiomes::None,
         carvers: None,
     }
 }

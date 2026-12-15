@@ -7,8 +7,8 @@
 )]
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use std::sync::{Arc, Barrier};

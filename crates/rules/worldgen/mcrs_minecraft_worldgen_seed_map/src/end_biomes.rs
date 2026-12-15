@@ -33,6 +33,22 @@ impl<T: Copy> EndBiomes<T> {
         }
     }
 
+    pub(crate) fn at(&self, router: &NoiseRouter, ws: &mut Workspace, quart: IVec3) -> T {
+        let block: IVec3 = quart << 2;
+        let chunk_x = block.x >> 4;
+        let chunk_z = block.z >> 4;
+        self.pick(chunk_x, chunk_z, || {
+            let volume = SampleGrid::new(
+                IVec3::ONE,
+                IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
+                GridStep::ONE,
+            );
+            let mut erosion = [0.0f32];
+            router.fill_roots(ws, &volume, &[EROSION], &mut erosion);
+            f64::from(erosion[0])
+        })
+    }
+
     pub fn try_map<U, E>(self, mut map: impl FnMut(T) -> Result<U, E>) -> Result<EndBiomes<U>, E> {
         Ok(EndBiomes {
             end: map(self.end)?,
@@ -60,22 +76,6 @@ impl EndBiomes {
             midlands: midlands?,
             islands: islands?,
             barrens: barrens?,
-        })
-    }
-
-    pub(crate) fn at(&self, router: &NoiseRouter, ws: &mut Workspace, quart: IVec3) -> u16 {
-        let block: IVec3 = quart << 2;
-        let chunk_x = block.x >> 4;
-        let chunk_z = block.z >> 4;
-        self.pick(chunk_x, chunk_z, || {
-            let volume = SampleGrid::new(
-                IVec3::ONE,
-                IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
-                GridStep::ONE,
-            );
-            let mut erosion = [0.0f32];
-            router.fill_roots(ws, &volume, &[EROSION], &mut erosion);
-            f64::from(erosion[0])
         })
     }
 }

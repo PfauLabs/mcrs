@@ -1,4 +1,7 @@
 mod base_height;
+mod biome_window;
+mod climate_box;
+mod column_biomes;
 mod end_biomes;
 mod height_probe;
 mod multi_noise_biomes;
@@ -9,6 +12,12 @@ mod structure_index;
 
 pub use base_height::{
     ColumnStates, base_column, base_height, column_block, extent, heightmap_kind, volume_barrier,
+};
+pub use biome_window::BiomeWindow;
+pub use climate_box::{BiomeBuffers, ClimateBox};
+pub use column_biomes::{
+    BetaBiomes, BiomeGrid, ColumnBiomes, SourceBiomeError, beta_biome_grid, column_biome_palettes,
+    end_biome_grid, multi_noise_grid, multi_noise_palettes, upscale_biomes,
 };
 pub use end_biomes::{EndBiomes, is_central_end_chunk};
 pub use height_probe::HeightProbe;

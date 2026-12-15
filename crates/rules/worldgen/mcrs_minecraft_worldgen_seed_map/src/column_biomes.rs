@@ -1,5 +1,7 @@
 use crate::biome_window::BiomeWindow;
 use crate::climate_box::{BiomeBuffers, ClimateBox, QUART_STEP};
+use crate::end_biomes::{EndBiomes, is_central_end_chunk};
+use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
@@ -10,10 +12,10 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::NarrowError;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{EROSION, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
-use mcrs_minecraft_worldgen_seed_map::{EndBiomes, MultiNoiseBiomeTable, is_central_end_chunk};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use std::ops::Range;
 use std::sync::Arc;
@@ -73,6 +75,55 @@ impl ColumnBiomes {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SourceBiomeError {
+    #[error("the dimension has no biome source")]
+    NoSource,
+    #[error("no biome of the table matches the climate")]
+    NoClimateMatch,
+}
+
+impl ColumnBiomes {
+    pub fn source_biome_at(
+        &self,
+        noise_router: &NoiseRouter,
+        workspace: &mut Workspace,
+        quart: QuartPos,
+    ) -> Result<u8, SourceBiomeError> {
+        match self {
+            Self::MultiNoise(table) => {
+                let target = climate_target_at(noise_router, workspace, quart.x, quart.y, quart.z);
+                table
+                    .biome_at(target)
+                    .ok_or(SourceBiomeError::NoClimateMatch)
+            }
+            Self::Fixed(biome) => Ok(*biome),
+            Self::Beta(beta) => {
+                let volume = SampleGrid::new(
+                    IVec3::ONE,
+                    IVec3::new(quart.x << 2, 0, quart.z << 2),
+                    GridStep::ONE,
+                );
+                let mut climate = [0.0f32; 2];
+                noise_router.fill_roots(
+                    workspace,
+                    &volume,
+                    &[TEMPERATURE, VEGETATION],
+                    &mut climate,
+                );
+                let [temperature, rain] = climate;
+                Ok(beta.biome_at(temperature, rain))
+            }
+            Self::TheEnd(end) => Ok(end.at(
+                noise_router,
+                workspace,
+                IVec3::new(quart.x, quart.y, quart.z),
+            )),
+            Self::None => Err(SourceBiomeError::NoSource),
+        }
+    }
+}
+
 fn narrow_biome_number(number: u16) -> Result<u8, NarrowError> {
     u8::try_from(number).map_err(|_| NarrowError {
         registry: BIOME.location().to_string(),
@@ -81,7 +132,7 @@ fn narrow_biome_number(number: u16) -> Result<u8, NarrowError> {
     })
 }
 
-pub(crate) fn column_biome_palettes(
+pub fn column_biome_palettes(
     noise_router: &NoiseRouter,
     biomes: &ColumnBiomes,
     climate: Option<&ClimateBox>,
@@ -263,7 +314,7 @@ impl BiomeGrid {
     }
 }
 
-fn end_biome_grid<'b>(
+pub fn end_biome_grid<'b>(
     noise_router: &NoiseRouter,
     end: &EndBiomes<u8>,
     block_x: i32,
@@ -524,34 +575,14 @@ pub fn upscale_biomes(
 
 #[cfg(test)]
 mod tests {
-    use crate::climate_box::BiomeBuffers;
-    use crate::column_biomes::{
-        BiomeGrid, ColumnBiomes, column_biome_palettes, end_biome_grid, multi_noise_grid,
-        upscale_biomes,
-    };
+    use crate::column_biomes::{BiomeGrid, upscale_biomes};
     use glam::IVec3;
-    use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_biome::quart_pos::QuartPos;
-    use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
     use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
-    use mcrs_minecraft_heightmap::heightmap_predicates;
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
-    use mcrs_minecraft_registry_fixtures::biomes_of;
-    use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
-    use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-    use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
-    use mcrs_minecraft_worldgen_seed_map::{
-        BiomeLookup, EndBiomes, IndexInputs, MultiNoiseBiomeTable, StructureIndex,
-    };
-    use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
-    use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
-    use mcrs_voxel::{BlockPos, ColumnPos};
-    use std::collections::BTreeSet;
-    use std::sync::{Arc, LazyLock};
-
-    use crate::terrain_plan::dimension_y_sections;
+    use mcrs_voxel::BlockPos;
 
     type Container = VoxelPalette<u8, 16>;
 
@@ -736,255 +767,5 @@ mod tests {
         assert_equals_plain_zoom(&grid, zoom_seed, &sections, &containers, |quart| {
             grid.get(quart.x - (min.x >> 2), 0, quart.z - (min.z >> 2))
         });
-    }
-
-    const IDS: EndBiomes = EndBiomes {
-        end: 1,
-        highlands: 2,
-        midlands: 3,
-        islands: 4,
-        barrens: 5,
-    };
-
-    static TERRAIN: LazyLock<Arc<NoiseTerrain>> =
-        LazyLock::new(|| Arc::new(build_settings_router("end", 7).unwrap()));
-
-    fn end_index() -> StructureIndex {
-        StructureIndex::new(IndexInputs {
-            tables: Arc::new(DimensionStructureTables {
-                frozen: Arc::default(),
-                live: Vec::new(),
-            }),
-            seed: 7,
-            terrain: Arc::clone(&TERRAIN),
-            biomes: BiomeLookup::TheEnd(IDS),
-            predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
-            world: Arc::default(),
-            climate: Arc::from([]),
-            accessor_min_y: 0,
-            accessor_height: 256,
-        })
-        .expect("empty tables place no set at the origin")
-    }
-
-    fn chunk_on_a_biome_edge(biome: &mut impl FnMut(IVec3) -> Option<u16>) -> (i32, i32) {
-        let mut pick = |x: i32, z: i32| biome(IVec3::new(x * 16, 0, z * 16));
-        (100..2000)
-            .map(|chunk_x| (chunk_x, 37))
-            .find(|&(x, z)| {
-                [(-1, 0), (-1, 1), (0, 1)]
-                    .into_iter()
-                    .any(|(dx, dz)| pick(x + dx, z + dz) != pick(x + dz, z + dx))
-            })
-            .expect("the outer end has biome edges")
-    }
-
-    #[test]
-    fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
-        let narrowed = IDS.try_map(u8::try_from).unwrap();
-        let router = &TERRAIN.router;
-        let y_sections = dimension_y_sections(router, 0, 16);
-        let index = end_index();
-        let mut biome = index.noise_biomes();
-        let edge = chunk_on_a_biome_edge(&mut biome);
-        let mut buffers = BiomeBuffers::default();
-        for (chunk_x, chunk_z) in [(0, 0), (64, 0), (0, -65), edge] {
-            let grid = end_biome_grid(
-                router,
-                &narrowed,
-                chunk_x * 16,
-                chunk_z * 16,
-                &y_sections,
-                &mut buffers,
-            )
-            .expect("an end column has rows");
-            let size = grid.volume().size();
-            for z in 0..size.z {
-                for x in 0..size.x {
-                    for y in 0..size.y {
-                        let block = IVec3::new(
-                            grid.volume().block_x(x),
-                            grid.volume().block_y(y),
-                            grid.volume().block_z(z),
-                        );
-                        assert_eq!(
-                            Some(u16::from(grid.get(x, y, z))),
-                            biome(block),
-                            "chunk {chunk_x},{chunk_z}, block {block}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn an_end_column_near_the_origin_stores_the_end_alone() {
-        let biomes = ColumnBiomes::new(Some(&BiomeSource::TheEnd), None, Some(IDS)).unwrap();
-        let y_sections = dimension_y_sections(&TERRAIN.router, 0, 16);
-        let (palettes, _) = column_biome_palettes(
-            &TERRAIN.router,
-            &biomes,
-            None,
-            ColumnPos::new(0, 0),
-            &y_sections,
-            &mut FiddleCache::default(),
-            &mut BiomeBuffers::default(),
-        );
-        let mut stored = BTreeSet::new();
-        for palette in &palettes {
-            palette.for_each_distinct(|biome| {
-                stored.insert(biome);
-            });
-        }
-        assert_eq!(stored, BTreeSet::from([1]));
-    }
-
-    struct RealColumn {
-        block_x: i32,
-        sections: Vec<i32>,
-        zoom_seed: i64,
-        grid: BiomeGrid,
-        containers: Vec<Container>,
-    }
-
-    fn real_column() -> RealColumn {
-        let router = build_settings_router("overworld", 2).unwrap().router;
-        let ids = preset_ids();
-        let table = MultiNoiseBiomeTable::of_preset(
-            Preset::Overworld,
-            biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
-        )
-        .expect("the overworld preset resolves");
-        let sections: Vec<i32> = (-4..20).collect();
-        let zoom_seed = obfuscate_seed(2);
-
-        for chunk_x in 0..64 {
-            let block_x = chunk_x * 16;
-            let grid = multi_noise_grid(
-                &router,
-                &table,
-                None,
-                ColumnPos::new(chunk_x, 0),
-                &sections,
-                &mut BiomeBuffers::default(),
-            )
-            .expect("the multi-noise path builds a grid");
-            let containers = upscale_biomes(
-                grid.window(),
-                zoom_seed,
-                &sections,
-                &mut FiddleCache::default(),
-            );
-            let mixed = containers.iter().any(|container| {
-                let mut distinct = 0;
-                container.for_each_distinct(|_| distinct += 1);
-                distinct > 1
-            });
-            if mixed {
-                return RealColumn {
-                    block_x,
-                    sections,
-                    zoom_seed,
-                    grid,
-                    containers,
-                };
-            }
-        }
-        panic!("no column with a section of several biomes");
-    }
-
-    #[test]
-    fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
-        let column = real_column();
-        let first = column.sections[0];
-        let min = column.grid.volume.min_block();
-        let rows = column.grid.volume.size().y;
-        let expected = |pos: BlockPos| {
-            let quart = quart_cell(column.zoom_seed, pos);
-            column.grid.get(
-                quart.x - (min.x >> 2),
-                (quart.y - (min.y >> 2)).clamp(0, rows - 1),
-                quart.z - (min.z >> 2),
-            )
-        };
-
-        let lowest = first * 16;
-        let highest = (first + column.sections.len() as i32) * 16 - 1;
-        for y in lowest..=highest {
-            for z in 0..16 {
-                for x in 0..16 {
-                    let pos = BlockPos::new(column.block_x + x, y, z);
-                    assert_eq!(
-                        stored_biome(&column.containers, first, pos.x, pos.y, pos.z),
-                        expected(pos),
-                        "block {x},{y},{z} of the column at x {}",
-                        column.block_x
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn the_biomes_between_two_heights_hold_every_biome_read_between_them() {
-        let column = real_column();
-        let first = column.sections[0];
-        let lowest = first * 16;
-        let highest = (first + column.sections.len() as i32) * 16 - 1;
-        let strips = [(0, 0), (15, 0), (0, 15), (15, 15), (8, 8)];
-        let ranges = [
-            (0, 5),
-            (100, 20),
-            (10, 20),
-            (15, 16),
-            (lowest, highest),
-            (lowest - 100, lowest - 50),
-            (lowest - 100, 0),
-            (300, highest + 400),
-            (-5000, 5000),
-        ];
-
-        let mut out = Vec::new();
-        for (lo, hi) in ranges {
-            stored_biomes_between(&column.containers, first, lo, hi, &mut out);
-
-            let (lo, hi) = (
-                lo.min(hi).clamp(lowest, highest),
-                lo.max(hi).clamp(lowest, highest),
-            );
-            for (x, z) in strips {
-                for y in lo..=hi {
-                    let biome = u16::from(stored_biome(
-                        &column.containers,
-                        first,
-                        column.block_x + x,
-                        y,
-                        z,
-                    ));
-                    assert!(
-                        out.contains(&biome),
-                        "biome {biome} at {x},{y},{z} for {lo}..{hi}"
-                    );
-                }
-            }
-
-            let mut covered = Vec::new();
-            for y in lo..=hi {
-                let section = ((y - lowest) / 16) as usize;
-                column.containers[section]
-                    .for_each_distinct(|biome| covered.push(u16::from(biome)));
-            }
-            for biome in &out {
-                assert!(
-                    covered.contains(biome),
-                    "biome {biome} is in no covered section for {lo}..{hi}"
-                );
-            }
-            let mut distinct = out.clone();
-            distinct.sort_unstable();
-            distinct.dedup();
-            assert_eq!(distinct.len(), out.len(), "a value repeats for {lo}..{hi}");
-        }
     }
 }

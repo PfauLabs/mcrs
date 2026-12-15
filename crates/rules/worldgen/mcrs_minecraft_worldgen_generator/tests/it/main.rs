@@ -8,6 +8,7 @@ mod beta {
 }
 mod biome {
     mod biome_parity;
+    mod column_biomes;
     mod end_columns;
     mod ids;
     mod multi_noise_biomes;

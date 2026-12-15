@@ -210,6 +210,7 @@ mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_terrain.workspace = true
+mcrs_minecraft_worldgen_seed_map.workspace = true
 mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 criterion = { workspace = true }

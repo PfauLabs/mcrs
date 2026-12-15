@@ -1,6 +1,6 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::{Checked, OrFault};
-use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::corpus_over;
@@ -20,9 +20,8 @@ use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
-use mcrs_minecraft_worldgen_terrain::{
-    SurfaceIds, apply_material_surface, multi_noise_grid, multi_noise_palettes, spans_dimension,
-};
+use mcrs_minecraft_worldgen_seed_map::{multi_noise_grid, multi_noise_palettes};
+use mcrs_minecraft_worldgen_terrain::{SurfaceIds, apply_material_surface, spans_dimension};
 
 use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 

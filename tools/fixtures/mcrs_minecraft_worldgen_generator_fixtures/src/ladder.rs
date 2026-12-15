@@ -28,8 +28,9 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
 use crate::structures::frozen_shared;
 
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, SurfaceStates};
 
 use fixedbitset::FixedBitSet;
 

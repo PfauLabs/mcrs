@@ -5,12 +5,13 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnSource;
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, ColumnRegion, FilledSnapshot, RegionSnapshots, cell_index, merge_column, rank,
 };
-use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes};
+use mcrs_minecraft_worldgen_terrain::BetaCaveBlockIds;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, FillWorker, TerrainContext, dimension_y_sections, fill_pooled,
 };

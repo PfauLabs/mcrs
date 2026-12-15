@@ -1,5 +1,5 @@
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::LocalPos;

@@ -1,6 +1,6 @@
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_terrain::FillWorker;

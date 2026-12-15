@@ -12,9 +12,10 @@ use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::build_program;
 use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_generator_fixtures::trees::tree_tables;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
-use mcrs_minecraft_worldgen_terrain::{ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };

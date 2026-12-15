@@ -1,7 +1,5 @@
 use crate::beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 use crate::chunk_lattice::DensityBuffers;
-use crate::climate_box::{BiomeBuffers, ClimateBox};
-use crate::column_biomes::ColumnBiomes;
 use crate::column_fill::{FillCache, fill_column_dense_any};
 use crate::generation_planner::{ColumnCarving, ColumnPlan};
 use crate::modern_carvers::{TerrainCarving, carve_unsurfaced};
@@ -21,6 +19,8 @@ use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ClimateBox};
 use mcrs_minecraft_worldgen_seed_map::{StructureIndex, extent};
 use mcrs_minecraft_worldgen_staging::{
     ColumnBlocks, ColumnSource, FilledSnapshot, TerrainHeightmaps,
@@ -86,7 +86,7 @@ fn beta_surface_and_caves(
     ids: &BetaCaveBlockIds,
     biomes: &mut BiomeBuffers,
 ) -> Option<()> {
-    let climate = &mut biomes.climate.ws;
+    let climate = biomes.workspace();
     let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
         error!(
             x = col.x,

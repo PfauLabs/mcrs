@@ -19,7 +19,8 @@ use mcrs_minecraft_worldgen_terrain::{
     ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
 };
 
-use mcrs_minecraft_worldgen_terrain::{ColumnBiomes, SurfaceStates};
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
+use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 
 use mcrs_minecraft_heightmap::heightmap_predicates;
 

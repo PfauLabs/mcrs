@@ -2,7 +2,7 @@ use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
-use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -27,12 +27,12 @@ use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_seed_map::BiomeGrid;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, UnknownEntry, climate_target_at,
 };
-use mcrs_minecraft_worldgen_terrain::BiomeGrid;
+use mcrs_minecraft_worldgen_seed_map::{ClimateBox, multi_noise_grid, multi_noise_palettes};
 use mcrs_minecraft_worldgen_terrain::PresetBiomeTables;
-use mcrs_minecraft_worldgen_terrain::{ClimateBox, multi_noise_grid, multi_noise_palettes};
 
 struct NameList(Vec<String>);
 
@@ -161,7 +161,7 @@ fn a_biome_whose_id_does_not_fit_a_byte_refuses_the_table() {
 #[test]
 fn a_fixed_or_beta_biome_beyond_the_narrow_width_is_refused_once() {
     use mcrs_minecraft_biome::source::{BiomeSource, build_beta_lookup_table};
-    use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+    use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 
     let (first, last) = (Id::checked(0, 257).unwrap(), Id::checked(256, 257).unwrap());
     let beta = |stray| BiomeSource::Beta {

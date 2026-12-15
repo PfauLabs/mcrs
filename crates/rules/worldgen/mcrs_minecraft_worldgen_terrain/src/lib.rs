@@ -1,8 +1,5 @@
 mod beta_caves;
-mod biome_window;
 mod chunk_lattice;
-mod climate_box;
-mod column_biomes;
 mod column_fill;
 #[cfg(test)]
 mod fill_allocation;
@@ -15,12 +12,7 @@ mod terrain_plan_error;
 mod terrain_tables;
 
 pub use beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
-pub use biome_window::BiomeWindow;
 pub use chunk_lattice::DensityBuffers;
-pub use climate_box::{BiomeBuffers, ClimateBox};
-pub use column_biomes::{
-    BetaBiomes, BiomeGrid, ColumnBiomes, beta_biome_grid, multi_noise_grid, multi_noise_palettes,
-};
 pub use column_fill::{
     FillCache, FilledBlocks, FilledColumn, NO_TOP, column_fluid_field, cover_fill_group,
     fill_column_blocks, fill_column_dense_any, generate_column,

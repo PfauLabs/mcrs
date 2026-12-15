@@ -6,12 +6,12 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
 use mcrs_minecraft_worldgen_fixtures::dump_string;
+use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
-use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-use mcrs_minecraft_worldgen_terrain::multi_noise_palettes;
+use mcrs_minecraft_worldgen_seed_map::multi_noise_palettes;
 
 use crate::fault::Checked;
 use crate::fault::OrFault;

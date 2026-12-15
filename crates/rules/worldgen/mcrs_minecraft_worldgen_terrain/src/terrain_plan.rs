@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use crate::beta_caves::BetaCaveBlockIds;
-use crate::column_biomes::ColumnBiomes;
 use crate::generation_planner::{PlanCarving, PlanInputs};
 use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, whole_climate_space};
 use crate::surface::{SurfaceIds, SurfaceStates};
@@ -25,6 +24,7 @@ use mcrs_minecraft_worldgen_density_router::{
     CompileError, NoiseRouter, NoiseTerrain, RouterBuild,
 };
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeLookup, IndexInputs, StructureIndex, extent, origin_needs_spawn,
 };

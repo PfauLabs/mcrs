@@ -4,7 +4,7 @@
     reason = "an example has no caller to return an error to"
 )]
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
-use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
+use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;

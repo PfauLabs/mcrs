@@ -88,7 +88,7 @@ pub fn fill_context(
         _ => None,
     };
     let biomes =
-        mcrs_minecraft_worldgen_terrain::ColumnBiomes::new(Some(&source), multi_noise, None)
+        mcrs_minecraft_worldgen_seed_map::ColumnBiomes::new(Some(&source), multi_noise, None)
             .unwrap();
     let bare = crate::fill_contexts::bare_fill_context(terrain);
     crate::fill_contexts::DimensionContext {
