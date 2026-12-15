@@ -16,7 +16,7 @@ use mcrs_minecraft_registries::{IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_feature::{
     compile::build_feature_steps,
-    placer::{DeniedAccesses, FeatureBuffers, WorldStates, decorate},
+    placer::{ColumnDecoration, DeniedAccesses, FeatureBuffers, WorldStates, decorate},
     proto::FeatureStepList,
     template::Template,
 };
@@ -195,8 +195,14 @@ impl Decoration for FeatureDecoration {
         }
 
         let origin = BlockPos::new(col.x * 16, region.inputs().height.min_y, col.z * 16);
-        let seed = decoration_seed(self.seed as i64, origin.x, origin.z);
         let clip = column_clip(col, region.inputs().y_sections);
+        let mut column = ColumnDecoration {
+            volume: &mut *region,
+            states: world,
+            origin,
+            clip,
+            seed: decoration_seed(self.seed as i64, origin.x, origin.z),
+        };
         let mut run = program.run(nested, ore);
         for step in steps {
             let mut denied = DeniedAccesses::default();
@@ -205,13 +211,10 @@ impl Decoration for FeatureDecoration {
                     &tables.frozen,
                     program,
                     &mut run,
-                    region,
-                    world,
+                    &mut column,
                     &mut denied,
                     starts,
                     step,
-                    clip,
-                    seed,
                 )
             {
                 error!(%error, column = ?col, step, "the structures of this step stop placing");
@@ -221,11 +224,8 @@ impl Decoration for FeatureDecoration {
                 program.rows(present, step..step + 1),
                 |feature| &feature.nested.placement,
                 |biome, step, index| program.carries(biome, step, index),
-                region,
-                world,
+                &mut column,
                 placer,
-                origin,
-                seed,
                 |(step, index), feature, site, at| match &feature.nested.generator {
                     Some(generator) => {
                         let carries = |biome: u16| program.carries(biome, step, index);

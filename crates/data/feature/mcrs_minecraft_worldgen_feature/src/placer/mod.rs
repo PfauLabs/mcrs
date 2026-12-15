@@ -4,7 +4,6 @@ use std::sync::Arc;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
@@ -20,6 +19,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
 #[cfg(any(test, feature = "test-support"))]
 mod box_region;
+mod decoration;
 mod denied_accesses;
 mod modifier;
 mod predicate;
@@ -29,6 +29,7 @@ mod states;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
+pub use decoration::ColumnDecoration;
 pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
@@ -178,25 +179,16 @@ pub struct FeatureRow<'a, N> {
     pub present: &'a FixedBitSet,
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one decoration pass"
-    )
-)]
 pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     rows: impl IntoIterator<Item = FeatureRow<'a, N>>,
     placement: impl Fn(&N) -> &[Modifier],
     carries: impl Fn(u16, usize, usize) -> bool,
-    volume: &mut W,
-    states: &WorldStates,
+    column: &mut ColumnDecoration<'_, W>,
     scratch: &mut PlacerBuffers,
-    origin: BlockPos,
-    decoration_seed: i64,
     mut generate: impl FnMut((usize, usize), &N, &mut Site<'_, W>, BlockPos) -> bool,
     mut report: impl FnMut((usize, usize), &N, DeniedAccess, u32),
 ) {
+    let origin = column.origin;
     for FeatureRow {
         step,
         features,
@@ -208,17 +200,9 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
             .enumerate()
             .filter(|(index, _)| present.contains(*index))
         {
-            let seed = decoration_seed
-                .wrapping_add(index as i64)
-                .wrapping_add(10_000 * step as i64);
-            let mut rng = WorldgenRandom::new(seed as u64);
+            let mut rng = column.feature_rng(step, index);
             let mut denied = DeniedAccesses::default();
-            let mut site = Site {
-                volume: &mut *volume,
-                states,
-                denied: &mut denied,
-                rng: &mut rng,
-            };
+            let mut site = column.site(&mut denied, &mut rng);
             let carry = |biome: u16| carries(biome, step, index);
             place(
                 placement(node),
@@ -255,7 +239,9 @@ mod tests {
     use glam::IVec3;
     use mcrs_minecraft_block_predicate::provider::UnitFloat;
     use mcrs_minecraft_codec::{Bounded, NonEmpty};
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
+    use mcrs_voxel::BoundingBox;
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);
@@ -603,11 +589,17 @@ mod tests {
                     }),
                     Vec::as_slice,
                     |_, _, _| true,
-                    &mut volume,
-                    &world,
+                    &mut ColumnDecoration {
+                        volume: &mut volume,
+                        states: &world,
+                        origin: ORIGIN,
+                        clip: BoundingBox {
+                            min: ORIGIN,
+                            max: ORIGIN + IVec3::new(15, 383, 15),
+                        },
+                        seed: 777,
+                    },
                     &mut scratch,
-                    ORIGIN,
-                    777,
                     |_, _, _, at| {
                         hits.push(at);
                         true

@@ -4,7 +4,9 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
-use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{
+    ColumnDecoration, DeniedAccesses, Site, WorldGenVolume,
+};
 use mcrs_minecraft_worldgen_template_place::{
     EntitySpawning, PieceTarget, Placement, SettingsRandom, place_template,
 };
@@ -79,25 +81,16 @@ pub fn column_clip(col: ColumnPos, y_sections: &[i32]) -> BoundingBox {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one step's placement"
-    )
-)]
 pub fn place_structures<W: WorldGenVolume>(
     frozen: &FrozenStructures,
     program: &FeatureProgram,
     run: &mut Run,
-    volume: &mut W,
-    states: &WorldStates,
+    column: &mut ColumnDecoration<'_, W>,
     denied: &mut DeniedAccesses,
     starts: &[(ColumnPos, Start)],
     step: usize,
-    clip: BoundingBox,
-    decoration_seed: i64,
 ) -> Result<(), PlaceError> {
+    let clip = column.clip;
     for group in starts.chunk_by(same_structure) {
         let Some((_, first)) = group.first() else {
             continue;
@@ -110,16 +103,8 @@ pub fn place_structures<W: WorldGenVolume>(
             StructureKind::Jigsaw { config, .. } => config.liquid_settings,
             _ => LiquidSettings::default(),
         };
-        let seed = decoration_seed
-            .wrapping_add(i64::from(structure.step_index))
-            .wrapping_add(10_000 * step as i64);
-        let mut rng = WorldgenRandom::new(seed as u64);
-        let mut site = Site {
-            volume: &mut *volume,
-            states,
-            denied: &mut *denied,
-            rng: &mut rng,
-        };
+        let mut rng = column.feature_rng(step, structure.step_index as usize);
+        let mut site = column.site(denied, &mut rng);
         for (_, start) in group {
             place_start(frozen, program, run, &mut site, start, clip, liquid)?;
         }

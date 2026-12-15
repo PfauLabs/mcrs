@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
 
-use mcrs_minecraft_worldgen_feature::placer::{OreBuffers, PlacerBuffers, decorate};
+use mcrs_minecraft_worldgen_feature::placer::{
+    ColumnDecoration, OreBuffers, PlacerBuffers, decorate,
+};
 
 use mcrs_minecraft_worldgen_underground_place::ore_modern::place_modern_ore;
 
@@ -22,6 +24,7 @@ use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
 
 use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
+use mcrs_minecraft_worldgen_generator::structure_place::column_clip;
 
 use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::DimensionContext;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
@@ -143,11 +146,14 @@ fn veins_of(
         program.rows(&present, 0..1),
         |feature| &feature.nested.placement,
         |biome, step, index| program.carries(biome, step, index),
-        &mut region,
-        mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        &mut ColumnDecoration {
+            volume: &mut region,
+            states: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+            origin,
+            clip: column_clip(col, y_sections),
+            seed,
+        },
         &mut scratch,
-        origin,
-        seed,
         |(_, index), feature, site, at| {
             let Some(Generator::Ore(ore)) = &feature.nested.generator else {
                 return false;
