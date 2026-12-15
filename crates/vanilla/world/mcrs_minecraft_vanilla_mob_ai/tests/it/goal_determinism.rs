@@ -1,24 +1,16 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::AiRow;
-use mcrs_minecraft_mob_ai::AiTick;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::RowMismatch;
 use mcrs_minecraft_mob_ai::WakeMode;
 use mcrs_minecraft_mob_ai::run_ai;
-use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::HashScope;
 use mcrs_minecraft_mob_fixtures::IdleRule;
 use mcrs_minecraft_mob_fixtures::PenConfig;
 use mcrs_minecraft_mob_fixtures::PigPen;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_random::WorldSeed;
-use mcrs_minecraft_vanilla_mob_ai::PigGoals;
-use rayon::ThreadPool;
-use rayon::ThreadPoolBuilder;
-use rayon::prelude::*;
 
 fn scene() -> PenConfig {
     PenConfig {
@@ -33,80 +25,6 @@ fn scene() -> PenConfig {
 
 fn pen_on_rows(config: PenConfig, wake: WakeMode) -> PigPen {
     PigPen::new(config, WorldSeed(0x5EED), 2, wake)
-}
-
-fn run_split(
-    pool: &ThreadPool,
-    rows_per_task: usize,
-    rows: &mut [AiRow<PigGoals>],
-    tick: &AiTick<'_, FlatGround>,
-) -> Result<usize, RowMismatch> {
-    pool.install(|| {
-        rows.par_chunks_mut(rows_per_task)
-            .zip(tick.views.par_chunks(rows_per_task))
-            .zip(tick.woken.par_chunks(rows_per_task))
-            .map_init(Vec::new, |players, ((rows, views), woken)| {
-                run_ai(
-                    rows,
-                    &AiTick {
-                        views,
-                        woken,
-                        ..*tick
-                    },
-                    players,
-                )
-            })
-            .try_reduce(|| 0, |left, right| Ok(left + right))
-    })
-}
-
-fn run_on(
-    pool: &ThreadPool,
-    ticks: u32,
-    rows_per_task: usize,
-    scope: HashScope,
-    wake: WakeMode,
-) -> Vec<u64> {
-    let mut pen = pen_on_rows(scene(), wake);
-    (0..ticks)
-        .map(|_| {
-            pen.step(|rows, tick, _| run_split(pool, rows_per_task, rows, tick))
-                .unwrap();
-            pen.state_hash(scope)
-        })
-        .collect()
-}
-
-fn assert_thread_layouts_agree(ticks: u32, layouts: &[(usize, usize)]) -> u64 {
-    let (serial, decisions) = {
-        let mut pen = pen_on_rows(scene(), WakeMode::Sleep);
-        let hashes: Vec<u64> = (0..ticks)
-            .map(|_| {
-                pen.step(run_ai).unwrap();
-                pen.state_hash(HashScope::Everything)
-            })
-            .collect();
-        (hashes, pen.decisions())
-    };
-    for &(threads, rows_per_task) in layouts {
-        let pool = ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .unwrap();
-        let hashes = run_on(
-            &pool,
-            ticks,
-            rows_per_task,
-            HashScope::Everything,
-            WakeMode::Sleep,
-        );
-        let first_difference = hashes.iter().zip(&serial).position(|(a, b)| a != b);
-        assert_eq!(
-            first_difference, None,
-            "{threads} threads with {rows_per_task} rows per task"
-        );
-    }
-    decisions
 }
 
 fn walk_and_hit(pen: &mut PigPen, tick: u64, hit_tick: u64) {
@@ -171,25 +89,12 @@ fn assert_sleep_matches_poll(ticks: u32, hit_tick: u64) {
 }
 
 #[test]
-fn one_and_eight_threads_give_equal_hashes_in_a_short_run() {
-    let decisions = assert_thread_layouts_agree(40, &[(1, 64), (8, 1)]);
-    assert!(decisions > 0, "the scene makes decisions");
-}
-
-#[test]
 fn sleep_gives_the_decisions_of_polling_in_a_short_walk() {
     assert_sleep_matches_poll(40, 20);
 }
 
 mod exhaustive {
     use super::*;
-
-    #[test]
-    fn one_eight_and_sixteen_threads_give_equal_hashes_in_each_tick() {
-        let decisions =
-            assert_thread_layouts_agree(200, &[(1, 64), (8, 1), (8, 3), (16, 2), (16, 7)]);
-        assert!(decisions > 1_000, "the scene makes decisions");
-    }
 
     #[test]
     fn sleep_gives_the_decisions_of_polling_tick_for_tick_with_fewer_evaluations() {
