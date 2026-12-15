@@ -498,8 +498,8 @@ AIT-DEV-006, off by default); add cores or place cells in other processes.
 
 ### 5.6 Player table
 
-Each cell keeps the player table of each dimension (AIT-CDN-002): the position at the end of the
-previous tick, spectator and alive flags; 32 B per player. A per-column reverse index of near
+Each cell keeps the player table of each dimension (AIT-CDN-002): the position after the
+client input of the tick, spectator and alive flags; 32 B per player. A per-column reverse index of near
 players at fixed radii (technique) serves the despawn distances, the idle time, orb attraction,
 spawning, entity tracking and the player push.
 
