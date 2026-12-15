@@ -251,7 +251,7 @@ start-of-tick state.
 |-------|------------------------|------------------------|
 | `DomainInput` | commands (write-through); mailed claims of `T − 1` from other cells; proposal grants; the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
-| `Simulate` | collider groups, `MotionStep` (the brain writes `MobIntent` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
+| `Simulate` | collider groups, `MotionStep` (the AI writes `MobIntent` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; the block domain (PHY-BLK-001) in block order; claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
@@ -344,7 +344,7 @@ Simulate:     `entity_tick`, over entities, groups and players with dependency c
                   accepted state in the player layer of `BodyGrid` (PHY-CMP-021)
                 collider groups (waves) -> ColliderEnds ready per tile
                 `MotionStep` (`par_iter_mut`, once the players and colliders near an entity are
-                  ready): `MobIntent` of the brain, reflexes, steering, push gather over the
+                  ready): `MobIntent` of the AI, reflexes, steering, push gather over the
                   grid of the previous tick, tick_entity / tick_mount_tree, rest; the effects go
                   to the per-thread queues
                 explosion groups (overlay), starting at once
@@ -427,7 +427,7 @@ writes and claims.
 | melee and ranged attack | AIT-RFX-003 | fixed, one sight ray |
 | door on the path | AIT-RFX-004 | fixed; the open and close are block writes |
 | escape: float in a fluid, climb out of powder snow | AIT-RFX-005 | fixed |
-| effects of damage | AIT-RFX-006 | in the apply step of the same tick (from another cell: of the next tick); a fact to the brain |
+| effects of damage | AIT-RFX-006 | in the apply step of the same tick (from another cell: of the next tick); a fact to the AI |
 | orb attraction | AIT-RFX-007 | one lookup in the player table and the per-column index |
 | due events of the AI | AIT-RFX-008 | O(due), from the timing wheel |
 
@@ -445,7 +445,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 - **Issue (AIT-CDN-001).** The AI step issues each part at its vanilla period (AIT-VAN-025), with
   the phase from the UUID (AIT-DEV-003), never by wall time or load.
 - **Snapshot (AIT-LAG-001).** A decision of issue tick `T` reads the bodies and steering states at
-  the start of `T`, the block copy of `T`, the player table of `T`, the facts, and the brain state
+  the start of `T`, the block copy of `T`, the player table of `T`, the facts, and the AI state
   of its entity. No older version of a body, of a steering state or of a section exists.
 - **Path search** reads the navigation and the start-of-tick block copy (AIT U7). It runs to its
   node budget (PATH-SRC-001) in the decision run of one tick.
@@ -454,13 +454,13 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
   per tile); path types and tag bits per state are precomputed.
 - **Random values (AIT-LAG-008)** come from a stream of the world seed, the UUID, the issue
   tick and the part.
-- **Output.** A decision writes only the brain and steering state of its entity (AIT-DEC-007). A
+- **Output.** A decision writes only the AI and steering state of its entity (AIT-DEC-007). A
   change of another entity or of shared state is a proposal.
 
 ### 5.3 Application
 
 - **Decisions per entity (AIT-LAG-002).** A decision of issue tick `T` applies in tick `T + 1`,
-  before the hot step of its entity: the brain writes the component `MobIntent`, and `MotionStep` of
+  before the hot step of its entity: the AI writes the component `MobIntent`, and `MotionStep` of
   `T + 1` reads it, after the proposal grants changed the entity. The order is `(issue tick, UUID)`
   (AIT-LAG-007). The grant step of `DomainInput` keeps only the proposals.
 - **Revalidation (AIT-LAG-005/006).** The step checks each decision against the current state: the
@@ -469,7 +469,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
   the decision has a path; the path starts more than `s + 1` blocks from the mob; the path
   goes to an entity that is not alive or not in the dimension; a reflex took a control flag that the
   decision needs; the condition of a removal changed. A stale decision drops whole; the steering
-  keeps its state; a fact goes to the brain.
+  keeps its state; a fact goes to the AI.
 - **Proposals (AIT-CPL-002..005)** keep one global point, in `DomainInput`. They
   are split into components of proposals that name a common entity (union-find), and the components
   are granted in parallel, each in the order `(issue tick, UUID)`. An item merge grant enters
@@ -542,8 +542,8 @@ A mob is a Bevy entity (planned). It has these components:
 | `EntityUuid` | the order key (§4) |
 | `MotionState` | the body, the rest and the age, as for the items |
 | `MotionKind` | the `MotionRow` of the kind |
-| `MobIntent` | the intent of the brain; the brain writes it, the step reads it |
-| `MobBrain` | the brain state (`mcrs_minecraft_engine_mob_ai`) |
+| `MobIntent` | the intent of the AI; the AI writes it, the step reads it |
+| `MobAiState` | the AI state (`mcrs_minecraft_engine_mob_ai`) |
 | a component for each side column | for example the steering state and the attributes |
 
 The kernel steps one `EntityState` with its `MotionRow` (`tick_entity`). The step reads both from the
@@ -593,7 +593,7 @@ and the shared `Orientation`, and players and server entities use the same `Tile
 | `PublishedTile` | materialized: the tile in which the viewers know the entity | ECS component | the publisher, in `MotionPublish` |
 | cold state of items, falling blocks, TNT, orbs, projectiles | authoritative | ECS components | the kind plugin, claims |
 | cold state of mobs and players | authoritative | ECS | their systems |
-| brain state | authoritative | `MobBrain` component | the decision run |
+| AI state | authoritative | `MobAiState` component | the decision run |
 | box, `pushable`, `push_targets` | derived on read | — | — |
 
 ### 6.5 The grid row and the position table
@@ -752,7 +752,7 @@ Decision: one world per dimension in a process. Cells are for placement across p
 | Case | Rule |
 |------|------|
 | A zone crosses into a neighbour's column | the halo, `HaloBodies` (grid rows) and the halo copy of the position table, at the start of the tick |
-| An entity walks into a neighbour's column | hysteresis `N` = 8 blocks; a mount tree crosses as one unit; the brain state goes with it |
+| An entity walks into a neighbour's column | hysteresis `N` = 8 blocks; a mount tree crosses as one unit; the AI state goes with it |
 | A displacement of 30 blocks or more in one tick that leaves the cell | a teleport at the next tick (technique); bounds C2 |
 | Writes and block-domain writes for an entity of another cell | cell mail of `T`, into the queue of the apply step of `T + 1` |
 | Claims on an entity of another cell | cell mail of `T`, arbitrated in the owner at `T + 1` (C5, PHY-CMP-017) |
@@ -1175,7 +1175,7 @@ short.
 | `ColliderEnds` ready per tile | a main-pass tile waits only for the collider groups that touch it |
 | `BodyGrid` with one owner system | the step reads the grid of the previous tick, and no other system writes it |
 | Mobs as ECS entities | the life cycle spawns and despawns them in batches; no row store (§6.3) |
-| `MobIntent` component | the brain writes it and the step reads it (§5.3) |
+| `MobIntent` component | the AI writes it and the step reads it (§5.3) |
 | `masks()` returns `Option` | the client view and the overlays must force the per-block path |
 | `Side` and `PlayerState` | `tick_player` cannot be bit-exact without them |
 
@@ -1246,7 +1246,7 @@ creaking whose home block is in another cell; block-break progress reaches every
 
 1. Block shards: the share of picks that re-run (measure it); the rule that makes a group a causal
    partition; the bounds of block entities (SIM OQ-13).
-2. Brain state: persistence and the move to another cell.
+2. AI state: persistence and the move to another cell.
 3. The muxer cost of 250k movers per tick, measured.
 4. A single long chain bounds the worst case: 1,000 TNT (~30 ms) or a 15 ms redstone machine. The
    opt-in wave mode and speculation are later options.

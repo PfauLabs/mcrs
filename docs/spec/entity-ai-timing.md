@@ -79,7 +79,7 @@ this server. Section 10 gives the experiments.
 - **Issue tick**: the tick in which the vanilla server runs the part that gives a decision.
 - **Snapshot**: the state that a decision reads (AIT-LAG-001).
 - **Application**: the step in which the hot tick changes the guidance state from a decision.
-- **Brain state**: the state of the decisions of one entity. It contains the memories, the goals
+- **AI state**: the state of the decisions of one entity. It contains the memories, the goals
   and their timers, the cadence of each part, and the tick of the next decision run. It also
   contains the decisions that wait for their application (AIT-DEC-008).
 - **Delay**: the number of ticks from the issue tick of a decision to its application. It is 1
@@ -88,7 +88,7 @@ this server. Section 10 gives the experiments.
   (AIT-DEC-002).
 - **`max_lag`**: the margin of a hold time, in ticks (AIT-LAG-003, AIT-LAG-009).
 - **Stale decision**: a decision whose validity check fails at its application (AIT-LAG-005).
-- **Fact**: a record of an event that the hot tick sends to the brain of a mob, for example damage
+- **Fact**: a record of an event that the hot tick sends to the AI of a mob, for example damage
   that the mob took. A decision that the hot tick dropped also gives a fact.
 - **Pair action**: an action that changes two or more entities, or an entity and shared world state.
   Examples are a breed action and the claim of a point of interest.
@@ -665,7 +665,7 @@ example the hits of the step action, the fall action and the crowd, also apply i
 The hits of the base entity tick are an exception. They apply at their step, before the AI step
 (DMG-ORD-002), not in the apply step.
 
-Then the hot tick sends a fact to the brain. The reaction is a decision: the revenge target, the
+Then the hot tick sends a fact to the AI. The reaction is a decision: the revenge target, the
 panic and the alert. The reason: the health and the knockback are visible in the next update. The
 vanilla reaction already has a delay of 0 or 1 tick for goals, and up to 19 brain updates for brains
 (AIT-VAN-010).
@@ -748,14 +748,14 @@ mob became persistent. Thus a player does not see the delay of the despawn check
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
-**AIT-DEC-007** A decision writes only the brain state and the guidance state of its own entity. A
+**AIT-DEC-007** A decision writes only the AI state and the guidance state of its own entity. A
 change of another entity, or of shared world state, is a proposal (section 4). A change of a block
 is a block write at its application, and follows the rules of block writes. Only proposals apply at
 the merge point. Thus a tick with no proposal has no work at the merge point.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
-**AIT-DEC-008** The brain state is a part of the state of its entity. These rules apply to it:
+**AIT-DEC-008** The AI state is a part of the state of its entity. These rules apply to it:
 
 - It exists from the tick in which the entity gets its AI to the removal of the entity.
 - A save of the entity holds it, and a load of the entity restores it.
@@ -769,7 +769,7 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-LAG-001** A decision of issue tick `T` reads this snapshot:
 
-- its own brain state, after the application of the decisions of issue tick `T - 1`;
+- its own AI state, after the application of the decisions of issue tick `T - 1`;
 - the state of its own entity at step 1 of AIT-LAG-012 in tick `T`, before the application and
   the guidance;
 - the bodies and the guidance states of the other entities at the start of tick `T`;
@@ -833,7 +833,7 @@ decision:
 
 1. Drop the whole decision. Do not apply a part of it.
 2. Keep the current guidance state. The mob follows its current path, or stays when it has none.
-3. Send a fact to the brain of the mob. The fact names the decision and the reason.
+3. Send a fact to the AI of the mob. The fact names the decision and the reason.
 
 The hot tick does not compute a new decision in its place. The part runs again at its next vanilla
 slot (section 5). The fact lets that run see the reason.
@@ -887,7 +887,7 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
    or later (`mob-goals.md`, GOAL-WAKE-005).
 5. When a part is due, do the decision run. It reads the snapshot of AIT-LAG-001. It reads the
    players near the mob from the player table, in the order of their UUID.
-6. Keep the decisions of the run in the brain state, for their application in tick `T + 1`.
+6. Keep the decisions of the run in the AI state, for their application in tick `T + 1`.
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits. Thus
 the order of the mobs in the tick does not change the result. The thread count and the division of
@@ -932,7 +932,7 @@ have these checks:
 | Pair action | Check at the grant | Changes |
 |-------------|--------------------|---------|
 | breed (AIT-VAN-023) | both animals alive, in love, not in panic; the partner less than 3 blocks away | a child with a new UUID of the source kind `entity` (PHY-CMP-013); the love of both ends |
-| alert (AIT-VAN-024) | each receiver alive, of the same type, with no attack target now | the attack target of each receiver that passes; a fact to its brain |
+| alert (AIT-VAN-024) | each receiver alive, of the same type, with no attack target now | the attack target of each receiver that passes; a fact to its AI |
 | gossip (AIT-VAN-022) | both villagers alive; 1200 ticks after the last gossip of each | the gossip of the proposer from the snapshot of the other; the time of both |
 | golem summon (AIT-VAN-022) | the count of villagers that want a golem, now, is still enough | the iron golem; the memory `golem_detected_recently` for each villager in the box |
 | point of interest claim (AIT-VAN-021) | the point still exists and has space | the ticket; the memory of the proposer |
@@ -1157,7 +1157,7 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: closed. The brain state is a part of the state of its entity. A save and a move to
+- **U5**: closed. The AI state is a part of the state of its entity. A save and a move to
   another cell carry it (AIT-DEC-008).
 - **U6**: closed. The exact-parity mode has the delay 0, as AIT-LAG-011 requires.
 - **U7**: the path search of the decision run reads the blocks of the copy of PHY-CMP-009. The
