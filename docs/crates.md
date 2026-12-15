@@ -326,7 +326,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### mob
 
-- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel, the runner over rows sorted by UUID, and the saved brain of a living entity
+- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel and the runner over rows sorted by UUID
 - `mcrs_minecraft_mob_control`: The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation
 - `mcrs_minecraft_mob_view`: What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy
 

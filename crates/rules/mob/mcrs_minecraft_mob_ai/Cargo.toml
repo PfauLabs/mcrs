@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_mob_ai"
-description = "What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel, the runner over rows sorted by UUID, and the saved brain of a living entity"
+description = "What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel and the runner over rows sorted by UUID"
 version.workspace = true
 edition.workspace = true
 
@@ -18,7 +18,3 @@ mcrs_minecraft_random.workspace = true
 mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
-serde = { workspace = true, optional = true }
-
-[features]
-serde = ["dep:serde"]

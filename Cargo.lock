@@ -7155,7 +7155,6 @@ dependencies = [
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_game_mode",
- "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_serde",
@@ -9479,7 +9478,6 @@ dependencies = [
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
  "mcrs_voxel",
- "serde",
 ]
 
 [[package]]
