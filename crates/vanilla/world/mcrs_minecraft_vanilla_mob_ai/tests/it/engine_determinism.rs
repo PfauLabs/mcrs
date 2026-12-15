@@ -417,12 +417,16 @@ fn a_mob_admitted_at_negative_game_time_gets_its_ai_when_the_time_reaches_zero()
         run.scene.app.world().get::<AiWake>(pig).is_none(),
         "no AI pass runs at a negative game time"
     );
-    run.tick(5);
+    run.tick(0);
     assert!(
         run.scene.app.world().get::<AiWake>(pig).is_some(),
         "the mob is admitted at the first usable game time"
     );
-    assert!(run.ai().evaluations() > 0, "the admitted mob is evaluated");
+    assert_eq!(run.ai().tick(), Some(0), "the pass of game time 0 runs");
+    assert!(
+        run.ai().evaluations() > 0,
+        "the admitted mob is evaluated at game time 0"
+    );
 }
 
 mod exhaustive {
