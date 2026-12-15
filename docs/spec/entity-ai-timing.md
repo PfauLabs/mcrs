@@ -1024,6 +1024,10 @@ tick `T - 1`. Each cell then reads that state for each player, also for its own 
 inside the tick is necessary: the rows of tick `T - 1` reach each cell at the sync point of tick `T`.
 AIT-DEV-007 records this choice.
 
+In the exact-parity mode, AIT-LAG-011 takes precedence over the previous paragraph, also when
+PHY-DEV-012 applies. Each read of the table in tick `T` then gets the state of each player after the
+client moves of tick `T`.
+
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-CDN-003** (`design`, semantic, confidence: medium). A server can set reduced cadences for far
@@ -1092,7 +1096,7 @@ Provenance: `design`. Kind: semantic. Confidence: high.
 
 These entries record where this server differs from a vanilla server. AIT-DEV-001 to AIT-DEV-005
 apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when the operator sets
-it. AIT-DEV-007 applies only together with PHY-DEV-012.
+it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-parity mode.
 
 ### AIT-DEV-001: Decisions apply 1 tick late
 
@@ -1172,12 +1176,16 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012.
 
 ### AIT-DEV-007: The player table from the end of the previous tick
 
-- **Rule:** AIT-CDN-002, the last paragraph. It applies only together with PHY-DEV-012.
+- **Rule:** AIT-CDN-002, the paragraph on PHY-DEV-012. It applies only together with PHY-DEV-012,
+  and never in the exact-parity mode.
 - **Reference:** each mob of tick `T` sees each player of the dimension at the position that the
   server accepted from the client moves of tick `T`.
+- **Reason:** the AI reads the same player states as the physics under PHY-DEV-012. Thus no cell
+  waits inside a tick for the player rows of the other cells.
 - **Visible to the client:** yes, a little. Each mob sees a player move 1 tick later. Examples are
   the despawn check, the start of a tempt and the look at a player. The difference is at most the
   displacement of the player in one tick.
+- **Bug reference:** none.
 - **Test:** a differential test accepts a delay of 1 tick for each read of the player table.
 
 ## 9. Unresolved
