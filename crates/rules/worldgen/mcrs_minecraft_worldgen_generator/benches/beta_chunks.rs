@@ -8,8 +8,8 @@
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
+use mcrs_minecraft_worldgen_terrain::FillCache;
 use std::sync::{Arc, Barrier};
 use std::time::Instant;
 
@@ -125,7 +125,7 @@ fn generate_chunk(
         &ColumnBiomes::new(Some(biome_source), None, None).unwrap(),
         None,
         None,
-        &mut ColumnCaches::default(),
+        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         &mut fluid_ws,
         &mut Workspace::new(),
@@ -219,7 +219,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
         None,
         None,
-        &mut ColumnCaches::default(),
+        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         &mut fluid_ws,
         &mut Workspace::new(),

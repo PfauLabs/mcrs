@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_staging::{
 };
 use mcrs_minecraft_worldgen_terrain::{BetaCaveBlockIds, ColumnBiomes};
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnGenerator, ColumnProgram, FillBuffers, TerrainContext, dimension_y_sections, fill_pooled,
+    ColumnGenerator, ColumnProgram, FillWorker, TerrainContext, dimension_y_sections, fill_pooled,
 };
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
 use std::sync::Arc;
@@ -340,7 +340,7 @@ mod exhaustive {
         let mut uncarved = carved.clone();
         uncarved.terrain.program.carvers = None;
 
-        let mut scratch = FillBuffers::default();
+        let mut scratch = FillWorker::default();
         let mut cells = AquiferCells::default();
         let mut opened = 0;
         let columns = (-5..=5).flat_map(|x| (-5..=5).map(move |z| ColumnPos::new(x, z)));

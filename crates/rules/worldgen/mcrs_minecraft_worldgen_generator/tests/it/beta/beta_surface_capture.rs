@@ -1,6 +1,6 @@
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
@@ -369,7 +369,7 @@ mod exhaustive {
 
         let mut total_columns: u64 = 0;
         let mut all_mismatches: Vec<ColumnMismatch> = Vec::new();
-        let mut buffers = FillBuffers::default();
+        let mut worker = FillWorker::default();
 
         for ((cx, cz), fixture_cols) in &chunks {
             let block_x = cx * 16;
@@ -381,7 +381,7 @@ mod exhaustive {
                 &y_sections,
                 &terrain,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-                &mut buffers,
+                &mut worker,
             );
 
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(*cx, *cz);
@@ -393,7 +393,7 @@ mod exhaustive {
                 &mcrs_minecraft_biome::source::build_beta_lookup_table(),
                 mcrs_minecraft_registry_fixtures::corpus(),
                 &mut rng,
-                &mut buffers.climate,
+                &mut worker.buffers.climate,
             );
             column.write_back(&mut sections);
 

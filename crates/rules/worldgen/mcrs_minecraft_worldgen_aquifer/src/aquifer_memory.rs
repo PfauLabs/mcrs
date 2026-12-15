@@ -29,7 +29,7 @@ pub struct AquiferMemory {
 }
 
 impl AquiferMemory {
-    pub(crate) fn retarget(&mut self, router: &NoiseRouter) {
+    pub fn retarget(&mut self, router: &NoiseRouter) {
         let owner = router.key();
         if self.owner == Some(owner) {
             return;

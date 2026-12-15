@@ -3,7 +3,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_voxel::ColumnPos;
 
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 
 use mcrs_voxel::LocalPos;
 
@@ -38,7 +38,7 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         &y_sections,
         &router,
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-        &mut FillBuffers::default(),
+        &mut FillWorker::default(),
     );
 
     let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
@@ -197,7 +197,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 &y_sections,
                 &router,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
-                &mut FillBuffers::default(),
+                &mut FillWorker::default(),
             )
         });
 

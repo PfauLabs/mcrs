@@ -4,7 +4,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnBiomes, ColumnCaches, DensityBuffers, FilledColumn, fill_column_dense_any,
+    ColumnBiomes, DensityBuffers, FillCache, FilledColumn, fill_column_dense_any,
 };
 use mcrs_voxel::ColumnPos;
 
@@ -27,7 +27,7 @@ pub(crate) fn fill_bare<'a>(
         &ColumnBiomes::None,
         None,
         beard,
-        &mut ColumnCaches::default(),
+        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         fluid,
         &mut Workspace::new(),

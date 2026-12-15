@@ -7,8 +7,8 @@
 
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
+use mcrs_minecraft_worldgen_terrain::FillCache;
 use mcrs_minecraft_worldgen_terrain::{ClimateBox, ColumnBiomes, cover_fill_group};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, HashMap};
@@ -197,7 +197,7 @@ fn fill_bare<'a>(
         &ColumnBiomes::None,
         None,
         None,
-        &mut ColumnCaches::default(),
+        &mut FillCache::default(),
         &mut DensityBuffers::default(),
         fluid,
         &mut Workspace::new(),

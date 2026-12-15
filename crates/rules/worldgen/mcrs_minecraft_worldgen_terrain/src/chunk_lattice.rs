@@ -6,7 +6,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{
-    CELL_BOUNDS_SLACK, CellLattice, ColumnSeeds, NoiseRouter, RouterKey,
+    CELL_BOUNDS_SLACK, CellLattice, ColumnSeeds, NoiseRouter,
 };
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
@@ -22,7 +22,6 @@ struct PlaneColumn {
 
 #[derive(Default)]
 pub(crate) struct LatticePlanes {
-    owner: Option<RouterKey>,
     current: HashMap<i64, PlaneColumn>,
     previous: HashMap<i64, PlaneColumn>,
 }
@@ -30,13 +29,9 @@ pub(crate) struct LatticePlanes {
 const KEPT_COLUMNS: usize = 2048;
 
 impl LatticePlanes {
-    fn retarget(&mut self, router: &NoiseRouter) {
-        let owner = router.key();
-        if self.owner != Some(owner) {
-            self.owner = Some(owner);
-            self.current.clear();
-            self.previous.clear();
-        }
+    pub(crate) fn clear(&mut self) {
+        self.current.clear();
+        self.previous.clear();
     }
 
     fn get(&self, key: i64) -> Option<&PlaneColumn> {
@@ -134,7 +129,6 @@ impl ChunkLattice {
     ) -> Self {
         let size = cells.size();
         let full = cell_nodes(cells, size.y + 1);
-        planes.retarget(noise_router);
         let hint = borrowed_columns(&full)
             .filter_map(|(x, z)| planes.get(plane_key(full.block_x(x), full.block_z(z))))
             .map(|column| column.rows)
@@ -203,7 +197,6 @@ impl ChunkLattice {
 
         let x_edge = x_edge_columns(&volume).collect::<Vec<_>>();
         let z_edge = z_edge_columns(&volume).collect::<Vec<_>>();
-        planes.retarget(noise_router);
         let held_x = planes.held(&volume, &x_edge);
         let held_z = planes.held(&volume, &z_edge);
         let filled = (held_x.is_some() || held_z.is_some()).then(|| {

@@ -2,7 +2,7 @@ use crate::beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 use crate::chunk_lattice::DensityBuffers;
 use crate::climate_box::ClimateBox;
 use crate::column_biomes::ColumnBiomes;
-use crate::column_fill::{ColumnCaches, fill_column_dense_any};
+use crate::column_fill::{FillCache, fill_column_dense_any};
 use crate::generation_planner::{ColumnCarving, ColumnPlan};
 use crate::modern_carvers::{TerrainCarving, carve_unsurfaced};
 use crate::surface::{apply_material_surface, spans_dimension};
@@ -31,7 +31,6 @@ use tracing::{error, info_span};
 
 pub struct FillBuffers {
     pub(crate) column: ColumnBlocks,
-    pub(crate) caches: ColumnCaches,
     pub(crate) density: DensityBuffers,
     pub(crate) fluid: Workspace,
     pub(crate) carve: Workspace,
@@ -44,7 +43,6 @@ impl Default for FillBuffers {
     fn default() -> Self {
         FillBuffers {
             column: ColumnBlocks::new(&[]),
-            caches: ColumnCaches::default(),
             density: DensityBuffers::default(),
             fluid: Workspace::default(),
             carve: Workspace::default(),
@@ -55,14 +53,10 @@ impl Default for FillBuffers {
     }
 }
 
-impl FillBuffers {
-    #[must_use]
-    pub fn warm_columns(&self, columns: impl IntoIterator<Item = ColumnPos>) -> usize {
-        columns
-            .into_iter()
-            .filter(|col| self.caches.planes.holds_corner(*col))
-            .count()
-    }
+#[derive(Default)]
+pub struct FillWorker {
+    pub buffers: FillBuffers,
+    pub cache: FillCache,
 }
 
 pub fn build_terrain_heightmaps(
@@ -130,11 +124,11 @@ pub fn fill_pooled(
     plan: ColumnPlan,
     climate: Option<&ClimateBox>,
     cells: &mut AquiferCells,
-    buffers: &mut FillBuffers,
+    worker: &mut FillWorker,
 ) -> Option<FilledSnapshot> {
+    let FillWorker { buffers, cache } = worker;
     let FillBuffers {
         column,
-        caches,
         density,
         fluid,
         carve,
@@ -167,7 +161,7 @@ pub fn fill_pooled(
             &ctx.program.biomes,
             climate,
             beard.as_ref(),
-            caches,
+            cache,
             density,
             fluid,
             climate_ws,
@@ -233,7 +227,7 @@ pub fn fill_pooled(
             }
         }
     }
-    filled.fluid.keep_memory(&mut caches.aquifer);
+    filled.fluid.keep_memory(&mut cache.aquifer);
 
     let terrain = terrain_maps(ctx, column);
 

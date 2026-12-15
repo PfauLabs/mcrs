@@ -3,7 +3,7 @@ use crate::fault::Fault;
 use crate::fault::OrFault;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -477,7 +477,7 @@ fn fill(
     (x, z): (i32, i32),
     plan: ColumnPlan,
 ) -> Checked<(ColumnBlocks, Vec<u16>)> {
-    let mut scratch = FillBuffers::default();
+    let mut scratch = FillWorker::default();
     let mut cells = AquiferCells::default();
     let snapshot = fill_pooled(
         &context.terrain,

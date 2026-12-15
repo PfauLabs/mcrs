@@ -10,8 +10,8 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::ColumnCaches;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
+use mcrs_minecraft_worldgen_terrain::FillCache;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -164,7 +164,7 @@ fn run_pinned(
                 &ColumnBiomes::new(Some(source), None, None).unwrap(),
                 None,
                 None,
-                &mut ColumnCaches::default(),
+                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut Workspace::new(),
@@ -286,7 +286,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &natural,
                 None,
                 None,
-                &mut ColumnCaches::default(),
+                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut Workspace::new(),
@@ -324,7 +324,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &ColumnBiomes::new(Some(&source), None, None).unwrap(),
                 None,
                 None,
-                &mut ColumnCaches::default(),
+                &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
                 &mut Workspace::new(),

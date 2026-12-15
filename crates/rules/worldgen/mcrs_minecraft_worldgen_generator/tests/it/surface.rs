@@ -10,7 +10,7 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 
 use mcrs_minecraft_worldgen_terrain::{ModernCarverBlockIds, TerrainCarving};
 
@@ -487,7 +487,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
             BiomeSource::Fixed { biome: fixed },
         );
 
-        let mut scratch = FillBuffers::default();
+        let mut scratch = FillWorker::default();
         let mut cells = AquiferCells::default();
         let snapshot = fill_pooled(
             &ctx.terrain,

@@ -1,7 +1,7 @@
 use crate::chunk_lattice::{CellFill, ChunkLattice, DensityBuffers, LatticePlanes, chunk_cells};
 use crate::climate_box::ClimateBox;
 use crate::column_biomes::{ColumnBiomes, column_biome_palettes};
-use crate::terrain_column::FillBuffers;
+use crate::terrain_column::{FillBuffers, FillWorker};
 use glam::IVec3;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::VoxelId;
@@ -12,16 +12,36 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
+use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain, RouterKey};
 use mcrs_minecraft_worldgen_seed_map::{column_block, volume_barrier};
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_voxel::ColumnPos;
 
 #[derive(Default)]
-pub struct ColumnCaches {
+pub struct FillCache {
+    owner: Option<RouterKey>,
     pub(crate) planes: LatticePlanes,
     pub(crate) aquifer: AquiferMemory,
     pub(crate) fiddle: FiddleCache,
+}
+
+impl FillCache {
+    pub fn retarget(&mut self, router: &NoiseRouter) {
+        let owner = router.key();
+        if self.owner != Some(owner) {
+            self.owner = Some(owner);
+            self.planes.clear();
+            self.aquifer.retarget(router);
+        }
+    }
+
+    #[must_use]
+    pub fn warm_columns(&self, columns: impl IntoIterator<Item = ColumnPos>) -> usize {
+        columns
+            .into_iter()
+            .filter(|col| self.planes.holds_corner(*col))
+            .count()
+    }
 }
 
 pub const NO_TOP: i32 = i32::MIN;
@@ -263,11 +283,11 @@ pub fn generate_column(
     y_sections: &[i32],
     terrain: &NoiseTerrain,
     biomes: &ColumnBiomes,
-    buffers: &mut FillBuffers,
+    worker: &mut FillWorker,
 ) -> Vec<Option<(BlockPalette, BiomePalette)>> {
+    let FillWorker { buffers, cache } = worker;
     let FillBuffers {
         column,
-        caches,
         density,
         fluid,
         climate,
@@ -275,7 +295,7 @@ pub fn generate_column(
     } = buffers;
     let mut cells = AquiferCells::default();
     let filled = fill_column_dense_any(
-        column, section_x, section_z, y_sections, terrain, &mut cells, biomes, None, None, caches,
+        column, section_x, section_z, y_sections, terrain, &mut cells, biomes, None, None, cache,
         density, fluid, climate,
     );
 
@@ -299,27 +319,27 @@ pub fn fill_column_dense_any<'a>(
     biomes: &ColumnBiomes,
     climate: Option<&ClimateBox>,
     beard: Option<&Beard>,
-    caches: &mut ColumnCaches,
+    cache: &mut FillCache,
     density: &mut DensityBuffers,
     fluid: &'a mut Workspace,
     climate_ws: &mut Workspace,
 ) -> FilledColumn<'a> {
     let block_x = section_x * 16;
     let block_z = section_z * 16;
+    cache.retarget(&terrain.router);
     let (biomes, material_surface) = column_biome_palettes(
         &terrain.router,
         biomes,
         climate,
         ColumnPos::new(section_x, section_z),
         y_sections,
-        &mut caches.fiddle,
+        &mut cache.fiddle,
         climate_ws,
     );
     column.reset(y_sections);
 
     let mut tops = [NO_TOP; 256];
-    let mut fluid =
-        column_fluid_field(terrain, cells, fluid, block_x, block_z, &mut caches.aquifer);
+    let mut fluid = column_fluid_field(terrain, cells, fluid, block_x, block_z, &mut cache.aquifer);
     fill_column(
         column,
         block_x,
@@ -328,10 +348,10 @@ pub fn fill_column_dense_any<'a>(
         &mut tops,
         &mut fluid,
         beard,
-        &mut caches.planes,
+        &mut cache.planes,
         density,
     );
-    fluid.keep_memory(&mut caches.aquifer);
+    fluid.keep_memory(&mut cache.aquifer);
     FilledColumn {
         biomes,
         tops,

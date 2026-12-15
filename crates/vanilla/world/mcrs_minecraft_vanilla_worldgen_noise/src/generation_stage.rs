@@ -14,7 +14,7 @@ use mcrs_minecraft_worldgen_staging::{
 };
 use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanJob};
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
@@ -53,7 +53,7 @@ pub(crate) enum StageResult {
 
 pub(crate) struct StageOutput<D: Decoration> {
     pub(crate) result: StageResult,
-    pub(crate) fill_buffers: Option<FillBuffers>,
+    pub(crate) fill_worker: Option<FillWorker>,
     pub(crate) run_scratch: Option<RegionScratch<D::Scratch>>,
 }
 
@@ -101,7 +101,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) failed: Vec<ColumnPos>,
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
-    pub(crate) fill_pool: Vec<FillBuffers>,
+    pub(crate) fill_pool: Vec<FillWorker>,
     pub(crate) run_scratches: Vec<RegionScratch<D::Scratch>>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
@@ -313,10 +313,10 @@ impl<D: Decoration> GenerationStage<D> {
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput<D>>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
             let max = self.config.max_in_flight;
-            if let Some(buffers) = output.fill_buffers.take()
+            if let Some(worker) = output.fill_worker.take()
                 && self.fill_pool.len() < max
             {
-                self.fill_pool.push(buffers);
+                self.fill_pool.push(worker);
             }
             if let Some(scratch) = output.run_scratch.take()
                 && self.run_scratches.len() < max
@@ -845,13 +845,13 @@ impl<D: Decoration> GenerationStage<D> {
         let id = end.id();
         let ticket = job.ticket();
         let ctx = ctx.clone();
-        let mut buffers = self.fill_pool.pop().unwrap_or_default();
+        let mut worker = self.fill_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
             if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-                let planned = job.run(&inputs, &mut buffers.plan);
+                let planned = job.run(&inputs, &mut worker.buffers.plan);
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
-                    fill_buffers: Some(buffers),
+                    fill_worker: Some(worker),
                     run_scratch: None,
                 });
             }
@@ -894,14 +894,14 @@ impl<D: Decoration> GenerationStage<D> {
             }
         }
         let ctx = ctx.clone();
-        let mut buffers = Some(self.warmest_fill_buffers(&fills));
+        let mut worker = Some(self.warmest_fill_worker(&fills));
         let mut task = Some(self.pool.spawn(async move {
             let mut climate = None;
             let mut cells = AquiferCells::default();
             let mut current = None;
             let mut fills = fills.into_iter();
             while let Some(fill) = fills.next() {
-                let Some(pooled) = buffers.as_mut() else {
+                let Some(pooled) = worker.as_mut() else {
                     break;
                 };
                 if current != Some(fill.group) {
@@ -911,7 +911,8 @@ impl<D: Decoration> GenerationStage<D> {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    climate = fill_group_climate(&ctx.terrain, group(), &mut pooled.climate);
+                    climate =
+                        fill_group_climate(&ctx.terrain, group(), &mut pooled.buffers.climate);
                     cells = AquiferCells::default();
                     if let Some(terrain) = ctx.terrain.terrain.as_deref() {
                         cover_fill_group(terrain, group(), &mut cells);
@@ -929,7 +930,7 @@ impl<D: Decoration> GenerationStage<D> {
                     let last = fills.len() == 0;
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
-                        fill_buffers: if last { buffers.take() } else { None },
+                        fill_worker: if last { worker.take() } else { None },
                         run_scratch: None,
                     });
                 }
@@ -942,15 +943,15 @@ impl<D: Decoration> GenerationStage<D> {
         }
     }
 
-    fn warmest_fill_buffers(&mut self, fills: &[GroupFill<D>]) -> FillBuffers {
+    fn warmest_fill_worker(&mut self, fills: &[GroupFill<D>]) -> FillWorker {
         let Some((last, rest)) = self.fill_pool.split_last_mut() else {
-            return FillBuffers::default();
+            return FillWorker::default();
         };
-        let mut best = last.warm_columns(fills.iter().map(|fill| fill.col));
-        for buffers in rest.iter_mut().rev() {
-            let candidate = buffers.warm_columns(fills.iter().map(|fill| fill.col));
+        let mut best = last.cache.warm_columns(fills.iter().map(|fill| fill.col));
+        for worker in rest.iter_mut().rev() {
+            let candidate = worker.cache.warm_columns(fills.iter().map(|fill| fill.col));
             if candidate > best {
-                mem::swap(buffers, last);
+                mem::swap(worker, last);
                 best = candidate;
             }
         }
@@ -1140,7 +1141,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
-                        fill_buffers: None,
+                        fill_worker: None,
                         run_scratch: Some(scratch),
                     }
                 });
@@ -1174,7 +1175,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
-                        fill_buffers: None,
+                        fill_worker: None,
                         run_scratch: None,
                     }
                 });

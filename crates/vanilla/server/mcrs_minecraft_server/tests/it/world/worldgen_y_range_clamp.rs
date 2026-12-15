@@ -2,7 +2,7 @@ use mcrs_minecraft_engine_section::non_air_block_count;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
@@ -55,7 +55,7 @@ fn beta_sections_outside_noise_range_are_air() {
         &y_sections,
         &terrain,
         &ColumnBiomes::None,
-        &mut FillBuffers::default(),
+        &mut FillWorker::default(),
     );
     assert_eq!(results.len(), y_sections.len());
 

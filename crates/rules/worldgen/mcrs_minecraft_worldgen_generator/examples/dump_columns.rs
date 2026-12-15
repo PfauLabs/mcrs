@@ -5,7 +5,7 @@
 )]
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -55,7 +55,7 @@ fn main() {
                 &y_sections,
                 &terrain,
                 &ColumnBiomes::None,
-                &mut FillBuffers::default(),
+                &mut FillWorker::default(),
             );
             for (blocks, _) in results.iter().flatten() {
                 dump_section(blocks, &mut ids, &mut legend);

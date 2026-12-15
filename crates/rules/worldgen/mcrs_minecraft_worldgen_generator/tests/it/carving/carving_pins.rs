@@ -1,5 +1,5 @@
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::FillBuffers;
+use mcrs_minecraft_worldgen_terrain::FillWorker;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -241,7 +241,7 @@ fn column_digest(
     context: &DimensionContext,
     column: (i32, i32),
     keys: &mut HashMap<u16, u64>,
-    buffers: &mut FillBuffers,
+    buffers: &mut FillWorker,
 ) -> Checked<u64> {
     let mut cells = AquiferCells::default();
     let col = ColumnPos::new(column.0, column.1);
@@ -343,7 +343,7 @@ fn assert_columns_are_pinned(sets: &[ColumnSet], pinned: &[u64]) -> Checked {
                 context.terrain.material = None;
             }
             let mut digest = FNV_OFFSET;
-            let mut buffers = FillBuffers::default();
+            let mut buffers = FillWorker::default();
             for &column in &set.columns {
                 digest = mix(
                     digest,
