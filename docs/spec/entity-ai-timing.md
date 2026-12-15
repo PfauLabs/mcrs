@@ -1102,6 +1102,9 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 
 - **Rule:** AIT-LAG-002.
 - **Reference:** the vanilla server applies each result of the AI in the tick of the part.
+- **Reason:** a decision of tick `T` reads a snapshot and applies in tick `T + 1` (AIT-LAG-012).
+  Thus the order of the mobs, the thread count and the division into cells do not change a decision
+  (AIT-INV-001).
 - **Visible to the client:** no, within the allowed delays. Examples:
   - Creeper swell: no difference. The swell is a reflex (AIT-RFX-002). Only the attack target can be
     late, by 1 tick. The vanilla target wait is already about 10 ticks.
@@ -1113,6 +1116,7 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
   - Item merge in a stream of items: an item that falls from a farm merges 1 tick later. Some items
     reach a hopper or a player before the merge. Then the proposal is stale, and the hopper takes
     two small stacks in place of one. The total count of items stays the same.
+- **Bug reference:** none.
 - **Test:** a differential test compares the distribution of the times of each decision, not each
   time. For a fixed scenario, it accepts a shift of 1 tick for each decision.
 
@@ -1122,7 +1126,10 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
   the stream of PHY-CMP-014.
 - **Reference:** the goals take random values from the random source of the mob.
   Section 9 of [mob-brain.md](mob-brain.md#9-random-sources) gives the reference random sources for brain choices.
+- **Reason:** a keyed stream gives each decision the same values in each order of the entities, at
+  each thread count and in each division into cells (AIT-LAG-008).
 - **Visible to the client:** no, as a distribution. Each chance and each range stays the same.
+- **Bug reference:** none.
 - **Test:** a differential test compares distributions over many runs. It does not compare one
   sequence of random values.
 
@@ -1131,6 +1138,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Rule:** AIT-CDN-001, PHY-CMP-016 and PHY-CMP-013.
 - **Reference:** the phase of the goal selection uses the network id (AIT-VAN-002). The merge
   classes of the experience orbs use the network id modulo 40 (AIT-VAN-019).
+- **Reason:** an implementation can give network ids in a way that depends on the layout
+  (PHY-CMP-013). The UUID does not depend on the division into cells, and the save keeps it.
 - **This server:** a full evaluation occurs when `(t + o)` is even, or when `t ≤ 1`. `o` is the
   phase offset of PHY-CMP-016. This is the rule of PHY-CMP-016: the phase offset replaces the
   network id in the choice of a tick. The merge class of an orb is not the choice of a tick, so
@@ -1139,6 +1148,7 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Visible to the client:** no. The distribution of the phases and of the merge classes stays the
   same. An implementation can give network ids in a way that depends on the layout, so this server
   does not read them (PHY-CMP-013).
+- **Bug reference:** none.
 - **Test:** a differential test does not compare the phase of one mob. It compares the share of mobs
   on each phase. A vanilla parity test sets the phase offset to the remainder of the vanilla network
   id divided by 4, as PHY-CMP-016 states. Then the phase of the goal selection is equal to the
@@ -1150,8 +1160,12 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the AI of a mob reads the live world in its own tick. It sees the entities that
   ticked before it in the same tick at their new positions. It sees each block change before its own
   tick.
+- **Reason:** a decision that reads the live world sees the entities that ticked before it. Its
+  result then depends on the order of the entities, the thread count and the division into cells.
+  The snapshot removes this dependence (AIT-INV-001).
 - **Visible to the client:** no, as a separate effect. The difference is one tick of motion of the
   other entities. AIT-DEV-001 already contains it.
+- **Bug reference:** none.
 - **Test:** as AIT-DEV-001.
 
 ### AIT-DEV-005: Pair actions in the order of the merge point
@@ -1160,9 +1174,13 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the mob that ticks first does the pair action in its own tick. Examples: the first
   animal breeds, the first villager claims the point of interest, and the alert changes the other
   mobs in the same tick.
+- **Reason:** the order of the mobs in a tick depends on when each mob entered the tick list. The
+  merge point applies the proposals in the order of the UUID (AIT-LAG-007). Thus the winner of a
+  conflict is the same in each division into cells.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
   interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
   of children, golems and claims stays the same.
+- **Bug reference:** none.
 - **Test:** a differential test accepts each winner of a conflict. It accepts a delay of 1 tick for
   each pair action.
 
@@ -1170,8 +1188,11 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 
 - **Rule:** AIT-CDN-003.
 - **Reference:** the vanilla server has no cadence class.
+- **Reason:** an operator can make far mobs do less AI work, so that a world with many mobs keeps
+  its tick rate. The vanilla periods stay the default (AIT-CDN-001).
 - **Visible to the client:** yes. A far mob reacts later, and a farm far from players can change its
   rate. This is the reason why the default is off.
+- **Bug reference:** none.
 - **Test:** a differential test runs with this deviation off.
 
 ### AIT-DEV-007: The player table from the end of the previous tick
