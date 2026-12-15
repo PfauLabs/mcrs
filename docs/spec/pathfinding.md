@@ -802,10 +802,18 @@ tick of a jump, and to false in each other tick. PHY-INP-004 then applies the ju
 **PATH-MOV-004** (`design`, semantic, confidence: medium). The path guidance of a mob applies the
 result of the move control and the jump control in this way:
 
-- It runs in step 3 of AIT-LAG-012, in each tick in which the mob has a navigation. This is after
-  the decay of PHY-INP-003 and before the jump and the travel step of PHY-ORD-002.
-- The sideways input is the old sideways input multiplied by `0.98F`, as an f32 operation. The
-  vertical input is 0. The forward input comes from the operation.
+- It runs in each tick in which the mob has a navigation. It runs after the decay of PHY-INP-003
+  and before the jump and the travel step of PHY-ORD-002.
+- In each mode except the exact-parity mode, it runs in step 3 of AIT-LAG-012. This is before the
+  decision run of the tick.
+- In the exact-parity mode (AIT-LAG-011), it runs at the vanilla places of AIT-VAN-001. The path
+  follower runs in step 4. The move control, the look control and the jump control run in step 6.
+  Thus the guidance of tick `T` uses the decisions of tick `T`.
+- The sideways input is the value at the start of the tick, before the decay of PHY-INP-003,
+  multiplied by `0.98F` once, as an f32 operation. The guidance does not decay it a second time.
+  For example, a sideways input of `1.0F` at the start of the tick is `0.98F` after the guidance,
+  not `0.9604F`.
+- The vertical input is 0. The forward input comes from the operation.
 - The jump input is the value of the jump control.
 - The speed is the mob speed. A step that does not set the mob speed keeps the old speed.
 - The yaw is the yaw of PATH-MOV-002 step 3, when that step runs.
