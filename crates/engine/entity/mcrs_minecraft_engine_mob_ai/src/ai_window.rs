@@ -26,8 +26,12 @@ impl<A> Default for AiWindow<A> {
 impl<A> AiWindow<A> {
     pub(crate) fn record(&mut self, tick: u64, mobs: u64, evaluations: u64) {
         self.mobs = mobs;
-        self.ticks += 1;
-        self.evaluations += evaluations;
+        add_count(&mut self.ticks, 1, "ticks of the log window");
+        add_count(
+            &mut self.evaluations,
+            evaluations,
+            "evaluations of the log window",
+        );
         if !tick.is_multiple_of(LOG_PERIOD) {
             return;
         }
@@ -41,5 +45,13 @@ impl<A> AiWindow<A> {
                 "mob AI"
             );
         }
+    }
+}
+
+pub(crate) fn add_count(counter: &mut u64, amount: u64, name: &'static str) {
+    if let Some(total) = counter.checked_add(amount) {
+        *counter = total;
+    } else {
+        tracing::error!(counter = name, "a mob AI count is at the maximum");
     }
 }

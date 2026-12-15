@@ -34,6 +34,7 @@ use crate::PathWake;
 use crate::PendingIntents;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_window::AiWindow;
+use crate::ai_window::add_count;
 use crate::player_table::AiPlayers;
 use crate::sensed::Sensed;
 
@@ -131,8 +132,16 @@ pub(crate) fn think_mobs<A>(
     let mut mobs = 0;
     let mut evaluations = 0;
     for scratch in threads.iter_mut() {
-        mobs += mem::take(&mut scratch.mobs);
-        evaluations += mem::take(&mut scratch.evaluations);
+        add_count(
+            &mut mobs,
+            mem::take(&mut scratch.mobs),
+            "mobs of an AI pass",
+        );
+        add_count(
+            &mut evaluations,
+            mem::take(&mut scratch.evaluations),
+            "evaluations of an AI pass",
+        );
     }
     if ai.count(evaluations).is_none() {
         tracing::error!("the count of mob AI evaluations is at the maximum");
@@ -155,7 +164,7 @@ where
         let mob_ai = &mut mob_ai.into_inner().0;
         let wake = wake.into_inner();
         let pending = &mut pending.into_inner().0;
-        scratch.mobs += 1;
+        add_count(&mut scratch.mobs, 1, "mobs of an AI pass");
         let tick = self.ai.tick;
         let observed = body.observe(self.panic_causes, self.ai.players, tick, id.0, sensed);
         if let Some(intents) = pending.take() {
@@ -183,7 +192,7 @@ where
         ) else {
             return;
         };
-        scratch.evaluations += 1;
+        add_count(&mut scratch.evaluations, 1, "evaluations of an AI pass");
         if !intents.is_empty() {
             *pending = Some(intents);
         }
