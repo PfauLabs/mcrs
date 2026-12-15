@@ -45,7 +45,6 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
-mcrs_minecraft_worldgen_density.workspace = true
 mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
