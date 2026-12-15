@@ -2,6 +2,7 @@ use core::error::Error;
 use core::fmt;
 
 use crate::AiDelay;
+use mcrs_minecraft_brain::WakeMode;
 use mcrs_minecraft_random::WorldSeed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -10,12 +11,6 @@ pub struct StageConfig {
     max_lag: u8,
     delay: AiDelay,
     wake: WakeMode,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum WakeMode {
-    Sleep,
-    Poll,
 }
 
 impl StageConfig {

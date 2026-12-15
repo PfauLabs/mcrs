@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
+use mcrs_minecraft_brain::WakeMode;
 use mcrs_minecraft_brain_stage::AiDelay;
 use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_brain_stage::TickContext;
 use mcrs_minecraft_brain_stage::TileWork;
-use mcrs_minecraft_brain_stage::WakeMode;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::PigBrain;
