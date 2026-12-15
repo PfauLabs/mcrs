@@ -848,54 +848,6 @@ pub fn ignore_blocks(
     )?)])
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one positional placement"
-    )
-)]
-pub fn place_positional<W: WorldGenVolume>(
-    template: &FrozenTemplate,
-    position: IVec3,
-    rotation: Rotation,
-    mirror: Mirror,
-    pivot: IVec3,
-    clip: BoundingBox,
-    chain: &CompiledChain,
-    liquid: LiquidSettings,
-    entities: EntitySpawning,
-    reference: IVec3,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
-) -> Option<usize> {
-    if template.palettes.is_empty() {
-        return None;
-    }
-    let palette = LegacyRandom::new(block_pos_seed(position))
-        .next_i32_bound(template.palettes.len() as i32) as usize;
-    place_template(
-        &Placement {
-            template,
-            jigsaws: &[],
-            palette,
-            position,
-            reference,
-            rotation,
-            mirror,
-            pivot,
-            random: SettingsRandom::Positional,
-            clip: Some(clip),
-            chain,
-            liquid,
-            entities,
-        },
-        site,
-        spawns,
-    )
-    .then_some(palette)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;

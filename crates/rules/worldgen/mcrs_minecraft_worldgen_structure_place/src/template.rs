@@ -7,20 +7,19 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_structure_piece::piece::{LiquidSettings, OceanTemperature};
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::proto::{
     ProcessorRule, RuleBlockEntityModifier, StructureProcessor,
 };
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
-use mcrs_minecraft_worldgen_feature::template::data_markers;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, OceanRuinConfig, StructureId};
 use mcrs_minecraft_worldgen_structure::piece::OceanRuinPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 use mcrs_minecraft_worldgen_template_place::{
-    ChainKind, CompiledChain, EntitySpawning, GeneratedEntity, compile_chain, drowned,
+    ChainKind, CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, compile_chain, drowned,
     place_positional, state,
 };
-use mcrs_voxel::{BlockPos, BoundingBox};
+use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -100,23 +99,13 @@ impl OceanRuinBlocks {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's placement"
-    )
-)]
 pub fn place_ocean_ruin<W: WorldGenVolume>(
     blocks: &OceanRuinBlocks,
     frozen: &FrozenStructures,
     config: &OceanRuinConfig,
     structure: StructureId,
     piece: &OceanRuinPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
     let position = piece.position.with_y(piece.floor_y);
     let (Some(template), Some(manifest), Some(chain)) = (
@@ -126,31 +115,27 @@ pub fn place_ocean_ruin<W: WorldGenVolume>(
     ) else {
         return;
     };
-    let Some(palette) = place_positional(
+    let posed = PosedTemplate {
         template,
         position,
-        piece.rotation,
-        Mirror::None,
-        IVec3::ZERO,
-        clip,
+        rotation: piece.rotation,
+        mirror: Mirror::None,
+        pivot: IVec3::ZERO,
+    };
+    let Some(palette) = place_positional(
+        posed,
         chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        reference,
-        site,
-        spawns,
+        target,
     ) else {
         return;
     };
+    let PieceTarget {
+        site, spawns, clip, ..
+    } = target;
     let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
-    for (pos, marker) in data_markers(
-        markers,
-        position,
-        Mirror::None,
-        piece.rotation,
-        IVec3::ZERO,
-        Some(clip),
-    ) {
+    for (pos, marker) in posed.markers(markers, Some(*clip)) {
         let pos = BlockPos::from(pos);
         match marker {
             "chest" => {

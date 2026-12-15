@@ -6,7 +6,7 @@ use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_template_place::{
-    EntitySpawning, Placement, SettingsRandom, place_template,
+    EntitySpawning, PieceTarget, Placement, SettingsRandom, place_template,
 };
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
@@ -293,10 +293,12 @@ pub fn place_start<W: WorldGenVolume>(
                     template,
                     manifest,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::OceanRuin(piece) => {
@@ -311,10 +313,12 @@ pub fn place_start<W: WorldGenVolume>(
                     config,
                     start.structure,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::RuinedPortal(piece) => {
@@ -328,10 +332,12 @@ pub fn place_start<W: WorldGenVolume>(
                     blocks,
                     piece,
                     template,
-                    site,
-                    &mut run.spawns,
-                    reference,
-                    clip,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::OceanMonument(piece) => {
@@ -372,10 +378,12 @@ pub fn place_start<W: WorldGenVolume>(
                     template,
                     manifest,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::NetherFossil(piece) => {
@@ -389,10 +397,12 @@ pub fn place_start<W: WorldGenVolume>(
                     blocks,
                     template,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::Stronghold(piece) => {
@@ -420,10 +430,12 @@ pub fn place_start<W: WorldGenVolume>(
                     chains,
                     frozen,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
             Piece::WoodlandMansion(piece) => {
@@ -439,10 +451,12 @@ pub fn place_start<W: WorldGenVolume>(
                     template,
                     manifest,
                     piece,
-                    reference,
-                    clip,
-                    site,
-                    &mut run.spawns,
+                    &mut PieceTarget {
+                        site: site.reborrow(),
+                        spawns: &mut run.spawns,
+                        clip,
+                        reference,
+                    },
                 );
             }
         }

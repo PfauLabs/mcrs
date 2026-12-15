@@ -7,15 +7,13 @@ use mcrs_minecraft_resource::ResourceKey;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_feature::template::{
-    FrozenTemplate, TemplateManifest, data_markers, transform,
-};
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, transform};
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, EntitySpawning, GeneratedEntity, block_mask, ignore_blocks, place_positional,
-    state,
+    CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, block_mask, ignore_blocks,
+    place_positional, state,
 };
-use mcrs_voxel::{BlockPos, BoundingBox};
+use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -59,51 +57,33 @@ fn shipwreck_loot(
     })
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's paint"
-    )
-)]
 pub fn paint_shipwreck<W: WorldGenVolume>(
     chain: &CompiledChain,
     template: &FrozenTemplate,
     manifest: &TemplateManifest,
     piece: &ShipwreckPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
-    let position = piece.placed_position();
-    let Some(palette) = place_positional(
+    let posed = PosedTemplate {
         template,
-        position,
-        piece.rotation,
-        Mirror::None,
-        ShipwreckPiece::PIVOT,
-        clip,
+        position: piece.placed_position(),
+        rotation: piece.rotation,
+        mirror: Mirror::None,
+        pivot: ShipwreckPiece::PIVOT,
+    };
+    let Some(palette) = place_positional(
+        posed,
         chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        reference,
-        site,
-        spawns,
+        target,
     ) else {
         return;
     };
     let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
-    for (pos, marker) in data_markers(
-        markers,
-        position,
-        Mirror::None,
-        piece.rotation,
-        ShipwreckPiece::PIVOT,
-        Some(clip),
-    ) {
+    for (pos, marker) in posed.markers(markers, Some(target.clip)) {
         if let Some(loot) = shipwreck_loot(marker) {
-            seed_container_loot(site, (pos - IVec3::Y).into(), loot);
+            seed_container_loot(&mut target.site, (pos - IVec3::Y).into(), loot);
         }
     }
 }
@@ -127,52 +107,34 @@ impl IglooBlocks {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's paint"
-    )
-)]
 pub fn paint_igloo<W: WorldGenVolume>(
     b: &IglooBlocks,
     template: &FrozenTemplate,
     manifest: &TemplateManifest,
     piece: &IglooPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
     if template.palettes.is_empty() {
         return;
     }
-    let position = piece.placed_position();
-    let pivot = piece.template.pivot();
-    let placed = place_positional(
+    let posed = PosedTemplate {
         template,
-        position,
-        piece.rotation,
-        Mirror::None,
-        pivot,
-        clip,
+        position: piece.placed_position(),
+        rotation: piece.rotation,
+        mirror: Mirror::None,
+        pivot: piece.template.pivot(),
+    };
+    let placed = place_positional(
+        posed,
         &b.chain,
         LiquidSettings::IgnoreWaterlogging,
         EntitySpawning::Spawn,
-        reference,
-        site,
-        spawns,
+        target,
     );
+    let site = &mut target.site;
     if let Some(palette) = placed {
         let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
-        for (pos, marker) in data_markers(
-            markers,
-            position,
-            Mirror::None,
-            piece.rotation,
-            pivot,
-            Some(clip),
-        ) {
+        for (pos, marker) in posed.markers(markers, Some(target.clip)) {
             if marker == "chest" {
                 site.set(pos.into(), b.air);
                 seed_container_loot(
@@ -184,8 +146,13 @@ pub fn paint_igloo<W: WorldGenVolume>(
         }
     }
     if piece.template == IglooTemplate::Top {
-        let trapdoor =
-            position + transform(IVec3::new(3, 0, 5), Mirror::None, piece.rotation, pivot);
+        let trapdoor = posed.position
+            + transform(
+                IVec3::new(3, 0, 5),
+                posed.mirror,
+                posed.rotation,
+                posed.pivot,
+            );
         let below = BlockPos::from(trapdoor - IVec3::Y);
         if !site.is_air(below) && !site.holds(&b.ladder, below) {
             site.set(trapdoor.into(), b.snow_block);

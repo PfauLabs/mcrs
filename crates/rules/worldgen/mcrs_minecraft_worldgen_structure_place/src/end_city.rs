@@ -2,15 +2,14 @@ use glam::IVec3;
 use mcrs_minecraft_core::{Direction, Mirror};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
-use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
-use mcrs_minecraft_worldgen_feature::template::data_markers;
+use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::piece::EndCityPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, EntitySpawning, GeneratedEntity, elytra_frame, ignore_blocks, place_positional,
-    shulker,
+    CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, elytra_frame, ignore_blocks,
+    place_positional, shulker,
 };
-use mcrs_voxel::{BlockPos, BoundingBox};
+use mcrs_voxel::BlockPos;
 
 use crate::template_piece::seed_container_loot;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -34,10 +33,7 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
     chains: &EndCityChains,
     frozen: &FrozenStructures,
     piece: &EndCityPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
     let (Some(template), Some(manifest)) = (
         frozen.templates.get(piece.template.0 as usize),
@@ -50,31 +46,27 @@ pub fn place_end_city_piece<W: WorldGenVolume>(
     } else {
         &chains.keep_air
     };
-    let Some(palette) = place_positional(
+    let posed = PosedTemplate {
         template,
-        piece.position,
-        piece.rotation,
-        Mirror::None,
-        IVec3::ZERO,
-        clip,
+        position: piece.position,
+        rotation: piece.rotation,
+        mirror: Mirror::None,
+        pivot: IVec3::ZERO,
+    };
+    let Some(palette) = place_positional(
+        posed,
         chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Skip,
-        reference,
-        site,
-        spawns,
+        target,
     ) else {
         return;
     };
+    let PieceTarget {
+        site, spawns, clip, ..
+    } = target;
     let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
-    for (pos, metadata) in data_markers(
-        markers,
-        piece.position,
-        Mirror::None,
-        piece.rotation,
-        IVec3::ZERO,
-        None,
-    ) {
+    for (pos, metadata) in posed.markers(markers, None) {
         if metadata.starts_with("Chest") {
             let chest = BlockPos::from(pos - IVec3::Y);
             if clip.is_inside(chest) {

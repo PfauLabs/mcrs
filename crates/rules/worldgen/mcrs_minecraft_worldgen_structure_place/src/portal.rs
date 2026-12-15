@@ -17,10 +17,10 @@ use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::piece::RuinedPortalPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    ChainKind, CompiledChain, EntitySpawning, GeneratedEntity, block_mask, compile_chain,
-    place_positional, state,
+    ChainKind, CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, block_mask,
+    compile_chain, place_positional, state,
 };
-use mcrs_voxel::{BlockPos, BoundingBox};
+use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 
@@ -198,13 +198,10 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
     b: &RuinedPortalBlocks,
     piece: &RuinedPortalPiece,
     template: &FrozenTemplate,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
-    reference: IVec3,
-    clip: BoundingBox,
+    target: &mut PieceTarget<'_, W>,
 ) {
     let bounds = piece.bounds;
-    if !clip.is_inside(bounds.block_box().center()) {
+    if !target.clip.is_inside(bounds.block_box().center()) {
         return;
     }
     let Some(chain) = b.chain(piece) else {
@@ -215,24 +212,24 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         return;
     };
     let size = IVec3::from(template.size.map(i32::from));
+    target.clip = target.clip.union(bounds.block_box());
     place_positional(
-        template,
-        piece.position,
-        piece.rotation,
-        piece.mirror,
-        IVec3::new(size.x / 2, 0, size.z / 2),
-        clip.union(bounds.block_box()),
+        PosedTemplate {
+            template,
+            position: piece.position,
+            rotation: piece.rotation,
+            mirror: piece.mirror,
+            pivot: IVec3::new(size.x / 2, 0, size.z / 2),
+        },
         chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        reference,
-        site,
-        spawns,
+        target,
     );
     let mut portal = Portal {
         b,
         piece,
-        site: site.reborrow(),
+        site: target.site.reborrow(),
     };
     portal.spread_netherrack();
     portal.drip_columns_below_portal();

@@ -11,7 +11,8 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, EntitySpawning, GeneratedEntity, ignore_blocks, place_positional, state,
+    CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, ignore_blocks, place_positional,
+    state,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
 
@@ -41,30 +42,26 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
     b: &NetherFossilBlocks,
     template: &FrozenTemplate,
     piece: &NetherFossilPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
     if template.palettes.is_empty() {
         return;
     }
-    let clip = clip.union(piece.bounds.block_box());
+    target.clip = target.clip.union(piece.bounds.block_box());
     place_positional(
-        template,
-        piece.position,
-        piece.rotation,
-        Mirror::None,
-        IVec3::ZERO,
-        clip,
+        PosedTemplate {
+            template,
+            position: piece.position,
+            rotation: piece.rotation,
+            mirror: Mirror::None,
+            pivot: IVec3::ZERO,
+        },
         &b.chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Spawn,
-        reference,
-        site,
-        spawns,
+        target,
     );
-    place_dried_ghast(b, site, piece.bounds, clip);
+    place_dried_ghast(b, &mut target.site, piece.bounds, target.clip);
 }
 
 fn place_dried_ghast<W: WorldGenVolume>(

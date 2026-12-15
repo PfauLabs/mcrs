@@ -6,11 +6,11 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
-use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
+use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
 use mcrs_minecraft_worldgen_template_place::{
-    CompiledChain, EntitySpawning, GeneratedEntity, allays, evoker, ignore_blocks,
+    CompiledChain, EntitySpawning, PieceTarget, PosedTemplate, allays, evoker, ignore_blocks,
     place_positional, state, vindicator,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};
@@ -79,49 +79,35 @@ impl WoodlandMansionBlocks {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one column's placement"
-    )
-)]
 pub fn place_woodland_mansion_piece<W: WorldGenVolume>(
     b: &WoodlandMansionBlocks,
     template: &FrozenTemplate,
     manifest: &TemplateManifest,
     piece: &WoodlandMansionPiece,
-    reference: IVec3,
-    clip: BoundingBox,
-    site: &mut Site<'_, W>,
-    spawns: &mut Vec<GeneratedEntity>,
+    target: &mut PieceTarget<'_, W>,
 ) {
-    let Some(palette) = place_positional(
+    let posed = PosedTemplate {
         template,
-        piece.position,
-        piece.rotation,
-        piece.mirror,
-        IVec3::ZERO,
-        clip,
+        position: piece.position,
+        rotation: piece.rotation,
+        mirror: piece.mirror,
+        pivot: IVec3::ZERO,
+    };
+    let Some(palette) = place_positional(
+        posed,
         &b.chain,
         LiquidSettings::ApplyWaterlogging,
         EntitySpawning::Skip,
-        reference,
-        site,
-        spawns,
+        target,
     ) else {
         return;
     };
+    let PieceTarget {
+        site, spawns, clip, ..
+    } = target;
     let markers = manifest.markers.get(palette).map_or(&[][..], Vec::as_slice);
     let air = site.states.air;
-    for (pos, marker) in data_markers(
-        markers,
-        piece.position,
-        piece.mirror,
-        piece.rotation,
-        IVec3::ZERO,
-        Some(clip),
-    ) {
+    for (pos, marker) in posed.markers(markers, Some(*clip)) {
         let pos = BlockPos::from(pos);
         if marker.starts_with("Chest") {
             let facing = match marker {
