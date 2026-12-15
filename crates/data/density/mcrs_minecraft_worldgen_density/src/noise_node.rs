@@ -2,7 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::kernel::{Runs, at, each_column};
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
-use mcrs_minecraft_noise::stack::ColumnScratch;
+use mcrs_minecraft_noise::stack::ColumnBuffers;
 #[cfg(feature = "fast")]
 use mcrs_minecraft_noise::stack::PlaneScale;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
@@ -12,9 +12,9 @@ use mcrs_minecraft_numeric::Divisor;
 const SHIFT_B_VALUE_FACTOR: f32 = 4.0;
 
 #[derive(Default)]
-pub struct ShiftedScratch {
+pub struct ShiftedBuffers {
     coords: [Vec<f64>; 3],
-    column: ColumnScratch,
+    column: ColumnBuffers,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -87,7 +87,7 @@ impl NoiseFunctionParams {
         noise: &NoiseStack<Octave>,
         out: &mut [f32],
         ext: &SampleGrid,
-        scratch: &mut ShiftedScratch,
+        buffers: &mut ShiftedBuffers,
     ) {
         out.fill(0.0);
         #[cfg(feature = "fast")]
@@ -97,11 +97,11 @@ impl NoiseFunctionParams {
                 y_scale: self.y_scale,
                 amplitude: 1.0,
             };
-            noise.add_to_plane(out, ext, scale, &mut scratch.coords);
+            noise.add_to_plane(out, ext, scale, &mut buffers.coords);
             return;
         }
         #[cfg(not(feature = "fast"))]
-        let _ = scratch;
+        let _ = buffers;
         noise.add_to_volume(out, ext, self.xz_scale, self.y_scale, 1.0);
     }
 
@@ -133,9 +133,9 @@ impl NoiseFunctionParams {
         out: &mut [f32],
         [xs, ys, zs]: [Runs<'_>; 3],
         ext: &SampleGrid,
-        scratch: &mut ShiftedScratch,
+        buffers: &mut ShiftedBuffers,
     ) {
-        let ShiftedScratch { coords, column } = scratch;
+        let ShiftedBuffers { coords, column } = buffers;
         if ext.size().y == 1 {
             self.eval_shifted_plane(noise, out, [xs, ys, zs], ext, coords);
             return;
@@ -248,7 +248,7 @@ mod tests {
                 Runs::new(zs, axes(zs), ext),
             ],
             ext,
-            &mut ShiftedScratch::default(),
+            &mut ShiftedBuffers::default(),
         );
         out
     }
@@ -261,9 +261,9 @@ mod tests {
         let head = column(-9, 13, -8, 2, 1);
 
         let mut run = [0.0f32; 5];
-        p.eval_plain(&n, &mut run, &c, &mut ShiftedScratch::default());
+        p.eval_plain(&n, &mut run, &c, &mut ShiftedBuffers::default());
         let mut first = [0.0f32; 1];
-        p.eval_plain(&n, &mut first, &head, &mut ShiftedScratch::default());
+        p.eval_plain(&n, &mut first, &head, &mut ShiftedBuffers::default());
         assert_eq!(first[0].to_bits(), run[0].to_bits());
 
         let shifted_run = shifted(&n, &p, &c, &[0.3], &[-0.2], &[0.7]);
@@ -281,13 +281,13 @@ mod tests {
             GridStep::of(IVec3::new(2, 4, 3)).unwrap(),
         );
         let mut box_out = vec![0.0f32; ext.len()];
-        p.eval_plain(&n, &mut box_out, &ext, &mut ShiftedScratch::default());
+        p.eval_plain(&n, &mut box_out, &ext, &mut ShiftedBuffers::default());
 
         for iz in 0..2 {
             for ix in 0..3 {
                 let c = column(ext.block_x(ix), ext.block_z(iz), -8, 4, 5);
                 let mut run = [0.0f32; 5];
-                p.eval_plain(&n, &mut run, &c, &mut ShiftedScratch::default());
+                p.eval_plain(&n, &mut run, &c, &mut ShiftedBuffers::default());
                 let base = ext.index_unchecked(ix, 0, iz);
                 for (i, value) in run.iter().enumerate() {
                     assert_eq!(
@@ -341,7 +341,7 @@ mod tests {
                 Runs::new(&zs, plane, &ext),
             ],
             &ext,
-            &mut ShiftedScratch::default(),
+            &mut ShiftedBuffers::default(),
         );
         for iz in 0..3 {
             for ix in 0..4 {
@@ -382,7 +382,7 @@ mod tests {
         for bx in -40..40 {
             let c = column(bx, 3, -2, 1, 4);
             let mut out = [0.0f32; 4];
-            p.eval_plain(&n, &mut out, &c, &mut ShiftedScratch::default());
+            p.eval_plain(&n, &mut out, &c, &mut ShiftedBuffers::default());
             for (i, value) in out.iter().enumerate() {
                 let scalar = n.get(
                     f64::from(bx) * 0.25,
@@ -406,7 +406,7 @@ mod tests {
                 &n,
                 &mut out,
                 &column(bx, 7333, 0, 1, 1),
-                &mut ShiftedScratch::default(),
+                &mut ShiftedBuffers::default(),
             );
             let scalar = n.get(bx as f64 * 0.6, 0.0, 7333.0 * 0.6);
             differing += (out[0].to_bits() != scalar.to_bits()) as usize;

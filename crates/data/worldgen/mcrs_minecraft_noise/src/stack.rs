@@ -123,7 +123,7 @@ pub fn beta_fbm<N: Noise>(
 }
 
 #[derive(Default)]
-pub struct ColumnScratch {
+pub struct ColumnBuffers {
     scaled: Vec<f64>,
     layer: Vec<f32>,
 }
@@ -160,19 +160,19 @@ impl<N: Noise> NoiseStack<N> {
         x: f64,
         z: f64,
         ys: &[f64],
-        scratch: &mut ColumnScratch,
+        buffers: &mut ColumnBuffers,
     ) {
         out.fill(0.0);
-        scratch.resize(ys.len());
+        buffers.resize(ys.len());
         for layer in &self.layers {
             let f = layer.frequency;
-            for (slot, &y) in scratch.scaled.iter_mut().zip(ys) {
+            for (slot, &y) in buffers.scaled.iter_mut().zip(ys) {
                 *slot = y * f;
             }
             layer
                 .noise
-                .get_column(x * f, z * f, &scratch.scaled, &mut scratch.layer);
-            for (slot, &sampled) in out.iter_mut().zip(scratch.layer.iter()) {
+                .get_column(x * f, z * f, &buffers.scaled, &mut buffers.layer);
+            for (slot, &sampled) in out.iter_mut().zip(buffers.layer.iter()) {
                 *slot = mul_add(layer.amplitude, sampled, *slot);
             }
         }
@@ -193,10 +193,10 @@ impl<N: Noise> NoiseStack<N> {
         volume: &SampleGrid,
         xz_scale: f64,
         y_scale: f64,
-        scratch: &mut ColumnScratch,
+        buffers: &mut ColumnBuffers,
     ) {
         let heights = (0..out.len() as i32).map(|i| volume.block_y(i));
-        self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, scratch);
+        self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, buffers);
     }
 
     #[cfg_attr(
@@ -214,10 +214,10 @@ impl<N: Noise> NoiseStack<N> {
         heights: &[i32],
         xz_scale: f64,
         y_scale: f64,
-        scratch: &mut ColumnScratch,
+        buffers: &mut ColumnBuffers,
     ) {
         let heights = heights.iter().copied();
-        self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, scratch);
+        self.fill_at(out, block_x, block_z, heights, xz_scale, y_scale, buffers);
     }
 
     #[cfg_attr(
@@ -236,24 +236,24 @@ impl<N: Noise> NoiseStack<N> {
         heights: impl Iterator<Item = i32> + Clone,
         xz_scale: f64,
         y_scale: f64,
-        scratch: &mut ColumnScratch,
+        buffers: &mut ColumnBuffers,
     ) {
         out.fill(0.0);
-        scratch.resize(out.len());
+        buffers.resize(out.len());
         for layer in &self.layers {
             let f = layer.frequency;
             let layer_xz = xz_scale * f;
             let layer_y = y_scale * f;
-            for (slot, height) in scratch.scaled.iter_mut().zip(heights.clone()) {
+            for (slot, height) in buffers.scaled.iter_mut().zip(heights.clone()) {
                 *slot = f64::from(height) * layer_y;
             }
             layer.noise.get_column(
                 f64::from(block_x) * layer_xz,
                 f64::from(block_z) * layer_xz,
-                &scratch.scaled,
-                &mut scratch.layer,
+                &buffers.scaled,
+                &mut buffers.layer,
             );
-            for (slot, &sampled) in out.iter_mut().zip(scratch.layer.iter()) {
+            for (slot, &sampled) in out.iter_mut().zip(buffers.layer.iter()) {
                 *slot = mul_add(layer.amplitude, sampled, *slot);
             }
         }
@@ -356,7 +356,7 @@ pub struct PlaneScale {
     pub amplitude: f32,
 }
 
-impl ColumnScratch {
+impl ColumnBuffers {
     fn resize(&mut self, len: usize) {
         self.scaled.clear();
         self.scaled.resize(len, 0.0);

@@ -2,14 +2,14 @@ use crate::bounds::{Bounds, node_bounds};
 use crate::branch::{self, Coverage, Fallback, GuardTest, Keep, Scope, Step};
 use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::lattice::Lattice;
-use crate::noise_node::{SamplerId, ShiftedScratch};
+use crate::noise_node::{SamplerId, ShiftedBuffers};
 use crate::program_shape_error::ProgramShapeError;
 use crate::window::{Window, element};
 use core::num::{NonZeroU32, NonZeroUsize};
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_core::Axis;
-use mcrs_minecraft_noise::blended::BlendedScratch;
+use mcrs_minecraft_noise::blended::BlendedBuffers;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::kernel::{
@@ -88,8 +88,8 @@ pub struct Workspace {
     sliced: Vec<f32>,
     windows: Vec<Window>,
     nested: Option<Box<Workspace>>,
-    shifted: ShiftedScratch,
-    blended: BlendedScratch,
+    shifted: ShiftedBuffers,
+    blended: BlendedBuffers,
     #[cfg(any(test, feature = "eval-count"))]
     count: EvalCount,
     corners: Vec<f32>,

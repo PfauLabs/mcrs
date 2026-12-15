@@ -169,7 +169,7 @@ impl Beard {
         }
     }
 
-    pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], scratch: &mut BeardScratch) {
+    pub fn fill(&self, grid: &SampleGrid, out: &mut [f32], buffers: &mut BeardBuffers) {
         assert_eq!(out.len(), grid.len(), "the buffer must cover the grid");
         let Some(affected) = self.affected.filter(|_| self.intersects(grid)) else {
             return;
@@ -187,11 +187,11 @@ impl Beard {
             let block_z = grid.block_z(z);
             for x in lo_x..=hi_x {
                 let block_x = grid.block_x(x);
-                self.reaching_column(block_x, block_z, scratch);
+                self.reaching_column(block_x, block_z, buffers);
                 for y in lo_y..=hi_y {
                     let block_y = grid.block_y(y);
                     let mut noise = 0.0f32;
-                    for active in &scratch.active {
+                    for active in &buffers.active {
                         noise += self.contribution(kernel, active, block_y);
                     }
                     if let Some(cell) = out.get_mut(grid.index_unchecked(x, y, z)) {
@@ -213,8 +213,8 @@ impl Beard {
         }
     }
 
-    fn reaching_column(&self, x: i32, z: i32, scratch: &mut BeardScratch) {
-        scratch.active.clear();
+    fn reaching_column(&self, x: i32, z: i32, buffers: &mut BeardBuffers) {
+        buffers.active.clear();
         for (index, rigid) in self.rigids.iter().enumerate() {
             let bounds = rigid.bounds;
             let dx = 0.max((bounds.min.x - x).max(x - bounds.max.x));
@@ -228,7 +228,7 @@ impl Beard {
                 TerrainAdaptation::Encapsulate => within_disc(dx, dz, 12),
             };
             if reaches {
-                scratch.active.push(ActivePiece {
+                buffers.active.push(ActivePiece {
                     source: Source::Rigid(index),
                     dx,
                     dz,
@@ -241,7 +241,7 @@ impl Beard {
             if (-KERNEL_RADIUS..KERNEL_RADIUS).contains(&dx)
                 && (-KERNEL_RADIUS..KERNEL_RADIUS).contains(&dz)
             {
-                scratch.active.push(ActivePiece {
+                buffers.active.push(ActivePiece {
                     source: Source::Junction(index),
                     dx,
                     dz,
@@ -279,7 +279,7 @@ struct ActivePiece {
 }
 
 #[derive(Debug, Default)]
-pub struct BeardScratch {
+pub struct BeardBuffers {
     active: Vec<ActivePiece>,
 }
 
@@ -657,7 +657,7 @@ mod tests {
         let grid = SampleGrid::dense(IVec3::new(16, 384, 16), IVec3::new(0, -64, 0));
         assert!(!far.intersects(&grid));
         let mut out = vec![1.5; grid.len()];
-        far.fill(&grid, &mut out, &mut BeardScratch::default());
+        far.fill(&grid, &mut out, &mut BeardBuffers::default());
         assert!(out.iter().all(|&v| v == 1.5));
         assert_eq!(far.sample(0, 0, 0), 0.0);
     }
@@ -694,7 +694,7 @@ mod tests {
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
         let mut out = vec![-0.0f32; grid.len()];
-        beard.fill(&grid, &mut out, &mut BeardScratch::default());
+        beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         let written: Vec<_> = (0..5)
             .flat_map(|z| (0..5).flat_map(move |x| (0..49).map(move |y| (x, y, z))))
             .filter(|&(x, y, z)| out[grid.index_unchecked(x, y, z)].is_sign_positive())
@@ -730,7 +730,7 @@ mod tests {
             GridStep::of(IVec3::new(4, 8, 4)).unwrap(),
         );
         let mut out = vec![0.0f32; grid.len()];
-        beard.fill(&grid, &mut out, &mut BeardScratch::default());
+        beard.fill(&grid, &mut out, &mut BeardBuffers::default());
         for z in 0..5 {
             for x in 0..5 {
                 for y in 0..49 {

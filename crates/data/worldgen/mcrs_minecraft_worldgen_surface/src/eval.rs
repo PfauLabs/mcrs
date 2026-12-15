@@ -9,7 +9,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_noise::stack::ColumnScratch;
+use mcrs_minecraft_noise::stack::ColumnBuffers;
 use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -47,7 +47,7 @@ pub struct MaterialBuffers {
     noise_column_stamps: Vec<u32>,
     window_ys: Vec<f64>,
     window_ys_stamp: u32,
-    column: ColumnScratch,
+    column: ColumnBuffers,
     band_answers: Vec<BandOutcome>,
     band_pieces: Vec<(i32, i32, SettledState)>,
     settled: Vec<(i32, i32, SettledState)>,

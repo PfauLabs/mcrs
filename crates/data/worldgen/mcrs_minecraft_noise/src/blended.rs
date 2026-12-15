@@ -3,23 +3,23 @@ use crate::jmath;
 use crate::kernel::each_column;
 use crate::perlin::SmearedPerlinNoise;
 use crate::sample_grid::SampleGrid;
-use crate::stack::{ColumnScratch, NoiseStack};
+use crate::stack::{ColumnBuffers, NoiseStack};
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_random::RandomSource;
 use std::fmt;
 
 #[derive(Default)]
-pub struct BlendedScratch {
+pub struct BlendedBuffers {
     min: Vec<f32>,
     max: Vec<f32>,
-    read: ReadScratch,
+    read: ReadBuffers,
 }
 
 #[derive(Default)]
-struct ReadScratch {
+struct ReadBuffers {
     heights: Vec<i32>,
     values: Vec<f32>,
-    column: ColumnScratch,
+    column: ColumnBuffers,
 }
 
 const BASE_SCALE: f64 = 684.412;
@@ -176,11 +176,11 @@ impl BlendedNoise {
         self.inner.range
     }
 
-    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid, scratch: &mut BlendedScratch) {
+    pub fn eval(&self, out: &mut [f32], ext: &SampleGrid, buffers: &mut BlendedBuffers) {
         let n = ext.size().y as usize;
         let inner = &self.inner;
 
-        let BlendedScratch { min, max, read } = scratch;
+        let BlendedBuffers { min, max, read } = buffers;
         min.clear();
         min.resize(n, 0.0);
         max.clear();
@@ -236,32 +236,32 @@ impl LimitColumn<'_> {
         unread: f32,
         alphas: &[f32],
         out: &mut [f32],
-        scratch: &mut ReadScratch,
+        buffers: &mut ReadBuffers,
     ) {
         let read_rows = (0i32..).zip(alphas).filter(|(_, alpha)| **alpha != unread);
-        scratch.heights.clear();
-        scratch
+        buffers.heights.clear();
+        buffers
             .heights
             .extend(read_rows.map(|(row, _)| self.ext.block_y(row)));
-        if scratch.heights.is_empty() {
+        if buffers.heights.is_empty() {
             return;
         }
-        scratch.values.clear();
-        scratch.values.resize(scratch.heights.len(), 0.0);
+        buffers.values.clear();
+        buffers.values.resize(buffers.heights.len(), 0.0);
         limit.fill_heights_at(
-            &mut scratch.values,
+            &mut buffers.values,
             self.block_x,
             self.block_z,
-            &scratch.heights,
+            &buffers.heights,
             self.inner.xz_multiplier,
             self.inner.y_multiplier,
-            &mut scratch.column,
+            &mut buffers.column,
         );
         let read_slots = out
             .iter_mut()
             .zip(alphas)
             .filter(|(_, alpha)| **alpha != unread);
-        for ((slot, _), &value) in read_slots.zip(&scratch.values) {
+        for ((slot, _), &value) in read_slots.zip(&buffers.values) {
             *slot = value;
         }
     }
@@ -304,12 +304,12 @@ mod tests {
         let params = overworld();
         let ext = column();
         let mut run = [0.0f32; 6];
-        params.eval(&mut run, &ext, &mut BlendedScratch::default());
+        params.eval(&mut run, &ext, &mut BlendedBuffers::default());
 
         for i in 0..run.len() as i32 {
             let mut one = [0.0f32; 1];
             let point = SampleGrid::point(IVec3::new(7, ext.block_y(i), -13));
-            params.eval(&mut one, &point, &mut BlendedScratch::default());
+            params.eval(&mut one, &point, &mut BlendedBuffers::default());
             assert_eq!(one[0], run[i as usize], "at block y {}", ext.block_y(i));
         }
     }
@@ -323,7 +323,7 @@ mod tests {
             GridStep::of(IVec3::new(3, 4, 5)).unwrap(),
         );
         let mut whole = vec![0.0f32; ext.len()];
-        params.eval(&mut whole, &ext, &mut BlendedScratch::default());
+        params.eval(&mut whole, &ext, &mut BlendedBuffers::default());
 
         for iz in 0..2 {
             for ix in 0..2 {
@@ -333,7 +333,7 @@ mod tests {
                     GridStep::of(IVec3::new(1, 4, 1)).unwrap(),
                 );
                 let mut run = [0.0f32; 6];
-                params.eval(&mut run, &single, &mut BlendedScratch::default());
+                params.eval(&mut run, &single, &mut BlendedBuffers::default());
                 let base = ext.index_unchecked(ix, 0, iz);
                 for (i, &value) in run.iter().enumerate() {
                     assert_eq!(whole[base + i].to_bits(), value.to_bits());
@@ -395,7 +395,7 @@ mod tests {
             GridStep::of(IVec3::new(37, 8, 41)).unwrap(),
         );
         let mut out = vec![0.0f32; ext.len()];
-        params.eval(&mut out, &ext, &mut BlendedScratch::default());
+        params.eval(&mut out, &ext, &mut BlendedBuffers::default());
         for v in out {
             assert!(v.abs() <= 2.1670623, "{v} escapes the published bound");
         }
@@ -410,10 +410,10 @@ mod tests {
             IVec3::new(0, -64, 0),
             GridStep::of(IVec3::new(1, 8, 1)).unwrap(),
         );
-        let mut scratch = ColumnScratch::default();
+        let mut buffers = ColumnBuffers::default();
         let mut fill = |stack: &NoiseStack<SmearedPerlinNoise>, xz: f64, y: f64| {
             let mut column = vec![0.0f32; ext.len()];
-            stack.fill_column_at(&mut column, 0, 0, &ext, xz, y, &mut scratch);
+            stack.fill_column_at(&mut column, 0, 0, &ext, xz, y, &mut buffers);
             column
         };
         let alphas: Vec<f32> = fill(
@@ -446,7 +446,7 @@ mod tests {
         );
 
         let mut run = vec![0.0f32; ext.len()];
-        params.eval(&mut run, &ext, &mut BlendedScratch::default());
+        params.eval(&mut run, &ext, &mut BlendedBuffers::default());
         for (row, &value) in run.iter().enumerate() {
             let expected = match alphas[row] {
                 0.0 => min[row],

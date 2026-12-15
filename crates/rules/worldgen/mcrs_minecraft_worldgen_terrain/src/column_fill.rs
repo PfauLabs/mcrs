@@ -247,14 +247,14 @@ fn fill_blocks(
         ws,
         density,
         barrier,
-        beard_scratch,
+        beard_buffers,
         ..
     } = fill;
     density.clear();
     density.resize(volume.len(), 0.0);
     noise_router.fill_final_density(ws, volume, density);
     if let Some(beard) = beard {
-        beard.fill(volume, density, beard_scratch);
+        beard.fill(volume, density, beard_buffers);
     }
     let mut barrier_at = volume_barrier(terrain, ws, volume, barrier);
     let min = volume.min_block();

@@ -4,7 +4,7 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_noise::SampleGrid;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_worldgen::beard::{
-    Beard, BeardScratch, JunctionPoint, KERNEL, KERNEL_LEN, Rigid,
+    Beard, BeardBuffers, JunctionPoint, KERNEL, KERNEL_LEN, Rigid,
 };
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::TerrainAdaptation;
@@ -136,7 +136,7 @@ mod exhaustive {
             let grid = case.grid;
             let mut filled = vec![0.0f32; grid.len()];
             case.beard
-                .fill(&grid, &mut filled, &mut BeardScratch::default());
+                .fill(&grid, &mut filled, &mut BeardBuffers::default());
 
             for (label, produce) in [
                 (

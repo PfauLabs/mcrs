@@ -1,7 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen::beard::{Beard, BeardScratch};
+use mcrs_minecraft_worldgen::beard::{Beard, BeardBuffers};
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -380,7 +380,7 @@ pub struct DensityBuffers {
     pub(crate) columns: ColumnSeeds,
     pub(crate) block: CellLattice,
     pub(crate) jit: JitBuffers,
-    pub(crate) beard_scratch: BeardScratch,
+    pub(crate) beard_buffers: BeardBuffers,
     pub(crate) lattice: CellLattice,
     pub(crate) x_edge: Vec<(i32, i32)>,
     pub(crate) z_edge: Vec<(i32, i32)>,
