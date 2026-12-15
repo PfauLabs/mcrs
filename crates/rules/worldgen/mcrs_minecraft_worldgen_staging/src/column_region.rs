@@ -328,18 +328,10 @@ impl<D: Decoration> Volume for ColumnRegion<'_, D> {
 
     fn access(&self, section: SectionPos) -> Access {
         let column = ColumnPos::new(section.x, section.z);
-        let Some(slot) = region_slot(self.center, column) else {
-            return Access::Outside;
-        };
-        if !self.layout.contains_section_y(section.y) {
-            return Access::Outside;
-        }
-        let Some(snapshot) = self.snapshots.get(slot) else {
-            return Access::Outside;
-        };
-        match snapshot.slot(section.y * 16) {
-            Some(_) => Access::Write,
-            None => Access::Unloaded,
+        if region_slot(self.center, column).is_some() && self.layout.contains_section_y(section.y) {
+            Access::Write
+        } else {
+            Access::Outside
         }
     }
 
