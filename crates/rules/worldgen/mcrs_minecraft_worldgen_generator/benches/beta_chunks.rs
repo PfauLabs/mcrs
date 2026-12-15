@@ -25,7 +25,9 @@ use mcrs_minecraft_worldgen_terrain::{
     fill_column_dense_any,
 };
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, SourceWindow};
-use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
+};
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -67,7 +69,7 @@ fn window_of(
         .plan_now(
             &inputs,
             ColumnPos::new(chunk_x, chunk_z),
-            &mut Workspace::new(),
+            &mut PlanBuffers::default(),
         )
         .map(|plan| plan.carving)
     {

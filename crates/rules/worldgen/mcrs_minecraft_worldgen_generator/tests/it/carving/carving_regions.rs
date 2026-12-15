@@ -15,7 +15,6 @@ use mcrs_minecraft_value_provider::{FloatProvider, HeightContext};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
@@ -34,7 +33,8 @@ use mcrs_minecraft_worldgen_terrain::{
     CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnCarving, ColumnPlan, GenerationPlanner, PlanCarving, PlanInputs, PlanJob, PlanKey,
+    ColumnCarving, ColumnPlan, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs, PlanJob,
+    PlanKey,
 };
 use mcrs_minecraft_worldgen_terrain::{ColumnGenerator, fill_pooled};
 
@@ -71,7 +71,7 @@ pub(crate) fn planned_mask(
 ) -> Checked<CarvingMask> {
     let inputs = inputs(router, PlanCarving::Regions(table), height);
     match planner
-        .plan_now(&inputs, ColumnPos::new(x, z), &mut Workspace::new())
+        .plan_now(&inputs, ColumnPos::new(x, z), &mut PlanBuffers::default())
         .map(|plan| plan.carving)
     {
         Some(ColumnCarving::Mask(mask)) => Ok(mask),
@@ -89,7 +89,7 @@ fn per_column(
 ) -> Checked<CarvingMask> {
     let inputs = inputs(router, PlanCarving::Windows(table), height);
     let Some(ColumnCarving::Window(window)) = GenerationPlanner::default()
-        .plan_now(&inputs, ColumnPos::new(x, z), &mut Workspace::new())
+        .plan_now(&inputs, ColumnPos::new(x, z), &mut PlanBuffers::default())
         .map(|plan| plan.carving)
     else {
         return Err(Fault::new("a window plan carries a source window"));
@@ -251,7 +251,7 @@ fn a_region_asked_for_by_each_of_its_columns_is_built_once(router: &NoiseRouter)
     let inputs = inputs(router, PlanCarving::Regions(&shared), height);
     let columns = square(0, 0, 4);
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
+    let mut buffers = PlanBuffers::default();
     let mut plans = HashMap::new();
     let mut builds = 0;
     while plans.len() < columns.len() {
@@ -277,7 +277,7 @@ fn a_region_asked_for_by_each_of_its_columns_is_built_once(router: &NoiseRouter)
             .filter(|job| matches!(job.key(), PlanKey::Region(_)))
             .count();
         for job in jobs {
-            planner.accept(job.run(&inputs, &mut ws));
+            planner.accept(job.run(&inputs, &mut buffers));
         }
     }
 
@@ -299,9 +299,9 @@ fn retain_drops_the_regions_no_wanted_column_reaches(router: &NoiseRouter) -> Ch
     let kept = table(Preset::Overworld, 2)?;
     let inputs = inputs(router, PlanCarving::Regions(&kept), height);
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
+    let mut buffers = PlanBuffers::default();
     for region in 0..4 {
-        planner.plan_now(&inputs, ColumnPos::new(region * 2, 0), &mut ws);
+        planner.plan_now(&inputs, ColumnPos::new(region * 2, 0), &mut buffers);
     }
     let held = planner.held();
 
@@ -510,12 +510,12 @@ fn generate(
         .plan_inputs(context.structures.as_deref())
         .or_fault("the context carves")?;
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
+    let mut buffers = PlanBuffers::default();
     let planned: Checked<Vec<_>> = order
         .iter()
         .map(|&(x, z)| {
             let plan = planner
-                .plan_now(&inputs, ColumnPos::new(x, z), &mut ws)
+                .plan_now(&inputs, ColumnPos::new(x, z), &mut buffers)
                 .or_fault("a column is planned")?;
             Ok(((x, z), plan))
         })

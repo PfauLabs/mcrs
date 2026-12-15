@@ -1,7 +1,10 @@
+use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::SourceWindow;
-use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
+};
 use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 
@@ -13,7 +16,6 @@ use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_carver::target::SOURCE_RADIUS;
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_voxel::BlockPos;
@@ -70,7 +72,7 @@ fn window_of(
         .plan_now(
             &inputs,
             ColumnPos::new(chunk_x, chunk_z),
-            &mut Workspace::new(),
+            &mut PlanBuffers::default(),
         )
         .map(|plan| plan.carving)
     {

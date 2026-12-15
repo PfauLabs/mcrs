@@ -21,6 +21,7 @@ use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_seed_map::StartBuffers;
 use mcrs_minecraft_worldgen_seed_map::{
     BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
 };
@@ -251,11 +252,14 @@ fn the_four_tiles_of_a_column_hold_every_chunk_within_eight() {
 fn assert_tiles_agree(index: &StructureIndex, centre: ColumnPos) -> (usize, usize, usize) {
     let columns: Vec<ColumnPos> = centre.square(MAX_STRUCTURE_DISTANCE).collect();
     let mut tiles: HashMap<StartTile, Vec<(ColumnPos, Start)>> = HashMap::new();
+    let mut buffers = StartBuffers::default();
     for tile in columns
         .iter()
         .flat_map(|&column| StartTile::reaching(column))
     {
-        tiles.entry(tile).or_insert_with(|| index.tile_starts(tile));
+        tiles
+            .entry(tile)
+            .or_insert_with(|| index.tile_starts(tile, &mut buffers));
     }
     let (mut crowded, mut crossing, mut found) = (0, 0, 0);
     let expected = index.starts_reaching_each(&columns);

@@ -16,7 +16,7 @@ use mcrs_minecraft_worldgen_staging::{Decoration, RegionScratch, merge_column, r
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
-use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanJob};
+use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanBuffers, PlanJob};
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
 use mcrs_minecraft_worldgen_terrain::{fill_group_climate, fill_pooled};
 use mcrs_voxel::ColumnPos;
@@ -54,6 +54,7 @@ pub(crate) enum StageResult {
 pub(crate) struct StageOutput<D: Decoration> {
     pub(crate) result: StageResult,
     pub(crate) fill_worker: Option<FillWorker>,
+    pub(crate) plan_buffers: Option<PlanBuffers>,
     pub(crate) run_scratch: Option<RegionScratch<D::Scratch>>,
 }
 
@@ -102,6 +103,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
     pub(crate) fill_pool: Vec<FillWorker>,
+    pub(crate) plan_pool: Vec<PlanBuffers>,
     pub(crate) run_scratches: Vec<RegionScratch<D::Scratch>>,
     pub(crate) planner: GenerationPlanner,
     pub(crate) parked: Vec<ColumnPos>,
@@ -134,6 +136,7 @@ impl<D: Decoration> GenerationStage<D> {
             store: StagingStore::default(),
             config,
             fill_pool: Vec::new(),
+            plan_pool: Vec::new(),
             run_scratches: Vec::new(),
             planner: GenerationPlanner::default(),
             parked: Vec::new(),
@@ -317,6 +320,11 @@ impl<D: Decoration> GenerationStage<D> {
                 && self.fill_pool.len() < max
             {
                 self.fill_pool.push(worker);
+            }
+            if let Some(worker) = output.plan_buffers.take()
+                && self.plan_pool.len() < max
+            {
+                self.plan_pool.push(worker);
             }
             if let Some(scratch) = output.run_scratch.take()
                 && self.run_scratches.len() < max
@@ -845,13 +853,14 @@ impl<D: Decoration> GenerationStage<D> {
         let id = end.id();
         let ticket = job.ticket();
         let ctx = ctx.clone();
-        let mut worker = self.fill_pool.pop().unwrap_or_default();
+        let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
             if let Some(inputs) = ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
-                let planned = job.run(&inputs, &mut worker.buffers.plan);
+                let planned = job.run(&inputs, &mut worker);
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
-                    fill_worker: Some(worker),
+                    fill_worker: None,
+                    plan_buffers: Some(worker),
                     run_scratch: None,
                 });
             }
@@ -931,6 +940,7 @@ impl<D: Decoration> GenerationStage<D> {
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
                         fill_worker: if last { worker.take() } else { None },
+                        plan_buffers: None,
                         run_scratch: None,
                     });
                 }
@@ -1142,6 +1152,7 @@ impl<D: Decoration> GenerationStage<D> {
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
                         fill_worker: None,
+                        plan_buffers: None,
                         run_scratch: Some(scratch),
                     }
                 });
@@ -1176,6 +1187,7 @@ impl<D: Decoration> GenerationStage<D> {
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
                         fill_worker: None,
+                        plan_buffers: None,
                         run_scratch: None,
                     }
                 });

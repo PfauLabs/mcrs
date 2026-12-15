@@ -36,7 +36,6 @@ pub struct FillBuffers {
     pub(crate) carve: Workspace,
     pub climate: Workspace,
     pub(crate) surface: MaterialBuffers,
-    pub plan: Workspace,
 }
 
 impl Default for FillBuffers {
@@ -48,7 +47,6 @@ impl Default for FillBuffers {
             carve: Workspace::default(),
             climate: Workspace::default(),
             surface: MaterialBuffers::default(),
-            plan: Workspace::default(),
         }
     }
 }

@@ -10,7 +10,7 @@ use mcrs_minecraft_worldgen_staging::{
     Decoration, FilledSnapshot, RegionScratch, StagingStore, ladder_reach, merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnPlan, FillWorker, GenerationPlanner, TerrainContext, fill_pooled,
+    ColumnPlan, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext, fill_pooled,
 };
 
 #[must_use]
@@ -28,13 +28,14 @@ pub fn generate_area<D: Decoration>(
     let rungs = decoration.rung_count();
     let region_inputs = terrain.region_inputs();
     let mut worker = FillWorker::default();
+    let mut plan_buffers = PlanBuffers::default();
     let mut scratch = RegionScratch::<D::Scratch>::default();
     let mut cells = AquiferCells::default();
     let mut planner = GenerationPlanner::default();
     let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {
         let plan = match &inputs {
-            Some(inputs) => planner.plan_now(inputs, col, &mut worker.buffers.plan),
+            Some(inputs) => planner.plan_now(inputs, col, &mut plan_buffers),
             None => Some(ColumnPlan::default()),
         };
         let Some(plan) = plan else {
@@ -55,7 +56,7 @@ pub fn generate_area<D: Decoration>(
             };
             let starts = match (&inputs, decoration.structure_steps(rung)) {
                 (Some(inputs), Some(steps)) => planner
-                    .starts_now(inputs, col, &steps, &mut worker.buffers.plan)
+                    .starts_now(inputs, col, &steps, &mut plan_buffers)
                     .unwrap_or_default(),
                 _ => Vec::new(),
             };

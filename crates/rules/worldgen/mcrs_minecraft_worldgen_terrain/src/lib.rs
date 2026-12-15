@@ -24,8 +24,8 @@ pub use column_fill::{
     generate_column,
 };
 pub use generation_planner::{
-    ColumnCarving, ColumnPlan, GenerationPlanner, PlanCarving, PlanInputs, PlanJob, PlanKey,
-    PlanResult, PlanTicket,
+    ColumnCarving, ColumnPlan, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs, PlanJob,
+    PlanKey, PlanResult, PlanTicket,
 };
 pub use modern_carvers::{
     CarverBiomeTable, CarverRegionPos, ColumnSpan, ModernCarverBlockIds, REGION_WIDTH, RegionSlot,

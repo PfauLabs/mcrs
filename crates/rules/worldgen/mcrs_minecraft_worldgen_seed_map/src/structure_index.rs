@@ -36,7 +36,6 @@ use crate::base_height::{base_column, base_height, extent, heightmap_kind};
 use crate::end_biomes::EndBiomes;
 use crate::height_probe::HeightProbe;
 use crate::multi_noise_biomes::{MultiNoiseBiomeTable, climate_target_at};
-use crate::probe_lattice::ProbeLattice;
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
@@ -275,16 +274,14 @@ impl StructureIndex {
         }
     }
 
-    fn view(&self, aquifer: AquiferMemory) -> View<'_> {
+    fn view<'a>(&'a self, buffers: &'a mut StartBuffers, aquifer: AquiferMemory) -> View<'a> {
+        buffers.probe.lattice.clear();
+        buffers.probe.aquifer = aquifer;
+        buffers.columns.clear();
         View {
             index: self,
-            probe: HeightProbe {
-                ws: Workspace::new(),
-                fluid: Workspace::new(),
-                lattice: ProbeLattice::default(),
-                aquifer,
-            },
-            columns: HashMap::new(),
+            probe: &mut buffers.probe,
+            columns: &mut buffers.columns,
         }
     }
 
@@ -307,7 +304,11 @@ impl StructureIndex {
     }
 
     pub fn site(&self, chunk: ColumnPos, structure: StructureId) -> Option<Site> {
-        self.site_in(&mut self.view(AquiferMemory::default()), chunk, structure)
+        self.site_in(
+            &mut self.view(&mut StartBuffers::default(), AquiferMemory::default()),
+            chunk,
+            structure,
+        )
     }
 
     fn site_in(
@@ -320,7 +321,8 @@ impl StructureIndex {
     }
 
     pub fn start_of(&self, chunk: ColumnPos, structure: StructureId) -> Option<Start> {
-        let mut view = self.view(AquiferMemory::default());
+        let mut buffers = StartBuffers::default();
+        let mut view = self.view(&mut buffers, AquiferMemory::default());
         let site = self
             .site_in(&mut view, chunk, structure)
             .filter(|site| site.biome_ok)?;
@@ -383,8 +385,12 @@ impl StructureIndex {
         Start::new(frozen, structure, pieces)
     }
 
-    pub fn tile_starts(&self, tile: StartTile) -> Vec<(ColumnPos, Start)> {
-        let mut view = self.view(AquiferMemory::default());
+    pub fn tile_starts(
+        &self,
+        tile: StartTile,
+        buffers: &mut StartBuffers,
+    ) -> Vec<(ColumnPos, Start)> {
+        let mut view = self.view(buffers, AquiferMemory::default());
         let mut starts = Vec::new();
         for chunk in tile.chunks() {
             for (set, _) in &self.inputs.tables.live {
@@ -448,7 +454,8 @@ impl StructureIndex {
         let (Some(min), Some(max)) = (corner(i32::min), corner(i32::max)) else {
             return Vec::new();
         };
-        let mut view = self.view(AquiferMemory::default());
+        let mut buffers = StartBuffers::default();
+        let mut view = self.view(&mut buffers, AquiferMemory::default());
         let window: Vec<(ColumnPos, Start)> = self
             .gated_chunks(
                 ColumnPos::new(min.x.saturating_sub(radius), min.z.saturating_sub(radius)),
@@ -569,8 +576,12 @@ impl StructureIndex {
     }
 
     pub fn selected(&self, set: SetId, chunk: ColumnPos) -> Option<StructureId> {
-        self.selected_site(&mut self.view(AquiferMemory::default()), set, chunk)
-            .map(|(structure, _)| structure)
+        self.selected_site(
+            &mut self.view(&mut StartBuffers::default(), AquiferMemory::default()),
+            set,
+            chunk,
+        )
+        .map(|(structure, _)| structure)
     }
 
     fn selected_site(
@@ -596,8 +607,11 @@ impl StructureIndex {
     }
 
     pub fn noise_biomes(&self) -> impl FnMut(IVec3) -> Option<u16> + '_ {
-        let mut view = self.view(AquiferMemory::default());
-        move |block| view.biome_at(block)
+        let mut buffers = StartBuffers::default();
+        move |block| {
+            self.view(&mut buffers, AquiferMemory::default())
+                .biome_at(block)
+        }
     }
 
     pub fn locate(&self, origin: IVec3, wanted: &[StructureId]) -> Option<(IVec3, StructureId)> {
@@ -623,7 +637,8 @@ impl StructureIndex {
                 }
             }
         }
-        let mut view = self.view(AquiferMemory::default());
+        let mut buffers = StartBuffers::default();
+        let mut view = self.view(&mut buffers, AquiferMemory::default());
         locate(
             self.inputs.seed,
             origin,
@@ -747,10 +762,16 @@ fn target_points(values: &[f32], cells: usize) -> impl Iterator<Item = TargetPoi
         )
 }
 
-struct View<'a> {
-    index: &'a StructureIndex,
+#[derive(Default)]
+pub struct StartBuffers {
     probe: HeightProbe,
     columns: HashMap<(i32, i32), Vec<VoxelId>>,
+}
+
+struct View<'a> {
+    index: &'a StructureIndex,
+    probe: &'a mut HeightProbe,
+    columns: &'a mut HashMap<(i32, i32), Vec<VoxelId>>,
 }
 
 impl SiteWorld for View<'_> {
@@ -863,7 +884,7 @@ impl SiteWorld for View<'_> {
         let kind = first_free_kind(heightmap);
         base_height(
             &self.index.inputs.terrain,
-            &mut self.probe,
+            self.probe,
             |state| predicates.get(state).contains(kind),
             x,
             z,
@@ -884,7 +905,7 @@ impl SiteWorld for View<'_> {
         let states = self.columns.entry((x, z)).or_insert_with(|| {
             base_column(
                 &index.inputs.terrain,
-                &mut self.probe,
+                self.probe,
                 x,
                 z,
                 index.inputs.accessor_min_y,

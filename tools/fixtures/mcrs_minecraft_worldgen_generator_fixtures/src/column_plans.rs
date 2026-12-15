@@ -1,7 +1,6 @@
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_staging::Decoration;
 use mcrs_minecraft_worldgen_structure::piece::Start;
-use mcrs_minecraft_worldgen_terrain::{ColumnPlan, GenerationPlanner};
+use mcrs_minecraft_worldgen_terrain::{ColumnPlan, GenerationPlanner, PlanBuffers};
 use mcrs_voxel::ColumnPos;
 
 use crate::fill_contexts::DimensionContext;
@@ -9,10 +8,10 @@ use crate::fill_contexts::DimensionContext;
 #[must_use]
 pub fn plan_alone(ctx: &DimensionContext, col: ColumnPos) -> ColumnPlan {
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
+    let mut buffers = PlanBuffers::default();
     ctx.terrain
         .plan_inputs(ctx.structures.as_deref())
-        .and_then(|inputs| planner.plan_now(&inputs, col, &mut ws))
+        .and_then(|inputs| planner.plan_now(&inputs, col, &mut buffers))
         .unwrap_or_default()
 }
 
@@ -23,12 +22,12 @@ pub fn starts_alone(
     rung: usize,
 ) -> Vec<(ColumnPos, Start)> {
     let mut planner = GenerationPlanner::default();
-    let mut ws = Workspace::new();
+    let mut buffers = PlanBuffers::default();
     match ctx.terrain.plan_inputs(ctx.structures.as_deref()) {
         Some(inputs) => ctx
             .decoration
             .structure_steps(rung)
-            .and_then(|steps| planner.starts_now(&inputs, col, &steps, &mut ws))
+            .and_then(|steps| planner.starts_now(&inputs, col, &steps, &mut buffers))
             .unwrap_or_default(),
         None => Vec::new(),
     }

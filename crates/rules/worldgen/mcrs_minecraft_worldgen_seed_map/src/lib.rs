@@ -19,6 +19,6 @@ pub use nearest_biome::nearest_biome;
 pub use probe_lattice::ProbeLattice;
 pub use seed_map::SeedMap;
 pub use structure_index::{
-    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, OriginNeedsSpawn, StartTile, StructureIndex,
-    origin_needs_spawn,
+    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, OriginNeedsSpawn, StartBuffers, StartTile,
+    StructureIndex, origin_needs_spawn,
 };

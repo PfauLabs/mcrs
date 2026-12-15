@@ -27,7 +27,9 @@ use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_terrain::BiomeGrid;
 use mcrs_minecraft_worldgen_terrain::{CarverBiomeTable, ModernCarverBlockIds, TerrainCarving};
-use mcrs_minecraft_worldgen_terrain::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
+use mcrs_minecraft_worldgen_terrain::{
+    ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
+};
 use mcrs_minecraft_worldgen_terrain::{
     FilledColumn, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
     multi_noise_grid, multi_noise_palettes,
@@ -136,7 +138,7 @@ struct Pipeline<'a> {
 struct Buffers {
     column: ColumnBlocks,
     scratch: MaterialBuffers,
-    ws: Workspace,
+    plan: PlanBuffers,
     cells: AquiferCells,
     planner: GenerationPlanner,
 }
@@ -214,7 +216,7 @@ fn run(
     let Buffers {
         column,
         scratch,
-        ws,
+        plan,
         cells,
         planner,
     } = buffers;
@@ -255,7 +257,7 @@ fn run(
         structures: None,
     };
     let Some(ColumnCarving::Mask(mask)) = planner
-        .plan_now(&inputs, ColumnPos::new(x, z), ws)
+        .plan_now(&inputs, ColumnPos::new(x, z), plan)
         .map(|plan| plan.carving)
     else {
         panic!("a modern carver table plans a mask");
@@ -549,7 +551,7 @@ fn main() {
     let mut buffers = Buffers {
         column: ColumnBlocks::new(&y_sections),
         scratch: MaterialBuffers::default(),
-        ws: Workspace::new(),
+        plan: PlanBuffers::default(),
         cells: AquiferCells::default(),
         planner: GenerationPlanner::default(),
     };

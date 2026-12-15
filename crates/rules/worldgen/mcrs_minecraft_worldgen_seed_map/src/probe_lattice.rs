@@ -15,6 +15,10 @@ pub struct ProbeLattice {
 }
 
 impl ProbeLattice {
+    pub(crate) fn clear(&mut self) {
+        self.columns.clear();
+    }
+
     pub(crate) fn pin(&mut self, router: &NoiseRouter, ws: &mut Workspace, x: i32, z: i32) {
         let Some(step) = router.cell_size() else {
             return;

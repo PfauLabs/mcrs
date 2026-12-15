@@ -567,7 +567,9 @@ pub fn apply_modern_carvers(
     ids: &ModernCarverBlockIds,
     fluid: &mut FluidField<'_>,
 ) {
-    use crate::generation_planner::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
+    use crate::generation_planner::{
+        ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
+    };
     let inputs = PlanInputs {
         router: &terrain.router,
         world_seed,
@@ -575,7 +577,13 @@ pub fn apply_modern_carvers(
         carving: PlanCarving::Regions(biomes),
         structures: None,
     };
-    let plan = GenerationPlanner::default().plan_now(&inputs, ColumnPos::new(chunk_x, chunk_z), ws);
+    let mut buffers = PlanBuffers::with_workspace(std::mem::take(ws));
+    let plan = GenerationPlanner::default().plan_now(
+        &inputs,
+        ColumnPos::new(chunk_x, chunk_z),
+        &mut buffers,
+    );
+    *ws = buffers.into_workspace();
     let mask = match plan.map(|plan| plan.carving) {
         Some(ColumnCarving::Mask(mask)) => mask,
         _ => carving_mask(height),
