@@ -1,4 +1,5 @@
 use crate::chunk_lattice::{CellFill, ChunkLattice, DensityBuffers, LatticePlanes, chunk_cells};
+use crate::climate_box::BiomeBuffers;
 use crate::climate_box::ClimateBox;
 use crate::column_biomes::{ColumnBiomes, column_biome_palettes};
 use crate::terrain_column::{FillBuffers, FillWorker};
@@ -291,11 +292,11 @@ pub fn generate_column(
         density,
         fluid,
         climate,
+        cells,
         ..
     } = buffers;
-    let mut cells = AquiferCells::default();
     let filled = fill_column_dense_any(
-        column, section_x, section_z, y_sections, terrain, &mut cells, biomes, None, None, cache,
+        column, section_x, section_z, y_sections, terrain, cells, biomes, None, None, cache,
         density, fluid, climate,
     );
 
@@ -322,7 +323,7 @@ pub fn fill_column_dense_any<'a>(
     cache: &mut FillCache,
     density: &mut DensityBuffers,
     fluid: &'a mut Workspace,
-    climate_ws: &mut Workspace,
+    biome_buffers: &mut BiomeBuffers,
 ) -> FilledColumn<'a> {
     let block_x = section_x * 16;
     let block_z = section_z * 16;
@@ -334,7 +335,7 @@ pub fn fill_column_dense_any<'a>(
         ColumnPos::new(section_x, section_z),
         y_sections,
         &mut cache.fiddle,
-        climate_ws,
+        biome_buffers,
     );
     column.reset(y_sections);
 

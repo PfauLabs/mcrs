@@ -7,6 +7,7 @@
 
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
 use mcrs_minecraft_worldgen_terrain::{ClimateBox, ColumnBiomes, cover_fill_group};
@@ -202,7 +203,7 @@ fn fill_bare<'a>(
         &mut FillCache::default(),
         &mut DensityBuffers::default(),
         fluid,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
 }
 
@@ -233,7 +234,7 @@ fn run(
         ColumnPos::new(x, z),
         pipeline.y_sections,
         &mut FiddleCache::default(),
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     );
     s.biomes = thread_time() - t;
 
@@ -243,7 +244,7 @@ fn run(
         Some(climate),
         ColumnPos::new(x, z),
         pipeline.y_sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .unwrap();
     let dominant = dominant_biome(&filled.tops, &grid);
@@ -316,7 +317,7 @@ fn warm_up(pipeline: &Pipeline, buffers: &mut Buffers, offset: i32) {
         pipeline.table,
         warm.iter().copied(),
         pipeline.y_sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .unwrap();
     cover_fill_group(pipeline.terrain, warm.iter().copied(), &mut buffers.cells);
@@ -362,7 +363,7 @@ fn measure(
                     pipeline.table,
                     group.iter().copied(),
                     pipeline.y_sections,
-                    &mut Workspace::new(),
+                    &mut BiomeBuffers::default(),
                 )
                 .unwrap();
                 let share = (thread_time() - t) / group.len() as u32;

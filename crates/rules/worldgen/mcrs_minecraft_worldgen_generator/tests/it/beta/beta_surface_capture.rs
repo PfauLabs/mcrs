@@ -393,7 +393,7 @@ mod exhaustive {
                 &mcrs_minecraft_biome::source::build_beta_lookup_table(),
                 mcrs_minecraft_registry_fixtures::corpus(),
                 &mut rng,
-                &mut worker.buffers.climate,
+                &mut Workspace::new(),
             );
             column.write_back(&mut sections);
 

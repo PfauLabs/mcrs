@@ -3,6 +3,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_minecraft_worldgen_terrain::{
     ColumnBiomes, DensityBuffers, FillCache, FilledColumn, fill_column_dense_any,
 };
@@ -30,6 +31,6 @@ pub(crate) fn fill_bare<'a>(
         &mut FillCache::default(),
         &mut DensityBuffers::default(),
         fluid,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
 }

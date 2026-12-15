@@ -1,6 +1,6 @@
 use crate::beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 use crate::chunk_lattice::DensityBuffers;
-use crate::climate_box::ClimateBox;
+use crate::climate_box::{BiomeBuffers, ClimateBox};
 use crate::column_biomes::ColumnBiomes;
 use crate::column_fill::{FillCache, fill_column_dense_any};
 use crate::generation_planner::{ColumnCarving, ColumnPlan};
@@ -34,7 +34,8 @@ pub struct FillBuffers {
     pub(crate) density: DensityBuffers,
     pub(crate) fluid: Workspace,
     pub(crate) carve: Workspace,
-    pub climate: Workspace,
+    pub climate: BiomeBuffers,
+    pub(crate) cells: AquiferCells,
     pub(crate) surface: MaterialBuffers,
 }
 
@@ -45,7 +46,8 @@ impl Default for FillBuffers {
             density: DensityBuffers::default(),
             fluid: Workspace::default(),
             carve: Workspace::default(),
-            climate: Workspace::default(),
+            climate: BiomeBuffers::default(),
+            cells: AquiferCells::default(),
             surface: MaterialBuffers::default(),
         }
     }
@@ -82,8 +84,9 @@ fn beta_surface_and_caves(
     terrain: &NoiseTerrain,
     carving: &ColumnCarving,
     ids: &BetaCaveBlockIds,
-    climate: &mut Workspace,
+    biomes: &mut BiomeBuffers,
 ) -> Option<()> {
+    let climate = &mut biomes.climate.ws;
     let Some(BiomeSource::Beta { lookup, .. }) = ctx.biome.as_deref() else {
         error!(
             x = col.x,
@@ -420,7 +423,7 @@ fn beta_surface_blocks(
 pub fn fill_group_climate<I>(
     ctx: &TerrainContext,
     columns: I,
-    ws: &mut Workspace,
+    buffers: &mut BiomeBuffers,
 ) -> Option<ClimateBox>
 where
     I: IntoIterator<Item = ColumnPos>,
@@ -434,6 +437,6 @@ where
         table,
         columns,
         &ctx.y_sections,
-        ws,
+        buffers,
     )
 }

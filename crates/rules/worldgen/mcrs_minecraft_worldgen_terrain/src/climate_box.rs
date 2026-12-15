@@ -24,6 +24,34 @@ pub struct ClimateBox {
     ids: Vec<u8>,
 }
 
+impl Default for ClimateBox {
+    fn default() -> Self {
+        Self {
+            volume: SampleGrid::point(IVec3::ZERO),
+            min: ColumnPos::new(0, 0),
+            columns_x: 0,
+            members: Vec::new(),
+            ids: Vec::new(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct ClimateScratch {
+    pub(crate) ws: Workspace,
+    roots: Vec<f32>,
+    quarts: Vec<Quart>,
+}
+
+#[derive(Default)]
+pub struct BiomeBuffers {
+    pub(crate) climate: ClimateScratch,
+    pub(crate) alone: ClimateBox,
+    pub(crate) beta_climate: Vec<f32>,
+    pub(crate) erosion: Vec<f32>,
+    pub(crate) ids: Vec<u8>,
+}
+
 #[derive(Clone)]
 enum Member {
     Absent,
@@ -32,7 +60,7 @@ enum Member {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Quart {
+pub(crate) enum Quart {
     Outside,
     Inside,
     Tied,
@@ -81,8 +109,31 @@ impl ClimateBox {
         table: &MultiNoiseBiomeTable,
         columns: I,
         y_sections: &[i32],
-        ws: &mut Workspace,
+        buffers: &mut BiomeBuffers,
     ) -> Option<Self>
+    where
+        I: IntoIterator<Item = ColumnPos>,
+        I::IntoIter: Clone,
+    {
+        let mut sampled = Self::default();
+        sampled.resample(
+            noise_router,
+            table,
+            columns,
+            y_sections,
+            &mut buffers.climate,
+        )?;
+        Some(sampled)
+    }
+
+    pub(crate) fn resample<I>(
+        &mut self,
+        noise_router: &NoiseRouter,
+        table: &MultiNoiseBiomeTable,
+        columns: I,
+        y_sections: &[i32],
+        scratch: &mut ClimateScratch,
+    ) -> Option<()>
     where
         I: IntoIterator<Item = ColumnPos>,
         I::IntoIter: Clone,
@@ -118,21 +169,29 @@ impl ClimateBox {
             QUART_STEP,
         );
         let size = volume.size();
-        let mut members = vec![Member::Absent; usize::try_from(columns_x * columns_z).ok()?];
-        let mut quarts = vec![Quart::Outside; usize::try_from(size.x * size.z).ok()?];
+        self.members.clear();
+        self.members
+            .resize(usize::try_from(columns_x * columns_z).ok()?, Member::Absent);
+        let quarts = &mut scratch.quarts;
+        quarts.clear();
+        quarts.resize(usize::try_from(size.x * size.z).ok()?, Quart::Outside);
         for col in columns.clone() {
             let (column_x, column_z) = (col.x - min.x, col.z - min.z);
-            *members.get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)? =
-                Member::Shared;
+            *self
+                .members
+                .get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)? = Member::Shared;
             for row in window_rows(size.x, column_x, column_z) {
                 quarts.get_mut(row?)?.fill(Quart::Inside);
             }
         }
 
         let points = NonZeroUsize::new(volume.len())?;
-        let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * points.get()];
-        noise_router.fill_climate(ws, &volume, &mut values);
-        let mut rest = values.as_slice();
+        scratch.roots.clear();
+        scratch
+            .roots
+            .resize(CLIMATE_ROOTS.len() * points.get(), 0.0);
+        noise_router.fill_climate(&mut scratch.ws, &volume, &mut scratch.roots);
+        let mut rest = scratch.roots.as_slice();
         let mut rows = core::iter::from_fn(|| rest.split_off(..points.get()));
         let roots = Roots {
             rows: [
@@ -145,17 +204,20 @@ impl ClimateBox {
             ],
         };
 
-        let mut ids = vec![0u8; points.get()];
+        self.ids.clear();
+        self.ids.resize(points.get(), 0);
         search_shared(
             table,
             &roots,
             NonZeroUsize::new(usize::try_from(size.y).ok()?)?,
-            &mut ids,
-            &mut quarts,
+            &mut self.ids,
+            quarts,
         )?;
         for col in columns {
             let (column_x, column_z) = (col.x - min.x, col.z - min.z);
-            let member = members.get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)?;
+            let member = self
+                .members
+                .get_mut(usize::try_from(column_z * columns_x + column_x).ok()?)?;
             if !matches!(member, Member::Shared) {
                 continue;
             }
@@ -167,13 +229,10 @@ impl ClimateBox {
                 *member = Member::Alone(sample_alone(table, &roots, size, column_x, column_z)?);
             }
         }
-        Some(Self {
-            volume,
-            min,
-            columns_x,
-            members,
-            ids,
-        })
+        self.volume = volume;
+        self.min = min;
+        self.columns_x = columns_x;
+        Some(())
     }
 
     #[must_use]

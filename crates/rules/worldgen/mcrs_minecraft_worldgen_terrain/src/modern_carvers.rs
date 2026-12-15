@@ -561,15 +561,13 @@ pub fn apply_modern_carvers(
     chunk_z: i32,
     world_seed: i64,
     terrain: &NoiseTerrain,
-    ws: &mut Workspace,
+    buffers: &mut crate::generation_planner::PlanBuffers,
     biomes: &CarverBiomeTable,
     height: HeightContext,
     ids: &ModernCarverBlockIds,
     fluid: &mut FluidField<'_>,
 ) {
-    use crate::generation_planner::{
-        ColumnCarving, GenerationPlanner, PlanBuffers, PlanCarving, PlanInputs,
-    };
+    use crate::generation_planner::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
     let inputs = PlanInputs {
         router: &terrain.router,
         world_seed,
@@ -577,20 +575,23 @@ pub fn apply_modern_carvers(
         carving: PlanCarving::Regions(biomes),
         structures: None,
     };
-    let mut buffers = PlanBuffers::with_workspace(std::mem::take(ws));
-    let plan = GenerationPlanner::default().plan_now(
-        &inputs,
-        ColumnPos::new(chunk_x, chunk_z),
-        &mut buffers,
-    );
-    *ws = buffers.into_workspace();
+    let plan =
+        GenerationPlanner::default().plan_now(&inputs, ColumnPos::new(chunk_x, chunk_z), buffers);
     let mask = match plan.map(|plan| plan.carving) {
         Some(ColumnCarving::Mask(mask)) => mask,
         _ => carving_mask(height),
     };
     carve_unsurfaced(
         column,
-        &mut TerrainCarving::new(&mask, ids, fluid, terrain, ws, chunk_x, chunk_z),
+        &mut TerrainCarving::new(
+            &mask,
+            ids,
+            fluid,
+            terrain,
+            &mut buffers.ws,
+            chunk_x,
+            chunk_z,
+        ),
     );
 }
 
@@ -646,6 +647,7 @@ mod tests {
     use mcrs_minecraft_worldgen_density::program::Workspace;
 
     use crate::column_fluid_field;
+    use crate::generation_planner::PlanBuffers;
     use crate::modern_carvers::{CarverBiomeTable, ModernCarverBlockIds, apply_modern_carvers};
     use mcrs_minecraft_biome::parameter_list::Preset;
     use mcrs_minecraft_registry_fixtures::corpus;
@@ -732,7 +734,7 @@ mod tests {
         });
         let block_ids = ids();
         let sections = y_sections();
-        let mut ws = Workspace::new();
+        let mut plan_buffers = PlanBuffers::default();
 
         let mut fluid_ws = Workspace::new();
         let mut carved_columns = 0;
@@ -745,7 +747,7 @@ mod tests {
                 0,
                 12345,
                 &terrain,
-                &mut ws,
+                &mut plan_buffers,
                 &table,
                 overworld_height(),
                 &block_ids,

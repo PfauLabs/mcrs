@@ -5,9 +5,9 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_seed_map::MultiNoiseBiomeTable;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
@@ -135,7 +135,7 @@ mod exhaustive {
                 ColumnPos::new(column.chunk_x, column.chunk_z),
                 &sections,
                 &mut FiddleCache::default(),
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             );
             assert_eq!(containers.len(), sections.len());
 

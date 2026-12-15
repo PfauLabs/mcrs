@@ -1,5 +1,5 @@
 use crate::biome_window::BiomeWindow;
-use crate::climate_box::{ClimateBox, QUART_STEP};
+use crate::climate_box::{BiomeBuffers, ClimateBox, QUART_STEP};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_biome::quart_pos::QuartPos;
@@ -10,7 +10,6 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::NarrowError;
-use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{EROSION, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
@@ -89,13 +88,20 @@ pub(crate) fn column_biome_palettes(
     col: ColumnPos,
     y_sections: &[i32],
     fiddle: &mut FiddleCache,
-    ws: &mut Workspace,
+    buffers: &mut BiomeBuffers,
 ) -> (Vec<BiomePalette>, bool) {
     let (block_x, block_z) = (col.x * 16, col.z * 16);
     match biomes {
         ColumnBiomes::MultiNoise(table) => {
-            let palettes =
-                multi_noise_palettes(noise_router, table, climate, col, y_sections, fiddle, ws);
+            let palettes = multi_noise_palettes(
+                noise_router,
+                table,
+                climate,
+                col,
+                y_sections,
+                fiddle,
+                buffers,
+            );
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
@@ -103,16 +109,16 @@ pub(crate) fn column_biome_palettes(
             true,
         ),
         ColumnBiomes::Beta(beta) => {
-            let grid = beta_biome_grid(noise_router, beta, block_x, block_z, ws);
+            let grid = beta_biome_grid(noise_router, beta, block_x, block_z, buffers);
             (
-                upscale_column(grid.window(), noise_router, y_sections, fiddle),
+                upscale_column(grid, noise_router, y_sections, fiddle),
                 false,
             )
         }
         ColumnBiomes::TheEnd(end) => {
-            let palettes = end_biome_grid(noise_router, end, block_x, block_z, y_sections, ws)
+            let palettes = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)
                 .map_or_else(Vec::new, |grid| {
-                    upscale_column(grid.window(), noise_router, y_sections, fiddle)
+                    upscale_column(grid, noise_router, y_sections, fiddle)
                 });
             (palettes, true)
         }
@@ -137,12 +143,20 @@ pub fn multi_noise_palettes(
     col: ColumnPos,
     y_sections: &[i32],
     fiddle: &mut FiddleCache,
-    ws: &mut Workspace,
+    buffers: &mut BiomeBuffers,
 ) -> Vec<BiomePalette> {
     let upscale =
         |window: BiomeWindow<'_>| upscale_column(window, noise_router, y_sections, fiddle);
-    with_column_window(noise_router, table, climate, col, y_sections, ws, upscale)
-        .unwrap_or_default()
+    with_column_window(
+        noise_router,
+        table,
+        climate,
+        col,
+        y_sections,
+        buffers,
+        upscale,
+    )
+    .unwrap_or_default()
 }
 
 pub fn multi_noise_grid(
@@ -151,10 +165,10 @@ pub fn multi_noise_grid(
     climate: Option<&ClimateBox>,
     col: ColumnPos,
     y_sections: &[i32],
-    ws: &mut Workspace,
+    buffers: &mut BiomeBuffers,
 ) -> Option<BiomeGrid> {
     let copy = BiomeGrid::from_window;
-    with_column_window(noise_router, table, climate, col, y_sections, ws, copy)
+    with_column_window(noise_router, table, climate, col, y_sections, buffers, copy)
 }
 
 fn with_column_window<R>(
@@ -163,7 +177,7 @@ fn with_column_window<R>(
     climate: Option<&ClimateBox>,
     col: ColumnPos,
     y_sections: &[i32],
-    ws: &mut Workspace,
+    buffers: &mut BiomeBuffers,
     lend: impl FnOnce(BiomeWindow<'_>) -> R,
 ) -> Option<R> {
     let (&first, &last) = (y_sections.first()?, y_sections.last()?);
@@ -175,30 +189,45 @@ fn with_column_window<R>(
     if let Some(window) = shared.filter(spans_sections) {
         return Some(lend(window));
     }
-    let alone = ClimateBox::sample(noise_router, table, [col], y_sections, ws)?;
+    let BiomeBuffers { climate, alone, .. } = buffers;
+    alone.resample(noise_router, table, [col], y_sections, climate)?;
     Some(lend(alone.window(col)?))
 }
 
-pub fn beta_biome_grid(
+pub fn beta_biome_grid<'b>(
     noise_router: &NoiseRouter,
     beta: &BetaBiomes,
     block_x: i32,
     block_z: i32,
-    ws: &mut Workspace,
-) -> BiomeGrid {
+    buffers: &'b mut BiomeBuffers,
+) -> BiomeWindow<'b> {
     let volume = SampleGrid::new(
         IVec3::new(6, 1, 6),
         IVec3::new(block_x - 4, 0, block_z - 4),
         QUART_COLUMN_STEP,
     );
     let points = volume.len();
-    let mut values = vec![0.0f32; 2 * points];
-    noise_router.fill_roots(ws, &volume, &[TEMPERATURE, VEGETATION], &mut values);
-    let (temperatures, rains) = values.split_at_checked(points).unwrap_or_default();
-    let ids = (temperatures.iter().zip(rains))
-        .map(|(&temperature, &rain)| beta.biome_at(temperature, rain))
-        .collect();
-    BiomeGrid { volume, ids }
+    let BiomeBuffers {
+        climate,
+        beta_climate,
+        ids,
+        ..
+    } = buffers;
+    beta_climate.clear();
+    beta_climate.resize(2 * points, 0.0);
+    noise_router.fill_roots(
+        &mut climate.ws,
+        &volume,
+        &[TEMPERATURE, VEGETATION],
+        beta_climate,
+    );
+    let (temperatures, rains) = beta_climate.split_at_checked(points).unwrap_or_default();
+    ids.clear();
+    ids.extend(
+        (temperatures.iter().zip(rains))
+            .map(|(&temperature, &rain)| beta.biome_at(temperature, rain)),
+    );
+    BiomeWindow::new(volume, volume, 0, 0, ids)
 }
 
 pub struct BiomeGrid {
@@ -234,14 +263,14 @@ impl BiomeGrid {
     }
 }
 
-fn end_biome_grid(
+fn end_biome_grid<'b>(
     noise_router: &NoiseRouter,
     end: &EndBiomes<u8>,
     block_x: i32,
     block_z: i32,
     y_sections: &[i32],
-    ws: &mut Workspace,
-) -> Option<BiomeGrid> {
+    buffers: &'b mut BiomeBuffers,
+) -> Option<BiomeWindow<'b>> {
     let (&first, &last) = (y_sections.first()?, y_sections.last()?);
     let rows = (last - first + 1) * 4;
     let row_count = usize::try_from(rows).ok().and_then(NonZeroUsize::new)?;
@@ -250,21 +279,28 @@ fn end_biome_grid(
         IVec3::new(block_x - 4, first * 16, block_z - 4),
         QUART_STEP,
     );
+    let BiomeBuffers {
+        climate,
+        erosion,
+        ids,
+        ..
+    } = buffers;
+    ids.clear();
     let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
     if ring.all(|(x, z)| is_central_end_chunk(x, z)) {
-        let ids = vec![end.end; volume.len()];
-        return Some(BiomeGrid { volume, ids });
+        ids.resize(volume.len(), end.end);
+        return Some(BiomeWindow::new(volume, volume, 0, 0, ids));
     }
     let centres = SampleGrid::new(
         IVec3::new(3, rows, 3),
         IVec3::new(chunk_x * 16 - 8, first * 16, chunk_z * 16 - 8),
         EROSION_CENTRE_STEP,
     );
-    let mut erosion = vec![0.0f32; centres.len()];
-    noise_router.fill_roots(ws, &centres, &[EROSION], &mut erosion);
+    erosion.clear();
+    erosion.resize(centres.len(), 0.0);
+    noise_router.fill_roots(&mut climate.ws, &centres, &[EROSION], erosion);
 
-    let mut ids = Vec::with_capacity(volume.len());
     for z in 0..6 {
         for x in 0..6 {
             let quart_chunk_x = volume.block_x(x) >> 4;
@@ -279,7 +315,7 @@ fn end_biome_grid(
             );
         }
     }
-    Some(BiomeGrid { volume, ids })
+    Some(BiomeWindow::new(volume, volume, 0, 0, ids))
 }
 
 const QUART_COLUMN_STEP: GridStep = GridStep::of(IVec3::new(4, 1, 4)).unwrap();
@@ -488,6 +524,7 @@ pub fn upscale_biomes(
 
 #[cfg(test)]
 mod tests {
+    use crate::climate_box::BiomeBuffers;
     use crate::column_biomes::{
         BiomeGrid, ColumnBiomes, column_biome_palettes, end_biome_grid, multi_noise_grid,
         upscale_biomes,
@@ -504,7 +541,6 @@ mod tests {
     use mcrs_minecraft_registry_fixtures::biomes_of;
     use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
     use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
-    use mcrs_minecraft_worldgen_density::program::Workspace;
     use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
     use mcrs_minecraft_worldgen_seed_map::{
         BiomeLookup, EndBiomes, IndexInputs, MultiNoiseBiomeTable, StructureIndex,
@@ -751,7 +787,7 @@ mod tests {
         let index = end_index();
         let mut biome = index.noise_biomes();
         let edge = chunk_on_a_biome_edge(&mut biome);
-        let mut ws = Workspace::new();
+        let mut buffers = BiomeBuffers::default();
         for (chunk_x, chunk_z) in [(0, 0), (64, 0), (0, -65), edge] {
             let grid = end_biome_grid(
                 router,
@@ -759,17 +795,17 @@ mod tests {
                 chunk_x * 16,
                 chunk_z * 16,
                 &y_sections,
-                &mut ws,
+                &mut buffers,
             )
             .expect("an end column has rows");
-            let size = grid.volume.size();
+            let size = grid.volume().size();
             for z in 0..size.z {
                 for x in 0..size.x {
                     for y in 0..size.y {
                         let block = IVec3::new(
-                            grid.volume.block_x(x),
-                            grid.volume.block_y(y),
-                            grid.volume.block_z(z),
+                            grid.volume().block_x(x),
+                            grid.volume().block_y(y),
+                            grid.volume().block_z(z),
                         );
                         assert_eq!(
                             Some(u16::from(grid.get(x, y, z))),
@@ -793,7 +829,7 @@ mod tests {
             ColumnPos::new(0, 0),
             &y_sections,
             &mut FiddleCache::default(),
-            &mut Workspace::new(),
+            &mut BiomeBuffers::default(),
         );
         let mut stored = BTreeSet::new();
         for palette in &palettes {
@@ -831,7 +867,7 @@ mod tests {
                 None,
                 ColumnPos::new(chunk_x, 0),
                 &sections,
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             )
             .expect("the multi-noise path builds a grid");
             let containers = upscale_biomes(

@@ -2,6 +2,7 @@ use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -103,7 +104,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         ColumnPos::new(0, 0),
         &sections,
         &mut FiddleCache::default(),
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     );
     let grid = multi_noise_grid(
         router,
@@ -111,7 +112,7 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         None,
         ColumnPos::new(0, 0),
         &sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .or_fault("the multi-noise path builds a grid")?;
     let first = *sections.first().or_fault("the column has sections")?;
@@ -322,7 +323,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
         ColumnPos::new(chunk_x, chunk_z),
         &sections,
         &mut FiddleCache::default(),
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     );
     let grid = multi_noise_grid(
         &router,
@@ -330,7 +331,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
         None,
         ColumnPos::new(chunk_x, chunk_z),
         &sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .expect("the multi-noise path builds a grid");
     assert_eq!(
@@ -461,7 +462,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() -> Checked {
                 &table,
                 group.iter().copied(),
                 &sections,
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             )
             .unwrap();
             for &col in group {
@@ -494,8 +495,14 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
         [ColumnPos::new(i32::MIN, 0), ColumnPos::new(i32::MAX, 0)],
     ] {
         assert!(
-            ClimateBox::sample(&router, &table, columns, &sections, &mut Workspace::new(),)
-                .is_none(),
+            ClimateBox::sample(
+                &router,
+                &table,
+                columns,
+                &sections,
+                &mut BiomeBuffers::default(),
+            )
+            .is_none(),
             "{columns:?}"
         );
     }
@@ -576,11 +583,17 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         &table,
         [left, right],
         &sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .unwrap();
-    let alone =
-        ClimateBox::sample(&router, &table, [right], &sections, &mut Workspace::new()).unwrap();
+    let alone = ClimateBox::sample(
+        &router,
+        &table,
+        [right],
+        &sections,
+        &mut BiomeBuffers::default(),
+    )
+    .unwrap();
     assert!(
         BiomeGrid::from_window(group.window(right).unwrap()).ids
             == BiomeGrid::from_window(alone.window(right).unwrap()).ids,

@@ -1,8 +1,9 @@
 use mcrs_minecraft_worldgen_density::program::Workspace;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
-use mcrs_minecraft_worldgen_terrain::{ColumnBiomes, beta_biome_grid};
+use mcrs_minecraft_worldgen_terrain::{BiomeGrid, ColumnBiomes, beta_biome_grid};
 
 #[test]
 fn every_cell_is_the_biome_its_climate_answers_and_a_ring_cell_is_the_neighbour_s() {
@@ -14,13 +15,13 @@ fn every_cell_is_the_biome_its_climate_answers_and_a_ring_cell_is_the_neighbour_
     let mut ws = Workspace::new();
 
     for (chunk_x, chunk_z) in [(0, 0), (3, -2)] {
-        let grid = beta_biome_grid(
+        let grid = BiomeGrid::from_window(beta_biome_grid(
             &router,
             &beta,
             chunk_x * 16,
             chunk_z * 16,
-            &mut Workspace::new(),
-        );
+            &mut BiomeBuffers::default(),
+        ));
         for gx in 0..6 {
             for gz in 0..6 {
                 let (temperature, humidity) = router.sample_beta_climate(
@@ -43,27 +44,27 @@ fn every_cell_is_the_biome_its_climate_answers_and_a_ring_cell_is_the_neighbour_
 
     let (chunk_x, chunk_z) = (-11, 6);
 
-    let column = beta_biome_grid(
+    let column = BiomeGrid::from_window(beta_biome_grid(
         &router,
         &beta,
         chunk_x * 16,
         chunk_z * 16,
-        &mut Workspace::new(),
-    );
-    let west = beta_biome_grid(
+        &mut BiomeBuffers::default(),
+    ));
+    let west = BiomeGrid::from_window(beta_biome_grid(
         &router,
         &beta,
         (chunk_x - 1) * 16,
         chunk_z * 16,
-        &mut Workspace::new(),
-    );
-    let north = beta_biome_grid(
+        &mut BiomeBuffers::default(),
+    ));
+    let north = BiomeGrid::from_window(beta_biome_grid(
         &router,
         &beta,
         chunk_x * 16,
         (chunk_z - 1) * 16,
-        &mut Workspace::new(),
-    );
+        &mut BiomeBuffers::default(),
+    ));
 
     for gz in 1..5 {
         assert_eq!(

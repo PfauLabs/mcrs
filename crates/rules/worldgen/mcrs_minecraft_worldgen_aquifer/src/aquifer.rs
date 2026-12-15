@@ -79,10 +79,8 @@ pub struct FluidField<'a> {
     min_grid: IVec3,
     grid_size: IVec3,
     cells: &'a mut AquiferCells,
-    surface: Box<[Option<i32>]>,
     surface_min_quart: (i32, i32),
     surface_quarts_x: i32,
-    volumes: Box<[Option<Window>]>,
 }
 
 impl<'a> FluidField<'a> {
@@ -109,11 +107,11 @@ impl<'a> FluidField<'a> {
             min_grid: IVec3::ZERO,
             grid_size: IVec3::ZERO,
             cells,
-            surface: Box::new([]),
             surface_min_quart: (0, 0),
             surface_quarts_x: 0,
-            volumes: Box::new([]),
         };
+        field.cells.surface.clear();
+        field.cells.volumes.clear();
         if terrain.aquifer.is_none() {
             return field;
         }
@@ -141,18 +139,18 @@ impl<'a> FluidField<'a> {
         );
         levels.retarget(router);
         field.cells.recall(levels, min_grid, max_grid);
-        let mut surface = Vec::with_capacity((quarts.x * quarts.z) as usize);
+        field.cells.surface.clear();
         for quart_z in quart_min.1..=quart_max.1 {
             for quart_x in quart_min.0..=quart_max.0 {
-                surface.push(levels.get(quart_x, quart_z));
+                field.cells.surface.push(levels.get(quart_x, quart_z));
             }
         }
-        field.surface = surface.into_boxed_slice();
         field.surface_min_quart = quart_min;
         field.surface_quarts_x = quarts.x;
 
         let volumes = ((grid_size.x - 1) * (grid_size.y - 2) * (grid_size.z - 1)) as usize;
-        field.volumes = vec![None; volumes].into_boxed_slice();
+        field.cells.volumes.clear();
+        field.cells.volumes.resize(volumes, None);
         field
     }
 
@@ -163,7 +161,10 @@ impl<'a> FluidField<'a> {
         let max_grid = self.min_grid + self.grid_size - IVec3::ONE;
         self.cells.keep(levels, self.min_grid, max_grid);
         let (min_x, min_z) = self.surface_min_quart;
-        let rows = self.surface.chunks(self.surface_quarts_x.max(1) as usize);
+        let rows = self
+            .cells
+            .surface
+            .chunks(self.surface_quarts_x.max(1) as usize);
         for (row, quart_z) in rows.zip(min_z..) {
             for (known, quart_x) in row.iter().zip(min_x..) {
                 if let Some(level) = known {
@@ -186,7 +187,7 @@ impl<'a> FluidField<'a> {
         );
         debug_assert!(qx >= 0 && qx < self.surface_quarts_x && qz >= 0);
         let index = (qz * self.surface_quarts_x + qx) as usize;
-        let (Some(config), Some(&known)) = (self.config, self.surface.get(index)) else {
+        let (Some(config), Some(&known)) = (self.config, self.cells.surface.get(index)) else {
             return 0;
         };
         if let Some(level) = known {
@@ -197,7 +198,7 @@ impl<'a> FluidField<'a> {
             IVec3::new(quart_x << 2, 0, quart_z << 2),
         );
         let level = f64::from(sampled).floor() as i32;
-        if let Some(slot) = self.surface.get_mut(index) {
+        if let Some(slot) = self.cells.surface.get_mut(index) {
             *slot = Some(level);
         }
         level
@@ -463,7 +464,7 @@ impl<'a> FluidField<'a> {
             anchor - self.min_grid - IVec3::Y,
             self.grid_size - IVec3::new(1, 2, 1),
         );
-        if let Some(&Some(volume)) = self.volumes.get(slot) {
+        if let Some(&Some(volume)) = self.cells.volumes.get(slot) {
             return volume;
         }
         let mut fold: Option<Window> = None;
@@ -479,7 +480,7 @@ impl<'a> FluidField<'a> {
         let Some(volume) = fold else {
             return Window::of(self.global.sea);
         };
-        if let Some(slot) = self.volumes.get_mut(slot) {
+        if let Some(slot) = self.cells.volumes.get_mut(slot) {
             *slot = Some(volume);
         }
         volume

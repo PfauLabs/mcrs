@@ -15,7 +15,7 @@ mod terrain_tables;
 pub use beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 pub use biome_window::BiomeWindow;
 pub use chunk_lattice::DensityBuffers;
-pub use climate_box::ClimateBox;
+pub use climate_box::{BiomeBuffers, ClimateBox};
 pub use column_biomes::{
     BetaBiomes, BiomeGrid, ColumnBiomes, beta_biome_grid, multi_noise_grid, multi_noise_palettes,
 };

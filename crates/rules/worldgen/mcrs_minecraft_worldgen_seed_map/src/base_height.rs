@@ -6,7 +6,6 @@ use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, NoiseTerrain};
@@ -103,6 +102,9 @@ pub fn base_column(
         fluid: fluid_ws,
         lattice,
         aquifer: memory,
+        cells,
+        density,
+        barrier,
     } = probe;
     let router = &terrain.router;
     let min_y = router.noise.min_y.max(accessor_min_y);
@@ -116,19 +118,18 @@ pub fn base_column(
         };
     }
     let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
-    let mut density = vec![0.0f32; volume.len()];
+    density.clear();
+    density.resize(volume.len(), 0.0);
     lattice.pin(router, ws, x, z);
-    router.fill_roots(ws, &volume, &[FINAL_DENSITY], &mut density);
+    router.fill_roots(ws, &volume, &[FINAL_DENSITY], density);
     let (min, max) = (
         IVec3::new(x, min_y, z),
         IVec3::new(x, min_y + height - 1, z),
     );
-    let mut cells = AquiferCells::default();
-    let mut fluid = FluidField::new(terrain, memory, &mut cells, fluid_ws, min, max);
-    let mut barrier_buffer = Vec::new();
-    let mut barrier_at = volume_barrier(terrain, ws, &volume, &mut barrier_buffer);
+    let mut fluid = FluidField::new(terrain, memory, cells, fluid_ws, min, max);
+    let mut barrier_at = volume_barrier(terrain, ws, &volume, barrier);
     let mut states = vec![VoxelId(0); height as usize];
-    for (y, (state, &value)) in states.iter_mut().zip(&density).enumerate().rev() {
+    for (y, (state, &value)) in states.iter_mut().zip(density.iter()).enumerate().rev() {
         *state = column_block(
             router.default_block_state,
             value,

@@ -1,3 +1,4 @@
+use crate::aquifer::Window;
 use crate::aquifer_memory::AquiferMemory;
 use crate::fluid_status::FluidStatus;
 use glam::IVec3;
@@ -22,6 +23,8 @@ pub struct AquiferCells {
     size: IVec3,
     centres: Vec<IVec3>,
     statuses: Vec<Option<FluidStatus>>,
+    pub(crate) surface: Vec<Option<i32>>,
+    pub(crate) volumes: Vec<Option<Window>>,
 }
 
 impl AquiferCells {

@@ -1,5 +1,6 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::{Checked, OrFault};
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_worldgen_generator_fixtures::surface::corpus_over;
@@ -130,7 +131,7 @@ fn surfaced_column_with(
         ColumnPos::new(section_x, section_z),
         y_sections,
         &mut FiddleCache::default(),
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     );
 
     let mut mask = CarvingMask::new(-63, 319 - 7);
@@ -320,7 +321,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             ColumnPos::new(section_x, section_z),
             &y_sections,
             &mut FiddleCache::default(),
-            &mut Workspace::new(),
+            &mut BiomeBuffers::default(),
         );
         let carver_ids =
             ModernCarverBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus(), []);
@@ -458,7 +459,7 @@ fn grid_biomes(
         None,
         ColumnPos::new(section_x, section_z),
         y_sections,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .or_fault("the multi-noise fill widens a grid")?;
     let mut present = [false; 256];

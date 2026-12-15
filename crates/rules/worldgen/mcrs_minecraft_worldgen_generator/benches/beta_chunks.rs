@@ -7,6 +7,7 @@
 )]
 
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
@@ -130,7 +131,7 @@ fn generate_chunk(
         &mut FillCache::default(),
         &mut DensityBuffers::default(),
         &mut fluid_ws,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     )
     .biomes;
     stages.terrain = t.elapsed().as_secs_f64() * 1000.0;
@@ -224,7 +225,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
         &mut FillCache::default(),
         &mut DensityBuffers::default(),
         &mut fluid_ws,
-        &mut Workspace::new(),
+        &mut BiomeBuffers::default(),
     );
     let mut rng = beta_surface_rng(0, 0);
     apply_beta_surface(

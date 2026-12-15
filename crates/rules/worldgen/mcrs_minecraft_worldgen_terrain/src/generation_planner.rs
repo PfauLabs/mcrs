@@ -73,23 +73,8 @@ enum PlanWork {
 
 #[derive(Default)]
 pub struct PlanBuffers {
-    ws: Workspace,
+    pub(crate) ws: Workspace,
     starts: StartBuffers,
-}
-
-impl PlanBuffers {
-    #[must_use]
-    pub fn with_workspace(ws: Workspace) -> Self {
-        PlanBuffers {
-            ws,
-            starts: StartBuffers::default(),
-        }
-    }
-
-    #[must_use]
-    pub fn into_workspace(self) -> Workspace {
-        self.ws
-    }
 }
 
 pub struct PlanJob {

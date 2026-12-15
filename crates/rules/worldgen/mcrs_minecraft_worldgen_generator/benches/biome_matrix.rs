@@ -9,6 +9,7 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
+use mcrs_minecraft_worldgen_terrain::BiomeBuffers;
 use mcrs_minecraft_worldgen_terrain::ColumnBiomes;
 use mcrs_minecraft_worldgen_terrain::DensityBuffers;
 use mcrs_minecraft_worldgen_terrain::FillCache;
@@ -167,7 +168,7 @@ fn run_pinned(
                 &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             );
             let t = Instant::now();
             apply_material_surface(
@@ -289,7 +290,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             );
             let dominant = dominant_biome(&filled.biomes);
 
@@ -327,7 +328,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &mut FillCache::default(),
                 &mut DensityBuffers::default(),
                 &mut fluid_ws,
-                &mut Workspace::new(),
+                &mut BiomeBuffers::default(),
             );
             let mut tops = filled.tops;
             let t = Instant::now();
