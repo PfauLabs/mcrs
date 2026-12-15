@@ -86,7 +86,7 @@ sources:
   - crates/data/world/mcrs_minecraft_dimension/Cargo.toml
   - crates/data/world/mcrs_minecraft_dimension_environment/Cargo.toml
   - crates/data/item/mcrs_minecraft_enchantment/Cargo.toml
-  - crates/engine/entity/mcrs_minecraft_engine_brain/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_damage/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion_state/Cargo.toml
@@ -532,7 +532,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension | yes | - | - |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels | - | - | - |
 | `mcrs_minecraft_engine_block_update` | The block set request, the voxel update and the block drops | - | - | - |
-| `mcrs_minecraft_engine_brain` | The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls | - | - | - |
+| `mcrs_minecraft_engine_mob_ai` | The AI pass over the mobs of a dimension world: it observes, applies the intents, steers and thinks for the mobs that a timer or a fact wakes | - | - | - |
 | `mcrs_minecraft_engine_cells` | The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence | - | - | - |
 | `mcrs_minecraft_engine_channel` | The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows | - | - | - |
 | `mcrs_minecraft_engine_column_lifecycle` | The loading, the tickets, the simulation area, the light gate and the trace of a column | - | - | - |

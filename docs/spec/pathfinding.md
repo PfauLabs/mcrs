@@ -891,8 +891,8 @@ PATH-DEV-002.
 
 **PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
 run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
-issue tick plus 1 (AIT-LAG-002). In the exact-parity mode of AIT-LAG-011, the search applies at
-once. That mode is open (`entity-ai-timing.md`, U6).
+issue tick plus 1 (AIT-LAG-002). The exact-parity mode of AIT-LAG-011 requires that the search
+applies at once.
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.
@@ -929,7 +929,7 @@ and caches:
   table stores the top because `CollisionTable` keeps only the context class of a state with a
   shape that depends on the entity. The build reads the definitions and the block tags, beside
   `build_tables` of `entity_physics_plugin.rs`, which already builds again when the registries
-  change. The inline runner of PATH-DET-004 reads the table of the same tick, so step G4 needs no
+  change. The search of PATH-DET-004 reads the table of its issue tick, so step G4 needs no
   version for each snapshot (`physics-architecture.md`, section 15, question 65).
 - For each search, a cache of section references with their masks, of 64 entries
   (`physics-architecture.md`, section 6.7). `BlockWorld::section` builds the masks from the

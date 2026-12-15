@@ -870,8 +870,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 the application, not from the issue tick. Examples are the duration of a behaviour and the counter
 of a breed approach. Thus a late decision does not make a timer shorter.
 
-**AIT-LAG-011** In the exact-parity mode (PHY-ORD-010), the delay is 0. The decision run of tick `T`
-reads the live state. Each of its decisions applies in the AI step of its entity in tick `T`, at the
+**AIT-LAG-011** The exact-parity mode (PHY-ORD-010) requires the delay 0. The decision run of tick
+`T` reads the live state. Each of its decisions applies in the AI step of its entity in tick `T`, at the
 vanilla place of its part (AIT-VAN-001). The rules AIT-LAG-001 to AIT-LAG-010 and AIT-LAG-012 do not
 apply in that mode.
 
