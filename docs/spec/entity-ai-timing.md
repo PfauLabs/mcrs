@@ -758,10 +758,14 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 **AIT-DEC-008** The AI state is a part of the state of its entity. These rules apply to it:
 
 - It exists from the tick in which the entity gets its AI to the removal of the entity.
-- A save of the entity holds it, and a load of the entity restores it. The save does not hold the
-  goals and their timers (GOAL-FRM-010). This part is open (U5).
-- A move of the entity to another cell carries it. The decisions after the move are equal to the
-  decisions with no move. This part is open (U5).
+- A save of the entity holds only the memories of a persisted kind (`mob-brain.md`, BRAIN-VAN-006).
+  It holds no goal, no timer of a goal, no cadence and no decision that waits for its application.
+- A load of the entity gives a new AI state. A change of dimension is also a load. The memories
+  come from the save (BRAIN-VAN-008). The goals, their timers and the tick count start again
+  (GOAL-FRM-010). The activities, the behaviours and the sensor phases start again (BRAIN-VAN-008).
+  No decision waits for its application.
+- A move of the entity to another cell carries the whole AI state. The decisions after the move
+  are equal to the decisions with no move.
 - It does not depend on the division of the world into cells.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
@@ -800,8 +804,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 **AIT-LAG-003** `max_lag` is the margin of the hold time of AIT-LAG-009. It does not change the
 delay of a decision, which is always 1 tick (AIT-LAG-002). The default of `max_lag` is 2. This is
 the smallest allowed delay in the table of AIT-DEC-003. An operator can set another value of 1 or
-more. The value 0 is not allowed: the hold time of AIT-LAG-009 then ends before the next
-application of a part with the period 2. The server reports the value at start.
+more. The value 0 is not allowed: the hold time of AIT-LAG-009 then ends 1 tick before the next
+application of the same part. The server reports the value at start.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -1159,13 +1163,9 @@ apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when t
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: AIT-DEC-008 requires that a save and a move to another cell carry the AI state, except
-  the goals (GOAL-FRM-010). The save shape of the AI state has no rule. No save and no move
-  carries the AI state now. A mob that enters a dimension world again gets a new AI state, as
-  at its first admission. Thus the decisions after a load or a move can differ from the decisions
-  with no load or move.
-- **U6**: AIT-LAG-011 requires the delay 0 in the exact-parity mode. No exact-parity mode exists
-  now, and no setting gives the delay 0. Each decision applies with the delay 1.
+- **U5**: closed. AIT-DEC-008 states what a save, a load, a change of dimension and a move to
+  another cell keep of the AI state.
+- **U6**: closed. The exact-parity mode has the delay 0, as AIT-LAG-011 requires.
 - **U7**: the path search of the decision run reads the blocks of the copy of PHY-CMP-009. The
   vanilla path search reads the live world. A block change in the same tick can give a different
   path.
