@@ -549,22 +549,18 @@ impl<D: Decoration> WorldGenVolume for ColumnRegion<'_, D> {
         Ok(())
     }
 
-    fn biome(&mut self, p: BlockPos) -> u16 {
+    fn biome(&mut self, p: BlockPos) -> u8 {
         if let Some(biome) = self.stored_biome(p) {
-            return u16::from(biome);
+            return biome;
         }
         let inputs = self.inputs;
         let sections = inputs
             .y_sections
             .first()
             .map_or(0..0, |&first| first..first + inputs.y_sections.len() as i32);
-        u16::from(inputs.biomes.stored_biome_at(
-            inputs.router,
-            self.biome,
-            inputs.zoom_seed,
-            sections,
-            p,
-        ))
+        inputs
+            .biomes
+            .stored_biome_at(inputs.router, self.biome, inputs.zoom_seed, sections, p)
     }
 
     fn extent(&self) -> HeightContext {

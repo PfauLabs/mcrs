@@ -286,9 +286,11 @@ fn a_biome_carries_a_feature_it_names_at_any_step() -> Checked {
             .collect(),
     };
     let program = program_of(&tables, &registry);
-    let other = mcrs_minecraft_registry_fixtures::biome_id(&registry, OTHER)
-        .unwrap()
-        .number();
+    let other = u8::try_from(
+        mcrs_minecraft_registry_fixtures::biome_id(&registry, OTHER)
+            .unwrap()
+            .number(),
+    )?;
 
     assert!(
         program.carries(other, 0, 0),

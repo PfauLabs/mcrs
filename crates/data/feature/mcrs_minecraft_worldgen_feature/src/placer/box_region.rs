@@ -28,7 +28,7 @@ pub struct BoxRegion {
     pub blocks: BoxVolume,
     pub world: WorldStates,
     pub extent: HeightContext,
-    pub biome: u16,
+    pub biome: u8,
     pub height: HeightFn,
     pub writes: Vec<(BlockPos, VoxelId)>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
@@ -168,7 +168,7 @@ impl BlockEntityVolumeMut for BoxRegion {
 }
 
 impl WorldGenVolume for BoxRegion {
-    fn biome(&mut self, _: BlockPos) -> u16 {
+    fn biome(&mut self, _: BlockPos) -> u8 {
         self.biome
     }
 

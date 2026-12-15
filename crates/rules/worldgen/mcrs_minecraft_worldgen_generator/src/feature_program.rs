@@ -286,12 +286,11 @@ impl FeatureProgram {
         self.rungs.len()
     }
 
-    pub fn slot_of(&self, palette_biome: u16) -> Option<usize> {
-        let byte = u8::try_from(palette_biome).ok()?;
-        self.biome_slot[usize::from(byte)].map(usize::from)
+    pub fn slot_of(&self, palette_biome: u8) -> Option<usize> {
+        self.biome_slot[usize::from(palette_biome)].map(usize::from)
     }
 
-    pub fn carries(&self, palette_biome: u16, step: usize, index: usize) -> bool {
+    pub fn carries(&self, palette_biome: u8, step: usize, index: usize) -> bool {
         self.slot_of(palette_biome)
             .and_then(|slot| self.slots.get(slot))
             .is_some_and(|slot| {

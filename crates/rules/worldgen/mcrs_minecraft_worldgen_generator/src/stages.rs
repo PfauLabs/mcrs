@@ -171,7 +171,7 @@ impl Decoration for FeatureDecoration {
         for snapshot in region.snapshots() {
             for section in snapshot.sections.iter().flatten() {
                 section.1.for_each_distinct(|biome| {
-                    if let Some(slot) = program.slot_of(u16::from(biome))
+                    if let Some(slot) = program.slot_of(biome)
                         && !slots.contains(&slot)
                     {
                         slots.push(slot);
@@ -228,7 +228,7 @@ impl Decoration for FeatureDecoration {
                 placer,
                 |(step, index), feature, site, at| match &feature.nested.generator {
                     Some(generator) => {
-                        let carries = |biome: u16| program.carries(biome, step, index);
+                        let carries = |biome: u8| program.carries(biome, step, index);
                         generator.place(&mut run, site, at, &carries)
                     }
                     None => false,

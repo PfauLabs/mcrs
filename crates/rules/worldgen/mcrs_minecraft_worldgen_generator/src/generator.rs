@@ -211,7 +211,7 @@ struct TreeRun<'r, 'a, 'c, C> {
     carries: &'c C,
 }
 
-impl<W: WorldGenVolume, C: Fn(u16) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, C> {
+impl<W: WorldGenVolume, C: Fn(u8) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, C> {
     fn moss_patch(&mut self, site: &mut Site<'_, W>, at: BlockPos) {
         if let Some(generator) = self.run.moss_patch {
             generator.place(self.run, site, at, self.carries);
@@ -231,7 +231,7 @@ impl Nested {
         run: &mut Run,
         site: &mut Site<'_, W>,
         at: BlockPos,
-        carries: &impl Fn(u16) -> bool,
+        carries: &impl Fn(u8) -> bool,
     ) -> bool {
         let generator = self.generator.as_ref();
         let mut buffers = run.nested.pop().unwrap_or_default();
@@ -281,7 +281,7 @@ impl Generator {
         run: &mut Run,
         site: &mut Site<'_, W>,
         at: BlockPos,
-        carries: &impl Fn(u16) -> bool,
+        carries: &impl Fn(u8) -> bool,
     ) -> bool {
         match self {
             Generator::Ore(ore) => place_modern_ore(ore, site, at, run.ore),

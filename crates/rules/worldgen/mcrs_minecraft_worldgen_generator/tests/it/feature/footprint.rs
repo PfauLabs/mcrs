@@ -292,7 +292,7 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
         for (case, read) in reads.into_iter().chain(end_row) {
             assert_eq!(
                 site.biome(read.at),
-                u16::from(read.biome),
+                read.biome,
                 "{name}, {case}: FEA-BND-007 reads the stored biome at {}",
                 read.at
             );

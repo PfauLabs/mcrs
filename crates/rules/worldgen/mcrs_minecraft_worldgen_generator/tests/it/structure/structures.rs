@@ -100,7 +100,7 @@ fn the_cat_variants_freeze_with_the_swamp_hut_in_their_structure_tag() -> Checke
                 .or_fault("the swamp hut")?
                 .0,
         ),
-        biome: biome_id(test_registries(), "minecraft:swamp")?.number(),
+        biome: u8::try_from(biome_id(test_registries(), "minecraft:swamp")?.number())?,
         moon_brightness: 1.0,
     };
     let mut rng = WorldgenRandom::new(1);

@@ -59,13 +59,13 @@ impl TerrainPlanError {
             | TerrainPlanError::BeardifierMisplaced { .. }
             | TerrainPlanError::BeardifierMissing { .. }
             | TerrainPlanError::OriginNeedsSpawn { .. }
-            | TerrainPlanError::EmptyClimateList(_) => true,
+            | TerrainPlanError::EmptyClimateList(_)
+            | TerrainPlanError::BiomeTable(_) => true,
             TerrainPlanError::NoColumnGenerator
             | TerrainPlanError::NoNoiseSettingsRegistry
             | TerrainPlanError::UnknownNoiseSettings { .. }
             | TerrainPlanError::RouterCompile(_)
-            | TerrainPlanError::MissingNames(_)
-            | TerrainPlanError::BiomeTable(_) => false,
+            | TerrainPlanError::MissingNames(_) => false,
         }
     }
 }

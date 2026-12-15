@@ -237,7 +237,7 @@ struct FlatSiteWorld<'a> {
     min_y: i32,
     max_y: i32,
     layers: Vec<VoxelId>,
-    biome: u16,
+    biome: u8,
     climate: &'a BiomeClimate,
     states: &'a WorldStates,
     predicates: &'a HeightmapPredicates,
@@ -260,7 +260,7 @@ impl FlatSiteWorld<'_> {
 }
 
 impl SiteWorld for FlatSiteWorld<'_> {
-    fn biome_at(&mut self, _: IVec3) -> u16 {
+    fn biome_at(&mut self, _: IVec3) -> u8 {
         self.biome
     }
 
@@ -305,11 +305,13 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Checked<Option<Star
         .structure_ids
         .get(&ResourceLocationBuf::read(&case.structure)?)
         .or_fault(format!("{} is a frozen structure", case.structure))?;
-    let biome = mcrs_minecraft_registry_fixtures::biome_id(
-        mcrs_minecraft_registry_fixtures::test_registries(),
-        &case.biome,
-    )?
-    .number();
+    let biome = u8::try_from(
+        mcrs_minecraft_registry_fixtures::biome_id(
+            mcrs_minecraft_registry_fixtures::test_registries(),
+            &case.biome,
+        )?
+        .number(),
+    )?;
     let climate = corpus_climate()
         .and_then(|climate| climate.get(usize::from(biome)))
         .or_fault(format!("the corpus has the climate of {}", case.biome))?;
@@ -372,11 +374,13 @@ fn region(case: &DumpCase, bounds: BoundingBox) -> Checked<BoxRegion> {
     }
     region.world = world;
     region.extent.sea_level = sea_level;
-    region.biome = mcrs_minecraft_registry_fixtures::biome_id(
-        mcrs_minecraft_registry_fixtures::test_registries(),
-        &case.biome,
-    )?
-    .number();
+    region.biome = u8::try_from(
+        mcrs_minecraft_registry_fixtures::biome_id(
+            mcrs_minecraft_registry_fixtures::test_registries(),
+            &case.biome,
+        )?
+        .number(),
+    )?;
     let predicates = predicates()?.clone();
     Ok(
         region.with_height(move |blocks: &BoxVolume, kind: HeightmapName, _, _| {

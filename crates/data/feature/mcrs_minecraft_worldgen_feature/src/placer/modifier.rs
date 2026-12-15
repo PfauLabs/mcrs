@@ -17,7 +17,7 @@ impl PlacementModifier<Predicate> {
         &self,
         site: &mut Site<'_, W, R>,
         origin: BlockPos,
-        carries: &impl Fn(u16) -> bool,
+        carries: &impl Fn(u8) -> bool,
         out: &mut Vec<BlockPos>,
     ) {
         match self {

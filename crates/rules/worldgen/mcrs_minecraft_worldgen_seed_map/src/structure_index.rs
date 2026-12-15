@@ -585,8 +585,10 @@ impl StructureIndex {
     pub fn noise_biomes(&self) -> impl FnMut(IVec3) -> u16 + '_ {
         let mut buffers = StartBuffers::default();
         move |block| {
-            self.view(&mut buffers, AquiferMemory::default())
-                .biome_at(block)
+            u16::from(
+                self.view(&mut buffers, AquiferMemory::default())
+                    .biome_at(block),
+            )
         }
     }
 
@@ -747,14 +749,12 @@ struct View<'a> {
 }
 
 impl SiteWorld for View<'_> {
-    fn biome_at(&mut self, block: IVec3) -> u16 {
+    fn biome_at(&mut self, block: IVec3) -> u8 {
         let inputs = &self.index.inputs;
         let quart = QuartPos::new(block.x >> 2, block.y >> 2, block.z >> 2);
-        u16::from(
-            inputs
-                .biomes
-                .source_biome_at(&inputs.terrain.router, &mut self.probe.ws, quart),
-        )
+        inputs
+            .biomes
+            .source_biome_at(&inputs.terrain.router, &mut self.probe.ws, quart)
     }
 
     fn column_admits(

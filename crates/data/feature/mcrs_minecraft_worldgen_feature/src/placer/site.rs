@@ -111,7 +111,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         })
     }
 
-    pub fn biome(&mut self, p: BlockPos) -> u16 {
+    pub fn biome(&mut self, p: BlockPos) -> u8 {
         self.volume.biome(p)
     }
 

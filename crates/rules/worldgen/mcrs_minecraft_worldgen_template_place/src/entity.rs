@@ -691,7 +691,7 @@ mod tests {
         }
     }
 
-    fn ctx(structure: Option<u16>, biome: u16) -> SpawnContext {
+    fn ctx(structure: Option<u16>, biome: u8) -> SpawnContext {
         SpawnContext {
             structure,
             biome,

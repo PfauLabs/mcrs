@@ -136,7 +136,7 @@ impl mcrs_minecraft_volume::BlockEntityVolumeMut for FakeVolume {
 }
 
 impl WorldGenVolume for FakeVolume {
-    fn biome(&mut self, _: BlockPos) -> u16 {
+    fn biome(&mut self, _: BlockPos) -> u8 {
         0
     }
 

@@ -16,7 +16,7 @@ use super::frozen::{ElementId, FrozenStructure, FrozenStructures, PoolId, Templa
 use crate::orient::random_rotation;
 
 pub trait SiteWorld {
-    fn biome_at(&mut self, block: IVec3) -> u16;
+    fn biome_at(&mut self, block: IVec3) -> u8;
     fn column_admits(
         &mut self,
         x: i32,

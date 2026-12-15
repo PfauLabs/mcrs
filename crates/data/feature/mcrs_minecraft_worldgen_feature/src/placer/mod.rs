@@ -73,7 +73,7 @@ pub trait WorldGenVolume:
         scan_height_at_least(self, kind, xs, zs, floor, refused)
     }
 
-    fn biome(&mut self, p: BlockPos) -> u16;
+    fn biome(&mut self, p: BlockPos) -> u8;
 
     fn extent(&self) -> HeightContext;
 
@@ -147,7 +147,7 @@ pub fn place<W: WorldGenVolume, R: Random>(
     site: &mut Site<'_, W, R>,
     scratch: &mut PlacerBuffers,
     origin: BlockPos,
-    carries: &impl Fn(u16) -> bool,
+    carries: &impl Fn(u8) -> bool,
     mut generate: impl FnMut(&mut Site<'_, W, R>, BlockPos) -> bool,
 ) -> bool {
     if modifiers.is_empty() {
@@ -187,7 +187,7 @@ pub struct FeatureRow<'a, N> {
 pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     rows: impl IntoIterator<Item = FeatureRow<'a, N>>,
     placement: impl Fn(&N) -> &[Modifier],
-    carries: impl Fn(u16, usize, usize) -> bool,
+    carries: impl Fn(u8, usize, usize) -> bool,
     column: &mut ColumnDecoration<'_, W>,
     scratch: &mut PlacerBuffers,
     mut generate: impl FnMut((usize, usize), &N, &mut Site<'_, W>, BlockPos) -> bool,
@@ -208,7 +208,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
             let mut rng = column.feature_rng(step, index);
             let mut denied = DeniedAccesses::default();
             let mut site = column.site(&mut denied, &mut rng);
-            let carry = |biome: u16| carries(biome, step, index);
+            let carry = |biome: u8| carries(biome, step, index);
             place(
                 placement(node),
                 &mut site,
@@ -278,7 +278,7 @@ mod tests {
         }
     }
 
-    fn always(_: u16) -> bool {
+    fn always(_: u8) -> bool {
         true
     }
 
@@ -490,7 +490,7 @@ mod tests {
         let mut scratch = PlacerBuffers::default();
         let mut rng = WorldgenRandom::new(0);
         let mut hits = 0;
-        let refuse = |biome: u16| biome != 7;
+        let refuse = |biome: u8| biome != 7;
         let world = volume.world.clone();
         let mut denied = DeniedAccesses::default();
         place(

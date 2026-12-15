@@ -15,7 +15,7 @@ pub type IdSet = Arc<FixedBitSet>;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpawnContext {
     pub structure: Option<u16>,
-    pub biome: u16,
+    pub biome: u8,
     pub moon_brightness: f64,
 }
 
