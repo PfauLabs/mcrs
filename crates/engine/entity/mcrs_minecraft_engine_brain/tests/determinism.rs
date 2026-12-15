@@ -8,6 +8,10 @@ use bevy_ecs::entity::Entity;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
 use glam::DVec3;
+use mcrs_minecraft_brain::BrainRules;
+use mcrs_minecraft_brain::GoalWorld;
+use mcrs_minecraft_brain::MobBrain;
+use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
@@ -38,6 +42,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::PigBrain;
+use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
@@ -288,6 +293,89 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
         SHORT_TICKS,
         &[forward(), reversed, interleaved],
     ));
+}
+
+struct SecondBrain(PigBrain);
+
+impl<W: GoalWorld + ?Sized> MobBrain<W> for SecondBrain {
+    fn rules(&self) -> &'static BrainRules {
+        MobBrain::<W>::rules(&self.0)
+    }
+
+    fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64 {
+        self.0.evaluate(turn, intents)
+    }
+}
+
+fn second_brain(kind: &'static EntityTypeData) -> Option<SecondBrain> {
+    (kind.entity_type == EntityType::Pig).then(|| SecondBrain(PigBrain::default()))
+}
+
+#[test]
+fn two_brain_plugins_share_an_app_and_a_pig_gets_the_first_mind() {
+    use_threads(1);
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    scene
+        .app
+        .add_plugins(MobBrainPlugin::new(pig_brain, PANIC_CAUSES))
+        .add_plugins(MobBrainPlugin::new(second_brain, PANIC_CAUSES))
+        .insert_resource(MobAi::new(
+            WorldSeed(42),
+            MobBrainPlugin::<PigBrain>::DEFAULT_MAX_LAG,
+            pig_brain,
+        ))
+        .insert_resource(MobAi::new(
+            WorldSeed(42),
+            MobBrainPlugin::<SecondBrain>::DEFAULT_MAX_LAG,
+            second_brain,
+        ));
+    let row = mob_row(&EntityTypeData::PIG);
+    let key = EntityUuid::from_u128(1);
+    let pig = scene
+        .app
+        .world_mut()
+        .spawn((
+            MotionState(mob_body(
+                &EntityTypeData::PIG,
+                &row,
+                key,
+                DVec3::new(0.5, f64::from(FLOOR), 0.5),
+            )),
+            MotionKind(row),
+            MotionId(EntityId(1)),
+            MobIntent::default(),
+            mob_vitals(&EntityTypeData::PIG),
+            HitRecord::default(),
+            Mob {
+                kind: &EntityTypeData::PIG,
+                uuid: 1,
+                looks: MobLooks::default(),
+                custom_name: None,
+                tags: Vec::new(),
+            },
+        ))
+        .id();
+    for _ in 0..5 {
+        scene.step();
+    }
+    let pig = scene.app.world().entity(pig);
+    assert!(
+        pig.contains::<MobMind<PigBrain>>(),
+        "the first plugin admits the pig"
+    );
+    assert!(
+        !pig.contains::<MobMind<SecondBrain>>(),
+        "the second plugin leaves the pig alone"
+    );
+    assert!(
+        scene
+            .app
+            .world()
+            .resource::<MobAi<PigBrain>>()
+            .evaluations()
+            > 0,
+        "the schedule ran the first think system"
+    );
 }
 
 mod exhaustive {

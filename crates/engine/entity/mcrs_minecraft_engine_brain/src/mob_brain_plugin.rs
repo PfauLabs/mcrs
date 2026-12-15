@@ -11,6 +11,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::world::EntityWorldMut;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -64,6 +65,9 @@ impl<B> MobBrainPlugin<B> {
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MobBrainSet;
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct ThinkSet;
+
 struct BrainPlayersPlugin;
 
 impl Plugin for BrainPlayersPlugin {
@@ -101,6 +105,8 @@ where
                     .before(MobBrainSet),
                 think_mobs::<B>
                     .in_set(MobBrainSet)
+                    .in_set(ThinkSet)
+                    .ambiguous_with(ThinkSet)
                     .after(rebuild_players)
                     .run_if(resource_exists::<MobAi<B>>),
             ),
@@ -153,7 +159,7 @@ fn admit_brain<B>(
         return;
     };
     let cadence = Cadence::new(first_tick, state.0.phase);
-    commands.entity(entity).insert((
+    let bundle = (
         brain_state,
         MobMind(brain),
         BrainCadence(cadence),
@@ -162,7 +168,14 @@ fn admit_brain<B>(
             ended_path: None,
         },
         PendingIntents(None),
-    ));
+    );
+    commands
+        .entity(entity)
+        .queue(move |mut mob: EntityWorldMut| {
+            if !mob.contains::<BrainCadence>() {
+                mob.insert(bundle);
+            }
+        });
 }
 
 fn set_panic_causes<B: Send + Sync + 'static>(
