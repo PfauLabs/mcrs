@@ -227,7 +227,7 @@ impl PigPen {
             HashScope::Everything => WakeScope::Included,
             HashScope::Decisions => WakeScope::Excluded,
         };
-        self.driver.hash_tiles(&mut hasher, wake);
+        self.driver.hash_brains(&mut hasher, wake);
         hasher.finish()
     }
 

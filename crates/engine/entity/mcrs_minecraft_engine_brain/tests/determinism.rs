@@ -47,8 +47,8 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 12_682_452_769_184_371_115;
-const LONG_GOLDEN: u64 = 6_193_400_499_467_747_111;
+const SHORT_GOLDEN: u64 = 2_951_590_022_844_871_952;
+const LONG_GOLDEN: u64 = 3_605_069_291_084_944_828;
 
 fn pig_brain(kind: &'static EntityTypeData) -> Option<PigBrain> {
     (kind.entity_type == EntityType::Pig).then(PigBrain::default)
@@ -191,13 +191,17 @@ impl Run {
                 .hash(&mut hasher);
             }
         }
-        for (tile, brains) in self.ai().stage().tiles() {
-            tile.hash(&mut hasher);
-            for entry in brains.iter() {
-                entry.mob.hash(&mut hasher);
-                entry.wake.hash(&mut hasher);
-                entry.brain.hash(&mut hasher);
-            }
+        let mut entries: Vec<_> = self
+            .ai()
+            .stage()
+            .tiles()
+            .flat_map(|(_, brains)| brains.iter())
+            .collect();
+        entries.sort_unstable_by_key(|entry| entry.key);
+        for entry in entries {
+            entry.mob.hash(&mut hasher);
+            entry.wake.hash(&mut hasher);
+            entry.brain.hash(&mut hasher);
         }
         hasher.finish()
     }

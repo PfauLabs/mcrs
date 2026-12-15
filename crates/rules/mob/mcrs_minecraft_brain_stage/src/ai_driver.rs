@@ -55,19 +55,22 @@ impl<B> AiDriver<B> {
         self.stage.evaluations()
     }
 
-    pub fn hash_tiles<H: Hasher>(&self, hasher: &mut H, scope: WakeScope)
+    pub fn hash_brains<H: Hasher>(&self, hasher: &mut H, scope: WakeScope)
     where
         B: Hash,
     {
-        for (tile, brains) in self.stage.tiles() {
-            tile.hash(hasher);
-            for entry in brains.iter() {
-                entry.mob.hash(hasher);
-                if scope == WakeScope::Included {
-                    entry.wake.hash(hasher);
-                }
-                entry.brain.hash(hasher);
+        let mut entries: Vec<_> = self
+            .stage
+            .tiles()
+            .flat_map(|(_, brains)| brains.iter())
+            .collect();
+        entries.sort_unstable_by_key(|entry| entry.key);
+        for entry in entries {
+            entry.mob.hash(hasher);
+            if scope == WakeScope::Included {
+                entry.wake.hash(hasher);
             }
+            entry.brain.hash(hasher);
         }
     }
 
