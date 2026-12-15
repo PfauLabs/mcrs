@@ -37,7 +37,7 @@ impl Default for ClimateBox {
 }
 
 #[derive(Default)]
-pub(crate) struct ClimateScratch {
+pub(crate) struct ClimateBuffers {
     pub(crate) ws: Workspace,
     roots: Vec<f32>,
     quarts: Vec<Quart>,
@@ -45,7 +45,7 @@ pub(crate) struct ClimateScratch {
 
 #[derive(Default)]
 pub struct BiomeBuffers {
-    pub(crate) climate: ClimateScratch,
+    pub(crate) climate: ClimateBuffers,
     pub(crate) alone: ClimateBox,
     pub(crate) beta_climate: Vec<f32>,
     pub(crate) erosion: Vec<f32>,
@@ -138,7 +138,7 @@ impl ClimateBox {
         table: &MultiNoiseBiomeTable,
         columns: I,
         y_sections: &[i32],
-        scratch: &mut ClimateScratch,
+        buffers: &mut ClimateBuffers,
     ) -> Option<()>
     where
         I: IntoIterator<Item = ColumnPos>,
@@ -178,7 +178,7 @@ impl ClimateBox {
         self.members.clear();
         self.members
             .resize(usize::try_from(columns_x * columns_z).ok()?, Member::Absent);
-        let quarts = &mut scratch.quarts;
+        let quarts = &mut buffers.quarts;
         quarts.clear();
         quarts.resize(usize::try_from(size.x * size.z).ok()?, Quart::Outside);
         for col in columns.clone() {
@@ -192,12 +192,12 @@ impl ClimateBox {
         }
 
         let points = NonZeroUsize::new(volume.len())?;
-        scratch.roots.clear();
-        scratch
+        buffers.roots.clear();
+        buffers
             .roots
             .resize(CLIMATE_ROOTS.len() * points.get(), 0.0);
-        noise_router.fill_climate(&mut scratch.ws, &volume, &mut scratch.roots);
-        let mut rest = scratch.roots.as_slice();
+        noise_router.fill_climate(&mut buffers.ws, &volume, &mut buffers.roots);
+        let mut rest = buffers.roots.as_slice();
         let mut rows = core::iter::from_fn(|| rest.split_off(..points.get()));
         let roots = Roots {
             rows: [
