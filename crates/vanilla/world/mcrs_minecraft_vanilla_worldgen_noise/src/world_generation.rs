@@ -51,12 +51,20 @@ pub(crate) fn build_world_generation<D: Decoration>(
     else {
         return;
     };
-    let Some(decoration) = host
+    let taken = host
         .get_resource_mut::<DimensionDecorations<D>>()
-        .and_then(|mut decorations| decorations.0.remove(dimension))
-    else {
-        error!(%dimension, "the decoration of this dimension is gone; it will generate nothing");
-        return;
+        .and_then(|mut decorations| decorations.take(dimension));
+    let decoration = if let Some(decoration) = taken {
+        decoration
+    } else {
+        let Some(decorations) = host.get_resource::<DimensionDecorations<D>>() else {
+            error!(%dimension, "the dimension has a plan but no decorations; it will generate nothing");
+            return;
+        };
+        let Some(decoration) = decorations.plan_again(host, build) else {
+            return;
+        };
+        decoration
     };
     let context = NoiseContext {
         terrain,

@@ -22,12 +22,19 @@ pub(crate) fn build_dimension_world<D: Decoration>(
     else {
         return;
     };
-    let Some(decoration) = host
-        .get_resource::<DimensionDecorations<D>>()
-        .and_then(|decorations| decorations.0.get(dimension))
-    else {
-        error!(%dimension, "the decoration of this dimension is gone; it has no structure index");
+    let Some(decorations) = host.get_resource::<DimensionDecorations<D>>() else {
+        error!(%dimension, "the dimension has a plan but no decorations; it has no structure index");
         return;
+    };
+    let planned_again;
+    let decoration = if let Some(decoration) = decorations.get(dimension) {
+        decoration
+    } else {
+        let Some(decoration) = decorations.plan_again(host, build) else {
+            return;
+        };
+        planned_again = decoration;
+        &planned_again
     };
     let Some(tables) = decoration.structure_tables() else {
         return;

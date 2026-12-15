@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
 use bevy_app::AppExit;
-use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource};
+use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource, World};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -25,11 +26,46 @@ pub struct DimensionPlan {
 pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionPlan>);
 
 #[derive(Resource)]
-pub(crate) struct DimensionDecorations<D: Decoration>(pub(crate) BTreeMap<ResourceLocationBuf, D>);
+pub(crate) struct DimensionDecorations<D: Decoration> {
+    tables: D::Tables,
+    planned: BTreeMap<ResourceLocationBuf, D>,
+}
 
-impl<D: Decoration> Default for DimensionDecorations<D> {
-    fn default() -> Self {
-        Self(BTreeMap::new())
+impl<D: Decoration> DimensionDecorations<D> {
+    pub(crate) fn get(&self, dimension: &ResourceLocationBuf) -> Option<&D> {
+        self.planned.get(dimension)
+    }
+
+    pub(crate) fn take(&mut self, dimension: &ResourceLocationBuf) -> Option<D> {
+        self.planned.remove(dimension)
+    }
+
+    pub(crate) fn plan_again(&self, host: &World, build: &DimensionBuild<'_>) -> Option<D> {
+        let location = build.dimension.location();
+        let (Some(registries), Some(blocks), Some(seed), Some(list), Some(generators)) = (
+            host.get_resource::<CurrentRegistries>(),
+            host.get_resource::<Blocks>(),
+            host.get_resource::<WorldSeed>(),
+            host.get_resource::<DimensionList>(),
+            host.get_resource::<DimensionGenerators>(),
+        ) else {
+            error!(dimension = %location, "the inputs of the decoration plan are gone; it will not decorate");
+            return None;
+        };
+        let Some(ChunkGenerator::Noise(noise)) = generators.get(list, build.dimension) else {
+            error!(dimension = %location, "the dimension has no noise generator; it will not decorate");
+            return None;
+        };
+        D::plan(
+            &self.tables,
+            registries,
+            blocks,
+            seed.0,
+            location,
+            &noise.biome_source,
+        )
+        .inspect_err(|error| error!(dimension = %location, "{error}"))
+        .ok()
     }
 }
 
@@ -54,7 +90,6 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
             error!(dimension = %key.location(), "no heightmap predicates for this dimension; it will generate nothing");
         }
         commands.insert_resource(DimensionPlans::default());
-        commands.insert_resource(DimensionDecorations::<D>::default());
         return;
     };
     let tables = match D::tables(&registries, &blocks, templates.0.clone()) {
@@ -71,7 +106,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
     }
 
     let mut plans = DimensionPlans::default();
-    let mut decorations = DimensionDecorations::<D>::default();
+    let mut planned = BTreeMap::new();
     for key in list.keys().iter() {
         let dimension = key.location();
         let Some(generator) = dimensions.get(&list, key) else {
@@ -118,7 +153,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         match TerrainPlan::build(&inputs, dimension, carvers, decoration.structure_tables()) {
             Ok(terrain) => {
                 plans.0.insert(dimension.clone(), DimensionPlan { terrain });
-                decorations.0.insert(dimension.clone(), decoration);
+                planned.insert(dimension.clone(), decoration);
             }
             Err(error) => match unplanned(dimension, &error) {
                 Unplanned::Skip => {}
@@ -130,7 +165,7 @@ pub(crate) fn build_dimension_plans<D: Decoration>(
         }
     }
     commands.insert_resource(plans);
-    commands.insert_resource(decorations);
+    commands.insert_resource(DimensionDecorations { tables, planned });
 }
 
 fn unplanned(dimension: &ResourceLocationBuf, error: &TerrainPlanError) -> Unplanned {

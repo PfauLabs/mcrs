@@ -90,6 +90,7 @@ mod runtime {
 }
 mod world {
     mod column_store;
+    mod dimension_respawn;
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;
