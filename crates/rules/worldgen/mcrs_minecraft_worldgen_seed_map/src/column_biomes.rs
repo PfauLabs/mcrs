@@ -281,8 +281,7 @@ fn with_column_window<R>(
         return Ok(lend(window));
     }
     let BiomeBuffers { climate, alone, .. } = buffers;
-    alone.resample(noise_router, table, [col], y_sections, climate)?;
-    let window = alone.window(col).ok_or(ClimateSampleError::Unsampled)?;
+    let window = alone.sample_column(noise_router, table, col, y_sections, climate)?;
     Ok(lend(window))
 }
 
@@ -363,7 +362,7 @@ pub fn end_biome_grid<'b>(
     y_sections: &[i32],
     buffers: &'b mut BiomeBuffers,
 ) -> Result<BiomeWindow<'b>, ClimateSampleError> {
-    use ClimateSampleError::{NoSections, OutOfRange, Unsampled};
+    use ClimateSampleError::{NoSections, OutOfRange};
     let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
         return Err(NoSections);
     };
@@ -400,21 +399,23 @@ pub fn end_biome_grid<'b>(
     erosion.resize(centres.len(), 0.0);
     noise_router.fill_roots(&mut climate.ws, &centres, &[EROSION], erosion);
 
-    for z in 0..6 {
-        for x in 0..6 {
+    ids.resize(volume.len(), 0);
+    let mut rest = erosion.as_slice();
+    let centre_columns = core::iter::from_fn(|| rest.split_off(..row_count.get()));
+    let centre_cells = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (dx, dz)));
+    for (column, (dx, dz)) in centre_columns.zip(centre_cells) {
+        let mut rest = ids.as_mut_slice();
+        let quart_columns = core::iter::from_fn(|| rest.split_off_mut(..row_count.get()));
+        let quart_cells = (0..6).flat_map(|z| (0..6).map(move |x| (x, z)));
+        for (quart, (x, z)) in quart_columns.zip(quart_cells) {
             let quart_chunk_x = volume.block_x(x) >> 4;
             let quart_chunk_z = volume.block_z(z) >> 4;
-            let centre = (quart_chunk_x - chunk_x + 1) + (quart_chunk_z - chunk_z + 1) * 3;
-            let column = || {
-                let start = usize::try_from(centre).ok()?.checked_mul(row_count.get())?;
-                erosion.get(start..start.checked_add(row_count.get())?)
-            };
-            let column = column().ok_or(Unsampled)?;
-            ids.extend(
-                column
-                    .iter()
-                    .map(|&erosion| end.pick(quart_chunk_x, quart_chunk_z, || f64::from(erosion))),
-            );
+            if (quart_chunk_x - chunk_x, quart_chunk_z - chunk_z) != (dx, dz) {
+                continue;
+            }
+            for (id, &erosion) in quart.iter_mut().zip(column) {
+                *id = end.pick(quart_chunk_x, quart_chunk_z, || f64::from(erosion));
+            }
         }
     }
     Ok(BiomeWindow::new(volume, volume, 0, 0, ids))
