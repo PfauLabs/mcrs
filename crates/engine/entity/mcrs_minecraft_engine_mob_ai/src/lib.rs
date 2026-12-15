@@ -19,4 +19,5 @@ pub use mob_ai_plugin::MobAiSet;
 pub use mob_ai_state::AiCadence;
 pub use mob_ai_state::AiWake;
 pub use mob_ai_state::MobAiState;
+pub use mob_ai_state::PathWake;
 pub use mob_ai_state::PendingIntents;

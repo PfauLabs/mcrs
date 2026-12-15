@@ -30,6 +30,7 @@ use crate::AiDriver;
 use crate::AiWake;
 use crate::BlockGoalWorld;
 use crate::MobAiState;
+use crate::PathWake;
 use crate::PendingIntents;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_window::AiWindow;
@@ -160,13 +161,17 @@ where
         if let Some(intents) = pending.take() {
             body.apply(&intents, sensed.state);
         }
-        let ended_before = wake.ended_path.take();
+        let path_before = mem::replace(&mut wake.path, PathWake::Quiet);
         if let Some((steered, ended)) = body.steer(self.ai.world, tick, sensed) {
             intent.set_if_neq(steered);
-            wake.ended_path = ended;
+            if ended.is_some() {
+                wake.path = PathWake::Ended;
+            }
         }
-        let woken =
-            observed.struck || observed.idle_reset || observed.resumed || ended_before.is_some();
+        let woken = observed.struck
+            || observed.idle_reset
+            || observed.resumed
+            || path_before == PathWake::Ended;
         let Some(intents) = think(
             mob_ai,
             &mut wake.tick,

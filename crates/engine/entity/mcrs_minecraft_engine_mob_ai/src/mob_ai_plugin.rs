@@ -35,6 +35,7 @@ use crate::AiDriver;
 use crate::AiWake;
 use crate::BlockGoalWorld;
 use crate::MobAiState;
+use crate::PathWake;
 use crate::PendingIntents;
 use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_window::AiWindow;
@@ -178,7 +179,7 @@ fn admit_ai<A>(
         AiCadence(cadence),
         AiWake {
             tick: cadence.next_evaluation(0),
-            ended_path: None,
+            path: PathWake::Quiet,
         },
         PendingIntents(None),
     );
