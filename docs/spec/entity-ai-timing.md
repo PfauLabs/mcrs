@@ -998,31 +998,26 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 A reduced rate for far mobs is visible in mob farms and in villages. Other servers removed it for
 that reason. Thus this server keeps the vanilla periods by default.
 
-**AIT-CDN-002** Each cell keeps the player table of each dimension. The table holds one row for
-each player of the dimension, in the order of the UUID. A row holds the state of the player at the
-start of tick `T` (PHY-CMP-021). The position comes after the server accepts the client moves of
-tick `T`. The other values come after the client input of tick `T`. These values are the flags
-spectator and alive, and the values of `mob-goals.md`, GOAL-QRY-005.
+**AIT-CDN-002** Each dimension has one player table. The table holds one row for each player of the
+dimension, in the order of the UUID. A row holds the state of the player at the start of tick `T`
+(PHY-CMP-021). The position comes after the server accepts the client moves of tick `T`. The other
+values come after the client input of tick `T`. These values are the flags spectator and alive, and
+the values of `mob-goals.md`, GOAL-QRY-005.
 
 The nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
 this table. When two players are at the same distance, the player with the lower UUID comes first.
 
-In tick `T`, each cell reads the same table, in each division of the world. This includes the rows
-of the players of other cells. A message between cells applies only in the next tick, so a message
-cannot carry these rows. Thus the owner of each player sends its row to each other cell of the
-dimension inside tick `T`, after it accepts the client moves. Each cell has all rows before its first
-read of the table in tick `T`. `cells.md`, section 4, states this exchange.
+In tick `T`, each read of the table in a dimension gets the same rows, in each division of the
+world. This includes the players that stand in a column of another cell, at each distance from the
+mob. `cells.md`, section 4, states how each cell gets these rows.
 
-The despawn check reads the nearest player at all distances. Thus the exchange carries the row of
-each player of the dimension, not only the rows near a cell boundary. Example: a mob that is not
-persistent stands 200 blocks from the only player of the dimension. The player stands in a column of
-another cell. The despawn check finds that player and removes the mob in the same tick as in a world
-of one cell. Without the row, the check finds no player, and the mob stays.
+Example: a mob that is not persistent stands 200 blocks from the only player of the dimension. The
+player stands in a column of another cell. The despawn check finds that player and removes the mob
+in the same tick as in a world of one cell.
 
-When PHY-DEV-012 applies, the state of a player at the start of tick `T` is its state at the end of
-tick `T - 1`. Each cell then reads that state for each player, also for its own players. No exchange
-inside the tick is necessary: the rows of tick `T - 1` reach each cell at the sync point of tick `T`.
-AIT-DEV-007 records this choice.
+When PHY-DEV-012 applies, each row holds the state of the player at the end of tick `T - 1`. This
+applies to each player, also to a player in the same cell as the mob. AIT-DEV-007 records this
+choice.
 
 In the exact-parity mode, AIT-LAG-011 takes precedence over the previous paragraph, also when
 PHY-DEV-012 applies. Each read of the table in tick `T` then gets the state of each player after the
