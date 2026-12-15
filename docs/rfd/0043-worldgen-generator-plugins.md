@@ -301,7 +301,7 @@ pub trait Decoration: Clone + Send + Sync + 'static {
 | `structure_tables` | the cell builder of the noise plugin (the index) and `TerrainPlan::build` (the two beardifier checks) | the structure arm of `noise_parts` |
 | `world_states` | the cell builder (the index), `run_region` and `merge_column` | `resolver::world_states` in `noise_parts` |
 | `climate` | the cell builder (the index) | `FeatureProgram::climate` |
-| `would_survive` | `ColumnRegion`, through `WorldGenVolume::would_survive` | `FeatureProgram::would_survive` |
+| `would_survive` | `ColumnRegion`, through `WorldGenVolume::survives` | `FeatureProgram::would_survive` |
 | `run` | `run_region` | `ColumnRegion::run` |
 
 `NoDecoration` sets `Tables = ()`, `Scratch = ()` and `Error = core::convert::Infallible`. Its
@@ -346,9 +346,12 @@ error first, as today.
 **The region and the survival rule.** `ColumnRegion` gets the type parameter `D: Decoration`.
 It holds `&'a RegionInputs`, `&'a WorldStates` and `&'a D`. `RegionInputs` holds the blocks,
 the y sections, the heightmap predicates and the `HeightContext` of the dimension.
-`WorldGenVolume::world` returns the held `WorldStates`. `WorldGenVolume::would_survive` calls
-`D::would_survive`. The default `true` is the result of the generator today for a block with no
-survival rule. `run_region` builds no region when `world_states` gives `None`, and it returns
+`WorldGenVolume` holds no `WorldStates`. A feature reads the world through a `Site`. A `Site`
+holds the volume, a borrow of the `WorldStates`, the denied accesses and the random source.
+`Site::would_survive` calls `WorldGenVolume::survives` and gives it a reader of the site.
+`ColumnRegion` implements `survives` through `D::would_survive`. The default `true` is the
+result of the generator today for a block with no survival rule.
+`run_region` builds no region when `world_states` gives `None`, and it returns
 no deltas. Today `ColumnRegion::run` returns with no write when there is no feature program.
 Thus the result is the same, and the two `expect` calls of the region go. `merge_column` reads
 `world_states()` directly. A default mask would remove each block entity, so the merge does not

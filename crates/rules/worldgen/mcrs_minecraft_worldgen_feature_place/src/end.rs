@@ -338,8 +338,7 @@ pub(crate) fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) 
 mod tests {
     use super::*;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::DeniedAccesses;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
 
     const OBSIDIAN: VoxelId = VoxelId(1);
     const BEDROCK: VoxelId = VoxelId(2);
@@ -350,21 +349,6 @@ mod tests {
     const COBBLESTONE: VoxelId = VoxelId(7);
     const FIRE: VoxelId = VoxelId(8);
     const TORCH: [VoxelId; 4] = [VoxelId(10), VoxelId(11), VoxelId(12), VoxelId(13)];
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn quiet<T>(volume: &mut FakeVolume, run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T) -> T {
         with_site(volume, &mut WorldgenRandom::new(0), run)

@@ -51,29 +51,14 @@ mod tests {
 
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, single_state};
+    use mcrs_minecraft_worldgen_feature::placer::single_state;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
 
     const BASALT: VoxelId = VoxelId(6);
     const STONE: VoxelId = VoxelId(7);
     const AT: BlockPos = BlockPos::new(0, 70, 0);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn config(size: i32, max_projection_height: i32) -> CompiledProjectedPatchySquare {
         CompiledProjectedPatchySquare {

@@ -161,13 +161,13 @@ fn place_hanging_roots<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
 
     use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
 
     const DIRT: VoxelId = VoxelId(1);
     const ROOTED: VoxelId = VoxelId(2);
@@ -175,21 +175,6 @@ mod tests {
 
     const ORIGIN: BlockPos = BlockPos::new(0, 30, 0);
     const SURFACE: i32 = 63;
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn fixture() -> (CompiledRootSystem, FakeVolume) {
         let config = CompiledRootSystem {

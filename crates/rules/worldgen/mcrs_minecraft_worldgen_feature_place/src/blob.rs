@@ -180,13 +180,13 @@ fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, site: &mut Site<'_, W>, pos:
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_value_provider::IntProvider;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
 
     const NETHERRACK: VoxelId = VoxelId(1);
     const BASALT: VoxelId = VoxelId(2);
@@ -195,21 +195,6 @@ mod tests {
     const LAVA: VoxelId = VoxelId(5);
     const MAGMA: VoxelId = VoxelId(6);
     const BEDROCK: VoxelId = VoxelId(7);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn seeded() -> WorldgenRandom {
         WorldgenRandom::new(0x0b10b)

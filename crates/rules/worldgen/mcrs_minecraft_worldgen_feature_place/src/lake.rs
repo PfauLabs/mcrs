@@ -165,14 +165,14 @@ fn carve_blobs(rng: &mut WorldgenRandom) -> Vec<bool> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
     use std::sync::Arc;
 
     use fixedbitset::FixedBitSet;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
 
     const STONE: VoxelId = VoxelId(1);
     const LAVA: VoxelId = VoxelId(2);
@@ -181,21 +181,6 @@ mod tests {
     const CAVE_AIR: VoxelId = VoxelId(5);
     const FLOWING_WATER: VoxelId = VoxelId(6);
     const FALLING_WATER: VoxelId = VoxelId(7);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn config(fluid: VoxelId) -> CompiledLake {
         CompiledLake {

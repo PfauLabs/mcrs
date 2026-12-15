@@ -60,33 +60,18 @@ fn try_place<W: WorldGenVolume>(cfg: &CompiledBlockPile, site: &mut Site<'_, W>,
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
     use mcrs_minecraft_chunk::VoxelId;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
 
     const SNOW: VoxelId = VoxelId(2);
     const DIRT: VoxelId = VoxelId(3);
     const PATH: VoxelId = VoxelId(4);
     const AT: BlockPos = BlockPos::new(0, 64, 0);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn config() -> CompiledBlockPile {
         CompiledBlockPile {

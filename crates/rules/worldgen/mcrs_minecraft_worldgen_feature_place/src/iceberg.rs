@@ -386,12 +386,12 @@ fn radius_steep(rng: &mut WorldgenRandom, y_off: i32, height: i32, width: i32) -
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
 
     const PACKED_ICE: VoxelId = VoxelId(1);
     const BLUE_ICE: VoxelId = VoxelId(2);
@@ -401,21 +401,6 @@ mod tests {
     const WATER: VoxelId = VoxelId(6);
     const SEA_LEVEL: i32 = 63;
     const ORIGIN: BlockPos = BlockPos::new(8, 0, 8);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn config() -> CompiledIceberg {
         CompiledIceberg {

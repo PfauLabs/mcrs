@@ -98,32 +98,17 @@ fn replace<W: WorldGenVolume>(cfg: &CompiledSpike, site: &mut Site<'_, W>, pos: 
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
 
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::FakeVolume;
+    use mcrs_minecraft_worldgen_fixtures::{FakeVolume, with_site};
 
     const SNOW: VoxelId = VoxelId(1);
     const PACKED_ICE: VoxelId = VoxelId(2);
     const BEDROCK: VoxelId = VoxelId(3);
     const ORIGIN: BlockPos = BlockPos::new(8, 80, 8);
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
-    }
 
     fn config() -> CompiledSpike {
         CompiledSpike {

@@ -52,10 +52,8 @@ impl PlacementModifier<Predicate> {
                 noise_factor,
                 noise_offset,
             } => {
-                let x = f64::from(origin.x) / *noise_factor;
-                let noise = biome_info_noise(x, f64::from(origin.z) / *noise_factor);
                 let count =
-                    ((noise + *noise_offset) * f64::from(*noise_to_count_ratio)).ceil() as i32;
+                    noise_based_count(origin, *noise_to_count_ratio, *noise_factor, *noise_offset);
                 push_repeated(out, origin, count);
             }
             Self::NoiseThresholdCount {
@@ -63,14 +61,8 @@ impl PlacementModifier<Predicate> {
                 below_noise,
                 above_noise,
             } => {
-                let noise =
-                    biome_info_noise(f64::from(origin.x) / 200.0, f64::from(origin.z) / 200.0);
-                let count = if noise < *noise_level {
-                    below_noise
-                } else {
-                    above_noise
-                };
-                push_repeated(out, origin, *count);
+                let count = noise_threshold_count(origin, *noise_level, *below_noise, *above_noise);
+                push_repeated(out, origin, count);
             }
             Self::CountOnEveryLayer { count } => count_on_every_layer(site, origin, count, out),
             Self::Cuboid {
@@ -119,6 +111,31 @@ impl PlacementModifier<Predicate> {
             }
             Self::FixedPlacement { positions } => push_fixed_in_chunk(origin, &positions.0, out),
         }
+    }
+}
+
+fn noise_based_count(
+    origin: BlockPos,
+    noise_to_count_ratio: i32,
+    noise_factor: f64,
+    noise_offset: f64,
+) -> i32 {
+    let x = f64::from(origin.x) / noise_factor;
+    let noise = biome_info_noise(x, f64::from(origin.z) / noise_factor);
+    ((noise + noise_offset) * f64::from(noise_to_count_ratio)).ceil() as i32
+}
+
+fn noise_threshold_count(
+    origin: BlockPos,
+    noise_level: f64,
+    below_noise: i32,
+    above_noise: i32,
+) -> i32 {
+    let noise = biome_info_noise(f64::from(origin.x) / 200.0, f64::from(origin.z) / 200.0);
+    if noise < noise_level {
+        below_noise
+    } else {
+        above_noise
     }
 }
 

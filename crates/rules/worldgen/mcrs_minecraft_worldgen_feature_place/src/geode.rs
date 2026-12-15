@@ -243,7 +243,7 @@ fn grow_crystals<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, mask_of};
+    use mcrs_minecraft_worldgen_feature::placer::mask_of;
     use std::sync::Arc;
 
     use mcrs_minecraft_noise::normal;
@@ -251,7 +251,7 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
-    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume};
+    use mcrs_minecraft_worldgen_fixtures::{AIR, FakeVolume, with_site};
 
     const STONE: VoxelId = VoxelId(1);
     const CALCITE: VoxelId = VoxelId(2);
@@ -297,21 +297,6 @@ mod tests {
                 &mut LegacyRandom::new(12345),
             )),
         }
-    }
-
-    fn with_site<T>(
-        volume: &mut FakeVolume,
-        rng: &mut WorldgenRandom,
-        run: impl FnOnce(&mut Site<'_, FakeVolume>) -> T,
-    ) -> T {
-        let states = volume.world.clone();
-        let mut denied = DeniedAccesses::default();
-        run(&mut Site {
-            volume,
-            states: &states,
-            denied: &mut denied,
-            rng,
-        })
     }
 
     const ORIGIN: BlockPos = BlockPos::new(0, 30, 0);

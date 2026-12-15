@@ -8,7 +8,9 @@ use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
-use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, WorldGenVolume, WorldStates};
+use mcrs_minecraft_worldgen_feature::placer::{
+    DeniedAccesses, GenerationKinds, Site, WorldGenVolume, WorldStates,
+};
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 pub const AIR: VoxelId = VoxelId(0);
@@ -153,4 +155,19 @@ impl WorldGenVolume for FakeVolume {
     fn survives(&self, _: VoxelId, _: BlockPos, _: impl FnMut(BlockPos) -> VoxelId) -> bool {
         true
     }
+}
+
+pub fn with_site<R, T>(
+    volume: &mut FakeVolume,
+    rng: &mut R,
+    run: impl FnOnce(&mut Site<'_, FakeVolume, R>) -> T,
+) -> T {
+    let states = volume.world.clone();
+    let mut denied = DeniedAccesses::default();
+    run(&mut Site {
+        volume,
+        states: &states,
+        denied: &mut denied,
+        rng,
+    })
 }

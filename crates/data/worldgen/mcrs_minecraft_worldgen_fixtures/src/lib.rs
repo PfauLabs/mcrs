@@ -22,7 +22,7 @@ mod templates;
 pub use built_json::{built_biomes, built_template_pools};
 pub use corpus_path::{assets_dir, corpus_path, packs, vanilla_dir, worldgen_dir};
 pub use dump_placements::{dump_placements, dump_string};
-pub use fake_volume::{AIR, FakeVolume};
+pub use fake_volume::{AIR, FakeVolume, with_site};
 pub use files_with_extension::{json_files, nbt_files};
 pub use reencode::{reencode, same_json};
 pub use registry::{read, registry, round_trips};
