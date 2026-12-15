@@ -9,7 +9,6 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, Generat
 use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_minecraft_registry_fixtures::corpus;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::generate_area;
 use mcrs_minecraft_worldgen_generator::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
@@ -23,7 +22,7 @@ use mcrs_minecraft_worldgen_generator_fixtures::surface::{
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_staging::{ColumnBlocks, Decoration, PlaceBuffers, run_region};
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, region_column};
-use mcrs_minecraft_worldgen_terrain::{FillWorker, fill_pooled};
+use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -418,15 +417,16 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
     let inputs = ctx.terrain.region_inputs();
     let mut place_buffers = PlaceBuffers::default();
     let mut fill_scratch = FillWorker::default();
-    let fill = |col: ColumnPos, scratch: &mut FillWorker| {
+    let mut column = ColumnBlocks::new(&[]);
+    let fill = |col: ColumnPos, column: &mut ColumnBlocks, scratch: &mut FillWorker| {
         Arc::new(
             fill_pooled(
                 &ctx.terrain,
                 ctx.structures.as_deref(),
                 col,
                 plan_alone(ctx, col),
-                None,
-                &mut AquiferCells::default(),
+                &mut FillGroup::default(),
+                column,
                 scratch,
             )
             .expect("the dimension has a noise router"),
@@ -438,7 +438,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
             let at = region_column(col, slot);
             filled
                 .entry(at)
-                .or_insert_with(|| fill(at, &mut fill_scratch))
+                .or_insert_with(|| fill(at, &mut column, &mut fill_scratch))
                 .clone()
         });
         for rung in 0..ctx.decoration.rung_count() {
@@ -448,6 +448,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
                 &snapshots,
                 rung,
                 &starts_alone(ctx, col, rung),
+                &mut column,
                 &mut place_buffers,
             ) {
                 if delta.writes.is_empty() {
@@ -682,14 +683,15 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     );
 
     let mut scratch = FillWorker::default();
-    let mut cells = AquiferCells::default();
+    let mut group = FillGroup::default();
+    let mut column = ColumnBlocks::new(&[]);
     let alone = fill_pooled(
         &ctx.terrain,
         ctx.structures.as_deref(),
         col,
         plan_alone(&ctx, col),
-        None,
-        &mut cells,
+        &mut group,
+        &mut column,
         &mut scratch,
     )
     .expect("the dimension has a noise router");
@@ -1076,14 +1078,15 @@ fn a_filled_column_lays_its_bedrock_floor() {
     let col = ColumnPos::new(3, -7);
 
     let mut scratch = FillWorker::default();
-    let mut cells = AquiferCells::default();
+    let mut group = FillGroup::default();
+    let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
         ctx.structures.as_deref(),
         col,
         plan_alone(&ctx, col),
-        None,
-        &mut cells,
+        &mut group,
+        &mut column,
         &mut scratch,
     )
     .expect("the dimension has a noise router");
@@ -1142,14 +1145,15 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     let ctx = surface_fill_context(terrain, material, registries.clone(), source);
 
     let mut scratch = FillWorker::default();
-    let mut cells = AquiferCells::default();
+    let mut group = FillGroup::default();
+    let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
         ctx.structures.as_deref(),
         ColumnPos::new(3, -7),
         plan_alone(&ctx, ColumnPos::new(3, -7)),
-        None,
-        &mut cells,
+        &mut group,
+        &mut column,
         &mut scratch,
     )
     .expect("the dimension has a noise router");

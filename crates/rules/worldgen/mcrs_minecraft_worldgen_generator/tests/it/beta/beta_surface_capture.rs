@@ -370,6 +370,7 @@ mod exhaustive {
         let mut total_columns: u64 = 0;
         let mut all_mismatches: Vec<ColumnMismatch> = Vec::new();
         let mut worker = FillWorker::default();
+        let mut generated = ColumnBlocks::new(&[]);
 
         for ((cx, cz), fixture_cols) in &chunks {
             let block_x = cx * 16;
@@ -381,6 +382,7 @@ mod exhaustive {
                 &y_sections,
                 &terrain,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+                &mut generated,
                 &mut worker,
             );
 

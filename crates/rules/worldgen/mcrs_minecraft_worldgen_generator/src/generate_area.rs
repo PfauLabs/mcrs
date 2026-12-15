@@ -2,15 +2,15 @@ use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 use mcrs_minecraft_worldgen_staging::{
-    Decoration, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach, merge_column, run_region,
+    ColumnBlocks, Decoration, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach,
+    merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnPlan, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext, fill_pooled,
+    ColumnPlan, FillGroup, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext, fill_pooled,
 };
 
 #[must_use]
@@ -30,7 +30,8 @@ pub fn generate_area<D: Decoration>(
     let mut worker = FillWorker::default();
     let mut plan_buffers = PlanBuffers::default();
     let mut place_buffers = PlaceBuffers::default();
-    let mut cells = AquiferCells::default();
+    let mut fill_group = FillGroup::default();
+    let mut column = ColumnBlocks::new(&[]);
     let mut planner = GenerationPlanner::default();
     let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {
@@ -41,9 +42,15 @@ pub fn generate_area<D: Decoration>(
         let Some(plan) = plan else {
             continue;
         };
-        if let Some(snapshot) =
-            fill_pooled(terrain, index, col, plan, None, &mut cells, &mut worker)
-        {
+        if let Some(snapshot) = fill_pooled(
+            terrain,
+            index,
+            col,
+            plan,
+            &mut fill_group,
+            &mut column,
+            &mut worker,
+        ) {
             store.insert_filled(snapshot);
         }
     }
@@ -66,6 +73,7 @@ pub fn generate_area<D: Decoration>(
                 &region,
                 rung,
                 &starts,
+                &mut column,
                 &mut place_buffers,
             ) {
                 store.push_delta(col, rung, target, delta);

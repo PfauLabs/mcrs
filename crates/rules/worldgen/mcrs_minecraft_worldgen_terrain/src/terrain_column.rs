@@ -29,8 +29,8 @@ use mcrs_minecraft_worldgen_surface::MaterialBuffers;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::{error, info_span};
 
+#[derive(Default)]
 pub struct FillBuffers {
-    pub(crate) column: ColumnBlocks,
     pub(crate) density: DensityBuffers,
     pub(crate) fluid: Workspace,
     pub(crate) carve: Workspace,
@@ -39,24 +39,16 @@ pub struct FillBuffers {
     pub(crate) surface: MaterialBuffers,
 }
 
-impl Default for FillBuffers {
-    fn default() -> Self {
-        FillBuffers {
-            column: ColumnBlocks::new(&[]),
-            density: DensityBuffers::default(),
-            fluid: Workspace::default(),
-            carve: Workspace::default(),
-            climate: BiomeBuffers::default(),
-            cells: AquiferCells::default(),
-            surface: MaterialBuffers::default(),
-        }
-    }
-}
-
 #[derive(Default)]
 pub struct FillWorker {
     pub buffers: FillBuffers,
     pub cache: FillCache,
+}
+
+#[derive(Default)]
+pub struct FillGroup {
+    pub climate: Option<ClimateBox>,
+    pub cells: AquiferCells,
 }
 
 #[cfg_attr(
@@ -69,11 +61,11 @@ pub fn generate_column(
     y_sections: &[i32],
     terrain: &NoiseTerrain,
     biomes: &ColumnBiomes,
+    column: &mut ColumnBlocks,
     worker: &mut FillWorker,
 ) -> Vec<Option<(BlockPalette, BiomePalette)>> {
     let FillWorker { buffers, cache } = worker;
     let FillBuffers {
-        column,
         density,
         fluid,
         climate,
@@ -152,13 +144,13 @@ pub fn fill_pooled(
     index: Option<&StructureIndex>,
     col: ColumnPos,
     plan: ColumnPlan,
-    climate: Option<&ClimateBox>,
-    cells: &mut AquiferCells,
+    group: &mut FillGroup,
+    column: &mut ColumnBlocks,
     worker: &mut FillWorker,
 ) -> Option<FilledSnapshot> {
+    let FillGroup { climate, cells } = group;
     let FillWorker { buffers, cache } = worker;
     let FillBuffers {
-        column,
         density,
         fluid,
         carve,
@@ -189,7 +181,7 @@ pub fn fill_pooled(
             terrain,
             cells,
             &ctx.program.biomes,
-            climate,
+            climate.as_ref(),
             beard.as_ref(),
             density,
             fluid,

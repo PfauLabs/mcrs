@@ -38,6 +38,7 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
         &y_sections,
         &router,
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+        &mut ColumnBlocks::new(&[]),
         &mut FillWorker::default(),
     );
 
@@ -197,6 +198,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 &y_sections,
                 &router,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
+                &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             )
         });

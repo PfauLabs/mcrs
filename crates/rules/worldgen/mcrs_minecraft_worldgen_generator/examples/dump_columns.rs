@@ -5,6 +5,7 @@
 )]
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
 use mcrs_minecraft_worldgen_seed_map::ColumnBiomes;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
 use mcrs_voxel::BlockPos;
@@ -55,6 +56,7 @@ fn main() {
                 &y_sections,
                 &terrain,
                 &ColumnBiomes::None,
+                &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             );
             for (blocks, _) in results.iter().flatten() {

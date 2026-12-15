@@ -1,7 +1,6 @@
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
@@ -13,7 +12,8 @@ use mcrs_minecraft_worldgen_staging::{
 };
 use mcrs_minecraft_worldgen_terrain::BetaCaveBlockIds;
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnGenerator, ColumnProgram, FillWorker, TerrainContext, dimension_y_sections, fill_pooled,
+    ColumnGenerator, ColumnProgram, FillGroup, FillWorker, TerrainContext, dimension_y_sections,
+    fill_pooled,
 };
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
 use std::sync::Arc;
@@ -336,7 +336,8 @@ mod exhaustive {
         uncarved.terrain.program.carvers = None;
 
         let mut scratch = FillWorker::default();
-        let mut cells = AquiferCells::default();
+        let mut group = FillGroup::default();
+        let mut column = ColumnBlocks::new(&[]);
         let mut opened = 0;
         let columns = (-5..=5).flat_map(|x| (-5..=5).map(move |z| ColumnPos::new(x, z)));
         for col in columns {
@@ -345,8 +346,8 @@ mod exhaustive {
                 carved.structures.as_deref(),
                 col,
                 plan_alone(&carved, col),
-                None,
-                &mut cells,
+                &mut group,
+                &mut column,
                 &mut scratch,
             )
             .unwrap();
@@ -355,8 +356,8 @@ mod exhaustive {
                 uncarved.structures.as_deref(),
                 col,
                 plan_alone(&uncarved, col),
-                None,
-                &mut cells,
+                &mut group,
+                &mut column,
                 &mut scratch,
             )
             .unwrap();

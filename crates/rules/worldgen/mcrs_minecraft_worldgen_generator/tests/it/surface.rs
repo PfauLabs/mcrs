@@ -11,7 +11,7 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
-use mcrs_minecraft_worldgen_terrain::FillWorker;
+use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker};
 
 use mcrs_minecraft_worldgen_terrain::{ModernCarverBlockIds, TerrainCarving};
 
@@ -488,14 +488,15 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
         );
 
         let mut scratch = FillWorker::default();
-        let mut cells = AquiferCells::default();
+        let mut group = FillGroup::default();
+        let mut column = ColumnBlocks::new(&[]);
         let snapshot = fill_pooled(
             &ctx.terrain,
             ctx.structures.as_deref(),
             ColumnPos::new(3, -7),
             plan_alone(&ctx, ColumnPos::new(3, -7)),
-            None,
-            &mut cells,
+            &mut group,
+            &mut column,
             &mut scratch,
         )
         .or_fault("the dimension has a noise router")?;

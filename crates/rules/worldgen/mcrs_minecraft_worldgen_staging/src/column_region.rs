@@ -126,20 +126,10 @@ pub struct RegionInputs<'a> {
     pub height: HeightContext,
 }
 
+#[derive(Default)]
 pub struct PlaceBuffers {
-    column: ColumnBlocks,
     cubes: RingCubes,
     feature: FeatureBuffers,
-}
-
-impl Default for PlaceBuffers {
-    fn default() -> Self {
-        PlaceBuffers {
-            column: ColumnBlocks::new(&[]),
-            cubes: RingCubes::default(),
-            feature: FeatureBuffers::default(),
-        }
-    }
 }
 
 pub struct ColumnRegion<'a, D: Decoration> {
@@ -578,6 +568,7 @@ pub fn run_region<D: Decoration>(
     snapshots: &RegionSnapshots,
     rung: usize,
     starts: &[(ColumnPos, Start)],
+    column: &mut ColumnBlocks,
     buffers: &mut PlaceBuffers,
 ) -> Vec<(ColumnPos, ColumnDelta)> {
     if decoration.world_states().is_none() {
@@ -585,11 +576,7 @@ pub fn run_region<D: Decoration>(
     }
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
-    let PlaceBuffers {
-        column,
-        cubes,
-        feature,
-    } = buffers;
+    let PlaceBuffers { cubes, feature } = buffers;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
     let mut region = ColumnRegion::new(snapshots, column, inputs, decoration, cubes);

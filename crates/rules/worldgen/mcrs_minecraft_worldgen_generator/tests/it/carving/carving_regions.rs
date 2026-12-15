@@ -2,8 +2,7 @@ use crate::fault::Checked;
 use crate::fault::Fault;
 use crate::fault::OrFault;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::FillWorker;
+use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -478,14 +477,15 @@ fn fill(
     plan: ColumnPlan,
 ) -> Checked<(ColumnBlocks, Vec<u16>)> {
     let mut scratch = FillWorker::default();
-    let mut cells = AquiferCells::default();
+    let mut group = FillGroup::default();
+    let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &context.terrain,
         context.structures.as_deref(),
         ColumnPos::new(x, z),
         plan,
-        None,
-        &mut cells,
+        &mut group,
+        &mut column,
         &mut scratch,
     )
     .or_fault("the dimension has a noise router")?;

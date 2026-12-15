@@ -1,5 +1,5 @@
-use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_terrain::FillWorker;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
+use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -243,15 +243,16 @@ fn column_digest(
     keys: &mut HashMap<u16, u64>,
     buffers: &mut FillWorker,
 ) -> Checked<u64> {
-    let mut cells = AquiferCells::default();
+    let mut group = FillGroup::default();
+    let mut blocks = ColumnBlocks::new(&[]);
     let col = ColumnPos::new(column.0, column.1);
     let snapshot = fill_pooled(
         &context.terrain,
         context.structures.as_deref(),
         col,
         plan_alone(context, col),
-        None,
-        &mut cells,
+        &mut group,
+        &mut blocks,
         buffers,
     )
     .or_fault("the dimension has a noise router")?;

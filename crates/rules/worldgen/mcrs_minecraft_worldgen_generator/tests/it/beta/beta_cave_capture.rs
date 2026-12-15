@@ -174,6 +174,7 @@ mod exhaustive {
                 &self.y_sections,
                 &self.terrain,
                 &ColumnBiomes::new(Some(&self.biome_source), None, None)?,
+                &mut ColumnBlocks::new(&[]),
                 &mut FillWorker::default(),
             );
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);

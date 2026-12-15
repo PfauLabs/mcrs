@@ -8,15 +8,15 @@ use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_staging::ColumnSource;
+use mcrs_minecraft_worldgen_staging::{ColumnBlocks, ColumnSource};
 use mcrs_minecraft_worldgen_staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
 };
 use mcrs_minecraft_worldgen_staging::{Decoration, PlaceBuffers, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
-use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanBuffers, PlanJob};
+use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker};
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
 use mcrs_minecraft_worldgen_terrain::{fill_group_climate, fill_pooled};
 use mcrs_voxel::ColumnPos;
@@ -53,6 +53,7 @@ pub(crate) enum StageResult {
 
 pub(crate) struct StageOutput {
     pub(crate) result: StageResult,
+    pub(crate) column: Option<ColumnBlocks>,
     pub(crate) fill_worker: Option<FillWorker>,
     pub(crate) plan_buffers: Option<PlanBuffers>,
     pub(crate) place_buffers: Option<PlaceBuffers>,
@@ -102,6 +103,7 @@ pub(crate) struct GenerationStage<D: Decoration> {
     pub(crate) failed: Vec<ColumnPos>,
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
+    pub(crate) column_pool: Vec<ColumnBlocks>,
     pub(crate) fill_pool: Vec<FillWorker>,
     pub(crate) plan_pool: Vec<PlanBuffers>,
     pub(crate) place_pool: Vec<PlaceBuffers>,
@@ -135,6 +137,7 @@ impl<D: Decoration> GenerationStage<D> {
             failed: Vec::new(),
             store: StagingStore::default(),
             config,
+            column_pool: Vec::new(),
             fill_pool: Vec::new(),
             plan_pool: Vec::new(),
             place_pool: Vec::new(),
@@ -316,6 +319,11 @@ impl<D: Decoration> GenerationStage<D> {
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
             let max = self.config.max_in_flight;
+            if let Some(column) = output.column.take()
+                && self.column_pool.len() < max
+            {
+                self.column_pool.push(column);
+            }
             if let Some(worker) = output.fill_worker.take()
                 && self.fill_pool.len() < max
             {
@@ -859,6 +867,7 @@ impl<D: Decoration> GenerationStage<D> {
                 let planned = job.run(&inputs, &mut worker);
                 end.finish(StageOutput {
                     result: StageResult::Planned(planned),
+                    column: None,
                     fill_worker: None,
                     plan_buffers: Some(worker),
                     place_buffers: None,
@@ -904,13 +913,13 @@ impl<D: Decoration> GenerationStage<D> {
         }
         let ctx = Arc::clone(ctx);
         let mut worker = Some(self.warmest_fill_worker(&fills));
+        let mut column = Some(self.pooled_column());
         let mut task = Some(self.pool.spawn(async move {
-            let mut climate = None;
-            let mut cells = AquiferCells::default();
+            let mut fill_group = FillGroup::default();
             let mut current = None;
             let mut fills = fills.into_iter();
             while let Some(fill) = fills.next() {
-                let Some(pooled) = worker.as_mut() else {
+                let (Some(pooled), Some(blocks)) = (worker.as_mut(), column.as_mut()) else {
                     break;
                 };
                 if current != Some(fill.group) {
@@ -920,11 +929,11 @@ impl<D: Decoration> GenerationStage<D> {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    climate =
+                    fill_group.climate =
                         fill_group_climate(&ctx.terrain, group(), &mut pooled.buffers.climate);
-                    cells = AquiferCells::default();
+                    fill_group.cells = AquiferCells::default();
                     if let Some(terrain) = ctx.terrain.terrain.as_deref() {
-                        cover_fill_group(terrain, group(), &mut cells);
+                        cover_fill_group(terrain, group(), &mut fill_group.cells);
                     }
                 }
                 if let Some(snapshot) = fill_pooled(
@@ -932,13 +941,14 @@ impl<D: Decoration> GenerationStage<D> {
                     ctx.structures.as_deref(),
                     fill.col,
                     fill.plan,
-                    climate.as_ref(),
-                    &mut cells,
+                    &mut fill_group,
+                    blocks,
                     pooled,
                 ) {
                     let last = fills.len() == 0;
                     fill.end.finish(StageOutput {
                         result: StageResult::Filled(Box::new(snapshot)),
+                        column: if last { column.take() } else { None },
                         fill_worker: if last { worker.take() } else { None },
                         plan_buffers: None,
                         place_buffers: None,
@@ -951,6 +961,12 @@ impl<D: Decoration> GenerationStage<D> {
             let handle = if at == last { task.take() } else { None };
             self.in_flight.push(id, stage, handle);
         }
+    }
+
+    fn pooled_column(&mut self) -> ColumnBlocks {
+        self.column_pool
+            .pop()
+            .unwrap_or_else(|| ColumnBlocks::new(&[]))
     }
 
     fn warmest_fill_worker(&mut self, fills: &[GroupFill]) -> FillWorker {
@@ -1139,6 +1155,7 @@ impl<D: Decoration> GenerationStage<D> {
                     _ => Vec::new(),
                 };
                 let ctx = Arc::clone(ctx);
+                let mut column = self.pooled_column();
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
                     let deltas = run_region(
@@ -1147,10 +1164,12 @@ impl<D: Decoration> GenerationStage<D> {
                         &region,
                         rung,
                         &starts,
+                        &mut column,
                         &mut buffers,
                     );
                     StageOutput {
                         result: StageResult::Ran(rung, deltas),
+                        column: Some(column),
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: Some(buffers),
@@ -1185,6 +1204,7 @@ impl<D: Decoration> GenerationStage<D> {
                     );
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),
+                        column: None,
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: None,

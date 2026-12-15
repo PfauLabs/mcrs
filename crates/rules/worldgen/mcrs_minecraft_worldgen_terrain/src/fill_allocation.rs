@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 use crate::{FillBuffers, FillCache, FillWorker};
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 
 thread_local! {
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
@@ -53,10 +54,15 @@ const CACHE_COLUMNS: usize = 32;
 const WARM_RADIUS: i32 = 16;
 const MEASURED_COLUMNS: [(i32, i32); 4] = [(17, 3), (18, 3), (-19, 5), (3, 20)];
 
-fn fill(worker: &mut FillWorker, terrain: &NoiseTerrain, y_sections: &[i32], (x, z): (i32, i32)) {
+fn fill(
+    worker: &mut FillWorker,
+    column: &mut ColumnBlocks,
+    terrain: &NoiseTerrain,
+    y_sections: &[i32],
+    (x, z): (i32, i32),
+) {
     let FillWorker { buffers, cache } = worker;
     let FillBuffers {
-        column,
         density,
         fluid,
         cells,
@@ -73,14 +79,15 @@ fn assert_warm_fills_allocate_nothing(terrain: &NoiseTerrain, y_sections: &[i32]
         buffers: FillBuffers::default(),
         cache: FillCache::with_capacity(CACHE_COLUMNS),
     };
+    let mut column = ColumnBlocks::new(&[]);
     for x in -WARM_RADIUS..WARM_RADIUS {
         for z in -WARM_RADIUS..WARM_RADIUS {
-            fill(&mut worker, terrain, y_sections, (x, z));
+            fill(&mut worker, &mut column, terrain, y_sections, (x, z));
         }
     }
     for at in MEASURED_COLUMNS {
         ALLOCATIONS.with(|allocations| allocations.set(0));
-        fill(&mut worker, terrain, y_sections, at);
+        fill(&mut worker, &mut column, terrain, y_sections, at);
         let allocations = ALLOCATIONS.with(Cell::get);
         assert_eq!(allocations, 0, "column {at:?} allocated");
     }
