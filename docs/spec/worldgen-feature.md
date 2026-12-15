@@ -4,7 +4,8 @@ Version: see `assets/minecraft/version.json`.
 
 This document states what a tree feature does after it placed its blocks, and how the block state
 provider `minecraft:randomized_int` chooses a state. It also states the result of a write outside
-the vertical extent, and of a read or a write outside the placement area. It does not state the
+the vertical extent, and of a read or a write outside the placement area. It states the value of a
+biome read. It does not state the
 shape of a trunk or of foliage, the selection of positions, or the order of features in a step.
 
 ## 0. Conventions
@@ -186,12 +187,12 @@ not compare it. Confidence: medium.
 |------|-------|
 | a block | `minecraft:air`, with no fluid |
 | a heightmap, of each type | `min_y`, the value of a block column with only air (`heightmap.md`, HM-003) |
-| a biome | the zoom of `section-biomes.md`, BIO-SEC-004, over source biomes, as BIO-SEC-008 states for a position with no held chunk. This value applies also when the server holds that chunk. |
 
 - The placement continues with these values.
 - The placement reports an error by FEA-BND-005.
-- A biome read in the placement area at a `y` outside the vertical extent is not such a read. Its
-  `y` clamps to the vertical extent (BIO-SEC-008), and it reports no error.
+- A read in the placement area is not such a read. FEA-BND-006 states why each column of the
+  placement area has content.
+- A biome read is not such a read. FEA-BND-007 states its value.
 
 Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 records the difference from
 the game.
@@ -217,8 +218,50 @@ deviation for a tick. Confidence: medium. FEA-DEV-004 records the difference fro
   reports one error. A placement with reads and writes of this kind also reports one error.
 - The error names the placed feature and the position of the first such read or write.
 - A write of FEA-BND-001 or FEA-BND-002 is not such a write. It gives no error.
+- A read in the placement area (FEA-BND-006) and a biome read (FEA-BND-007) give no error.
 
 Provenance: `design`. Kind: deviation. Confidence: medium. FEA-DEV-003 and FEA-DEV-004 record the
+difference from the game.
+
+### FEA-BND-006: Each column of the placement area has content
+
+- **Observer:** a user of the library. A block read or a heightmap read in the placement area never
+  gives a value of FEA-BND-003, and never causes the error of FEA-BND-005.
+- **Behavior:** before the step `minecraft:features` of the placement column starts, each column of
+  the placement area is at `minecraft:terrain` or a later status (`generation-stages.md`,
+  GEN-STG-002). Its stage data for `minecraft:terrain` stays until the step completes
+  (GEN-STG-006).
+- Thus a block read or a heightmap read at a position in the placement area always finds the
+  content of its column:
+  - At a `y` in the vertical extent, the value is that of GEN-STG-009.
+  - At a `y` outside the vertical extent, FEA-BND-001 states the block. A heightmap read has no `y`.
+- A read in the placement area of a column with no content cannot occur. This document gives no
+  value for it.
+
+Provenance: `source_suggested_black_box_confirmed` for the status of the columns, by GEN-E1 through
+the row of `minecraft:features` with `minecraft:terrain` in GEN-STG-002. `design` for the stage data
+that stays (GEN-STG-006). The game never runs the step with a column of the area absent, thus no
+experiment can show such a read. Kind: semantic. Confidence: medium. FEA-DEV-003 records the
+result in the game when a column is absent.
+
+### FEA-BND-007: A biome read
+
+- **Observer:** a data pack and a player. A placement modifier `minecraft:biome` reads the biome at
+  each position. Another biome can give other blocks.
+- **Behavior:** a placement reads the biome at the position `p`. The value depends only on the
+  seed, the data pack and `p`:
+  - When `p` is in the placement area, the value is the stored biome that the column of `p` gets at
+    the status `minecraft:biomes` (`section-biomes.md`, BIO-SEC-003 and BIO-SEC-004). The `y` of
+    `p` clamps to the vertical extent.
+  - When `p` is outside the placement area, the value is the zoom of BIO-SEC-004 over source
+    biomes, as BIO-SEC-008 states for a position with no held chunk. This zoom has no vertical
+    clamp. This value applies also when the server holds that column.
+- A change of the biomes of a column after its generation does not change the value.
+- The read reports no error. It is not a read of FEA-BND-003.
+
+Provenance: `source_suggested` for the value in the placement area, as BIO-SEC-008 states for a
+held chunk. `design` for the value outside the placement area. Kind: semantic in the placement area,
+deviation outside it and for a changed column. Confidence: medium. FEA-DEV-005 records the
 difference from the game.
 
 ---
@@ -295,9 +338,11 @@ None.
 - **Reference:** the game holds each column within 8 of the placement column, at the status
   `minecraft:structure_starts` or a later status. A block read or a heightmap read at a distance
   from 2 to 8 logs an error. It gives the content of that column at that moment, and that content
-  depends on the order of the steps of the two columns (`generation-stages.md`, GEN-DEV-004). A biome read at a distance of
-  2 or more makes the generation of the column fail. A block read or a heightmap read at a distance
-  of more than 8 also makes the generation fail.
+  depends on the order of the steps of the two columns (`generation-stages.md`, GEN-DEV-004). A
+  block read or a heightmap read at a distance of more than 8 makes the generation of the column
+  fail. A read of a column that the game does not hold also makes the generation fail. The game
+  starts the step only when it holds each column within 1 at `minecraft:terrain` or a later status.
+  Thus such a read never occurs in the placement area.
 - **Reason:** the content of a column must depend only on the seed, the data pack and the position
   (`generation-stages.md`, GEN-STG-009). An error in a data pack must not stop the generation of
   a column.
@@ -320,3 +365,20 @@ None.
   outside the placement area.
 - **Bug reference:** `none`.
 - **Test:** a differential test does not use a feature that writes outside the placement area.
+
+### FEA-DEV-005: A biome read
+
+- **Rule:** FEA-BND-007.
+- **Reference:** a biome read in the placement area gives the current stored biome of the column.
+  A column at `minecraft:full` within 1 of the placement column (`generation-stages.md`,
+  GEN-STG-005) can hold biomes that a command, for example `/fillbiome`, changed after its
+  generation. The game then reads the changed biome. A biome read at a distance of 2 or more makes
+  the generation of the column fail.
+- **Reason:** during generation, the biome at a position depends only on the seed, the data pack and
+  the position. mcrs does not keep a later change of the biomes of a neighbour for generation. An
+  error in a data pack must not stop the generation of a column.
+- **Visible to the client:** yes, only beside a full column with changed biomes, or for a data pack
+  with a feature that reads a biome outside the placement area.
+- **Bug reference:** `none`.
+- **Test:** a differential test does not change the biomes of a column within 1 of a column that the
+  world generator makes. It does not use a feature that reads a biome outside the placement area.
