@@ -209,8 +209,7 @@ pub fn column_biome_palettes(
             )
         }
         ColumnBiomes::TheEnd(end) => {
-            let (block_x, block_z) = (col.x * 16, col.z * 16);
-            let grid = end_biome_grid(noise_router, end, block_x, block_z, y_sections, buffers)?;
+            let grid = end_biome_grid(noise_router, end, col, y_sections, buffers)?;
             (upscale_column(grid, noise_router, y_sections, fiddle), true)
         }
     })
@@ -357,8 +356,7 @@ impl BiomeGrid {
 pub fn end_biome_grid<'b>(
     noise_router: &NoiseRouter,
     end: &EndBiomes<u8>,
-    block_x: i32,
-    block_z: i32,
+    col: ColumnPos,
     y_sections: &[i32],
     buffers: &'b mut BiomeBuffers,
 ) -> Result<BiomeWindow<'b>, ClimateSampleError> {
@@ -372,9 +370,10 @@ pub fn end_biome_grid<'b>(
         .ok()
         .and_then(NonZeroUsize::new)
         .ok_or(OutOfRange)?;
+    let (chunk_x, chunk_z) = (col.x, col.z);
     let volume = SampleGrid::new(
         IVec3::new(6, rows, 6),
-        IVec3::new(block_x - 4, first * 16, block_z - 4),
+        IVec3::new(chunk_x * 16 - 4, first * 16, chunk_z * 16 - 4),
         QUART_STEP,
     );
     let BiomeBuffers {
@@ -384,7 +383,6 @@ pub fn end_biome_grid<'b>(
         ..
     } = buffers;
     ids.clear();
-    let (chunk_x, chunk_z) = (block_x >> 4, block_z >> 4);
     let mut ring = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (chunk_x + dx, chunk_z + dz)));
     if ring.all(|(x, z)| is_central_end_chunk(x, z)) {
         ids.resize(volume.len(), end.end);
@@ -399,28 +397,25 @@ pub fn end_biome_grid<'b>(
     erosion.resize(centres.len(), 0.0);
     noise_router.fill_roots(&mut climate.ws, &centres, &[EROSION], erosion);
 
-    ids.resize(volume.len(), 0);
     let mut rest = erosion.as_slice();
-    let centre_columns = core::iter::from_fn(|| rest.split_off(..row_count.get()));
-    let centre_cells = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (dx, dz)));
-    for (column, (dx, dz)) in centre_columns.zip(centre_cells) {
-        let mut rest = ids.as_mut_slice();
-        let quart_columns = core::iter::from_fn(|| rest.split_off_mut(..row_count.get()));
-        let quart_cells = (0..6).flat_map(|z| (0..6).map(move |x| (x, z)));
-        for (quart, (x, z)) in quart_columns.zip(quart_cells) {
-            let quart_chunk_x = volume.block_x(x) >> 4;
-            let quart_chunk_z = volume.block_z(z) >> 4;
-            if (quart_chunk_x - chunk_x, quart_chunk_z - chunk_z) != (dx, dz) {
-                continue;
-            }
-            for (id, &erosion) in quart.iter_mut().zip(column) {
-                *id = end.pick(quart_chunk_x, quart_chunk_z, || f64::from(erosion));
+    let centres = core::iter::from_fn(move || rest.split_off(..row_count.get()));
+    for ((dz, run_z), row) in (-1..=1).zip(CHUNK_QUART_RUNS).zip(0..) {
+        for _ in 0..run_z {
+            let row_centres = centres.clone().skip(3 * row).take(3);
+            for ((dx, run_x), column) in (-1..=1).zip(CHUNK_QUART_RUNS).zip(row_centres) {
+                let (quart_chunk_x, quart_chunk_z) = (chunk_x + dx, chunk_z + dz);
+                for _ in 0..run_x {
+                    ids.extend(column.iter().map(|&erosion| {
+                        end.pick(quart_chunk_x, quart_chunk_z, || f64::from(erosion))
+                    }));
+                }
             }
         }
     }
     Ok(BiomeWindow::new(volume, volume, 0, 0, ids))
 }
 
+const CHUNK_QUART_RUNS: [usize; 3] = [1, 4, 1];
 const QUART_COLUMN_STEP: GridStep = GridStep::of(IVec3::new(4, 1, 4)).unwrap();
 const EROSION_CENTRE_STEP: GridStep = GridStep::of(IVec3::new(16, 4, 16)).unwrap();
 const EDGE: usize = SectionPos::SIZE;

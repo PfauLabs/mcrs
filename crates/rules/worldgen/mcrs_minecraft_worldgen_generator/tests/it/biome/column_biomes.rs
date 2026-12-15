@@ -92,8 +92,7 @@ fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
         let grid = end_biome_grid(
             router,
             &narrowed,
-            chunk_x * 16,
-            chunk_z * 16,
+            ColumnPos::new(chunk_x, chunk_z),
             &y_sections,
             &mut buffers,
         )
@@ -306,7 +305,7 @@ fn column_grid(
             router, beta, block_x, block_z, buffers,
         ))),
         ColumnBiomes::TheEnd(end) => {
-            let grid = end_biome_grid(router, end, block_x, block_z, y_sections, buffers)?;
+            let grid = end_biome_grid(router, end, col, y_sections, buffers)?;
             Ok(BiomeGrid::from_window(grid))
         }
         ColumnBiomes::Fixed(_) => Err(Fault::new("the variant has no grid")),
