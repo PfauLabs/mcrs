@@ -1,5 +1,5 @@
 use crate::cell::CellBounds;
-use crate::cell_lattice::CellLattice;
+use crate::cell_lattice::{CellLattice, JitBuffers};
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
 use crate::router_key::{RouterBuild, RouterKey};
@@ -169,10 +169,13 @@ impl NoiseRouter {
         volume: &SampleGrid,
         seeds: &ColumnSeeds,
         lattice: &mut CellLattice,
+        jit: &mut JitBuffers,
     ) {
         self.cell_bounds.reset_lattice(lattice, volume);
+        #[cfg(not(feature = "jit"))]
+        let _ = jit;
         #[cfg(feature = "jit")]
-        if self.fill_cell_inputs_jit(ws, seeds, lattice) {
+        if self.fill_cell_inputs_jit(ws, seeds, lattice, jit) {
             return;
         }
         let seeded = self
@@ -217,6 +220,7 @@ impl NoiseRouter {
         ws: &mut Workspace,
         seeds: &ColumnSeeds,
         lattice: &mut CellLattice,
+        jit: &mut JitBuffers,
     ) -> bool {
         let Some(cell) = &self.cell_jit else {
             return false;
@@ -226,7 +230,7 @@ impl NoiseRouter {
                 .as_ref()?
                 .copy_row(seeds, node, plane, row)
         };
-        lattice.fill_jit(cell, &self.program, ws, seed)
+        lattice.fill_jit(cell, &self.program, ws, jit, seed)
     }
 
     pub fn pin_cell_lattice(&self, ws: &mut Workspace, lattice: &CellLattice) {

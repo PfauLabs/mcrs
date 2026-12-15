@@ -7,7 +7,9 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
-use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, NoiseRouter, RouterBuild};
+use mcrs_minecraft_worldgen_density_router::{
+    CellLattice, ColumnSeeds, JitBuffers, NoiseRouter, RouterBuild,
+};
 
 fn routers(dimension: &str, seed: u64) -> (NoiseRouter, NoiseRouter, [bool; 2]) {
     let settings = match dimension {
@@ -53,6 +55,7 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
             "{dimension}: the kernels that compile"
         );
         let mut ws = Workspace::new();
+        let mut jit = JitBuffers::default();
         let (mut want_cells, mut got_cells) = (CellLattice::default(), CellLattice::default());
         let (mut diffs, mut total) = (0, 0);
         for (chunk_x, chunk_z) in [(0, 0), (-3, 7), (125, -94), (-2000, 1500)] {
@@ -88,11 +91,17 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
                     full.min_block() + offset * cell,
                     GridStep::of(cell).unwrap(),
                 );
-                plain.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut want_cells);
+                plain.fill_cell_inputs(
+                    &mut ws,
+                    &volume,
+                    &ColumnSeeds::default(),
+                    &mut want_cells,
+                    &mut jit,
+                );
                 let interpreted = ws.take_count().evaluated;
                 let want = lattice_values(&want_cells, &volume);
                 for scratch in [&ColumnSeeds::default(), &jit_seeded] {
-                    jitted.fill_cell_inputs(&mut ws, &volume, scratch, &mut got_cells);
+                    jitted.fill_cell_inputs(&mut ws, &volume, scratch, &mut got_cells, &mut jit);
                     let evaluated = ws.take_count().evaluated;
                     assert!(
                         !(served && FAST_PROFILE) || evaluated < interpreted,
@@ -125,8 +134,9 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
             let cell = lattice.step_block();
             let mut cells = CellLattice::default();
             let mut pinned = Workspace::new();
+            let mut jit = JitBuffers::default();
             let scratch = ColumnSeeds::default();
-            plain.fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut cells);
+            plain.fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut cells, &mut jit);
             plain.pin_cell_lattice(&mut pinned, &cells);
             pinned.take_count();
             let mut fresh = Workspace::new();

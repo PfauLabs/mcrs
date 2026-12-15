@@ -6,7 +6,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::{
-    CELL_BOUNDS_SLACK, CellLattice, ColumnSeeds, NoiseRouter,
+    CELL_BOUNDS_SLACK, CellLattice, ColumnSeeds, JitBuffers, NoiseRouter,
 };
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
@@ -190,7 +190,11 @@ impl ChunkLattice {
         planes: &mut LatticePlanes,
     ) {
         let DensityBuffers {
-            ws, columns, block, ..
+            ws,
+            columns,
+            block,
+            jit,
+            ..
         } = fill;
         let (nx, nz) = (volume.size().x, volume.size().z);
         let inputs = &mut self.inputs;
@@ -216,6 +220,7 @@ impl ChunkLattice {
             lattice.fill(
                 ws,
                 block,
+                jit,
                 IVec3::new(1, 0, 1),
                 IVec3::new(nx - 1, size_y, nz - 1),
                 inputs,
@@ -225,6 +230,7 @@ impl ChunkLattice {
                 lattice.fill(
                     ws,
                     block,
+                    jit,
                     IVec3::new(0, held, 0),
                     IVec3::new(1, size_y - held, nz),
                     inputs,
@@ -235,6 +241,7 @@ impl ChunkLattice {
                 lattice.fill(
                     ws,
                     block,
+                    jit,
                     IVec3::new(1, held, 0),
                     IVec3::new(nx - 1, size_y - held, 1),
                     inputs,
@@ -243,7 +250,7 @@ impl ChunkLattice {
             Some(())
         });
         if filled.flatten().is_none() {
-            noise_router.fill_cell_inputs(ws, &volume, columns, inputs);
+            noise_router.fill_cell_inputs(ws, &volume, columns, inputs, jit);
         }
 
         let mut column = Vec::new();
@@ -343,6 +350,7 @@ impl LatticeBlocks<'_> {
         &self,
         ws: &mut Workspace,
         block: &mut CellLattice,
+        jit: &mut JitBuffers,
         origin: IVec3,
         size: IVec3,
         target: &mut CellLattice,
@@ -358,7 +366,7 @@ impl LatticeBlocks<'_> {
             volume.step(),
         );
         self.noise_router
-            .fill_cell_inputs(ws, &part, self.columns, block);
+            .fill_cell_inputs(ws, &part, self.columns, block, jit);
         target.copy_block(block, origin)
     }
 }
@@ -372,6 +380,7 @@ pub struct DensityBuffers {
     pub(crate) cell_terms: Vec<Interval>,
     pub(crate) columns: ColumnSeeds,
     pub(crate) block: CellLattice,
+    pub(crate) jit: JitBuffers,
     pub(crate) beard_scratch: BeardScratch,
 }
 
@@ -413,7 +422,13 @@ mod tests {
             step,
         );
         let mut alone = CellLattice::default();
-        router.fill_cell_inputs(ws, &part, &ColumnSeeds::default(), &mut alone);
+        router.fill_cell_inputs(
+            ws,
+            &part,
+            &ColumnSeeds::default(),
+            &mut alone,
+            &mut fill.jit,
+        );
 
         let rows = rows as usize;
         let (mut here, mut there) = (Vec::new(), Vec::new());

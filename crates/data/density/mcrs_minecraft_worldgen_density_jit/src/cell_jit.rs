@@ -1,5 +1,5 @@
 use crate::cell_kernel::CellKernel;
-use crate::jit_scratch::JitScratch;
+use crate::jit_buffers::JitBuffers;
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -102,12 +102,12 @@ impl CellJit {
         &self,
         program: &Program,
         ws: &mut Workspace,
-        scratch: &mut JitScratch,
+        buffers: &mut JitBuffers,
         volume: &SampleGrid,
         seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
         out: &mut [f32],
     ) -> bool {
-        self.try_fill(program, ws, scratch, volume, seed, out)
+        self.try_fill(program, ws, buffers, volume, seed, out)
             .is_some()
     }
 
@@ -116,7 +116,7 @@ impl CellJit {
         &self,
         program: &Program,
         ws: &mut Workspace,
-        scratch: &mut JitScratch,
+        buffers: &mut JitBuffers,
         volume: &SampleGrid,
         seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
         out: &mut [f32],
@@ -127,15 +127,15 @@ impl CellJit {
         if out.len() != self.kernels.len().checked_mul(count.get())? {
             return None;
         }
-        scratch.place_columns(volume, self.geometry);
+        buffers.place_columns(volume, self.geometry);
         if let Some(gather) = &self.gather {
-            scratch.fill_xz(program, ws, gather, seed)?;
+            buffers.fill_xz(program, ws, gather, seed)?;
         }
         let groups = first_row / LANES..(first_row + rows).checked_next_multiple_of(LANES)? / LANES;
         let mut rest = &mut *out;
         let rows_by_kernel = core::iter::from_fn(|| rest.split_off_mut(..count.get()));
         for (kernel, out) in self.kernels.iter().zip(rows_by_kernel) {
-            let padded = scratch.run(kernel, groups.clone())?;
+            let padded = buffers.run(kernel, groups.clone())?;
             kernel.copy_rows(padded, volume, first_row, out)?;
         }
         Some(())

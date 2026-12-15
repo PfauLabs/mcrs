@@ -8,8 +8,8 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_density_router::{
-    CellBounds, CellLattice, ColumnSeeds, CompileError, NoiseRouter, RouterBlocks, RouterBuild,
-    RouterBuilder,
+    CellBounds, CellLattice, ColumnSeeds, CompileError, JitBuffers, NoiseRouter, RouterBlocks,
+    RouterBuild, RouterBuilder,
 };
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
@@ -111,8 +111,15 @@ fn check_root(
     let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), step);
     let mut lattice = CellLattice::default();
     let mut ws = Workspace::new();
+    let mut jit = JitBuffers::default();
     match bounds {
-        None => router.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut lattice),
+        None => router.fill_cell_inputs(
+            &mut ws,
+            &volume,
+            &ColumnSeeds::default(),
+            &mut lattice,
+            &mut jit,
+        ),
         Some(bounds) => router.fill_inputs_of(bounds, &mut ws, &volume, &mut lattice),
     }
 

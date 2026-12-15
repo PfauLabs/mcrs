@@ -13,7 +13,7 @@ mod router_key;
 pub use aquifer_config::AquiferConfig;
 pub use beta::{BetaClimateNoises, BetaTerrainNoises};
 pub use cell::{CELL_BOUNDS_SLACK, CellBounds};
-pub use cell_lattice::{CellLattice, sampled_range};
+pub use cell_lattice::{CellLattice, JitBuffers, sampled_range};
 pub use column_seeds::ColumnSeeds;
 pub use compile::CompileError;
 #[cfg(feature = "jit")]

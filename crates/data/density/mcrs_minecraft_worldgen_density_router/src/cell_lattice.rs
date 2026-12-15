@@ -9,14 +9,18 @@ use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::program::Program;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 #[cfg(feature = "jit")]
-use mcrs_minecraft_worldgen_density_jit::{CellJit, JitScratch};
+use mcrs_minecraft_worldgen_density_jit::CellJit;
+#[cfg(feature = "jit")]
+pub use mcrs_minecraft_worldgen_density_jit::JitBuffers;
+
+#[cfg(not(feature = "jit"))]
+#[derive(Default)]
+pub struct JitBuffers;
 
 pub struct CellLattice {
     volume: SampleGrid,
     width: usize,
     values: Vec<f32>,
-    #[cfg(feature = "jit")]
-    scratch: JitScratch,
 }
 
 impl Default for CellLattice {
@@ -25,8 +29,6 @@ impl Default for CellLattice {
             volume: SampleGrid::point(IVec3::ZERO),
             width: 0,
             values: Vec::new(),
-            #[cfg(feature = "jit")]
-            scratch: JitScratch::default(),
         }
     }
 }
@@ -168,16 +170,10 @@ impl CellLattice {
         cell: &CellJit,
         program: &Program,
         ws: &mut Workspace,
+        buffers: &mut JitBuffers,
         seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
     ) -> bool {
-        cell.fill(
-            program,
-            ws,
-            &mut self.scratch,
-            &self.volume,
-            seed,
-            &mut self.values,
-        )
+        cell.fill(program, ws, buffers, &self.volume, seed, &mut self.values)
     }
 
     fn row(&self, k: usize) -> Option<&[f32]> {
@@ -389,7 +385,6 @@ mod tests {
             volume: lattice,
             width: 1,
             values: corners.clone(),
-            ..CellLattice::default()
         }
         .corner_bounds(IVec3::ZERO, &mut hull);
 

@@ -8,15 +8,15 @@ use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
 use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
 
 #[derive(Default)]
-pub struct JitScratch {
+pub struct JitBuffers {
     plane: Option<SampleGrid>,
     xz: Vec<f32>,
-    scratch: Vec<f32>,
-    out: Vec<f32>,
+    locals: Vec<f32>,
+    padded: Vec<f32>,
     column_xz: Vec<f64>,
 }
 
-impl JitScratch {
+impl JitBuffers {
     pub(crate) fn place_columns(&mut self, volume: &SampleGrid, geometry: CellGeometry) {
         let size = volume.size();
         let min = volume.min_block();
@@ -63,8 +63,8 @@ impl JitScratch {
         kernel.call(
             &self.xz,
             &self.column_xz,
-            &mut self.scratch,
-            &mut self.out,
+            &mut self.locals,
+            &mut self.padded,
             groups,
         )
     }

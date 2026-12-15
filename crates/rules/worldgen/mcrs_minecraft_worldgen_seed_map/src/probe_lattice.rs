@@ -1,7 +1,9 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, NoiseRouter, RouterKey};
+use mcrs_minecraft_worldgen_density_router::{
+    CellLattice, ColumnSeeds, JitBuffers, NoiseRouter, RouterKey,
+};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
@@ -11,6 +13,7 @@ pub struct ProbeLattice {
     columns: HashMap<(i32, i32), Box<[f32]>>,
     lattice: CellLattice,
     node: CellLattice,
+    jit: JitBuffers,
     sampled: Vec<f32>,
 }
 
@@ -56,6 +59,7 @@ impl ProbeLattice {
                             &nodes,
                             &ColumnSeeds::default(),
                             &mut self.node,
+                            &mut self.jit,
                         );
                         if self.node.copy_column(0, 0, &mut self.sampled).is_none() {
                             return;
