@@ -159,8 +159,10 @@ impl Foliage {
                     cx,
                     site,
                     foliage,
-                    hanging_leaves_chance.0 as f32,
-                    hanging_leaves_extension_chance.0 as f32,
+                    HangingLeaves {
+                        chance: hanging_leaves_chance.0 as f32,
+                        extension_chance: hanging_leaves_extension_chance.0 as f32,
+                    },
                 );
             }
             FoliagePlacer::Poplar {
@@ -373,8 +375,7 @@ impl Foliage {
         cx: &mut TreeContext<'_>,
         site: &mut Site<'_, W>,
         foliage: FoliageSite,
-        hanging_leaves_chance: f32,
-        hanging_leaves_extension_chance: f32,
+        hanging: HangingLeaves,
     ) {
         let foliage_pos = foliage.pos + IVec3::Y * foliage.offset;
         let current_radius = foliage.leaf_radius + foliage.radius_offset - 1;
@@ -410,8 +411,7 @@ impl Foliage {
             foliage,
             current_radius,
             -1,
-            hanging_leaves_chance,
-            hanging_leaves_extension_chance,
+            hanging,
         );
         self.place_leaves_row_with_hanging_leaves_below(
             cx,
@@ -419,8 +419,7 @@ impl Foliage {
             foliage,
             current_radius - 1,
             -2,
-            hanging_leaves_chance,
-            hanging_leaves_extension_chance,
+            hanging,
         );
     }
 
@@ -485,13 +484,6 @@ impl Foliage {
         }
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one foliage row"
-        )
-    )]
     fn place_leaves_row_with_hanging_leaves_below<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_>,
@@ -499,8 +491,7 @@ impl Foliage {
         foliage: FoliageSite,
         current_radius: i32,
         y: i32,
-        hanging_leaves_chance: f32,
-        hanging_leaves_extension_chance: f32,
+        hanging: HangingLeaves,
     ) {
         let origin = foliage.pos + IVec3::Y * foliage.offset;
         let trunk_width = foliage.trunk_width;
@@ -523,12 +514,12 @@ impl Foliage {
 
             while offset_along_edge < current_radius + offset {
                 if cx.is_leaf_set(at + IVec3::Y)
-                    && self.try_place_extension(cx, site, hanging_leaves_chance, log_pos, at)
+                    && self.try_place_extension(cx, site, hanging.chance, log_pos, at)
                 {
                     self.try_place_extension(
                         cx,
                         site,
-                        hanging_leaves_extension_chance,
+                        hanging.extension_chance,
                         log_pos,
                         at - IVec3::Y,
                     );
@@ -749,6 +740,12 @@ struct FoliageSite {
     leaf_radius: i32,
     radius_offset: i32,
     trunk_width: TrunkWidth,
+}
+
+#[derive(Clone, Copy)]
+struct HangingLeaves {
+    chance: f32,
+    extension_chance: f32,
 }
 
 #[derive(Clone, Copy)]
