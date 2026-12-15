@@ -1005,14 +1005,12 @@ only where the reference depends on an order that is not part of the world, or o
 - **Rule:** PATH-RCP-003.
 - **Reference:** the trigger runs inside the block change, in the same tick, and the recompute reads
   the world at that time.
-- **Visible to the client:** no, within AIT-DEV-001. The check of the trigger is 1 tick after the
-  block change, and the request applies 1 tick after its issue tick. Thus, when the reference runs
-  the recompute inside the block change, the new path applies 2 ticks later than in the reference.
-  When the reference makes the recompute wait (PATH-RCP-002, step 1), the new path applies 1 or 2
-  ticks later. The tick of the last recompute can be 1 tick later than in the reference, so the
-  wait can also end 1 tick later. When the mob cannot update a path at the check, the recompute
-  waits until it can. The reference has the same wait for a block change 1 tick later. The
-  reference already makes a recompute wait for up to 20 ticks.
+- **Visible to the client:** no, within AIT-DEV-001. The check of the trigger and the request each
+  add 1 tick. Thus, when the reference runs the recompute inside the block change, the new path
+  applies 2 ticks later. When the reference makes the recompute wait (PATH-RCP-002, step 1), the
+  shift is 1 or 2 ticks. The tick of the last recompute can be 1 tick late, so the wait can also
+  end 1 tick late. When the mob cannot update a path at the check, the recompute waits until it
+  can, as in the reference.
 - **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 or 2 ticks.
   It accepts a longer shift only when the mob cannot update a path in a tick of that shift.
 
