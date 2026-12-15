@@ -1,10 +1,9 @@
 use crate::{
-    DecisionPipeline, Fact, IssuedDecisions, PlayerTable, Replica, Stage, StageConfig, TickContext,
-    TileWork,
+    DecisionPipeline, Fact, IssuedDecisions, Replica, Stage, StageConfig, TickContext, TileWork,
 };
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
-use mcrs_minecraft_brain::Cadence;
+use mcrs_minecraft_brain::{Cadence, PlayerTable};
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_mob_view::MobView;
 

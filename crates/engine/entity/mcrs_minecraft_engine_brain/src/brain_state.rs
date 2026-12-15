@@ -1,7 +1,7 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_brain::BrainRules;
+use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_brain_stage::PanicCauses;
-use mcrs_minecraft_brain_stage::PlayerTable;
 use mcrs_minecraft_damage::LastHit;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity::EntityTypeData;

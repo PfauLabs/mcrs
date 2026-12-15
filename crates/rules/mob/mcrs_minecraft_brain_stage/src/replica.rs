@@ -3,7 +3,7 @@ use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
 use crate::Fact;
-use crate::PlayerTable;
+use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_mob_view::MobView;
 
