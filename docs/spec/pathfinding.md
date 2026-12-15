@@ -878,22 +878,21 @@ the same path on 1 thread and on N threads, in each division of the world into c
 order of the searches.
 
 **PATH-DET-002** (`design`, semantic, confidence: high). The search, the request and the recompute
-are decisions of the AI stage (AIT-DEC-001), with the allowed delay of AIT-DEC-005. The follower,
+are decisions of the decision run (AIT-DEC-001), with the allowed delay of AIT-DEC-005. The follower,
 the move control and the jump control are reflexes (AIT-RFX-001). They run in the hot tick and
 read the state of AIT-SPL-002. The block reads of the follower and the move control use the copy of
-PHY-CMP-009. A search can stop after a slice of its work and resume later on the same snapshot
-(`physics-architecture.md`, section 5.2). The slices do not change the result.
+PHY-CMP-009. A search runs to its node budget (PATH-SRC-001) or to its end in the decision run of one tick. It
+never stops and resumes in a later tick.
 
 **PATH-DET-003** (`design`, semantic, confidence: high). The target order of PATH-SRC-004 is the
 order of the target positions by `x`, then `y`, then `z`, from the lowest. The node lookup of a
 search uses the full block position as its key. Section 13 records these choices as PATH-DEV-001 and
 PATH-DEV-002.
 
-**PATH-DET-004** (`design`, semantic, confidence: high). Before the AI stage of track A exists, the
-engine runs a search in the AI step of the mob, from the snapshot of the issue tick, and applies the
-result at the issue tick plus 1. This is the mode `AiDelay::Fixed(1)` for searches only. Thus the
-tests do not change when the AI stage replaces this runner. In the exact-parity mode,
-the search applies at once (AIT-LAG-011).
+**PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
+run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
+issue tick plus 1 (AIT-LAG-002). In the exact-parity mode, the search applies at once
+(AIT-LAG-011).
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.
@@ -1006,10 +1005,9 @@ only where the reference depends on an order that is not part of the world, or o
 - **Rule:** PATH-RCP-003.
 - **Reference:** the trigger runs inside the block change, in the same tick, and the recompute reads
   the world at that time.
-- **Visible to the client:** no, within AIT-DEV-001. The new path applies 1 to `max_lag + 1` ticks
-  later than in the reference. The reference already makes a recompute wait for up to 20 ticks.
-- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 to
-  `max_lag + 1` ticks.
+- **Visible to the client:** no, within AIT-DEV-001. The new path applies 2 ticks later than in the
+  reference. The reference already makes a recompute wait for up to 20 ticks.
+- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 2 ticks.
 
 ### PATH-DEV-005: Fence gates by the tag
 

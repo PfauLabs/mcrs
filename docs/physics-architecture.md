@@ -1,7 +1,7 @@
 # Entity simulation and movement checks: architecture
 
 Design note for the per-tick simulation of entities (collision, gravity, the push between
-entities), the block domain inside one world, the work beside the tick (AI), and the movement
+entities), the block domain inside one world, the AI of the mobs, and the movement
 checks of the player. Behaviour comes from `docs/spec/entity-physics.md` (PHY),
 `docs/spec/movement-checks.md` (MVC), `docs/spec/entity-ai-timing.md` (AIT) and
 `docs/spec/block-simulation.md` (SIM). Structure follows
@@ -31,7 +31,7 @@ current path, and its own issue decides who writes it.
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
 | Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick, one tick later from another cell (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
-| AI | eight reflexes in the hot tick; decisions in an AI stage on an isolated pool at the vanilla periods; versioned snapshot; late decisions applied per tile; proposals per component; `max_lag` 2; `AiDelay::Inline` in exact-parity mode | §5 |
+| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; the snapshot is the start-of-tick state; a decision applies in the next tick; proposals per component; `max_lag` 2 is the margin of a hold time; the exact-parity mode applies a decision at once | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
 | Partition | one world per dimension in a process; tiles as work units; cells for placement across processes | §7 |
 | Block domain | block tiles of 4 × 4 columns, 2 × 2 colours, dependency-driven phases, region-only access, undo and re-run for chains that leave the region | §7.4, §7.5 |
@@ -96,7 +96,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | rest per tile (§6.6) |
 | Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count, task split or cell layout |
 | Exact-parity mode | one world, sequential, live | PHY-ORD-010/011, PHY-PSH-006, AIT-LAG-011 | §3.8 |
-| AI timing | reflexes, delay, `max_lag` | AIT | §5 |
+| AI timing | reflexes, the delay of 1 tick, hold times | AIT | §5 |
 | Push on the own player | bounded input, superset of pushers, kept positions | MVC-UNC-004..007, MVC-PRED-019 | §8.4 |
 | Block work | semantic level; chains whole in one partition; footprint bounds of Tables 1–7 | SIM-MODEL-006, 009, 102(a), 106, SIM-RND-001 | §7.4, §7.5 |
 | Raids | in `DomainInput`, after the proposal grants, before the entity pass | AIT-CPL-006 | `DomainInput` (§3.7) |
@@ -315,7 +315,7 @@ order of PHY-ORD-010:
    scheduled fluid ticks, the raids, the random ticks and precipitation, the client broadcast, the
    block events (SIM-TICK-002).
 4. `step_entities_in_order` over the entities in `TickListSeq` order, with a live collider view,
-   sequential push (PHY-PSH-006), immediate writes and claims, and AI with `AiDelay::Inline`
+   sequential push (PHY-PSH-006), immediate writes and claims, and AI with the delay 0
    (AIT-LAG-011).
 5. The block entities, then the life cycle and the output.
 6. The server part of each player, in connection order.
@@ -359,8 +359,8 @@ WorldWrite:   apply step of the queues, after the motion pass (one serial system
               -> claim arbitration (one serial system over the sorted queue), grants
               -> exact-parity mode only: the driver of §3.8 replaces this phase and `Simulate`
 Project:      the publisher derives tile crossings; RiderPlaced; project_section_bricks; trim the kept changes
-Output:       tile events from mover lists; AI delta (versioned), block changes, player table and
-              decision issues to the AI link; setbacks; cell mail
+Output:       tile events from mover lists; block changes, the player table of the next tick and
+              setbacks; cell mail
 ```
 
 - Inside a task: no `Commands`, no structural change. Structural changes happen only at the life
@@ -412,7 +412,7 @@ The birth tick reads the birth clock of the coordinator. The file `data/mcrs/bir
 the value that the clock reaches at the next save, one autosave interval ahead. After a crash, the
 clock thus continues above every tick that a saved UUID can hold as a birth input.
 
-## 5. AI: reflexes in the tick, decisions in a pipeline
+## 5. AI: reflexes and decisions in the tick
 
 ### 5.1 Reflexes in the hot tick
 
@@ -431,27 +431,24 @@ writes and claims.
 | orb attraction | AIT-RFX-007 | one lookup in the player table and the per-column index |
 | due events of the AI | AIT-RFX-008 | O(due), from the timing wheel |
 
-Cost per living mob per tick: ~0.1 µs on average (fixed checks, one ray for the ~10% with a target,
-the issue of its due decisions). AIT-INV-006 holds: the hot cost of a mob does not depend on its AI.
+Cost per living mob per tick, without the decision run: ~0.1 µs on average (fixed checks, one ray
+for the ~10% with a target). The decision run adds work only for a due part (AIT-LAG-012).
 
 Also hot: physics, push, crowd count; the due events of physics; the projectile chunk-load budget per
 tile (technique: 10 per tick), which defers a projectile, never deletes it.
 
-### 5.2 Decisions and the AI stage
+### 5.2 Decisions
 
-The decisions of AIT-DEC-001 run in the AI stage, a kernel without Bevy on a link per world.
+The decisions of AIT-DEC-001 run in the decision run, in the AI step of each entity (AIT-LAG-012).
+The decision run is a kernel without Bevy. A system calls it for each mob that has a due part.
 
-- **Issue (AIT-CDN-001).** The hot tick issues each part at its vanilla period (AIT-VAN-025), with
-  the phase from the UUID (AIT-DEV-003), never by backlog, wall time or load.
-- **Versioned snapshot (AIT-LAG-001).** A decision of issue tick `T` reads the bodies and steering
-  states at the start of `T`, the block copy of `T`, the player table of `T`, the facts before `T`,
-  and the brain state after the earlier decisions of its entity. The tick sends, per tick, the bodies
-  and steering states that changed. The replica keeps, per entity, the current version and the
-  versions of the last `max_lag + 1` ticks; the navigation projection keeps old section versions
-  for the same span (copy on write). A decision of `T` processed late still reads the versions of
-  `T`.
-- **Path search** reads the navigation projection of `T`, the start-of-tick block copy (AIT U7). Its
-  slices yield the pool after ~200 µs and resume on the same version.
+- **Issue (AIT-CDN-001).** The AI step issues each part at its vanilla period (AIT-VAN-025), with
+  the phase from the UUID (AIT-DEV-003), never by wall time or load.
+- **Snapshot (AIT-LAG-001).** A decision of issue tick `T` reads the bodies and steering states at
+  the start of `T`, the block copy of `T`, the player table of `T`, the facts, and the brain state
+  of its entity. No older version of a body, of a steering state or of a section exists.
+- **Path search** reads the navigation and the start-of-tick block copy (AIT U7). It runs to its
+  node budget (PATH-SRC-001) in the decision run of one tick.
 - **Cheap inputs (technique).** Behaviour conditions re-run only when an input changed, by a change
   counter on the memories; only mobs with a path hear block changes on it (an active-navigator set
   per tile); path types and tag bits per state are precomputed.
@@ -462,14 +459,14 @@ The decisions of AIT-DEC-001 run in the AI stage, a kernel without Bevy on a lin
 
 ### 5.3 Application
 
-- **Decisions per entity (AIT-LAG-002).** A decision applies before the hot step of its entity: the
-  brain writes the component `MobIntent`, and `MotionStep` of `T + k` reads it, after the proposal grants
-  changed the entity. The order is `(issue tick, UUID)` (AIT-LAG-007). The grant step of `DomainInput` keeps only
-  the proposals.
+- **Decisions per entity (AIT-LAG-002).** A decision of issue tick `T` applies in tick `T + 1`,
+  before the hot step of its entity: the brain writes the component `MobIntent`, and `MotionStep` of
+  `T + 1` reads it, after the proposal grants changed the entity. The order is `(issue tick, UUID)`
+  (AIT-LAG-007). The grant step of `DomainInput` keeps only the proposals.
 - **Revalidation (AIT-LAG-005/006).** The step checks each decision against the current state: the
   entity was removed or changed dimension; the attack target is not alive, not in the dimension,
   cannot be attacked, or is outside the follow range; the mob teleported after the issue tick and
-  the decision has a path; the path starts more than `max_lag × s + 1` blocks from the mob; the path
+  the decision has a path; the path starts more than `s + 1` blocks from the mob; the path
   goes to an entity that is not alive or not in the dimension; a reflex took a control flag that the
   decision needs; the condition of a removal changed. A stale decision drops whole; the steering
   keeps its state; a fact goes to the brain.
@@ -480,44 +477,37 @@ The decisions of AIT-DEC-001 run in the AI stage, a kernel without Bevy on a lin
 - **Timers** that a decision starts count from the application (AIT-LAG-010); hold times end by
   AIT-LAG-009.
 
-### 5.4 Delay modes and `max_lag`
+### 5.4 Delay and `max_lag`
 
-| Mode | `k` | Where | Rule |
-|------|-----|-------|------|
-| `AiDelay::AtLeast(1)` | `1 ≤ k ≤ max_lag` | production, default | applies at the first tick after it is ready; at `T + max_lag` the tick waits (AIT-LAG-004) |
-| `AiDelay::Fixed(k)` | `1 ≤ k ≤ max_lag` | determinism tests, replays, one cell against many cells | the tick always waits for the decisions of `T' − k` (AIT-INV-002) |
-| `AiDelay::Inline` | `0` | the exact-parity mode only (AIT-LAG-011) | no AI stage: each decision runs in the AI step of its entity in the sequential pass, against the live state |
+The delay of a decision is 1 tick (AIT-LAG-002). No setting changes it, and no mode selects another
+delay. A decision is never older than 1 tick at its application (AIT-INV-004). The decisions of
+one tick do not depend on the thread count or on the cell layout (AIT-INV-002).
 
-`max_lag` defaults to 2 (AIT-LAG-003). A decision is never older than `max_lag` (AIT-INV-004).
+In the exact-parity mode the delay is 0 (AIT-LAG-011). Each decision runs in the AI step of its
+entity in the sequential pass, against the live state.
 
-### 5.5 The AI stage is a pipeline
+`max_lag` is the margin of a hold time and defaults to 2 (AIT-LAG-003). It does not change the delay.
 
-With `max_lag` = 2, the stage must finish one tick of AI work for each tick. When it needs more core
-time than it gets in 50 ms, the AI cost is on the critical path and the tick waits at
-`T + max_lag`. "Beside the tick" means only that AI work overlaps the tick on other cores, and that
-a burst shorter than two ticks hides in the lag.
+### 5.5 The cost of the decision run
 
-When AI work exceeds the cores of the stage, the operator can, in this order: accept the slower tick
-(the wait is a metric); lower the mob caps or the entity-ticking range; enable the reduced cadence
-for far mobs (AIT-CDN-003, AIT-DEV-006, off by default); raise `max_lag` (AIT-DEV-001; absorbs
-bursts, not a lack of throughput); add cores or place cells in other processes.
+The decision run is a step of the hot tick (AIT-LAG-012), so its cost is on the critical path of the
+tick. Its work is proportional to the number of due parts, not to the number of mobs.
 
-### 5.6 Pool isolation
+When the AI work exceeds the budget of the tick, the operator can, in this order: lower the mob
+caps or the entity-ticking range; enable the reduced cadence for far mobs (AIT-CDN-003,
+AIT-DEV-006, off by default); add cores or place cells in other processes.
 
-The stage runs on its own pool, at a lower OS priority or on cores that the compute pool does not
-use, so the OS never preempts a hot task at a barrier for an AI job.
-
-### 5.7 Player table
+### 5.6 Player table
 
 Each cell keeps the player table of each dimension (AIT-CDN-002): the position at the end of the
 previous tick, spectator and alive flags; 32 B per player. A per-column reverse index of near
 players at fixed radii (technique) serves the despawn distances, the idle time, orb attraction,
 spawning, entity tracking and the player push.
 
-### 5.8 What the hot loop never waits for
+### 5.7 What the hot loop never waits for
 
 The light and generation stages, the data layer or the disk, the muxer, encryption, the sockets and
-L0/L1. It waits for the AI stage only at `T + max_lag`, or always in `AiDelay::Fixed`.
+L0/L1.
 
 ## 6. Data layout
 
@@ -603,7 +593,7 @@ and the shared `Orientation`, and players and server entities use the same `Tile
 | `PublishedTile` | materialized: the tile in which the viewers know the entity | ECS component | the publisher, in `MotionPublish` |
 | cold state of items, falling blocks, TNT, orbs, projectiles | authoritative | ECS components | the kind plugin, claims |
 | cold state of mobs and players | authoritative | ECS | their systems |
-| brain state | authoritative | `MobBrain` component | the AI stage |
+| brain state | authoritative | `MobBrain` component | the decision run |
 | box, `pushable`, `push_targets` | derived on read | — | — |
 
 ### 6.5 The grid row and the position table
@@ -1007,8 +997,8 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 | `mcrs_minecraft_entity_key` | no | `EntityUuid`, `WriterKey`, `YzxPos` (planned: `WriterKey` and `YzxPos` move here) |
 | `mcrs_minecraft_move_validate` (new) | no | L0, L1 |
 | `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher`, `server_part` |
-| `mcrs_minecraft_engine_physics` (new) | yes | the resources of §6.2, `entity_tick`, the grid update, the apply step of the queues and claims, the life cycle, brick projection, tile events, the AI link |
-| `mcrs_minecraft_brain` (new) | no | the AI stage kernel |
+| `mcrs_minecraft_engine_physics` (new) | yes | the resources of §6.2, `entity_tick`, the grid update, the apply step of the queues and claims, the life cycle, brick projection, tile events |
+| `mcrs_minecraft_brain` (new) | no | the kernel of the decision run |
 | `mcrs_minecraft_engine` (extended) | yes | L0/L1 hooks on the network threads, L2 systems, crossing, `PlayerRows` consumers |
 | `mcrs_minecraft_replication` (extended) | no | the codec for entities that are not players (REPL §7.11) |
 
@@ -1226,13 +1216,13 @@ short.
 
 ### 10.3 Thread count, layout, keys
 
-- `tests/it/tick_determinism.rs` with entities, AI (`AiDelay::Fixed(1)`), players, pistons and TNT:
+- `tests/it/tick_determinism.rs` with entities, AI, players, pistons and TNT:
   `Inline` against `Thread` gives equal world hashes and tile deltas.
 - One world against four cells: equal, except C2, C3 and C5 cases, which the test reports.
 - Save and load in the middle of a run: the run after the load equals the run without it.
-- AI: a slowed stage with `AtLeast(1)` gives the same results per entity as `Fixed(1)`; none applies
-  later than `T + max_lag`; the application per entity equals one grant step; revalidation drops whole.
-- Exact-parity mode runs with `AiDelay::Inline`.
+- AI: a decision of issue tick `T` applies in tick `T + 1`, never later; the application per entity
+  equals one grant step; revalidation drops whole.
+- Exact-parity mode applies each decision at its issue tick (AIT-LAG-011).
 
 ### 10.4 Regression tests for references across a boundary
 
@@ -1250,7 +1240,7 @@ creaking whose home block is in another cell; block-break progress reaches every
 ### 10.6 Benchmarks
 
 - `crates/rules/physics/mcrs_minecraft_player_tick/benches/`: one benchmark for each kernel entry point.
-- `tick_load` and `bot_load`: 10k players with 100k and 1M entities; they measure the AI lag and the host time between ticks.
+- `tick_load` and `bot_load`: 10k players with 100k and 1M entities; they measure the cost of the AI step and the host time between ticks.
 
 ## 15. Open questions
 
@@ -1288,13 +1278,10 @@ creaking whose home block is in another cell; block-break progress reaches every
     Does the engine load each section within one column and the footprint height of a section
     that runs scheduled ticks? If not, which rule holds: the section does not run ticks, or the
     tick waits?
-65. PATH-PRF-002, PATH-DET-001, the version of the path type table for each snapshot. Deferred to
-    track A1. The type of a state reads the `pathfinding/*` tags and `fire`, `campfires`, `fences`,
+65. PATH-PRF-002, PATH-DET-001, the version of the path type table for each snapshot. Closed. The type of a state reads the `pathfinding/*` tags and `fire`, `campfires`, `fences`,
     `walls` and `fence_gates`, so a data-pack reload changes it. `build_tables` builds
     the tables again in `DomainInput` when `CurrentRegistries` changes, before `Simulate`, and the
-    inline runner of PATH-DET-004 reads the table of the same tick, so no version is necessary. The
-    AI stage of A1 runs a search after its issue tick; then the snapshot of each tick must name the
-    table (for example an `Arc`), and a search keeps the table of its issue tick.
+    decision run of PATH-DET-004 reads the table of the same tick, so no version is necessary.
 66. Mobs on entities (#1067), what the decision leaves open. Open (design). Who writes the player
     layer of `BodyGrid` after `predict`, when the grid has one owner system. Whether one serial
     system keeps the apply step within budget at 1M entities. The migration pull request measures

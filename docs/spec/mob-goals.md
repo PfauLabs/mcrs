@@ -103,8 +103,8 @@ each animal type, for example its attributes, its food items, its love state and
 - **Wait**: the number of eligible full evaluations up to the first one in which a gate passes
   (GOAL-WAKE-003).
 - **Due**: a wait or a goal timer is due in the full evaluation in which it ends.
-- **Asleep**: the state of a mob in a full evaluation that the AI stage skips (GOAL-WAKE-001).
-- **Quiet evaluation**: a full evaluation that the AI stage can skip (GOAL-WAKE-002).
+- **Asleep**: the state of a mob in a full evaluation that the AI step skips (GOAL-WAKE-001).
+- **Quiet evaluation**: a full evaluation that the AI step can skip (GOAL-WAKE-002).
 - **Busy**: the state of a mob whose full evaluations all run (GOAL-WAKE-004).
 - **Wake event**: an event that makes the next full evaluation of a mob run (GOAL-WAKE-005).
 
@@ -161,7 +161,7 @@ Each rule has an ID with the prefix `GOAL`. The second part names the section.
 | `GOAL-LKP` | look at a player |
 | `GOAL-LKR` | random look around |
 | `GOAL-EAT` | eat grass |
-| `GOAL-WAKE` | sleep and wake: the full evaluations that the AI stage can skip |
+| `GOAL-WAKE` | sleep and wake: the full evaluations that the AI step can skip |
 | `GOAL-ANI` | the goal lists and the data of the animals |
 | `GOAL-DEV` | intentional deviations |
 
@@ -189,7 +189,7 @@ This document states:
 - the look control, the body rotation and the rotations that a client sees;
 - the requests that goals make to the navigation, and the random position searches;
 - the goals of the pig, the cow, the sheep and the chicken;
-- the full evaluations that the AI stage can skip, and the events that wake a mob (section 4.10).
+- the full evaluations that the AI step can skip, and the events that wake a mob (section 4.10).
 
 These subjects are out of scope:
 
@@ -328,7 +328,7 @@ contain it.
 
 **GOAL-FRM-012** (`design`, semantic, confidence: medium, fidelity: envelope). Each goal of
 section 4 states which of its parts are reflexes and which are decisions, by the rule AIT-SPL-001.
-A decision applies 1 to `max_lag` ticks after its issue tick (AIT-LAG-002). The envelope of each
+A decision applies 1 tick after its issue tick (AIT-LAG-002). The envelope of each
 goal is the allowed delay of AIT-DEC-003. A timer that a decision starts counts from the
 application (AIT-LAG-010).
 
@@ -392,7 +392,7 @@ the body at 10 degrees in each tick.
 **GOAL-CTL-005** (`design`, semantic, confidence: medium, fidelity: envelope). A look target that a
 decision sets follows AIT-LAG-009. When the evaluation goal that sets it keeps its look, the hold
 lasts until the next application of the same goal, and at most `2 + max_lag - 1` ticks after the
-application. The envelope: the head must not return toward the body between two full evaluations
+application (AIT-LAG-009). The envelope: the head must not return toward the body between two full evaluations
 of a goal that keeps its look.
 
 **GOAL-CTL-010** (`source_suggested`, semantic, confidence: high, fidelity: exact). A mob has the
@@ -1000,7 +1000,7 @@ and its block writes follow the rules of block writes.
 
 ### 4.10 Sleep and wake
 
-The rules of this section let the AI stage skip the goal selection of a mob in most full
+The rules of this section let the AI step skip the goal selection of a mob in most full
 evaluations. A mob that skips only quiet evaluations makes the same decisions as a mob that runs
 each full evaluation. GOAL-WAKE-001 to GOAL-WAKE-008 state the goal selection. GOAL-WAKE-010 to
 GOAL-WAKE-014 state the goals of the benchmark: float, panic, stroll, look at a player and look
@@ -1008,7 +1008,7 @@ around. GOAL-WAKE-015 to GOAL-WAKE-018 state the other goals of section 5.
 
 #### 4.10.1 The goal selection
 
-**GOAL-WAKE-001** (`design`, semantic, confidence: medium, fidelity: exact). The AI stage can skip
+**GOAL-WAKE-001** (`design`, semantic, confidence: medium, fidelity: exact). The AI step can skip
 the goal selection of a mob in a quiet evaluation (GOAL-WAKE-002). It must run each other full
 evaluation. In a skipped evaluation, the mob is asleep:
 
@@ -1094,8 +1094,8 @@ events of a mob:
    end of the control by a player and the first tick of the column of the mob are examples.
 
 The event wakes the first full evaluation whose snapshot holds the event (AIT-LAG-001). The hot
-tick must detect each event in the tick in which it occurs. An event that the hot tick detects later
-is a delay of the decision, and AIT-LAG-003 limits it.
+tick must detect each event in the tick in which it occurs. The decision of the woken evaluation
+applies 1 tick later (AIT-LAG-002).
 
 **GOAL-WAKE-006** (`design`, semantic, confidence: medium, fidelity: exact). The end of a look
 around is the only goal timer that wakes a mob (GOAL-WAKE-014). The timers of the other goals run
@@ -1110,7 +1110,7 @@ conditions of GOAL-WAKE-002 are true. An implementation can keep the tick of the
 of a counter. It then computes the idle time at a due evaluation.
 
 **GOAL-WAKE-008** (`design`, semantic, confidence: medium, fidelity: exact). A quiet evaluation
-changes nothing when the AI stage runs it in full. This is the reason for each step of
+changes nothing when the AI step runs it in full. This is the reason for each step of
 GOAL-FRM-002:
 
 - Step 1: the continue condition of each running goal depends only on a busy state, a due timer
