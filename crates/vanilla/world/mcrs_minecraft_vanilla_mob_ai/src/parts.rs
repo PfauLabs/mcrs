@@ -1,4 +1,4 @@
-use crate::Part;
+use mcrs_minecraft_goals::Part;
 
 pub const FLOAT_JUMP: Part = Part(0x0100);
 pub const PANIC_SEARCH: Part = Part(0x0200);

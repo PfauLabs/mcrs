@@ -31,9 +31,9 @@ use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_voxel::BlockPos;
 
-use mcrs_minecraft_goals::IDLE_RESET_RANGE;
-use mcrs_minecraft_goals::PigBrain;
-use mcrs_minecraft_goals::STROLL_IDLE_LIMIT;
+use mcrs_minecraft_vanilla_mob_ai::IDLE_RESET_RANGE;
+use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::STROLL_IDLE_LIMIT;
 
 use crate::FlatGround;
 use crate::Pond;

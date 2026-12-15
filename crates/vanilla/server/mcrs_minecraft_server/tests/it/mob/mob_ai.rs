@@ -5,13 +5,13 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_brain::{BrainState, MobMind};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_goals::VanillaBrain;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
-use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaMobBrainPlugin};
+use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_mob_ai::{VanillaBrain, VanillaMobBrainPlugin};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

@@ -1,14 +1,14 @@
-use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_view::MobFlags;
 
-use crate::Gate;
 use crate::STROLL_SEARCH;
 use crate::STROLL_WAIT;
 use crate::SearchRange;
 use crate::random_position;
+use mcrs_minecraft_goals::Gate;
 
 pub const STROLL_CHANCE: f64 = 1.0 / 60.0;
 

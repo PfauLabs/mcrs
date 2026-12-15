@@ -1,16 +1,16 @@
-use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
-use crate::Gate;
 use crate::LOOK_AT_PLAYER_COUNT;
 use crate::LOOK_AT_PLAYER_WAIT;
+use mcrs_minecraft_goals::Gate;
 
 pub const LOOK_CHANCE: f64 = 0.02;
 

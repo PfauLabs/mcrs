@@ -25,10 +25,11 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_network_server::ForwardingSecret;
-use mcrs_minecraft_server::{MinecraftServerPlugins, VanillaMobBrainPlugin};
+use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_mob_ai::VanillaMobBrainPlugin;
 use mcrs_minecraft_vanilla_worldgen::WorldGenPlugin;
 
 const LOG_FILTER: &str = "mcrs_minecraft_server=debug,mcrs_minecraft_engine=debug,mcrs_minecraft_engine_edge::column_views=trace,mcrs_minecraft_engine_session::chunk_view=trace,mcrs_minecraft_network=debug";

@@ -1,4 +1,4 @@
-use crate::KeyedRandom;
+use mcrs_minecraft_goals::KeyedRandom;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Immersion {

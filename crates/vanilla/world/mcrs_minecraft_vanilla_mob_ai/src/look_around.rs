@@ -1,12 +1,12 @@
-use crate::KeyedRandom;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
-use crate::Gate;
 use crate::LOOK_AROUND_START;
 use crate::LOOK_AROUND_WAIT;
 use crate::LOOK_CHANCE;
+use mcrs_minecraft_goals::Gate;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LookAroundGoal {

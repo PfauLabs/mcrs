@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_goals"
-description = "The goals of passive mobs: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals"
+description = "The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, the wait gate, keyed random values and the path track"
 version.workspace = true
 edition.workspace = true
 
@@ -19,12 +19,3 @@ libm.workspace = true
 mcrs_minecraft_brain.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_random.workspace = true
-
-[dev-dependencies]
-criterion = { workspace = true }
-mcrs_minecraft_mob_fixtures.workspace = true
-rayon.workspace = true
-
-[[bench]]
-name = "pig_stage"
-harness = false

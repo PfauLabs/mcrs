@@ -1,7 +1,7 @@
-use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::CellFlags;
 use mcrs_minecraft_brain::GoalWorld;
+use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

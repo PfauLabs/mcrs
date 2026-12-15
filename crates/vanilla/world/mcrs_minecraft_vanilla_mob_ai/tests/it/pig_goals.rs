@@ -8,10 +8,6 @@ use mcrs_minecraft_brain::WakeMode;
 use mcrs_minecraft_brain::run_brains;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_goals::ChickenBrain;
-use mcrs_minecraft_goals::CowBrain;
-use mcrs_minecraft_goals::PigBrain;
-use mcrs_minecraft_goals::SheepBrain;
 use mcrs_minecraft_mob_fixtures::FlatGround;
 use mcrs_minecraft_mob_fixtures::IdleRule;
 use mcrs_minecraft_mob_fixtures::PenConfig;
@@ -28,6 +24,10 @@ use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_vanilla_mob_ai::ChickenBrain;
+use mcrs_minecraft_vanilla_mob_ai::CowBrain;
+use mcrs_minecraft_vanilla_mob_ai::PigBrain;
+use mcrs_minecraft_vanilla_mob_ai::SheepBrain;
 
 fn walk_speed(modifier: f64) -> f64 {
     let speed = modifier * 0.25;

@@ -23,7 +23,7 @@ impl KeyedRandom {
     }
 
     #[must_use]
-    pub(crate) fn of_turn<W: ?Sized>(turn: &Turn<'_, W>, part: Part) -> Self {
+    pub fn of_turn<W: ?Sized>(turn: &Turn<'_, W>, part: Part) -> Self {
         Self::new(turn.seed, &turn.view.key, turn.tick, part)
     }
 

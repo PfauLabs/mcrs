@@ -1,5 +1,3 @@
-#![cfg(test)]
-
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -40,11 +38,11 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_goals::PigBrain;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
+use mcrs_minecraft_vanilla_mob_ai::PigBrain;
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;

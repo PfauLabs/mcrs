@@ -7,7 +7,6 @@ use crate::{
 use bevy_app::{App, Plugin, PluginGroup, PluginGroupBuilder};
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
-use mcrs_minecraft_engine_brain::MobBrainPlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
@@ -16,10 +15,6 @@ use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::PersistedAppExt;
 use mcrs_minecraft_engine_world::DimensionBuilders;
-use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_goals::{ChickenBrain, CowBrain, PigBrain, SheepBrain, VanillaBrain};
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
@@ -28,6 +23,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_death::{DeathDropsPlugin, DeathMessagesPlugin};
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
+use mcrs_minecraft_vanilla_mob_ai::VanillaMobBrainPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
@@ -186,14 +182,6 @@ impl Plugin for VanillaCreativeRangePlugin {
     }
 }
 
-pub struct VanillaMobBrainPlugin;
-
-impl Plugin for VanillaMobBrainPlugin {
-    fn build(&self, app: &mut App) {
-        app.add_dimension_plugin(MobBrainPlugin::new(vanilla_brain, PANIC_CAUSES));
-    }
-}
-
 pub struct VanillaItemPlugin;
 
 impl Plugin for VanillaItemPlugin {
@@ -248,15 +236,5 @@ pub struct VanillaSwingPlugin;
 impl Plugin for VanillaSwingPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(SwingPlugin);
-    }
-}
-
-fn vanilla_brain(kind: &'static EntityTypeData) -> Option<VanillaBrain> {
-    match kind.entity_type {
-        EntityType::Pig => Some(VanillaBrain::Pig(PigBrain::default())),
-        EntityType::Cow => Some(VanillaBrain::Cow(CowBrain::default())),
-        EntityType::Sheep => Some(VanillaBrain::Sheep(SheepBrain::default())),
-        EntityType::Chicken => Some(VanillaBrain::Chicken(ChickenBrain::default())),
-        _ => None,
     }
 }
