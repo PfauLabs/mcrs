@@ -766,7 +766,8 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
   No decision waits for its application.
 - A move of the entity to another cell carries the whole AI state. The decisions after the move
   are equal to the decisions with no move.
-- It does not depend on the division of the world into cells.
+- It does not depend on the division of the world into cells, except for the effects across cells
+  of AIT-INV-001.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -897,7 +898,7 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits. Thus
 the order of the mobs in the tick does not change the result. The thread count and the division of
-the world into cells also do not change it.
+the world into cells also do not change it, except for the effects across cells of AIT-INV-001.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -926,7 +927,8 @@ merge point, in the order of AIT-LAG-007. For each proposal, it does these steps
    names.
 
 Thus each pair action is atomic: each entity sees all of its changes in the same hot tick, or none.
-The result does not depend on the thread count or on the division into cells.
+The result does not depend on the thread count or on the division into cells, except for the
+effects across cells of AIT-INV-001.
 
 **AIT-CPL-003** (`design`, semantic, confidence: medium). An entity takes part in at most one
 granted pair action of one kind at one merge point, unless the kind permits more. The item merge
@@ -1051,6 +1053,13 @@ values:
 - the load of the server;
 - wall time.
 
+Exception "effects across cells": a write, a claim or a block action from another cell can arrive
+one tick later than in a world of one cell (PHY-INV-014). An example is a hit from another cell
+(AIT-RFX-006). The target reads the damage record one tick later, so its panic decision
+(`mob-goals.md`, GOAL-PNC-004) can come one tick later. The bound of one tick applies to the
+arrival, not to the decisions that follow. A later decision of the target, or of each mob that the
+difference reaches, can differ from a world of one cell.
+
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-INV-002** Two runs from the same world are equal tick by tick. A run with one thread and a run
@@ -1098,7 +1107,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Rule:** AIT-LAG-002.
 - **Reference:** the vanilla server applies each result of the AI in the tick of the part.
 - **Reason:** two runs from the same world and the same client input give the same decisions in
-  each tick (AIT-INV-002). The order of the mobs and the division of the world do not change them.
+  each tick (AIT-INV-002). The order of the mobs does not change them. The division of the world
+  does not change them, except for the effects across cells of AIT-INV-001.
 - **Visible to the client:** no, within the allowed delays. Examples:
   - Creeper swell: no difference. The swell is a reflex (AIT-RFX-002). Only the attack target can be
     late, by 1 tick. The vanilla target wait is already about 10 ticks.
@@ -1155,9 +1165,10 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the AI of a mob reads the live world in its own tick. It sees the entities that
   ticked before it in the same tick at their new positions. It sees each block change before its own
   tick.
-- **Reason:** with a snapshot, the order of the entities in the tick and the division of the world
-  do not change a decision (AIT-INV-001). A decision that reads the live world sees the entities that
-  ticked before it, so the order changes its result.
+- **Reason:** with a snapshot, the order of the entities in the tick does not change a decision
+  (AIT-INV-001). The division of the world does not change it, except for the effects across cells
+  of AIT-INV-001. A decision that reads the live world sees the entities that ticked before it, so
+  the order changes its result.
 - **Visible to the client:** no, as a separate effect. The difference is one tick of motion of the
   other entities. AIT-DEV-001 already contains it.
 - **Bug reference:** none.
@@ -1169,9 +1180,10 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the mob that ticks first does the pair action in its own tick. Examples: the first
   animal breeds, the first villager claims the point of interest, and the alert changes the other
   mobs in the same tick.
-- **Reason:** the winner of a conflict stays the same after a save and a load, and in each division
-  of the world. The merge point applies the proposals in the order of the UUID (AIT-LAG-007). The
-  vanilla winner depends on when each mob entered the tick list.
+- **Reason:** the winner of a conflict stays the same after a save and a load. It also stays the
+  same in each division of the world, except for the effects across cells of AIT-INV-001. The
+  merge point applies the proposals in the order of the UUID (AIT-LAG-007). The vanilla winner
+  depends on when each mob entered the tick list.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
   interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
   of children, golems and claims stays the same.
@@ -1195,13 +1207,17 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Rule:** AIT-CDN-002, the paragraph on PHY-DEV-012. It applies only together with PHY-DEV-012,
   and never in the exact-parity mode.
 - **Reference:** each mob of tick `T` sees each player of the dimension at the position that the
-  server accepted from the client moves of tick `T`.
+  server accepted from the client moves of tick `T`. It sees the other values of the player after
+  the client input of tick `T`.
 - **Reason:** under PHY-DEV-012, the physics reads each player at its state from the end of the
   previous tick. With this deviation, a mob sees each player at the same position as the physics in
   the same tick.
-- **Visible to the client:** yes, a little. Each mob sees a player move 1 tick later. Examples are
-  the despawn check, the start of a tempt and the look at a player. The difference is at most the
-  displacement of the player in one tick.
+- **Visible to the client:** yes, a little. Each mob sees each change of a player 1 tick later.
+  This applies to the position and to each other value of the row: the flags spectator and alive,
+  and the values of `mob-goals.md`, GOAL-QRY-005. Examples are the despawn check, the start of a
+  tempt and the look at a player. A player that becomes a spectator can thus stay a target of a
+  tempt or a look for 1 tick. For the position, the difference is at most the displacement of the
+  player in one tick.
 - **Bug reference:** none.
 - **Test:** a differential test accepts a delay of 1 tick for each read of the player table.
 
