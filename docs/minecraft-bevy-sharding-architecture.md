@@ -357,7 +357,7 @@ Preferred hybrid model:
 | Active blocks | sparse indices / activity structures |
 | Entities: hot motion state (position, velocity, motion flags, rest, steering) | components of the entity (`MotionState`, `MotionKind`); the physics kernel crate reads them through a body grid |
 | Entities: cold state (health, equipment, attributes, team, custom data) | Bevy ECS |
-| Entities: brain state (the brain, its cadence, its wake tick, the pending intents) | components of the mob entity, inserted when the mob gets a brain and removed with the entity; a save or a cell move that carries the entity carries them |
+| Entities: brain state (the brain, its cadence, its wake tick, the pending intents) | components of the mob entity, inserted when the mob gets a brain and removed with the entity; a save holds only the persisted memories, a load or a dimension change gives a new state, and a move to another cell carries the whole state (AIT-DEC-008 of `docs/spec/entity-ai-timing.md`); the save and the cell-move carry are not implemented yet (issue #1268) |
 | Players | rows of the body store (position, rotation, pose); cold state in Bevy ECS |
 | Block entities | ECS or specialized sparse storage |
 | Scheduled block ticks | timing wheel / priority structure |
@@ -800,7 +800,7 @@ This helps detect hidden dependencies that the shard formation failed to represe
 
 Thread timing decides when a step beside the tick ends. A test of the whole tick therefore runs in lockstep: after each tick, it waits until the generation and light steps of the tick end. It applies nothing while it waits. Every run then receives the same writes at the same ticks. The test compares the blocks, light, heightmaps and entities after each tick between `Placement::Inline` and `Placement::Thread` of the worlds (`crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs`). It fails when the tick applies the writes by arrival, or at a moment between ticks.
 
-The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/engine/entity/mcrs_minecraft_engine_brain/tests/determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick, at one thread and at eight threads, in any spawn order. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
+The AI pass runs inside the tick with a fixed delay of one tick. That test spawns a viewer and no mob, so it does not cover the AI pass. The test `crates/engine/entity/mcrs_minecraft_engine_brain/tests/determinism.rs` covers it: it hashes the AI state and the position of each mob of a crowd after each tick. At eight threads, it compares three spawn orders after each tick. At one thread, it runs one spawn order. The two thread counts meet only through the final hash. The runner without Bevy, over the mobs sorted by the UUID, must give the same intents as the pass. The entity pass is also run with one, two and eight tasks per heavy tile, and the results must be equal.
 
 ---
 
