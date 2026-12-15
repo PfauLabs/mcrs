@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 use core::error::Error;
 use core::fmt;
 
-use crate::{Cadence, MobAi, PlayerRow, PlayerTable, Turn, think};
+use crate::{AiPass, Cadence, MobAi, PlayerRow, PlayerTable, think};
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
@@ -83,28 +83,29 @@ pub fn run_ai<W: ?Sized, A: MobAi<W>>(
     {
         return Err(RowMismatch::View { row });
     }
+    let pass = AiPass {
+        tick: tick.tick,
+        seed: tick.seed,
+        max_lag: tick.max_lag,
+        players: tick.players,
+        world: tick.world,
+    };
     let mut evaluations = 0;
     for ((row, view), &woken) in rows.iter_mut().zip(tick.views).zip(tick.woken) {
-        players.clear();
-        if (woken || row.wake <= tick.tick) && row.cadence.is_full_evaluation(tick.tick) {
-            tick.players
-                .collect_near(view.position, row.ai.rules().player_range, players);
-        }
-        let turn = Turn {
-            tick: tick.tick,
-            seed: tick.seed,
-            max_lag: tick.max_lag,
-            cadence: row.cadence,
+        let Some(intents) = think(
+            &mut row.ai,
+            &mut row.wake,
+            row.cadence,
+            woken,
             view,
-            players: players.as_slice(),
-            world: tick.world,
-        };
-        let Some(intents) = think(&mut row.ai, &mut row.wake, row.cadence, woken, &turn) else {
+            &pass,
+            players,
+        ) else {
             continue;
         };
         evaluations += 1;
         if tick.wake == WakeMode::Poll {
-            row.wake = turn.next_evaluation();
+            row.wake = row.cadence.evaluation_after(tick.tick);
         }
         if !intents.is_empty() {
             row.pending = Some(intents);

@@ -22,7 +22,7 @@ pub struct Turn<'a, W: ?Sized> {
 impl<W: ?Sized> Turn<'_, W> {
     #[must_use]
     pub fn next_evaluation(&self) -> u64 {
-        self.cadence.next_evaluation(self.tick.saturating_add(1))
+        self.cadence.evaluation_after(self.tick)
     }
 }
 

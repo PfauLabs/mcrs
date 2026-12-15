@@ -36,6 +36,11 @@ impl Cadence {
     }
 
     #[must_use]
+    pub const fn evaluation_after(&self, tick: u64) -> u64 {
+        self.next_evaluation(tick.saturating_add(1))
+    }
+
+    #[must_use]
     pub const fn nth_evaluation(&self, tick: u64, n: u32) -> u64 {
         let mut evaluation = self.next_evaluation(tick);
         let mut remaining = if n == 0 { 0 } else { n - 1 };

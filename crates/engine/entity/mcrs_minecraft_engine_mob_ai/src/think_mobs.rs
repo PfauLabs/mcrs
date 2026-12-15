@@ -19,12 +19,10 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_mob_ai::AiPass;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::PlayerTable;
-use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::think;
-use mcrs_minecraft_random::WorldSeed;
 
 use crate::AiBody;
 use crate::AiCadence;
@@ -76,12 +74,8 @@ pub(crate) struct ThinkScratch {
 }
 
 struct ThinkPass<'a, A: 'static> {
-    tick: u64,
-    seed: WorldSeed,
-    max_lag: u8,
-    players: &'a PlayerTable,
+    ai: AiPass<'a, BlockGoalWorld<'a, DimensionView<'a>>>,
     panic_causes: &'a AiPanicCauses<A>,
-    world: &'a BlockGoalWorld<'a, DimensionView<'a>>,
 }
 
 pub(crate) fn think_mobs<A>(
@@ -117,12 +111,14 @@ pub(crate) fn think_mobs<A>(
     };
     let goal_world = BlockGoalWorld::new(&blocks, tables.collision());
     let pass = ThinkPass {
-        tick,
-        seed: ai.seed(),
-        max_lag: ai.max_lag(),
-        players: &players.0,
+        ai: AiPass {
+            tick,
+            seed: ai.seed(),
+            max_lag: ai.max_lag(),
+            players: &players.0,
+            world: &goal_world,
+        },
         panic_causes: &panic_causes,
-        world: &goal_world,
     };
     let shared = &*threads;
     thinkers.par_iter_mut().for_each_init(
@@ -159,36 +155,27 @@ where
         let wake = wake.into_inner();
         let pending = &mut pending.into_inner().0;
         scratch.mobs += 1;
-        let observed = body.observe(self.panic_causes, self.players, self.tick, id.0, sensed);
+        let tick = self.ai.tick;
+        let observed = body.observe(self.panic_causes, self.ai.players, tick, id.0, sensed);
         if let Some(intents) = pending.take() {
             body.apply(&intents, sensed.state);
         }
         let ended_before = wake.ended_path.take();
-        if let Some((steered, ended)) = body.steer(self.world, self.tick, sensed) {
+        if let Some((steered, ended)) = body.steer(self.ai.world, tick, sensed) {
             intent.set_if_neq(steered);
             wake.ended_path = ended;
         }
         let woken =
             observed.struck || observed.idle_reset || observed.resumed || ended_before.is_some();
-        let cadence = cadence.0;
-        scratch.players.clear();
-        if (woken || wake.tick <= self.tick) && cadence.is_full_evaluation(self.tick) {
-            self.players.collect_near(
-                observed.view.position,
-                mob_ai.rules().player_range,
-                &mut scratch.players,
-            );
-        }
-        let turn = Turn {
-            tick: self.tick,
-            seed: self.seed,
-            max_lag: self.max_lag,
-            cadence,
-            view: &observed.view,
-            players: &scratch.players,
-            world: self.world,
-        };
-        let Some(intents) = think(mob_ai, &mut wake.tick, cadence, woken, &turn) else {
+        let Some(intents) = think(
+            mob_ai,
+            &mut wake.tick,
+            cadence.0,
+            woken,
+            &observed.view,
+            &self.ai,
+            &mut scratch.players,
+        ) else {
             return;
         };
         scratch.evaluations += 1;
