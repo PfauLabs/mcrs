@@ -406,10 +406,9 @@ impl WorldGenVolume for ColumnRegion<'_> {
         xs: Range<i32>,
         zs: Range<i32>,
         floor: i32,
-        mut refused: impl FnMut(BlockPos, Denied),
     ) -> bool {
         if !matches!(kind, HeightmapName::OceanFloorWg) || xs.is_empty() || zs.is_empty() {
-            return scan_height_at_least(self, kind, xs, zs, floor, refused);
+            return scan_height_at_least(self, kind, xs, zs, floor);
         }
         let min_y = self.extent().min_y;
         let outside_reaches = min_y >= floor;
@@ -419,9 +418,7 @@ impl WorldGenVolume for ColumnRegion<'_> {
                 let x_to = xs.end.min(chunk_x * 16 + 16);
                 let z_from = zs.start.max(chunk_z * 16);
                 let z_to = zs.end.min(chunk_z * 16 + 16);
-                let at = BlockPos::new(x_from, min_y, z_from);
                 let Some(slot) = region_slot(self.center, ColumnPos::new(chunk_x, chunk_z)) else {
-                    refused(at, Denied::Outside);
                     if outside_reaches {
                         return true;
                     }
@@ -432,7 +429,6 @@ impl WorldGenVolume for ColumnRegion<'_> {
                     .get(slot)
                     .and_then(|snapshot| snapshot.terrain.as_ref())
                 else {
-                    refused(at, Denied::Unloaded);
                     if outside_reaches {
                         return true;
                     }

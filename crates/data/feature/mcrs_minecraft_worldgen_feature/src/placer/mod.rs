@@ -11,7 +11,9 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_scheduled_tick::{Kinds, ScheduleTicks};
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_volume::{BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume};
+use mcrs_minecraft_volume::{
+    BlockEntityVolumeMut, BlockVolumeMut, Denied, HeightVolume, Unavailable,
+};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 
@@ -29,7 +31,7 @@ mod survive;
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::{BoxRegion, with_site};
 pub use decoration::ColumnDecoration;
-pub use denied_accesses::{AccessKind, DeniedAccess, DeniedAccesses};
+pub use denied_accesses::DeniedAccesses;
 pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use reach::Reach;
@@ -70,9 +72,8 @@ pub trait WorldGenVolume:
         xs: Range<i32>,
         zs: Range<i32>,
         floor: i32,
-        refused: impl FnMut(BlockPos, Denied),
     ) -> bool {
-        scan_height_at_least(self, kind, xs, zs, floor, refused)
+        scan_height_at_least(self, kind, xs, zs, floor)
     }
 
     fn biome(&mut self, p: BlockPos) -> u8;
@@ -87,20 +88,14 @@ pub fn column_height<W: WorldGenVolume + ?Sized>(
     kind: HeightmapName,
     x: i32,
     z: i32,
-    mut refused: impl FnMut(BlockPos, Denied),
 ) -> i32 {
     let min_y = volume.extent().min_y;
-    let at = BlockPos::new(x, min_y, z);
-    if volume.reach(at) == Reach::OutsideArea {
-        refused(at, Denied::Outside);
+    if volume.reach(BlockPos::new(x, min_y, z)) == Reach::OutsideArea {
         return min_y;
     }
     match volume.heightmap(kind, x, z) {
         Ok(height) => height,
-        Err(why) => {
-            refused(at, Denied::from(why));
-            min_y
-        }
+        Err(Unavailable::Outside | Unavailable::Unloaded | Unavailable::Foreign) => min_y,
     }
 }
 
@@ -110,11 +105,10 @@ pub fn scan_height_at_least<W: WorldGenVolume + ?Sized>(
     xs: Range<i32>,
     zs: Range<i32>,
     floor: i32,
-    mut refused: impl FnMut(BlockPos, Denied),
 ) -> bool {
     xs.into_iter().any(|x| {
         zs.clone()
-            .any(|z| column_height(volume, kind, x, z, &mut refused) >= floor)
+            .any(|z| column_height(volume, kind, x, z) >= floor)
     })
 }
 
@@ -193,7 +187,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     column: &mut ColumnDecoration<'_, W>,
     scratch: &mut PlacerBuffers,
     mut generate: impl FnMut((usize, usize), &N, &mut Site<'_, W>, BlockPos) -> bool,
-    mut report: impl FnMut((usize, usize), &N, DeniedAccess, u32),
+    mut report: impl FnMut((usize, usize), &N, BlockPos, u32),
 ) {
     let origin = column.origin;
     for FeatureRow {

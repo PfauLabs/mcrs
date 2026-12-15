@@ -135,9 +135,7 @@ fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) ->
 }
 
 #[test]
-fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
-    use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccess};
-
+fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_records_nothing() {
     enum Read {
         Block,
         Biome,
@@ -145,23 +143,13 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
         HeightScan,
     }
     let cases = [
-        ("FEA-BND-003 block", Read::Block, [0, 8, -17], 1),
-        ("in the area", Read::Block, [31, 8, -16], 1),
-        ("FEA-BND-007 biome", Read::Biome, [32, 4, 0], 1),
-        (
-            "a biome above the top in the area",
-            Read::Biome,
-            [0, 40, 0],
-            1,
-        ),
-        ("FEA-BND-003 heightmap", Read::Height, [32, 0, 0], 2),
-        ("a heightmap in the area", Read::Height, [31, 0, 0], 2),
-        (
-            "FEA-BND-003 heightmap scan",
-            Read::HeightScan,
-            [40, 0, 0],
-            3,
-        ),
+        ("FEA-BND-003 block", Read::Block, [0, 8, -17]),
+        ("in the area", Read::Block, [31, 8, -16]),
+        ("FEA-BND-007 biome", Read::Biome, [32, 4, 0]),
+        ("a biome above the top in the area", Read::Biome, [0, 40, 0]),
+        ("FEA-BND-003 heightmap", Read::Height, [32, 0, 0]),
+        ("a heightmap in the area", Read::Height, [31, 0, 0]),
+        ("FEA-BND-003 heightmap scan", Read::HeightScan, [40, 0, 0]),
     ];
 
     let snapshots = empty_region().unwrap();
@@ -189,7 +177,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
         denied: &mut denied,
         rng: &mut rng,
     };
-    for (name, read, [x, y, z], recorded) in cases {
+    for (name, read, [x, y, z]) in cases {
         let at = BlockPos::new(x, y, z);
         match read {
             Read::Block => assert_eq!(site.get(at), world_states().air, "{name} at {at}"),
@@ -215,19 +203,16 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_is_recorded() {
                 assert!(!reaches, "{name} at {at}");
             }
         }
-        assert_eq!(site.denied.count(), recorded, "{name} at {at}");
+        assert_eq!(site.denied.count(), 0, "{name} at {at} records nothing");
     }
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
-    site.set(BlockPos::new(-33, 4, 0), dirt);
-    assert_eq!(site.denied.count(), 4);
+    let write = BlockPos::new(-33, 4, 0);
+    site.set(write, dirt);
+    assert_eq!(site.denied.count(), 1);
     assert_eq!(
         site.denied.first(),
-        Some(DeniedAccess {
-            at: BlockPos::new(0, 8, -17),
-            kind: AccessKind::Read,
-            why: Denied::Outside
-        }),
-        "FEA-BND-005 names the first read or write outside the area"
+        Some(write),
+        "FEA-BND-005 names the first write outside the area, never a read"
     );
     far_biome_reads_are_the_stored_biome_of_their_column(&snapshots, &inputs, &decoration).unwrap();
 }
@@ -441,7 +426,6 @@ fn a_rewrite_answers_the_earlier_write() {
 fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_area_is_recorded() {
     use mcrs_minecraft_block_key::fluid_keys::Fluid;
     use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
-    use mcrs_minecraft_worldgen_feature::placer::{AccessKind, DeniedAccess};
 
     enum Write {
         Block,
@@ -522,11 +506,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     assert_eq!(site.get(near), dirt, "the placement goes on");
     assert_eq!(
         site.denied.first(),
-        Some(DeniedAccess {
-            at: BlockPos::new(32, 4, 0),
-            kind: AccessKind::Write,
-            why: Denied::Outside
-        }),
+        Some(BlockPos::new(32, 4, 0)),
         "FEA-BND-005 names the first write outside the area"
     );
     let deltas = region.finish();

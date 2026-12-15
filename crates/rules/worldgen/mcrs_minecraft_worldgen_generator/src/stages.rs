@@ -269,10 +269,8 @@ impl FeatureDecoration {
                 },
                 |(step, _), feature, first, count| {
                     error!(
-                        column = ?col, step, feature = %feature.name, count, at = %first.at,
-                        kind = ?first.kind, why = %first.why,
-                        "a placed feature reached outside its placement area; \
-                         those reads give the far value and those writes are dropped"
+                        column = ?col, step, feature = %feature.name, count, at = %first,
+                        "a placed feature wrote outside its placement area; those writes are dropped"
                     );
                 },
             );
@@ -286,8 +284,8 @@ fn report_structures(denied: &DeniedAccesses, column: ColumnPos, step: usize) {
         return;
     };
     error!(
-        ?column, step, count = denied.count(), at = %first.at, kind = ?first.kind, why = %first.why,
-        "the structures of this step reached outside the region they may access; those reads give the far value and those writes are dropped"
+        ?column, step, count = denied.count(), at = %first,
+        "the structures of this step wrote outside the region they may access; those writes are dropped"
     );
 }
 

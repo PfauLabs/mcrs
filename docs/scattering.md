@@ -306,9 +306,10 @@ for it.
 
 **Wn2. The read rule.** A read at position `p` answers, in this order: the
 unit's own earlier write to `p` if there is one, anywhere in the 3×3; else the
-`Filled` block of the snapshot that holds `p`; else, outside the 3×3, air, and
-the placement reports one error. A heightmap read outside the 3×3 also
-answers a fixed value (`spec/worldgen-feature.md`, FEA-BND-003, FEA-BND-005).
+`Filled` block of the snapshot that holds `p`; else, outside the 3×3, air. A
+heightmap read outside the 3×3 also answers a fixed value. Neither read reports
+an error, and the placement records nothing for it
+(`spec/worldgen-feature.md`, FEA-BND-003).
 A biome read is not such a read: inside and outside the 3×3 it answers the
 stored biome that the column of `p` gets from the biomes step, and it reports
 no error (FEA-BND-007). The

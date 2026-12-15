@@ -6,12 +6,9 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::PendingTick;
-use mcrs_minecraft_volume::Denied;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
-use super::{
-    AccessKind, DeniedAccesses, GenerationKinds, Reach, WorldGenVolume, WorldStates, column_height,
-};
+use super::{DeniedAccesses, GenerationKinds, Reach, WorldGenVolume, WorldStates, column_height};
 
 pub struct Site<'a, W, R = WorldgenRandom> {
     pub volume: &'a mut W,
@@ -40,7 +37,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
     }
 
     pub fn get(&mut self, p: BlockPos) -> VoxelId {
-        read(self.volume, self.states, self.denied, p)
+        read(self.volume, self.states, p)
     }
 
     pub fn set(&mut self, p: BlockPos, state: VoxelId) {
@@ -48,9 +45,9 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
             return;
         }
         if let Some(state) = BlockStateId::checked(state.0, self.states.state_count.0)
-            && let Err(why) = self.volume.write(p, state)
+            && self.volume.write(p, state).is_err()
         {
-            self.denied.record(p, AccessKind::Write, why);
+            self.denied.record(p);
         }
     }
 
@@ -59,8 +56,8 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         if self.volume.reach(at) == Reach::OutsideExtent {
             return;
         }
-        if let Err(why) = self.volume.set_block_entity(at, entity) {
-            self.denied.record(at, AccessKind::Write, why);
+        if self.volume.set_block_entity(at, entity).is_err() {
+            self.denied.record(at);
         }
     }
 
@@ -69,8 +66,8 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         if self.volume.reach(at) == Reach::OutsideExtent {
             return;
         }
-        if let Err(why) = self.volume.schedule_tick(tick) {
-            self.denied.record(at, AccessKind::Write, why);
+        if self.volume.schedule_tick(tick).is_err() {
+            self.denied.record(at);
         }
     }
 
@@ -92,10 +89,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
     }
 
     pub fn height(&mut self, kind: HeightmapName, x: i32, z: i32) -> i32 {
-        let denied = &mut *self.denied;
-        column_height(&*self.volume, kind, x, z, |at, why| {
-            denied.record(at, AccessKind::Read, why);
-        })
+        column_height(&*self.volume, kind, x, z)
     }
 
     pub fn any_height_at_least(
@@ -105,10 +99,7 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
         zs: Range<i32>,
         floor: i32,
     ) -> bool {
-        let denied = &mut *self.denied;
-        self.volume.reaches_height(kind, xs, zs, floor, |at, why| {
-            denied.record(at, AccessKind::Read, why);
-        })
+        self.volume.reaches_height(kind, xs, zs, floor)
     }
 
     pub fn biome(&mut self, p: BlockPos) -> u8 {
@@ -117,23 +108,15 @@ impl<W: WorldGenVolume, R> Site<'_, W, R> {
 
     pub fn would_survive(&mut self, state: VoxelId, p: BlockPos) -> bool {
         let volume: &W = self.volume;
-        let (states, denied) = (self.states, &mut *self.denied);
-        volume.survives(state, p, |q| read(volume, states, denied, q))
+        let states = self.states;
+        volume.survives(state, p, |q| read(volume, states, q))
     }
 }
 
-fn read<W: WorldGenVolume>(
-    volume: &W,
-    states: &WorldStates,
-    denied: &mut DeniedAccesses,
-    p: BlockPos,
-) -> VoxelId {
+fn read<W: WorldGenVolume>(volume: &W, states: &WorldStates, p: BlockPos) -> VoxelId {
     match volume.reach(p) {
         Reach::Area => volume.voxel_in_area(p),
         Reach::OutsideExtent => states.void_air,
-        Reach::OutsideArea => {
-            denied.record(p, AccessKind::Read, Denied::Outside);
-            states.air
-        }
+        Reach::OutsideArea => states.air,
     }
 }
