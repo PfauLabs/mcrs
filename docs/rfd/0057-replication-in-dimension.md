@@ -103,7 +103,8 @@ write the rule checks each rule that the step names against the game, with the t
 These statements about the game are not rules yet and are not checked: all players of the
 server are in the tab list; a client drops a player subject whose profile entry did not arrive
 first; the period of the latency update; the update interval of a player subject; join and leave
-messages go to all players; the order of the profile removal and the entity removal at a leave.
+messages go to all players; the order of the profile removal and the entity removal at a leave;
+an entity that changes dimension gets a new id.
 The step that depends on each one gets a rule first.
 
 ## Proposal
@@ -167,15 +168,17 @@ pairing needs columns and changes only.
 
 **Removal paths.**
 
-- A subject that despawns: an observer on the removal of its replicated component moves its
-  `Viewers` into the removal queue of the tick.
+- A subject that despawns: an observer on the removal of `Viewers` moves its viewers into the
+  removal queue of the tick.
 - A pair that ends: the pairing system puts the subject into the removal queue of the viewer.
 - A viewer that leaves the world: its client needs no removal. The viewer leaves by a despawn,
   so its components are gone before the pairing system runs. The despawn observer pushes the
   viewer and its section into the leave queue of the tick. The pairing system drains that queue
   before the encode system runs, in the same tick. For each entry, it reads the subjects of the
-  index within the largest range `R` of any type around the section, and drops the viewer from
-  their `Viewers`.
+  index within `16 × server view distance` of the section, and drops the viewer from their
+  `Viewers`. That distance bounds every `R` of TRK-RNG-001. A subject that moved out of that
+  distance in the same tick is not missed: its own re-check drops each viewer entity that no
+  longer exists.
 
 ### One encode system
 
@@ -227,15 +230,29 @@ host owns the buffer, it cuts the payloads from it. Each payload goes through `a
 **The fence.** The dimension world stamps the epoch, not the host. Today the host stamps a packet
 when the output arrives, from its current placement, so a late output of the old world gets the
 new epoch. In this design, the host carries the epoch in the arrival of the player through
-`DimInput`. The dimension world stores it on the player. The encode system writes it next to the
-session of each recipient. The bridge drops a recipient whose epoch is not the current epoch of
-its session. A late output of the old world then cannot reach a client after its move, also when
-the new world gives the same id to another entity.
+`DimInput`. The dimension world stores it on the player. Every packet of a dimension world
+carries the session and the stored epoch of its recipients:
+
+- a packet in the batch: the session and epoch of each recipient;
+- an `OutboundPlayerPacket` in `ClientOutput.packets`, the own-client path included: its fields
+  `session` and `epoch`, filled from the player;
+- a packet for many players in `ClientOutput.packets`: a session and epoch for each recipient, or
+  the dimension as its target, which the bridge checks against the current placement.
+
+The bridge drops a recipient whose epoch is not the current epoch of its session. The host-side
+`Stamp::of` goes. A late output of the old world then cannot reach a client after its move, also
+when the new world gives the same id to another entity.
+
+**The order of the parts.** For each `DimOutput`, the host writes `ClientOutput.packets` first,
+then the batch, then routes the departures. Columns, block changes and the own-client path come
+before the spawn bundles of the same tick, as TRK-RNG-004 asks. The batch of the old world is
+written before a departure changes the epoch.
 
 **Allocation.** The batch moves to the host, so a `Local` of the dimension world cannot keep it.
-Each vector of the batch reserves its capacity from its length in the previous tick. The bound is
-three allocations per tick for all entity output, one for each vector. It does not grow with
-subjects or viewers. AGENTS.md asks for no allocation in a steady tick. The maintainer grants this
+The workers of the encode system finish before the system builds the batch, so the lengths are
+known. After the sort, the system allocates each of the three vectors with the exact sum of the
+worker lengths. The bound is exactly three allocations per tick for all entity output. It does
+not grow with subjects or viewers. AGENTS.md asks for no allocation in a steady tick. The maintainer grants this
 batch as an exception (determination 10). The pull request that moves the entities carries the
 bench, and its counting-allocator test asserts three allocations per tick for the batch.
 
@@ -295,8 +312,9 @@ keeps only this part, and the column step deletes it.
   a dimension and an id.
 - **Width.** An id fits the 32-bit wire id. The counter checks the width, and `wire_id` returns
   an error instead of a truncation. A player id is `2s + 1` of the session `s`, so the host
-  session counter refuses a session at `2^30` or above with an error, and `player_network_id`
-  does not truncate.
+  session counter covers `[1, 2^30)`. At the end it wraps to 1 and skips the live sessions, as
+  the id counter does. `player_network_id` does not truncate. No login limit for the lifetime of
+  the server follows.
 - **Serverbound ids.** `NetworkIds` maps a wire id to an entity inside the dimension world. It
   stays.
 
@@ -342,17 +360,19 @@ By the end of the migration these go. A re-export of an old path is not a deleti
 
 | Item | Crate or file |
 |---|---|
-| `Muxer`, `Muxers`, planner, viewer, subscription, tile reach, tile stream, view | `mcrs_engine_muxer`; the whole crate goes when the column stream moves |
-| `TileDelta`, `TileDeltas`, `TileBlob`, tiers, `ReplicationCodec`, `ViewerId` | `mcrs_engine_tile_delta`, the whole crate, in the column step |
-| `ReplicationData`, `PlayerData`, `MobReport` | `mcrs_minecraft_replication`; the crate goes when its other types moved |
+| `Muxer`, `Muxers`, planner, viewer, subscription, tile reach, tile stream, view | `mcrs_engine_muxer`, in step 3; `chunk_stream` stays for the columns |
+| each item but `ViewerId`: `TileDelta`, `TileDeltas`, `TileBlob`, `Tier`, `EntityEvent`, `ViewerBytes`, `ReplicationCodec` | `mcrs_engine_tile_delta`, in step 3; `ViewerId` stays for the columns |
+| `chunk_stream`, `ViewerId`, and the crates `mcrs_engine_muxer` and `mcrs_engine_tile_delta` | in the column step |
+| `ReplicationData`, `PlayerData`, `MobReport` | `mcrs_minecraft_replication`, in step 3; the crate goes in step 4 |
 | `EntityCodec`, `HoldSet`, `DeltaBase` per tier, `MobTrackers` throttle state, the policy of `PlayerList` | `mcrs_minecraft_replication_codec` |
 | `EntityReplication`, `TileDeltaLog`, the Muxer plugin, the backlog, the entity part of `MuxerStage` and `MuxerLink` | `mcrs_minecraft_engine_edge` |
 | `MuxerStage`, `MuxerLink` | `mcrs_minecraft_engine_edge`, in the column step |
 | `PacketPayload::Replication`, `QueuedPacket::Records`, `append_deferred` and the deferred lane | `mcrs_minecraft_engine_bus`, `mcrs_minecraft_engine_bridge`, `mcrs_minecraft_network` |
-| `ClientOutput.tiles` | `mcrs_minecraft_engine_channel` |
+| `ClientOutput.tiles` | `mcrs_minecraft_engine_channel`, in step 3 |
+| `Stamp::of` and the host-side stamp of a dimension output | `mcrs_minecraft_engine_edge`, in step 3 |
 | `TileEvents`, `Replicated` | `mcrs_minecraft_engine_shared` |
 | `MobNews`, `Departures`, `PublishedTile`, `hold_unseen` | `mcrs_minecraft_engine_entity_motion_replication` |
-| The id grant, `EntityIdRanges`, `CellEntityIds`, `GlobalEntityId`, `assign_global_entity_id` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
+| The id grant, `EntityIdRanges`, `EntityIdRange`, `CellEntityIds`, `GlobalEntityId`, `assign_global_entity_id`, `DimInput.entity_id_grant`, `DimOutput.wants_entity_ids` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
 | `PendingPlayerSwings` | `mcrs_minecraft_engine_player_swing`; a message replaces it |
 | TRK-DEV-007, and TRK-DEV-004 in two parts | `docs/spec/entity-tracking.md`, with the tests that check them |
 | The design note `docs/replication.md` | `docs/` |
@@ -378,45 +398,68 @@ reason left. Each step below leaves one path. A step that changes behaviour says
 names the rules that a second agent checks before the step merges.
 
 1. **Ids in the dimension world.** Each world allocates its other ids without a wait, from its own
-   counter of even ids (determination 11). `wire_id` and the session counter check the width.
-   Deletes the grant, `EntityIdRanges`, `CellEntityIds`, `GlobalEntityId` and
-   `assign_global_entity_id`. `hold_unseen` stops inserting `MotionHold`; the client keeps the
-   marker. Behaviour: none visible.
-2. **The tab list in the host, as the game does.** The host lists all players of the server,
-   sends the profile entry before the first spawn, sends the latency at the period of the game
-   and sends join and leave messages to all players. The events of `DimOutput`, with their
-   causes, feed it. Deletes the nearest-80 policy, the linger, the period of 1200 ticks, the
-   player count in the header and the roster in `EntityCodec`. Behaviour: the tab list matches
-   the game. Rules: new rules for the scope of the list, the profile entry before a spawn, the
-   latency period, and the causes and order of join and leave, written first.
+   counter of even ids (determination 11). The session counter wraps and skips live sessions.
+   `wire_id` and `player_network_id` check the width. Adds `EntityIdCounter`. Deletes the grant,
+   `EntityIdRanges`, `EntityIdRange`, `ENTITY_ID_RANGE_LEN`, `CellEntityIds`,
+   `DimInput.entity_id_grant`, `DimOutput.wants_entity_ids`, `GlobalEntityId` and
+   `assign_global_entity_id`. `assign_ids`, the mob spawn and the test fixtures of
+   `mcrs_minecraft_vanilla_falling_block` and `mcrs_minecraft_vanilla_item_entity` move to
+   `EntityIdCounter`. `hold_unseen` stops inserting `MotionHold`; the client keeps the marker.
+   Behaviour: an entity that changes dimension gets a new id, and a world never asks for a range.
+   The two tests of `mcrs_minecraft_server/tests/it/mob/entity_ids.rs` check the removed behaviour;
+   they give way to a test of the counter: it starts at 2, wraps to 2 and skips live ids. Rules: a
+   new rule for the id of an entity that changes dimension, written first.
+2. **The tab list in the host, as the game does.** The host lists all players of the server, sends
+   the profile entry before the first spawn, sends the latency at the period of the game and sends
+   join and leave messages to all players. The events of `DimOutput`, with their causes, feed it.
+   The host builds the list packets with the functions of `mcrs_minecraft_replication_codec`.
+   Deletes the policy of `PlayerList` and its use in `EntityCodec`: the roster, the profile entry
+   before a spawn, the latency map and its feed through `MuxerLink`, the join and leave messages,
+   the nearest-80 policy, the linger, the period of 1200 ticks and the player count in the header.
+   Behaviour: the tab list matches the game. Rules: new rules for the scope of the list, the
+   profile entry before a spawn, the latency period, and the causes and order of join and leave,
+   written first.
 3. **All entities in the dimension world.** Mobs, items, falling blocks and players move
    together, so one connection never has entity bytes in two lanes. Add `Viewers`, the last-sent
    component, the entity data entries, the placement epoch, the index, the leave queue, the
-   pairing system, the encode system and the batch of `ClientOutput`. Migrate
-   `mcrs_minecraft_vanilla_item_entity`, `mcrs_minecraft_vanilla_falling_block` and the engine mob
-   and player systems to the entries and the messages. Deletes the Muxer path of entities,
-   `EntityCodec`, `HoldSet`, `DeltaBase` per tier, the tiers, the cap, the budget,
-   `EntityReplication`, `Replicated`, `TileEvents`, `MobNews`, `Departures`, `PublishedTile`,
-   `hold_unseen`, `PendingPlayerSwings`, the throttle, the backlog, `TileDeltaLog`, the entity
-   part of `MuxerStage` and `MuxerLink`, `PacketPayload::Replication`, `QueuedPacket::Records`,
-   `append_deferred`, TRK-DEV-006, TRK-DEV-007 and the tile part of TRK-DEV-004. After this step,
-   no entity uses the first model. The pull request carries the bench with many moving players in
-   one dimension, before and after, and the counting-allocator test of the batch. Behaviour: the
-   range is capped by the view distance; every player in range at its full rate; a slow client
-   no longer loses moves; a subject at rest refreshes as the game does; hidden and respawned
-   players by PLD-DTH-002 and PLD-NET-005. Rules: TRK-RNG-001, TRK-RNG-002 without the column
-   condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to TRK-UPD-017, IEN-NET-004, PLD-DTH-002,
-   PLD-NET-005, DMG-NET-003, DMG-NET-004, and a new rule for the update interval of a player
-   subject, written first.
-4. **Delete the entity intermediate form.** Deletes `ReplicationData`, `PlayerData`, `MobReport`,
-   `ClientOutput.tiles` and `ReplicationCodec`. Moves the other types of
-   `mcrs_minecraft_replication` and deletes the crate. A refactor: no behaviour changes.
+   pairing system, the encode system and the batch of `ClientOutput`. Every packet of a
+   dimension world carries the stored epoch, and the host writes packets, batch and departures in
+   that order. Migrate `mcrs_minecraft_vanilla_item_entity`, `mcrs_minecraft_vanilla_falling_block`
+   and the engine mob and player systems, with their tests, to the entries and the messages.
+   Deletes:
+   - in `mcrs_engine_muxer`: `Muxer`, `Muxers`, planner, viewer, subscription, tile reach, tile
+     stream and view; `chunk_stream` stays;
+   - in `mcrs_engine_tile_delta`: each item but `ViewerId`, among them `TileDelta`, `TileDeltas`,
+     `TileBlob`, `Tier`, `EntityEvent`, `ViewerBytes` and `ReplicationCodec`; `ViewerId` stays;
+   - in `mcrs_minecraft_replication`: `ReplicationData`, `PlayerData` and `MobReport`;
+   - in `mcrs_minecraft_replication_codec`: `EntityCodec`, `HoldSet`, `DeltaBase` per tier and
+     the throttle state of `MobTrackers`;
+   - in the host: `EntityReplication`, the Muxer plugin, the backlog, `TileDeltaLog`, the entity
+     part of `MuxerStage` and `MuxerLink`, `ClientOutput.tiles`, `Stamp::of`,
+     `PacketPayload::Replication`, `QueuedPacket::Records` and `append_deferred`;
+   - in the dimension world: `Replicated`, `TileEvents`, `MobNews`, `Departures`,
+     `PublishedTile`, `hold_unseen` and `PendingPlayerSwings`;
+   - in the specification: TRK-DEV-006, TRK-DEV-007 and the tile part of TRK-DEV-004.
+
+   After this step, no entity uses the first model. The pull request carries the bench with many
+   moving players in one dimension, before and after, and the counting-allocator test of the
+   batch. Behaviour: the range is capped by the view distance; every player in range at its full
+   rate; a slow client no longer loses moves; a subject at rest refreshes as the game does;
+   hidden and respawned players by PLD-DTH-002 and PLD-NET-005. Rules: TRK-RNG-001, TRK-RNG-002
+   without the column condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to TRK-UPD-017,
+   IEN-NET-004, PLD-DTH-002, PLD-NET-005, DMG-NET-003, DMG-NET-004, and a new rule for the update
+   interval of a player subject, written first.
+4. **Delete `mcrs_minecraft_replication`.** Moves `AttributeState`, `PlayerEntries`, `Pose`,
+   `record` and `wire_id` to `mcrs_minecraft_replication_codec`, and `SpawnLook` and `MobSignal`
+   to `mcrs_minecraft_engine_entity_motion_replication`. Deletes the crate. A refactor: no
+   behaviour changes.
 5. **The column step.** With the column pipeline, the dimension world sends columns and writes
    `HeldColumns`. Pairing gets the column condition of TRK-RNG-002 and TRK-RNG-004. Deletes
-   `ColumnViews`, the column stream, `MuxerStage`, `MuxerLink`, `mcrs_engine_tile_delta`,
-   `mcrs_engine_muxer`, the rest of TRK-DEV-004, `docs/replication.md` and its references in the
-   specification. The pull request moves this RFD to committed and updates the page of the
-   subsystem on the site. Rules: TRK-RNG-002, TRK-RNG-004.
+   `ColumnViews`, `chunk_stream`, `ViewerId`, `MuxerStage`, `MuxerLink`, the crates
+   `mcrs_engine_tile_delta` and `mcrs_engine_muxer`, the rest of TRK-DEV-004,
+   `docs/replication.md` and its references in the specification. The pull request moves this
+   RFD to committed and updates the page of the subsystem on the site. Rules: TRK-RNG-002,
+   TRK-RNG-004.
 
 Step 1 and step 2 can run in parallel. Step 3 needs steps 1 and 2. Step 4 needs step 3. Step 5
 needs step 4 and the column pipeline.
@@ -515,9 +558,9 @@ The maintainer accepted these points of the review on 2026-12-16.
 
 10. The replication output batch is an exception to the rule of no allocation in a steady tick.
     The batch is one field of `ClientOutput` with three vectors: bytes, recipients and spans. Each
-    vector reserves its capacity from its length in the previous tick. The bound is three
-    allocations per tick. The first grant named two; the count is three because the spans need
-    their own vector. The pull request of step 3 carries the bench and the counting test.
+    vector is allocated with the exact sum of the worker lengths after the sort. The bound is
+    exactly three allocations per tick. The pull request of step 3 carries the bench and the
+    counting test.
 11. Each dimension world keeps its own counter over the even ids in `[2, 2^31)`. It wraps to 2
     and skips the ids that are live in `NetworkIds`. Players get odd ids from the host. The host grants no
     range, and `EntityIdRanges` goes. This is the reading of "its own range" in determination 7.
@@ -534,6 +577,12 @@ The maintainer accepted these points of the review on 2026-12-16.
     host cuts the payloads after it owns the buffer.
 17. Mobs, items, falling blocks and players move in one step. The bench and the counting test
     come with that step.
+18. Every packet of a dimension world carries the session and the stored epoch of its player.
+    Step 3 deletes the host-side `Stamp::of`. The fence covers all packets.
+19. For each `DimOutput`, the host writes `ClientOutput.packets`, then the batch, then routes the
+    departures.
+20. The session counter wraps and skips the live sessions, as the id counter does. There is no
+    permanent login limit.
 
 ## What would reopen this
 
@@ -614,6 +663,22 @@ against the code. All 13 hold and are changed in the text:
     is gone from the events.
 13. `Viewers` now holds only viewer entities. The encode system reads the session and the epoch
     from the viewer.
+
+A third pass read the text at `2d4f68bbc5` and found 9 problems. All 9 hold and are changed in
+the text:
+
+1. `Muxer` names `ReplicationCodec` and `Tier`. Step 3 now deletes `Muxer` and its parts with
+   them, and keeps only `chunk_stream` and `ViewerId` for the columns.
+2. The host still stamped `ClientOutput.packets`. Every packet of a dimension world now carries
+   the stored epoch (determination 18).
+3. The order of packets, batch and departures on one connection is now stated (determination 19).
+4. Capacity from the previous tick can grow. Each vector now gets the exact sum after the sort.
+5. The leave scan now covers `16 × server view distance`, and a re-check drops a viewer that no
+   longer exists.
+6. Step 1 names the tests of the removed id behaviour, their replacement and the fixtures.
+7. A refused session would stop all logins. The session counter now wraps (determination 20).
+8. The despawn observer watches `Viewers`, not `Replicated`.
+9. Determination 10 states the bound only.
 
 Rejected: none. A change to the proposal after the pass needs a new pass. This version has not
 had one.
