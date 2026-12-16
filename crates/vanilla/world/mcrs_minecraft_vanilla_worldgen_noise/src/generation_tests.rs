@@ -1452,3 +1452,64 @@ fn assert_agrees_with_the_area_generator(
         census.first
     );
 }
+
+#[test]
+fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it() {
+    let dim = fill_context(Consumer::ModernOre);
+    let radius = 7;
+    let wanted: Vec<ColumnPos> = region_columns(radius)
+        .into_iter()
+        .map(|col| ColumnPos::new(col.x + dim.centre.x, col.z + dim.centre.z))
+        .collect();
+    let first = ColumnPos::new(dim.centre.x + radius, dim.centre.z + radius);
+    let mut stage = GenerationStage::new(
+        SchedulerConfig {
+            num_threads: NonZeroUsize::new(2).unwrap(),
+        },
+        dim.ctx.terrain.layout.section_ys(),
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    stage.receive(view_want(first));
+    let reach = stage.fill_reach();
+    let mut answers = Vec::new();
+    while !first
+        .square(reach)
+        .all(|col| stage.store.stage(col).is_some())
+    {
+        answers.extend(end.step(&mut stage).map(|answer| answer.column));
+        if !stage.has_work() {
+            assert!(
+                end.wait(&mut stage),
+                "the pool ran dry before the fills of the first column started"
+            );
+        }
+    }
+    assert!(
+        answers.is_empty(),
+        "the first column was delivered before all its fills started"
+    );
+
+    for &col in wanted.iter().filter(|&&col| col != first) {
+        stage.receive(view_want(col));
+    }
+    let unstaged = loop {
+        answers.extend(end.step(&mut stage).map(|answer| answer.column));
+        if answers.contains(&first) {
+            break wanted
+                .iter()
+                .filter(|col| stage.store.stage(**col).is_none())
+                .count();
+        }
+        if !stage.has_work() {
+            assert!(
+                end.wait(&mut stage),
+                "the pool ran dry before the first column was delivered"
+            );
+        }
+    };
+    assert!(
+        unstaged > 0,
+        "the first column was delivered only after every column wanted after it started its fill"
+    );
+}

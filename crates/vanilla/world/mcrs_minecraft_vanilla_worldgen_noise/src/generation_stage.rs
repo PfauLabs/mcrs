@@ -52,8 +52,18 @@ enum Candidate {
 }
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
+enum Progress {
+    Pack,
+    Merge(Reverse<usize>),
+    Run(Reverse<usize>),
+    Fill,
+}
+
+#[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
 struct Ready {
-    key: ColumnKey,
+    distance_sq: i32,
+    progress: Progress,
+    col: ColumnPos,
     candidate: Candidate,
 }
 
@@ -290,10 +300,11 @@ impl GenerationStage {
     }
 
     fn enqueue(&mut self, col: ColumnPos) {
-        if owed(&self.store, col, self.rungs()).is_some() {
-            let key = self.key(col);
+        if let Some(owed) = owed(&self.store, col, self.rungs()) {
             self.ready.push(Reverse(Ready {
-                key,
+                distance_sq: self.key(col).distance_sq,
+                progress: owed.progress(),
+                col,
                 candidate: Candidate::Column,
             }));
         }
@@ -326,7 +337,9 @@ impl GenerationStage {
         let key = self.key(col);
         self.priority_index.insert(col, key);
         self.ready.push(Reverse(Ready {
-            key,
+            distance_sq: key.distance_sq,
+            progress: Progress::Fill,
+            col,
             candidate: Candidate::Shell,
         }));
         self.prefetch.push(key);
@@ -446,7 +459,7 @@ impl GenerationStage {
         }
         let mut entries = mem::take(&mut self.ready).into_vec();
         for Reverse(entry) in &mut entries {
-            entry.key.distance_sq = min_column_distance(&entry.key.col, centres);
+            entry.distance_sq = min_column_distance(&entry.col, centres);
         }
         self.ready = BinaryHeap::from(entries);
     }
@@ -858,6 +871,15 @@ impl Owed {
             Owed::Pack => 0,
         }
     }
+
+    fn progress(self) -> Progress {
+        match self {
+            Owed::Fill => Progress::Fill,
+            Owed::Run(rung) => Progress::Run(Reverse(rung)),
+            Owed::Merge(rung) => Progress::Merge(Reverse(rung)),
+            Owed::Pack => Progress::Pack,
+        }
+    }
 }
 
 fn owed(store: &StagingStore, v: ColumnPos, rungs: usize) -> Option<Owed> {
@@ -1044,7 +1066,7 @@ impl GenerationStage {
 
     fn dispatch_ready(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<DimensionWorldgen>, ready: Ready) {
         let rungs = ctx.decoration.rung_count();
-        let col = ready.key.col;
+        let col = ready.col;
         match ready.candidate {
             Candidate::Shell => {
                 if !self.priority_index.contains_key(&col) {
