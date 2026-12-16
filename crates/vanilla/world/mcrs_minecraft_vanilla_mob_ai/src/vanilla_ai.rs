@@ -1,7 +1,7 @@
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::PlayerView;
+use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 
@@ -31,7 +31,7 @@ impl MobAi for VanillaAi {
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
-        P: PlayerView + ?Sized,
+        P: PlayerRows + ?Sized,
     {
         match self {
             Self::Pig(goals) => goals.evaluate(turn, intents),

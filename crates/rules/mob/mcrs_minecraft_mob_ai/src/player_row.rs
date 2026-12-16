@@ -25,7 +25,7 @@ impl PlayerRow {
 
     #[must_use]
     pub fn is_qualified(&self) -> bool {
-        self.flags.contains(PlayerFlags::ALIVE) && !self.flags.contains(PlayerFlags::SPECTATOR)
+        self.flags.is_qualified()
     }
 }
 
@@ -45,5 +45,10 @@ impl PlayerFlags {
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
+    }
+
+    #[must_use]
+    pub const fn is_qualified(self) -> bool {
+        self.contains(Self::ALIVE) && !self.contains(Self::SPECTATOR)
     }
 }

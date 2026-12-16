@@ -229,9 +229,8 @@ fn step<W: CollisionWorld>(
         wake: written || pass.stirred.wakes(TileKey::at(start.position)),
         external,
     };
-    let cache = (!held)
-        .then(|| SectionCache::cover(pass.world, start.position))
-        .filter(|cache| loaded(cache, start.position));
+    let cache = SectionCache::cover(pass.world, start.position);
+    let cache = takes_step(&cache, start.position, held).then_some(cache);
     let changed = if let Some(cache) = cache {
         let changed = simulate(
             &at,
@@ -312,11 +311,8 @@ fn drift<W: CollisionWorld>(
             pass.moved(entity);
         }
     };
-    if held {
-        return skipped(motion);
-    }
     let cache = SectionCache::cover(pass.world, start.position);
-    if !loaded(&cache, start.position) {
+    if !takes_step(&cache, start.position, held) {
         return skipped(motion);
     }
     let view = View::new(&cache, &NoBodies, pass.tables);
@@ -492,11 +488,12 @@ fn rotations(living: &Living) -> [u32; 3] {
     .map(f32::to_bits)
 }
 
-fn loaded<W: CollisionWorld>(world: &W, position: DVec3) -> bool {
-    !matches!(
-        world.section(SectionPos::from(block_at(position))),
-        SectionLookup::Unloaded
-    )
+pub fn takes_step<W: CollisionWorld>(world: &W, position: DVec3, held: bool) -> bool {
+    !held
+        && !matches!(
+            world.section(SectionPos::from(block_at(position))),
+            SectionLookup::Unloaded
+        )
 }
 
 const WINDOW_SECTIONS: usize = 8;

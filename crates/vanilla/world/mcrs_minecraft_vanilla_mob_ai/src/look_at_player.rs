@@ -4,7 +4,7 @@ use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::PlayerView;
+use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
@@ -23,7 +23,7 @@ pub struct LookAtPlayerGoal {
 }
 
 impl LookAtPlayerGoal {
-    pub fn can_start<W: GoalWorld + ?Sized, P: PlayerView + ?Sized>(
+    pub fn can_start<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
         &mut self,
         turn: &Turn<'_, W, P>,
         range: f64,
@@ -41,7 +41,7 @@ impl LookAtPlayerGoal {
         self.count = u8::try_from(total / 2 + total % 2).unwrap_or(u8::MAX);
     }
 
-    pub fn tick<W: ?Sized, P: PlayerView + ?Sized>(
+    pub fn tick<W: ?Sized, P: PlayerRows + ?Sized>(
         &mut self,
         turn: &Turn<'_, W, P>,
         intents: &mut Intents,
@@ -60,7 +60,7 @@ impl LookAtPlayerGoal {
     }
 
     #[must_use]
-    pub fn can_continue<W: ?Sized, P: PlayerView + ?Sized>(
+    pub fn can_continue<W: ?Sized, P: PlayerRows + ?Sized>(
         &self,
         turn: &Turn<'_, W, P>,
         range: f64,
@@ -76,13 +76,13 @@ impl LookAtPlayerGoal {
         self.player = None;
     }
 
-    fn row<W: ?Sized, P: PlayerView + ?Sized>(&self, turn: &Turn<'_, W, P>) -> Option<PlayerRow> {
+    fn row<W: ?Sized, P: PlayerRows + ?Sized>(&self, turn: &Turn<'_, W, P>) -> Option<PlayerRow> {
         let player = self.player?;
         turn.players.players().find(|row| row.player == player)
     }
 }
 
-pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerView + ?Sized>(
+pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerRows + ?Sized>(
     turn: &Turn<'_, W, P>,
     range: f64,
 ) -> Option<PlayerRow> {

@@ -6,7 +6,6 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_mob_ai::AiRules;
-use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;
@@ -26,6 +25,7 @@ use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
 use crate::BlockGoalWorld;
+use crate::ai_players::AiPlayers;
 use crate::sensed::Sensed;
 
 pub(crate) struct Observed {
@@ -51,7 +51,6 @@ pub struct AiBody {
     pub strikes: u16,
     pub hit_tick: Option<u64>,
     pub panic: Panic,
-    pub age: Option<u32>,
 }
 
 impl AiBody {
@@ -72,16 +71,16 @@ impl AiBody {
             strikes: 0,
             hit_tick: None,
             panic: Panic::Calm,
-            age: None,
         })
     }
 
     pub(crate) fn observe<A>(
         &mut self,
         panic_causes: &AiPanicCauses<A>,
-        players: &impl PlayerView,
+        players: &AiPlayers<'_, '_, '_>,
         tick: u64,
         id: EntityId,
+        step: AiStep,
         sensed: Sensed<'_>,
     ) -> Observed {
         let state = sensed.state;
@@ -109,14 +108,6 @@ impl AiBody {
                 DamageCause::Other
             },
         });
-        let step = if self.age == Some(state.age) {
-            AiStep::Skip
-        } else {
-            AiStep::Run {
-                tick_count: u64::from(state.age).saturating_add(1),
-            }
-        };
-        self.age = Some(state.age);
         let reach = self.rules.idle_reset_range;
         self.idle_time = if struck_now || players.qualified_within(position, reach) {
             0

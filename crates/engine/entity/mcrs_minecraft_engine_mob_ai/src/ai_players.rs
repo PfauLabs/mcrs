@@ -1,5 +1,6 @@
 use bevy_ecs::prelude::With;
 use bevy_ecs::system::Query;
+use glam::DVec3;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -11,7 +12,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::PlayerView;
+use mcrs_minecraft_mob_ai::PlayerRows;
 
 pub(crate) type Players<'w, 's> = Query<
     'w,
@@ -29,30 +30,40 @@ pub(crate) type Players<'w, 's> = Query<
 
 pub(crate) struct AiPlayers<'q, 'w, 's>(pub(crate) &'q Players<'w, 's>);
 
-impl PlayerView for AiPlayers<'_, '_, '_> {
+impl AiPlayers<'_, '_, '_> {
+    pub(crate) fn qualified_within(&self, position: DVec3, reach: f64) -> bool {
+        self.0.iter().any(|(_, _, transform, mode, vitals, _)| {
+            player_flags(mode, vitals).is_qualified()
+                && transform.translation.distance_squared(position) < reach * reach
+        })
+    }
+}
+
+impl PlayerRows for AiPlayers<'_, '_, '_> {
     fn players(&self) -> impl Iterator<Item = PlayerRow> {
         self.0
             .iter()
-            .map(|(owner, uuid, transform, mode, vitals, body)| {
-                let spectator = mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
-                let alive = if vitals.is_none_or(Vitals::has_health) {
-                    PlayerFlags::ALIVE
-                } else {
-                    PlayerFlags::NONE
-                };
-                PlayerRow {
-                    player: EntityId(u64::from(player_network_id(owner.0).cast_unsigned())),
-                    key: *uuid,
-                    position: transform.translation,
-                    eye_height: body.dimensions().eye_height,
-                    flags: if spectator {
-                        alive.union(PlayerFlags::SPECTATOR)
-                    } else {
-                        alive
-                    },
-                    visibility: 1.0,
-                    vehicle: None,
-                }
+            .map(|(owner, uuid, transform, mode, vitals, body)| PlayerRow {
+                player: EntityId(u64::from(player_network_id(owner.0).cast_unsigned())),
+                key: *uuid,
+                position: transform.translation,
+                eye_height: body.dimensions().eye_height,
+                flags: player_flags(mode, vitals),
+                visibility: 1.0,
+                vehicle: None,
             })
+    }
+}
+
+fn player_flags(mode: Option<&PlayerGameMode>, vitals: Option<&Vitals>) -> PlayerFlags {
+    let alive = if vitals.is_none_or(Vitals::has_health) {
+        PlayerFlags::ALIVE
+    } else {
+        PlayerFlags::NONE
+    };
+    if mode.is_some_and(|mode| mode.0 == GameMode::Spectator) {
+        alive.union(PlayerFlags::SPECTATOR)
+    } else {
+        alive
     }
 }

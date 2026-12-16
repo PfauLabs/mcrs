@@ -14,10 +14,12 @@ use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
@@ -37,7 +39,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::PlayerView;
+use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_pose::Pose;
@@ -295,7 +297,7 @@ impl MobAi for SecondAi {
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
-        P: PlayerView + ?Sized,
+        P: PlayerRows + ?Sized,
     {
         self.0.evaluate(turn, intents);
     }
@@ -363,6 +365,64 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
 }
 
 #[test]
+fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
+    use_threads(1);
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    scene
+        .app
+        .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
+        .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
+        .insert_resource(GameTime(1));
+    let row = mob_row(&EntityTypeData::PIG);
+    let pig = scene
+        .app
+        .world_mut()
+        .spawn((
+            MotionState(mob_body(
+                &EntityTypeData::PIG,
+                &row,
+                EntityUuid::from_u128(1),
+                DVec3::new(0.5, f64::from(FLOOR), 0.5),
+            )),
+            MotionKind(row),
+            MotionId(EntityId(1)),
+            MotionHold,
+            MobIntent::default(),
+            mob_vitals(&EntityTypeData::PIG),
+            HitRecord::default(),
+            Mob {
+                kind: &EntityTypeData::PIG,
+                uuid: 1,
+                looks: MobLooks::default(),
+                custom_name: None,
+                tags: Vec::new(),
+            },
+        ))
+        .id();
+    let mut idle_times = Vec::new();
+    for tick in 1..=5 {
+        if tick == 4 {
+            scene.app.world_mut().entity_mut(pig).remove::<MotionHold>();
+        }
+        scene.app.world_mut().insert_resource(GameTime(tick));
+        scene.step();
+        idle_times.push(
+            scene
+                .app
+                .world()
+                .get::<AiBody>(pig)
+                .map(|body| body.idle_time),
+        );
+    }
+    assert_eq!(
+        idle_times,
+        [Some(0), Some(0), Some(0), Some(1), Some(2)],
+        "a mob that the motion pass does not step in a tick does no AI step in it, and one that it \
+         steps again does its AI step in that same tick"
+    );
+}
+
+#[test]
 fn the_ai_takes_its_ticks_from_the_game_time() {
     use_threads(1);
     let mut run = Run::starting_at(&[0], 500);
@@ -374,39 +434,62 @@ fn the_ai_takes_its_ticks_from_the_game_time() {
     );
 }
 
+#[derive(Clone, Copy, Default)]
+struct PigSample {
+    panicking: bool,
+    has_path: bool,
+    position: DVec3,
+}
+
+impl Run {
+    fn all_pigs(&mut self) {
+        let world = self.scene.app.world_mut();
+        self.struck = world
+            .query_filtered::<Entity, bevy_ecs::query::With<Mob>>()
+            .iter(world)
+            .collect();
+    }
+
+    fn samples(&self) -> Vec<PigSample> {
+        let world = self.scene.app.world();
+        self.struck
+            .iter()
+            .map(|&pig| PigSample {
+                panicking: world
+                    .get::<MobAiState<PigGoals>>(pig)
+                    .is_some_and(|ai| ai.0.selector().is_running(0)),
+                has_path: world
+                    .get::<AiBody>(pig)
+                    .is_some_and(|body| body.control.has_path()),
+                position: world
+                    .get::<MotionState>(pig)
+                    .map_or(DVec3::ZERO, |state| state.0.body.position),
+            })
+            .collect()
+    }
+}
+
 #[test]
 fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expires() {
     use_threads(1);
     let order: Vec<u32> = (0..1_000).collect();
     let mut run = Run::new(&order);
-    let world = run.scene.app.world_mut();
-    run.struck = world
-        .query_filtered::<Entity, bevy_ecs::query::With<Mob>>()
-        .iter(world)
-        .collect();
+    run.all_pigs();
     let pigs = run.struck.len();
-    let mut starts = vec![Vec::new(); pigs];
-    let mut panicking = vec![false; pigs];
-    let mut calm_from = HIT_TICK;
+    let mut history = vec![run.samples()];
     for tick in 1..=HIT_TICK + 111 {
         run.tick(tick);
-        let world = run.scene.app.world();
-        for (index, &pig) in run.struck.iter().enumerate() {
-            let now = world
-                .get::<MobAiState<PigGoals>>(pig)
-                .is_some_and(|ai| ai.0.selector().is_running(0));
-            if now && !panicking[index] {
-                starts[index].push(tick);
-            }
-            if now {
-                calm_from = tick + 1;
-            }
-            panicking[index] = now;
-        }
+        history.push(run.samples());
     }
-    let first: Vec<u64> = starts
-        .iter()
-        .filter_map(|ticks| ticks.first().copied())
+    let sample = |tick: u64, pig: usize| {
+        history
+            .get(tick as usize)
+            .and_then(|samples| samples.get(pig))
+            .copied()
+            .unwrap_or_default()
+    };
+    let first: Vec<u64> = (0..pigs)
+        .filter_map(|pig| (1..=HIT_TICK + 111).find(|&tick| sample(tick, pig).panicking))
         .collect();
     assert!(
         first.iter().all(|&tick| tick + 1 >= HIT_TICK),
@@ -418,19 +501,75 @@ fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expire
         "the first evaluation after the hit starts the panic unless all 10 tries of D(5, 4) fail, \
          1 - (8/9)^10 = 0.69; got {prompt}"
     );
-    let last = starts.iter().flatten().max().copied();
+    let started = |tick: u64, pig: usize| {
+        let now = sample(tick, pig);
+        now.panicking && !sample(tick - 1, pig).panicking
+    };
+    let last = (1..=HIT_TICK + 111)
+        .filter(|&tick| (0..pigs).any(|pig| started(tick, pig)))
+        .max();
     assert!(
         last.is_some_and(|last| last <= HIT_TICK + 40),
         "a panic starts only while the record is fresh: {last:?}"
     );
-    let restarted = starts.iter().filter(|ticks| ticks.len() >= 2).count();
+    let mut ends = 0_u32;
+    let mut renewed = 0_u32;
+    for pig in 0..pigs {
+        for end in HIT_TICK..=HIT_TICK + 36 {
+            let at = sample(end, pig);
+            if !at.panicking || at.has_path || !sample(end - 1, pig).has_path {
+                continue;
+            }
+            ends += 1;
+            if sample(end + 1, pig).has_path || sample(end + 2, pig).has_path {
+                renewed += 1;
+            }
+        }
+    }
+    let renewal = f64::from(renewed) / f64::from(ends);
     assert!(
-        restarted * 4 > pigs,
-        "a path that ends while the record is fresh starts the panic again: {restarted} pigs"
+        ends > 300 && (0.64..=0.74).contains(&renewal),
+        "a panic path that ends while the record is fresh gets a new path in the next full \
+         evaluation, one of the next 2 ticks, unless all 10 tries of D(5, 4) fail, \
+         1 - (8/9)^10 = 0.69; got {renewed} of {ends} = {renewal}"
     );
+    let calm_from = (0..=HIT_TICK + 111)
+        .filter(|&tick| (0..pigs).any(|pig| sample(tick, pig).panicking))
+        .max()
+        .map_or(HIT_TICK, |tick| tick + 1);
     assert!(
         calm_from <= HIT_TICK + 111,
         "every pig is calm 111 ticks after the hit; the last panics until {calm_from}"
+    );
+}
+
+#[test]
+fn a_pig_moves_in_the_tick_in_which_its_panic_starts() {
+    use_threads(1);
+    let order: Vec<u32> = (0..1_000).collect();
+    let mut run = Run::new(&order);
+    run.all_pigs();
+    let mut before = run.samples();
+    let mut starts = 0_u32;
+    let mut moved = 0_u32;
+    for tick in 1..=HIT_TICK + 2 {
+        run.tick(tick);
+        let after = run.samples();
+        for (was, now) in before.iter().zip(&after) {
+            if was.panicking || was.has_path || !now.panicking || !now.has_path {
+                continue;
+            }
+            starts += 1;
+            if was.position.with_y(0.0) != now.position.with_y(0.0) {
+                moved += 1;
+            }
+        }
+        before = after;
+    }
+    assert!(
+        starts > 300 && moved == starts,
+        "the tick that starts the panic applies its path and steers the pig, so each pig that \
+         gets its first path moves in that step; {moved} of {starts} moved"
     );
 }
 

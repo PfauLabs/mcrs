@@ -9,7 +9,7 @@ use mcrs_minecraft_goals::Selector;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::PlayerView;
+use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -18,8 +18,9 @@ use mcrs_minecraft_mob_view::Panic;
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;
 use crate::LookAtPlayerGoal;
-use crate::StrollGoal;
 use crate::panic;
+use crate::stroll_can_continue;
+use crate::stroll_start_destination;
 use mcrs_minecraft_goals::PathTrack;
 
 pub const PIG_GOALS: [GoalSpec; 4] = [
@@ -108,7 +109,7 @@ impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
-        P: PlayerView + ?Sized,
+        P: PlayerRows + ?Sized,
     {
         let mut goals = PigTurn::<A, W, P> {
             turn,
@@ -138,7 +139,7 @@ struct PigTurn<'s, 't, 'a, A, W: ?Sized, P: ?Sized> {
     animal: PhantomData<A>,
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerView + ?Sized> Goals
+impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerRows + ?Sized> Goals
     for PigTurn<'_, '_, '_, A, W, P>
 {
     fn specs(&self) -> &[GoalSpec] {
@@ -151,7 +152,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerView + ?Sized> Goals
             PANIC if panic::panic_record_fresh(turn.view, turn.tick) => {
                 panic::panic_destination(turn)
             }
-            STROLL => StrollGoal::start_destination(turn),
+            STROLL => stroll_start_destination(turn),
             LOOK_AT_PLAYER => return self.goals.look_at_player.can_start(turn, LOOK_RANGE),
             LOOK_AROUND => return LookAroundGoal::can_start(turn),
             _ => None,
@@ -164,7 +165,7 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerView + ?Sized> Goals
         let path_running = self.goals.path.is_running(turn.view);
         match goal {
             PANIC => path_running,
-            STROLL => StrollGoal::can_continue(turn, path_running),
+            STROLL => stroll_can_continue(turn, path_running),
             LOOK_AT_PLAYER => self.goals.look_at_player.can_continue(turn, LOOK_RANGE),
             LOOK_AROUND => self.goals.look_around.can_continue(turn),
             _ => false,

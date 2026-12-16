@@ -1,4 +1,4 @@
-use crate::{GoalWorld, PlayerView};
+use crate::{GoalWorld, PlayerRows};
 use mcrs_minecraft_mob_view::{Intents, MobView};
 use mcrs_minecraft_random::WorldSeed;
 
@@ -8,7 +8,7 @@ pub trait MobAi {
     fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
     where
         W: GoalWorld + ?Sized,
-        P: PlayerView + ?Sized;
+        P: PlayerRows + ?Sized;
 }
 
 #[derive(Debug)]

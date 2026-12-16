@@ -1,5 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::prelude::Has;
 use bevy_ecs::prelude::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -10,7 +11,9 @@ use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_entity_motion::takes_step;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::PhysicsTables;
@@ -31,6 +34,7 @@ use crate::ai_panic_causes::AiPanicCauses;
 use crate::ai_players::AiPlayers;
 use crate::ai_players::Players;
 use crate::sensed::Sensed;
+use crate::sight_blocks::SightBlocks;
 
 type Thinkers<'w, 's, A> = Query<
     'w,
@@ -40,6 +44,7 @@ type Thinkers<'w, 's, A> = Query<
         &'static MotionState,
         Option<&'static Vitals>,
         Option<&'static HitRecord>,
+        Has<MotionHold>,
         &'static mut AiBody,
         &'static mut MobIntent,
         &'static mut MobAiState<A>,
@@ -51,6 +56,7 @@ type Thinker<'a, A> = (
     &'a MotionState,
     Option<&'a Vitals>,
     Option<&'a HitRecord>,
+    bool,
     Mut<'a, AiBody>,
     Mut<'a, MobIntent>,
     Mut<'a, MobAiState<A>>,
@@ -61,6 +67,7 @@ struct ThinkPass<'a, A: 'static> {
     seed: WorldSeed,
     players: AiPlayers<'a, 'a, 'a>,
     world: BlockGoalWorld<'a, DimensionView<'a>>,
+    sections: SightBlocks<'a, DimensionView<'a>>,
     panic_causes: &'a AiPanicCauses<A>,
 }
 
@@ -98,6 +105,7 @@ pub(crate) fn think_mobs<A>(
         seed: ai.seed(),
         players: AiPlayers(&players),
         world: BlockGoalWorld::new(&blocks, tables.collision()),
+        sections: SightBlocks(&blocks),
         panic_causes: &panic_causes,
     };
     thinkers
@@ -110,14 +118,28 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn think(&self, thinker: Thinker<'_, A>) {
-        let (id, state, vitals, hits, body, mut intent, mob_ai) = thinker;
+        let (id, state, vitals, hits, held, body, mut intent, mob_ai) = thinker;
         let sensed = Sensed {
             state: &state.0,
             vitals,
             hits,
         };
+        let step = if takes_step(&self.sections, state.0.body.position, held) {
+            AiStep::Run {
+                tick_count: u64::from(state.0.age).saturating_add(1),
+            }
+        } else {
+            AiStep::Skip
+        };
         let body = body.into_inner();
-        let observed = body.observe(self.panic_causes, &self.players, self.tick, id.0, sensed);
+        let observed = body.observe(
+            self.panic_causes,
+            &self.players,
+            self.tick,
+            id.0,
+            step,
+            sensed,
+        );
         if let AiStep::Run { tick_count } = observed.step
             && is_full_evaluation(tick_count, state.0.phase)
         {

@@ -15,31 +15,27 @@ pub const STROLL_IDLE_LIMIT: u32 = 100;
 
 pub const IDLE_RESET_RANGE: f64 = 32.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct StrollGoal;
+#[must_use]
+pub fn stroll_is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
+    let view = turn.view;
+    !view.flags.contains(MobFlags::CONTROLLED) && view.idle_time < STROLL_IDLE_LIMIT
+}
 
-impl StrollGoal {
-    #[must_use]
-    pub fn is_eligible<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> bool {
-        let view = turn.view;
-        !view.flags.contains(MobFlags::CONTROLLED) && view.idle_time < STROLL_IDLE_LIMIT
+pub fn stroll_start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
+    turn: &Turn<'_, W, P>,
+) -> Option<DVec3> {
+    if !stroll_is_eligible(turn) || !KeyedRandom::of_turn(turn, STROLL_WAIT).chance(STROLL_CHANCE) {
+        return None;
     }
+    stroll_destination(turn)
+}
 
-    pub fn start_destination<W: GoalWorld + ?Sized, P: ?Sized>(
-        turn: &Turn<'_, W, P>,
-    ) -> Option<DVec3> {
-        if !Self::is_eligible(turn)
-            || !KeyedRandom::of_turn(turn, STROLL_WAIT).chance(STROLL_CHANCE)
-        {
-            return None;
-        }
-        stroll_destination(turn)
-    }
-
-    #[must_use]
-    pub fn can_continue<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>, path_running: bool) -> bool {
-        path_running && !turn.view.flags.contains(MobFlags::CONTROLLED)
-    }
+#[must_use]
+pub fn stroll_can_continue<W: ?Sized, P: ?Sized>(
+    turn: &Turn<'_, W, P>,
+    path_running: bool,
+) -> bool {
+    path_running && !turn.view.flags.contains(MobFlags::CONTROLLED)
 }
 
 fn stroll_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
