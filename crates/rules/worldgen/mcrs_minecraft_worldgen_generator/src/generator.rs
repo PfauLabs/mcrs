@@ -320,13 +320,8 @@ impl Generator {
             }
             Generator::FallenTree(tree) => {
                 let mut buffers = run.tree.pop().unwrap_or_default();
-                let placed = place_fallen_tree(
-                    tree,
-                    site,
-                    &mut TreeRun { run, carries },
-                    &mut buffers.decorator,
-                    at,
-                );
+                let placed =
+                    place_fallen_tree(tree, site, &mut TreeRun { run, carries }, &mut buffers, at);
                 run.tree.push(buffers);
                 placed
             }
@@ -351,9 +346,12 @@ impl Generator {
                 .all(|nested| nested.place(run, site, at, carries)),
             Generator::ScatteredOre(ore) => ore.place_scattered(site, at),
             Generator::VegetationPatch { config, feature } => {
-                place_vegetation_patch(config, site, at, |site, pos| {
+                let mut buffers = run.tree.pop().unwrap_or_default();
+                let placed = place_vegetation_patch(config, site, &mut buffers, at, |site, pos| {
                     feature.place(run, site, pos, carries)
-                })
+                });
+                run.tree.push(buffers);
+                placed
             }
             Generator::Disk(config) => place_disk(config, site, at),
             Generator::BlockBlob(config) => place_block_blob(config, site, at),

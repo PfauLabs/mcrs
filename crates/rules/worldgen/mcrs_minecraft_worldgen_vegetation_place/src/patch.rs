@@ -2,7 +2,9 @@ use glam::IVec3;
 use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{SetOrder, Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{
+    DecoratorBuffers, Site, StateMask, TreeBuffers, WorldGenVolume,
+};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -34,6 +36,7 @@ pub struct CompiledVegetationPatch {
 pub fn place_vegetation_patch<W>(
     config: &CompiledVegetationPatch,
     site: &mut Site<'_, W>,
+    buffers: &mut TreeBuffers,
     origin: BlockPos,
     mut place_vegetation: impl FnMut(&mut Site<'_, W>, BlockPos) -> bool,
 ) -> bool
@@ -42,8 +45,8 @@ where
 {
     let x_radius = config.xz_radius.sample(site.rng) + 1;
     let z_radius = config.xz_radius.sample(site.rng) + 1;
-    let surface = place_ground_patch(config, site, origin, x_radius, z_radius);
-    for position in &surface {
+    let surface = place_ground_patch(config, site, buffers, origin, x_radius, z_radius);
+    for position in surface {
         if config.vegetation_chance > 0.0 && site.rng.next_f32() < config.vegetation_chance {
             grow(config, site, *position, &mut place_vegetation);
         }
@@ -58,18 +61,26 @@ fn inwards(surface: CaveSurface) -> IVec3 {
     }
 }
 
-fn place_ground_patch<W>(
+fn place_ground_patch<'b, W>(
     config: &CompiledVegetationPatch,
     site: &mut Site<'_, W>,
+    buffers: &'b mut TreeBuffers,
     origin: BlockPos,
     x_radius: i32,
     z_radius: i32,
-) -> Vec<BlockPos>
+) -> &'b [BlockPos]
 where
     W: WorldGenVolume,
 {
+    let TreeBuffers {
+        logs: found,
+        leaves: surface,
+        roots: flooded,
+        decorator: DecoratorBuffers { order, .. },
+        ..
+    } = buffers;
     let inwards = inwards(config.surface);
-    let mut found = Vec::new();
+    found.clear();
     for dx in -x_radius..=x_radius {
         let x_edge = dx == -x_radius || dx == x_radius;
         for dz in -z_radius..=z_radius {
@@ -115,20 +126,14 @@ where
         }
     }
 
-    let mut order = SetOrder::default();
-    let mut surface = Vec::new();
-    order.java_order(&found, &mut surface);
+    order.java_order(found, surface);
     if config.water == PatchWater::Dry {
         return surface;
     }
     let waterlogging = &config.tables.waterlogging;
-    let dry: Vec<BlockPos> = surface
-        .into_iter()
-        .filter(|pos| !exposed(site, *pos))
-        .collect();
-    let mut flooded = Vec::new();
-    order.java_order(&dry, &mut flooded);
-    for pos in &flooded {
+    surface.retain(|pos| !exposed(site, *pos));
+    order.java_order(surface, flooded);
+    for pos in flooded.iter() {
         site.set(*pos, waterlogging.water);
     }
     flooded
@@ -265,7 +270,13 @@ mod tests {
             denied: &mut denied,
             rng,
         };
-        place_vegetation_patch(config, &mut site, origin, place_vegetation)
+        place_vegetation_patch(
+            config,
+            &mut site,
+            &mut TreeBuffers::default(),
+            origin,
+            place_vegetation,
+        )
     }
 
     fn radii(rng: &mut WorldgenRandom, config: &CompiledVegetationPatch) -> (i32, i32) {

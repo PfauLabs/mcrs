@@ -2,7 +2,9 @@ use glam::IVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{DecoratorBuffers, Site, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{
+    DecoratorBuffers, Site, TreeBuffers, WorldGenVolume,
+};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -29,11 +31,21 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
     site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
-    buffers: &mut DecoratorBuffers,
+    buffers: &mut TreeBuffers,
     origin: BlockPos,
 ) -> bool {
+    let TreeBuffers {
+        logs, decorator, ..
+    } = buffers;
     let stump = place_log(tree, site, origin, None);
-    decorate(tree, &tree.stump_decorators, site, sink, &[stump], buffers);
+    decorate(
+        tree,
+        &tree.stump_decorators,
+        site,
+        sink,
+        &[stump],
+        decorator,
+    );
 
     let direction = Direction::HORIZONTAL
         .get(site.rng.next_i32_bound(4) as usize)
@@ -54,13 +66,13 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
         return true;
     }
 
-    let mut logs = Vec::with_capacity(log_length.max(0) as usize);
+    logs.clear();
     let mut pos = start;
     for _ in 0..log_length {
         logs.push(place_log(tree, site, pos, Some(direction)));
         pos += direction.normal();
     }
-    decorate(tree, &tree.log_decorators, site, sink, &logs, buffers);
+    decorate(tree, &tree.log_decorators, site, sink, logs, decorator);
     true
 }
 
@@ -232,7 +244,7 @@ mod tests {
             &tree,
             &mut site,
             &mut entities,
-            &mut DecoratorBuffers::default(),
+            &mut TreeBuffers::default(),
             ORIGIN,
         ));
 
@@ -284,7 +296,7 @@ mod tests {
             &tree,
             &mut site,
             &mut entities,
-            &mut DecoratorBuffers::default(),
+            &mut TreeBuffers::default(),
             ORIGIN,
         ));
         assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
