@@ -6,9 +6,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::HeightmapName;
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_worldgen_feature::placer::{
-    DecoratorBuffers, SetEntry, SetOrder, Site, WorldGenVolume,
-};
+use mcrs_minecraft_worldgen_feature::placer::{DecoratorBuffers, Site, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::tree::TreeDecorator;
 use mcrs_voxel::BlockPos;
 
@@ -30,51 +28,6 @@ pub struct DecoratorContext<'a, W, S> {
     buffers: &'a mut DecoratorBuffers,
 }
 
-pub fn java_set_order(positions: &[BlockPos], order: &mut SetOrder, out: &mut Vec<BlockPos>) {
-    sort_java(positions, order);
-    out.clear();
-    out.extend(order.entries.iter().map(|entry| entry.pos));
-}
-
-fn sort_java(positions: &[BlockPos], order: &mut SetOrder) {
-    let SetOrder { seen, entries } = order;
-    seen.clear();
-    entries.clear();
-    for &pos in positions {
-        if !seen.insert(pos) {
-            continue;
-        }
-        let hash = pos
-            .y
-            .wrapping_add(pos.z.wrapping_mul(31))
-            .wrapping_mul(31)
-            .wrapping_add(pos.x) as u32;
-        let rank = entries.len();
-        entries.push(SetEntry {
-            hash: hash ^ (hash >> 16),
-            rank,
-            pos,
-        });
-    }
-    let mut capacity = 16usize;
-    while entries.len() > capacity * 3 / 4 {
-        capacity *= 2;
-    }
-    entries.sort_unstable_by_key(|entry| (entry.hash as usize & (capacity - 1), entry.rank));
-}
-
-fn order_by_height(positions: &[BlockPos], order: &mut SetOrder, out: &mut Vec<BlockPos>) {
-    sort_java(positions, order);
-    for (rank, entry) in order.entries.iter_mut().enumerate() {
-        entry.rank = rank;
-    }
-    order
-        .entries
-        .sort_unstable_by_key(|entry| (entry.pos.y, entry.rank));
-    out.clear();
-    out.extend(order.entries.iter().map(|entry| entry.pos));
-}
-
 impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
     pub fn new(
         site: &'a mut Site<'_, W>,
@@ -93,9 +46,9 @@ impl<'a, W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'a, W, S> {
             order,
             ..
         } = &mut *buffers;
-        order_by_height(logs, order, ordered_logs);
-        order_by_height(leaves, order, ordered_leaves);
-        order_by_height(roots, order, ordered_roots);
+        order.height_order(logs, ordered_logs);
+        order.height_order(leaves, ordered_leaves);
+        order.height_order(roots, ordered_roots);
         decorations.clear();
         DecoratorContext {
             site: site.reborrow(),
@@ -683,7 +636,7 @@ mod tests {
         let line: Vec<BlockPos> = (0..5).map(|i| BlockPos::new(100 + i, 64, -37)).collect();
         let mut order = SetOrder::default();
         let mut ordered = Vec::new();
-        super::java_set_order(&line, &mut order, &mut ordered);
+        order.java_order(&line, &mut ordered);
         assert_eq!(
             ordered.iter().map(|pos| pos.x).collect::<Vec<i32>>(),
             vec![100, 104, 103, 102, 101]
@@ -698,7 +651,7 @@ mod tests {
                 }
             }
         }
-        super::java_set_order(&trunk, &mut order, &mut ordered);
+        order.java_order(&trunk, &mut ordered);
         assert_eq!(
             ordered.len(),
             24,
@@ -720,7 +673,7 @@ mod tests {
     use crate::tree_tables::TreePalette;
     use crate::trunk::TreeStates;
     use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
-    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, WorldStates};
+    use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, SetOrder, WorldStates};
     use mcrs_minecraft_worldgen_fixtures::AIR;
 
     const LOG: VoxelId = VoxelId(1);

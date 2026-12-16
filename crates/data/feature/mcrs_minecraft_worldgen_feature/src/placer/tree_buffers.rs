@@ -37,16 +37,62 @@ impl FoliageAttachment {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct SetEntry {
-    pub hash: u32,
-    pub rank: usize,
-    pub pos: BlockPos,
+struct SetEntry {
+    hash: u32,
+    rank: usize,
+    pos: BlockPos,
 }
 
 #[derive(Debug, Default)]
 pub struct SetOrder {
-    pub seen: FxHashSet<BlockPos>,
-    pub entries: Vec<SetEntry>,
+    seen: FxHashSet<BlockPos>,
+    entries: Vec<SetEntry>,
+}
+
+impl SetOrder {
+    pub fn java_order(&mut self, positions: &[BlockPos], out: &mut Vec<BlockPos>) {
+        self.sort_java(positions);
+        out.clear();
+        out.extend(self.entries.iter().map(|entry| entry.pos));
+    }
+
+    pub fn height_order(&mut self, positions: &[BlockPos], out: &mut Vec<BlockPos>) {
+        self.sort_java(positions);
+        for (rank, entry) in self.entries.iter_mut().enumerate() {
+            entry.rank = rank;
+        }
+        self.entries
+            .sort_unstable_by_key(|entry| (entry.pos.y, entry.rank));
+        out.clear();
+        out.extend(self.entries.iter().map(|entry| entry.pos));
+    }
+
+    fn sort_java(&mut self, positions: &[BlockPos]) {
+        let SetOrder { seen, entries } = self;
+        seen.clear();
+        entries.clear();
+        for &pos in positions {
+            if !seen.insert(pos) {
+                continue;
+            }
+            let hash = pos
+                .y
+                .wrapping_add(pos.z.wrapping_mul(31))
+                .wrapping_mul(31)
+                .wrapping_add(pos.x) as u32;
+            let rank = entries.len();
+            entries.push(SetEntry {
+                hash: hash ^ (hash >> 16),
+                rank,
+                pos,
+            });
+        }
+        let mut capacity = 16usize;
+        while entries.len() > capacity * 3 / 4 {
+            capacity *= 2;
+        }
+        entries.sort_unstable_by_key(|entry| (entry.hash as usize & (capacity - 1), entry.rank));
+    }
 }
 
 #[derive(Debug, Default)]
