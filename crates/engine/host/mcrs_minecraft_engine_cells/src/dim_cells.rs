@@ -394,10 +394,6 @@ impl DimCells {
         cell
     }
 
-    pub(crate) fn divide(&mut self, label: Entity, partition: BoxPartition) {
-        self.dims.entry(label).or_insert_with(Dim::new).partition = Some(partition);
-    }
-
     pub(crate) fn set_disk(&mut self, label: Entity, disk: ColumnDisk) {
         if let Some(dim) = self.dims.get_mut(&label) {
             dim.pending = Some(PendingDisk {
@@ -1148,33 +1144,7 @@ mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
-    use mcrs_minecraft_command::CommandLevel;
-    use mcrs_minecraft_core::LookAnchor;
-    use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-    use std::num::NonZeroU32;
-
-    use mcrs_minecraft_engine_channel::SourceState;
-
-    fn handoff(label: Entity, position: DVec3) -> ToDim {
-        let source = SourceState {
-            level: CommandLevel::All,
-            player: None,
-            mob: None,
-            dimension: label,
-            position,
-            yaw: 0.0,
-            pitch: 0.0,
-            anchor: LookAnchor::Feet,
-        };
-        ToDim::Command(Box::new(CommandHandoff::single(
-            label,
-            PlayerSession(1),
-            "execute if block ~ ~ ~ stone".into(),
-            source,
-            1,
-        )))
-    }
 
     #[test]
     fn a_new_disk_set_before_a_close_in_the_same_frame_waits_for_that_close() {
@@ -1364,66 +1334,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_handoff_goes_to_the_cells_that_own_the_columns_of_its_sources() {
-        let label = Entity::PLACEHOLDER;
-        let mut cells = DimCells::default();
-        let first = cells.add(label, CellIndex(0), SubApp::new(), Placement::Inline);
-        let second = cells.add(label, CellIndex(1), SubApp::new(), Placement::Inline);
-        let partition = region_partition(NonZeroU32::MIN.saturating_add(1));
-        cells.divide(label, partition);
-        let cell_of = |position: DVec3| match partition.owner(column_key(ColumnPos::from(position)))
-        {
-            CellIndex(0) => first,
-            _ => second,
-        };
-        let west = DVec3::new(-8.0, 64.0, 8.0);
-        let east = DVec3::new(8.0, 64.0, 8.0);
-        assert_ne!(cell_of(west), cell_of(east), "x = 0 is a region boundary");
-
-        for position in [west, east] {
-            let split = cells.split(RoutedInput {
-                dim: label,
-                control: vec![handoff(label, position)],
-                serverbound: Vec::new(),
-                column_requests: Vec::new(),
-            });
-            let receivers: Vec<CellId> = split.keys().copied().collect();
-            assert_eq!(
-                receivers,
-                [cell_of(position)],
-                "the handoff at {position:?}"
-            );
-        }
-
-        let ToDim::Command(mut both) = handoff(label, west) else {
-            panic!("a command handoff");
-        };
-        both.sources.push(SourceState {
-            position: east,
-            ..both.origin.clone()
-        });
-        let split = cells.split(RoutedInput {
-            dim: label,
-            control: vec![ToDim::Command(both)],
-            serverbound: Vec::new(),
-            column_requests: Vec::new(),
-        });
-        for position in [west, east] {
-            let sources: Vec<DVec3> = split
-                .get(&cell_of(position))
-                .into_iter()
-                .flat_map(|input| &input.control)
-                .filter_map(|message| match message {
-                    ToDim::Command(handoff) => Some(handoff),
-                    _ => None,
-                })
-                .flat_map(|handoff| handoff.sources.iter().map(|source| source.position))
-                .collect();
-            assert_eq!(sources, [position], "the owner of {position:?}");
-        }
-    }
-
     fn column(inhabited_time: i64) -> StoredColumn {
         let mut column = StoredColumn::new(
             ChunkStatus::Full,
@@ -1432,58 +1342,5 @@ mod tests {
         );
         column.inhabited_time = inhabited_time;
         column
-    }
-
-    #[test]
-    fn the_store_keeps_the_write_of_the_owner_and_refuses_a_write_of_another_cell() {
-        let label = Entity::PLACEHOLDER;
-        let mut cells = DimCells::default();
-        let first = cells.add(label, CellIndex(0), SubApp::new(), Placement::Inline);
-        let second = cells.add(label, CellIndex(1), SubApp::new(), Placement::Inline);
-        let partition = region_partition(NonZeroU32::MIN.saturating_add(1));
-        cells.divide(label, partition);
-        let key = ColumnPos::new(0, 0);
-        let (owner, other) = match partition.owner(column_key(key)) {
-            CellIndex(0) => (first, second),
-            _ => (second, first),
-        };
-
-        for (cell, version) in [(owner, 1), (other, 2)] {
-            let mut output = DimOutput::default();
-            output.store_inputs.push(StoreInput::Put {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion(version),
-                    chunk: column(i64::try_from(version).unwrap_or_default()),
-                },
-            });
-            cells.outputs.push(DimTicked {
-                label,
-                cell,
-                output,
-            });
-        }
-        cells.send_to_stores();
-
-        let Some(dim) = cells.dims.get_mut(&label) else {
-            panic!("the dimension has no entry");
-        };
-        dim.send(owner, StoreInput::Get { key });
-        block_on(dim.store.answered());
-        let kept: Vec<(ChunkVersion, i64)> = dim
-            .store
-            .answers()
-            .filter_map(|answer| match answer.output {
-                StoreOutput::Found { chunk, .. } => {
-                    Some((chunk.version, chunk.chunk.inhabited_time))
-                }
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            kept,
-            [(ChunkVersion(1), 1)],
-            "the store kept a write from a cell that does not own the column"
-        );
     }
 }

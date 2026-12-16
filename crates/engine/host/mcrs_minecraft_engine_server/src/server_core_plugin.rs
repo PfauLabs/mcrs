@@ -2,7 +2,7 @@ use bevy_app::{App, AppExit, Plugin};
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_assets::packs::{BuiltinAsset, PackLayering, PackRoots};
 use mcrs_minecraft_engine_edge::MuxerPlacement;
-use mcrs_minecraft_engine_world::{VoxelServerPlugin, WorldCells};
+use mcrs_minecraft_engine_world::VoxelServerPlugin;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use std::num::NonZeroUsize;
 
@@ -16,7 +16,6 @@ pub struct ServerCorePlugin {
     pub builtin_assets: BuiltinAsset,
     pub local_packs: Vec<String>,
     pub worlds: Placement,
-    pub cells: WorldCells,
     pub muxer: Placement,
     pub compute_threads: Option<NonZeroUsize>,
 }
@@ -30,7 +29,6 @@ impl Default for ServerCorePlugin {
             builtin_assets: |_| None,
             local_packs: vec!["mcrs".to_owned()],
             worlds: Placement::Thread,
-            cells: WorldCells::default(),
             muxer: Placement::Thread,
             compute_threads: None,
         }
@@ -67,7 +65,6 @@ impl Plugin for ServerCorePlugin {
             .local_packs
             .extend(self.local_packs.iter().cloned());
         app.insert_resource(MuxerPlacement(self.muxer));
-        app.insert_resource(self.cells);
         app.add_plugins(VoxelServerPlugin {
             tick_rate: DEFAULT_TPS,
             owns_task_pools: self.owns_task_pools,

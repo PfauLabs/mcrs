@@ -1,14 +1,13 @@
 //! Loads the embedded server with bots over TCP and reports how long its ticks take.
 //!
 //! ```text
-//! cargo run --release -p mcrs_minecraft_server --example tick_load -- <bots> <inline|thread> [apart|together] [seconds] [dimensions] [thread|inline] [simulation] [cells]
+//! cargo run --release -p mcrs_minecraft_server --example tick_load -- <bots> <inline|thread> [apart|together] [seconds] [dimensions] [thread|inline] [simulation]
 //! ```
 //!
 //! `inline` ticks every world on the server thread, `thread` gives each world a thread.
 //! `thread|inline` places the muxer: on a thread of its own, the default, or inline on the server
 //! thread. `simulation` is the simulation distance of every dimension, 10 by default. Below the
-//! view distance of the bots, the view reaches past the hot area into cold space. `cells` is the
-//! number of cells of each dimension world, 1 by default; more cells divide each world by region.
+//! view distance of the bots, the view reaches past the hot area into cold space.
 //!
 //! The bots spread over the dimensions in turn: bot 0 in the overworld, bot 1 in the nether,
 //! bot 2 in the end, and so on. The bots
@@ -23,7 +22,6 @@
 //! each bot over the whole run, by the dimension the bot ends up in.
 #![recursion_limit = "256"]
 
-use std::num::NonZeroU32;
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -37,7 +35,6 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
-use mcrs_minecraft_engine_world::WorldCells;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket, anyhow};
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -105,9 +102,6 @@ fn main() -> anyhow::Result<()> {
         .filter(|distance| *distance != "-")
         .map(|distance| distance.parse())
         .transpose()?;
-    let cells: NonZeroU32 = args
-        .get(8)
-        .map_or(Ok(NonZeroU32::MIN), |count| count.parse())?;
     anyhow::ensure!(
         (1..=DIMENSIONS.len()).contains(&dimensions),
         "dimensions must be 1 to {}",
@@ -117,7 +111,6 @@ fn main() -> anyhow::Result<()> {
     let mut plugins = common::plugins();
     plugins.core.worlds = worlds;
     plugins.core.muxer = muxer;
-    plugins.core.cells = WorldCells { cells };
     plugins.worlds.default_op_level = 2;
     let mut app = App::new();
     app.add_plugins(plugins.build());
@@ -158,7 +151,7 @@ fn main() -> anyhow::Result<()> {
 
     let measured = times.get(times.len() / 3..).unwrap_or_default();
     println!(
-        "{worlds:?}, muxer {muxer:?}, {cells} cells a world, {spread:?}: {} of {bots} bots joined, {} columns received, {} ticks measured",
+        "{worlds:?}, muxer {muxer:?}, {spread:?}: {} of {bots} bots joined, {} columns received, {} ticks measured",
         counts.joined.load(Ordering::Relaxed),
         counts.columns.load(Ordering::Relaxed),
         measured.len()

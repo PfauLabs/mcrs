@@ -2,7 +2,6 @@ mod dimension_builders;
 mod dimension_bundle;
 mod dimension_plugin;
 mod server_loop;
-mod world_cells;
 mod world_placement;
 
 pub use dimension_builders::DimensionBuild;
@@ -15,5 +14,4 @@ pub use server_loop::VoxelServerPlugin;
 pub use server_loop::run_schedules_on_one_thread;
 pub use server_loop::run_server_loop;
 pub use server_loop::spawn_server_thread;
-pub use world_cells::WorldCells;
 pub use world_placement::WorldPlacement;

@@ -6,13 +6,12 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_engine_cell::{BoxPartition, CellIndex};
+use mcrs_engine_cell::CellIndex;
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::MemoryDisk;
 use tracing::{error, warn};
 
 use crate::assign_global_entity_id::assign_global_entity_id;
-use crate::cell_mail::CellMailPlugin;
 use crate::dim::DimSubAppHandle;
 use crate::dim_cells::{ColumnDisk, DimCells};
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
@@ -35,9 +34,7 @@ use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_engine_block::{
     BlockBreakPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
 };
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnTraceLog, ColumnTraceSink, OwnedColumns, region_partition,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, ColumnTraceSink};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStoreLink, ColumnStorePlugin, DimHeightmapPlugin,
@@ -48,7 +45,7 @@ use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::{
     DimensionBuild, DimensionBuilders, DimensionBundle, DimensionHostBuilder, DimensionPlugin,
-    WorldCells, WorldPlacement, run_schedules_on_one_thread,
+    WorldPlacement, run_schedules_on_one_thread,
 };
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_region_file::{RecordCompression, SynchronousWrites};
@@ -114,17 +111,6 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         });
 
     let traces_columns = app.world().contains_resource::<ColumnTraceSink>();
-    let cells = app
-        .world()
-        .get_resource::<WorldCells>()
-        .copied()
-        .unwrap_or_default();
-    let partition = region_partition(cells.cells);
-    if cells.cells.get() > 1 {
-        app.world_mut()
-            .get_resource_or_init::<DimCells>()
-            .divide(label_entity, partition);
-    }
     let cell = CellContext {
         type_config,
         has_sky,
@@ -133,13 +119,9 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         layering,
         label_entity,
         traces_columns,
-        cells,
-        partition,
     };
-    for index in (0..partition.cells().get()).map(CellIndex) {
-        let sub_app = build_cell_sub_app(app, request, &cell, index);
-        land_cell_sub_app(app, request, &cell, index, sub_app);
-    }
+    let sub_app = build_cell_sub_app(app, request, &cell);
+    land_cell_sub_app(app, request, &cell, sub_app);
     if let Some(mut cells) = app.world_mut().get_resource_mut::<DimCells>() {
         cells.set_disk(label_entity, disk);
     }
@@ -154,23 +136,14 @@ struct CellContext {
     layering: mcrs_minecraft_assets::packs::PackLayering,
     label_entity: Entity,
     traces_columns: bool,
-    cells: WorldCells,
-    partition: BoxPartition,
 }
 
-fn build_cell_sub_app(
-    app: &mut App,
-    request: &DimSpawnRequest,
-    cell: &CellContext,
-    index: CellIndex,
-) -> SubApp {
+fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellContext) -> SubApp {
     let &CellContext {
         type_config,
         has_sky,
         label_entity,
         traces_columns,
-        cells,
-        partition,
         ..
     } = cell;
     let roots = &cell.roots;
@@ -179,10 +152,6 @@ fn build_cell_sub_app(
     mcrs_minecraft_engine_registries::extract_registries(app.world(), sub_app.world_mut());
 
     sub_app.init_resource::<DimInbox>();
-    let owned = (cells.cells.get() > 1).then(|| OwnedColumns::new(partition, index));
-    if let Some(owned) = owned {
-        sub_app.add_plugins(CellMailPlugin { owned });
-    }
 
     register_cell_messages(&mut sub_app);
 
@@ -236,7 +205,7 @@ fn build_cell_sub_app(
     (rules.0)(&mut sub_app);
     sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
-    sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(owned));
+    sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(None));
 
     copy_host_resources(app.world(), &mut sub_app);
     if let Some(entropy) = app.world().get_resource::<LevelEntropy>() {
@@ -251,17 +220,15 @@ fn build_cell_sub_app(
     if let Some(builders) = app.world().get_resource::<DimensionBuilders>() {
         builders.build(app.world(), &build, &mut sub_app);
     }
-    if index == CellIndex(0) {
-        let hosts: Vec<DimensionHostBuilder> = app
-            .world()
-            .get_resource::<DimensionBuilders>()
-            .map(|builders| builders.hosts().to_vec())
-            .unwrap_or_default();
-        for host in hosts {
-            host(app.world_mut(), label_entity, &build, sub_app.world());
-        }
+    let hosts: Vec<DimensionHostBuilder> = app
+        .world()
+        .get_resource::<DimensionBuilders>()
+        .map(|builders| builders.hosts().to_vec())
+        .unwrap_or_default();
+    for host in hosts {
+        host(app.world_mut(), label_entity, &build, sub_app.world());
     }
-    switch_generation(app.world(), request, label_entity, index, &mut sub_app);
+    switch_generation(app.world(), request, label_entity, &mut sub_app);
     if let Some(plugins) = app.world().get_resource::<DimensionPlugins>() {
         plugins.build(&request.dimension, &mut sub_app);
     }
@@ -272,20 +239,12 @@ fn build_cell_sub_app(
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GenerationClaim;
 
-fn switch_generation(
-    host: &World,
-    request: &DimSpawnRequest,
-    label: Entity,
-    index: CellIndex,
-    sub_app: &mut SubApp,
-) {
+fn switch_generation(host: &World, request: &DimSpawnRequest, label: Entity, sub_app: &mut SubApp) {
     if host.get::<GenerationClaim>(label).is_none() {
-        if index == CellIndex(0) {
-            error!(
-                dimension = request.dimension.as_str(),
-                "no generator claims this dimension; it generates no column"
-            );
-        }
+        error!(
+            dimension = request.dimension.as_str(),
+            "no generator claims this dimension; it generates no column"
+        );
         return;
     }
     if let Some(mut store) = sub_app.world_mut().get_resource_mut::<ColumnStoreLink>() {
@@ -297,7 +256,6 @@ fn land_cell_sub_app(
     app: &mut App,
     request: &DimSpawnRequest,
     cell: &CellContext,
-    index: CellIndex,
     mut sub_app: SubApp,
 ) {
     let &CellContext {
@@ -348,7 +306,7 @@ fn land_cell_sub_app(
     }
     app.world_mut().get_resource_or_init::<DimCells>().add(
         label_entity,
-        index,
+        CellIndex(0),
         sub_app,
         placement.map_or(Placement::Inline, |placement| placement.0),
     );

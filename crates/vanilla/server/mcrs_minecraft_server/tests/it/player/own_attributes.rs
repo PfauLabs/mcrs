@@ -1,11 +1,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use bevy_app::App;
 use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
-use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -15,7 +13,6 @@ use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,
 };
@@ -40,9 +37,7 @@ use mcrs_minecraft_server::{
 };
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, replicated, sent_to};
-use crate::world::world_server::{
-    Holder, OVERWORLD, WorldServer, cell_worlds, holder, lockstep_tick, wait_for_generation, walk,
-};
+use crate::world::world_server::OVERWORLD;
 
 #[derive(Debug, PartialEq)]
 struct Entry {
@@ -347,93 +342,6 @@ fn atr_net_005_a_creative_player_gets_its_range_modifiers_after_the_login() {
     assert_eq!(updates[0].entity_id, entity_id);
     updates[0].entries.sort_by_key(|entry| entry.attribute);
     assert_eq!(updates[0].entries, creative_ranges());
-}
-
-fn held(app: &mut App, label: Entity, session: PlayerSession) -> (&mut World, Entity) {
-    let Holder { cell, player } = holder(app, label, session).expect("the player is in a cell");
-    (cell_worlds(app, label).swap_remove(cell), player)
-}
-
-fn set_sprinting(app: &mut App, label: Entity, session: PlayerSession, sprinting: bool) {
-    let (world, player) = held(app, label, session);
-    world
-        .get_mut::<PlayerSprinting>(player)
-        .unwrap()
-        .set_if_neq(PlayerSprinting(sprinting));
-}
-
-#[test]
-fn a_sprinter_that_crosses_a_cell_border_keeps_its_sprint_modifier_until_it_stops() {
-    let mut app = WorldServer {
-        cells: 2,
-        ..WorldServer::default()
-    }
-    .start();
-    let label = label_of(&app, OVERWORLD);
-    wait_for_generation(&mut app, label);
-    let mut join = |name, x| {
-        let arrival = Arrival {
-            uuid: Uuid::from_u128(u128::from(name == "Watcher") + 1),
-            name,
-            position: DVec3::new(x, 100.0, 8.5),
-            view_distance: 2,
-        };
-        let anchor = host_app::admit(&mut app, label, &arrival);
-        host_app::session_of(&app, anchor).unwrap()
-    };
-    let sprinter = join("Sprinter", -8.5);
-    let watcher = join("Watcher", 8.5);
-    for _ in 0..30 {
-        lockstep_tick(&mut app, label);
-    }
-    set_sprinting(&mut app, label, sprinter, true);
-    lockstep_tick(&mut app, label);
-    let west = holder(&mut app, label, sprinter).unwrap().cell;
-
-    walk(&mut app, label, sprinter, DVec3::new(16.0, 0.0, 0.0));
-    let mut crossed = Vec::new();
-    for _ in 0..10 {
-        crossed.extend(lockstep_tick(&mut app, label));
-    }
-    assert_ne!(holder(&mut app, label, sprinter).unwrap().cell, west);
-    assert_eq!(
-        own_updates(&sent_to(sprinter, crossed)),
-        [],
-        "a cell crossing tells the client nothing"
-    );
-    let (world, player) = held(&mut app, label, sprinter);
-    let speed = world
-        .get::<AttributeInstances>(player)
-        .unwrap()
-        .value(Attribute::MovementSpeed)
-        .unwrap();
-    assert_eq!(
-        speed.to_bits(),
-        (f64::from(0.1_f32) * (1.0 + f64::from(0.3_f32))).to_bits()
-    );
-
-    set_sprinting(&mut app, label, sprinter, false);
-    let mut stopped = Vec::new();
-    for _ in 0..2 {
-        stopped.extend(lockstep_tick(&mut app, label));
-    }
-
-    let entity_id = player_network_id(sprinter);
-    let updates: Vec<OwnUpdate> = tracked_updates(&sent_to(watcher, stopped))
-        .into_iter()
-        .filter(|update| update.entity_id == entity_id)
-        .collect();
-    assert_eq!(
-        updates,
-        [OwnUpdate {
-            entity_id,
-            entries: vec![Entry {
-                attribute: Attribute::MovementSpeed,
-                base: f64::from(0.1_f32),
-                modifiers: Vec::new(),
-            }],
-        }]
-    );
 }
 
 #[test]

@@ -1,4 +1,3 @@
-use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -19,7 +18,6 @@ use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_server::runner;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance, SentChunkView};
-use mcrs_minecraft_engine_world::WorldCells;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::{ColdLightLink, LightLink};
@@ -35,7 +33,6 @@ const PATIENCE: Duration = Duration::from_secs(120);
 
 pub struct WorldServer {
     pub worlds: Placement,
-    pub cells: u32,
     pub rules: DimensionBlockRules,
     pub save: Option<PathBuf>,
 }
@@ -44,7 +41,6 @@ impl Default for WorldServer {
     fn default() -> Self {
         Self {
             worlds: Placement::Inline,
-            cells: 1,
             rules: DimensionBlockRules::default(),
             save: None,
         }
@@ -57,9 +53,6 @@ impl WorldServer {
         plugins.core.asset_path = Some(ASSETS.to_owned());
         plugins.core.worlds = self.worlds;
         plugins.core.muxer = Placement::Inline;
-        plugins.core.cells = WorldCells {
-            cells: NonZeroU32::new(self.cells).expect("a world has a cell"),
-        };
         plugins.network.announce_on_lan = false;
         plugins.worlds.seed = 4;
         plugins.worlds.preset = "beta".to_owned();
@@ -172,27 +165,6 @@ pub fn spawn_viewer(
         .id()
 }
 
-pub struct Holder {
-    pub cell: usize,
-    pub player: Entity,
-}
-
-pub fn holder(app: &mut App, label: Entity, session: PlayerSession) -> Option<Holder> {
-    let mut found = None;
-    for (cell, world) in cell_worlds(app, label).into_iter().enumerate() {
-        let player = world
-            .query_filtered::<(Entity, &Owner), With<Player>>()
-            .iter(world)
-            .find(|(_, owner)| owner.0 == session)
-            .map(|(player, _)| player);
-        if let Some(player) = player {
-            assert!(found.is_none(), "two cells hold the player of {session:?}");
-            found = Some(Holder { cell, player });
-        }
-    }
-    found
-}
-
 pub fn place(
     app: &mut App,
     label: Entity,
@@ -200,9 +172,14 @@ pub fn place(
     pos: BlockPos,
     state: BlockStateId,
 ) {
-    let Holder { cell, .. } = holder(app, label, actor).expect("the actor is in the world");
-    let mut worlds = cell_worlds(app, label);
-    let world = worlds.swap_remove(cell);
+    let world = crate::host_app::world(app, label);
+    assert!(
+        world
+            .query_filtered::<&Owner, With<Player>>()
+            .iter(world)
+            .any(|owner| owner.0 == actor),
+        "the actor is in the world"
+    );
     let dimension = dimension_of(world);
     world
         .resource_mut::<Messages<BlockSetRequest>>()
@@ -213,24 +190,4 @@ pub fn place(
             flags: BlockUpdateFlags::ALL,
             recursion_left: BlockSetRequest::RECURSION_LIMIT,
         });
-}
-
-pub fn walk(app: &mut App, label: Entity, session: PlayerSession, by: DVec3) {
-    let Holder { cell, player } = holder(app, label, session).expect("the walker is in the world");
-    let mut worlds = cell_worlds(app, label);
-    worlds
-        .swap_remove(cell)
-        .get_mut::<Transform>(player)
-        .expect("the walker stands somewhere")
-        .translation += by;
-}
-
-pub fn position(app: &mut App, label: Entity, session: PlayerSession) -> DVec3 {
-    let Holder { cell, player } = holder(app, label, session).expect("the player is in the world");
-    let mut worlds = cell_worlds(app, label);
-    worlds
-        .swap_remove(cell)
-        .get::<Transform>(player)
-        .expect("the player stands somewhere")
-        .translation
 }

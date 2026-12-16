@@ -5,7 +5,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-use std::num::NonZeroU32;
 use std::str::FromStr;
 use std::time::{Duration, Instant};
 
@@ -23,7 +22,6 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::runner;
-use mcrs_minecraft_engine_world::WorldCells;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_light::LightLink;
@@ -104,9 +102,6 @@ fn start(seed: u64) -> App {
     plugins.core.asset_path = Some(ASSETS.to_owned());
     plugins.core.worlds = Placement::Inline;
     plugins.core.muxer = Placement::Inline;
-    plugins.core.cells = WorldCells {
-        cells: NonZeroU32::new(1).expect("one is not zero"),
-    };
     plugins.network.announce_on_lan = false;
     plugins.worlds.seed = seed;
     let mut app = App::new();

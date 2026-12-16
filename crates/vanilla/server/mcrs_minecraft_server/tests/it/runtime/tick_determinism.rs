@@ -171,7 +171,6 @@ fn world_hash(world: &mut World, hashed: Hashed) -> u64 {
 fn run(worlds: Placement, ticks: usize) -> Vec<u64> {
     let mut app = WorldServer {
         worlds,
-        cells: 2,
         ..WorldServer::default()
     }
     .start();

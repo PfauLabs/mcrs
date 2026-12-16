@@ -95,7 +95,6 @@ mod world {
     mod player_file;
     mod structure_assets;
     mod view_distance;
-    mod world_cells;
     pub(crate) mod world_server;
     mod worldgen_y_range_clamp;
 }
