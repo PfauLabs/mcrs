@@ -7,6 +7,11 @@ use std::io;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+const WORKSPACE_ROOT: &str = match option_env!("MCRS_WORKSPACE_ROOT") {
+    Some(root) => root,
+    None => concat!(env!("CARGO_MANIFEST_DIR"), "/../../.."),
+};
+
 const WEB_ASSETS: [&str; 8] = [
     "minecraft/version.json",
     "mcrs/block_definition",
@@ -27,7 +32,7 @@ fn main() -> io::Result<()> {
         return std::fs::write(&out, []);
     }
 
-    let assets = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
+    let assets = Path::new(WORKSPACE_ROOT).join("assets");
 
     let mut blob = Vec::new();
     let mut files = 0usize;
