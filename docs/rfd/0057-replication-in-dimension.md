@@ -210,8 +210,24 @@ data.
 3. for each subject in the order of its wire id:
    - for a viewer that already holds the subject: its signals, then its update, then the
      velocity of a hurt subject (TRK-UPD order, DMG-NET-003, DMG-NET-004);
-   - for a new viewer: the spawn bundle first, then the signals of the tick. A client drops a
-     signal for an id that it does not hold, so a signal before the spawn is lost.
+   - for a new viewer: the spawn bundle, then the signals of the tick, then the update, then the
+     velocity of a hurt subject. A client drops a signal for an id that it does not hold, so a
+     signal before the spawn is lost.
+
+The spawn bundle comes entirely from the last-sent state: the position base, the velocity, the
+angles, the entity data and the attributes. The update of the tick then moves every viewer, new
+or old, from that state to the current one, and the shared state advances once. A new viewer
+therefore gets the same update as the old viewers. Without it, the base would advance past the
+spawn of the new viewer, and its later relative moves would be wrong.
+
+Three cases in one tick follow from this order:
+
+- A subject that pairs and despawns in the same tick: the pairing system skips a despawned
+  subject, so the new viewer gets no spawn bundle, no signal and no removal.
+- A subject that a viewer loses and that despawns in the same tick: the viewer gets one removal
+  of the id, not two.
+- A subject that leaves and pairs again with the same viewer in the same tick, as at a respawn:
+  the removal of step 2 comes first, then the spawn bundle of step 3.
 
 Removal before spawn gives PLD-NET-005 for one id. The workers of the encode system write into
 buffers of their own. The system sorts the results by this key and appends them to `DimOutput`.
