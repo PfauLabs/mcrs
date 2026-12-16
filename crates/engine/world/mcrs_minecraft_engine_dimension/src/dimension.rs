@@ -1,5 +1,6 @@
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::prelude::{Component, ContainsEntity, Entity};
+use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::SectionPos;
@@ -41,6 +42,10 @@ impl DimensionTypeConfig {
             height,
             section_count: height >> SectionPos::BITS,
         }
+    }
+
+    pub fn of(file: &DimensionTypeFile) -> Self {
+        Self::new(file.min_y, file.height)
     }
 
     pub fn max_y(&self) -> i32 {

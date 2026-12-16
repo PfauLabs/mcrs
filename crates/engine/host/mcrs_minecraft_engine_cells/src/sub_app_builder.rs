@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, DimOpened, ForeignPlayers};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
-    DimensionTypeConfigs, DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave,
+    DimensionTypeId, HasSkyLight, HasWeather, LevelEntropy, WorldSave,
 };
 use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
@@ -55,12 +55,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
         dimension: request.dimension.as_str().to_owned(),
         dimension_type: request.dimension_type.number(),
     };
-    let type_config = app
-        .world()
-        .get_resource::<DimensionTypeConfigs>()
-        .and_then(|configs| configs.get(request.dimension_type))
-        .ok_or_else(unknown)?;
-    let (has_sky, has_weather) = {
+    let (type_config, has_sky, has_weather) = {
         let file = app
             .world()
             .get_resource::<CurrentRegistries>()
@@ -75,6 +70,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
             .ok_or_else(unknown)?;
         let (dimension_type, environment) = file.split();
         (
+            DimensionTypeConfig::of(file),
             dimension_type.has_skylight,
             DimensionEnvironment::of(&request.dimension, &dimension_type, &environment)
                 .can_have_weather,

@@ -1,6 +1,5 @@
 mod dimension;
 mod dimension_list;
-mod dimension_type_configs;
 mod entity_births;
 mod entity_ids;
 mod game_rules;
@@ -16,7 +15,6 @@ pub use dimension::HasSkyLight;
 pub use dimension::HasWeather;
 pub use dimension::InDimension;
 pub use dimension_list::DimensionList;
-pub use dimension_type_configs::DimensionTypeConfigs;
 pub use entity_births::EntityBirths;
 pub use entity_ids::CellEntityIds;
 pub use entity_ids::ENTITY_ID_RANGE_LEN;

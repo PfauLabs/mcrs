@@ -13,7 +13,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfigs};
+use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_item::{ItemHoverMap, Items, Text};
@@ -75,7 +75,6 @@ pub fn insert_registries(app: &mut App) {
         blocks.clone(),
         items.clone(),
     );
-    app.insert_resource(DimensionTypeConfigs::of(test_registries()));
 }
 
 pub fn dimension_type(name: impl std::fmt::Display) -> Id<DimensionType> {
