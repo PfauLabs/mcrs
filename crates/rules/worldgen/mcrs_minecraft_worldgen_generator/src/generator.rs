@@ -8,7 +8,7 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::placer::{
-    Modifier, OreBuffers, PlacerBuffers, Site, WorldGenVolume, place,
+    Modifier, OreBuffers, PlacerBuffers, Site, TreeBuffers, WorldGenVolume, place,
 };
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, bounding_box, zero_position_with_transform,
@@ -204,6 +204,7 @@ pub struct Run<'a> {
     pub moss_patch: Option<&'a Generator>,
     pub nested: &'a mut Vec<PlacerBuffers>,
     pub ore: &'a mut OreBuffers,
+    pub tree: &'a mut Vec<TreeBuffers>,
 }
 
 struct TreeRun<'r, 'a, 'c, C> {
@@ -285,7 +286,13 @@ impl Generator {
     ) -> bool {
         match self {
             Generator::Ore(ore) => place_modern_ore(ore, site, at, run.ore),
-            Generator::Tree(tree) => place_tree::<W>(tree, site, &mut TreeRun { run, carries }, at),
+            Generator::Tree(tree) => {
+                let mut buffers = run.tree.pop().unwrap_or_default();
+                let placed =
+                    place_tree::<W>(tree, site, &mut TreeRun { run, carries }, &mut buffers, at);
+                run.tree.push(buffers);
+                placed
+            }
             Generator::RandomSelector { features, default } => {
                 for (chance, nested) in features {
                     if site.rng.next_f32() < *chance {
@@ -312,7 +319,16 @@ impl Generator {
                 nested.place(run, site, at, carries)
             }
             Generator::FallenTree(tree) => {
-                place_fallen_tree(tree, site, &mut TreeRun { run, carries }, at)
+                let mut buffers = run.tree.pop().unwrap_or_default();
+                let placed = place_fallen_tree(
+                    tree,
+                    site,
+                    &mut TreeRun { run, carries },
+                    &mut buffers.decorator,
+                    at,
+                );
+                run.tree.push(buffers);
+                placed
             }
             Generator::RootSystem { config, feature } => {
                 place_root_system(config, site, at, |site, pos| {

@@ -13,7 +13,8 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_volume::VoxelStore;
 use mcrs_minecraft_worldgen_feature::placer::{
-    BoxRegion, DeniedAccesses, Predicate, Site, StateMask, WorldGenVolume, WorldStates, mask_of,
+    BoxRegion, DeniedAccesses, Predicate, Site, StateMask, TreeBuffers, WorldGenVolume,
+    WorldStates, mask_of,
 };
 use mcrs_minecraft_worldgen_feature::proto::Feature;
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
@@ -345,6 +346,7 @@ mod exhaustive {
         let mut covered = std::collections::BTreeSet::new();
         let mut compared = 0usize;
         let mut failures: Vec<String> = Vec::new();
+        let mut buffers = TreeBuffers::default();
         for case in &cases {
             let Some(tree) =
                 compiled(&case.feature, &blocks, &corpus).expect("a covered tree compiles")
@@ -366,7 +368,7 @@ mod exhaustive {
                 denied: &mut denied,
                 rng: &mut rng,
             };
-            let result = place_tree(&tree, &mut site, &mut entities, origin);
+            let result = place_tree(&tree, &mut site, &mut entities, &mut buffers, origin);
 
             let label = format!("{}@{}", case.feature, case.seed);
             if result != case.result {

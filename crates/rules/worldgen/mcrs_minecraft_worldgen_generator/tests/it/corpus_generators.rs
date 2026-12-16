@@ -169,7 +169,7 @@ fn a_pale_oak_runs_its_moss_patch() -> Checked {
     let (tables, program) = corpus_program()?;
     assert!(
         program
-            .run(&mut Vec::new(), &mut OreBuffers::default())
+            .run(&mut Vec::new(), &mut OreBuffers::default(), &mut Vec::new())
             .moss_patch
             .is_some(),
         "the decorator has no patch to run"

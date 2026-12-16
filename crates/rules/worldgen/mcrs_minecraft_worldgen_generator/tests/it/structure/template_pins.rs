@@ -21,7 +21,7 @@ mod exhaustive {
         let mut region = region(BlockPos::new(-16, 60, -16), BlockPos::new(31, 99, 31), 0)?;
         let world = region.world.clone();
         let mut buffers = FeatureBuffers::default();
-        let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
+        let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
         let mut rng = WorldgenRandom::new(7);
         let mut denied = DeniedAccesses::default();
         let placed = generator.place(

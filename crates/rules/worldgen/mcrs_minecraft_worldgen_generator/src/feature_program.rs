@@ -13,7 +13,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatures};
 use mcrs_minecraft_worldgen_feature::placer::{
-    FeatureRow, OreBuffers, PlacerBuffers, SurviveRules, WorldStates,
+    FeatureRow, OreBuffers, PlacerBuffers, SurviveRules, TreeBuffers, WorldStates,
 };
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
@@ -323,12 +323,14 @@ impl FeatureProgram {
         &'a self,
         nested: &'a mut Vec<PlacerBuffers>,
         ore: &'a mut OreBuffers,
+        tree: &'a mut Vec<TreeBuffers>,
     ) -> Run<'a> {
         Run {
             spawns: Vec::new(),
             moss_patch: self.moss_patch.as_deref(),
             nested,
             ore,
+            tree,
         }
     }
 

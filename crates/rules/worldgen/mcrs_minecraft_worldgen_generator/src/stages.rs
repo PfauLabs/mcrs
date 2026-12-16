@@ -222,6 +222,7 @@ impl FeatureDecoration {
             placer,
             nested,
             ore,
+            tree,
             slots,
             present,
         } = buffers;
@@ -262,7 +263,7 @@ impl FeatureDecoration {
             clip,
             seed: decoration_seed(self.seed as i64, origin.x, origin.z),
         };
-        let mut run = program.run(nested, ore);
+        let mut run = program.run(nested, ore, tree);
         for step in steps {
             let mut denied = DeniedAccesses::default();
             if let Err(error) = place_structures(

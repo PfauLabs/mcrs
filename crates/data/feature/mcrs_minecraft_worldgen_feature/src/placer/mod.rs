@@ -27,6 +27,7 @@ mod reach;
 mod site;
 mod states;
 mod survive;
+mod tree_buffers;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::{BoxRegion, with_site};
@@ -38,6 +39,10 @@ pub use reach::Reach;
 pub use site::Site;
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
 pub use survive::{SurviveFamily, SurviveRule, SurviveRules, family_of};
+pub use tree_buffers::{
+    DecoratorBuffers, FoliageAttachment, MAX_LEAF_DISTANCE, SetEntry, SetOrder, TreeBuffers,
+    TrunkFootprint,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GenerationKinds;
@@ -136,6 +141,7 @@ pub struct FeatureBuffers {
     pub ore: OreBuffers,
     pub slots: Vec<usize>,
     pub present: Vec<FixedBitSet>,
+    pub tree: Vec<TreeBuffers>,
 }
 
 pub fn place<W: WorldGenVolume, R: Random>(

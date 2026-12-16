@@ -669,7 +669,7 @@ mod exhaustive {
                 region.writes.clear();
                 let world = region.world.clone();
                 let mut buffers = FeatureBuffers::default();
-                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
                 let mut rng = WorldgenRandom::new(chunk.stream_seed as u64);
                 let mut denied = DeniedAccesses::default();
                 place_start(

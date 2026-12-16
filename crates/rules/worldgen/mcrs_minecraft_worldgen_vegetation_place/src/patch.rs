@@ -2,7 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_core::CaveSurface;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Site, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{SetOrder, Site, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -116,7 +116,9 @@ where
         }
     }
 
-    let surface = java_set_order(&found);
+    let mut order = SetOrder::default();
+    let mut surface = Vec::new();
+    java_set_order(&found, &mut order, &mut surface);
     if config.water == PatchWater::Dry {
         return surface;
     }
@@ -125,7 +127,8 @@ where
         .into_iter()
         .filter(|pos| !exposed(site, *pos))
         .collect();
-    let flooded = java_set_order(&dry);
+    let mut flooded = Vec::new();
+    java_set_order(&dry, &mut order, &mut flooded);
     for pos in &flooded {
         site.set(*pos, waterlogging.water);
     }

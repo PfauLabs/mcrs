@@ -882,7 +882,7 @@ mod exhaustive {
                 )?;
                 let world = region.world.clone();
                 let mut buffers = FeatureBuffers::default();
-                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let mut denied = DeniedAccesses::default();
                 let placed = place_element(
@@ -963,7 +963,7 @@ mod exhaustive {
                 )?;
                 let world = region.world.clone();
                 let mut buffers = FeatureBuffers::default();
-                let mut run = program.run(&mut buffers.nested, &mut buffers.ore);
+                let mut run = program.run(&mut buffers.nested, &mut buffers.ore, &mut buffers.tree);
                 let mut rng = WorldgenRandom::new(placement.seed as u64);
                 let mut denied = DeniedAccesses::default();
                 let placed = generator.place(

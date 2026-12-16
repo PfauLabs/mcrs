@@ -2,7 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_minecraft_worldgen_feature::placer::{Site, WorldGenVolume};
+use mcrs_minecraft_worldgen_feature::placer::{DecoratorBuffers, Site, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
@@ -29,10 +29,11 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
     tree: &CompiledFallenTree,
     site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
+    buffers: &mut DecoratorBuffers,
     origin: BlockPos,
 ) -> bool {
     let stump = place_log(tree, site, origin, None);
-    decorate(tree, &tree.stump_decorators, site, sink, &[stump]);
+    decorate(tree, &tree.stump_decorators, site, sink, &[stump], buffers);
 
     let direction = Direction::HORIZONTAL
         .get(site.rng.next_i32_bound(4) as usize)
@@ -59,7 +60,7 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
         logs.push(place_log(tree, site, pos, Some(direction)));
         pos += direction.normal();
     }
-    decorate(tree, &tree.log_decorators, site, sink, &logs);
+    decorate(tree, &tree.log_decorators, site, sink, &logs, buffers);
     true
 }
 
@@ -123,11 +124,12 @@ fn decorate<W: WorldGenVolume>(
     site: &mut Site<'_, W>,
     sink: &mut impl TreeSink<W>,
     logs: &[BlockPos],
+    buffers: &mut DecoratorBuffers,
 ) {
     if decorators.is_empty() {
         return;
     }
-    let mut context = DecoratorContext::new(site, &tree.tables, sink, logs, &[], &[]);
+    let mut context = DecoratorContext::new(site, &tree.tables, sink, logs, &[], &[], buffers);
     for decorator in decorators {
         decorator.place(&mut context);
     }
@@ -226,7 +228,13 @@ mod tests {
             denied: &mut denied,
             rng: &mut rng,
         };
-        assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
+        assert!(place_fallen_tree(
+            &tree,
+            &mut site,
+            &mut entities,
+            &mut DecoratorBuffers::default(),
+            ORIGIN,
+        ));
 
         let mut replay = WorldgenRandom::new(1234);
         replay.next_i32_bound(1);
@@ -272,7 +280,13 @@ mod tests {
             denied: &mut denied,
             rng: &mut rng,
         };
-        assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
+        assert!(place_fallen_tree(
+            &tree,
+            &mut site,
+            &mut entities,
+            &mut DecoratorBuffers::default(),
+            ORIGIN,
+        ));
         assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
         assert_eq!(
             volume.writes.len(),
