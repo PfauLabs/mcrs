@@ -13,6 +13,7 @@ use web_sys::{
 };
 
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
+use crate::index_layer::FONTS;
 use crate::{AssetObject, INDEX_OBJECTS, IndexLayer, RELEASE};
 
 const CACHE: &str = "mcrs-client-jar";
@@ -305,9 +306,15 @@ async fn store(cache: &Cache, key: &str, bytes: &mut [u8]) {
     }
 }
 
+fn wanted() -> impl Iterator<Item = &'static AssetObject<'static>> {
+    INDEX_OBJECTS
+        .iter()
+        .filter(|object| object.path.starts_with(FONTS))
+}
+
 pub async fn index_assets(objects: &str) -> IndexLayer {
     let promises = Array::new();
-    for object in INDEX_OBJECTS {
+    for object in wanted() {
         let url = object.url(objects);
         promises.push(&future_to_promise(async move {
             fetch_object(object, &url)
@@ -320,7 +327,7 @@ pub async fn index_assets(objects: &str) -> IndexLayer {
         .await
         .map(|settled| Array::from(&settled))
         .map_err(describe);
-    IndexLayer::gather(INDEX_OBJECTS.iter().enumerate().map(|(index, object)| {
+    IndexLayer::gather(wanted().enumerate().map(|(index, object)| {
         let body = match &settled {
             Ok(settled) => settled_body(&settled.get(index as u32)),
             Err(error) => Err(error.clone()),
