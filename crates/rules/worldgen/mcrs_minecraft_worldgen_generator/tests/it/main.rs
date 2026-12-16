@@ -19,6 +19,7 @@ mod carving {
     mod cell_fill;
 }
 mod feature {
+    mod feature_allocations;
     mod footprint;
     mod modern_features;
     mod rungs;

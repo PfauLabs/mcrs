@@ -12416,6 +12416,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_tree_place",
  "mcrs_minecraft_worldgen_underground_place",
  "mcrs_minecraft_worldgen_vegetation_place",
+ "mcrs_test_alloc",
  "mcrs_voxel",
  "rand_xoshiro",
  "rustc-hash 2.1.1",
