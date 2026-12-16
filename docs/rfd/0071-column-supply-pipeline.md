@@ -481,9 +481,20 @@ the throughput.
 
 The maintainer took this part in determination 6. The generator, the light stage and the store
 encoder put their tasks on one pool of the CPU count minus one threads. The `ChunkGen` pool and
-the light pool go. The store encoder uses the `AsyncComputeTaskPool` of Bevy now
-(`dim_cells.rs:201`-`:215`). Proposed: the one pool is that pool, and the application sets its
-size through `TaskPoolPlugin`.
+the light pool go.
+
+The one pool is the `AsyncComputeTaskPool` of Bevy. The store encoder already uses it
+(`dim_cells.rs:201`-`:215`), and the generator already spawned on a `bevy_tasks` pool. A pool of
+`rayon` would need a new owner that an engine crate and two vanilla crates share, so it is not
+taken. `TaskPoolPlugin` creates the pool. `ServerCorePlugin::background_threads` sets its size,
+and `MinecraftServerPlugins::with_thread_budget` sets that field. The default is the CPU count
+minus one. The generator and the light stages borrow the pool. They do not build a pool.
+
+The process has one set of threads for background work, and the tick keeps its own. The
+`ComputeTaskPool` stays: it runs the parallel systems of the tick, which are short and must not
+wait behind background work. The `IoTaskPool` keeps the size that Bevy gives it. A client that
+embeds the server owns the pools. Its `TaskPoolOptions` set the size of the one pool, and the
+meshing of the client shares that pool with the server.
 
 A pool task does not start a nested parallel iterator. The unit of parallel work is a task. A
 task that needs more parallel work splits it into more tasks for the dispatch thread.
@@ -494,15 +505,20 @@ cores. The light pool then became a pool that its stage owns, in place of a pool
 process-wide `OnceLock`. The rule of the paragraph before removes that cause: no task wakes a
 second pool from inside the pool.
 
-Today the process has 16 `ChunkGen` threads, 4 light threads, the `ColumnGen` thread, the
-`ChunkStore` thread and the cell threads on 16 CPUs. The pools compete with no order between them.
-One pool removes that competition. Each dispatch thread keeps its own order, and the look-ahead
+Before the step of the one pool, the process had 16 `ChunkGen` threads, 4 light threads, the
+`ColumnGen` thread, the `ChunkStore` thread and the cell threads on 16 CPUs. The pools competed
+with no order between them. One pool removes that competition. Each dispatch thread keeps its own order, and the look-ahead
 keeps the queue of the pool short.
 
 The cell threads are outside the pool. The pool has one CPU less than the machine, so that the
-tick threads keep one CPU. A light task of hot space (after a block edit) waits behind at most
-one look-ahead of tasks on the pool. A scenario with players and block edits measures that delay
-before anyone proposes a second pool for hot work.
+tick threads keep one CPU. The pool has no priority: it starts the tasks in the order of
+submission. A light task of hot space (after a block edit) thus waits behind the tasks that are
+queued before it. Each generator keeps at most one look-ahead queued, and its look-ahead is the
+thread count of the pool. Each light stage keeps at most `epochs_in_flight` epochs, which is also
+the thread count of the pool. The bound of the wait is the sum over all dimensions: one
+look-ahead of each generator and the epochs of both light stages of each dimension. A scenario
+with players and block edits measures that delay before anyone proposes a second pool for hot
+work.
 
 All dimensions share the pool. Each generator orders only its own work. A dimension with many
 ready tasks delays the tasks of another dimension by at most its look-ahead.
@@ -641,7 +657,7 @@ contain an idle gap. A time is in microseconds.
 | `receive_us` | the part of `busy_us` that accepted inputs |
 | `finish_us` | the part of `busy_us` that accepted the results of the tasks |
 | `dispatch_us`, `passes` | the part of `busy_us` in the dispatch passes, and the count of the passes |
-| `workers` | the threads of the pool `ChunkGen`; the look-ahead is equal to this count |
+| `workers` | the threads of the shared pool; the look-ahead is equal to this count |
 | `<kind>_tasks`, `<kind>_work_us` | for each kind `plan`, `fill`, `run`, `merge` and `pack`: the pool tasks that started, and the time that the finished tasks ran |
 | `fill_columns`, `fill_columns_max` | the columns of the fill tasks, and the most columns of one fill task |
 | `in_flight` | at the line: the pool tasks that did not end |

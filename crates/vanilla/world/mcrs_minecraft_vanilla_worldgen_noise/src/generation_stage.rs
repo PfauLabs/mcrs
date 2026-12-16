@@ -1,4 +1,4 @@
-use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
+use bevy_tasks::{Task, TaskPool};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
 use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
@@ -28,7 +28,6 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::future::Future;
 use std::mem;
-use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -149,24 +148,7 @@ impl StageOutput {
     }
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct SchedulerConfig {
-    pub(crate) num_threads: NonZeroUsize,
-}
-
 pub(crate) const GENERATION_ATTEMPTS: u8 = 3;
-
-pub(crate) fn available_threads() -> NonZeroUsize {
-    std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN.saturating_add(3))
-}
-
-impl Default for SchedulerConfig {
-    fn default() -> Self {
-        Self {
-            num_threads: available_threads(),
-        }
-    }
-}
 
 struct PackInputs {
     col: ColumnPos,
@@ -193,7 +175,6 @@ pub(crate) struct GenerationStage {
     answers: Vec<GenerationAnswer>,
     packing: FxHashSet<ColumnPos>,
     pub(crate) store: StagingStore,
-    pub(crate) config: SchedulerConfig,
     pub(crate) column_pool: Vec<ColumnBlocks>,
     pub(crate) fill_pool: Vec<FillWorker>,
     pub(crate) plan_pool: Vec<PlanBuffers>,
@@ -202,16 +183,12 @@ pub(crate) struct GenerationStage {
     pub(crate) parked: Vec<ColumnPos>,
     woken: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
-    pub(crate) pool: TaskPool,
+    pub(crate) pool: &'static TaskPool,
     pub(crate) supply: ColumnSupply,
 }
 
 impl GenerationStage {
-    pub(crate) fn new(config: SchedulerConfig, rows: Range<i32>) -> Self {
-        let pool = TaskPoolBuilder::new()
-            .thread_name("ChunkGen".to_string())
-            .num_threads(config.num_threads.get())
-            .build();
+    pub(crate) fn new(pool: &'static TaskPool, rows: Range<i32>) -> Self {
         Self {
             ctx: None,
             rows,
@@ -230,7 +207,6 @@ impl GenerationStage {
             answers: Vec::new(),
             packing: FxHashSet::default(),
             store: StagingStore::default(),
-            config,
             column_pool: Vec::new(),
             fill_pool: Vec::new(),
             plan_pool: Vec::new(),
@@ -244,21 +220,20 @@ impl GenerationStage {
         }
     }
 
+    pub(crate) fn workers(&self) -> usize {
+        self.pool.thread_num().max(1)
+    }
+
     pub(crate) fn look_ahead(&self) -> usize {
-        self.config.num_threads.get()
+        self.workers()
     }
 
     pub(crate) fn task_bound(&self) -> usize {
-        self.config
-            .num_threads
-            .get()
-            .saturating_add(self.look_ahead())
+        self.workers().saturating_add(self.look_ahead())
     }
 
     pub(crate) fn queued(&self) -> usize {
-        self.in_flight
-            .len()
-            .saturating_sub(self.config.num_threads.get())
+        self.in_flight.len().saturating_sub(self.workers())
     }
 
     fn has_room(&self) -> bool {
@@ -720,11 +695,7 @@ impl GenerationStage {
     }
 }
 
-fn pack(
-    ctx: &DimensionWorldgen,
-    rows: Range<i32>,
-    inputs: PackInputs,
-) -> GenerationAnswer {
+fn pack(ctx: &DimensionWorldgen, rows: Range<i32>, inputs: PackInputs) -> GenerationAnswer {
     let PackInputs {
         col,
         merged,
@@ -940,10 +911,10 @@ impl mcrs_engine_link::Stage for GenerationStage {
             plan_jobs,
             parked,
             store,
-            config,
+            pool,
             ..
         } = self;
-        let workers = config.num_threads.get();
+        let workers = pool.thread_num().max(1);
         supply.close(ended, window, || Gauges {
             workers,
             in_flight: in_flight.len(),
@@ -1064,7 +1035,12 @@ impl GenerationStage {
         self.plan_jobs.extend(self.jobs.drain(..));
     }
 
-    fn dispatch_ready(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<DimensionWorldgen>, ready: Ready) {
+    fn dispatch_ready(
+        &mut self,
+        step: &mut Step<'_, Self>,
+        ctx: &Arc<DimensionWorldgen>,
+        ready: Ready,
+    ) {
         let rungs = ctx.decoration.rung_count();
         let col = ready.col;
         match ready.candidate {
@@ -1111,7 +1087,12 @@ impl GenerationStage {
         self.in_flight.push(id, payload, task);
     }
 
-    fn spawn_plan(&mut self, step: &mut Step<'_, Self>, ctx: &Arc<DimensionWorldgen>, job: PlanJob) {
+    fn spawn_plan(
+        &mut self,
+        step: &mut Step<'_, Self>,
+        ctx: &Arc<DimensionWorldgen>,
+        job: PlanJob,
+    ) {
         let end = step.begin_task();
         let id = end.id();
         let ticket = job.ticket();

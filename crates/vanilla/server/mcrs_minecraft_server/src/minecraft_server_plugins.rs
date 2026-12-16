@@ -35,9 +35,6 @@ use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
 
-const LIGHT_SHARE_OF_BUDGET: usize = 3;
-const LIGHT_STAGES_PER_DIMENSION: usize = 2;
-
 pub struct MinecraftServerPlugins {
     pub core: ServerCorePlugin,
     pub worlds: DimensionWorldsPlugin,
@@ -73,15 +70,7 @@ impl MinecraftServerPlugins {
 
     #[must_use]
     pub fn with_thread_budget(mut self, threads: NonZeroUsize) -> Self {
-        let per_stage =
-            NonZeroUsize::new(threads.get() / LIGHT_SHARE_OF_BUDGET / LIGHT_STAGES_PER_DIMENSION)
-                .unwrap_or(NonZeroUsize::MIN);
-        let generation = threads
-            .get()
-            .saturating_sub(per_stage.get().saturating_mul(LIGHT_STAGES_PER_DIMENSION));
-        self.world_gen.threads_per_dimension =
-            NonZeroUsize::new(generation).unwrap_or(NonZeroUsize::MIN);
-        self.lighting.threads_per_stage = per_stage;
+        self.core.background_threads = Some(threads);
         self
     }
 

@@ -9628,7 +9628,6 @@ dependencies = [
  "mcrs_minecraft_volume_paletted",
  "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
- "rayon",
  "rustc-hash 2.1.1",
  "tracing",
 ]

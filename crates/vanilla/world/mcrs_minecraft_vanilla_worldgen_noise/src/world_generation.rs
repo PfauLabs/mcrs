@@ -1,11 +1,9 @@
-use std::num::NonZeroUsize;
-
 use bevy_app::AppExit;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
+use bevy_tasks::AsyncComputeTaskPool;
 use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_generation::{ColumnAnswers, ColumnRequests, claim_generation};
 use mcrs_minecraft_engine_world::DimensionBuild;
@@ -13,7 +11,7 @@ use mcrs_voxel::SectionPos;
 use tracing::error;
 
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{GenerationStage, SchedulerConfig, available_threads};
+use crate::generation_stage::GenerationStage;
 use crate::plan_dimensions::DimensionPlans;
 
 #[derive(Component)]
@@ -26,9 +24,6 @@ impl WorldGeneration {
         self.link.answered().await;
     }
 }
-
-#[derive(Resource, Clone, Copy)]
-pub(crate) struct GenerationThreads(pub(crate) NonZeroUsize);
 
 pub(crate) fn build_world_generation(
     host: &mut World,
@@ -45,12 +40,6 @@ pub(crate) fn build_world_generation(
     };
     let first = build.type_config.min_y >> SectionPos::BITS;
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
-    let threads = host
-        .get_resource::<GenerationThreads>()
-        .map_or_else(available_threads, |threads| threads.0);
-    let config = SchedulerConfig {
-        num_threads: threads,
-    };
     let rows = first..first.saturating_add(count);
     let Ok(mut entity) = host.get_entity_mut(label) else {
         return;
@@ -60,7 +49,12 @@ pub(crate) fn build_world_generation(
         host.write_message(AppExit::error());
         return;
     }
-    let mut stage = GenerationStage::new(config, rows);
+    let Some(pool) = AsyncComputeTaskPool::try_get() else {
+        error!(dimension = %build.dimension.location(), "the async compute pool is not set up, so the dimension does not generate");
+        host.write_message(AppExit::error());
+        return;
+    };
+    let mut stage = GenerationStage::new(pool, rows);
     stage.supply.name(build.dimension.location().to_string());
     let mut link = Link::new(stage, Placement::Thread);
     link.send(GenerationInput::Context(Box::new(worldgen)));

@@ -1,6 +1,6 @@
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig, top_of_ladder};
-use bevy_tasks::block_on;
+use crate::generation_stage::{GenerationStage, InFlightStage, top_of_ladder};
+use bevy_tasks::{TaskPool, TaskPoolBuilder, block_on};
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
@@ -25,7 +25,6 @@ use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, Stage, re
 use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker, fill_pooled};
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 fn stored(answer: GenerationAnswer) -> Option<StoredColumn> {
@@ -86,7 +85,16 @@ struct Drive {
 }
 
 fn machine_parallelism() -> usize {
-    SchedulerConfig::default().num_threads.get()
+    bevy_tasks::available_parallelism()
+}
+
+fn pool(threads: usize) -> &'static TaskPool {
+    Box::leak(Box::new(
+        TaskPoolBuilder::new()
+            .thread_name("ChunkGen".to_string())
+            .num_threads(threads)
+            .build(),
+    ))
 }
 
 const EVICT_FIRINGS: usize = 6;
@@ -140,9 +148,7 @@ fn force_eviction(
 fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region, usize) {
     let layout = dim.ctx.terrain.layout;
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(drive.threads).unwrap(),
-        },
+        pool(drive.threads),
         layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -524,9 +530,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     let rows = layout.section_ys();
     let mut link = Link::new(
         GenerationStage::new(
-            SchedulerConfig {
-                num_threads: NonZeroUsize::new(2).unwrap(),
-            },
+            pool(2),
             rows.clone(),
         ),
         placement,
@@ -583,9 +587,7 @@ fn a_fill_task_takes_the_owed_columns_of_its_group_on_any_pool() {
     let apart = ColumnPos::new(8, -8);
     for num_threads in [1, 64] {
         let mut stage = GenerationStage::new(
-            SchedulerConfig {
-                num_threads: NonZeroUsize::new(num_threads).unwrap(),
-            },
+            pool(num_threads),
             ctx.terrain.layout.section_ys(),
         );
         let mut end = InlineEnd::new();
@@ -619,7 +621,7 @@ fn a_fill_task_takes_the_owed_columns_of_its_group_on_any_pool() {
 #[test]
 fn a_column_that_left_every_view_is_abandoned() {
     let mut link = Link::new(
-        GenerationStage::new(SchedulerConfig::default(), 0..1),
+        GenerationStage::new(pool(machine_parallelism()), 0..1),
         Placement::Inline,
     );
     let stale = ColumnPos::new(100, 100);
@@ -647,9 +649,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(2).unwrap(),
-        },
+        pool(2),
         ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -682,9 +682,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(1).unwrap(),
-        },
+        pool(1),
         ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -725,9 +723,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
     );
     for centers in [[0, 1_000], [1_000, 2_000]] {
         let mut stage = GenerationStage::new(
-            SchedulerConfig {
-                num_threads: NonZeroUsize::new(1).unwrap(),
-            },
+            pool(1),
             ctx.terrain.layout.section_ys(),
         );
         let mut end = InlineEnd::new();
@@ -815,9 +811,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         let rows = ctx.terrain.layout.section_ys();
         ctx.terrain.program.biomes = overworld.terrain.program.biomes.clone();
         let mut stage = GenerationStage::new(
-            SchedulerConfig {
-                num_threads: NonZeroUsize::new(1).unwrap(),
-            },
+            pool(1),
             rows,
         );
         let mut end = InlineEnd::new();
@@ -861,9 +855,7 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
         "the neighbours of the column feed it"
     );
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(1).unwrap(),
-        },
+        pool(1),
         ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -931,9 +923,7 @@ fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
     );
     let done = top_of_ladder(ctx.decoration.rung_count());
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(1).unwrap(),
-        },
+        pool(1),
         ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -1118,7 +1108,7 @@ mod exhaustive {
 fn a_generated_monument_keeps_its_start_and_references_on_disk_and_when_asked_again() {
     let dim = fill_context(MONUMENT);
     let mut stage = GenerationStage::new(
-        SchedulerConfig::default(),
+        pool(machine_parallelism()),
         dim.ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
@@ -1158,7 +1148,7 @@ fn a_generated_monument_keeps_its_start_and_references_on_disk_and_when_asked_ag
     let neighbour = ColumnPos::new(column.x + 1, column.z);
     let mut link = Link::new(
         GenerationStage::new(
-            SchedulerConfig::default(),
+            pool(machine_parallelism()),
             dim.ctx.terrain.layout.section_ys(),
         ),
         Placement::Inline,
@@ -1297,11 +1287,9 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
         .chain([(3, 10), (2, 10)].into_iter().cycle().take(16))
         .chain([(1, 10), (0, settled)])
         .collect();
-    let serial = SchedulerConfig {
-        num_threads: NonZeroUsize::new(1).unwrap(),
-    };
+    let serial = pool(1);
     for (consumer, path) in [(Consumer::ModernOre, walk), (MINESHAFT, jump)] {
-        let spawner = leave_and_return(consumer, &path, serial.clone());
+        let spawner = leave_and_return(consumer, &path, serial);
         assert!(
             consumer != MINESHAFT || spawner,
             "the mineshaft's spawner did not reach any stored column"
@@ -1323,7 +1311,7 @@ fn expected_references(dim: &Dimension, col: ColumnPos) -> BTreeMap<String, BTre
     references
 }
 
-fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], config: SchedulerConfig) -> bool {
+fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], pool: &'static TaskPool) -> bool {
     let dim = fill_context(consumer);
     let ctx = &dim.ctx;
     assert!(
@@ -1332,7 +1320,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], config: Scheduler
     );
     let layout = ctx.terrain.layout;
     let rungs = ctx.decoration.rung_count();
-    let mut stage = GenerationStage::new(config, layout.section_ys());
+    let mut stage = GenerationStage::new(pool, layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let distance = 2;
@@ -1463,9 +1451,7 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
         .collect();
     let first = ColumnPos::new(dim.centre.x + radius, dim.centre.z + radius);
     let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            num_threads: NonZeroUsize::new(2).unwrap(),
-        },
+        pool(2),
         dim.ctx.terrain.layout.section_ys(),
     );
     let mut end = InlineEnd::new();
