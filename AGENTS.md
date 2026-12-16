@@ -80,7 +80,11 @@ any prefix and pays for nothing above it.
 
 Fixtures and developer tools live in `tools/`, outside the layers.
 
-- Logic lives in crates without Bevy; Bevy crates schedule it. This rule
+- Logic lives in crates without Bevy; Bevy crates schedule it. Such a crate
+  owns functions and formulas over borrowed data: `&T`, slices, iterators, or a
+  small read trait. A Bevy system passes its query (for example `query.iter()`)
+  straight in. A crate without Bevy holds no copy of ECS data: no table, roster,
+  snapshot or row runner that exists so that a kernel avoids a query. This rule
   does not ask for one crate for each operation. A `bevy`
   feature on a crate below layer 5 adds derives, at most one resource and one
   message, is off by default and adds no system.
@@ -191,8 +195,10 @@ and give any materialization exactly one owner and a stated cost model.
   adds only what the server has no use for: prediction state, last-sent values,
   interface state. A system that copies a client type into a shared component is
   a defect. `mcrs_minecraft_inventory_client` follows this rule with `Slots`.
-- A simulation partition is a **shard**, never a thread and never a "region". A
-  shard step is a library call on a kernel without Bevy.
+- A dimension is one world. Gameplay state lives on the entities and chunks of
+  that world, never in global shared mutable state, so that a later split into
+  shards stays possible. What crosses a world goes through
+  `DimInput`/`DimOutput`. Do not build a shard, a cell or a halo before an RFD.
 
 Only the maintainer grants an exception to any of these. A measurement is the
 evidence for the request. Put the measurement in the pull request body. Do not
