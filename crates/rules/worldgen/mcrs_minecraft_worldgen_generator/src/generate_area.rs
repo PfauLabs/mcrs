@@ -8,8 +8,8 @@ use mcrs_minecraft_worldgen_seed_map::StructureIndex;
 
 use crate::stages::FeatureDecoration;
 use mcrs_minecraft_worldgen_staging::{
-    ColumnBlocks, FilledSnapshot, PlaceBuffers, StagingStore, ladder_reach, merge_column,
-    run_region,
+    ColumnBlocks, FilledSnapshot, PlaceBuffers, RungMerge, StagingStore, ladder_reach,
+    merge_column, run_region,
 };
 use mcrs_minecraft_worldgen_terrain::{
     ColumnFillError, FillGroup, FillWorker, GenerationPlanner, PlanBuffers, TerrainContext,
@@ -77,7 +77,8 @@ pub fn generate_area(
             }
         }
         for col in Bounds::around(min, max, reach).columns() {
-            let Some((base, deltas)) = store.take_merge(col, rung) else {
+            let Some(RungMerge::Pending { base, deltas }) = store.carry_or_take_merge(col, rung)
+            else {
                 continue;
             };
             let merged = merge_column(

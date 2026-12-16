@@ -285,17 +285,6 @@ impl StagingStore {
         Some(RungMerge::Pending { base, deltas })
     }
 
-    pub fn take_merge(
-        &mut self,
-        col: ColumnPos,
-        rung: usize,
-    ) -> Option<(Arc<FilledSnapshot>, Vec<Arc<ColumnDelta>>)> {
-        let base = self.base(col, rung).cloned()?;
-        let deltas = self.deltas(col, rung);
-        self.release_base(col, rung);
-        Some((base, deltas))
-    }
-
     pub fn commit_merge(&mut self, col: ColumnPos, rung: usize, merged: Arc<FilledSnapshot>) {
         self.insert_staged(col, rung, merged);
         self.set_stage(col, Stage::Merged(rung as u8));
