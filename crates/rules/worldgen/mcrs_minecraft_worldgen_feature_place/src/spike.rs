@@ -196,12 +196,7 @@ mod tests {
             }
         }
         assert_eq!(rng, replay, "shape, rim, then one draw per diagonal root");
-        assert!(
-            volume
-                .written()
-                .iter()
-                .all(|(_, state)| *state == PACKED_ICE)
-        );
+        assert!(volume.writes.iter().all(|(_, state)| *state == PACKED_ICE));
     }
 
     #[test]
@@ -221,7 +216,7 @@ mod tests {
             &cfg, site, ORIGIN
         )));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     mod exhaustive {
@@ -236,7 +231,8 @@ mod tests {
                 with_site(&mut volume, &mut rng, |site| {
                     place_spike(&cfg, site, ORIGIN)
                 });
-                for ((x, _, z), _) in &volume.written() {
+                for (pos, _) in &volume.writes {
+                    let (x, z) = (pos.x, pos.z);
                     assert!(
                         (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                         "write at {x},{z} left the volume on seed {seed}"

@@ -934,16 +934,13 @@ pub(crate) mod tests {
             place_speleothem_cluster(&cluster(), site, BlockPos::new(0, 15, 0))
         }));
         let grown = volume
-            .written()
+            .writes
             .iter()
             .filter(|(_, state)| state.0 >= POINTED)
             .count();
         assert!(grown > 0, "a full-density cluster grows something");
         assert!(
-            volume
-                .written()
-                .iter()
-                .any(|(_, state)| *state == DRIPSTONE),
+            volume.writes.iter().any(|(_, state)| *state == DRIPSTONE),
             "the layer under each end is replaced with the base block"
         );
         assert_eq!(rng.next_java_long(), CLUSTER_PIN);
@@ -969,16 +966,17 @@ pub(crate) mod tests {
             |site| { place_speleothem_cluster(&config, site, BlockPos::new(0, 15, 0)) }
         ));
 
-        let written = volume.written();
+        let written = volume.writes;
         let grown: Vec<_> = written
             .iter()
             .filter(|(_, state)| state.0 >= POINTED)
             .collect();
         assert!(!grown.is_empty());
-        for ((_, y, _), state) in grown {
+        for (pos, state) in grown {
+            let y = pos.y;
             let index = (state.0 - POINTED) % ATTACHED;
             assert!(index >= 10, "only downward states: {state:?} at y {y}");
-            assert_eq!(state.0 >= POINTED + ATTACHED, *y == 19, "attached at y {y}");
+            assert_eq!(state.0 >= POINTED + ATTACHED, y == 19, "attached at y {y}");
         }
     }
 
@@ -1031,11 +1029,6 @@ pub(crate) mod tests {
             &mut WorldgenRandom::new(0x1234_5678),
             |site| { place_large_speleothem(&dripstone(), site, BlockPos::new(0, 20, 0)) }
         ));
-        assert!(
-            volume
-                .written()
-                .iter()
-                .any(|(_, state)| *state == DRIPSTONE)
-        );
+        assert!(volume.writes.iter().any(|(_, state)| *state == DRIPSTONE));
     }
 }

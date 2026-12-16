@@ -254,18 +254,18 @@ mod tests {
         );
 
         let rooted = volume
-            .written()
+            .writes
             .iter()
             .filter(|(_, state)| *state == ROOTED)
             .count();
         assert!(rooted > 0, "the column under the tree is rooted");
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((_, y, _), state)| *state != ROOTED || (ORIGIN.y..SURFACE).contains(y)),
+                .all(|(pos, state)| *state != ROOTED || (ORIGIN.y..SURFACE).contains(&pos.y)),
             "rooted dirt stays between the origin and the tree: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 
@@ -281,7 +281,7 @@ mod tests {
             ORIGIN,
             |_, _| panic!("no tree is planted")
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(rng, before, "and it draws nothing");
     }
 
@@ -300,6 +300,6 @@ mod tests {
             }
         )));
         assert!(attempts > 0, "the nested feature was offered a position");
-        assert!(volume.written().is_empty(), "{:?}", volume.written());
+        assert!(volume.writes.is_empty(), "{:?}", volume.writes);
     }
 }

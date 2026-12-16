@@ -284,7 +284,7 @@ mod tests {
         let mut replay = WorldgenRandom::new(77);
         replay.next_i32_bound(1);
         assert_eq!(rng, replay, "only the provider draws");
-        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), FLOWER)]);
+        assert_eq!(volume.writes, vec![(AT, FLOWER)]);
     }
 
     #[test]
@@ -298,10 +298,10 @@ mod tests {
 
         assert_eq!(rng, before, "a simple provider draws nothing");
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y, AT.z), TALL_LOWER),
-                ((AT.x, AT.y + 1, AT.z), TALL_UPPER),
+                (AT, TALL_LOWER),
+                (BlockPos::new(AT.x, AT.y + 1, AT.z), TALL_UPPER),
             ]
         );
     }
@@ -317,10 +317,10 @@ mod tests {
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y, AT.z), TALL_WET_LOWER),
-                ((AT.x, AT.y + 1, AT.z), TALL_WET_UPPER),
+                (AT, TALL_WET_LOWER),
+                (BlockPos::new(AT.x, AT.y + 1, AT.z), TALL_WET_UPPER),
             ]
         );
     }
@@ -333,10 +333,10 @@ mod tests {
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y, AT.z), TALL_WET_LOWER),
-                ((AT.x, AT.y + 1, AT.z), TALL_UPPER),
+                (AT, TALL_WET_LOWER),
+                (BlockPos::new(AT.x, AT.y + 1, AT.z), TALL_UPPER),
             ]
         );
     }
@@ -349,7 +349,7 @@ mod tests {
             let mut rng = WorldgenRandom::new(1);
 
             assert!(!place(&cfg, &mut volume, &mut rng, AT));
-            assert!(volume.written().is_empty());
+            assert!(volume.writes.is_empty());
         }
     }
 
@@ -362,7 +362,7 @@ mod tests {
 
         assert!(!place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(rng, before, "an empty weighted list draws nothing");
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 }
 

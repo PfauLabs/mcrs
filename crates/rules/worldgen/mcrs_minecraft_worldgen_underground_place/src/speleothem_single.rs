@@ -145,7 +145,7 @@ mod tests {
 
         assert!(!place(&config, &mut volume, &mut rng));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -201,11 +201,11 @@ mod tests {
 
         let down = |thickness: usize| VoxelId(POINTED.0 + 10 + thickness as u16 * 2);
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y + 1, AT.z), BASE),
-                ((AT.x, AT.y, AT.z), down(FRUSTUM)),
-                ((AT.x, AT.y - 1, AT.z), down(TIP)),
+                (BlockPos::new(AT.x, AT.y + 1, AT.z), BASE),
+                (AT, down(FRUSTUM)),
+                (BlockPos::new(AT.x, AT.y - 1, AT.z), down(TIP)),
             ]
         );
     }
@@ -224,10 +224,10 @@ mod tests {
         assert!(place(&config, &mut volume, &mut rng));
 
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y - 1, AT.z), BASE),
-                ((AT.x, AT.y, AT.z), VoxelId(POINTED.0 + TIP as u16 * 2 + 1)),
+                (BlockPos::new(AT.x, AT.y - 1, AT.z), BASE),
+                (AT, VoxelId(POINTED.0 + TIP as u16 * 2 + 1)),
             ]
         );
     }
@@ -249,10 +249,10 @@ mod tests {
         assert!(place(&config, &mut volume, &mut rng));
 
         let base: Vec<_> = volume
-            .written()
+            .writes
             .iter()
             .filter(|(_, state)| *state == BASE)
-            .map(|(at, _)| *at)
+            .map(|(at, _)| (at.x, at.y, at.z))
             .collect();
         assert_eq!(base, vec![stone[0], stone[2], stone[1]]);
     }

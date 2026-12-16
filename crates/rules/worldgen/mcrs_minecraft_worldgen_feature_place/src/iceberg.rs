@@ -482,9 +482,10 @@ mod tests {
                 assert!(with_site(&mut volume, &mut rng, |site| place_iceberg(
                     &cfg, site, ORIGIN
                 )));
-                for ((x, y, z), _) in &volume.written() {
+                for (pos, _) in &volume.writes {
+                    let (x, y, z) = (pos.x, pos.y, pos.z);
                     assert!(
-                        *y <= SEA_LEVEL + over_water && *y > SEA_LEVEL - under_water,
+                        y <= SEA_LEVEL + over_water && y > SEA_LEVEL - under_water,
                         "seed {seed} wrote at y {y}, outside {} .. {}",
                         SEA_LEVEL - under_water,
                         SEA_LEVEL + over_water
@@ -495,10 +496,7 @@ mod tests {
                     );
                 }
                 assert!(
-                    volume
-                        .written()
-                        .iter()
-                        .any(|(_, state)| *state == PACKED_ICE),
+                    volume.writes.iter().any(|(_, state)| *state == PACKED_ICE),
                     "seed {seed} produced no ice at all"
                 );
             }

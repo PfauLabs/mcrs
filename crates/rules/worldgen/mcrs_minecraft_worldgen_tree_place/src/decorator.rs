@@ -783,7 +783,7 @@ mod tests {
         assert!(
             placed
                 .volume
-                .written()
+                .writes
                 .iter()
                 .all(|(_, state)| (50..54).contains(&state.0)),
             "only vines are written"
@@ -805,10 +805,10 @@ mod tests {
         );
         let hanging: Vec<i32> = placed
             .volume
-            .written()
+            .writes
             .iter()
-            .filter(|((x, _, z), _)| *x == -1 && *z == 0)
-            .map(|((_, y, _), _)| *y)
+            .filter(|(pos, _)| pos.x == -1 && pos.z == 0)
+            .map(|(pos, _)| pos.y)
             .collect();
         assert_eq!(hanging, [70, 69, 68, 67, 66]);
     }
@@ -897,9 +897,9 @@ mod tests {
                 }
             },
         );
-        for ((_, y, _), state) in &placed.volume.written() {
+        for (pos, state) in &placed.volume.writes {
             assert_eq!(*state, GRASS);
-            assert_eq!(*y, 64, "grass sits one above the solid block it found");
+            assert_eq!(pos.y, 64, "grass sits one above the solid block it found");
             volume_writes += 1;
         }
         assert!(volume_writes > 0, "the tries must land somewhere");
@@ -927,7 +927,7 @@ mod tests {
         assert!(
             placed
                 .volume
-                .written()
+                .writes
                 .iter()
                 .all(|(_, state)| (10..22).contains(&state.0))
         );
@@ -953,7 +953,7 @@ mod tests {
                 }
             },
         );
-        assert_eq!(placed.volume.written().len(), 3);
+        assert_eq!(placed.volume.writes.len(), 3);
     }
 
     #[test]
@@ -979,7 +979,7 @@ mod tests {
             },
         );
         assert_eq!(
-            placed.volume.written().len(),
+            placed.volume.writes.len(),
             1,
             "the first leaf blacklists the box the other two would land in"
         );
@@ -1011,9 +1011,9 @@ mod tests {
         assert!(
             placed
                 .volume
-                .written()
+                .writes
                 .iter()
-                .all(|((_, y, _), state)| (64..68).contains(y) && (30..38).contains(&state.0))
+                .all(|(pos, state)| (64..68).contains(&pos.y) && (30..38).contains(&state.0))
         );
     }
 
@@ -1045,7 +1045,7 @@ mod tests {
                 }
             },
         );
-        assert_eq!(placed.volume.written(), [((0, 65, 0), HEART)]);
+        assert_eq!(placed.volume.writes, [(BlockPos::new(0, 65, 0), HEART)]);
     }
 
     #[test]
@@ -1065,9 +1065,9 @@ mod tests {
             },
         );
         assert!(
-            placed.volume.written().len() >= 4 * 21 && placed.volume.written().len() % 21 == 0,
+            placed.volume.writes.len() >= 4 * 21 && placed.volume.writes.len() % 21 == 0,
             "a simple provider never declines, so every circle writes all 21 of its cells: {}",
-            placed.volume.written().len()
+            placed.volume.writes.len()
         );
     }
 
@@ -1092,8 +1092,8 @@ mod tests {
             },
         );
         assert_eq!(
-            placed.volume.written(),
-            [((0, 66, 0), MOSS_TIP)],
+            placed.volume.writes,
+            [(BlockPos::new(0, 66, 0), MOSS_TIP)],
             "the log below stops the hanger at once"
         );
     }

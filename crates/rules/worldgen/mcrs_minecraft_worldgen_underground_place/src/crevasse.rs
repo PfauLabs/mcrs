@@ -402,6 +402,6 @@ mod tests {
     fn a_crevasse_too_close_to_the_bottom_writes_nothing() {
         let mut volume = BoxRegion::arena();
         assert!(!place(&mut volume, BlockPos::new(0, -64 + 8, 0)));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 }

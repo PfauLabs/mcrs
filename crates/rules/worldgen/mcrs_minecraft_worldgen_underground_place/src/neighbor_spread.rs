@@ -121,11 +121,11 @@ mod tests {
         }
         assert_eq!(rng, replay, "three offsets an attempt, and nothing else");
 
-        assert_eq!(volume.written()[0], ((AT.x, AT.y, AT.z), GLOWSTONE));
+        assert_eq!(volume.writes[0], (AT, GLOWSTONE));
         assert!(
-            volume.written().len() > 1,
+            volume.writes.len() > 1,
             "the seed block should have grown neighbours: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 
@@ -140,8 +140,8 @@ mod tests {
         place(&cfg, &mut volume, &mut rng);
 
         assert_eq!(
-            volume.written(),
-            vec![((AT.x, AT.y, AT.z), GLOWSTONE)],
+            volume.writes,
+            vec![(AT, GLOWSTONE)],
             "the candidate above the origin sits between two glowstones"
         );
     }

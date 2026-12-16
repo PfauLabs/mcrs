@@ -70,6 +70,6 @@ mod tests {
             rng: &mut rng,
         };
         assert!(place_vines(&cfg, &mut site, AT));
-        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), cfg[2])]);
+        assert_eq!(volume.writes, vec![(AT, cfg[2])]);
     }
 }

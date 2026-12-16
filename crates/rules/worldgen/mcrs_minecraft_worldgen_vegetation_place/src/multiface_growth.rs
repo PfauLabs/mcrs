@@ -313,8 +313,8 @@ mod tests {
         assert_eq!(rng, replay, "four shuffle draws, one float, five more");
 
         assert_eq!(
-            volume.written()[0],
-            ((AT.x, AT.y, AT.z), growth(1 << Direction::Up as u8, false)),
+            volume.writes[0],
+            (AT, growth(1 << Direction::Up as u8, false)),
             "the lichen takes the face it found stone on"
         );
     }
@@ -345,7 +345,7 @@ mod tests {
             }
         }
         assert_eq!(rng, replay, "one shuffle per search direction");
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -363,11 +363,8 @@ mod tests {
                 place_multiface_growth(&cfg, site, AT)
             }));
             assert_eq!(
-                volume.written()[0],
-                (
-                    (AT.x, AT.y, AT.z),
-                    growth(1 << Direction::Up as u8, waterlogged)
-                ),
+                volume.writes[0],
+                (AT, growth(1 << Direction::Up as u8, waterlogged)),
                 "{water:?}"
             );
         }
@@ -386,15 +383,15 @@ mod tests {
         assert!(!on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
             spread_toward(&cfg, site, state, AT, Direction::Up, Direction::Down)
         }));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
 
         assert!(on_site(&mut volume, &mut WorldgenRandom::new(0), |site| {
             spread_toward(&cfg, site, state, AT, Direction::Up, Direction::North)
         }));
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![(
-                (AT.x, AT.y, AT.z),
+                AT,
                 growth(
                     1 << Direction::Up as u8 | 1 << Direction::North as u8,
                     false

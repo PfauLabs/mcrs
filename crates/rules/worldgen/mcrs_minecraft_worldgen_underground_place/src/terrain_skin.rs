@@ -365,8 +365,11 @@ mod tests {
             .filter(|(dx, dz)| dx * dx + dz * dz <= radius * radius)
             .flat_map(|(dx, dz)| [(dx, 31, dz), (dx, 30, dz), (dx, 29, dz)])
             .collect();
-        let mut written: Vec<(i32, i32, i32)> =
-            volume.written().iter().map(|(pos, _)| *pos).collect();
+        let mut written: Vec<(i32, i32, i32)> = volume
+            .writes
+            .iter()
+            .map(|(pos, _)| (pos.x, pos.y, pos.z))
+            .collect();
         let mut wanted = expected.clone();
         written.sort_unstable();
         wanted.sort_unstable();
@@ -374,7 +377,7 @@ mod tests {
             written, wanted,
             "half_height 1 reaches one above the origin and two below"
         );
-        assert!(volume.written().iter().all(|(_, state)| *state == CLAY));
+        assert!(volume.writes.iter().all(|(_, state)| *state == CLAY));
     }
 
     #[test]
@@ -399,7 +402,7 @@ mod tests {
             site,
             BlockPos::new(0, 30, 0)
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
 
         let mut replay = seeded();
         radius.sample(&mut replay);
@@ -439,11 +442,11 @@ mod tests {
         assert_eq!(rng, replay);
 
         assert_eq!(
-            volume.written().first().map(|(pos, _)| *pos),
-            Some((0, 30, 0)),
+            volume.writes.first().map(|(pos, _)| *pos),
+            Some(BlockPos::new(0, 30, 0)),
             "the seed goes down before the attempts start"
         );
-        assert!(volume.written().iter().all(|(_, state)| *state == BLUE_ICE));
+        assert!(volume.writes.iter().all(|(_, state)| *state == BLUE_ICE));
     }
 
     #[test]
@@ -464,7 +467,7 @@ mod tests {
                 )),
                 "{origin} should be refused"
             );
-            assert!(volume.written().is_empty());
+            assert!(volume.writes.is_empty());
             assert_eq!(rng, before);
         }
     }
@@ -500,14 +503,13 @@ mod tests {
         }
         assert_eq!(rng, replay, "a radius of one is a cube of twenty-seven");
 
-        assert!(volume.written().iter().all(|(_, state)| *state == MAGMA));
+        assert!(volume.writes.iter().all(|(_, state)| *state == MAGMA));
         assert!(
-            volume
-                .written()
-                .iter()
-                .all(|((x, y, z), _)| { x.abs() <= 1 && z.abs() <= 1 && (29..=31).contains(y) }),
+            volume.writes.iter().all(|(pos, _)| {
+                pos.x.abs() <= 1 && pos.z.abs() <= 1 && (29..=31).contains(&pos.y)
+            }),
             "the cube is centred on the floor at y=30: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 
@@ -520,7 +522,7 @@ mod tests {
         assert!(!on_site(&mut volume, &mut rng, |site| {
             place_underwater_magma(&cfg, site, BlockPos::new(0, 34, 0))
         }));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
 
@@ -597,9 +599,9 @@ mod tests {
         );
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, _, z), _)| (0..16).contains(x) && (0..16).contains(z)),
+                .all(|(pos, _)| (0..16).contains(&pos.x) && (0..16).contains(&pos.z)),
             "the footprint is the column and nothing else"
         );
     }
@@ -610,7 +612,7 @@ mod tests {
         assert!(on_site(&mut volume, &mut seeded(), |site| {
             place_freeze_top_layer(&cfg, site, BlockPos::new(0, 0, 0))
         }));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]

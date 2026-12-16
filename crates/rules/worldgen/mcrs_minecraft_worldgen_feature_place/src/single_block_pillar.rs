@@ -79,7 +79,7 @@ mod tests {
         }));
 
         let floor = volume.extent().min_y;
-        let written: Vec<i32> = volume.written().iter().map(|((_, y, _), _)| *y).collect();
+        let written: Vec<i32> = volume.writes.iter().map(|(pos, _)| pos.y).collect();
         assert_eq!(written, (floor..=AT.y).rev().collect::<Vec<_>>());
         assert_eq!(capped, vec![BlockPos::from(AT.with_y(floor))]);
 
@@ -110,7 +110,7 @@ mod tests {
         }));
 
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(capped, vec![AT + IVec3::Y]);
     }
 
@@ -131,7 +131,7 @@ mod tests {
         let mut replay = WorldgenRandom::new(2);
         replay.next_f32();
         assert_eq!(rng, replay);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(capped, vec![AT + IVec3::Y]);
     }
 }

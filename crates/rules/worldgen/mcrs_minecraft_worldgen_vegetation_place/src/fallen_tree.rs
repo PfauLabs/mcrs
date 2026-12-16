@@ -275,10 +275,10 @@ mod tests {
         assert!(place_fallen_tree(&tree, &mut site, &mut entities, ORIGIN));
         assert_eq!(volume.voxel_in_area(ORIGIN), LOG);
         assert_eq!(
-            volume.written().len(),
+            volume.writes.len(),
             1,
             "only the stump: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 }

@@ -701,7 +701,7 @@ mod tests {
 
         assert!(!place(&config(), &mut volume, &mut rng, AT));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -712,11 +712,11 @@ mod tests {
 
         assert!(place(&config, &mut volume, &mut rng, AT));
 
-        let (down_face, _) = (config.vein.faces_of(volume.written()[0].1)).expect("a vein first");
+        let (down_face, _) = (config.vein.faces_of(volume.writes[0].1)).expect("a vein first");
         assert_eq!(down_face, face_bit(Direction::Down));
-        assert_eq!(volume.written()[0].0, (AT.x, AT.y, AT.z));
+        assert_eq!(volume.writes[0].0, AT);
         assert!(
-            volume.written().iter().any(|(_, state)| *state == SCULK),
+            volume.writes.iter().any(|(_, state)| *state == SCULK),
             "no sculk grew under the patch"
         );
     }

@@ -303,11 +303,11 @@ mod tests {
         );
         assert_eq!(seeded.len(), grown);
 
-        let written = volume.written();
+        let written = volume.writes;
         let moss: Vec<_> = written.iter().filter(|(_, state)| *state == MOSS).collect();
         assert_eq!(moss.len(), interior, "one ground block per accepted column");
         assert!(
-            moss.iter().all(|((_, y, _), _)| *y == FLOOR_TOP),
+            moss.iter().all(|(pos, _)| pos.y == FLOOR_TOP),
             "the patch sits on the floor's top layer: {moss:?}"
         );
         assert!(
@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(rng, replay, "one roll per edge column, then a depth each");
         assert_eq!(
             volume
-                .written()
+                .writes
                 .iter()
                 .filter(|(_, state)| *state == MOSS)
                 .count(),
@@ -376,7 +376,7 @@ mod tests {
             config.depth.sample(&mut replay);
         }
         assert_eq!(rng, replay);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -390,7 +390,7 @@ mod tests {
         }
         let mut rng = WorldgenRandom::new(SEED);
         assert!(patch(&config, &mut volume, &mut rng, ORIGIN, |_, _| true));
-        assert!(volume.written().is_empty(), "{:?}", volume.written());
+        assert!(volume.writes.is_empty(), "{:?}", volume.writes);
     }
 
     #[test]
@@ -424,10 +424,10 @@ mod tests {
         ));
 
         let water: Vec<_> = volume
-            .written()
+            .writes
             .iter()
             .filter(|(_, state)| *state == WATER)
-            .map(|((x, y, z), _)| BlockPos::new(*x, *y, *z))
+            .map(|(pos, _)| *pos)
             .collect();
         assert!(!water.is_empty());
         assert!(
@@ -440,7 +440,7 @@ mod tests {
         );
         assert_eq!(
             volume
-                .written()
+                .writes
                 .iter()
                 .filter(|(_, state)| *state == WET)
                 .count(),
@@ -475,11 +475,11 @@ mod tests {
         ));
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((_, y, _), state)| *state == MOSS && *y == ROOF),
+                .all(|(pos, state)| *state == MOSS && pos.y == ROOF),
             "{:?}",
-            volume.written()
+            volume.writes
         );
     }
 }

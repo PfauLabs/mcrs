@@ -1199,6 +1199,7 @@ pub(crate) mod harness {
     use super::{TreeContext, TreeStates};
     use crate::provider::StateProvider;
     use mcrs_minecraft_worldgen_feature::placer::BoxRegion;
+    use mcrs_voxel::BlockPos;
 
     pub const AIR: VoxelId = VoxelId(0);
     pub const LOG: VoxelId = VoxelId(1);
@@ -1238,14 +1239,15 @@ pub(crate) mod harness {
         pub rng_after: [i64; 2],
     }
 
-    fn digest(writes: &[((i32, i32, i32), VoxelId)]) -> u64 {
+    fn digest(writes: &[(BlockPos, VoxelId)]) -> u64 {
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
-        for ((x, y, z), state) in writes {
-            for byte in x
+        for (pos, state) in writes {
+            for byte in pos
+                .x
                 .to_le_bytes()
                 .iter()
-                .chain(&y.to_le_bytes())
-                .chain(&z.to_le_bytes())
+                .chain(&pos.y.to_le_bytes())
+                .chain(&pos.z.to_le_bytes())
                 .chain(&state.0.to_le_bytes())
             {
                 hash ^= u64::from(*byte);
@@ -1276,7 +1278,7 @@ pub(crate) mod harness {
             };
             let mut cx = TreeContext::new(&states, &trunk, &foliage, &below);
             body(&mut cx, &mut site);
-            site.volume.written()
+            site.volume.writes.clone()
         };
         Pin {
             writes: writes.len(),

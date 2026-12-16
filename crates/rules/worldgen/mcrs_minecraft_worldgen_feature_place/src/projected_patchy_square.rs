@@ -102,7 +102,7 @@ mod tests {
         assert!(with_site(&mut volume, &mut rng, |site| {
             place_projected_random_patchy_square(&config, site, AT)
         }));
-        assert_eq!(volume.written(), vec![((AT.x, AT.y, AT.z), BASALT)]);
+        assert_eq!(volume.writes, vec![(AT, BASALT)]);
     }
 
     #[test]
@@ -116,8 +116,8 @@ mod tests {
                 place_projected_random_patchy_square(&config, site, AT)
             }));
             assert_eq!(
-                volume.written(),
-                vec![((AT.x, expected, AT.z), BASALT)],
+                volume.writes,
+                vec![(BlockPos::new(AT.x, expected, AT.z), BASALT)],
                 "allowance {allowance}"
             );
         }

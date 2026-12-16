@@ -172,7 +172,7 @@ mod tests {
         replay.next_f32();
         assert_eq!(rng, replay, "height and the roll, no radius");
         assert!(
-            volume.written().iter().all(|(_, state)| *state != PODZOL),
+            volume.writes.iter().all(|(_, state)| *state != PODZOL),
             "no podzol at probability zero"
         );
     }
@@ -187,7 +187,7 @@ mod tests {
             let before = rng.clone();
             assert_eq!(place(&cfg, &mut volume, &mut rng, ORIGIN), succeeds);
             assert_eq!(rng, before);
-            assert!(volume.written().is_empty());
+            assert!(volume.writes.is_empty());
         }
     }
 
@@ -200,11 +200,11 @@ mod tests {
         assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
                 .all(|(_, state)| *state == TRUNK || *state == PODZOL),
             "only shaft blocks: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 }

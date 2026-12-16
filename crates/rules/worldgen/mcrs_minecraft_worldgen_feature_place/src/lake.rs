@@ -247,13 +247,13 @@ mod tests {
         }
         assert_eq!(rng, replay, "lake draw sequence");
         let below = volume
-            .written()
+            .writes
             .iter()
-            .any(|((_, y, _), state)| *state == LAVA && *y < ORIGIN.y);
+            .any(|(pos, state)| *state == LAVA && pos.y < ORIGIN.y);
         let above = volume
-            .written()
+            .writes
             .iter()
-            .any(|((_, y, _), state)| *state == CAVE_AIR && *y >= ORIGIN.y);
+            .any(|(pos, state)| *state == CAVE_AIR && pos.y >= ORIGIN.y);
         assert!(below, "the bottom half is fluid");
         assert!(above, "the top half is cave air");
     }
@@ -289,7 +289,7 @@ mod tests {
             site,
             ORIGIN
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]

@@ -100,13 +100,6 @@ impl BoxRegion {
         }
     }
 
-    pub fn written(&self) -> Vec<((i32, i32, i32), VoxelId)> {
-        self.writes
-            .iter()
-            .map(|&(at, voxel)| ((at.x, at.y, at.z), voxel))
-            .collect()
-    }
-
     pub fn set_height(&mut self, x: i32, z: i32, height: i32) {
         self.column_heights.insert((x, z), height);
     }

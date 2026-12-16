@@ -120,9 +120,13 @@ mod tests {
         }
         assert_eq!(rng, replay, "two radii and two or three floats per cell");
 
-        let written: Vec<(i32, i32, i32)> = volume.written().iter().map(|(pos, _)| *pos).collect();
+        let written: Vec<(i32, i32, i32)> = volume
+            .writes
+            .iter()
+            .map(|(pos, _)| (pos.x, pos.y, pos.z))
+            .collect();
         assert_eq!(written, expected);
-        assert!(volume.written().iter().all(|(_, state)| *state == SNOW));
+        assert!(volume.writes.iter().all(|(_, state)| *state == SNOW));
     }
 
     #[test]
@@ -156,6 +160,6 @@ mod tests {
             BlockPos::new(0, -60, 0)
         )));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 }

@@ -145,11 +145,11 @@ mod tests {
             "two heights, and simple providers draw nothing"
         );
 
-        let mut expected: Vec<((i32, i32, i32), VoxelId)> = (0..stem)
-            .map(|step| ((AT.x, AT.y + step, AT.z), STEM))
+        let mut expected: Vec<(BlockPos, VoxelId)> = (0..stem)
+            .map(|step| (BlockPos::new(AT.x, AT.y + step, AT.z), STEM))
             .collect();
-        expected.push(((AT.x, AT.y + stem, AT.z), TIP));
-        assert_eq!(volume.written(), expected);
+        expected.push((BlockPos::new(AT.x, AT.y + stem, AT.z), TIP));
+        assert_eq!(volume.writes, expected);
     }
 
     #[test]
@@ -161,7 +161,7 @@ mod tests {
             let mut rng = WorldgenRandom::new(3);
 
             assert!(place(&cfg, &mut volume, &mut rng, AT));
-            let written: Vec<VoxelId> = volume.written().iter().map(|(_, state)| *state).collect();
+            let written: Vec<VoxelId> = volume.writes.iter().map(|(_, state)| *state).collect();
             assert_eq!(written, expected, "prioritize_tip = {prioritize_tip}");
         }
     }
@@ -177,7 +177,7 @@ mod tests {
         let mut rng = WorldgenRandom::new(1);
 
         assert!(!place(&cfg, &mut volume, &mut rng, AT));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -190,11 +190,11 @@ mod tests {
 
         assert!(place(&cfg, &mut volume, &mut rng, AT));
         assert_eq!(
-            volume.written(),
+            volume.writes,
             vec![
-                ((AT.x, AT.y, AT.z), STEM),
-                ((AT.x, AT.y - 1, AT.z), STEM),
-                ((AT.x, AT.y - 2, AT.z), TIP),
+                (AT, STEM),
+                (BlockPos::new(AT.x, AT.y - 1, AT.z), STEM),
+                (BlockPos::new(AT.x, AT.y - 2, AT.z), TIP),
             ]
         );
     }

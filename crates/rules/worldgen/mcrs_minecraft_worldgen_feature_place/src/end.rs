@@ -378,26 +378,26 @@ mod tests {
             "the stone over the floor is cleared"
         );
         assert_eq!(
-            volume.written().len(),
+            volume.writes.len(),
             25,
             "twenty-four floor cells plus the one air cell that differed"
         );
         assert!(
             volume
-                .written()
+                .writes
                 .windows(2)
-                .all(|pair| (pair[0].0.2, pair[0].0.0, pair[0].0.1)
-                    < (pair[1].0.2, pair[1].0.0, pair[1].0.1)),
+                .all(|pair| (pair[0].0.z, pair[0].0.x, pair[0].0.y)
+                    < (pair[1].0.z, pair[1].0.x, pair[1].0.y)),
             "z outermost, then x, then y: {:?}",
-            volume.written()
+            volume.writes
         );
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, y, z), _)| (-2..=2).contains(x)
-                    && (-2..=2).contains(z)
-                    && (-1..3).contains(y))
+                .all(|(pos, _)| (-2..=2).contains(&pos.x)
+                    && (-2..=2).contains(&pos.z)
+                    && (-1..3).contains(&pos.y))
         );
     }
 
@@ -411,7 +411,8 @@ mod tests {
         quiet(&mut volume, |site| {
             place_end_podium(&podium(false), site, at)
         });
-        for ((x, _, z), _) in &volume.written() {
+        for (pos, _) in &volume.writes {
+            let (x, z) = (pos.x, pos.z);
             assert!((x - at.x).abs() <= 15 && (z - at.z).abs() <= 15, "{x} {z}");
         }
     }
@@ -481,14 +482,22 @@ mod tests {
         quiet(&mut volume, |site| {
             place_end_podium(&podium(true), site, BlockPos::new(0, 0, 0))
         });
-        let rewrote = volume.written().iter().any(|(pos, _)| *pos == (1, 3, 0));
+        let rewrote = volume
+            .writes
+            .iter()
+            .any(|(pos, _)| *pos == BlockPos::new(1, 3, 0));
         assert!(!rewrote, "an air cell above an active podium stays put");
 
         let mut inactive = BoxRegion::arena();
         quiet(&mut inactive, |site| {
             place_end_podium(&podium(false), site, BlockPos::new(0, 0, 0))
         });
-        assert!(inactive.written().iter().any(|(pos, _)| *pos == (1, 3, 0)));
+        assert!(
+            inactive
+                .writes
+                .iter()
+                .any(|(pos, _)| *pos == BlockPos::new(1, 3, 0))
+        );
     }
 
     fn gateway(exit: Option<[i32; 3]>, exact: bool) -> CompiledEndGateway {
@@ -535,7 +544,7 @@ mod tests {
             AIR,
             "a corner of the cap"
         );
-        assert_eq!(volume.written().len(), 3 * 5 * 3);
+        assert_eq!(volume.writes.len(), 3 * 5 * 3);
         assert_eq!(
             volume.block_entities,
             vec![GeneratedBlockEntity::EndGateway(EndGatewayData {
@@ -573,7 +582,7 @@ mod tests {
         assert!(layers >= 2);
 
         let written: std::collections::BTreeSet<i32> =
-            volume.written().iter().map(|((_, y, _), _)| *y).collect();
+            volume.writes.iter().map(|(pos, _)| pos.y).collect();
         assert_eq!(
             written,
             (60 - layers + 1..=60).collect(),
@@ -582,9 +591,9 @@ mod tests {
         assert_eq!(volume.voxel_in_area(BlockPos::new(0, 60, 0)), END_STONE);
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, _, z), _)| x.abs() <= 7 && z.abs() <= 7)
+                .all(|(pos, _)| pos.x.abs() <= 7 && pos.z.abs() <= 7)
         );
     }
 
@@ -665,7 +674,7 @@ mod tests {
         );
         assert_eq!(volume.voxel_in_area(BlockPos::new(4, 81, 4)), FIRE);
         assert!(
-            volume.written().contains(&((6, 70, 6), AIR)),
+            volume.writes.contains(&(BlockPos::new(6, 70, 6), AIR)),
             "inside the box but outside the radius, above 65"
         );
         assert_eq!(
@@ -697,7 +706,7 @@ mod tests {
             site,
             BlockPos::new(0, 0, 0)
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
 
         let mut volume = BoxRegion::arena();
@@ -708,7 +717,7 @@ mod tests {
         assert_ne!(rng, before, "the spike in this chunk draws its yaw");
         assert!(
             !volume
-                .written()
+                .writes
                 .iter()
                 .any(|(_, state)| config.iron_bars.contains(state)),
             "an unguarded spike has no cage"
@@ -727,7 +736,7 @@ mod tests {
             site,
             BlockPos::new(0, 60, 0)
         )));
-        assert_eq!(volume.written().len(), 16 * 16);
+        assert_eq!(volume.writes.len(), 16 * 16);
         assert_eq!(volume.voxel_in_area(BlockPos::new(8, 63, 8)), COBBLESTONE);
         assert_eq!(volume.voxel_in_area(BlockPos::new(0, 63, 0)), STONE);
 
@@ -736,7 +745,7 @@ mod tests {
             place_void_start_platform(&config, site, BlockPos::new(16, 60, 16))
         });
         assert_eq!(
-            edge.written().len(),
+            edge.writes.len(),
             9 * 9,
             "the checkerboard radius clips the far corner chunk"
         );
@@ -745,6 +754,6 @@ mod tests {
         quiet(&mut far, |site| {
             place_void_start_platform(&config, site, BlockPos::new(32, 60, 0))
         });
-        assert!(far.written().is_empty());
+        assert!(far.writes.is_empty());
     }
 }

@@ -349,7 +349,7 @@ mod tests {
             place_geode(&config, site, ORIGIN)
         });
         assert!(
-            !volume.written().iter().any(|(_, state)| *state == CLUSTER),
+            !volume.writes.iter().any(|(_, state)| *state == CLUSTER),
             "no budding block means no crystal"
         );
     }
@@ -365,7 +365,7 @@ mod tests {
         )));
         for expected in [SMOOTH_BASALT, CALCITE, AMETHYST, AIR] {
             assert!(
-                volume.written().iter().any(|(_, state)| *state == expected),
+                volume.writes.iter().any(|(_, state)| *state == expected),
                 "no {expected:?} in the shell"
             );
         }

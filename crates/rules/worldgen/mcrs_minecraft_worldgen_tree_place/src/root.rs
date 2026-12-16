@@ -311,6 +311,6 @@ mod tests {
                 .is_none()
         );
         assert_eq!(rng, before, "the column check draws nothing");
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 }

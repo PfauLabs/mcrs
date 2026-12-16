@@ -238,21 +238,21 @@ mod tests {
         assert_eq!(rng, replay, "three boxes of six draws each");
 
         assert!(
-            volume.written().iter().all(|(_, state)| *state == MOSSY),
+            volume.writes.iter().all(|(_, state)| *state == MOSSY),
             "the blob writes only its own state"
         );
         assert!(
-            volume.written().iter().any(|((_, y, _), _)| *y == 41),
+            volume.writes.iter().any(|(pos, _)| pos.y == 41),
             "the first box sits on the first accepted position: {:?}",
-            volume.written()
+            volume.writes
         );
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, y, z), _)| x.abs() <= 3 && z.abs() <= 3 && (36..=42).contains(y)),
+                .all(|(pos, _)| pos.x.abs() <= 3 && pos.z.abs() <= 3 && (36..=42).contains(&pos.y)),
             "the three boxes stay inside the drift: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 
@@ -273,7 +273,7 @@ mod tests {
             site,
             BlockPos::new(0, 50, 0)
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
 
@@ -301,16 +301,16 @@ mod tests {
         assert_eq!(rng, replay, "one radius per axis, and nothing else");
 
         assert!(
-            volume.written().iter().all(|(_, state)| *state == BASALT),
+            volume.writes.iter().all(|(_, state)| *state == BASALT),
             "every replacement is the blob's state"
         );
         assert!(
-            volume.written().iter().all(|((x, y, z), _)| {
-                let manhattan = x.abs() + (y - 40).abs() + z.abs();
+            volume.writes.iter().all(|(pos, _)| {
+                let manhattan = pos.x.abs() + (pos.y - 40).abs() + pos.z.abs();
                 manhattan <= reach.max_element()
-                    && x.abs() <= reach.x
-                    && (y - 40).abs() <= reach.y
-                    && z.abs() <= reach.z
+                    && pos.x.abs() <= reach.x
+                    && (pos.y - 40).abs() <= reach.y
+                    && pos.z.abs() <= reach.z
             }),
             "the ball is centred on the first netherrack below the origin"
         );
@@ -329,7 +329,7 @@ mod tests {
         assert!(!with_site(&mut volume, &mut rng, |site| {
             place_replace_blobs(&cfg, site, BlockPos::new(0, 50, 0))
         }));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
         assert_eq!(rng, before);
     }
 
@@ -354,7 +354,7 @@ mod tests {
             site,
             BlockPos::new(0, 40, 0)
         )));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -388,22 +388,22 @@ mod tests {
 
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
                 .all(|(_, state)| *state == LAVA || *state == MAGMA),
             "a delta writes only its contents and its rim"
         );
         assert!(
-            volume.written().iter().all(|((_, y, _), _)| *y == 40),
+            volume.writes.iter().all(|(pos, _)| pos.y == 40),
             "a delta is flat"
         );
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, _, z), _)| inside(*x, *z) || inside(*x - rim_x, *z - rim_z)),
+                .all(|(pos, _)| inside(pos.x, pos.z) || inside(pos.x - rim_x, pos.z - rim_z)),
             "every write is a patch cell or the rim offset from one: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 }

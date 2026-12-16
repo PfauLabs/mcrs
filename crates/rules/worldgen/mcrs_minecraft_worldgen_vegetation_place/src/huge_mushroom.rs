@@ -274,9 +274,9 @@ mod tests {
 
         let height = height_of(0x00b2_0117);
         let cap_cells = volume
-            .written()
+            .writes
             .iter()
-            .filter(|((_, y, _), _)| *y == ORIGIN.y + height)
+            .filter(|(pos, _)| pos.y == ORIGIN.y + height)
             .count();
         assert_eq!(cap_cells, 7 * 7 - 4, "a seven-wide plate less its corners");
         for dy in 0..height {
@@ -299,16 +299,18 @@ mod tests {
 
         for dy in height - 3..height {
             let ring = volume
-                .written()
+                .writes
                 .iter()
-                .filter(|((x, y, z), _)| *y == ORIGIN.y + dy && (*x != ORIGIN.x || *z != ORIGIN.z))
+                .filter(|(pos, _)| {
+                    pos.y == ORIGIN.y + dy && (pos.x != ORIGIN.x || pos.z != ORIGIN.z)
+                })
                 .count();
             assert_eq!(ring, 12, "a five-wide ring around the stem at dy {dy}");
         }
         let plate = volume
-            .written()
+            .writes
             .iter()
-            .filter(|((_, y, _), _)| *y == ORIGIN.y + height)
+            .filter(|(pos, _)| pos.y == ORIGIN.y + height)
             .count();
         assert_eq!(plate, 9, "a three-wide plate at the top");
     }
@@ -325,7 +327,7 @@ mod tests {
         replay.next_i32_bound(3);
         replay.next_i32_bound(12);
         assert_eq!(rng, replay);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -339,6 +341,6 @@ mod tests {
         );
         let mut rng = WorldgenRandom::new(5);
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 }

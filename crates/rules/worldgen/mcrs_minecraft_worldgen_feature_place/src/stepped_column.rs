@@ -202,7 +202,7 @@ mod tests {
             place_stepped_column_cluster(&config, site, AT)
         }));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
         assert!(!with_site(&mut volume, &mut rng, |site| {
             place_stepped_column_cluster(&config, site, AT)
         }));
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -266,9 +266,9 @@ mod tests {
 
         let mut heights: std::collections::HashMap<(i32, i32), i32> =
             std::collections::HashMap::new();
-        for ((x, _, z), state) in &volume.written() {
+        for (pos, state) in &volume.writes {
             assert_eq!(*state, BASALT);
-            *heights.entry((*x, *z)).or_default() += 1;
+            *heights.entry((pos.x, pos.z)).or_default() += 1;
         }
         let mut columns: Vec<((i32, i32), i32)> = heights.into_iter().collect();
         columns.sort_unstable();

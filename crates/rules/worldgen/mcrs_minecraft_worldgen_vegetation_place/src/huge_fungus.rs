@@ -330,11 +330,11 @@ mod tests {
         }
         assert!(
             volume
-                .written()
+                .writes
                 .iter()
-                .all(|((x, _, z), _)| *x == ORIGIN.x && *z == ORIGIN.z),
+                .all(|(pos, _)| pos.x == ORIGIN.x && pos.z == ORIGIN.z),
             "stone walls take nothing: {:?}",
-            volume.written()
+            volume.writes
         );
     }
 
@@ -347,7 +347,7 @@ mod tests {
         let before = rng.clone();
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -363,7 +363,7 @@ mod tests {
         replay.next_i32_bound(10);
         replay.next_i32_bound(12);
         assert_eq!(rng, replay, "the huge roll is never reached");
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
     }
 
     #[test]
@@ -375,7 +375,8 @@ mod tests {
             volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
             let mut rng = WorldgenRandom::new(seed);
             place(&cfg, &mut volume, &mut rng, ORIGIN);
-            for ((x, _, z), _) in &volume.written() {
+            for (pos, _) in &volume.writes {
+                let (x, z) = (pos.x, pos.z);
                 assert!(
                     (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                     "seed {seed} wrote at {x},{z}"
@@ -396,7 +397,8 @@ mod tests {
                 volume.seed(BlockPos::new(ORIGIN.x, ORIGIN.y - 1, ORIGIN.z), NYLIUM);
                 let mut rng = WorldgenRandom::new(seed);
                 place(&cfg, &mut volume, &mut rng, ORIGIN);
-                for ((x, _, z), _) in &volume.written() {
+                for (pos, _) in &volume.writes {
+                    let (x, z) = (pos.x, pos.z);
                     assert!(
                         (x - ORIGIN.x).abs() <= 16 && (z - ORIGIN.z).abs() <= 16,
                         "seed {seed} wrote at {x},{z}"

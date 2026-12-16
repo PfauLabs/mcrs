@@ -193,7 +193,7 @@ mod tests {
         let before = rng.clone();
         assert!(!place(&cfg, &mut volume, &mut rng, ORIGIN));
         assert_eq!(rng, before);
-        assert!(volume.written().is_empty());
+        assert!(volume.writes.is_empty());
 
         let mut bare = BoxRegion::arena();
         let mut rng = WorldgenRandom::new(3);
@@ -218,11 +218,11 @@ mod tests {
             rng, replay,
             "the height, and nothing after the early return"
         );
-        assert_eq!(volume.written().len(), 1);
+        assert_eq!(volume.writes.len(), 1);
         assert_eq!(
-            volume.written()[0],
+            volume.writes[0],
             (
-                (ORIGIN.x, ORIGIN.y, ORIGIN.z),
+                ORIGIN,
                 VoxelId(
                     PLANT_BASE + connection_index(true, false, false, false, false, false) as u16
                 )
@@ -238,10 +238,11 @@ mod tests {
             let mut rng = WorldgenRandom::new(seed);
             assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
             assert!(
-                volume.written().iter().any(|(_, state)| *state == FLOWER),
+                volume.writes.iter().any(|(_, state)| *state == FLOWER),
                 "seed {seed} grew no flower"
             );
-            for ((x, y, z), _) in &volume.written() {
+            for (pos, _) in &volume.writes {
+                let (x, y, z) = (pos.x, pos.y, pos.z);
                 assert!(
                     (x - ORIGIN.x).abs() <= MAX_HORIZONTAL_SPREAD
                         && (z - ORIGIN.z).abs() <= MAX_HORIZONTAL_SPREAD,
@@ -262,10 +263,11 @@ mod tests {
                 let mut rng = WorldgenRandom::new(seed);
                 assert!(place(&cfg, &mut volume, &mut rng, ORIGIN));
                 assert!(
-                    volume.written().iter().any(|(_, state)| *state == FLOWER),
+                    volume.writes.iter().any(|(_, state)| *state == FLOWER),
                     "seed {seed} grew no flower"
                 );
-                for ((x, y, z), _) in &volume.written() {
+                for (pos, _) in &volume.writes {
+                    let (x, y, z) = (pos.x, pos.y, pos.z);
                     assert!(
                         (x - ORIGIN.x).abs() <= MAX_HORIZONTAL_SPREAD
                             && (z - ORIGIN.z).abs() <= MAX_HORIZONTAL_SPREAD,
