@@ -73,7 +73,7 @@ The engine dimension view, heights and biomes, snapshots and light, meshing and 
 
 ## Mobs are ECS entities
 
-Mobs, items and falling blocks are Bevy entities. Their motion lives in the components `MotionState`, `MotionKind` and `MotionId` from `mcrs_minecraft_engine_entity_motion_state`. A mob also has attributes. A mob with installed, supported AI rules has the AI component `AiBody`; it is absent when AI is disabled or no AI rules are available for that type. The motion pass updates their components in parallel against a frozen body grid; [How a tick runs in parallel](/docs/en/concepts/parallel-tick/) explains the order.
+Mobs, items and falling blocks are Bevy entities. Their motion lives in the components `MotionState`, `MotionKind` and `MotionId` from `mcrs_minecraft_engine_entity_motion_state`. A mob also has attributes. A mob with installed, supported AI rules has the AI component `AiBody`; it is absent when AI is disabled or no AI rules are available for that type. A mob admitted at negative game time first has `AwaitingAi` and gets `AiBody` when the game time reaches zero. The motion pass updates their components in parallel against a frozen body grid; [How a tick runs in parallel](/docs/en/concepts/parallel-tick/) explains the order.
 
 A player is also a Bevy entity, tagged `Player`, with components such as `Transform`, `PlayerGameMode` and `Vitals`. Its movement follows a separate path. The AI player table is built from these components, and `publish_player_tiles` queries them to emit replication events. Body-grid rows and AI table rows are projections used by those consumers. They do not replace the entity or own another copy of its health.
 
