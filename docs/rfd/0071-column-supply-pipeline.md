@@ -269,6 +269,7 @@ Proposed. Each value has one owner, as the rules of `bevy-ecs` ask.
 | The bytes of the staging store | materialized sum | the generator | on each insert and release |
 | The bytes that a cell has not landed | materialized sum | the cell | on each arrival and landing |
 | An arrived column that waits for landing | temporal fact | the cell | when it lands |
+| The landing time of one unit of cost, as a moving average | materialized from the measured landing time of earlier ticks | the cell (`LandingPace`) | on each tick that lands a unit |
 
 ### 1. Interest: a Get with a conditional want
 
@@ -691,6 +692,9 @@ The line does not name the dimension.
 | `asks` | the generation wants that the cell sent with a Get, and the pin raises |
 | `generated` | the answers of the generator |
 | `landed`, `landed_max` | the landed columns, and the most columns that landed in one pass |
+| `budget_units` | the landing budget of the last pass, in units of cost |
+| `landed_units` | the units of cost of the answers that the passes took for landing |
+| `deferred` | at the line: the arrived answers that wait for a later pass |
 
 The spans `world::column_dispatch`, `world::column_emit`, `world::column_landing` and
 `world::section_spawns` give the time of each step to a trace. The spans `world::column_landing`

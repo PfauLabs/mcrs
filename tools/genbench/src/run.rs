@@ -77,7 +77,7 @@ pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
         }
         let supply = &report.supply;
         println!(
-            "       supply: {} generator lines, busy {} ms (receive {}, finish {}, dispatch {}), in flight max {}, queued max {}, ready max {}, parked max {}, {} pack tasks of {} ms, staged max {} B, landed max {}, held gets max {}",
+            "       supply: {} generator lines, busy {} ms (receive {}, finish {}, dispatch {}), in flight max {}, queued max {}, ready max {}, parked max {}, {} pack tasks of {} ms, staged max {} B, landed max {}, deferred max {}, held gets max {}",
             supply.generator_lines,
             supply.busy_us / 1000,
             supply.receive_us / 1000,
@@ -91,6 +91,7 @@ pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
             supply.pack_work_us / 1000,
             supply.staged_bytes_max,
             supply.cell_landed_max,
+            supply.cell_deferred_max,
             supply.cell_held_gets_max,
         );
         reports.push(report);

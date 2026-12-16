@@ -181,6 +181,18 @@ impl ColumnProduction {
         }
     }
 
+    pub(crate) fn view_distance(&self, column: ColumnPos) -> u64 {
+        self.views
+            .iter()
+            .map(|view| {
+                let x = u64::from(view.center.x.abs_diff(column.x));
+                let z = u64::from(view.center.z.abs_diff(column.z));
+                x.saturating_mul(x).saturating_add(z.saturating_mul(z))
+            })
+            .min()
+            .unwrap_or(0)
+    }
+
     pub(crate) fn is_viewed(&self, column: ColumnPos) -> bool {
         self.views.iter().any(|view| view.reaches(column, 1))
     }
@@ -343,7 +355,10 @@ impl ColumnProduction {
                     self.fetching.remove(&column);
                     self.recheck_ring(column);
                 }
-                Err(NoColumn::Refused) => {
+                FetchedAnswer::Landed => {
+                    self.fetching.remove(&column);
+                }
+                FetchedAnswer::Unheld => {
                     self.fetching.remove(&column);
                     self.drop_wanted(column, store);
                     if self.is_viewed(column) {

@@ -37,4 +37,4 @@ pub use heightmap::{
 pub use scheduled_ticks::ScheduledTicks;
 pub use section_edits::SectionEdits;
 pub use stored_column::{ColumnRecord, ColumnStructures};
-pub use stored_columns_landing::{PendingColumnFacts, TakenFromStore};
+pub use stored_columns_landing::{LandingBudget, PendingColumnFacts, TakenFromStore};

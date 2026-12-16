@@ -19,6 +19,7 @@ pub struct Supply {
     pub cell_landed: u64,
     pub cell_landed_max: u64,
     pub cell_held_gets_max: u64,
+    pub cell_deferred_max: u64,
 }
 
 struct Line<'a> {
@@ -72,6 +73,7 @@ pub fn parse(log: &str) -> Supply {
                 supply.cell_landed_max = supply.cell_landed_max.max(line.value("landed_max"));
                 supply.cell_held_gets_max =
                     supply.cell_held_gets_max.max(line.value("waiting_max"));
+                supply.cell_deferred_max = supply.cell_deferred_max.max(line.value("deferred"));
             }
             _ => {}
         }

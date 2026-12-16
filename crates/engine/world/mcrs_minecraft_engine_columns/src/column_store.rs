@@ -40,6 +40,8 @@ struct SupplyTally {
     landed: u64,
     landed_in_pass: u64,
     landed_max: u64,
+    landed_units: u64,
+    budget_units: u64,
     waiting_max: usize,
     arrived_bytes_max: usize,
 }
@@ -51,8 +53,8 @@ fn count(items: usize) -> u64 {
 #[derive(Resource, Default)]
 pub struct ColumnStoreLink {
     sent: Vec<ColumnStoreInput>,
-    answers: VecDeque<ColumnStoreOutput>,
-    generated: VecDeque<GenerationAnswer>,
+    answers: Vec<Arrived>,
+    arrivals: u64,
     arrived_bytes: usize,
     arrived_budget: ArrivedBudget,
     written: ChunkVersion,
@@ -122,18 +124,65 @@ impl ColumnRead {
     }
 }
 
-fn stored_bytes(answer: &ColumnStoreOutput) -> usize {
-    match answer {
-        StoreOutput::Found { chunk, .. } => column_bytes(&chunk.chunk),
-        StoreOutput::Missing { .. } | StoreOutput::Unreadable { .. } => 0,
+pub(crate) enum Answer {
+    Stored(Box<ColumnStoreOutput>),
+    Generated(GenerationAnswer),
+}
+
+impl Answer {
+    fn column(&self) -> ColumnPos {
+        match self {
+            Self::Stored(output) => *output.key(),
+            Self::Generated(answer) => answer.column,
+        }
+    }
+
+    fn found(&self) -> Option<&StoredColumn> {
+        match self {
+            Self::Stored(output) => match output.as_ref() {
+                StoreOutput::Found { chunk, .. } => Some(&chunk.chunk),
+                StoreOutput::Missing { .. } | StoreOutput::Unreadable { .. } => None,
+            },
+            Self::Generated(GenerationAnswer {
+                outcome: GenerationOutcome::Generated(column),
+                ..
+            }) => Some(column),
+            Self::Generated(_) => None,
+        }
     }
 }
 
-fn generated_bytes(answer: &GenerationAnswer) -> usize {
-    match &answer.outcome {
-        GenerationOutcome::Generated(column) => column_bytes(column),
-        GenerationOutcome::Missing | GenerationOutcome::Failed => 0,
+pub(crate) struct Arrived {
+    pub(crate) answer: Answer,
+    bytes: usize,
+    units: u64,
+    sequence: u64,
+    distance: u64,
+}
+
+impl Arrived {
+    fn new(answer: Answer, sequence: u64) -> Self {
+        let (bytes, units) = answer.found().map_or((0, 0), |column| {
+            (column_bytes(column), landing_units(column))
+        });
+        Self {
+            answer,
+            bytes,
+            units,
+            sequence,
+            distance: 0,
+        }
     }
+}
+
+fn landing_units(column: &StoredColumn) -> u64 {
+    [
+        column.sections.len(),
+        column.block_entities.len(),
+        column.unknown_block_entities.len(),
+    ]
+    .into_iter()
+    .fold(0, |units, items| units.saturating_add(count(items)))
 }
 
 fn column_bytes(column: &StoredColumn) -> usize {
@@ -191,23 +240,11 @@ pub(crate) struct FetchedColumn {
     pub(crate) found: Result<VersionedChunk<StoredColumn>, NoColumn>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NoColumn {
-    Abandoned,
-    Refused,
-}
-
-fn air_column(layout: ColumnLayout, biome: u8) -> StoredColumn {
-    let mut column = StoredColumn::new(
-        ChunkStatus::Full,
-        layout.min_section_y(),
-        ColumnHeightmapSet::new(layout),
-    );
-    let section = StoredSection::new(air_section(), BiomePalette::homogeneous(biome), None, None);
-    column
-        .sections
-        .extend(layout.section_ys().map(|_| section.clone()));
-    column
+pub(crate) enum FetchedAnswer {
+    Stored(VersionedChunk<StoredColumn>),
+    Generated(StoredColumn),
+    Landed,
+    Unheld,
 }
 
 impl ColumnStoreLink {
@@ -268,7 +305,6 @@ impl ColumnStoreLink {
     pub fn is_idle(&self) -> bool {
         self.sent.is_empty()
             && self.answers.is_empty()
-            && self.generated.is_empty()
             && self.reads.is_empty()
             && self.viewed.is_empty()
             && self.fetched.is_empty()
@@ -294,67 +330,85 @@ impl ColumnStoreLink {
             .supply
             .store_answers
             .saturating_add(count(answers.len()));
-        for answer in answers {
-            self.arrive(stored_bytes(&answer));
-            self.answers.push_back(answer);
-        }
+        self.arrive(
+            answers
+                .into_iter()
+                .map(|answer| Answer::Stored(Box::new(answer))),
+        );
     }
 
     pub fn receive_generated(&mut self, answers: Vec<GenerationAnswer>) {
         self.supply.generated = self.supply.generated.saturating_add(count(answers.len()));
-        for answer in answers {
-            self.arrive(generated_bytes(&answer));
-            self.generated.push_back(answer);
-        }
+        self.arrive(answers.into_iter().map(Answer::Generated));
     }
 
-    fn arrive(&mut self, bytes: usize) {
-        self.arrived_bytes = self.arrived_bytes.saturating_add(bytes);
+    fn arrive(&mut self, answers: impl Iterator<Item = Answer>) {
+        for answer in answers {
+            let arrived = Arrived::new(answer, self.arrivals);
+            self.arrivals = self.arrivals.wrapping_add(1);
+            self.arrived_bytes = self.arrived_bytes.saturating_add(arrived.bytes);
+            self.answers.push(arrived);
+        }
         self.supply.arrived_bytes_max = self.supply.arrived_bytes_max.max(self.arrived_bytes);
     }
 
-    fn drain(&mut self, bytes: usize) {
-        self.arrived_bytes = self.arrived_bytes.saturating_sub(bytes);
+    pub(crate) fn has_arrived(&self) -> bool {
+        !self.answers.is_empty()
     }
 
-    pub(crate) fn next_stored(
+    pub(crate) fn take_landing(
         &mut self,
-    ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
-        while let Some(answer) = self.answers.pop_front() {
-            self.drain(stored_bytes(&answer));
-            let column = *answer.key();
-            self.note_answered(column);
-            if !self.awaits_store(column) {
-                continue;
-            }
-            let found = match answer {
-                StoreOutput::Unreadable { .. } => {
-                    self.await_retry(column);
-                    continue;
-                }
-                StoreOutput::Found { chunk, .. } => Some(chunk),
-                StoreOutput::Missing { .. } => None,
-            };
-            self.read_recovered_region(column);
-            if found.is_some() || !self.read_generated(column) {
-                return Some((column, found.or_else(|| self.air())));
-            }
+        budget: u64,
+        distance: impl Fn(ColumnPos) -> u64,
+        out: &mut Vec<Arrived>,
+    ) -> u64 {
+        for arrived in &mut self.answers {
+            arrived.distance = distance(arrived.answer.column());
         }
-        None
+        self.answers.sort_unstable_by_key(|arrived| {
+            (arrived.distance, arrived.answer.column(), arrived.sequence)
+        });
+        let mut spent: u64 = 0;
+        let mut taken: usize = 0;
+        for arrived in &self.answers {
+            if spent != 0 && spent.saturating_add(arrived.units) > budget {
+                break;
+            }
+            spent = spent.saturating_add(arrived.units);
+            self.arrived_bytes = self.arrived_bytes.saturating_sub(arrived.bytes);
+            taken = taken.saturating_add(1);
+        }
+        out.extend(self.answers.drain(..taken));
+        self.supply.landed_units = self.supply.landed_units.saturating_add(spent);
+        self.supply.budget_units = budget;
+        spent
     }
 
-    pub(crate) fn next_generated(&mut self) -> Option<GenerationAnswer> {
-        while let Some(answer) = self.generated.pop_front() {
-            self.drain(generated_bytes(&answer));
-            let awaited = self
-                .reads
-                .get(&answer.column)
-                .is_some_and(|read| read.from == ReadFrom::Generation);
-            if awaited {
-                return Some(answer);
-            }
+    pub(crate) fn read_stored(
+        &mut self,
+        answer: ColumnStoreOutput,
+    ) -> Option<(ColumnPos, Option<VersionedChunk<StoredColumn>>)> {
+        let column = *answer.key();
+        self.note_answered(column);
+        if !self.awaits_store(column) {
+            return None;
         }
-        None
+        let found = match answer {
+            StoreOutput::Unreadable { .. } => {
+                self.await_retry(column);
+                return None;
+            }
+            StoreOutput::Found { chunk, .. } => Some(chunk),
+            StoreOutput::Missing { .. } => None,
+        };
+        self.read_recovered_region(column);
+        (found.is_some() || !self.read_generated(column)).then_some((column, found))
+    }
+
+    pub(crate) fn awaits_generation(&self, column: ColumnPos) -> bool {
+        self.reads
+            .get(&column)
+            .is_some_and(|read| read.from == ReadFrom::Generation)
     }
 
     fn awaits_store(&self, column: ColumnPos) -> bool {
@@ -463,6 +517,9 @@ impl ColumnStoreLink {
                 generated = supply.generated,
                 landed = supply.landed,
                 landed_max = supply.landed_max,
+                budget_units = supply.budget_units,
+                landed_units = supply.landed_units,
+                deferred = self.answers.len(),
                 "cell"
             );
         }
@@ -768,8 +825,8 @@ pub(crate) mod tests {
     }
 
     fn drain_arrived(link: &mut ColumnStoreLink) {
-        while link.next_stored().is_some() {}
-        while link.next_generated().is_some() {}
+        let mut arrived = Vec::new();
+        link.take_landing(u64::MAX, |_| 0, &mut arrived);
         link.close_supply_pass();
     }
 
