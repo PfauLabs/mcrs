@@ -3,9 +3,8 @@ use std::collections::BTreeMap;
 use bevy_app::AppExit;
 use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource};
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
-use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfig};
+use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfigs};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -23,7 +22,11 @@ pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
 
 pub(crate) fn build_dimension_plans(
     mut commands: Commands,
-    (dimensions, list): (Res<DimensionGenerators>, Res<DimensionList>),
+    (dimensions, list, configs): (
+        Res<DimensionGenerators>,
+        Res<DimensionList>,
+        Res<DimensionTypeConfigs>,
+    ),
     templates: Res<WorldgenTemplates>,
     seed: Res<WorldSeed>,
     (blocks, predicates): (Res<Blocks>, Option<Res<BlockHeightmapPredicates>>),
@@ -65,15 +68,11 @@ pub(crate) fn build_dimension_plans(
         let ChunkGenerator::Noise(_) = generator else {
             continue;
         };
-        let Some(file) = registries
-            .registry::<DimensionTypeFile>()
-            .and_then(|types| types.get(dimension_type))
-        else {
+        let Some(config) = configs.get(dimension_type) else {
             error!(%dimension, "the dimension names a dimension type the registry does not hold");
             exit.write(AppExit::error());
             return;
         };
-        let config = DimensionTypeConfig::new(file.min_y, file.height);
         let build = *next_build;
         *next_build = build.next();
         let inputs = TerrainInputs {

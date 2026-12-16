@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
+use mcrs_minecraft_engine_dimension::{DimensionList, DimensionTypeConfigs, WorldSave};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_shared::DefaultGameMode;
 use mcrs_minecraft_game_mode::GameMode;
@@ -52,6 +52,7 @@ pub(crate) fn bake_dimensions(
     mut game_mode: ResMut<DefaultGameMode>,
     mut exit: MessageWriter<AppExit>,
 ) {
+    commands.insert_resource(DimensionTypeConfigs::of(&registries));
     let baked = dimension_list(
         &registries,
         save.as_deref(),
