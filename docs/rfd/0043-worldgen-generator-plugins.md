@@ -471,8 +471,8 @@ pub fn fill_group_climate<I>(ctx: &TerrainContext, columns: I, buffers: &mut Bio
 
 `fill_pooled` has seven parameters, so it needs no expectation. `FillWorker` holds `FillBuffers`
 and `FillCache`. `FillCache` has the method `warm_columns`. `FillGroup` holds the climate box and
-the aquifer cells of a fill group. `PlaceBuffers` holds the ring cubes, `FeatureBuffers` and the
-biome buffers. `vanilla_worldgen` already keeps a pool for
+the aquifer cells of a fill group. `PlaceBuffers` holds `RegionWrites`, `FeatureBuffers` and the
+biome buffers. `RegionWrites` holds the ring cubes. `vanilla_worldgen` already keeps a pool for
 the fills and a pool for the runs, so the memory does not change.
 
 `DimensionWorldgen::build` calls `TerrainPlan::context` and then `StructureIndex::new`. It
