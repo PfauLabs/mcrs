@@ -57,6 +57,14 @@ pub(crate) fn build_dimension_plans(
     for missing in terrain_tables.missing() {
         log_missing_terrain(missing);
     }
+    if terrain_tables
+        .missing()
+        .iter()
+        .any(|missing| matches!(missing, MissingTerrainTable::NoiseSettings))
+    {
+        exit.write(AppExit::error());
+        return;
+    }
 
     let mut plans = DimensionPlans::default();
     for (key, dimension_type) in list.iter() {
