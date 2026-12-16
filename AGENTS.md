@@ -197,8 +197,8 @@ and give any materialization exactly one owner and a stated cost model.
   a defect. `mcrs_minecraft_inventory_client` follows this rule with `Slots`.
 - A dimension is one world. Gameplay state lives on the entities and chunks of
   that world, never in global shared mutable state, so that a later split into
-  shards stays possible. What crosses a world goes through
-  `DimInput`/`DimOutput`. Do not build a shard, a cell or a halo before an RFD.
+  shards stays possible. What crosses between the main app
+  and a dimension world goes through `DimInput`/`DimOutput`. Do not build a shard, a cell or a halo before an RFD.
 
 Only the maintainer grants an exception to any of these. A measurement is the
 evidence for the request. Put the measurement in the pull request body. Do not
