@@ -101,6 +101,16 @@ impl<'a> TreeContext<'a> {
         self.buffers.root_path.len()
     }
 
+    fn take_branches(&mut self) -> Vec<Branch> {
+        let mut branches = std::mem::take(&mut self.buffers.branches);
+        branches.clear();
+        branches
+    }
+
+    fn restore_branches(&mut self, branches: Vec<Branch>) {
+        self.buffers.branches = branches;
+    }
+
     pub(crate) fn take_root_candidates(&mut self) -> Vec<BlockPos> {
         std::mem::take(&mut self.buffers.root_path)
     }
@@ -706,8 +716,7 @@ impl Trunk {
         let clusters_per_y = 1.min((1.382 + (f64::from(height) / 13.0).powf(2.0)).floor() as i32);
         let trunk_top = origin.y + trunk_height;
 
-        let mut branches = std::mem::take(&mut cx.buffers.branches);
-        branches.clear();
+        let mut branches = cx.take_branches();
         branches.push(Branch {
             attachment: FoliageAttachment::new(
                 origin + IVec3::Y * (height - 5),
@@ -770,7 +779,7 @@ impl Trunk {
             }
             cx.attach(branch.attachment);
         }
-        cx.buffers.branches = branches;
+        cx.restore_branches(branches);
     }
 
     fn make_limb<W: WorldGenVolume>(
