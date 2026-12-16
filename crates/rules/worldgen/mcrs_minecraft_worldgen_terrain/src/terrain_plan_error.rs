@@ -50,22 +50,3 @@ pub enum TerrainPlanError {
     #[error("the biome source has no biome table: {0}")]
     BiomeTable(BiomeTableError),
 }
-
-impl TerrainPlanError {
-    #[must_use]
-    pub fn is_invalid_data_pack(&self) -> bool {
-        match self {
-            TerrainPlanError::BetaCaveOutsideBetaSource { .. }
-            | TerrainPlanError::BeardifierMisplaced { .. }
-            | TerrainPlanError::BeardifierMissing { .. }
-            | TerrainPlanError::OriginNeedsSpawn { .. }
-            | TerrainPlanError::EmptyClimateList(_)
-            | TerrainPlanError::BiomeTable(_) => true,
-            TerrainPlanError::NoColumnGenerator
-            | TerrainPlanError::NoNoiseSettingsRegistry
-            | TerrainPlanError::UnknownNoiseSettings { .. }
-            | TerrainPlanError::RouterCompile(_)
-            | TerrainPlanError::MissingNames(_) => false,
-        }
-    }
-}

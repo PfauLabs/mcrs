@@ -12,22 +12,14 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
-use mcrs_minecraft_worldgen_generator::stages::{DimensionWorldgen, DimensionWorldgenError};
+use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_generator::world_tables::{WorldTables, WorldgenInputs};
 use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
-use mcrs_minecraft_worldgen_terrain::{
-    MissingTerrainTable, TerrainInputs, TerrainPlanError, TerrainTables,
-};
+use mcrs_minecraft_worldgen_terrain::{MissingTerrainTable, TerrainInputs, TerrainTables};
 use tracing::{error, warn};
 
 #[derive(Resource, Default)]
 pub struct DimensionPlans(pub BTreeMap<ResourceLocationBuf, DimensionWorldgen>);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Unplanned {
-    Skip,
-    Exit,
-}
 
 pub(crate) fn build_dimension_plans(
     mut commands: Commands,
@@ -102,14 +94,7 @@ pub(crate) fn build_dimension_plans(
             Ok(worldgen) => {
                 plans.0.insert(dimension.clone(), worldgen);
             }
-            Err(DimensionWorldgenError::Terrain(error)) => match unplanned(dimension, &error) {
-                Unplanned::Skip => {}
-                Unplanned::Exit => {
-                    exit.write(AppExit::error());
-                    return;
-                }
-            },
-            Err(DimensionWorldgenError::Features(error)) => {
+            Err(error) => {
                 error!(%dimension, "{error}");
                 exit.write(AppExit::error());
                 return;
@@ -117,30 +102,6 @@ pub(crate) fn build_dimension_plans(
         }
     }
     commands.insert_resource(plans);
-}
-
-fn unplanned(dimension: &ResourceLocationBuf, error: &TerrainPlanError) -> Unplanned {
-    if error.is_invalid_data_pack() {
-        error!(%dimension, "{error}");
-        return Unplanned::Exit;
-    }
-    match error {
-        TerrainPlanError::MissingNames(diagnostics) => {
-            error!(%dimension, %diagnostics, "the registries lack a name worldgen needs; it will generate nothing");
-            return Unplanned::Skip;
-        }
-        TerrainPlanError::UnknownNoiseSettings { settings } => error!(
-            %dimension, id = ?settings,
-            "the dimension names noise settings the registry does not number"
-        ),
-        TerrainPlanError::RouterCompile(error) => error!(
-            %dimension, %error,
-            "the noise settings did not compile; this dimension will generate nothing"
-        ),
-        _ => {}
-    }
-    warn!(%dimension, "no noise router for this dimension; it will generate nothing");
-    Unplanned::Skip
 }
 
 fn log_missing_terrain(missing: &MissingTerrainTable) {
