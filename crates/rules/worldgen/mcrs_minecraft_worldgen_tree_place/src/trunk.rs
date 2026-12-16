@@ -10,7 +10,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{
-    FoliageAttachment, Site, StateMask, TreeBuffers, TrunkFootprint, WorldGenVolume,
+    Branch, FoliageAttachment, Site, StateMask, TreeBuffers, TrunkFootprint, WorldGenVolume,
 };
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
@@ -75,7 +75,6 @@ impl<'a> TreeContext<'a> {
         buffers.leaf_set.clear();
         buffers.roots.clear();
         buffers.attachments.clear();
-        buffers.branch_bases.clear();
         buffers.root_path.clear();
         TreeContext {
             states,
@@ -90,11 +89,6 @@ impl<'a> TreeContext<'a> {
         self.buffers.attachments.push(attachment);
     }
 
-    fn attach_branch(&mut self, attachment: FoliageAttachment, branch_base: i32) {
-        self.attach(attachment);
-        self.buffers.branch_bases.push(branch_base);
-    }
-
     pub(crate) fn attachment_count(&self) -> usize {
         self.buffers.attachments.len()
     }
@@ -103,26 +97,16 @@ impl<'a> TreeContext<'a> {
         self.buffers.attachments.get(index).copied()
     }
 
-    fn branch_base(&self, index: usize) -> Option<i32> {
-        self.buffers.branch_bases.get(index).copied()
-    }
-
-    fn keep_branches(&mut self, keep: impl Fn(i32) -> bool) {
-        let TreeBuffers {
-            attachments,
-            branch_bases,
-            ..
-        } = &mut *self.buffers;
-        let mut kept = branch_bases.iter().map(|&branch_base| keep(branch_base));
-        attachments.retain(|_| kept.next().unwrap_or(false));
-    }
-
     pub(crate) fn root_candidate_count(&self) -> usize {
         self.buffers.root_path.len()
     }
 
-    pub(crate) fn root_candidate(&self, index: usize) -> Option<BlockPos> {
-        self.buffers.root_path.get(index).copied()
+    pub(crate) fn take_root_candidates(&mut self) -> Vec<BlockPos> {
+        std::mem::take(&mut self.buffers.root_path)
+    }
+
+    pub(crate) fn restore_root_candidates(&mut self, candidates: Vec<BlockPos>) {
+        self.buffers.root_path = candidates;
     }
 
     pub(crate) fn push_root_candidate(&mut self, pos: BlockPos) {
@@ -722,10 +706,16 @@ impl Trunk {
         let clusters_per_y = 1.min((1.382 + (f64::from(height) / 13.0).powf(2.0)).floor() as i32);
         let trunk_top = origin.y + trunk_height;
 
-        cx.attach_branch(
-            FoliageAttachment::new(origin + IVec3::Y * (height - 5), 0, TrunkFootprint::Single),
-            trunk_top,
-        );
+        let mut branches = std::mem::take(&mut cx.buffers.branches);
+        branches.clear();
+        branches.push(Branch {
+            attachment: FoliageAttachment::new(
+                origin + IVec3::Y * (height - 5),
+                0,
+                TrunkFootprint::Single,
+            ),
+            base: trunk_top,
+        });
 
         for relative_y in (0..=height - 5).rev() {
             let shape = tree_shape(height, relative_y);
@@ -754,10 +744,10 @@ impl Trunk {
                 };
                 let check_branch_base = BlockPos::new(origin.x, branch_top, origin.z);
                 if self.make_limb(cx, site, check_branch_base, check_start, Limb::Probe) {
-                    cx.attach_branch(
-                        FoliageAttachment::new(check_start, 0, TrunkFootprint::Single),
-                        branch_top,
-                    );
+                    branches.push(Branch {
+                        attachment: FoliageAttachment::new(check_start, 0, TrunkFootprint::Single),
+                        base: branch_top,
+                    });
                 }
             }
         }
@@ -770,19 +760,17 @@ impl Trunk {
             Limb::Place,
         );
 
-        for index in 0..cx.attachment_count() {
-            let (Some(attachment), Some(branch_base)) =
-                (cx.attachment(index), cx.branch_base(index))
-            else {
+        for branch in &branches {
+            if !trim_branches(height, branch.base - origin.y) {
                 continue;
-            };
-            let base = BlockPos::new(origin.x, branch_base, origin.z);
-            if base != attachment.pos && trim_branches(height, branch_base - origin.y) {
-                self.make_limb(cx, site, base, attachment.pos, Limb::Place);
             }
+            let base = BlockPos::new(origin.x, branch.base, origin.z);
+            if base != branch.attachment.pos {
+                self.make_limb(cx, site, base, branch.attachment.pos, Limb::Place);
+            }
+            cx.attach(branch.attachment);
         }
-
-        cx.keep_branches(|branch_base| trim_branches(height, branch_base - origin.y));
+        cx.buffers.branches = branches;
     }
 
     fn make_limb<W: WorldGenVolume>(

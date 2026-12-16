@@ -40,7 +40,8 @@ pub use site::Site;
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
 pub use survive::{SurviveFamily, SurviveRule, SurviveRules, family_of};
 pub use tree_buffers::{
-    DecoratorBuffers, FoliageAttachment, MAX_LEAF_DISTANCE, SetOrder, TreeBuffers, TrunkFootprint,
+    Branch, DecoratorBuffers, FoliageAttachment, MAX_LEAF_DISTANCE, SetOrder, TreeBuffers,
+    TrunkFootprint,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -57,11 +57,11 @@ impl MangroveRoots {
 
         let simulated = self.simulate_all_roots(cx, site, trunk_origin);
         if simulated {
-            for index in 0..cx.root_candidate_count() {
-                if let Some(pos) = cx.root_candidate(index) {
-                    self.place_root(cx, site, pos);
-                }
+            let candidates = cx.take_root_candidates();
+            for &pos in &candidates {
+                self.place_root(cx, site, pos);
             }
+            cx.restore_root_candidates(candidates);
         }
         simulated
     }

@@ -36,6 +36,12 @@ impl FoliageAttachment {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Branch {
+    pub attachment: FoliageAttachment,
+    pub base: i32,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct SetEntry {
     hash: u32,
@@ -115,7 +121,7 @@ pub struct TreeBuffers {
     pub roots: Vec<BlockPos>,
     pub root_path: Vec<BlockPos>,
     pub attachments: Vec<FoliageAttachment>,
-    pub branch_bases: Vec<i32>,
+    pub branches: Vec<Branch>,
     pub leaf_marks: FixedBitSet,
     pub leaf_queues: [Vec<BlockPos>; MAX_LEAF_DISTANCE],
     pub decorator: DecoratorBuffers,
