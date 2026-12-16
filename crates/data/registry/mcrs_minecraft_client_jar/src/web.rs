@@ -17,11 +17,9 @@ use crate::{AssetObject, INDEX_OBJECTS, IndexLayer, RELEASE};
 
 const CACHE: &str = "mcrs-client-jar";
 const STALL_MS: i32 = 30_000;
-const OBJECT_BODY_MS: i32 = 60_000;
 const MIN_BACKOFF_MS: i32 = 1_000;
 const MAX_BACKOFF_MS: i32 = 30_000;
 const OBJECT_ATTEMPTS: u32 = 4;
-const FONT_DEADLINE_MS: i32 = 120_000;
 
 pub struct Download<P> {
     pick: P,
@@ -191,25 +189,9 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
         .unchecked_into();
     let length = range.end - range.start;
     while (bytes.len() as u64) < length {
-        let read = JsFuture::from(Promise::race(&Array::of2(
-            &reader.read(),
-            &timeout(STALL_MS),
-        )))
-        .await
-        .map_err(describe)?;
-        if read.is_undefined() {
-            let _ = reader.cancel();
-            return Err("the download stalled".to_owned());
-        }
-        if Reflect::get(&read, &"done".into())
-            .map_err(describe)?
-            .as_bool()
-            == Some(true)
-        {
+        let Some(data) = read_chunk(&reader).await? else {
             return Err(format!("the connection closed at byte {position}"));
-        }
-        let data =
-            Uint8Array::new(&Reflect::get(&read, &"value".into()).map_err(describe)?).to_vec();
+        };
         let from = position.max(range.start + bytes.len() as u64);
         let to = (position + data.len() as u64).min(range.end);
         if from < to
@@ -221,6 +203,28 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
     }
     let _ = reader.cancel();
     Ok(())
+}
+
+async fn read_chunk(reader: &ReadableStreamDefaultReader) -> Result<Option<Vec<u8>>, String> {
+    let read = JsFuture::from(Promise::race(&Array::of2(
+        &reader.read(),
+        &timeout(STALL_MS),
+    )))
+    .await
+    .map_err(describe)?;
+    if read.is_undefined() {
+        let _ = reader.cancel();
+        return Err("the download stalled".to_owned());
+    }
+    if Reflect::get(&read, &"done".into())
+        .map_err(describe)?
+        .as_bool()
+        == Some(true)
+    {
+        return Ok(None);
+    }
+    let value = Reflect::get(&read, &"value".into()).map_err(describe)?;
+    Ok(Some(Uint8Array::new(&value).to_vec()))
 }
 
 async fn join_all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
@@ -305,15 +309,10 @@ pub async fn index_assets(objects: &str) -> IndexLayer {
     let promises = Array::new();
     for object in INDEX_OBJECTS {
         let url = object.url(objects);
-        let fetched = future_to_promise(async move {
+        promises.push(&future_to_promise(async move {
             fetch_object(object, &url)
                 .await
                 .map(|bytes| Uint8Array::from(bytes.as_slice()).into())
-                .map_err(JsValue::from)
-        });
-        promises.push(&future_to_promise(async move {
-            within(fetched, FONT_DEADLINE_MS)
-                .await
                 .map_err(JsValue::from)
         }));
     }
@@ -375,21 +374,16 @@ async fn object_body(url: &str) -> Result<Vec<u8>, Miss> {
     if !response.ok() {
         return Err(Miss::Failed(format!("HTTP {}", response.status())));
     }
-    let body = response
-        .array_buffer()
-        .map_err(|error| Miss::Failed(describe(error)))?;
-    let buffer = within(body, OBJECT_BODY_MS).await.map_err(Miss::Failed)?;
-    Ok(Uint8Array::new(&buffer).to_vec())
-}
-
-async fn within(promise: Promise, ms: i32) -> Result<JsValue, String> {
-    let settled = JsFuture::from(Promise::race(&Array::of2(&promise, &timeout(ms))))
-        .await
-        .map_err(describe)?;
-    if settled.is_undefined() {
-        return Err("the download stalled".to_owned());
+    let reader: ReadableStreamDefaultReader = response
+        .body()
+        .ok_or_else(|| Miss::Failed("a response without a body".to_owned()))?
+        .get_reader()
+        .unchecked_into();
+    let mut bytes = Vec::new();
+    while let Some(data) = read_chunk(&reader).await.map_err(Miss::Failed)? {
+        bytes.extend_from_slice(&data);
     }
-    Ok(settled)
+    Ok(bytes)
 }
 
 async fn open_cache() -> Option<Cache> {
