@@ -36,14 +36,6 @@ impl BlockSetRequest {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CellBlockWrite {
-    pub pos: BlockPos,
-    pub new_state: BlockStateId,
-    pub flags: BlockUpdateFlags,
-    pub recursion_left: i16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlockChange {
     pub pos: BlockPos,
     pub state: BlockStateId,
@@ -52,13 +44,12 @@ pub struct BlockChange {
 pub fn apply_write(
     blocks: &mut WorldViewMut,
     writer: &mut MessageWriter<BlockPlaced>,
-    dimension: Entity,
-    write: CellBlockWrite,
+    write: &BlockSetRequest,
 ) {
-    let Some(mut view) = blocks.get_mut(dimension) else {
+    let Some(mut view) = blocks.get_mut(write.dimension) else {
         tracing::warn!(
             target: "voxel_update",
-            ?dimension,
+            dimension = ?write.dimension,
             pos = ?write.pos,
             "a block write names no dimension; dropping",
         );

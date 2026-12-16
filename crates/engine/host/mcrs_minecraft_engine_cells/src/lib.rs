@@ -2,7 +2,6 @@
 
 mod assign_global_entity_id;
 mod autosave;
-mod cell_mail;
 mod dim;
 mod dim_cells;
 mod dim_tick;

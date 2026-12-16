@@ -10,8 +10,8 @@ use mcrs_minecraft_random_tick::{
     Serial, ShardId, Spread, StreamSeed, block_tile,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun,
-    TileScratch, random_step,
+    BlockShard, BlockWrite, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch,
+    random_step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::BlockVolume;
@@ -158,7 +158,6 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
         facts: &ProbeFacts,
         behaviour: &rules,
         policy: &SemanticOrder,
-        kind: PartitionKind::Shard,
         config: &config,
     };
     let mut shard = BlockShard::new();

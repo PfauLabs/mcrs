@@ -18,9 +18,3 @@ pub trait SimulatedSections: Volume {
 pub trait SimulationVolume: BlockVolumeMut + SimulatedSections {}
 
 impl<V: BlockVolumeMut + SimulatedSections> SimulationVolume for V {}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PartitionKind {
-    Shard,
-    Cell,
-}

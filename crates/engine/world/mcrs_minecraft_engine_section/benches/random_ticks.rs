@@ -13,8 +13,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, SectionProperties, SimulatedSections, StepOutput,
-    StepState, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, SectionProperties, SimulatedSections, StepOutput, StepState,
+    TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -183,7 +183,6 @@ fn random_ticks(c: &mut Criterion) {
         facts: &Facts,
         behaviour: &behaviour,
         policy: &SemanticOrder,
-        kind: PartitionKind::Shard,
         config: &config,
     };
     let seed = StreamSeed::new(4, "minecraft:overworld");

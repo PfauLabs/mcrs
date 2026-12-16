@@ -17,8 +17,8 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update as block_update;
 use mcrs_minecraft_engine_block_update::{
-    BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, CellBlockWrite, DroppingBlock,
-    ItemDropped, NoBlockLoot, VoxelUpdateSet,
+    BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, DroppingBlock, ItemDropped, NoBlockLoot,
+    VoxelUpdateSet,
 };
 use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
@@ -39,16 +39,15 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig, Message,
-    MessageBody, PartitionKind, Phase, PhaseInput, SectionProperties, SimulatedSections, StepAt,
-    StepOutput, StepState, TileRun, TileScratch,
+    BlockShard, BlockWrite, ChainOrigin, Destroyed, Env, KernelConfig, Message, MessageBody, Phase,
+    PhaseInput, SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, TileRun,
+    TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
-use crate::block_mail::BlockOutbox;
 use crate::block_update::{BroadcastMarks, remove_replaced_block_entities};
 use crate::cell_volume::CellVolume;
 use crate::random_tick_speed::RandomTickSpeed;
@@ -153,28 +152,11 @@ pub struct BlockSimulation {
     tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
     inbound: Vec<Message<WorldKinds>>,
-    ledgers: Vec<ChainLedger>,
     random_table: Option<RandomTickTable>,
     footprints: Footprints,
     random_seed: Option<StreamSeed>,
     random_listing: RandomListing,
     drops: Vec<ItemStack>,
-}
-
-impl BlockSimulation {
-    pub fn receive(
-        &mut self,
-        messages: &mut Vec<Message<WorldKinds>>,
-        ledgers: &mut Vec<ChainLedger>,
-    ) {
-        self.inbound.append(messages);
-        self.ledgers.append(ledgers);
-    }
-}
-
-#[derive(SystemParam)]
-struct CellLinks<'w> {
-    outbox: Option<ResMut<'w, BlockOutbox>>,
 }
 
 #[derive(SystemParam)]
@@ -285,7 +267,6 @@ fn run_block_simulation<B, D>(
     mut placed: MessageWriter<BlockPlaced>,
     ticking: Query<(), With<BlockTicking>>,
     dims: Query<(Entity, Option<&ResourceKeyBuf<DimensionKey>>), With<Dimension>>,
-    mut links: CellLinks,
     mut kernel: Kernel<B>,
     drop_rules: Res<BlockDropRules<D>>,
     loot: Option<Res<D::Loot>>,
@@ -301,12 +282,7 @@ fn run_block_simulation<B, D>(
     };
     let Some(definitions) = kernel.definitions.as_deref() else {
         for request in requests.read() {
-            block_update::apply_write(
-                &mut blocks,
-                &mut placed,
-                request.dimension,
-                cell_write(request),
-            );
+            block_update::apply_write(&mut blocks, &mut placed, request);
             if request.flags.contains(BlockUpdateFlags::CLIENTS) {
                 outlets.marks.mark(request.pos);
             }
@@ -325,7 +301,6 @@ fn run_block_simulation<B, D>(
     let partition = ShardId(0);
     let simulation = &mut *kernel.simulation;
     let mut inbound = mem::take(&mut simulation.inbound);
-    let mut ledgers = mem::take(&mut simulation.ledgers);
     let mut out = mem::take(&mut simulation.out);
 
     let mut counter: u32 = 0;
@@ -383,18 +358,17 @@ fn run_block_simulation<B, D>(
         facts: &facts,
         behaviour: rules,
         policy: &VanillaOrder,
-        kind: PartitionKind::Shard,
         config: &config,
     };
     let phases = [
-        (Phase::BlockTicks, inbound.as_slice(), ledgers.as_slice()),
-        (Phase::FluidTicks, [].as_slice(), [].as_slice()),
-        (Phase::BlockEvents, [].as_slice(), [].as_slice()),
+        (Phase::BlockTicks, inbound.as_slice()),
+        (Phase::FluidTicks, [].as_slice()),
+        (Phase::BlockEvents, [].as_slice()),
     ];
     let streams = outlets.streams.get(dimension).ok();
     let spread = PoolSpread(ComputeTaskPool::try_get().map(|pool| &**pool));
     let mut broadcast_cut = 0;
-    for (phase, messages, chains) in phases {
+    for (phase, messages) in phases {
         if phase == Phase::BlockEvents {
             match volume.view.random_ticks_mut().filter(|_| speed != 0) {
                 Some(index) => index.draw(
@@ -443,7 +417,7 @@ fn run_block_simulation<B, D>(
         }
         let input = PhaseInput {
             inbound: messages,
-            ledgers: chains,
+            ledgers: &[],
         };
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(
@@ -506,16 +480,10 @@ fn run_block_simulation<B, D>(
             outlets.dropped.write(block.pos, simulation.drops.drain(..));
         }
     }
-    if let Some(outbox) = links.outbox.as_mut() {
-        outbox.0.messages.append(&mut out.outbound);
-        outbox.0.ledgers.append(&mut out.chains);
-    }
     out.clear();
     simulation.out = out;
     inbound.clear();
     simulation.inbound = inbound;
-    ledgers.clear();
-    simulation.ledgers = ledgers;
 }
 
 fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
@@ -686,14 +654,5 @@ fn publish_block_events(
             }),
             except: None,
         });
-    }
-}
-
-fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
-    CellBlockWrite {
-        pos: request.pos,
-        new_state: request.new_state,
-        flags: request.flags,
-        recursion_left: request.recursion_left,
     }
 }

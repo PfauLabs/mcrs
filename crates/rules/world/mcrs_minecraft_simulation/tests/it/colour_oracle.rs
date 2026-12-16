@@ -12,8 +12,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput, StepAt,
-    StepOutput, StepState, TileRun, TileScratch, step,
+    BlockShard, BlockWrite, Env, KernelConfig, Phase, PhaseInput, StepAt, StepOutput, StepState,
+    TileRun, TileScratch, step,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
@@ -351,7 +351,6 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         facts: &ProbeFacts,
         behaviour: rules,
         policy: &SemanticOrder,
-        kind: PartitionKind::Shard,
         config: &config,
     };
     let mut shard = BlockShard::new();

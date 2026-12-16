@@ -8,9 +8,9 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody, PartitionKind,
-    Phase, PhaseInput, SectionProperties, SimulatedSections, StepAt, StepError, StepOutput,
-    StepState, step,
+    BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody, Phase,
+    PhaseInput, SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState,
+    step,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -710,7 +710,6 @@ pub struct Runner {
     pub facts: ProbeFacts,
     pub behaviour: ProbeBehaviour,
     pub config: KernelConfig,
-    pub kind: PartitionKind,
     pub partition: ShardId,
 }
 
@@ -724,7 +723,6 @@ impl Runner {
             facts: ProbeFacts,
             behaviour: ProbeBehaviour::new(rules),
             config: KernelConfig::default(),
-            kind: PartitionKind::Shard,
             partition: ShardId(0),
         }
     }
@@ -764,7 +762,6 @@ impl Runner {
             facts: &self.facts,
             behaviour: &self.behaviour,
             policy,
-            kind: self.kind,
             config: &self.config,
         };
         let at = StepAt {

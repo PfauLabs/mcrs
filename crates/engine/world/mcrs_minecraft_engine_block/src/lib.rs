@@ -1,7 +1,6 @@
 mod advance_digs;
 mod block_break;
 mod block_break_plugin;
-mod block_mail;
 mod block_simulation;
 mod block_update;
 mod break_session;
@@ -17,7 +16,6 @@ pub use cell_volume::CellVolume;
 
 pub use block_break::{BlockBreakSet, block_state, eye_position, in_reach, reach};
 pub use block_break_plugin::BlockBreakPlugin;
-pub use block_mail::{BlockMail, BlockOutbox};
 pub use block_simulation::{
     BlockDropRules, BlockSimulation, BlockSimulationConfig, BlockSimulationPlugin,
     BlockSimulationSet, DimensionBlockRules, InertBlocks, PoolSpread,

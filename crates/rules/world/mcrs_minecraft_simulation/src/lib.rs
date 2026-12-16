@@ -12,7 +12,7 @@ mod shard;
 mod step;
 mod tile_task;
 
-pub use access::{PartitionKind, SectionProperties, SimulatedSections, SimulationVolume};
+pub use access::{SectionProperties, SimulatedSections, SimulationVolume};
 pub use chain::ChainLimit;
 pub use message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 pub use output::{BlockWrite, ChainLedger, Destroyed, StepError, StepOutput, StepReport};

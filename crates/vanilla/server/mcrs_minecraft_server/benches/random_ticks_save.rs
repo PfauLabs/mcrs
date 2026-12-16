@@ -38,8 +38,7 @@ use mcrs_minecraft_region_file::RegionFile;
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun, TileScratch,
-    random_step,
+    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -604,7 +603,6 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
             facts: &Facts,
             behaviour: &behaviour,
             policy: &SemanticOrder,
-            kind: PartitionKind::Shard,
             config: &config,
         };
         let steps = now;

@@ -8,8 +8,7 @@ use mcrs_minecraft_random_tick::{
     ShardId, StreamSeed,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun, TileScratch,
-    random_step,
+    BlockShard, Env, KernelConfig, StepOutput, StepState, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
@@ -72,7 +71,6 @@ fn run(
         facts: &ProbeFacts,
         behaviour: rules,
         policy: &SemanticOrder,
-        kind: PartitionKind::Shard,
         config: &config,
     };
     let mut shard = BlockShard::new();
@@ -296,7 +294,6 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
             facts: &ProbeFacts,
             behaviour: &rules,
             policy: &SemanticOrder,
-            kind: PartitionKind::Shard,
             config: &config,
         };
         let table = RandomTickTable::default();

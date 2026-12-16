@@ -1,5 +1,5 @@
 use crate::SimulationVolume;
-use crate::access::{PartitionKind, SimulatedSections};
+use crate::access::SimulatedSections;
 use crate::cx::{Cx, Lane, bump};
 use crate::message::{Message, MessageBody};
 use crate::output::{StepError, StepOutput};
@@ -29,22 +29,11 @@ fn delivers_events<V: SimulatedSections>(volume: &V, section: SectionPos) -> boo
             .contains(crate::SectionProperties::DELIVERS_BLOCK_EVENTS)
 }
 
-fn validate<K: Kinds, V: Volume>(
-    volume: &V,
-    kind: PartitionKind,
-    inbound: &[Message<K>],
-) -> Result<(), StepError> {
+fn validate<K: Kinds, V: Volume>(volume: &V, inbound: &[Message<K>]) -> Result<(), StepError> {
     for message in inbound {
         let section = message.section();
         if matches!(volume.access(section), Access::Read | Access::Foreign) {
             return Err(StepError::NotOwned { section });
-        }
-        let queued = !matches!(
-            message.body,
-            MessageBody::Set { .. } | MessageBody::Update(_)
-        );
-        if kind == PartitionKind::Cell && queued {
-            return Err(StepError::NoQueues { section });
         }
     }
     Ok(())
@@ -66,7 +55,7 @@ where
     P: OrderingPolicy,
 {
     state.shard.chain.reset();
-    validate(&*volume, env.kind, input.inbound)?;
+    validate(&*volume, input.inbound)?;
     let mut cx = Cx::new(state, volume, out, env, at.now);
     ingress(&mut cx, input);
     match at.phase {

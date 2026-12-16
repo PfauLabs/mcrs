@@ -1,5 +1,5 @@
 use crate::SimulationVolume;
-use crate::access::{PartitionKind, SectionProperties};
+use crate::access::SectionProperties;
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
 use crate::message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 use crate::output::{BlockWrite, Destroyed, StepOutput};
@@ -28,23 +28,19 @@ pub(crate) enum Lane {
     Dropped,
 }
 
-fn tick_lane(kind: PartitionKind, access: Access, properties: SectionProperties) -> Lane {
-    match (access, kind) {
-        (Access::Write, PartitionKind::Shard)
-            if properties.contains(SectionProperties::ACCEPTS_TICKS) =>
-        {
-            Lane::Own
-        }
-        (Access::Read | Access::Foreign, _) | (Access::Write, PartitionKind::Cell) => Lane::Away,
+fn tick_lane(access: Access, properties: SectionProperties) -> Lane {
+    match access {
+        Access::Write if properties.contains(SectionProperties::ACCEPTS_TICKS) => Lane::Own,
+        Access::Read | Access::Foreign => Lane::Away,
         _ => Lane::Dropped,
     }
 }
 
-fn event_lane(kind: PartitionKind, access: Access) -> Lane {
-    match (access, kind) {
-        (Access::Write | Access::Unloaded, PartitionKind::Shard) => Lane::Own,
-        (Access::Read | Access::Foreign, _) | (Access::Write, PartitionKind::Cell) => Lane::Away,
-        _ => Lane::Dropped,
+fn event_lane(access: Access) -> Lane {
+    match access {
+        Access::Write | Access::Unloaded => Lane::Own,
+        Access::Read | Access::Foreign => Lane::Away,
+        Access::Outside => Lane::Dropped,
     }
 }
 
@@ -65,7 +61,6 @@ pub(crate) struct Cx<'a, K: Kinds, V, F, B> {
     pub(crate) facts: &'a F,
     pub(crate) behaviour: &'a B,
     pub(crate) config: &'a KernelConfig,
-    pub(crate) kind: PartitionKind,
     pub(crate) partition: ShardId,
     pub(crate) now: GameTick,
     pub(crate) chain_order: ChainOrder,
@@ -107,7 +102,6 @@ where
             facts: env.facts,
             behaviour: env.behaviour,
             config: env.config,
-            kind: env.kind,
             partition: env.partition,
             now,
             chain_order: env.policy.chain_order(),
@@ -151,15 +145,11 @@ where
 
     pub(crate) fn lane_for_tick(&self, pos: BlockPos) -> Lane {
         let section = SectionPos::from(pos);
-        tick_lane(
-            self.kind,
-            self.volume.access(section),
-            self.volume.properties(section),
-        )
+        tick_lane(self.volume.access(section), self.volume.properties(section))
     }
 
     pub(crate) fn lane_for_event(&self, pos: BlockPos) -> Lane {
-        event_lane(self.kind, self.volume.access(SectionPos::from(pos)))
+        event_lane(self.volume.access(SectionPos::from(pos)))
     }
 
     pub(crate) fn origin_at(&self, stamp: SubTick) -> ChainOrigin {

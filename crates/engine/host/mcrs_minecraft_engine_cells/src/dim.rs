@@ -43,17 +43,6 @@ pub fn take_dim_outputs(world: &mut World) {
         if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
             roster.report(cell, mem::take(&mut output.roster));
         }
-        if let Some(mut cells) = world.get_resource_mut::<DimCells>() {
-            cells.post(cell, mem::take(&mut output.cell_mail));
-            let gone = output
-                .departures
-                .iter()
-                .map(|departure| departure.session)
-                .chain(output.client.released.iter().copied());
-            for session in gone {
-                cells.forget_session(session);
-            }
-        }
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),
             None => merged.push(DimMerged { label, output }),

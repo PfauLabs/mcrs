@@ -860,45 +860,6 @@ fn sim_model_007_effects_on_sections_the_shard_does_not_write_leave_as_messages(
         ..observed_copy(&observed)
     };
     assert!(check_sim_model_007(&twice).is_err());
-
-    let pos = at(1, 1, 1);
-    let schedule_and_queue = vec![
-        schedule_block(pos, 3),
-        Action::QueueEvent {
-            pos,
-            block: BLOCK_A,
-            a: 0,
-            b: 0,
-        },
-    ];
-    let mut cell = Runner::new(
-        filled(&[(0, 0, 0)]),
-        vec![Rule::on(Hook::Placed, pos, schedule_and_queue)],
-    );
-    cell.kind = mcrs_minecraft_simulation::PartitionKind::Cell;
-    let out = cell
-        .step(100, Phase::Ingress, &[set_message(0, pos, B, 3)])
-        .expect("a cell takes sets");
-    let bodies: Vec<_> = out.outbound.iter().map(|m| m.body).collect();
-    assert_eq!(
-        bodies,
-        [
-            MessageBody::BlockTick {
-                pos,
-                block: BLOCK_A,
-                due: GameTick(103),
-                priority: TickUrgency::Normal,
-            },
-            MessageBody::Event(BlockEvent {
-                pos,
-                block: BLOCK_A,
-                a: 0,
-                b: 0,
-            }),
-        ]
-    );
-    cell.level_tick(103, &[]);
-    assert!(hook_times(&cell.behaviour.log(), Hook::BlockTick, pos).is_empty());
 }
 
 fn observed_copy(observed: &Observed) -> Observed {
