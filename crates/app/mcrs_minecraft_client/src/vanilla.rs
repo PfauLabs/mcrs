@@ -1,5 +1,7 @@
 use std::fmt::Write;
 use std::mem;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
@@ -146,10 +148,20 @@ enum Layer {
     Settled,
 }
 
+#[derive(Default)]
+struct Counts {
+    done: u64,
+    total: u64,
+    status: String,
+}
+
 struct AssetStage {
     root: Dir,
     downloading: Downloading,
     layer: Layer,
+    received: Arc<AtomicU64>,
+    jar: Counts,
+    reported: Counts,
     #[cfg(target_family = "wasm")]
     stepped: Option<Stepped>,
     unpacked: bool,
@@ -161,6 +173,9 @@ impl AssetStage {
             root,
             downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
             layer: Layer::Unstarted(objects),
+            received: Arc::new(AtomicU64::new(0)),
+            jar: Counts::default(),
+            reported: Counts::default(),
             #[cfg(target_family = "wasm")]
             stepped: None,
             unpacked: false,
@@ -175,11 +190,11 @@ impl AssetStage {
             fonts,
             assets,
         } = stepped;
-        step.emit(Fetched::Progress {
+        self.jar = Counts {
             done,
             total,
             status,
-        });
+        };
         if let Some(fonts) = fonts {
             step.emit(Fetched::Fonts(fonts));
         }
@@ -224,6 +239,26 @@ impl AssetStage {
         });
     }
 
+    fn report(&mut self, step: &mut Step<'_, Self>) {
+        let done = self.jar.done + self.received.load(Ordering::Relaxed);
+        let total = self.jar.total + objects_total();
+        if (done, total) == (self.reported.done, self.reported.total)
+            && self.jar.status == self.reported.status
+        {
+            return;
+        }
+        self.reported = Counts {
+            done,
+            total,
+            status: self.jar.status.clone(),
+        };
+        step.emit(Fetched::Progress {
+            done,
+            total,
+            status: self.jar.status.clone(),
+        });
+    }
+
     fn start_layer(&mut self, step: &mut Step<'_, Self>) {
         let Layer::Unstarted(objects) = &mut self.layer else {
             return;
@@ -231,7 +266,7 @@ impl AssetStage {
         let objects = mem::take(objects);
         let end = step.begin_task();
         self.layer = Layer::Open(end.id());
-        index_layer(end, objects);
+        index_layer(end, objects, Arc::clone(&self.received));
     }
 
     fn settle_layer(&mut self, step: &mut Step<'_, Self>) {
@@ -252,6 +287,7 @@ impl AssetStage {
     fn run(&mut self, step: &mut Step<'_, Self>) {
         self.start_layer(step);
         self.step_download(step);
+        self.report(step);
         self.settle_layer(step);
         if self.is_downloaded() && matches!(self.layer, Layer::Settled) {
             step.emit(Fetched::Done);
@@ -313,7 +349,17 @@ impl Stage for AssetStage {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn index_layer(end: TaskEnd<Task>, objects: String) {
+fn objects_total() -> u64 {
+    0
+}
+
+#[cfg(target_family = "wasm")]
+fn objects_total() -> u64 {
+    client_jar::index_size()
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn index_layer(end: TaskEnd<Task>, objects: String, _received: Arc<AtomicU64>) {
     let spawned = std::thread::Builder::new()
         .name("font layer".to_owned())
         .spawn(move || end.finish(Task::Layer(client_jar::index_assets(&objects))));
@@ -323,9 +369,11 @@ fn index_layer(end: TaskEnd<Task>, objects: String) {
 }
 
 #[cfg(target_family = "wasm")]
-fn index_layer(end: TaskEnd<Task>, objects: String) {
+fn index_layer(end: TaskEnd<Task>, objects: String, received: Arc<AtomicU64>) {
     wasm_bindgen_futures::spawn_local(async move {
-        end.finish(Task::Layer(client_jar::index_assets(&objects).await));
+        end.finish(Task::Layer(
+            client_jar::index_assets(&objects, &received).await,
+        ));
     });
 }
 

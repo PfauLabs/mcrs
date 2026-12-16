@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, HashSet};
 use std::future::{Future, poll_fn};
 use std::ops::Range;
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 
 use js_sys::{Array, Promise, Reflect, Uint8Array};
@@ -12,8 +14,8 @@ use web_sys::{
     Response,
 };
 
-use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::index_layer::FONTS;
+use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{AssetObject, INDEX_OBJECTS, IndexLayer, RELEASE};
 
 const CACHE: &str = "mcrs-client-jar";
@@ -312,12 +314,17 @@ fn wanted() -> impl Iterator<Item = &'static AssetObject<'static>> {
         .filter(|object| object.path.starts_with(FONTS))
 }
 
-pub async fn index_assets(objects: &str) -> IndexLayer {
+pub fn index_size() -> u64 {
+    wanted().map(|object| object.size).sum()
+}
+
+pub async fn index_assets(objects: &str, received: &Arc<AtomicU64>) -> IndexLayer {
     let promises = Array::new();
     for object in wanted() {
         let url = object.url(objects);
+        let received = Arc::clone(received);
         promises.push(&future_to_promise(async move {
-            fetch_object(object, &url)
+            fetch_object(object, &url, &received)
                 .await
                 .map(|bytes| Uint8Array::from(bytes.as_slice()).into())
                 .map_err(JsValue::from)
@@ -350,7 +357,11 @@ enum Miss {
     Failed(String),
 }
 
-async fn fetch_object(object: &AssetObject<'_>, url: &str) -> Result<Vec<u8>, String> {
+async fn fetch_object(
+    object: &AssetObject<'_>,
+    url: &str,
+    received: &AtomicU64,
+) -> Result<Vec<u8>, String> {
     let mut backoff = MIN_BACKOFF_MS;
     let mut failure = String::new();
     for attempt in 0..OBJECT_ATTEMPTS {
@@ -358,17 +369,31 @@ async fn fetch_object(object: &AssetObject<'_>, url: &str) -> Result<Vec<u8>, St
             sleep(backoff).await;
             backoff = (backoff * 2).min(MAX_BACKOFF_MS);
         }
-        match object_body(url).await {
-            Ok(bytes) if object.holds(&bytes) => return Ok(bytes),
-            Ok(_) => failure = "it is not the pinned object".to_owned(),
-            Err(Miss::Refused(error)) => return Err(format!("{url}: {error}")),
-            Err(Miss::Failed(error)) => failure = error,
+        let mut counted = 0;
+        let body = object_body(url, received, &mut counted)
+            .await
+            .and_then(|bytes| {
+                if object.holds(&bytes) {
+                    Ok(bytes)
+                } else {
+                    Err(Miss::Failed("it is not the pinned object".to_owned()))
+                }
+            });
+        match body {
+            Ok(bytes) => return Ok(bytes),
+            Err(miss) => {
+                received.fetch_sub(counted, Ordering::Relaxed);
+                match miss {
+                    Miss::Refused(error) => return Err(format!("{url}: {error}")),
+                    Miss::Failed(error) => failure = error,
+                }
+            }
         }
     }
     Err(format!("{url}: {failure}"))
 }
 
-async fn object_body(url: &str) -> Result<Vec<u8>, Miss> {
+async fn object_body(url: &str, received: &AtomicU64, counted: &mut u64) -> Result<Vec<u8>, Miss> {
     let window = web_sys::window().ok_or_else(|| Miss::Refused("no window".to_owned()))?;
     let fetched = Promise::race(&Array::of2(&window.fetch_with_str(url), &timeout(STALL_MS)));
     let response = JsFuture::from(fetched)
@@ -388,6 +413,8 @@ async fn object_body(url: &str) -> Result<Vec<u8>, Miss> {
         .unchecked_into();
     let mut bytes = Vec::new();
     while let Some(data) = read_chunk(&reader).await.map_err(Miss::Failed)? {
+        received.fetch_add(data.len() as u64, Ordering::Relaxed);
+        *counted += data.len() as u64;
         bytes.extend_from_slice(&data);
     }
     Ok(bytes)
