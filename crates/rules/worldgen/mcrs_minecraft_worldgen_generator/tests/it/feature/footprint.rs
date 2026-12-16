@@ -203,12 +203,11 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_records_nothing() {
                 assert!(!reaches, "{name} at {at}");
             }
         }
-        assert_eq!(site.denied.count(), 0, "{name} at {at} records nothing");
+        assert_eq!(site.denied.first(), None, "{name} at {at} records nothing");
     }
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
     let write = BlockPos::new(-33, 4, 0);
     site.set(write, dirt);
-    assert_eq!(site.denied.count(), 1);
     assert_eq!(
         site.denied.first(),
         Some(write),
@@ -287,8 +286,8 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
             );
         }
         assert_eq!(
-            site.denied.count(),
-            0,
+            site.denied.first(),
+            None,
             "{name}: FEA-BND-007 records no biome read"
         );
     }
@@ -431,12 +430,16 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
         Block,
         Tick,
     }
+    enum Denied {
+        No,
+        Yes,
+    }
     let cases = [
-        ("FEA-BND-001 top", Write::Block, [0, 16, 0], 0),
-        ("FEA-BND-001 bottom", Write::Block, [20, -1, -3], 0),
-        ("FEA-BND-002 top", Write::Tick, [-16, 16, 0], 0),
-        ("FEA-BND-004 block", Write::Block, [32, 4, 0], 1),
-        ("FEA-BND-004 tick", Write::Tick, [-33, 4, 0], 2),
+        ("FEA-BND-001 top", Write::Block, [0, 16, 0], Denied::No),
+        ("FEA-BND-001 low", Write::Block, [20, -1, -3], Denied::No),
+        ("FEA-BND-002 top", Write::Tick, [-16, 16, 0], Denied::No),
+        ("FEA-BND-004 block", Write::Block, [32, 4, 0], Denied::Yes),
+        ("FEA-BND-004 tick", Write::Tick, [-33, 4, 0], Denied::Yes),
     ];
 
     let stone = VoxelId::from(corpus().default_state("minecraft:stone").unwrap().number());
@@ -470,8 +473,9 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
         denied: &mut denied,
         rng: &mut rng,
     };
-    for (name, write, [x, y, z], recorded) in cases {
+    for (name, write, [x, y, z], outcome) in cases {
         let at = BlockPos::new(x, y, z);
+        *site.denied = DeniedAccesses::default();
         match write {
             Write::Block => site.set(at, dirt),
             Write::Tick => site.schedule(PendingTick::Fluid {
@@ -481,8 +485,11 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
                 priority: TickUrgency::Normal,
             }),
         }
-        assert_eq!(site.denied.count(), recorded, "{name} at {at}");
+        let expected = matches!(outcome, Denied::Yes).then_some(at);
+        assert_eq!(site.denied.first(), expected, "{name} at {at}");
     }
+    let tick = BlockPos::new(-33, 4, 0);
+    site.set(BlockPos::new(32, 4, 0), dirt);
     let void_air = world_states().void_air;
     assert_ne!(void_air, world_states().air);
     assert_eq!(
@@ -506,7 +513,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     assert_eq!(site.get(near), dirt, "the placement goes on");
     assert_eq!(
         site.denied.first(),
-        Some(BlockPos::new(32, 4, 0)),
+        Some(tick),
         "FEA-BND-005 names the first write outside the area"
     );
     let deltas = region.finish();

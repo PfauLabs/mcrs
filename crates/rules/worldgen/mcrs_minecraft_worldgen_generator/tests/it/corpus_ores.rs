@@ -171,7 +171,7 @@ fn veins_of(
             }
             placed
         },
-        |_, _, _, _| {},
+        |_, _, _| {},
     );
 
     let written = region

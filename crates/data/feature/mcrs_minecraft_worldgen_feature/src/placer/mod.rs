@@ -187,7 +187,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
     column: &mut ColumnDecoration<'_, W>,
     scratch: &mut PlacerBuffers,
     mut generate: impl FnMut((usize, usize), &N, &mut Site<'_, W>, BlockPos) -> bool,
-    mut report: impl FnMut((usize, usize), &N, BlockPos, u32),
+    mut report: impl FnMut((usize, usize), &N, BlockPos),
 ) {
     let origin = column.origin;
     for FeatureRow {
@@ -214,7 +214,7 @@ pub fn decorate<'a, N: 'a, W: WorldGenVolume>(
                 |site, at| generate((step, index), node, site, at),
             );
             if let Some(first) = denied.first() {
-                report((step, index), node, first, denied.count());
+                report((step, index), node, first);
             }
         }
     }
@@ -605,7 +605,7 @@ mod tests {
                         hits.push(at);
                         true
                     },
-                    |_, _, _, _| {},
+                    |_, _, _| {},
                 );
             }
             hits
