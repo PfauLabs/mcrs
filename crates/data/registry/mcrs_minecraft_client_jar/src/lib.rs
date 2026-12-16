@@ -55,7 +55,7 @@ pub use vanilla_dir::vanilla_dir;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use vanilla_round_trip::assert_vanilla_round_trip;
 #[cfg(target_family = "wasm")]
-pub use web::{Download, index_assets, index_size};
+pub use web::{Download, font_objects_size, index_assets};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Artifact<'a> {

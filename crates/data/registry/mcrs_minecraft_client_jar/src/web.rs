@@ -314,7 +314,7 @@ fn wanted() -> impl Iterator<Item = &'static AssetObject<'static>> {
         .filter(|object| object.path.starts_with(FONTS))
 }
 
-pub fn index_size() -> u64 {
+pub fn font_objects_size() -> u64 {
     wanted().map(|object| object.size).sum()
 }
 

@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use std::mem;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
@@ -43,7 +43,7 @@ impl Default for AssetObjects {
 }
 
 #[derive(Resource)]
-struct Fetch(Fetcher);
+struct Fetch(Fetcher, Arc<AtomicBool>);
 
 #[derive(Resource, Default)]
 pub struct Loading {
@@ -107,7 +107,9 @@ pub fn register(app: &mut App) {
     let objects = objects.unwrap_or_default().0;
     let root = Dir::default();
     register_source(app, root.clone());
-    app.insert_resource(Fetch(Fetcher::new(AssetStage::new(root, objects))))
+    let abandoned = Arc::new(AtomicBool::new(false));
+    let stage = AssetStage::new(root, objects, Arc::clone(&abandoned));
+    app.insert_resource(Fetch(Fetcher::new(stage), abandoned))
         .init_resource::<Loading>();
 }
 
@@ -159,6 +161,8 @@ struct AssetStage {
     root: Dir,
     downloading: Downloading,
     layer: Layer,
+    abandoned: Arc<AtomicBool>,
+    layer_settled: bool,
     received: Arc<AtomicU64>,
     jar: Counts,
     reported: Counts,
@@ -168,11 +172,13 @@ struct AssetStage {
 }
 
 impl AssetStage {
-    fn new(root: Dir, objects: String) -> Self {
+    fn new(root: Dir, objects: String, abandoned: Arc<AtomicBool>) -> Self {
         Self {
             root,
+            abandoned,
             downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
             layer: Layer::Unstarted(objects),
+            layer_settled: false,
             received: Arc::new(AtomicU64::new(0)),
             jar: Counts::default(),
             reported: Counts::default(),
@@ -240,8 +246,17 @@ impl AssetStage {
     }
 
     fn report(&mut self, step: &mut Step<'_, Self>) {
-        let done = self.jar.done + self.received.load(Ordering::Relaxed);
-        let total = self.jar.total + objects_total();
+        if self.jar.total == 0 {
+            return;
+        }
+        let received = self.received.load(Ordering::Relaxed);
+        let done = self.jar.done + received;
+        let total = self.jar.total
+            + if self.layer_settled {
+                received
+            } else {
+                objects_total()
+            };
         if (done, total) == (self.reported.done, self.reported.total)
             && self.jar.status == self.reported.status
         {
@@ -274,6 +289,11 @@ impl AssetStage {
             return;
         }
         match mem::replace(&mut self.layer, Layer::Settled) {
+            Layer::Held(_) if self.abandoned.load(Ordering::Relaxed) => {
+                warn!(
+                    "the text keeps to the jar's glyphs: the font fetch came after the assets were used"
+                );
+            }
             Layer::Held(layer) => fill_layer(&self.root, layer),
             Layer::Lost(error) => warn!("the text keeps to the jar's glyphs: {error}"),
             other => {
@@ -281,14 +301,15 @@ impl AssetStage {
                 return;
             }
         }
+        self.layer_settled = true;
         step.emit(Fetched::LayerSettled);
     }
 
     fn run(&mut self, step: &mut Step<'_, Self>) {
         self.start_layer(step);
         self.step_download(step);
-        self.report(step);
         self.settle_layer(step);
+        self.report(step);
         if self.is_downloaded() && matches!(self.layer, Layer::Settled) {
             step.emit(Fetched::Done);
             self.downloading = Downloading::Over;
@@ -355,7 +376,7 @@ fn objects_total() -> u64 {
 
 #[cfg(target_family = "wasm")]
 fn objects_total() -> u64 {
-    client_jar::index_size()
+    client_jar::font_objects_size()
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -491,6 +512,7 @@ fn poll_fetch(
         LayerWait::Waiting => {}
         LayerWait::Settled => next.set(VanillaAssets::Ready),
         LayerWait::Late => {
+            fetch.1.store(true, Ordering::Relaxed);
             warn!(
                 "the text keeps to the jar's glyphs: the font fetch took over {FONT_LAYER_DEADLINE:?}"
             );
