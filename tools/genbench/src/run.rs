@@ -1,0 +1,400 @@
+use crate::options::Options;
+use crate::probe::{self, Faults, Sample};
+use crate::region::{self, Verification};
+use crate::square;
+use crate::supply::{self, Supply};
+use serde::{Deserialize, Serialize};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+const SEED: &str = "-578941029922802438";
+const POLL: Duration = Duration::from_millis(25);
+const WINDOW: f64 = 1.0;
+const ACTIVITY_CPU_S: f64 = 0.3;
+const QUIET_CPU_S: f64 = 0.1;
+const GENERATION_TIMEOUT: f64 = 1500.0;
+
+#[derive(Serialize)]
+struct Report {
+    rep: u32,
+    radius: i32,
+    columns: u32,
+    seconds: f64,
+    cpu_s: f64,
+    columns_per_s: f64,
+    cpu_ms_per_column: f64,
+    avg_busy_cores: f64,
+    peak_rss_mib: f64,
+    tick_query_p50_ms: Option<f64>,
+    tick_query_p99_ms: Option<f64>,
+    minor_faults_per_column: Option<f64>,
+    major_faults: Option<u64>,
+    startup_cpu_s: f64,
+    timed_out: bool,
+    clean_stop: bool,
+    verification: Verification,
+    supply: Supply,
+    valid: bool,
+}
+
+#[derive(Serialize)]
+struct Output<'a> {
+    seed: &'static str,
+    cpus: Option<&'a str>,
+    reps: &'a [Report],
+}
+
+pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
+    let bin = match &options.bin {
+        Some(bin) => bin
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", bin.display()))?,
+        None => build(root)?,
+    };
+    let mut reports = Vec::new();
+    for rep in 1..=options.reps {
+        let report = once(root, &bin, options, rep)?;
+        println!(
+            "rep {rep}: {:.1} columns/s, {:.2} cpu-ms/column, {:.2} busy cores, {:.0} MiB peak, tick time from tick query p50 {} p99 {}, verification {}/{} full, valid {}",
+            report.columns_per_s,
+            report.cpu_ms_per_column,
+            report.avg_busy_cores,
+            report.peak_rss_mib,
+            millis(report.tick_query_p50_ms),
+            millis(report.tick_query_p99_ms),
+            report.verification.full,
+            report.verification.expected,
+            report.valid,
+        );
+        if let Some(faults) = report.minor_faults_per_column {
+            println!(
+                "       {faults:.1} minor faults/column, {} major",
+                report.major_faults.unwrap_or(0)
+            );
+        }
+        let supply = &report.supply;
+        println!(
+            "       supply: {} generator lines, full {} ms, parked at full {} (max {}), waiting max {}, in flight max {} of {} slots, busy {} ms, dispatch {} ms, pack {} ms, staged max {} B, landed max {}, waiting gets max {}",
+            supply.generator_lines,
+            supply.full_us / 1000,
+            supply.parked_at_full,
+            supply.parked_at_full_max,
+            supply.waiting_max,
+            supply.in_flight_max,
+            supply.slots,
+            supply.busy_us / 1000,
+            supply.dispatch_us / 1000,
+            supply.pack_us / 1000,
+            supply.staged_bytes_max,
+            supply.cell_landed_max,
+            supply.cell_waiting_gets_max,
+        );
+        reports.push(report);
+    }
+    if let Some(path) = &options.json {
+        let output = Output {
+            seed: SEED,
+            cpus: options.cpus.as_deref(),
+            reps: &reports,
+        };
+        let text = serde_json::to_string_pretty(&output).map_err(|e| e.to_string())?;
+        fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    let valid = reports.iter().all(|report| report.valid);
+    if !valid {
+        eprintln!("verification failed: the timing of this run is not valid");
+    }
+    Ok(valid)
+}
+
+fn millis(value: Option<f64>) -> String {
+    value.map_or_else(|| "n/a".to_owned(), |ms| format!("{ms:.2} ms"))
+}
+
+fn build(root: &Path) -> Result<PathBuf, String> {
+    let output = Command::new("cargo")
+        .args([
+            "build",
+            "--release",
+            "-p",
+            "mcrs",
+            "--message-format=json-render-diagnostics",
+        ])
+        .env("CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "")
+        .current_dir(root)
+        .stderr(Stdio::inherit())
+        .output()
+        .map_err(|e| format!("cargo does not start: {e}"))?;
+    if !output.status.success() {
+        return Err("the release build of mcrs failed".to_owned());
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Artifact>(line).ok())
+        .filter(|artifact| artifact.target.name == "mcrs")
+        .find_map(|artifact| artifact.executable)
+        .ok_or_else(|| "cargo reports no executable for mcrs".to_owned())
+}
+
+#[derive(Deserialize)]
+struct Artifact {
+    target: ArtifactTarget,
+    executable: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+struct ArtifactTarget {
+    name: String,
+}
+
+struct Server {
+    child: Child,
+    ticks: f64,
+}
+
+impl Server {
+    fn send(&mut self, line: &str) -> Result<(), String> {
+        let stdin = self
+            .child
+            .stdin
+            .as_mut()
+            .ok_or("the server has no console")?;
+        writeln!(stdin, "{line}")
+            .and_then(|()| stdin.flush())
+            .map_err(|e| format!("the console does not take a command: {e}"))
+    }
+
+    fn sample(&self) -> Option<Sample> {
+        probe::sample(self.child.id(), self.ticks)
+    }
+
+    fn cpu(&self) -> f64 {
+        self.sample().map_or(0.0, |sample| sample.cpu_s)
+    }
+
+    fn quiesce(&self, timeout: Duration) -> bool {
+        let end = Instant::now() + timeout;
+        let mut last = self.cpu();
+        while Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(1500));
+            let now = self.cpu();
+            if now - last < 0.05 {
+                return true;
+            }
+            last = now;
+        }
+        false
+    }
+
+    fn stop(&mut self) -> bool {
+        let signalled = Command::new("kill")
+            .args(["-TERM", &self.child.id().to_string()])
+            .status()
+            .is_ok_and(|status| status.success());
+        let end = Instant::now() + Duration::from_secs(240);
+        while signalled && Instant::now() < end {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                return status.success() || status.code().is_none();
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        false
+    }
+}
+
+fn spawn(
+    root: &Path,
+    bin: &Path,
+    options: &Options,
+    dir: &Path,
+    port: u16,
+) -> Result<Server, String> {
+    fs::create_dir_all(dir.join("world")).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let log = File::create(dir.join("server.log")).map_err(|e| e.to_string())?;
+    let errors = log.try_clone().map_err(|e| e.to_string())?;
+    let mut command = match &options.cpus {
+        Some(cpus) => {
+            let mut command = Command::new("taskset");
+            command.args(["-c", cpus]).arg(bin);
+            command
+        }
+        None => Command::new(bin),
+    };
+    let child = command
+        .arg("world")
+        .current_dir(dir)
+        .env("BEVY_ASSET_ROOT", root)
+        .env("MINECRAFT_EULA", "true")
+        .env("MCRS_PORT", port.to_string())
+        .env("MCRS_ONLINE_MODE", "false")
+        .env("MCRS_WORLD_SEED", SEED)
+        .stdin(Stdio::piped())
+        .stdout(log)
+        .stderr(errors)
+        .spawn()
+        .map_err(|e| format!("{} does not start: {e}", bin.display()))?;
+    Ok(Server {
+        child,
+        ticks: probe::clock_ticks(),
+    })
+}
+
+fn wait_ready(server: &mut Server, port: u16) -> Result<(), String> {
+    let end = Instant::now() + Duration::from_secs(240);
+    while Instant::now() < end {
+        if let Ok(Some(status)) = server.child.try_wait() {
+            return Err(format!("the server exited early: {status}"));
+        }
+        if probe::status_ping(port) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Err("the server does not answer a status ping".to_owned())
+}
+
+struct Generation {
+    seconds: f64,
+    cpu_s: f64,
+    timed_out: bool,
+    peak_rss_kib: u64,
+}
+
+fn generate(server: &mut Server, radius: i32) -> Result<Generation, String> {
+    let base = server.cpu();
+    let start = Instant::now();
+    for [x1, z1, x2, z2] in square::slices(radius) {
+        server.send(&format!("forceload add {x1} {z1} {x2} {z2}"))?;
+    }
+    let mut series = vec![(0.0, 0.0)];
+    let mut anchor = 0;
+    let mut peak_rss_kib = 0;
+    loop {
+        std::thread::sleep(POLL);
+        let now = start.elapsed().as_secs_f64();
+        if now > GENERATION_TIMEOUT || server.child.try_wait().ok().flatten().is_some() {
+            let (seconds, cpu_s) = series.last().copied().unwrap_or_default();
+            return Ok(Generation {
+                seconds,
+                cpu_s,
+                timed_out: true,
+                peak_rss_kib,
+            });
+        }
+        if let Some(sample) = server.sample() {
+            peak_rss_kib = peak_rss_kib.max(sample.rss_kib);
+            series.push((now, sample.cpu_s - base));
+        }
+        while series
+            .get(anchor + 1)
+            .is_some_and(|&(t, _)| t <= now - WINDOW)
+        {
+            anchor += 1;
+        }
+        let (t, cpu) = series.get(anchor).copied().unwrap_or_default();
+        let last = series.last().map_or(0.0, |&(_, cpu)| cpu);
+        if cpu > ACTIVITY_CPU_S && t <= now - WINDOW && last - cpu < QUIET_CPU_S {
+            return Ok(Generation {
+                seconds: t,
+                cpu_s: cpu,
+                timed_out: false,
+                peak_rss_kib,
+            });
+        }
+    }
+}
+
+fn percentile(log: &str, label: &str) -> Option<f64> {
+    let rest = &log[log.rfind(label)? + label.len()..];
+    let start = rest.find(|c: char| c.is_ascii_digit())?;
+    let number: String = rest[start..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    number.parse().ok()
+}
+
+fn once(root: &Path, bin: &Path, options: &Options, rep: u32) -> Result<Report, String> {
+    let dir = std::env::temp_dir().join(format!("mcrs-genbench-{}-{rep}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let port = probe::free_port().ok_or("no free port")?;
+    let mut server = spawn(root, bin, options, &dir, port)?;
+    let result = measure(&mut server, &dir, port, options.radius, rep);
+    if result.is_err() {
+        server.stop();
+    }
+    match &result {
+        Ok(report) if report.valid => {
+            let _ = fs::remove_dir_all(&dir);
+        }
+        _ => eprintln!("kept {}", dir.display()),
+    }
+    result
+}
+
+fn measure(
+    server: &mut Server,
+    dir: &Path,
+    port: u16,
+    radius: i32,
+    rep: u32,
+) -> Result<Report, String> {
+    wait_ready(server, port)?;
+    server.quiesce(Duration::from_secs(120));
+    server.send("tick freeze")?;
+    std::thread::sleep(Duration::from_millis(500));
+    server.quiesce(Duration::from_secs(120));
+    let startup_cpu_s = server.cpu();
+    let pid = server.child.id();
+    let faults_before = probe::faults(pid);
+    let log_path = dir.join("server.log");
+    let generation_start = fs::metadata(&log_path).map_or(0, |meta| meta.len() as usize);
+    let generation = generate(server, radius)?;
+    let faults_after = probe::faults(pid);
+    let before = fs::read_to_string(&log_path).map_or(0, |log| log.len());
+    server.send("tick query")?;
+    std::thread::sleep(Duration::from_secs(1));
+    let log = fs::read_to_string(&log_path).unwrap_or_default();
+    let query = log.get(before..).unwrap_or_default();
+    let supply = supply::parse(log.get(generation_start..before).unwrap_or_default());
+    let peak_kib = probe::peak_rss_kib(pid)
+        .unwrap_or(0)
+        .max(generation.peak_rss_kib);
+    let clean_stop = server.stop();
+    let verification = region::verify(&dir.join("world"), radius)?;
+    let columns = verification.expected;
+    let columns_f = f64::from(columns);
+    let fault_delta = match (faults_before, faults_after) {
+        (Some(a), Some(b)) => Some(Faults {
+            minor: b.minor.saturating_sub(a.minor),
+            major: b.major.saturating_sub(a.major),
+        }),
+        _ => None,
+    };
+    Ok(Report {
+        rep,
+        radius,
+        columns,
+        seconds: generation.seconds,
+        cpu_s: generation.cpu_s,
+        columns_per_s: columns_f / generation.seconds,
+        cpu_ms_per_column: generation.cpu_s * 1000.0 / columns_f,
+        avg_busy_cores: generation.cpu_s / generation.seconds,
+        peak_rss_mib: peak_kib as f64 / 1024.0,
+        tick_query_p50_ms: percentile(query, "P50"),
+        tick_query_p99_ms: percentile(query, "P99"),
+        minor_faults_per_column: fault_delta.map(|f| f.minor as f64 / columns_f),
+        major_faults: fault_delta.map(|f| f.major),
+        startup_cpu_s,
+        timed_out: generation.timed_out,
+        clean_stop,
+        valid: verification.passed() && clean_stop && !generation.timed_out,
+        verification,
+        supply,
+    })
+}
