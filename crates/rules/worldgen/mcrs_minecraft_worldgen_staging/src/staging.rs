@@ -1,7 +1,7 @@
 use crate::ColumnBlocks;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{
-    ColumnHeights, VoxelId,
+    ColumnHeights, PalettedContainer, VoxelId,
     voxel_palette::{BiomePalette, BlockPalette},
 };
 use mcrs_minecraft_heightmap::{
@@ -13,6 +13,8 @@ use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
+use std::hash::Hash;
+use std::mem::{size_of, size_of_val};
 use std::{ops::Range, sync::Arc};
 use tracing::info_span;
 
@@ -156,7 +158,51 @@ pub struct FilledSnapshot {
     pub ticks: Vec<PendingTick<GenerationKinds>>,
 }
 
+impl ColumnDelta {
+    fn bytes_held(&self) -> usize {
+        [
+            size_of::<Self>(),
+            size_of_val(self.writes.as_slice()),
+            size_of_val(self.block_entities.as_slice()),
+            size_of_val(self.entities.as_slice()),
+            size_of_val(self.ticks.as_slice()),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+}
+
+fn palette_bytes<V: Hash + Eq + Copy, const DIM: usize>(
+    palette: &PalettedContainer<V, DIM>,
+) -> usize {
+    match palette {
+        PalettedContainer::Homogeneous(_) => 0,
+        PalettedContainer::Heterogeneous(data) => size_of_val(&**data),
+    }
+}
+
 impl FilledSnapshot {
+    fn bytes_held(&self) -> usize {
+        let palettes = self
+            .sections
+            .iter()
+            .flatten()
+            .map(|(blocks, biomes)| {
+                palette_bytes(&blocks.0).saturating_add(palette_bytes(&biomes.0))
+            })
+            .fold(0, usize::saturating_add);
+        [
+            size_of::<Self>(),
+            size_of_val(self.sections.as_slice()),
+            palettes,
+            size_of_val(self.block_entities.as_slice()),
+            size_of_val(self.entities.as_slice()),
+            size_of_val(self.ticks.as_slice()),
+        ]
+        .into_iter()
+        .fold(0, usize::saturating_add)
+    }
+
     #[inline]
     pub fn slot(&self, world_y: i32) -> Option<usize> {
         self.layout.index_of(world_y >> 4)
@@ -207,6 +253,25 @@ impl ColumnEntry {
             .flatten()
             .next()
             .or(self.filled.as_ref())
+    }
+
+    fn bytes_held(&self) -> usize {
+        let snapshots = || self.filled.iter().chain(self.staged.iter().flatten());
+        let snapshot_bytes = snapshots()
+            .enumerate()
+            .filter(|&(at, snapshot)| {
+                !snapshots()
+                    .take(at)
+                    .any(|earlier| Arc::ptr_eq(earlier, snapshot))
+            })
+            .map(|(_, snapshot)| snapshot.bytes_held())
+            .fold(0, usize::saturating_add);
+        self.out
+            .iter()
+            .flatten()
+            .flatten()
+            .map(|delta| delta.bytes_held())
+            .fold(snapshot_bytes, usize::saturating_add)
     }
 }
 
@@ -390,6 +455,14 @@ impl StagingStore {
         self.columns.len()
     }
 
+    #[must_use]
+    pub fn bytes_held(&self) -> usize {
+        self.columns
+            .values()
+            .map(ColumnEntry::bytes_held)
+            .fold(0, usize::saturating_add)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.columns.is_empty()
     }
@@ -518,6 +591,41 @@ mod tests {
             entities: Vec::new(),
             ticks: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_snapshot_held_by_several_rungs_counts_once() {
+        let col = ColumnPos::new(2, 5);
+        let mut filled = bare(col);
+        filled.sections = vec![Some((
+            BlockPalette::from_cells(&[VoxelId(1), VoxelId(2)].repeat(2048))
+                .expect("4096 cells fill a section"),
+            BiomePalette::default(),
+        ))];
+        let mut store = StagingStore::default();
+        store.insert_filled(filled);
+        let alone = store.bytes_held();
+        assert!(
+            alone > 8192,
+            "a section of two block states keeps a full cube, got {alone} bytes"
+        );
+
+        for rung in 0..3 {
+            assert!(matches!(
+                store.carry_or_take_merge(col, rung),
+                Some(RungMerge::Carried)
+            ));
+        }
+        assert_eq!(
+            store.bytes_held(),
+            alone,
+            "the rungs that carry the fill share it"
+        );
+
+        let mut merged = bare(col);
+        merged.sections = vec![None];
+        store.insert_staged(col, 1, Arc::new(merged));
+        assert!(store.bytes_held() > alone, "a distinct rung adds its bytes");
     }
 
     #[test]

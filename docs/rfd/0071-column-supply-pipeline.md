@@ -617,6 +617,68 @@ The trace also records these values:
 - the tasks in flight and the time of each task, by kind;
 - the time of the spawns and the time of the landing in each tick.
 
+### The supply lines
+
+The server writes two kinds of line at the level `INFO` with the target `column_supply`. Each
+line contains `column_supply: <kind> key=value ...`, and the name of an open span can come
+before it. The keys stay in this order. A
+benchmark reads the lines from the standard error of the server. A line that changes a key
+changes this table in the same commit.
+
+The thread `ColumnGen` of each dimension writes the line `generator`. It writes the line at the
+first step that comes one second or more after the start of the interval. It also writes the
+line at a step after which the generator is idle, so the last interval of a run is not lost. A
+step without dispatched, packed or finished work ends the interval and writes no line. An
+interval starts at the first input or task result after the previous line, so it does not
+contain an idle gap. A time is in microseconds.
+
+| Key | Value |
+|---|---|
+| `dimension` | the key of the dimension |
+| `interval_us` | the wall time from the start of the interval to the line |
+| `busy_us` | the time that the thread `ColumnGen` spent in receive, finish and step |
+| `dispatch_us`, `passes` | the time of the dispatch passes, and the count of the passes |
+| `pack_us`, `packed` | the time of the pack of each delivered column, and the count of the columns |
+| `finish_us` | the time to accept the results of the tasks |
+| `full_passes` | the passes that started with no free slot |
+| `full_us` | the wall time from a full pass to the next pass with a free slot |
+| `parked_at_full`, `parked_at_full_max` | the sum and the maximum of the parked columns at the full passes |
+| `spent_passes` | the passes that used all the budget |
+| `waiting_max` | the most entries of the queues `forgotten`, `touched` and `fresh` at the end of a spent pass; an upper bound of the ready work that did not go out |
+| `workers` | the threads of the pool `ChunkGen` |
+| `<kind>_tasks`, `<kind>_work_us` | for each kind `plan`, `fill`, `run` and `merge`: the pool tasks that started, and the time that the finished tasks ran |
+| `fill_columns`, `fill_columns_max` | the columns of the fill tasks, and the most columns of one fill task |
+| `slots` | `max_in_flight` |
+| `in_flight`, `parked` | at the line: the occupied slots of tasks, and the parked columns |
+| `fresh`, `touched`, `forgotten`, `climbed` | at the line: the length of each queue |
+| `staged`, `staged_bytes` | at the line: the entries of the staging store, and their bytes |
+
+The busy share of the workers is the sum of `<kind>_work_us` divided by `workers × interval_us`.
+The busy share of the thread `ColumnGen` is `busy_us / interval_us`. `staged_bytes` counts each
+snapshot once, its section palettes, its vectors and the deltas. It does not count the hash
+tables of the palettes or the heightmaps.
+
+The cell of each dimension writes the line `cell`. It writes the line after 20 passes of the
+landing system, or when the column store becomes idle. It writes no line when nothing moved.
+The line does not name the dimension.
+
+| Key | Value |
+|---|---|
+| `passes` | the passes of the landing system |
+| `reads` | at the line: the open column reads |
+| `gets_in_flight`, `waiting_gets` | at the line: the Gets in the window, and the Gets that wait for it |
+| `waiting_max` | the most waiting Gets at the end of a pass |
+| `store_answers` | the answers of the store |
+| `asks` | the generation requests that the cell sent |
+| `generated` | the answers of the generator |
+| `landed`, `landed_max` | the landed columns, and the most columns that landed in one pass |
+
+The spans `world::column_dispatch`, `world::column_emit`, `world::column_landing` and
+`world::section_spawns` give the time of each step to a trace. The spans `world::column_landing`
+and `world::section_spawns` contain only the queue of the commands. Bevy applies the commands at
+the next sync point. With the feature `trace`, Bevy records that application in a span
+`system_commands` with the name of the system: `land_stored_columns` and `spawn_chunks`.
+
 ## Crate map
 
 Proposed. No new crate. If nothing else in `mcrs_minecraft_vanilla_light` uses `rayon`, the

@@ -64,7 +64,9 @@ pub(crate) fn build_world_generation(
         host.write_message(AppExit::error());
         return;
     }
-    let mut link = Link::new(GenerationStage::new(config, rows), Placement::Thread);
+    let mut stage = GenerationStage::new(config, rows);
+    stage.supply.name(build.dimension.location().to_string());
+    let mut link = Link::new(stage, Placement::Thread);
     link.send(GenerationInput::Context(Box::new(worldgen)));
     entity.insert(WorldGeneration { link });
 }

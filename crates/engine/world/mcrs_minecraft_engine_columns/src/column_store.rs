@@ -22,6 +22,24 @@ pub type ColumnStoreOutput = StoreOutput<ColumnPos, StoredColumn>;
 
 pub(crate) const GET_WINDOW: usize = 64;
 
+const SUPPLY_REPORT_PASSES: u64 = 20;
+
+#[derive(Debug, Default)]
+struct SupplyTally {
+    passes: u64,
+    store_answers: u64,
+    generated: u64,
+    asks: u64,
+    landed: u64,
+    landed_in_pass: u64,
+    landed_max: u64,
+    waiting_max: usize,
+}
+
+fn count(items: usize) -> u64 {
+    u64::try_from(items).unwrap_or(u64::MAX)
+}
+
 #[derive(Resource, Default)]
 pub struct ColumnStoreLink {
     sent: Vec<ColumnStoreInput>,
@@ -39,6 +57,7 @@ pub struct ColumnStoreLink {
     waiting_gets: VecDeque<ColumnPos>,
     gets_by_column: FxHashMap<ColumnPos, u32>,
     gets_in_flight: usize,
+    supply: SupplyTally,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,6 +162,10 @@ impl ColumnStoreLink {
     }
 
     pub fn take_generation_asks(&mut self, out: &mut Vec<GenerationWant>) {
+        self.supply.asks = self
+            .supply
+            .asks
+            .saturating_add(count(self.generation_asks.len()));
         out.append(&mut self.generation_asks);
     }
 
@@ -199,10 +222,15 @@ impl ColumnStoreLink {
     }
 
     pub fn receive(&mut self, answers: Vec<ColumnStoreOutput>) {
+        self.supply.store_answers = self
+            .supply
+            .store_answers
+            .saturating_add(count(answers.len()));
         self.answers.extend(answers);
     }
 
     pub fn receive_generated(&mut self, answers: Vec<GenerationAnswer>) {
+        self.supply.generated = self.supply.generated.saturating_add(count(answers.len()));
         self.generated.extend(answers);
     }
 
@@ -311,6 +339,45 @@ impl ColumnStoreLink {
             read.sections.retain(|&section| needed(section));
             read.sections.len()
         })
+    }
+
+    pub(crate) fn note_landed(&mut self) {
+        self.supply.landed_in_pass = self.supply.landed_in_pass.saturating_add(1);
+    }
+
+    pub(crate) fn close_supply_pass(&mut self) {
+        let supply = &mut self.supply;
+        supply.passes = supply.passes.saturating_add(1);
+        supply.landed = supply.landed.saturating_add(supply.landed_in_pass);
+        supply.landed_max = supply.landed_max.max(supply.landed_in_pass);
+        supply.landed_in_pass = 0;
+        supply.waiting_max = supply.waiting_max.max(self.waiting_gets.len());
+        if supply.passes < SUPPLY_REPORT_PASSES && !self.is_idle() {
+            return;
+        }
+        let supply = &self.supply;
+        if supply.store_answers != 0
+            || supply.generated != 0
+            || supply.asks != 0
+            || supply.landed != 0
+            || !self.reads.is_empty()
+        {
+            tracing::info!(
+                target: "column_supply",
+                passes = supply.passes,
+                reads = self.reads.len(),
+                gets_in_flight = self.gets_in_flight,
+                waiting_gets = self.waiting_gets.len(),
+                waiting_max = supply.waiting_max,
+                store_answers = supply.store_answers,
+                asks = supply.asks,
+                generated = supply.generated,
+                landed = supply.landed,
+                landed_max = supply.landed_max,
+                "cell"
+            );
+        }
+        self.supply = SupplyTally::default();
     }
 
     fn note_answered(&mut self, column: ColumnPos) {

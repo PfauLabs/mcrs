@@ -29,8 +29,10 @@ use std::mem;
 use std::num::NonZeroUsize;
 use std::ops::Range;
 use std::sync::Arc;
-use tracing::{error, trace, warn};
+use std::time::{Duration, Instant};
+use tracing::{error, info_span, trace, warn};
 
+use crate::column_supply::{ColumnSupply, Gauges, PassEnd, TaskKind, Window};
 use crate::generated_ticks;
 use crate::generation_input::GenerationInput;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
@@ -53,12 +55,24 @@ pub(crate) enum StageResult {
     Merged(usize, Box<FilledSnapshot>),
 }
 
+impl StageResult {
+    fn kind(&self) -> TaskKind {
+        match self {
+            StageResult::Planned(..) => TaskKind::Plan,
+            StageResult::Filled(..) => TaskKind::Fill,
+            StageResult::Ran(..) => TaskKind::Run,
+            StageResult::Merged(..) => TaskKind::Merge,
+        }
+    }
+}
+
 pub(crate) struct StageOutput {
     pub(crate) result: StageResult,
     pub(crate) column: Option<ColumnBlocks>,
     pub(crate) fill_worker: Option<FillWorker>,
     pub(crate) plan_buffers: Option<PlanBuffers>,
     pub(crate) place_buffers: Option<PlaceBuffers>,
+    pub(crate) work: Duration,
 }
 
 #[derive(Clone, Debug)]
@@ -113,6 +127,7 @@ pub(crate) struct GenerationStage {
     pub(crate) parked: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
     pub(crate) pool: TaskPool,
+    pub(crate) supply: ColumnSupply,
 }
 
 impl GenerationStage {
@@ -147,6 +162,7 @@ impl GenerationStage {
             parked: Vec::new(),
             prefetch: Vec::new(),
             pool,
+            supply: ColumnSupply::default(),
         }
     }
 
@@ -324,6 +340,7 @@ impl GenerationStage {
 
     pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome {
+            self.supply.worked(output.result.kind(), output.work);
             let max = self.config.max_in_flight;
             if let Some(column) = output.column.take()
                 && self.column_pool.len() < max
@@ -517,6 +534,7 @@ impl GenerationStage {
     }
 
     pub(crate) fn emit_generated(&mut self, step: &mut Step<'_, Self>) {
+        let _span = info_span!("world::column_emit").entered();
         let done = top_of_ladder(self.rungs());
         let mut ready: Vec<ColumnKey> = self
             .climbed
@@ -544,7 +562,10 @@ impl GenerationStage {
                 }
                 continue;
             }
-            if let Some(answer) = self.take_generated(key) {
+            let started = Instant::now();
+            let answer = self.take_generated(key);
+            self.supply.packed(started.elapsed());
+            if let Some(answer) = answer {
                 step.emit(answer);
             }
         }
@@ -757,39 +778,54 @@ impl mcrs_engine_link::Stage for GenerationStage {
     type TaskOutput = StageOutput;
 
     fn receive(&mut self, input: GenerationInput) {
-        match input {
-            GenerationInput::Context(ctx) => {
-                self.ctx = Some(Arc::new(*ctx));
-                self.planner.reset();
-                self.wake_parked();
-            }
-            GenerationInput::Want { column, pin } => self.want(column, pin),
-            GenerationInput::Views(views) => self.screen(views),
-            GenerationInput::Centres(centres) => self.centre(centres),
-        }
+        let started = Instant::now();
+        self.receive_input(input);
+        self.supply.busy(started, Instant::now());
     }
 
     fn finish(&mut self, outcome: TaskOutcome<StageOutput>) {
+        let started = Instant::now();
         self.finish_stage(outcome);
+        let ended = Instant::now();
+        self.supply
+            .finished(ended.saturating_duration_since(started));
+        self.supply.busy(started, ended);
     }
 
     fn step(&mut self, step: &mut Step<'_, Self>) {
-        for column in self.abandoned.drain(..) {
-            step.emit(GenerationAnswer {
-                column,
-                outcome: GenerationOutcome::Abandoned,
-            });
-        }
-        for column in self.failed.drain(..) {
-            step.emit(GenerationAnswer {
-                column,
-                outcome: GenerationOutcome::Failed,
-            });
-        }
-        self.dispatch(step);
-        self.emit_generated(step);
-        self.retain_plans();
-        self.release_attempts();
+        let started = Instant::now();
+        self.step_once(step);
+        let ended = Instant::now();
+        self.supply.busy(started, ended);
+        let window = if self.is_idle() {
+            Window::Idle
+        } else {
+            Window::Open
+        };
+        let Self {
+            supply,
+            in_flight,
+            parked,
+            fresh,
+            touched,
+            forgotten,
+            climbed,
+            store,
+            config,
+            ..
+        } = self;
+        supply.close(ended, window, || Gauges {
+            workers: config.num_threads.get(),
+            slots: config.max_in_flight,
+            in_flight: in_flight.len(),
+            parked: parked.len(),
+            fresh: fresh.len(),
+            touched: touched.len(),
+            forgotten: forgotten.len(),
+            climbed: climbed.len(),
+            staged: store.len(),
+            staged_bytes: store.bytes_held(),
+        });
     }
 
     fn has_work(&self) -> bool {
@@ -811,10 +847,44 @@ impl mcrs_engine_link::Stage for GenerationStage {
 }
 
 impl GenerationStage {
+    fn receive_input(&mut self, input: GenerationInput) {
+        match input {
+            GenerationInput::Context(ctx) => {
+                self.ctx = Some(Arc::new(*ctx));
+                self.planner.reset();
+                self.wake_parked();
+            }
+            GenerationInput::Want { column, pin } => self.want(column, pin),
+            GenerationInput::Views(views) => self.screen(views),
+            GenerationInput::Centres(centres) => self.centre(centres),
+        }
+    }
+
+    fn step_once(&mut self, step: &mut Step<'_, Self>) {
+        for column in self.abandoned.drain(..) {
+            step.emit(GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Missing,
+            });
+        }
+        for column in self.failed.drain(..) {
+            step.emit(GenerationAnswer {
+                column,
+                outcome: GenerationOutcome::Failed,
+            });
+        }
+        self.dispatch(step);
+        self.emit_generated(step);
+        self.retain_plans();
+        self.release_attempts();
+    }
+
     fn dispatch(&mut self, step: &mut Step<'_, Self>) {
         let Some(ctx) = self.ctx.clone() else {
             return;
         };
+        let _span = info_span!("world::column_dispatch").entered();
+        let started = Instant::now();
         let budget = self
             .config
             .max_in_flight
@@ -834,6 +904,17 @@ impl GenerationStage {
         for job in batch.jobs {
             self.spawn_plan(step, &ctx, job);
         }
+        let pass = PassEnd {
+            budget,
+            remaining,
+            waiting: self
+                .forgotten
+                .len()
+                .saturating_add(self.touched.len())
+                .saturating_add(self.fresh.len()),
+            parked: self.parked.len(),
+        };
+        self.supply.dispatched(started, Instant::now(), &pass);
         if remaining < budget {
             trace!(
                 dispatched = budget - remaining,
@@ -861,9 +942,15 @@ impl GenerationStage {
         let end = step.begin_task();
         let id = end.id();
         let task = self.pool.spawn(async move {
-            if let Some(output) = work.await {
+            let started = Instant::now();
+            if let Some(mut output) = work.await {
+                output.work = started.elapsed();
                 end.finish(output);
             }
+        });
+        self.supply.spawned(match stage {
+            Stage::Merging(_) => TaskKind::Merge,
+            _ => TaskKind::Run,
         });
         self.store.set_stage(col, stage);
         self.in_flight
@@ -882,6 +969,7 @@ impl GenerationStage {
         let ctx = Arc::clone(ctx);
         let mut worker = self.plan_pool.pop().unwrap_or_default();
         let task = self.pool.spawn(async move {
+            let started = Instant::now();
             let inputs = ctx.terrain.plan_inputs(&ctx.structures);
             let planned = job.run(&inputs, &mut worker);
             end.finish(StageOutput {
@@ -890,8 +978,10 @@ impl GenerationStage {
                 fill_worker: None,
                 plan_buffers: Some(worker),
                 place_buffers: None,
+                work: started.elapsed(),
             });
         });
+        self.supply.spawned(TaskKind::Plan);
         self.in_flight
             .push(id, InFlightStage::Plan(ticket), Some(task));
     }
@@ -930,7 +1020,9 @@ impl GenerationStage {
         let ctx = Arc::clone(ctx);
         let mut worker = Some(self.warmest_fill_worker(&fills));
         let mut column = Some(self.pooled_column(ctx.terrain.layout));
+        self.supply.spawned_fill(fills.len());
         let mut task = Some(self.pool.spawn(async move {
+            let mut started = Instant::now();
             let mut fill_group = FillGroup::default();
             let mut current = None;
             let mut sampled = true;
@@ -985,13 +1077,16 @@ impl GenerationStage {
                 ) {
                     Ok(snapshot) => {
                         let last = fills.len() == 0;
+                        let ended = Instant::now();
                         fill.end.finish(StageOutput {
                             result: StageResult::Filled(Box::new(snapshot)),
                             column: if last { column.take() } else { None },
                             fill_worker: if last { worker.take() } else { None },
                             plan_buffers: None,
                             place_buffers: None,
+                            work: ended.saturating_duration_since(started),
                         });
+                        started = ended;
                     }
                     Err(err) => {
                         error!(
@@ -1219,6 +1314,7 @@ impl GenerationStage {
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: Some(buffers),
+                        work: Duration::ZERO,
                     })
                 });
             }
@@ -1246,6 +1342,7 @@ impl GenerationStage {
                         fill_worker: None,
                         plan_buffers: None,
                         place_buffers: None,
+                        work: Duration::ZERO,
                     })
                 });
             }

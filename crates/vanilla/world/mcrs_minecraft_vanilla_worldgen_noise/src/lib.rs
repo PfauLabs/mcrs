@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 
+mod column_supply;
 mod dimension_world;
 mod generated_ticks;
 mod generation_input;

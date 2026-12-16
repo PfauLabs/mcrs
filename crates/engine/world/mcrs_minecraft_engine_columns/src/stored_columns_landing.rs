@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_section::{
 };
 use mcrs_voxel::{ColumnPos, RegionPos, SectionPos};
 use rustc_hash::FxHashMap;
+use tracing::info_span;
 
 use crate::column_generation::{GenerationAnswer, GenerationOutcome};
 use crate::column_production::ColumnProduction;
@@ -102,16 +103,50 @@ pub(crate) fn land_stored_columns(
     mut commands: Commands,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
 ) {
+    let _span = info_span!("world::column_landing").entered();
     let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
     while let Some((column, chunk)) = next_read(&mut store, &production, &mut stages) {
         let Some(read) = store.take_read(column) else {
             continue;
         };
-        let (kept, landed) = if !production.reads_store(column) {
-            (None, Some(chunk.chunk))
-        } else if read.sections.is_empty() {
-            (Some(chunk), None)
+        let from = read.from;
+        store.check_written(column);
+        let reads_store = production.reads_store(column);
+        let answer = if let Some(chunk) = found {
+            let (kept, landed) = if !reads_store {
+                (None, Some(chunk.chunk))
+            } else if read.sections.is_empty() {
+                (Some(chunk), None)
+            } else {
+                (Some(chunk.clone()), Some(chunk.chunk))
+            };
+            if let Some(stored) = landed {
+                let landing = Landing {
+                    dim,
+                    index: &mut *section_index,
+                    random_ticks: random_ticks.as_deref_mut(),
+                    simulation,
+                    facts: &mut pending_facts,
+                    column,
+                    sections: &read.sections,
+                    from,
+                };
+                land_column(
+                    landing,
+                    stored,
+                    &mut stages,
+                    &positions,
+                    commands.reborrow(),
+                    &mut pending_heightmaps,
+                    scheduled.as_deref_mut(),
+                );
+                store.note_landed();
+            }
+            kept.map(|chunk| match from {
+                ReadFrom::Store => FetchedAnswer::Stored(chunk),
+                ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
+            })
         } else {
             (Some(chunk.clone()), Some(chunk.chunk))
         };
@@ -140,6 +175,7 @@ pub(crate) fn land_stored_columns(
             store.push_fetched(column, Ok(chunk));
         }
     }
+    store.close_supply_pass();
 }
 
 fn next_read(
