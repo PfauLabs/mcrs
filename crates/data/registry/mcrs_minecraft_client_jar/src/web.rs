@@ -8,7 +8,8 @@ use js_sys::{Array, Promise, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 use web_sys::{
-    Cache, CacheStorage, Headers, ReadableStreamDefaultReader, Request, RequestInit, Response,
+    Cache, CacheStorage, Headers, ReadableStreamDefaultReader, Request, RequestCache, RequestInit,
+    Response,
 };
 
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
@@ -171,6 +172,7 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
     let init = RequestInit::new();
     init.set_method("GET");
     init.set_headers(&headers);
+    init.set_cache(RequestCache::NoStore);
     let request = Request::new_with_str_and_init(RELEASE.jar.url, &init).map_err(describe)?;
     let window = web_sys::window().ok_or("no window")?;
     let response: Response = JsFuture::from(window.fetch_with_request(&request))
