@@ -224,7 +224,7 @@ impl TerrainContext {
     }
 
     #[must_use]
-    pub fn plan_inputs<'a>(&'a self, index: Option<&'a StructureIndex>) -> PlanInputs<'a> {
+    pub fn plan_inputs<'a>(&'a self, index: &'a StructureIndex) -> PlanInputs<'a> {
         let router = &self.terrain.router;
         let carving = match (&self.program.generator, self.program.carvers.as_deref()) {
             (ColumnGenerator::Modern { .. }, Some(table)) => PlanCarving::Regions(table),
@@ -236,7 +236,7 @@ impl TerrainContext {
             world_seed: router.world_seed as i64,
             height: extent(router),
             carving,
-            structures: index,
+            structures: Some(index),
         }
     }
 }

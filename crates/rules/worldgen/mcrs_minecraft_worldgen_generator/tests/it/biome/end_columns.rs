@@ -85,7 +85,7 @@ fn the_end_spikes_stand_around_the_origin() {
 
     let region = generate_area(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         &ctx.decoration,
         ColumnPos::new(-3, -3),
         ColumnPos::new(2, 2),

@@ -248,7 +248,7 @@ fn column_digest(
     let col = ColumnPos::new(column.0, column.1);
     let snapshot = fill_pooled(
         &context.terrain,
-        Some(&*context.structures),
+        &context.structures,
         col,
         plan_alone(context, col),
         &mut group,

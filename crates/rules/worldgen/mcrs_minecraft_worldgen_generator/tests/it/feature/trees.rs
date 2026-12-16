@@ -66,7 +66,7 @@ pub(crate) fn decorate_region(
     let leaves = tag_states("minecraft:leaves")?;
     let region = generate_area(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         &ctx.decoration,
         ColumnPos::new(centre.x - radius, centre.z - radius),
         ColumnPos::new(centre.x + radius, centre.z + radius),
@@ -200,7 +200,7 @@ fn a_generated_bee_nest_carries_its_occupants() -> Checked {
 
     let region = generate_area(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),
@@ -248,7 +248,7 @@ fn the_pale_garden_grows_pale_oaks_and_their_moss() {
     );
     let region = generate_area(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         &ctx.decoration,
         ColumnPos::new(-1, -1),
         ColumnPos::new(1, 1),

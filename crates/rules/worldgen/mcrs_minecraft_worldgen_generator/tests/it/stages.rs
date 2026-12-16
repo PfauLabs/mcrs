@@ -371,7 +371,7 @@ mod exhaustive {
         for col in columns {
             let after = fill_pooled(
                 &carved.terrain,
-                Some(&*carved.structures),
+                &carved.structures,
                 col,
                 plan_alone(&carved, col),
                 &mut group,
@@ -381,7 +381,7 @@ mod exhaustive {
             .unwrap();
             let before = fill_pooled(
                 &uncarved.terrain,
-                Some(&*uncarved.structures),
+                &uncarved.structures,
                 col,
                 plan_alone(&uncarved, col),
                 &mut group,

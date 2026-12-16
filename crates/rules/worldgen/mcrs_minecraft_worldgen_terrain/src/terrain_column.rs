@@ -124,20 +124,14 @@ fn beta_surface_and_caves(
     }
 }
 
-fn column_beard(
-    index: Option<&StructureIndex>,
-    col: ColumnPos,
-    plan: &ColumnPlan,
-) -> Option<Beard> {
-    index.and_then(|index| {
-        let _beard = info_span!("world::column_beard").entered();
-        index.beard_from(col, plan.adapting_starts.iter().map(|(_, start)| start))
-    })
+fn column_beard(index: &StructureIndex, col: ColumnPos, plan: &ColumnPlan) -> Option<Beard> {
+    let _beard = info_span!("world::column_beard").entered();
+    index.beard_from(col, plan.adapting_starts.iter().map(|(_, start)| start))
 }
 
 pub fn fill_pooled(
     ctx: &TerrainContext,
-    index: Option<&StructureIndex>,
+    index: &StructureIndex,
     col: ColumnPos,
     plan: ColumnPlan,
     group: &mut FillGroup,

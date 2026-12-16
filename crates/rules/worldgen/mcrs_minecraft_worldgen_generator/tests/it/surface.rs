@@ -491,7 +491,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
         let mut column = ColumnBlocks::new(&[]);
         let snapshot = fill_pooled(
             &ctx.terrain,
-            Some(&*ctx.structures),
+            &ctx.structures,
             ColumnPos::new(3, -7),
             plan_alone(&ctx, ColumnPos::new(3, -7)),
             &mut group,

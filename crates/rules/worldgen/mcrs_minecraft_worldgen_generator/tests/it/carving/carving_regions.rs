@@ -480,7 +480,7 @@ fn fill(
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &context.terrain,
-        Some(&*context.structures),
+        &context.structures,
         ColumnPos::new(x, z),
         plan,
         &mut group,
@@ -503,7 +503,7 @@ fn generate(
     order: &[(i32, i32)],
     threads: usize,
 ) -> Checked<HashMap<(i32, i32), Vec<u16>>> {
-    let inputs = context.terrain.plan_inputs(Some(&*context.structures));
+    let inputs = context.terrain.plan_inputs(&context.structures);
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
     let planned: Checked<Vec<_>> = order

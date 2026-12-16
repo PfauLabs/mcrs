@@ -292,7 +292,7 @@ fn run_oracle(dim: &Dimension, wanted: &[ColumnPos]) -> Region {
     );
     generate_area(
         &dim.ctx.terrain,
-        Some(&*dim.ctx.structures),
+        &dim.ctx.structures,
         &dim.ctx.decoration,
         min,
         max,
@@ -413,7 +413,7 @@ fn run_writes(dim: &Dimension, wanted: &[ColumnPos]) -> (usize, usize) {
         Arc::new(
             fill_pooled(
                 &ctx.terrain,
-                Some(&*ctx.structures),
+                &ctx.structures,
                 col,
                 plan_alone(ctx, col),
                 &mut FillGroup::default(),
@@ -677,7 +677,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     let mut column = ColumnBlocks::new(&[]);
     let alone = fill_pooled(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         col,
         plan_alone(&ctx, col),
         &mut group,
@@ -1088,7 +1088,7 @@ fn a_filled_column_lays_its_bedrock_floor() {
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         col,
         plan_alone(&ctx, col),
         &mut group,
@@ -1155,7 +1155,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     let mut column = ColumnBlocks::new(&[]);
     let snapshot = fill_pooled(
         &ctx.terrain,
-        Some(&*ctx.structures),
+        &ctx.structures,
         ColumnPos::new(3, -7),
         plan_alone(&ctx, ColumnPos::new(3, -7)),
         &mut group,
@@ -1308,7 +1308,7 @@ fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_stru
         let answer = answered.expect("the column was answered");
         structures.push(stored(answer).expect("the column was stored").structures);
         let ctx = stage.ctx.clone().expect("the context arrived");
-        let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
+        let inputs = ctx.terrain.plan_inputs(&ctx.structures);
         stage.planner.retain(&inputs, [], 0);
     }
     assert!(

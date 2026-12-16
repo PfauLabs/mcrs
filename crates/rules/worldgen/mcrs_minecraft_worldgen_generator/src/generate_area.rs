@@ -18,7 +18,7 @@ use mcrs_minecraft_worldgen_terrain::{
 
 pub fn generate_area(
     terrain: &TerrainContext,
-    index: Option<&StructureIndex>,
+    index: &StructureIndex,
     decoration: &FeatureDecoration,
     min: ColumnPos,
     max: ColumnPos,

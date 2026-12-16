@@ -8,7 +8,7 @@ use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 pub fn plan_alone(ctx: &DimensionWorldgen, col: ColumnPos) -> ColumnPlan {
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
-    let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
+    let inputs = ctx.terrain.plan_inputs(&ctx.structures);
     planner
         .plan_now(&inputs, col, &mut buffers)
         .unwrap_or_default()
@@ -22,7 +22,7 @@ pub fn starts_alone(
 ) -> Vec<(ColumnPos, Start)> {
     let mut planner = GenerationPlanner::default();
     let mut buffers = PlanBuffers::default();
-    let inputs = ctx.terrain.plan_inputs(Some(&*ctx.structures));
+    let inputs = ctx.terrain.plan_inputs(&ctx.structures);
     ctx.decoration
         .structure_steps(rung)
         .and_then(|steps| planner.starts_now(&inputs, col, &steps, &mut buffers))
