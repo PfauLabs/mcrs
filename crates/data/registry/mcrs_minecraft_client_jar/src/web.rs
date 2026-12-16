@@ -68,10 +68,16 @@ impl<P: FnMut(&str) -> bool> Download<P> {
         let Stepped {
             done,
             total,
+            total_known,
             status,
             ..
         } = self.plan.progress();
-        (stepped.done, stepped.total, stepped.status) = (done, total, status);
+        (
+            stepped.done,
+            stepped.total,
+            stepped.total_known,
+            stepped.status,
+        ) = (done, total, total_known, status);
         if let Some(failure) = &self.failure {
             stepped.status.clone_from(failure);
         }

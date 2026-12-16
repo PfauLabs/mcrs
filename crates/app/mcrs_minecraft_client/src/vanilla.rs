@@ -154,6 +154,7 @@ enum Layer {
 struct Counts {
     done: u64,
     total: u64,
+    total_known: bool,
     status: String,
 }
 
@@ -192,6 +193,7 @@ impl AssetStage {
         let Stepped {
             done,
             total,
+            total_known,
             status,
             fonts,
             assets,
@@ -199,6 +201,7 @@ impl AssetStage {
         self.jar = Counts {
             done,
             total,
+            total_known,
             status,
         };
         if let Some(fonts) = fonts {
@@ -246,7 +249,7 @@ impl AssetStage {
     }
 
     fn report(&mut self, step: &mut Step<'_, Self>) {
-        if self.jar.total == 0 {
+        if !self.jar.total_known {
             return;
         }
         let received = self.received.load(Ordering::Relaxed);
@@ -263,6 +266,7 @@ impl AssetStage {
             return;
         }
         self.reported = Counts {
+            total_known: true,
             done,
             total,
             status: self.jar.status.clone(),
