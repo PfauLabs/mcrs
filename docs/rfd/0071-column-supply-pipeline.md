@@ -211,9 +211,9 @@ The maintainer decided these points on 2026-12-16.
    This amends #566. The section "Ownership, locks, dispatch and allocation" of `AGENTS.md`
    states the exception.
 3. **A generated column arrives lit, on one condition.** An investigation of the light kernel
-   must confirm an entry that lights one column at the cost of one column. Section "5. Light",
-   Part B, gives the design. If the investigation does not confirm the entry, Part A stays and
-   Part B does not come.
+   had to confirm an entry that lights one column at the cost of one column. The investigation
+   did not confirm it, so the condition failed. Part A of section "5. Light" stays and Part B
+   does not come. Light stays after landing, and its epochs are batched on the one pool.
 4. **The build defaults change.** Section "Build defaults" gives the change and its
    measurements. The benchmark builds the default release profile.
 5. **The landing budget is in units of cost.** A system sets it once for each tick from the
@@ -225,7 +225,7 @@ The maintainer decided these points on 2026-12-16.
    scenario with players before any proposal of a second pool.
 7. **A generated column has one owner at a time.** A crash before the save loses the column. The
    generator then makes the same column again from the seed.
-8. **A benchmark in the repository measures each step.** `cargo xtask genbench` runs it.
+8. **A benchmark in the repository measures each step.** `cargo run -p genbench --release` runs it.
    Section "Benchmark" gives its procedure and its metrics. Each step of the migration reports
    the values before and after the step, from a dedicated x86 machine with 16 CPUs.
 9. **One branch and one pull request carry this RFD and the whole implementation.** Each step
@@ -234,7 +234,7 @@ The maintainer decided these points on 2026-12-16.
 10. **The numeric deviation `fast` is not part of this RFD.** It is a separate change.
 
 The maintainer did not decide yet whether a want can come without the spawn of entities. Section
-"Open questions" gives that question and the condition of determination 3.
+"Open questions" gives that question.
 
 ## Proposal
 
@@ -436,20 +436,21 @@ between the two pools goes. The overlap rule of epochs and the gate of the lande
 measure commit records the light backlog and the time to the last lit column, so that a lag of
 light is visible.
 
-**Part B.** The maintainer took this part in determination 3, on the condition of the
-investigation. A generated column arrives lit. Light is then a level of the generator: `Lit(c)`
-requires `Merged(top)` over the 3×3 of `c`. A level of light reaches at most 15 blocks, so the
-final blocks of the 3×3 give the exact light of `c` (`docs/cells.md`, section 7). The column then
-arrives in the form of a column from disk. The provisional path of a generated column goes:
-`PutProvisional`, `Settle`, `Release`, and the copies at `stored_columns_landing.rs:152`,
-`column_production.rs:149` and `:266`.
+**Part B does not come.** The maintainer took this part in determination 3, on the condition of an
+investigation. The condition failed for three reasons.
 
-Part B needs a light kernel entry that lights one column from a 3×3 at the cost of one column.
-The current kernel works on a `LightWorld` that keeps the light of each section it has seen
-(`rules/world/mcrs_minecraft_light_engine/src/epoch.rs:785`, `prepare_batch`). A job that lights
-the whole 3×3 to get the centre costs nine columns of light. The first text did not find a
-cheaper entry. The investigation of determination 3 looks for it. Open question 2 holds the
-result.
+1. The kernel has no entry that lights one column at the cost of one column. A job that lights a
+   fresh 3×3 and keeps the centre costs about 4.1 ms for each column, against 1.0 ms today. A
+   column that is lit without its neighbours differs from the correct light in 43 of 64 columns.
+2. The deletion of the provisional path would be partial. Columns from the data layer arrive
+   without light, and hot light stays. The provisional path stays for them.
+3. `docs/spec` has no specification of light propagation. A new entry has no specification to
+   follow.
+
+**The light step.** One light epoch over 100 columns costs 0.375 ms for each column, against
+1.0 ms with one epoch for each column. The light step is thus batched epochs on the shared pool.
+The kernel also nests parallel work at `epoch.rs:167`, `:231`, `:292` and `:330` and at
+`relax.rs:83` of `mcrs_minecraft_light_engine`. The step of the one pool removes that nesting.
 
 ### 6. The tick side
 
@@ -467,7 +468,7 @@ the throughput.
   input from the clock. The maintainer accepted it.
 - Landing moves the column into the sections and copies nothing. The copies at
   `stored_columns_landing.rs:152` and `:156` and at `column_production.rs:149` and `:266` go.
-- A generated column has one owner at a time (determination 7). Without Part B, the cell owns it
+- A generated column has one owner at a time (determination 7). The cell owns it
   while a section of it is loaded, and writes it with its save. The store owns it otherwise. The
   provisional copy and the second settled copy go. A crash before the save loses the column, and
   the generator makes the same column again from the seed.
@@ -561,7 +562,7 @@ What would falsify the prediction:
 
 ## Benchmark
 
-The maintainer decided the benchmark in determination 8. `cargo xtask genbench` runs it from the
+The maintainer decided the benchmark in determination 8. `cargo run -p genbench --release` runs it from the
 repository, and a second run gives the same procedure. Each step of the migration reports its
 values before and after the step, from a dedicated x86 machine with 16 CPUs.
 
@@ -686,7 +687,7 @@ dependency goes from that crate.
 
 | Crate or file | Change |
 |---|---|
-| `xtask` | the command `genbench` |
+| `tools/genbench` | the benchmark tool, a binary crate; `xtask/src` is at the limit of the check `wide-directory` |
 | `.cargo/config.toml`, workspace `Cargo.toml` | the build defaults |
 | `mcrs_minecraft_region_disk` | keeps the existence of each region file; no `is_file` for each Get |
 | `mcrs_minecraft_engine_columns` | `GET_WINDOW`, `waiting_gets`, `gets_in_flight` and `read_generated` go; the want goes out with the Get; the byte budget of arrived columns; the landing budget; no copies. No new file: `src/` has 15 entries |
@@ -695,7 +696,7 @@ dependency goes from that crate.
 | `mcrs_minecraft_worldgen_staging` | the release rule, the byte accounting, the merge by move |
 | `mcrs_minecraft_vanilla_worldgen_noise` | the ready queue; the end of the count limits; one task for each fill group; the pack as a task; the priority by ticket; the shared pool; the byte budgets |
 | `mcrs_minecraft_vanilla_light` | the shared pool; the light pool goes |
-| `mcrs_minecraft_light_engine` | the entry that lights one column, if the investigation confirms it |
+| `mcrs_minecraft_light_engine` | no nested parallel work in `epoch.rs` and `relax.rs` |
 
 Public names, proposed: `GenerationBudget { staging_bytes, delivery_bytes }` as a field of the
 plugin of the generator, and `LandingBudget` as a field of the column store plugin.
@@ -707,14 +708,14 @@ change.
 The maintainer decided the form in determination 9. One branch and one pull request carry this
 RFD and the whole implementation. This is the maintainer's exception to the split of a large
 pull request. Each step is one commit. Each commit deletes the path that it replaces. Each step
-reports the values of `cargo xtask genbench` before and after the step. Proposed: the body of
+reports the values of `cargo run -p genbench --release` before and after the step. Proposed: the body of
 the commit holds them.
 
 1. **Measure.** Spans and counters in the generator, the staging store and the cell. They record
    the values of section "Benchmark", the occupied slots split into tasks and parked columns, and
    a span on `emit_generated`. The commit body says which of H1, H2 and H3 holds. It also says
    how the tick gap divides between the spawns and the landing. Proposed: this commit also adds
-   `cargo xtask genbench` and the build defaults, so that each later commit has a baseline.
+   `cargo run -p genbench --release` and the build defaults, so that each later commit has a baseline.
 2. **The conditional want, with store existence.** `RegionDisk` keeps the existence of each
    region file. The want goes out with the Get, and the host routes it on `Missing`.
    `read_generated`, `GET_WINDOW`, `waiting_gets` and `gets_in_flight` go. The byte budget of
@@ -730,9 +731,9 @@ the commit holds them.
 6. **The landing budget and the end of the copies.** The budget in units of cost, the move into
    the sections and one owner for each generated column. The provisional copy and the settled
    copy go.
-7. **Light Part B,** if the investigation of determination 3 confirms the entry. The lit level,
-   and the deletion of the provisional path for generated columns. It needs its own text in
-   `docs/cells.md`, section 7.
+7. **Light: batched epochs on the one pool.** The light stage collects the landed columns that
+   are ready and lights them in epochs of about 100 columns. Each epoch is a task of the shared
+   pool, and the kernel starts no nested parallel work.
 
 ## The decided questions
 
@@ -786,7 +787,7 @@ The options:
 - A small second pool for hot work. Not taken now. The delay of hot light is not measured yet. A
   measurement in a scenario with players and block edits comes before this option can return.
 
-### The owner of a generated column without Part B
+### The owner of a generated column
 
 - One owner at a time, and a crash before the save loses the column. The maintainer took this
   option (determination 7). The seed makes the same column again.
@@ -799,9 +800,6 @@ The options:
    `MAX_SPAWNS_PER_TICK` stays as a count per tick. Should the want come from the ticket, and the
    entities come with the column? The maintainer decides after the measure commit shows the cost
    of the spawns.
-2. **The condition of determination 3.** Does the light kernel have an entry that lights one
-   column from a 3×3 at the cost of one column? The investigation runs now. If it confirms the
-   entry, step 7 of the migration comes. If it does not, Part A stays and step 7 does not come.
 
 ## What would reopen this
 
