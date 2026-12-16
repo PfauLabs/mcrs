@@ -500,8 +500,10 @@ The maintainer accepted these points of the review on 2026-12-16.
 12. `entity-broadcast-range-percentage` is a field of the replication plugin, 100 by default.
     The server settings fill it.
 13. A subject at rest follows the game. TRK-DEV-006 goes.
-14. The server stops using `MotionHold` for ids. The client keeps the marker for its motion
-    step. This is the reading of "`MotionHold` goes" in determination 7.
+
+The author reads "`MotionHold` goes" in determination 7 as: the server stops using the marker
+for ids, and the client keeps it for its motion step. The maintainer has not confirmed this
+reading.
 
 ## What would reopen this
 
