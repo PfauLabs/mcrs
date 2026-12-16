@@ -364,7 +364,7 @@ the crate root re-exports their items.
 
 | File of the new crate | Items | From | The reader below the generator |
 |---|---|---|---|
-| `structure_index` | `StructureIndex`, `BiomeLookup`, `StartTile`, `MAX_STRUCTURE_DISTANCE`, `first_free_kind`, the private items of the file; new: `OriginNeedsSpawn`, `origin_needs_spawn` | `structures/index.rs` | `locate.rs` |
+| `structure_index` | `StructureIndex`, `StartTile`, `MAX_STRUCTURE_DISTANCE`, `first_free_kind`, the private items of the file; new: `OriginNeedsSpawn`, `origin_needs_spawn` | `structures/index.rs` | `locate.rs` |
 | `nearest_biome` | `nearest_biome` and its 2 cases | `structures/nearest_biome.rs` | `locate.rs` |
 | `multi_noise_biomes` | `MultiNoiseBiomeTable`, `BiomeNames` and its implementation, `BiomeTableError`, `UnknownEntry`, `narrow_biome`, `climate_target_at` | `multi_noise_biomes.rs`, `modern_carvers.rs` | `structure_index` |
 | `end_biomes` | `EndBiomes`, its methods, `is_central_end_chunk` | `end_biome_grid.rs` | `structure_index` |

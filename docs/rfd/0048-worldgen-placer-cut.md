@@ -380,8 +380,7 @@ the growth group of section "The growth closure". The candidate fails for three 
 - **`worldgen_feature_place`.** No placer file has exactly one namer in the crate; the dispatch
   in another crate names each. `FakeVolume` is a `#[cfg(test)]` module inside `tree/provider.rs`,
   and the unit tests of 34 files in `src/` read it. A `tests/` directory cannot serve those tests.
-  `FakeVolume` goes to `worldgen_fixtures`, or `BoxRegion` of `worldgen_feature` replaces it.
-  Either way the count stays 39. `face_bit` and `random_direction` leave
+  `BoxRegion` of `worldgen_feature` replaces it, and `FakeVolume` is deleted. The count stays 39. `face_bit` and `random_direction` leave
   `lib.rs`, and each needs a place that this RFD does not fix.
 
 ### The families above the model
@@ -488,10 +487,9 @@ a model with fewer than 15 kernels.
    row of `worldgen_structure_place` in RFD 26 names this RFD. No code. About 40 lines.
 2. **The placement.** Type `refactor`. Crates: `worldgen_structure`. The functions of
    `hardcoded/mod.rs` become methods of `Context` in `site.rs`. The weight table goes to
-   `piece_weight.rs`. The `TEMPLATES` constants go to the file of `Structure`. `FakeVolume` of
-   `worldgen_feature_place` goes to the fixtures crate `worldgen_fixtures`, or `BoxRegion` of
-   `worldgen_feature` replaces it. The unit tests in `src/` read it, so a `tests/` directory does
-   not serve them. Entries: `worldgen_structure/src` 13
+   `piece_weight.rs`. The `TEMPLATES` constants go to the file of `Structure`. `BoxRegion` of
+   `worldgen_feature` replaces `FakeVolume` of `worldgen_feature_place`. The unit tests in `src/`
+   read it, so a `tests/` directory does not serve them. Entries: `worldgen_structure/src` 13
    to 14; `hardcoded/` 16 to 16. Tests: none new. About 300 changed lines.
 3. **The families.** Type `refactor`. Crates: `worldgen_structure_family` and
    `worldgen_template_family` (new, layer 4, in `crates/data/worldgen`, which then has 14

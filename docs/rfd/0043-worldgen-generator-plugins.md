@@ -384,17 +384,17 @@ The column biome files go into `worldgen_terrain` by the placement rule of RFD 1
 | `PresetBiomeTables`, `require_registry` | `terrain_tables` (the resolve) and `terrain_plan` (the carver table and the climate table) | `terrain_tables` |
 | `FillIds`, `require_tags` | `terrain_tables` (the resolve) and `terrain_plan` (the context and the index inputs) | `terrain_tables` |
 | `require_id` | called by `surface` only | `surface` |
-| `ColumnCaches` | `column_fill` only, as a parameter of `fill_column_dense_any` and `generate_column` | `column_fill` |
+| `FillCache` | `column_fill` only, as a parameter of `fill_column_dense_any` and `generate_column` | `column_fill` |
 | `apply_beta_surface`, `beta_surface_rng` | called by `terrain_column` only | `terrain_column` |
 
 `terrain_plan` holds `TerrainPlan` and `TerrainContext`. `TerrainPlan` is the noise arm of
-`DimensionPlan`. It also holds the carver table and the two functions of `routers.rs`.
+`DimensionWorldgen`. It also holds the carver table and the two functions of `routers.rs`.
 `TerrainPlan::context` replaces `DimensionPlan::fill_context`.
 
 `terrain_tables` holds `TerrainTables`, the terrain arm of `WorldTables`. The plan system builds it
 one time for all dimensions. `TerrainPlan` reads it one time for each dimension. These two lifetimes
-are different, so the two arms get two files. `TerrainScratch` goes into `terrain_column`, because
-`fill_pooled` is its only reader in the terrain. Thus the terrain keeps 14 entries.
+are different, so the two arms get two files. `FillBuffers` and `FillWorker` go into
+`terrain_column`, because `fill_pooled` is their only reader in the terrain. Thus the terrain keeps 14 entries.
 
 `TerrainTables::build(registries, predicates)` returns `Self` and cannot fail. It holds these fields
 of `WorldTables`: the carvers, the preset tables, the ids (`WorldIds`) and the heightmap predicates.
@@ -407,8 +407,8 @@ structures and the feature sources, because only the structure arm and the featu
   `NoiseSettings`. `TerrainTables::missing` returns them.
 - `MissingTable` in the generator keeps `Structures` and `Features`.
 
-`log_missing` of `vanilla_worldgen` and `game_data.rs` of the example `worldgen_preview` read the
-two lists. They log the terrain lines first. The lead accepted this new order.
+`build_dimension_plans` of `vanilla_worldgen_noise` and `game_data.rs` of the example
+`worldgen_preview` read the two lists. They log the terrain lines first. The lead accepted this new order.
 
 `routers.rs` names `PlanError`, so the terrain gets its own error type, `TerrainPlanError`, in
 `terrain_plan_error.rs`. It holds these variants:
@@ -426,7 +426,7 @@ two lists. They log the terrain lines first. The lead accepted this new order.
 gets the variant `Terrain(TerrainPlanError)` with `#[error(transparent)]` and `#[from]`. For that
 variant, `PlanError::is_invalid_data_pack` returns the result of
 `TerrainPlanError::is_invalid_data_pack`. `log_unplanned` matches `PlanError::Terrain` for the
-missing names, the noise settings and the router compile. `DimensionPlan::build` calls
+missing names, the noise settings and the router compile. `DimensionWorldgen::build` calls
 `TerrainPlan::carvers`, then the feature arm, then `TerrainPlan::build`. Thus the errors keep the
 order of today. When `FillContext` goes, the variant `Terrain` also goes. Then the plan system reads
 `TerrainPlanError` and the `PlanError` of `FeatureDecoration::plan` separately.
@@ -447,7 +447,7 @@ pub struct FillContext {
 `TerrainContext` is `Clone`. It holds the terrain fields of `FillContext` today: `terrain`,
 `material`, `blocks`, `y_sections`, `biome`, `predicates`, and `program: ColumnProgram` without
 `features`. `TerrainContext` has the methods `height_context` and
-`plan_inputs(&self, index: Option<&StructureIndex>)`. `FillContext` keeps `structure_steps` and
+`plan_inputs(&self, index: &StructureIndex)`. `FillContext` keeps `structure_steps` and
 `rungs`, because they read the features and the index. It has no method that only forwards a call to
 `TerrainContext`.
 
@@ -456,21 +456,23 @@ The terrain functions take `&TerrainContext` and no `FillContext`:
 ```rust
 pub fn fill_pooled(
     ctx: &TerrainContext,
-    index: Option<&StructureIndex>,
+    index: &StructureIndex,
     col: ColumnPos,
     plan: ColumnPlan,
-    climate: Option<&ClimateBox>,
-    cells: &mut AquiferCells,
-    scratch: &mut TerrainScratch,
-) -> Option<FilledSnapshot>;
+    group: &mut FillGroup,
+    column: &mut ColumnBlocks,
+    worker: &mut FillWorker,
+) -> Result<FilledSnapshot, ColumnFillError>;
 fn pack(ctx: &TerrainContext, col: ColumnPos, column: &ColumnBlocks,
         biomes: &[BiomePalette], terrain: Option<TerrainHeightmaps>) -> FilledSnapshot;
-pub fn fill_group_climate<I>(ctx: &TerrainContext, columns: I) -> Option<ClimateBox>;
+pub fn fill_group_climate<I>(ctx: &TerrainContext, columns: I, buffers: &mut BiomeBuffers)
+    -> Result<Option<ClimateBox>, ColumnFillError>;
 ```
 
-`fill_pooled` has seven parameters, so it needs no expectation. `TerrainScratch` holds the column,
-the caches and the material scratch, and it has the method `warm_columns`. `GenerationScratch` keeps
-its own column, `DecorationScratch` and the ring cubes. `vanilla_worldgen` already keeps a pool for
+`fill_pooled` has seven parameters, so it needs no expectation. `FillWorker` holds `FillBuffers`
+and `FillCache`. `FillCache` has the method `warm_columns`. `FillGroup` holds the climate box and
+the aquifer cells of a fill group. `PlaceBuffers` holds the ring cubes, `FeatureBuffers` and the
+biome buffers. `vanilla_worldgen` already keeps a pool for
 the fills and a pool for the runs, so the memory does not change.
 
 `DimensionWorldgen::build` calls `TerrainPlan::context` and then `StructureIndex::new`. It
@@ -487,11 +489,10 @@ When `FillContext` is deleted, its fields go to four owners:
 - the index goes to `SeedMap`;
 - the feature program and the world states go to `FeatureDecoration`.
 
-`structure_biomes` becomes the constructor `BiomeLookup::new` in `structure_index.rs` of
-`worldgen_seed_map`. It names only items of the seed map and of `biome`. `TerrainScratch` in
-`terrain_column` holds the scratch of a fill: the column, the caches and the material scratch.
-`RegionScratch<S>` holds the scratch of a run: the column, the ring cubes and `S`, the scratch of
-the host.
+`structure_biomes` becomes the constructor `ColumnBiomes::new` in `column_biomes.rs` of
+`worldgen_seed_map`. It names only items of the seed map and of `biome`. `FillWorker` in
+`terrain_column` holds the buffers of a fill. `PlaceBuffers` in `column_region` holds the buffers of
+a run. The caller lends the column, `ColumnBlocks`, to each fill and each run.
 
 `beta_chunk_seed` has two readers with no edge between them: `modern_carvers` of the terrain and
 `beta_ores` of the feature program. It becomes the associated function
