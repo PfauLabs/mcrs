@@ -804,11 +804,7 @@ result of the move control and the jump control in this way:
 
 - It runs in each tick in which the mob has a navigation. It runs after the decay of PHY-INP-003
   and before the jump and the travel step of PHY-ORD-002.
-- In each mode except the exact-parity mode, it runs in step 3 of AIT-LAG-012. This is before the
-  decision run of the tick.
-- In the exact-parity mode (AIT-LAG-011), it runs at the vanilla places of AIT-VAN-001. The path
-  follower runs in step 4. The move control, the look control and the jump control run in step 6.
-  Thus the guidance of tick `T` uses the decisions of tick `T`.
+- It runs in step 3 of AIT-LAG-012. This is before the decision run of the tick.
 - The sideways input is the value at the start of the tick, before the decay of PHY-INP-003,
   multiplied by `0.98F` once, as an f32 operation. The guidance does not decay it a second time.
   For example, a sideways input of `1.0F` at the start of the tick is `0.98F` after the guidance,
@@ -898,8 +894,7 @@ PATH-DEV-002.
 
 **PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
 run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
-issue tick plus 1 (AIT-LAG-002). The exact-parity mode of AIT-LAG-011 requires that the search
-applies at once.
+issue tick plus 1 (AIT-LAG-002).
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.

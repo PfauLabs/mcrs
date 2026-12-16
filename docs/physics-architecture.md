@@ -43,8 +43,7 @@ These techniques of other servers change what a vanilla player sees. This design
 them:
 
 - collision modes that differ from the reference;
-- freezing far mobs (an activation range), and AI or goal throttling by distance by default (the
-  reduced cadence of AIT-CDN-003 exists only as an operator's recorded deviation, §5.5);
+- freezing far mobs (an activation range), and AI or goal throttling by distance;
 - a push cap that bumps a counter on both entities of a pair: it depends on the order and breaks
   the Jacobi pass (the push cap of PHY-CMP-019 is the replacement);
 - faster experience orbs, an item merge at a fixed long interval, a smaller search radius for
@@ -95,7 +94,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Mount trees | one unit, root first | PHY-ORD-014 | §3.6 |
 | Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | rest per tile (§6.6) |
 | Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count, task split or cell layout |
-| Exact-parity mode | one world, sequential, live | PHY-ORD-010/011, PHY-PSH-006, AIT-LAG-011 | §3.8 |
+| Exact-parity mode | one world, sequential, live | PHY-ORD-010/011, PHY-PSH-006 | §3.8 |
 | AI timing | reflexes, the delay of 1 tick, hold times | AIT | §5 |
 | Push on the own player | bounded input, superset of pushers, kept positions | MVC-UNC-004..007, MVC-PRED-019 | §8.4 |
 | Block work | semantic level; chains whole in one partition; footprint bounds of Tables 1–7 | SIM-MODEL-006, 009, 102(a), 106, SIM-RND-001 | §7.4, §7.5 |
@@ -315,8 +314,7 @@ order of PHY-ORD-010:
    scheduled fluid ticks, the raids, the random ticks and precipitation, the client broadcast, the
    block events (SIM-TICK-002).
 4. `step_entities_in_order` over the entities in `TickListSeq` order, with a live collider view,
-   sequential push (PHY-PSH-006), immediate writes and claims, and AI with the delay 0
-   (AIT-LAG-011).
+   sequential push (PHY-PSH-006), immediate writes and claims.
 5. The block entities, then the life cycle and the output.
 6. The server part of each player, in connection order.
 
@@ -427,7 +425,7 @@ writes and claims.
 | door on the path | AIT-RFX-004 | fixed; the open and close are block writes |
 | escape: float in a fluid, climb out of powder snow | AIT-RFX-005 | fixed |
 | effects of damage | AIT-RFX-006 | in the apply step of the same tick (from another cell: of the next tick); a fact to the AI |
-| orb attraction | AIT-RFX-007 | one lookup in the player table and the per-column index |
+| orb attraction | AIT-RFX-007 | one lookup in the per-column index of near players |
 | due events of the AI | AIT-RFX-008 | O(due), from the timing wheel |
 
 Cost per living mob per tick, without the decision run: ~0.1 µs on average (fixed checks, one ray
@@ -444,8 +442,8 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 - **Issue (AIT-CDN-001).** The AI step issues each part at its vanilla period (AIT-VAN-025), with
   the phase from the UUID (AIT-DEV-003), never by wall time or load.
 - **Snapshot (AIT-LAG-001).** A decision of issue tick `T` reads the bodies and steering states at
-  the start of `T`, the block copy of `T`, the player table of `T`, the facts, and the AI state
-  of its entity. No older version of a body, of a steering state or of a section exists.
+  the start of `T`, the block copy of `T`, the players of `T` (AIT-CDN-002), the facts, and the AI
+  state of its entity. No older version of a body, of a steering state or of a section exists.
 - **Path search** reads the navigation and the start-of-tick block copy (AIT U7). It runs to its
   node budget (PATH-SRC-001) in the decision run of one tick.
 - **Cheap inputs (technique).** Behaviour conditions re-run only when an input changed, by a change
@@ -478,11 +476,9 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 
 ### 5.4 Delay and `max_lag`
 
-The delay of a decision is 1 tick (AIT-LAG-002). In the normal mode, no setting changes it. A decision is never older than 1 tick at its application (AIT-INV-004). The decisions of
-one tick do not depend on the thread count or on the cell layout (AIT-INV-002).
-
-In the exact-parity mode the delay is 0 (AIT-LAG-011). Each decision runs in the AI step of its
-entity in the sequential pass, against the live state.
+The delay of a decision is 1 tick (AIT-LAG-002). No setting changes it. A decision is never older
+than 1 tick at its application (AIT-INV-004). The decisions of one tick do not depend on the machine
+that runs the server or on its load (AIT-INV-002).
 
 `max_lag` is the margin of a hold time and defaults to 2 (AIT-LAG-003). It does not change the delay.
 
@@ -492,15 +488,13 @@ The decision run is a step of the hot tick (AIT-LAG-012), so its cost is on the 
 tick. Its work is proportional to the number of due parts, not to the number of mobs.
 
 When the AI work exceeds the budget of the tick, the operator can, in this order: lower the mob
-caps or the entity-ticking range; enable the reduced cadence for far mobs (AIT-CDN-003,
-AIT-DEV-006, off by default); add cores or place cells in other processes.
+caps or the entity-ticking range; add cores or place cells in other processes.
 
-### 5.6 Player table
+### 5.6 Players
 
-Each cell keeps the player table of each dimension (AIT-CDN-002): the position after the
-client input of the tick, spectator and alive flags; 32 B per player. A per-column reverse index of near
-players at fixed radii (technique) serves the despawn distances, the idle time, orb attraction,
-spawning, entity tracking and the player push.
+A decision sees each player of the dimension in its state after the client input of the tick
+(AIT-CDN-002). A per-column reverse index of near players at fixed radii (technique) serves the
+despawn distances, the idle time, orb attraction, spawning, entity tracking and the player push.
 
 ### 5.7 What the hot loop never waits for
 
@@ -1220,7 +1214,6 @@ short.
 - Save and load in the middle of a run: the run after the load equals the run without it.
 - AI: a decision of issue tick `T` applies in tick `T + 1`, never later; the application per entity
   equals one grant step; revalidation drops whole.
-- Exact-parity mode applies each decision at its issue tick (AIT-LAG-011).
 
 ### 10.4 Regression tests for references across a boundary
 
