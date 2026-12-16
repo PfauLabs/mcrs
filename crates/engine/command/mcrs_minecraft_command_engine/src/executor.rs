@@ -11,10 +11,8 @@ use mcrs_minecraft_command_context::{
 use mcrs_minecraft_command_effects::{CommandHandlers, CommandOutbox, ModifierHandlers, Worlds};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
-use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, owns};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::Text;
-use mcrs_voxel::ColumnPos;
 use std::mem;
 
 pub(crate) struct Deferred {
@@ -48,8 +46,7 @@ impl DimExecutor<'_> {
         if handler.world() == HandlerWorld::Any {
             return Ok(Place::Here);
         }
-        let owned = self.world.get_resource::<OwnedColumns>();
-        if source.dimension != self.here || !owns(owned, ColumnPos::from(source.position)) {
+        if source.dimension != self.here {
             return Ok(Place::Elsewhere(source.dimension));
         }
         Ok(Place::Here)

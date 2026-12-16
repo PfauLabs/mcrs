@@ -4,10 +4,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
     Changed, Commands, Component, Entity, Or, Query, Res, Single, With, Without,
 };
-use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnLoading, OwnedColumns, SimulationArea, SimulationDistance,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SimulationArea, SimulationDistance};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance};
 use mcrs_voxel::{ColumnPos, SectionPos};
@@ -28,11 +25,11 @@ impl HotTicket {
         self.center.chebyshev_distance(column) <= self.radius
     }
 
-    fn moved_from(self, old: Self, loading: &mut ColumnLoading, owned: Option<&OwnedColumns>) {
+    fn moved_from(self, old: Self, loading: &mut ColumnLoading) {
         let entered = self.columns().filter(|column| !old.contains(*column));
-        shift(entered, loading, owned, Change::Raise);
+        shift(entered, loading, Change::Raise);
         let left = old.columns().filter(|column| !self.contains(*column));
-        shift(left, loading, owned, Change::Lower);
+        shift(left, loading, Change::Lower);
     }
 }
 
@@ -42,13 +39,8 @@ enum Change {
     Lower,
 }
 
-fn shift(
-    columns: impl Iterator<Item = ColumnPos>,
-    loading: &mut ColumnLoading,
-    owned: Option<&OwnedColumns>,
-    change: Change,
-) {
-    for column in columns.filter(|column| column_lifecycle::reaches(owned, *column)) {
+fn shift(columns: impl Iterator<Item = ColumnPos>, loading: &mut ColumnLoading, change: Change) {
+    for column in columns {
         match change {
             Change::Raise => loading.add_ticket(column),
             Change::Lower => loading.remove_ticket(column),
@@ -77,7 +69,6 @@ pub(crate) fn hot_tickets_stale(
 
 pub(crate) fn track_hot_tickets(
     distance: Res<SimulationDistance>,
-    owned: Option<Res<OwnedColumns>>,
     mut players: Query<
         (
             Entity,
@@ -90,7 +81,6 @@ pub(crate) fn track_hot_tickets(
     mut loading: Single<&mut ColumnLoading>,
     mut commands: Commands,
 ) {
-    let owned = owned.as_deref();
     let simulated = i32::from(distance.horizontal).saturating_add(1);
     for (player, transform, view, held) in &mut players {
         let viewed = view.map_or(simulated, |view| i32::from(view.distance).saturating_add(1));
@@ -107,7 +97,7 @@ pub(crate) fn track_hot_tickets(
         if old == wanted {
             continue;
         }
-        wanted.moved_from(old, &mut loading, owned);
+        wanted.moved_from(old, &mut loading);
         held.set_if_neq(wanted);
     }
 }
@@ -115,32 +105,20 @@ pub(crate) fn track_hot_tickets(
 pub(crate) fn raise_hot_ticket(
     add: On<Add<HotTicket>>,
     held: Query<&HotTicket>,
-    owned: Option<Res<OwnedColumns>>,
     mut loading: Single<&mut ColumnLoading>,
 ) {
     if let Ok(ticket) = held.get(add.event().entity) {
-        shift(
-            ticket.columns(),
-            &mut loading,
-            owned.as_deref(),
-            Change::Raise,
-        );
+        shift(ticket.columns(), &mut loading, Change::Raise);
     }
 }
 
 pub(crate) fn release_hot_ticket(
     discard: On<Discard<HotTicket>>,
     held: Query<&HotTicket>,
-    owned: Option<Res<OwnedColumns>>,
     mut loading: Single<&mut ColumnLoading>,
 ) {
     let Ok(ticket) = held.get(discard.event().entity) else {
         return;
     };
-    shift(
-        ticket.columns(),
-        &mut loading,
-        owned.as_deref(),
-        Change::Lower,
-    );
+    shift(ticket.columns(), &mut loading, Change::Lower);
 }

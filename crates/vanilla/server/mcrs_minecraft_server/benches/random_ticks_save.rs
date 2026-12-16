@@ -581,7 +581,6 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let (mut blocks, ticking) = state.get_mut(&mut ecs).expect("valid params");
     let mut volume = CellVolume {
         view: blocks.get_mut(dimension).expect("a dimension"),
-        owned: None,
         ticking: &ticking,
     };
     let config = KernelConfig::default();

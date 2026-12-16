@@ -4,15 +4,11 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Component, Has, Populated, Query, Ref, Res, ResMut, With};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnLightSettled, ColumnLoading, LightGated, OwnedColumns,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, ColumnLoading, LightGated};
 use mcrs_minecraft_engine_section::{
     BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
 };
 
-use crate::column_asks::{ColumnHold, Hold};
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
@@ -93,24 +89,13 @@ pub fn columns_cooling(dims: Query<&ColumnLoading>) -> bool {
     dims.iter().any(|loading| !loading.cooling().is_empty())
 }
 
-pub(crate) fn report_cold_columns(
-    dims: Query<&ColumnLoading>,
-    owned: Option<Res<OwnedColumns>>,
-    mut store: ResMut<ColumnStoreLink>,
-) {
+pub(crate) fn report_cold_columns(dims: Query<&ColumnLoading>, mut store: ResMut<ColumnStoreLink>) {
     for loading in &dims {
         for &column in loading.cooling() {
             if loading.is_column_loaded(column) {
                 continue;
             }
             store.check_interest(column);
-            if !column_lifecycle::owns(owned.as_deref(), column) {
-                continue;
-            }
-            store.report(ColumnHold {
-                column,
-                hold: Hold::Cold,
-            });
         }
     }
 }
@@ -125,7 +110,6 @@ pub(crate) fn report_cold_columns(
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn write_cold_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    owned: Option<Res<OwnedColumns>>,
     columns: Query<ColumnMarks>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
@@ -137,8 +121,7 @@ pub(crate) fn write_cold_columns(
     let now = GameTick(time.0);
     for (loading, index) in &dims {
         for &column in loading.cooling() {
-            if loading.is_column_loaded(column) || !column_lifecycle::owns(owned.as_deref(), column)
-            {
+            if loading.is_column_loaded(column) {
                 continue;
             }
             let Some(slot) = index.get(&column) else {
@@ -188,7 +171,6 @@ fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) 
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
 pub(crate) fn save_dirty_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    owned: Option<Res<OwnedColumns>>,
     columns: Query<ColumnMarks>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
@@ -204,9 +186,6 @@ pub(crate) fn save_dirty_loaded_columns(
     let now = GameTick(time.0);
     for (loading, index) in &dims {
         for column in loading.loaded_columns() {
-            if !column_lifecycle::owns(owned.as_deref(), column) {
-                continue;
-            }
             let Some(slot) = index.get(&column) else {
                 continue;
             };
@@ -260,7 +239,6 @@ fn dirty_sections(column: &ColumnSections, marks: &Query<SectionMarks>) -> Vec<E
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn save_all_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
-    owned: Option<Res<OwnedColumns>>,
     columns: Query<&ColumnSections>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
@@ -276,9 +254,6 @@ pub(crate) fn save_all_loaded_columns(
     let now = GameTick(time.0);
     for (loading, index) in &dims {
         for column in loading.loaded_columns() {
-            if !column_lifecycle::owns(owned.as_deref(), column) {
-                continue;
-            }
             let Some(slot) = index.get(&column) else {
                 continue;
             };
@@ -329,17 +304,14 @@ mod tests {
     use super::*;
     use bevy_app::App;
     use bevy_ecs::change_detection::DetectChangesMut;
-    use mcrs_engine_cell::CellIndex;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
-    use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_engine_section::ColumnSlot;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
     use mcrs_minecraft_scheduled_tick::TickUrgency;
     use mcrs_minecraft_simulation_queue::PositionedTick;
     use mcrs_voxel::{BlockPos, ColumnPos};
-    use std::num::NonZeroU32;
 
     #[derive(Resource, Default)]
     struct Dirty(Vec<Entity>);
@@ -423,7 +395,7 @@ mod tests {
             app.insert_resource(request);
             app.insert_resource(scheduled);
             app.insert_resource(GameTime(1));
-            app.insert_resource(ColumnStoreLink::new(None));
+            app.insert_resource(ColumnStoreLink::default());
             app.add_systems(
                 bevy_app::Update,
                 (save_dirty_loaded_columns, save_all_loaded_columns),
@@ -447,18 +419,12 @@ mod tests {
     }
 
     #[test]
-    fn a_held_column_that_cools_in_a_cell_that_does_not_own_it_is_released() {
+    fn a_held_column_that_cools_is_released() {
         let column = ColumnPos::new(0, 0);
-        let partition = region_partition(NonZeroU32::new(2).expect("two cells"));
-        let owned = (0..2)
-            .map(|index| OwnedColumns::new(partition, CellIndex(index)))
-            .find(|owned| !owned.owns(column))
-            .expect("one of two cells does not own the column");
-        let mut store = ColumnStoreLink::new(Some(owned));
+        let mut store = ColumnStoreLink::default();
         store.hold_provisional(column);
         store.release_provisional(|_| true);
         let mut app = App::new();
-        app.insert_resource(owned);
         app.insert_resource(store);
         app.add_systems(bevy_app::Update, report_cold_columns);
         let mut loading = ColumnLoading::bounded(0..=0);
@@ -474,7 +440,7 @@ mod tests {
         assert!(
             sent.iter()
                 .any(|input| matches!(input, StoreInput::Release { key } if *key == column)),
-            "a column that cooled in this cell is released"
+            "a column that cooled is released"
         );
     }
 }

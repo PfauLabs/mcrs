@@ -20,8 +20,7 @@ use mcrs_minecraft_engine_block_update::{
     BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, CellBlockWrite, DroppingBlock,
     ItemDropped, NoBlockLoot, VoxelUpdateSet,
 };
-use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
-use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns};
+use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
 use mcrs_minecraft_engine_section::{
     EntityTicking, RandomListing, RandomTickIndex, RandomTickIndexPlugin, SectionIndex, WorldView,
@@ -175,7 +174,6 @@ impl BlockSimulation {
 
 #[derive(SystemParam)]
 struct CellLinks<'w> {
-    owned: Option<Res<'w, OwnedColumns>>,
     outbox: Option<ResMut<'w, BlockOutbox>>,
 }
 
@@ -297,7 +295,6 @@ fn run_block_simulation<B, D>(
     B: BlockBehaviour<WorldKinds> + Send + 'static,
     D: BlockDrops + Send + Sync + 'static,
 {
-    let owned = links.owned.as_deref();
     let Ok((dimension, dimension_key)) = dims.single() else {
         requests.clear();
         return;
@@ -325,7 +322,7 @@ fn run_block_simulation<B, D>(
         return;
     };
     let now = GameTick(kernel.time.0);
-    let partition = ShardId(owned.map_or(0, |owned| owned.index().0));
+    let partition = ShardId(0);
     let simulation = &mut *kernel.simulation;
     let mut inbound = mem::take(&mut simulation.inbound);
     let mut ledgers = mem::take(&mut simulation.ledgers);
@@ -340,12 +337,6 @@ fn run_block_simulation<B, D>(
                 pos = ?request.pos,
                 "a block write names another dimension; dropping",
             );
-            continue;
-        }
-        if !column_lifecycle::owns(owned, ColumnPos::from(request.pos)) {
-            if let Some(outbox) = links.outbox.as_mut() {
-                outbox.0.writes.push(cell_write(request));
-            }
             continue;
         }
         let stamp = SubTick::runtime(now, counter);
@@ -367,7 +358,6 @@ fn run_block_simulation<B, D>(
     };
     let mut volume = CellVolume {
         view,
-        owned,
         ticking: &ticking,
     };
     let scheduled = &mut *kernel.scheduled;
@@ -408,7 +398,7 @@ fn run_block_simulation<B, D>(
         if phase == Phase::BlockEvents {
             match volume.view.random_ticks_mut().filter(|_| speed != 0) {
                 Some(index) => index.draw(
-                    |column| column_lifecycle::owns(owned, column),
+                    |_| true,
                     speed,
                     seed.sections(now),
                     &mut simulation.random_listing,

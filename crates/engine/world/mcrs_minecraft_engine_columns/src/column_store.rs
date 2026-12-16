@@ -5,14 +5,9 @@ use std::vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
-use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
-use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::column_asks::{
-    ColumnAnswer, ColumnAsk, ColumnHold, ColumnOrigin, Hold, OtherColumns, OwnerReply,
-};
 use crate::column_generation::{
     GenerationAnswer, GenerationOutcome, GenerationPin, GenerationWant,
 };
@@ -43,7 +38,6 @@ pub(crate) const GET_WINDOW: usize = 64;
 
 #[derive(Resource, Default)]
 pub struct ColumnStoreLink {
-    owned: Option<OwnedColumns>,
     sent: Vec<ColumnStoreInput>,
     answers: Vec<ColumnStoreOutput>,
     written: ChunkVersion,
@@ -51,11 +45,6 @@ pub struct ColumnStoreLink {
     pub(crate) viewed: Vec<ViewedColumn>,
     pub(crate) fetched: VecDeque<FetchedColumn>,
     written_columns: FxHashMap<ColumnPos, ChunkVersion>,
-    others: OtherColumns,
-    asked: Vec<ColumnAsk>,
-    out_asks: Vec<ColumnAsk>,
-    out_answers: Vec<ColumnAnswer>,
-    out_holds: Vec<ColumnHold>,
     generation: Generation,
     generation_asks: Vec<GenerationWant>,
     provisional: FxHashSet<ColumnPos>,
@@ -101,6 +90,12 @@ impl ColumnRead {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ColumnOrigin {
+    DataLayer,
+    Generation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReadFrom {
     Store,
     Generation,
@@ -136,14 +131,6 @@ pub(crate) enum FetchedAnswer {
 }
 
 impl ColumnStoreLink {
-    #[must_use]
-    pub fn new(owned: Option<OwnedColumns>) -> Self {
-        Self {
-            owned,
-            ..Self::default()
-        }
-    }
-
     pub fn generate_through_world(&mut self) {
         self.generation = Generation::World;
     }
@@ -175,9 +162,6 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn origin(&self, column: ColumnPos) -> ColumnOrigin {
-        if !column_lifecycle::owns(self.owned.as_ref(), column) {
-            return self.others.origin(column);
-        }
         if self.written_columns.contains_key(&column) {
             ColumnOrigin::DataLayer
         } else {
@@ -191,69 +175,9 @@ impl ColumnStoreLink {
             && self.reads.is_empty()
             && self.viewed.is_empty()
             && self.fetched.is_empty()
-            && self.asked.is_empty()
-            && self.out_asks.is_empty()
-            && self.out_answers.is_empty()
-            && self.out_holds.is_empty()
             && self.generation_asks.is_empty()
             && self.interest_checks.is_empty()
             && self.written_checks.is_empty()
-    }
-
-    pub(crate) fn report(&mut self, hold: ColumnHold) {
-        if self
-            .owned
-            .is_some_and(|owned| owned.is_read_by_others(hold.column))
-        {
-            self.out_holds.push(hold);
-        }
-    }
-
-    pub fn note_hold(&mut self, hold: ColumnHold) {
-        self.others.note(hold);
-    }
-
-    pub fn receive_ask(&mut self, ask: ColumnAsk) {
-        self.asked.push(ask);
-    }
-
-    pub(crate) fn has_asks(&self) -> bool {
-        !self.asked.is_empty()
-    }
-
-    pub(crate) fn answer_asks(&mut self, mut reply: impl FnMut(ColumnPos) -> Option<OwnerReply>) {
-        let out = &mut self.out_answers;
-        self.asked.retain(|ask| match reply(ask.column) {
-            Some(reply) => {
-                out.push(ColumnAnswer {
-                    to: ask.from,
-                    column: ask.column,
-                    reply,
-                });
-                false
-            }
-            None => true,
-        });
-    }
-
-    pub fn receive_answer(&mut self, answer: ColumnAnswer) {
-        let key = answer.column;
-        match answer.reply {
-            OwnerReply::Snapshot(chunk) => self.answers.push(StoreOutput::Found {
-                key,
-                chunk: VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: *chunk,
-                },
-            }),
-            OwnerReply::NotHeld => self.get_from_store(key),
-        }
-    }
-
-    pub fn take_mail(&mut self, mail: &mut ColumnStoreMail) {
-        mail.asks.append(&mut self.out_asks);
-        mail.answers.append(&mut self.out_answers);
-        mail.holds.append(&mut self.out_holds);
     }
 
     pub(crate) fn last_written(&self, column: ColumnPos) -> Option<ChunkVersion> {
@@ -341,10 +265,6 @@ impl ColumnStoreLink {
         if self.generates() {
             self.written_checks.push(column);
         }
-        self.report(ColumnHold {
-            column,
-            hold: Hold::Written,
-        });
         self.sent.push(StoreInput::Put {
             key: column,
             chunk: VersionedChunk {
@@ -405,9 +325,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        if column_lifecycle::owns(self.owned.as_ref(), column) {
-            self.sent.push(StoreInput::Put { key: column, chunk });
-        }
+        self.sent.push(StoreInput::Put { key: column, chunk });
     }
 
     pub(crate) fn settle(&mut self, column: ColumnPos, chunk: StoredColumn) {
@@ -447,14 +365,7 @@ impl ColumnStoreLink {
     fn read(&mut self, column: ColumnPos) -> &mut ColumnRead {
         if let Entry::Vacant(vacant) = self.reads.entry(column) {
             vacant.insert(ColumnRead::new());
-            if let (Some(owned), ColumnOrigin::Owner) = (self.owned, self.origin(column)) {
-                self.out_asks.push(ColumnAsk {
-                    from: owned.index(),
-                    column,
-                });
-            } else {
-                self.get_from_store(column);
-            }
+            self.get_from_store(column);
         }
         self.reads.entry(column).or_insert_with(ColumnRead::new)
     }
@@ -508,42 +419,18 @@ impl ColumnStoreLink {
     }
 }
 
-#[derive(Debug, Default)]
-pub struct ColumnStoreMail {
-    pub holds: Vec<ColumnHold>,
-    pub asks: Vec<ColumnAsk>,
-    pub answers: Vec<ColumnAnswer>,
-}
-
-impl ColumnStoreMail {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.holds.is_empty() && self.asks.is_empty() && self.answers.is_empty()
-    }
-
-    pub fn append(&mut self, other: &mut Self) {
-        self.holds.append(&mut other.holds);
-        self.asks.append(&mut other.asks);
-        self.answers.append(&mut other.answers);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use bevy_ecs::entity::Entity;
-    use core::num::NonZeroU32;
-    use mcrs_engine_cell::CellIndex;
-    use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_engine_session::ChunkTrackingView;
 
     use crate::column_production::ColumnProduction;
-    use crate::stored_columns_landing::tests::empty_column;
     use mcrs_voxel::SectionPos;
 
     #[test]
     fn a_column_never_written_here_asks_the_disk_before_the_world_generator() {
-        let mut link = ColumnStoreLink::new(None);
+        let mut link = ColumnStoreLink::default();
         link.generate_through_world();
         let column = ColumnPos::new(3, 4);
         link.take(column, Entity::PLACEHOLDER);
@@ -554,22 +441,6 @@ mod tests {
         assert!(
             matches!(link.sent.first(), Some(StoreInput::Get { key }) if *key == column),
             "the data layer is asked first"
-        );
-
-        link.sent.clear();
-        link.receive_answer(ColumnAnswer {
-            to: CellIndex(0),
-            column,
-            reply: OwnerReply::NotHeld,
-        });
-        link.take_generation_asks(&mut asks);
-        assert!(
-            asks.is_empty(),
-            "an owner that lets the column go does not send it to the generator"
-        );
-        assert!(
-            matches!(link.sent.as_slice(), [StoreInput::Get { key }] if *key == column),
-            "an owner that lets the column go sends the read to the data layer"
         );
     }
 
@@ -588,7 +459,7 @@ mod tests {
     fn a_cell_holds_a_provisional_column_once_and_releases_it_when_its_interest_ends() {
         let column = ColumnPos::new(3, 4);
         let far = ColumnPos::new(9, 9);
-        let mut link = ColumnStoreLink::new(None);
+        let mut link = ColumnStoreLink::default();
         link.hold_provisional(column);
         link.hold_provisional(far);
         assert!(releases(&mut link).is_empty());
@@ -622,7 +493,7 @@ mod tests {
     fn a_view_that_moves_releases_the_provisional_columns_that_it_left() {
         let left = ColumnPos::new(3, 0);
         let reached = ColumnPos::new(8, 0);
-        let mut link = ColumnStoreLink::new(None);
+        let mut link = ColumnStoreLink::default();
         link.hold_provisional(left);
         link.hold_provisional(reached);
         link.release_provisional(|_| true);
@@ -639,7 +510,7 @@ mod tests {
     #[test]
     fn a_section_that_joins_a_view_read_in_generation_pins_the_column_by_its_ticket() {
         let column = ColumnPos::new(3, 4);
-        let mut link = ColumnStoreLink::new(None);
+        let mut link = ColumnStoreLink::default();
         link.generate_through_world();
         link.fetch(column);
         assert!(
@@ -672,7 +543,7 @@ mod tests {
 
     #[test]
     fn a_generated_answer_frees_no_disk_read_slot() {
-        let mut link = ColumnStoreLink::new(None);
+        let mut link = ColumnStoreLink::default();
         let columns: Vec<ColumnPos> = (0..=i32::try_from(GET_WINDOW).expect("a small window"))
             .map(|x| ColumnPos::new(x, 0))
             .collect();
@@ -697,31 +568,5 @@ mod tests {
             matches!(sent.as_slice(), [StoreInput::Get { key }] if Some(key) == columns.last()),
             "the disk answer frees the slot for the waiting read"
         );
-    }
-
-    #[test]
-    fn only_the_owner_writes_a_relit_column_back() {
-        let column = ColumnPos::new(0, 0);
-        let partition = region_partition(NonZeroU32::new(2).expect("two cells"));
-        for index in 0..2 {
-            let owned = OwnedColumns::new(partition, CellIndex(index));
-            let mut link = ColumnStoreLink::new(Some(owned));
-            link.put_lit(
-                column,
-                VersionedChunk {
-                    version: ChunkVersion::default(),
-                    chunk: empty_column(),
-                },
-            );
-            let mut sent = Vec::new();
-            link.take_sent(&mut sent);
-            let put = matches!(sent.as_slice(), [StoreInput::Put { key, .. }] if *key == column);
-            assert_eq!(
-                put,
-                owned.owns(column),
-                "cell {index} owns {}",
-                owned.owns(column)
-            );
-        }
     }
 }

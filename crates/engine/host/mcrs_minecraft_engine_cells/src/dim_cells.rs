@@ -8,12 +8,11 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
-use bevy_math::DVec3;
 use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
-use mcrs_engine_cell::{BoxPartition, CellId, CellIndex, Cells, Tick};
+use mcrs_engine_cell::{CellId, Cells, Tick};
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
     BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
@@ -22,7 +21,6 @@ use mcrs_engine_store::{
 use mcrs_engine_store::{SharedStore, StoreInput};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::Versioned;
-use mcrs_minecraft_engine_column_lifecycle::{HALO, column_key};
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_environment::WorldClocks;
@@ -38,18 +36,15 @@ use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_block::BlockMail;
-use mcrs_minecraft_engine_bus::{ColumnRequest, GameTime, PlayerView};
+use mcrs_minecraft_engine_bus::{GameTime, PlayerView};
 use mcrs_minecraft_engine_channel::{
     CommandHandoff, DimClosed, DimDelivered, DimOpened, RosterRow, RoutedInput, ToDim,
 };
 use mcrs_minecraft_engine_columns::{
-    ColumnStoreInput, ColumnStoreMail, ColumnStoreOutput, GenerationAnswer, GenerationAsk,
-    SaveRequest,
+    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, SaveRequest,
 };
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
-use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
-use mcrs_minecraft_engine_player_flow::PlayerTransfer;
 use mcrs_minecraft_engine_shared::{OpList, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 
@@ -144,7 +139,6 @@ enum RetireStage {
 
 struct Dim {
     cells: Vec<CellId>,
-    partition: Option<BoxPartition>,
     store: SharedStore<ColumnDisk, CellId>,
     pending: Option<PendingDisk>,
 }
@@ -279,7 +273,6 @@ impl DiskStore for ColumnDisk {
 
 struct Cell {
     label: Entity,
-    index: CellIndex,
     inbox: CellMail,
     store_answers: Vec<ColumnStoreOutput>,
     generated: Vec<ColumnStoreOutput>,
@@ -306,7 +299,6 @@ impl Dim {
     fn new() -> Self {
         Self {
             cells: Vec::new(),
-            partition: None,
             store: SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Thread),
             pending: None,
         }
@@ -325,21 +317,8 @@ impl Dim {
         }
     }
 
-    fn cell_at(&self, index: CellIndex) -> Option<CellId> {
-        let position = usize::try_from(index.0).ok()?;
-        self.cells.get(position).copied()
-    }
-
-    fn owner(&self, column: ColumnPos) -> Option<CellId> {
-        match self.partition {
-            Some(partition) => self.cell_at(partition.owner(column_key(column))),
-            None => self.cells.first().copied(),
-        }
-    }
-
-    fn reads(&self, index: CellIndex, column: ColumnPos) -> bool {
-        self.partition
-            .is_some_and(|partition| partition.reaches(index, column_key(column), HALO))
+    fn owner(&self) -> Option<CellId> {
+        self.cells.first().copied()
     }
 }
 
@@ -357,13 +336,7 @@ pub(crate) struct DimTicked {
 }
 
 impl DimCells {
-    pub(crate) fn add(
-        &mut self,
-        label: Entity,
-        index: CellIndex,
-        sub_app: SubApp,
-        placement: Placement,
-    ) -> CellId {
+    pub(crate) fn add(&mut self, label: Entity, sub_app: SubApp, placement: Placement) -> CellId {
         let cell = self
             .worlds
             .get()
@@ -373,7 +346,6 @@ impl DimCells {
             cell,
             Cell {
                 label,
-                index,
                 inbox: CellMail::default(),
                 store_answers: Vec::new(),
                 generated: Vec::new(),
@@ -600,8 +572,8 @@ impl DimCells {
             .flat_map(|dim| dim.cells.iter().copied())
     }
 
-    fn owner(&self, label: Entity, column: ColumnPos) -> Option<CellId> {
-        self.dims.get(&label)?.owner(column)
+    fn owner(&self, label: Entity) -> Option<CellId> {
+        self.dims.get(&label)?.owner()
     }
 
     fn holder(&self, label: Entity, session: PlayerSession) -> Option<CellId> {
@@ -630,17 +602,8 @@ impl DimCells {
             }
             return;
         }
-        let mut parts: BTreeMap<CellId, CommandHandoff> = BTreeMap::new();
-        for source in sources {
-            if let Some(cell) = self.owner(label, ColumnPos::from(source.position)) {
-                parts
-                    .entry(cell)
-                    .or_insert_with(|| handoff.clone())
-                    .sources
-                    .push(source);
-            }
-        }
-        for (cell, handoff) in parts {
+        if let Some(cell) = self.owner(label) {
+            handoff.sources = sources;
             let message = ToDim::Command(Box::new(handoff));
             part(split, label, cell).control.push(message);
         }
@@ -659,28 +622,7 @@ impl DimCells {
                 message => message,
             };
             let cell = match &message {
-                ToDim::Spawn(spawn) => dim.and_then(|dim| {
-                    place(
-                        dim,
-                        &mut self.sessions,
-                        spawn.session,
-                        spawn
-                            .snapshot
-                            .transform()
-                            .map_or(bevy_math::DVec3::ZERO, |transform| transform.translation),
-                    )
-                }),
-                ToDim::Transfer(transfer) => {
-                    let (session, position) = match &**transfer {
-                        PlayerTransfer::Arrive(departure) => {
-                            (departure.session, departure.arrival.transform.translation)
-                        }
-                        PlayerTransfer::Return(departure) => {
-                            (departure.session, departure.carried.transform().translation)
-                        }
-                    };
-                    dim.and_then(|dim| place(dim, &mut self.sessions, session, position))
-                }
+                ToDim::Spawn(_) | ToDim::Transfer(_) => dim.and_then(Dim::owner),
                 ToDim::Despawn(despawn) => self.holder(label, despawn.session),
                 ToDim::Order(order) => self.holder(label, order.session),
                 ToDim::Command(_) => None,
@@ -695,10 +637,7 @@ impl DimCells {
             }
         }
         for request in routed.column_requests {
-            let column = match request {
-                ColumnRequest::Want(column) | ColumnRequest::Drop(column) => column,
-            };
-            if let Some(cell) = self.owner(label, column) {
+            if let Some(cell) = self.owner(label) {
                 part(&mut split, label, cell).column_requests.push(request);
             }
         }
@@ -711,19 +650,11 @@ impl DimCells {
             return;
         };
         let CellMail {
-            halo,
-            views,
             blocks:
                 BlockMail {
                     writes,
                     messages,
                     ledgers,
-                },
-            store:
-                ColumnStoreMail {
-                    holds,
-                    asks,
-                    answers,
                 },
         } = mail;
         for &to in &dim.cells {
@@ -733,33 +664,15 @@ impl DimCells {
             let Some(cell) = cells.get_mut(&to) else {
                 continue;
             };
-            let inbox = &mut cell.inbox;
-            inbox.blocks.ledgers.extend_from_slice(&ledgers);
-            let index = cell.index;
-            inbox.halo.extend(
-                halo.iter()
-                    .filter(|write| dim.reads(index, ColumnPos::from(write.pos))),
-            );
-            inbox.views.extend_from_slice(&views);
-            inbox.store.holds.extend_from_slice(&holds);
-        }
-        for ask in asks {
-            if let Some(inbox) = inbox(cells, dim.owner(ask.column)) {
-                inbox.store.asks.push(ask);
-            }
-        }
-        for answer in answers {
-            if let Some(inbox) = inbox(cells, dim.cell_at(answer.to)) {
-                inbox.store.answers.push(answer);
-            }
+            cell.inbox.blocks.ledgers.extend_from_slice(&ledgers);
         }
         for write in writes {
-            if let Some(inbox) = inbox(cells, dim.owner(ColumnPos::from(write.pos))) {
+            if let Some(inbox) = inbox(cells, dim.owner()) {
                 inbox.blocks.writes.push(write);
             }
         }
         for message in messages {
-            if let Some(inbox) = inbox(cells, dim.owner(ColumnPos::from(message.section()))) {
+            if let Some(inbox) = inbox(cells, dim.owner()) {
                 inbox.blocks.messages.push(message);
             }
         }
@@ -880,7 +793,7 @@ impl DimCells {
             });
             for input in puts {
                 if let StoreInput::Put { key, .. } = &input
-                    && dim.owner(*key) != Some(ticked.cell)
+                    && dim.owner() != Some(ticked.cell)
                 {
                     tracing::error!(
                         cell = ?ticked.cell,
@@ -912,19 +825,6 @@ fn dim_mut<'a>(
         Some(dim) => Some(dim),
         None => retiring.get_mut(&label).map(|retiring| &mut retiring.dim),
     }
-}
-
-fn place(
-    dim: &Dim,
-    sessions: &mut FxHashMap<PlayerSession, CellId>,
-    session: PlayerSession,
-    position: DVec3,
-) -> Option<CellId> {
-    let cell = dim.owner(ColumnPos::from(position))?;
-    if dim.partition.is_some() {
-        sessions.insert(session, cell);
-    }
-    Some(cell)
 }
 
 fn inbox(cells: &mut BTreeMap<CellId, Cell>, cell: Option<CellId>) -> Option<&mut CellMail> {
@@ -1120,8 +1020,8 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        cells.add(closed, CellIndex(0), SubApp::new(), Placement::Inline);
-        cells.add(opened, CellIndex(0), SubApp::new(), Placement::Inline);
+        cells.add(closed, SubApp::new(), Placement::Inline);
+        cells.add(opened, SubApp::new(), Placement::Inline);
 
         cells.set_disk(opened, ColumnDisk::Memory(MemoryDisk::new()));
         assert!(cells.remove(closed), "the closed dimension had an entry");
@@ -1138,7 +1038,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        cells.add(opened, CellIndex(0), SubApp::new(), Placement::Inline);
+        cells.add(opened, SubApp::new(), Placement::Inline);
         let mut store = SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
@@ -1167,7 +1067,7 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(closed, CellIndex(0), SubApp::new(), Placement::Inline);
+        let cell = cells.add(closed, SubApp::new(), Placement::Inline);
         cells.set_disk(closed, ColumnDisk::Memory(MemoryDisk::new()));
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
@@ -1211,7 +1111,7 @@ mod tests {
         let mut labels = World::new();
         let closed = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let cell = cells.add(closed, CellIndex(0), SubApp::new(), Placement::Inline);
+        let cell = cells.add(closed, SubApp::new(), Placement::Inline);
         cells.set_disk(closed, ColumnDisk::Memory(MemoryDisk::new()));
         let key = ColumnPos::new(1, 0);
         let Some(dim) = cells.dims.get_mut(&closed) else {
@@ -1254,8 +1154,7 @@ mod tests {
         let closed = labels.spawn_empty().id();
         let opened = labels.spawn_empty().id();
         let mut cells = DimCells::default();
-        let first = cells.add(opened, CellIndex(0), SubApp::new(), Placement::Inline);
-        let second = cells.add(opened, CellIndex(1), SubApp::new(), Placement::Inline);
+        let cell = cells.add(opened, SubApp::new(), Placement::Inline);
         let mut store = SharedStore::new(ColumnDisk::Memory(MemoryDisk::new()), Placement::Inline);
         store.request_flush();
         cells.closing.push(ClosingStore {
@@ -1266,9 +1165,9 @@ mod tests {
         cells.set_disk(opened, ColumnDisk::Memory(MemoryDisk::new()));
 
         let asked = [
-            (second, ColumnPos::new(1, 0)),
-            (first, ColumnPos::new(2, 0)),
-            (second, ColumnPos::new(3, 0)),
+            (cell, ColumnPos::new(1, 0)),
+            (cell, ColumnPos::new(2, 0)),
+            (cell, ColumnPos::new(3, 0)),
         ];
         let Some(dim) = cells.dims.get_mut(&opened) else {
             panic!("the opened dimension has no entry");

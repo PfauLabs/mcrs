@@ -2,8 +2,6 @@ use std::sync::Arc;
 
 use bevy_app::SubApp;
 use bevy_ecs::world::World;
-use mcrs_engine_cell::CellIndex;
-use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_seed_map::{SeedMap, StructureIndex};
@@ -17,13 +15,6 @@ pub(crate) fn build_dimension_world<D: Decoration>(
     build: &DimensionBuild<'_>,
     sub_app: &mut SubApp,
 ) {
-    let first_cell = sub_app
-        .world()
-        .get_resource::<OwnedColumns>()
-        .is_none_or(|owned| owned.index() == CellIndex(0));
-    if !first_cell {
-        return;
-    }
     let Some(plan) = host
         .get_resource::<DimensionPlans<D>>()
         .and_then(|plans| plans.0.get(build.dimension.location()))

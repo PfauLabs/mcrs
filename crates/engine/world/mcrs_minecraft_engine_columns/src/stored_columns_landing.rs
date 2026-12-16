@@ -5,8 +5,6 @@ use bevy_ecs::prelude::{
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
-use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
-use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
@@ -15,7 +13,7 @@ use mcrs_minecraft_engine_section::{
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
-use crate::column_asks::ColumnOrigin;
+use crate::column_store::ColumnOrigin;
 use crate::column_store::{
     ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, Produced, ReadFrom,
 };
@@ -98,7 +96,6 @@ pub(crate) fn land_stored_columns(
     mut commands: Commands,
     mut answers: Local<Vec<StoreOutput<ColumnPos, StoredColumn>>>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
-    owned: Option<Res<OwnedColumns>>,
 ) {
     let (dim, section_index) = dim.into_inner();
     let section_index = section_index.into_inner();
@@ -173,9 +170,7 @@ pub(crate) fn land_stored_columns(
                     &positions,
                     commands.reborrow(),
                     &mut pending_heightmaps,
-                    scheduled
-                        .as_deref_mut()
-                        .filter(|_| column_lifecycle::owns(owned.as_deref(), column)),
+                    scheduled.as_deref_mut(),
                 );
             }
             kept.map(|chunk| match from {
@@ -456,7 +451,7 @@ pub(crate) mod tests {
         };
         let expected_structures = stored.structures.clone();
 
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         for &section in &sections {
             store.take(column, section);
         }
@@ -525,7 +520,7 @@ pub(crate) mod tests {
             })
             .collect();
 
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.take(column, sections[0]);
         store.receive(vec![StoreOutput::Missing { key: column }]);
@@ -601,7 +596,7 @@ pub(crate) mod tests {
             section
         });
         world.entity_mut(dim).insert((Dimension, index));
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         world.insert_resource(store);
 
@@ -679,7 +674,7 @@ pub(crate) mod tests {
         world.init_resource::<PendingColumnFacts>();
         let mut index = SectionIndex::new();
         let dim = world.spawn_empty().id();
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         let sections: Vec<Entity> = columns
             .iter()
             .map(|column| {

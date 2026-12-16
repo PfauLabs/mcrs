@@ -33,7 +33,6 @@ mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_wire.workspace = true
-mcrs_voxel.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 tracing.workspace = true
@@ -41,7 +40,6 @@ bytes.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
-mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_connection.workspace = true

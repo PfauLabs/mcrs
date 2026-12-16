@@ -6,7 +6,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
-use mcrs_engine_cell::CellIndex;
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::MemoryDisk;
 use tracing::{error, warn};
@@ -205,7 +204,7 @@ fn build_cell_sub_app(app: &mut App, request: &DimSpawnRequest, cell: &CellConte
     (rules.0)(&mut sub_app);
     sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
-    sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(None));
+    sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
 
     copy_host_resources(app.world(), &mut sub_app);
     if let Some(entropy) = app.world().get_resource::<LevelEntropy>() {
@@ -306,7 +305,6 @@ fn land_cell_sub_app(
     }
     app.world_mut().get_resource_or_init::<DimCells>().add(
         label_entity,
-        CellIndex(0),
         sub_app,
         placement.map_or(Placement::Inline, |placement| placement.0),
     );

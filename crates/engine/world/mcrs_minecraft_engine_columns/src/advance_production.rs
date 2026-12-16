@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut, Resource};
+use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut};
 use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
 use mcrs_minecraft_engine_bus::PlayerView;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_section::ColumnIndex;
-use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession, SentChunkView};
+use mcrs_minecraft_engine_session::{ChunkTrackingView, SentChunkView};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_production::{ColumnProduction, Lights};
@@ -31,13 +31,9 @@ pub(crate) fn production_has_work(
     production: Res<ColumnProduction>,
     store: Res<ColumnStoreLink>,
     sent_views: Query<&SentChunkView>,
-    foreign_views: Option<Res<ForeignViews>>,
     placed: MessageReader<BlockPlaced>,
 ) -> bool {
-    let views = sent_views
-        .iter()
-        .filter_map(|view| view.0)
-        .chain(foreign_views.iter().flat_map(|foreign| foreign.views()));
+    let views = sent_views.iter().filter_map(|view| view.0);
     !production.is_idle()
         || !store.is_idle()
         || !placed.is_empty()
@@ -48,10 +44,10 @@ pub(crate) fn production_has_work(
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "the halo changes move out of the production state each run, and the loaded section data moves on to the column store and the light engine"
+        reason = "the loaded section data moves on to the column store and the light engine"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 pub(crate) fn advance_production<H: HeldColumns>(
     mut production: ResMut<ColumnProduction>,
     mut store: ResMut<ColumnStoreLink>,
@@ -63,7 +59,6 @@ pub(crate) fn advance_production<H: HeldColumns>(
     )>,
     snapshots: ColumnSnapshots,
     sent_views: Query<&SentChunkView>,
-    foreign_views: Option<Res<ForeignViews>>,
     mut placed: MessageReader<BlockPlaced>,
     light_gated: Option<Res<LightGated>>,
     mut pending: Local<Vec<ColumnPos>>,
@@ -78,21 +73,16 @@ pub(crate) fn advance_production<H: HeldColumns>(
     let dim_row = dim.map(|(loading, index, rows, _)| (loading, index, rows));
     let loading = dim.map(|(loading, ..)| loading);
     views.extend(sent_views.iter().filter_map(|view| view.0));
-    views.extend(foreign_views.iter().flat_map(|foreign| foreign.views()));
     production.screen(&mut views, dim.map(|(_, _, rows, _)| rows), store);
     let lit_by_data_layer = |column: ColumnPos| {
         dim.is_some_and(|(loading, _, _, streams)| {
             streams.is_some_and(|streams| streams.holds(column)) && !loading.lights(column)
         })
     };
-    let halo_changes = production.take_halo_changes();
-    let changes = placed
-        .read()
-        .map(|placed| BlockChange {
-            pos: placed.block_pos,
-            state: placed.new_state,
-        })
-        .chain(halo_changes);
+    let changes = placed.read().map(|placed| BlockChange {
+        pos: placed.block_pos,
+        state: placed.new_state,
+    });
     production.note_block_changes(changes, lit_by_data_layer, store, lights);
     production.take_store_answers(store, lights);
     production.take_snapshots(dim_row, &snapshots, store, lights, &mut pending);
@@ -108,7 +98,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
     });
 }
 
-#[derive(Resource, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct ForeignViews(BTreeMap<u64, ChunkTrackingView>);
 
 impl ForeignViews {
@@ -117,10 +107,6 @@ impl ForeignViews {
             Some(tracked) => self.0.insert(view.session.0, tracked) != Some(tracked),
             None => self.0.remove(&view.session.0).is_some(),
         }
-    }
-
-    pub fn forget(&mut self, session: PlayerSession) {
-        self.0.remove(&session.0);
     }
 
     pub fn views(&self) -> impl Iterator<Item = ChunkTrackingView> + '_ {
@@ -150,7 +136,7 @@ mod tests {
         let held = ColumnPos::new(0, 0);
         let left: Vec<ColumnPos> = (1..=8).map(|x| ColumnPos::new(x, -x)).collect();
         for generates in [true, false] {
-            let mut store = ColumnStoreLink::new(None);
+            let mut store = ColumnStoreLink::default();
             if generates {
                 store.generate_through_world();
             }
@@ -213,7 +199,7 @@ mod tests {
     fn a_column_that_waits_for_a_failed_neighbour_does_not_fetch_it_again() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         let mut production = ColumnProduction::default();
         production.want(waiting, &store);
@@ -273,7 +259,7 @@ mod tests {
     fn a_written_column_dropped_for_a_failed_neighbour_forgets_its_write() {
         let waiting = ColumnPos::new(0, 0);
         let failed = ColumnPos::new(1, 0);
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         store.put(waiting, empty_column());
         let mut production = ColumnProduction::default();
@@ -344,7 +330,7 @@ mod tests {
             ColumnIndex::default(),
             DimensionTypeConfig::new(0, 16),
         ));
-        let store = ColumnStoreLink::new(None);
+        let store = ColumnStoreLink::default();
         let mut production = ColumnProduction::default();
         production.want(column, &store);
         world.insert_resource(store);

@@ -4,14 +4,11 @@ use bevy_app::{App, FixedUpdate, Last, Plugin};
 use bevy_ecs::prelude::{on_message, resource_exists};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoolSet, ColumnLightSettled, OwnedColumns, SectionEntitySet,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoolSet, ColumnLightSettled, SectionEntitySet};
 use mcrs_minecraft_engine_section::{ChunkSpawnSet, ColumnLifecycleSet, SectionStageChanged};
 use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
-use crate::answer_column_asks::{answer_column_asks, column_asks_pending};
 use crate::cold_columns::{
     SaveRequest, columns_cooling, mark_changed_block_entities, mark_changed_sections,
     mark_final_light, report_cold_columns, save_all_loaded_columns, save_dirty_loaded_columns,
@@ -26,15 +23,12 @@ use crate::stored_columns_landing::{
 };
 
 pub struct ColumnStorePlugin<H> {
-    owned: Option<OwnedColumns>,
     holder: PhantomData<fn() -> H>,
 }
 
-impl<H> ColumnStorePlugin<H> {
-    #[must_use]
-    pub fn new(owned: Option<OwnedColumns>) -> Self {
+impl<H> Default for ColumnStorePlugin<H> {
+    fn default() -> Self {
         Self {
-            owned,
             holder: PhantomData,
         }
     }
@@ -57,7 +51,7 @@ pub struct ColumnProductionSet;
 
 impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
     fn build(&self, app: &mut App) {
-        app.insert_resource(ColumnStoreLink::new(self.owned));
+        app.init_resource::<ColumnStoreLink>();
         app.init_resource::<ColumnProduction>();
         app.init_resource::<PendingColumnFacts>();
         app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
@@ -112,14 +106,6 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                     .in_set(ColumnProductionSet),
             ),
         );
-        if self.owned.is_some() {
-            app.add_systems(
-                Last,
-                answer_column_asks
-                    .run_if(column_asks_pending)
-                    .after(update_column_heightmaps),
-            );
-        }
         app.add_systems(
             Last,
             (

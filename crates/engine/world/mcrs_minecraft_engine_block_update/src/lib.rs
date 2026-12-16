@@ -10,7 +10,5 @@ pub use voxel_update::BlockChange;
 pub use voxel_update::BlockPlaced;
 pub use voxel_update::BlockSetRequest;
 pub use voxel_update::CellBlockWrite;
-pub use voxel_update::HaloBlockChanges;
 pub use voxel_update::VoxelUpdateSet;
-pub use voxel_update::apply_halo_changes;
 pub use voxel_update::apply_write;

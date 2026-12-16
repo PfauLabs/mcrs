@@ -709,7 +709,7 @@ mod tests {
 
     fn store_app() -> App {
         let mut app = App::new();
-        app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(None));
+        app.add_plugins(ColumnStorePlugin::<ColumnStreams>::default());
         app.add_message::<BlockPlaced>();
         app.add_message::<SectionStageChanged>();
         app.add_message::<ColumnLightSettled>();

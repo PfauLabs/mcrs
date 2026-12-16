@@ -6,7 +6,6 @@ use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::column_loading::ColumnLoading;
 use crate::coverage::Coverage;
-use crate::owned_columns::{self, OwnedColumns};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_section::{EntityTicking, SectionIndex};
@@ -82,15 +81,10 @@ impl SectionBox {
             && (self.min.z..=self.max.z).contains(&column.z)
     }
 
-    fn outside(
-        self,
-        other: Option<Self>,
-        owned: Option<&OwnedColumns>,
-    ) -> impl Iterator<Item = SectionPos> {
+    fn outside(self, other: Option<Self>) -> impl Iterator<Item = SectionPos> {
         let SectionBox { min, max } = self;
         (min.z..=max.z)
             .flat_map(move |z| (min.x..=max.x).map(move |x| ColumnPos::new(x, z)))
-            .filter(move |column| owned_columns::owns(owned, *column))
             .flat_map(move |column| {
                 let (below, above) = match other.filter(|other| other.holds_column(column)) {
                     Some(other) => (
@@ -151,21 +145,18 @@ impl SectionSimulation {
         old: Option<SimulationArea>,
         new: Option<SimulationArea>,
         section_y: &RangeInclusive<i32>,
-        owned: Option<&OwnedColumns>,
         mut changed: impl FnMut(SectionPos, Ticking, Change),
     ) {
         shift_coverage(
             &mut self.block_ticking,
             old.map(|area| area.widened().within(section_y)),
             new.map(|area| area.widened().within(section_y)),
-            owned,
             |pos, change| changed(pos, Ticking::Block, change),
         );
         shift_coverage(
             &mut self.entity_ticking,
             old.map(|area| area.within(section_y)),
             new.map(|area| area.within(section_y)),
-            owned,
             |pos, change| changed(pos, Ticking::Entity, change),
         );
     }
@@ -175,7 +166,6 @@ fn shift_coverage(
     coverage: &mut Coverage<SectionPos>,
     old: Option<SectionBox>,
     new: Option<SectionBox>,
-    owned: Option<&OwnedColumns>,
     mut changed: impl FnMut(SectionPos, Change),
 ) {
     if old == new {
@@ -183,7 +173,7 @@ fn shift_coverage(
     }
     if let Some(old) = old {
         coverage.lower(
-            old.outside(new, owned),
+            old.outside(new),
             |pos| changed(pos, Change::Stopped),
             |section| {
                 tracing::error!(
@@ -194,7 +184,7 @@ fn shift_coverage(
         );
     }
     if let Some(new) = new {
-        coverage.raise(new.outside(old, owned), |pos| changed(pos, Change::Started));
+        coverage.raise(new.outside(old), |pos| changed(pos, Change::Started));
     }
 }
 
@@ -243,7 +233,6 @@ type Dimensions<'w, 's> = Query<
 fn shift_in(
     mut dims: Dimensions<'_, '_>,
     mut commands: Commands<'_, '_>,
-    owned: Option<&OwnedColumns>,
     dim: Entity,
     old: Option<SimulationArea>,
     new: Option<SimulationArea>,
@@ -251,15 +240,9 @@ fn shift_in(
     let Ok((mut simulation, loading, index)) = dims.get_mut(dim) else {
         return;
     };
-    simulation.shift(
-        old,
-        new,
-        loading.section_y(),
-        owned,
-        |pos, ticking, change| {
-            mark(commands.reborrow(), index, pos, ticking, change);
-        },
-    );
+    simulation.shift(old, new, loading.section_y(), |pos, ticking, change| {
+        mark(commands.reborrow(), index, pos, ticking, change);
+    });
 }
 
 pub(crate) fn simulation_tickets_stale(
@@ -292,23 +275,14 @@ pub(crate) fn track_simulation_tickets(
         With<Player>,
     >,
     mut dims: Dimensions,
-    owned: Option<Res<OwnedColumns>>,
     mut commands: Commands,
 ) {
-    let owned = owned.as_deref();
     for (player, transform, in_dim, held) in &mut players {
         let wanted = SimulationTicket {
             dim: in_dim.0,
             area: SimulationArea::around(SectionPos::from(transform.translation), *distance),
         };
-        follow(
-            dims.reborrow(),
-            commands.reborrow(),
-            owned,
-            player,
-            wanted,
-            held,
-        );
+        follow(dims.reborrow(), commands.reborrow(), player, wanted, held);
     }
 }
 
@@ -328,26 +302,16 @@ pub(crate) fn track_held_simulation_areas(
         Changed<HeldSimulationArea>,
     >,
     mut dims: Dimensions,
-    owned: Option<Res<OwnedColumns>>,
     mut commands: Commands,
 ) {
-    let owned = owned.as_deref();
     for (holder, &HeldSimulationArea(wanted), held) in &mut holders {
-        follow(
-            dims.reborrow(),
-            commands.reborrow(),
-            owned,
-            holder,
-            wanted,
-            held,
-        );
+        follow(dims.reborrow(), commands.reborrow(), holder, wanted, held);
     }
 }
 
 fn follow(
     mut dims: Dimensions<'_, '_>,
     mut commands: Commands<'_, '_>,
-    owned: Option<&OwnedColumns>,
     holder: Entity,
     wanted: SimulationTicket,
     held: Option<Mut<SimulationTicket>>,
@@ -364,7 +328,6 @@ fn follow(
         shift_in(
             dims,
             commands,
-            owned,
             wanted.dim,
             Some(old.area),
             Some(wanted.area),
@@ -373,12 +336,11 @@ fn follow(
         shift_in(
             dims.reborrow(),
             commands.reborrow(),
-            owned,
             old.dim,
             Some(old.area),
             None,
         );
-        shift_in(dims, commands, owned, wanted.dim, None, Some(wanted.area));
+        shift_in(dims, commands, wanted.dim, None, Some(wanted.area));
     }
     held.set_if_neq(wanted);
 }
@@ -387,40 +349,24 @@ pub(crate) fn raise_simulation_ticket(
     add: On<Add<SimulationTicket>>,
     held: Query<&SimulationTicket>,
     dims: Dimensions,
-    owned: Option<Res<OwnedColumns>>,
     commands: Commands,
 ) {
     let Ok(held) = held.get(add.event().entity) else {
         return;
     };
-    shift_in(
-        dims,
-        commands,
-        owned.as_deref(),
-        held.dim,
-        None,
-        Some(held.area),
-    );
+    shift_in(dims, commands, held.dim, None, Some(held.area));
 }
 
 pub(crate) fn release_simulation_ticket(
     remove: On<Remove<SimulationTicket>>,
     held: Query<&SimulationTicket>,
     dims: Dimensions,
-    owned: Option<Res<OwnedColumns>>,
     commands: Commands,
 ) {
     let Ok(held) = held.get(remove.event().entity) else {
         return;
     };
-    shift_in(
-        dims,
-        commands,
-        owned.as_deref(),
-        held.dim,
-        Some(held.area),
-        None,
-    );
+    shift_in(dims, commands, held.dim, Some(held.area), None);
 }
 
 #[cfg(test)]
@@ -465,23 +411,17 @@ mod tests {
                 horizontal: next(3) as u8,
                 vertical: verticals[next(4) as usize],
             });
-            simulation.shift(
-                areas[slot],
-                area,
-                &(-4..=4),
-                None,
-                |pos, ticking, change| {
-                    let set = match ticking {
-                        Ticking::Block => &mut block_ticking,
-                        Ticking::Entity => &mut entity_ticking,
-                    };
-                    let applied = match change {
-                        Change::Started => set.insert(pos),
-                        Change::Stopped => set.remove(&pos),
-                    };
-                    assert!(applied, "step {step}: {pos:?} changed to {change:?} twice");
-                },
-            );
+            simulation.shift(areas[slot], area, &(-4..=4), |pos, ticking, change| {
+                let set = match ticking {
+                    Ticking::Block => &mut block_ticking,
+                    Ticking::Entity => &mut entity_ticking,
+                };
+                let applied = match change {
+                    Change::Started => set.insert(pos),
+                    Change::Stopped => set.remove(&pos),
+                };
+                assert!(applied, "step {step}: {pos:?} changed to {change:?} twice");
+            });
             areas[slot] = area;
 
             for x in -10..=10 {

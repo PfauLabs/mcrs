@@ -12,9 +12,9 @@ use mcrs_minecraft_engine_session::ChunkTrackingView;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::column_asks::ColumnOrigin;
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
+use crate::column_store::ColumnOrigin;
 use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer};
 use mcrs_minecraft_anvil::StoredColumn;
 
@@ -26,7 +26,6 @@ pub struct ColumnProduction {
     light_edits: Vec<ColdLightEdit>,
     light_awaits: Vec<ColumnPos>,
     lit: Vec<ColumnLight>,
-    halo_changes: Vec<BlockChange>,
     views: Vec<ChunkTrackingView>,
     dropped: FxHashSet<ColumnPos>,
     failed: FxHashSet<ColumnPos>,
@@ -63,19 +62,10 @@ impl ColumnProduction {
             && self.light_edits.is_empty()
             && self.light_awaits.is_empty()
             && self.lit.is_empty()
-            && self.halo_changes.is_empty()
     }
 
     pub(crate) fn views_match(&self, views: impl Iterator<Item = ChunkTrackingView>) -> bool {
         self.views.iter().copied().eq(views)
-    }
-
-    pub(crate) fn take_halo_changes(&mut self) -> Vec<BlockChange> {
-        mem::take(&mut self.halo_changes)
-    }
-
-    pub fn note_halo_changes(&mut self, changes: impl IntoIterator<Item = BlockChange>) {
-        self.halo_changes.extend(changes);
     }
 
     pub fn want(&mut self, column: ColumnPos, store: &ColumnStoreLink) {
@@ -641,7 +631,7 @@ mod tests {
     #[test]
     fn a_dimension_without_generation_drops_a_column_outside_its_loaded_area() {
         let column = ColumnPos::new(40, 0);
-        let mut store = ColumnStoreLink::new(None);
+        let mut store = ColumnStoreLink::default();
         let mut production = ColumnProduction::default();
         let mut views = vec![view(40, 0, 2)];
         production.screen(&mut views, None, &mut store);
