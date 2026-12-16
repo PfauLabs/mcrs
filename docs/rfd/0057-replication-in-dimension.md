@@ -123,10 +123,11 @@ Each value has one class and one owner. The classes come from the skill `bevy-ec
 
 | Component | On | Class | Owner | Proposal of the author |
 |---|---|---|---|---|
-| `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities with their sessions |
+| `Viewers` | a subject | materialized derived state of positions, view distances, held columns and visibility | the pairing system | a sorted small vector of viewer entities; the encode system reads the session and the epoch from the viewer |
 | last-sent state | a subject | authoritative: what the clients of its viewers hold, the position base included | the encode system | one value for each subject, shared by all its viewers, as the game does |
 | entity data entries | a subject | derived state, written by the crate that knows the type | vanilla or engine systems of that type | the wire-ready entries; the encode system compares them with the last-sent entries |
 | `HiddenPlayer` | a player | authoritative | the death and respawn systems | exists today |
+| placement epoch | a player | authoritative copy of a host fact, set once per arrival | the arrival of the player through `DimInput` | the epoch of the placement of the session in this world |
 | `HeldColumns` | a player | authoritative: what the client holds | the system that sends columns | a set of column positions |
 | view distance | a player | authoritative | the serverbound client settings | `PlayerViewDistance`, which exists |
 
@@ -169,9 +170,12 @@ pairing needs columns and changes only.
 - A subject that despawns: an observer on the removal of its replicated component moves its
   `Viewers` into the removal queue of the tick.
 - A pair that ends: the pairing system puts the subject into the removal queue of the viewer.
-- A viewer that leaves the world: its client needs no removal. The viewer keeps the section of
-  its last pairing in a component. The pairing system reads the subjects near that section from
-  the index and drops the viewer from their `Viewers`.
+- A viewer that leaves the world: its client needs no removal. The viewer leaves by a despawn,
+  so its components are gone before the pairing system runs. The despawn observer pushes the
+  viewer and its section into the leave queue of the tick. The pairing system drains that queue
+  before the encode system runs, in the same tick. For each entry, it reads the subjects of the
+  index within the largest range `R` of any type around the section, and drops the viewer from
+  their `Viewers`.
 
 ### One encode system
 
@@ -206,25 +210,34 @@ The bytes then do not depend on threads.
 
 ### Bytes to the host
 
-The entity bytes reach the host as an encoded payload in `ClientOutput.packets` of `DimOutput`.
-The payload goes through `append_shared`, so `SharedFrames` frames it once per compression
-threshold. It does not go through `append_deferred`. The step that moves the last subject deletes
-`PacketPayload::Replication`, `QueuedPacket::Records` and `append_deferred`. Nothing is shared
-between worlds: the payload moves.
+The entity bytes reach the host in one batch field of `ClientOutput` in `DimOutput`. The batch
+has three vectors:
 
-The recipients carry the fence. Each recipient is a pair of session and placement epoch, as
-`SinglePlayer` has today. The bridge drops a recipient whose epoch is stale. Without this check,
-an output of the old world that is in flight could reach a client after its respawn into the new
-world. The author proposes a new target for this, a list of session and epoch pairs; it replaces
-`PlayerSet` for entity bytes.
+- **bytes**: one buffer with all encoded payloads of the tick;
+- **recipients**: the session and placement epoch of each recipient, for all payloads;
+- **spans**: for each payload, its offsets in the bytes and its offsets in the recipients.
 
-**Allocation.** The payloads and the recipient lists move to the host, so a `Local` of the
-dimension world cannot keep them. The author proposes one byte buffer and one recipient vector
-per tick for all entity output. The encode system writes all payloads into the buffer and splits
-it into slices without a copy. The count of allocations per tick is then two and does not grow
-with subjects or viewers. AGENTS.md asks for no allocation in a steady tick. The maintainer
-grants these two allocations as an exception (determination 10). The pull request of step 4
-carries the bench, and the counting-allocator test asserts two allocations per tick.
+The batch moves to the host. Nothing is shared between worlds: the batch carries offsets into one
+moved buffer, not slices of a shared allocation. AGENTS.md forbids shared ownership. After the
+host owns the buffer, it cuts the payloads from it. Each payload goes through `append_shared`, so
+`SharedFrames` frames it once per compression threshold. It does not go through
+`append_deferred`. The step that moves the entities deletes `PacketPayload::Replication`,
+`QueuedPacket::Records` and `append_deferred`.
+
+**The fence.** The dimension world stamps the epoch, not the host. Today the host stamps a packet
+when the output arrives, from its current placement, so a late output of the old world gets the
+new epoch. In this design, the host carries the epoch in the arrival of the player through
+`DimInput`. The dimension world stores it on the player. The encode system writes it next to the
+session of each recipient. The bridge drops a recipient whose epoch is not the current epoch of
+its session. A late output of the old world then cannot reach a client after its move, also when
+the new world gives the same id to another entity.
+
+**Allocation.** The batch moves to the host, so a `Local` of the dimension world cannot keep it.
+Each vector of the batch reserves its capacity from its length in the previous tick. The bound is
+three allocations per tick for all entity output, one for each vector. It does not grow with
+subjects or viewers. AGENTS.md asks for no allocation in a steady tick. The maintainer grants this
+batch as an exception (determination 10). The pull request that moves the entities carries the
+bench, and its counting-allocator test asserts three allocations per tick for the batch.
 
 ### The host owns server-wide facts
 
@@ -233,12 +246,13 @@ reports the facts that only it knows through events in `DimOutput`. Each event h
 
 | Event | Causes |
 |---|---|
-| a player entered the world | login, dimension change, respawn |
-| a player left the world | disconnect, dimension change, respawn |
+| a player entered the world | login, dimension change |
+| a player left the world | disconnect, dimension change |
 | a player changed its game mode | — |
 
 The host sends a join message only for a login, and a leave message only for a disconnect. A
-dimension change or a respawn changes no entry of the tab list. The host applies game mode
+dimension change changes no entry of the tab list. A respawn in the same world is no event: no
+entity leaves the world, and the visibility trigger of the pairing system covers it. The host applies game mode
 changes to the tab list and sends them to all connections.
 
 A client is believed to drop a player subject whose profile entry did not arrive first. No rule
@@ -267,16 +281,22 @@ keeps only this part, and the column step deletes it.
 
 - **Player ids.** The host gives each player its id from the session. The id stays the same
   across a respawn and a dimension change.
-- **Other ids.** Each dimension world keeps its own counter over the even ids below 2^31. At the
-  end, the counter wraps and skips the ids that are live in `NetworkIds`. The host grants
-  nothing, so the grant, `EntityIdRanges` and the request through `DimOutput` go. A world never
-  waits for an id. The server stops using `MotionHold` for ids. The client keeps the marker for
-  its motion step.
+- **Other ids.** Each dimension world keeps its own counter over the even ids in `[2, 2^31)`.
+  At the end, the counter wraps to 2 and skips the ids that are live in `NetworkIds`. Id 0 is
+  never given. The counter is a resource `EntityIdCounter` of `mcrs_minecraft_engine_dimension`;
+  it replaces `CellEntityIds`. The host grants nothing, so the grant, `EntityIdRanges` and the
+  request through `DimOutput` go. A world never waits for an id.
+- **No global id.** `GlobalEntityId` and its observer `assign_global_entity_id` draw from the
+  same ranges and no system reads them. They go. An id names an entity only inside its world.
+- **`MotionHold`.** The server stops using `MotionHold` for ids. The client keeps the marker for
+  its own motion step (determination 14).
 - **Equal ids in two worlds.** Two worlds can give the same id. The client sees one dimension
   behind the epoch fence, so this is safe for the protocol. A log or a message across worlds names
   a dimension and an id.
-- **Width.** An id fits the 32-bit wire id. The allocator checks the width, and `wire_id` returns
-  an error instead of a truncation.
+- **Width.** An id fits the 32-bit wire id. The counter checks the width, and `wire_id` returns
+  an error instead of a truncation. A player id is `2s + 1` of the session `s`, so the host
+  session counter refuses a session at `2^30` or above with an error, and `player_network_id`
+  does not truncate.
 - **Serverbound ids.** `NetworkIds` maps a wire id to an entity inside the dimension world. It
   stays.
 
@@ -290,9 +310,10 @@ A dimension change keeps the id of the player and the order fence:
    departure in `DimOutput`.
 2. The host writes all bytes of the old world for that connection, then the respawn packet. The
    epoch of the placement changes.
-3. The bridge drops each later output of the old world for that connection by its stale epoch.
-4. The new world spawns the player with the same id and an empty `HeldColumns`. Pairing starts
-   from there.
+3. The bridge drops each later output of the old world for that connection, because the old
+   world stamped the old epoch.
+4. The new world gets the new epoch in the arrival through `DimInput`. It spawns the player with
+   the same id and an empty `HeldColumns`. Pairing starts from there.
 
 The fence covers all packets, not only entity packets. The kick of a stalled writer stays as it
 is.
@@ -325,13 +346,13 @@ By the end of the migration these go. A re-export of an old path is not a deleti
 | `TileDelta`, `TileDeltas`, `TileBlob`, tiers, `ReplicationCodec`, `ViewerId` | `mcrs_engine_tile_delta`, the whole crate, in the column step |
 | `ReplicationData`, `PlayerData`, `MobReport` | `mcrs_minecraft_replication`; the crate goes when its other types moved |
 | `EntityCodec`, `HoldSet`, `DeltaBase` per tier, `MobTrackers` throttle state, the policy of `PlayerList` | `mcrs_minecraft_replication_codec` |
-| `EntityReplication`, `TileDeltaLog`, the Muxer plugin, the backlog | `mcrs_minecraft_engine_edge` |
+| `EntityReplication`, `TileDeltaLog`, the Muxer plugin, the backlog, the entity part of `MuxerStage` and `MuxerLink` | `mcrs_minecraft_engine_edge` |
 | `MuxerStage`, `MuxerLink` | `mcrs_minecraft_engine_edge`, in the column step |
 | `PacketPayload::Replication`, `QueuedPacket::Records`, `append_deferred` and the deferred lane | `mcrs_minecraft_engine_bus`, `mcrs_minecraft_engine_bridge`, `mcrs_minecraft_network` |
 | `ClientOutput.tiles` | `mcrs_minecraft_engine_channel` |
 | `TileEvents`, `Replicated` | `mcrs_minecraft_engine_shared` |
 | `MobNews`, `Departures`, `PublishedTile`, `hold_unseen` | `mcrs_minecraft_engine_entity_motion_replication` |
-| The id grant and `EntityIdRanges` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
+| The id grant, `EntityIdRanges`, `CellEntityIds`, `GlobalEntityId`, `assign_global_entity_id` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
 | `PendingPlayerSwings` | `mcrs_minecraft_engine_player_swing`; a message replaces it |
 | TRK-DEV-007, and TRK-DEV-004 in two parts | `docs/spec/entity-tracking.md`, with the tests that check them |
 | The design note `docs/replication.md` | `docs/` |
@@ -357,8 +378,10 @@ reason left. Each step below leaves one path. A step that changes behaviour says
 names the rules that a second agent checks before the step merges.
 
 1. **Ids in the dimension world.** Each world allocates its other ids without a wait, from its own
-   counter of even ids (determination 11). `wire_id` checks the width. The server stops using `MotionHold`
-   for ids. Behaviour: none visible.
+   counter of even ids (determination 11). `wire_id` and the session counter check the width.
+   Deletes the grant, `EntityIdRanges`, `CellEntityIds`, `GlobalEntityId` and
+   `assign_global_entity_id`. `hold_unseen` stops inserting `MotionHold`; the client keeps the
+   marker. Behaviour: none visible.
 2. **The tab list in the host, as the game does.** The host lists all players of the server,
    sends the profile entry before the first spawn, sends the latency at the period of the game
    and sends join and leave messages to all players. The events of `DimOutput`, with their
@@ -366,38 +389,37 @@ names the rules that a second agent checks before the step merges.
    player count in the header and the roster in `EntityCodec`. Behaviour: the tab list matches
    the game. Rules: new rules for the scope of the list, the profile entry before a spawn, the
    latency period, and the causes and order of join and leave, written first.
-3. **Mobs, items and falling blocks in the dimension world.** Add `Viewers`, the last-sent
-   component, the entity data entries, the index, the pairing system, the encode system and the
-   new target with epochs. Migrate `mcrs_minecraft_vanilla_item_entity`,
-   `mcrs_minecraft_vanilla_falling_block` and the engine mob systems to the entries and the
-   messages. Deletes the mob path of the Muxer, `MobNews`, `Departures`, `PublishedTile`, the
-   throttle and the backlog. Behaviour: the range is capped by the view distance; a slow client
-   no longer loses moves; a subject at rest refreshes as the game does. Rules: TRK-RNG-001,
-   TRK-RNG-002 without the column condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to
-   TRK-UPD-017, IEN-NET-004.
-4. **Players in the dimension world.** Players use the same systems. Deletes the player path of
-   the Muxer, `EntityCodec`, `HoldSet`, `DeltaBase` per tier, the tiers, the cap, the budget,
-   `EntityReplication`, `Replicated`, `TileEvents`, `PendingPlayerSwings`, TRK-DEV-007 and the
-   tile part of TRK-DEV-004. Deletes `PacketPayload::Replication`, `QueuedPacket::Records` and
-   `append_deferred`, because no entity uses them. After this step, no entity uses the first
-   model. Behaviour: pairing by range; every player in range at its full rate; hidden and
-   respawned players by PLD-DTH-002 and PLD-NET-005. Rules: those of step 3, PLD-DTH-002,
+3. **All entities in the dimension world.** Mobs, items, falling blocks and players move
+   together, so one connection never has entity bytes in two lanes. Add `Viewers`, the last-sent
+   component, the entity data entries, the placement epoch, the index, the leave queue, the
+   pairing system, the encode system and the batch of `ClientOutput`. Migrate
+   `mcrs_minecraft_vanilla_item_entity`, `mcrs_minecraft_vanilla_falling_block` and the engine mob
+   and player systems to the entries and the messages. Deletes the Muxer path of entities,
+   `EntityCodec`, `HoldSet`, `DeltaBase` per tier, the tiers, the cap, the budget,
+   `EntityReplication`, `Replicated`, `TileEvents`, `MobNews`, `Departures`, `PublishedTile`,
+   `hold_unseen`, `PendingPlayerSwings`, the throttle, the backlog, `TileDeltaLog`, the entity
+   part of `MuxerStage` and `MuxerLink`, `PacketPayload::Replication`, `QueuedPacket::Records`,
+   `append_deferred`, TRK-DEV-006, TRK-DEV-007 and the tile part of TRK-DEV-004. After this step,
+   no entity uses the first model. The pull request carries the bench with many moving players in
+   one dimension, before and after, and the counting-allocator test of the batch. Behaviour: the
+   range is capped by the view distance; every player in range at its full rate; a slow client
+   no longer loses moves; a subject at rest refreshes as the game does; hidden and respawned
+   players by PLD-DTH-002 and PLD-NET-005. Rules: TRK-RNG-001, TRK-RNG-002 without the column
+   condition, TRK-SPN-001, TRK-SPN-002, TRK-UPD-001 to TRK-UPD-017, IEN-NET-004, PLD-DTH-002,
    PLD-NET-005, DMG-NET-003, DMG-NET-004, and a new rule for the update interval of a player
-   subject, written first. A bench with many moving players in one dimension runs before and
-   after.
-5. **Delete the entity intermediate form.** Deletes `ReplicationData`, `PlayerData`, `MobReport`,
-   `ClientOutput.tiles`, `TileDeltaLog`, `ReplicationCodec` and the entity part of `MuxerStage`
-   and `MuxerLink`. Moves the other types of `mcrs_minecraft_replication` and deletes the crate.
-   A refactor: no behaviour changes.
-6. **The column step.** With the column pipeline, the dimension world sends columns and writes
+   subject, written first.
+4. **Delete the entity intermediate form.** Deletes `ReplicationData`, `PlayerData`, `MobReport`,
+   `ClientOutput.tiles` and `ReplicationCodec`. Moves the other types of
+   `mcrs_minecraft_replication` and deletes the crate. A refactor: no behaviour changes.
+5. **The column step.** With the column pipeline, the dimension world sends columns and writes
    `HeldColumns`. Pairing gets the column condition of TRK-RNG-002 and TRK-RNG-004. Deletes
    `ColumnViews`, the column stream, `MuxerStage`, `MuxerLink`, `mcrs_engine_tile_delta`,
    `mcrs_engine_muxer`, the rest of TRK-DEV-004, `docs/replication.md` and its references in the
    specification. The pull request moves this RFD to committed and updates the page of the
    subsystem on the site. Rules: TRK-RNG-002, TRK-RNG-004.
 
-Step 1 and step 2 can run in parallel. Step 3 needs step 1. Step 4 needs steps 2 and 3. Step 5
-needs step 4. Step 6 needs step 5 and the column pipeline.
+Step 1 and step 2 can run in parallel. Step 3 needs steps 1 and 2. Step 4 needs step 3. Step 5
+needs step 4 and the column pipeline.
 
 ## What is dropped
 
@@ -421,10 +443,10 @@ by distance, density control, edges as processes, a parallel Muxer.
 
 - **#102 closes.** Its premise is superseded: the dimension world, not the edge, chooses the
   recipients, by range and held columns. Its goals remain: one tracking path, the range from the
-  type, real moves. Steps 3 and 4 meet them.
+  type, real moves. Step 3 meets them.
 - **#155 closes.** Its premise of a subscription by chunk in the edge core is superseded. Its
   goal remains: a broadcast is encoded once and framed once. The encode system and
-  `SharedFrames` meet it. The pull request of step 4 shows the counter test.
+  `SharedFrames` meet it. The pull request of step 3 shows the counter test.
 - **#156 is reframed.** The default is the game. A visibility budget becomes a possible plugin.
   Its issue asks for a measurement first, and names the result that would justify the plugin.
 - **Affected:** #784 (the tracker without the engine: the packet functions are that API), #157
@@ -456,11 +478,11 @@ by distance, density control, edges as processes, a parallel Muxer.
 
 - **Tick cost.** Pairing and encoding now run inside the tick of a dimension. The work follows
   change and due refreshes, but a crowd that moves at once costs time in that tick. The bench of
-  step 4 measures it.
+  step 3 measures it.
 - **Bandwidth in a crowd.** Without tiers and a budget, a large crowd costs each viewer more
   bytes. This is the cost of parity. A plugin answers it when a measurement asks.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
-  throttle sheds mob moves. After step 4, the queue of a slow client grows. The kick of a stalled
+  throttle sheds mob moves. After step 3, the queue of a slow client grows. The kick of a stalled
   writer ends it: 30 s above `STALLED_WRITER_BYTES`, or at once above 256 MiB unsent. The memory
   per stalled connection is then at most 256 MiB, and the kick is the accepted result.
 - **The column step waits for other work.** Until it lands, pairing has no column condition and
@@ -491,23 +513,31 @@ The maintainer accepted these points on 2026-12-16.
 
 The maintainer accepted these points of the review on 2026-12-16.
 
-10. The replication output may allocate two buffers per tick: one byte buffer and one recipient
-    vector, moved to the host. This is an exception to the rule of no allocation in a steady
-    tick. The pull request of step 4 carries the bench.
-11. Each dimension world keeps its own counter over the even ids below 2^31. It wraps and skips
-    the ids that are live in `NetworkIds`. Players get odd ids from the host. The host grants no
+10. The replication output batch is an exception to the rule of no allocation in a steady tick.
+    The batch is one field of `ClientOutput` with three vectors: bytes, recipients and spans. Each
+    vector reserves its capacity from its length in the previous tick. The bound is three
+    allocations per tick. The first grant named two; the count is three because the spans need
+    their own vector. The pull request of step 3 carries the bench and the counting test.
+11. Each dimension world keeps its own counter over the even ids in `[2, 2^31)`. It wraps to 2
+    and skips the ids that are live in `NetworkIds`. Players get odd ids from the host. The host grants no
     range, and `EntityIdRanges` goes. This is the reading of "its own range" in determination 7.
 12. `entity-broadcast-range-percentage` is a field of the replication plugin, 100 by default.
     The server settings fill it.
 13. A subject at rest follows the game. TRK-DEV-006 goes.
 
-The author reads "`MotionHold` goes" in determination 7 as: the server stops using the marker
-for ids, and the client keeps it for its motion step. The maintainer has not confirmed this
-reading.
+14. The server stops using `MotionHold` for ids. The client keeps the marker for its own motion
+    step. This is the reading of "`MotionHold` goes" in determination 7.
+15. The dimension world stamps the placement epoch of each recipient. The host carries the epoch
+    in the arrival of the player through `DimInput`. The leave cleanup of a viewer runs before the
+    encode, in the same tick.
+16. No `Bytes` is shared across worlds. The batch carries offsets into one moved buffer, and the
+    host cuts the payloads after it owns the buffer.
+17. Mobs, items, falling blocks and players move in one step. The bench and the counting test
+    come with that step.
 
 ## What would reopen this
 
-- A bench of step 4 where pairing and encoding of a crowd in one dimension exceed the tick
+- A bench of step 3 where pairing and encoding of a crowd in one dimension exceed the tick
   budget of that dimension.
 - A measurement where the bytes per viewer of a realistic crowd exceed what a client connection
   carries. That result is the case for the plugin of #156, not for a return of the host model.
@@ -546,7 +576,7 @@ Accepted, and changed in the text:
 15. Each type of `mcrs_minecraft_replication` now has a home.
 16. The entity data entries are the extension point for types, and step 3 names the vanilla
     crates.
-17. The output allocates per tick. Determination 10 grants two allocations per tick.
+17. The output allocates per tick. Determination 10 grants the batch.
 18. The edits to `docs/spec/entity-tracking.md` are now listed.
 19. TRK-RNG-001 is stated in full, and the pairing system clamps the view distance.
 20. The events of `DimOutput` carry a cause, and the order at a leave waits for its rule.
@@ -559,7 +589,34 @@ counter per world. It disagreed with keeping TRK-DEV-006; the text now follows t
 Rejected: none. For finding 17 the reviewer offered three answers; the maintainer chose the
 author's answer (determination 10).
 
-A change to the proposal after the pass needs a new pass. This version has not had one.
+A second pass read the text at `240ff0a6fe` and found 13 problems. The author checked each one
+against the code. All 13 hold and are changed in the text:
+
+1. The host stamps the epoch at arrival from its current placement, so the fence did not hold.
+   The dimension world now stamps it (determination 15).
+2. A viewer leaves by a despawn, so a component of its last section is gone. A leave queue that
+   the despawn observer fills replaces it.
+3. `MuxerStage` names `EntityCodec`. The entity part of `MuxerStage` and `MuxerLink`, and
+   `TileDeltaLog`, now go in the step that deletes `EntityCodec`.
+4. One recipient vector needs a span table. The batch has three vectors with reserved capacity,
+   and the bound is three (determination 10).
+5. Slices of one buffer share an allocation. The batch now carries offsets (determination 16).
+6. Two lanes on one connection between the mob step and the player step. The two steps are now
+   one (determination 17), and the backpressure risk belongs to it.
+7. The bench and the counting test now come with the step that adds the allocation.
+8. The `MotionHold` reading is now determination 14. Step 1 stops the insert in `hold_unseen`,
+   and step 3 deletes `hold_unseen`.
+9. `GlobalEntityId` draws from the same ranges and no system reads it. Step 1 deletes it, and
+   `EntityIdCounter` replaces `CellEntityIds`.
+10. The ranges start at 2 today. The counter covers `[2, 2^31)` and wraps to 2.
+11. `player_network_id` truncates. The session counter now checks the width.
+12. A respawn in the same world toggles `HiddenPlayer` and moves no entity. The cause "respawn"
+    is gone from the events.
+13. `Viewers` now holds only viewer entities. The encode system reads the session and the epoch
+    from the viewer.
+
+Rejected: none. A change to the proposal after the pass needs a new pass. This version has not
+had one.
 
 ## References
 
