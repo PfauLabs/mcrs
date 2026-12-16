@@ -174,6 +174,10 @@ pairing needs columns and changes only.
   encode system then sends them before the removal, also when the subject despawned before the
   encode in the same tick.
 - A pair that ends: the pairing system puts the subject into the removal queue of the viewer.
+  When a player becomes hidden, the subject stays in the world and the pair ends. The pairing
+  system then also moves the signals of the subject that come before its removal, such as the
+  death event 60 at death time 20, into the removal queue with that viewer. The encode system
+  sends them before the removal, though the viewer is no longer in `Viewers`.
 - A viewer that leaves the world: its client needs no removal. The viewer leaves by a despawn,
   so its components are gone before the pairing system runs. The despawn observer pushes the
   viewer and its section into the leave queue of the tick. The pairing system drains that queue
@@ -207,12 +211,16 @@ data.
 
 1. the signals that come before a removal: death event, pickup (PLD-DTH-002, IEN-NET-004);
 2. one removal packet for the subjects that the viewer lost;
-3. for each subject in the order of its wire id:
+3. the spawn bundle of each subject that is new to the viewer, in the order of its wire id;
+4. for each subject in the order of its wire id:
    - for a viewer that already holds the subject: its signals, then its update, then the
      velocity of a hurt subject (TRK-UPD order, DMG-NET-003, DMG-NET-004);
-   - for a new viewer: the spawn bundle, then the signals of the tick, then the update, then the
-     velocity of a hurt subject. A client drops a signal for an id that it does not hold, so a
-     signal before the spawn is lost.
+   - for a new viewer: the signals of the tick, then the update, then the velocity of a hurt
+     subject.
+
+Step 3 comes before step 4 for all subjects. A drop of a dying player then spawns before the
+death event of that player, as PLD-DTH-001 requires. A signal comes after the spawn of its own
+subject, because a client drops a signal for an id that it does not hold.
 
 The spawn bundle comes entirely from the last-sent state: the position base, the velocity, the
 angles, the entity data and the attributes. The update of the tick then moves every viewer, new
