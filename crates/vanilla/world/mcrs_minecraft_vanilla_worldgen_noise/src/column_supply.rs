@@ -11,10 +11,11 @@ pub(crate) enum TaskKind {
     Fill,
     Run,
     Merge,
+    Pack,
 }
 
 impl TaskKind {
-    const COUNT: usize = 4;
+    const COUNT: usize = 5;
 
     fn index(self) -> usize {
         self as usize
@@ -27,11 +28,9 @@ struct TaskTally {
     work: Duration,
 }
 
-pub(crate) struct PassEnd {
-    pub(crate) budget: usize,
-    pub(crate) remaining: usize,
-    pub(crate) waiting: usize,
-    pub(crate) parked: usize,
+pub(crate) struct DispatchEnd {
+    pub(crate) ready: usize,
+    pub(crate) queued: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,13 +41,11 @@ pub(crate) enum Window {
 
 pub(crate) struct Gauges {
     pub(crate) workers: usize,
-    pub(crate) slots: usize,
     pub(crate) in_flight: usize,
+    pub(crate) queued: usize,
+    pub(crate) ready: usize,
+    pub(crate) plan_jobs: usize,
     pub(crate) parked: usize,
-    pub(crate) fresh: usize,
-    pub(crate) touched: usize,
-    pub(crate) forgotten: usize,
-    pub(crate) climbed: usize,
     pub(crate) staged: usize,
     pub(crate) staged_bytes: usize,
 }
@@ -58,18 +55,12 @@ pub(crate) struct ColumnSupply {
     dimension: String,
     since: Option<Instant>,
     busy: Duration,
+    receive: Duration,
     dispatch: Duration,
-    pack: Duration,
     finish: Duration,
     passes: u64,
-    full_passes: u64,
-    full_since: Option<Instant>,
-    full: Duration,
-    parked_at_full: u64,
-    spent_passes: u64,
-    waiting_max: usize,
-    parked_at_full_max: usize,
-    packed: u64,
+    ready_max: usize,
+    queued_max: usize,
     tasks: [TaskTally; TaskKind::COUNT],
     fill_columns: u64,
     fill_columns_max: usize,
@@ -91,38 +82,21 @@ impl ColumnSupply {
             .saturating_add(ended.saturating_duration_since(started));
     }
 
+    pub(crate) fn received(&mut self, elapsed: Duration) {
+        self.receive = self.receive.saturating_add(elapsed);
+    }
+
     pub(crate) fn finished(&mut self, elapsed: Duration) {
         self.finish = self.finish.saturating_add(elapsed);
     }
 
-    pub(crate) fn dispatched(&mut self, started: Instant, ended: Instant, pass: &PassEnd) {
+    pub(crate) fn dispatched(&mut self, started: Instant, ended: Instant, end: &DispatchEnd) {
         self.dispatch = self
             .dispatch
             .saturating_add(ended.saturating_duration_since(started));
         self.passes = self.passes.saturating_add(1);
-        if pass.budget == 0 {
-            self.full_since.get_or_insert(started);
-            self.full_passes = self.full_passes.saturating_add(1);
-            self.parked_at_full = self
-                .parked_at_full
-                .saturating_add(u64::try_from(pass.parked).unwrap_or(u64::MAX));
-            self.parked_at_full_max = self.parked_at_full_max.max(pass.parked);
-            return;
-        }
-        if let Some(since) = self.full_since.take() {
-            self.full = self
-                .full
-                .saturating_add(started.saturating_duration_since(since));
-        }
-        if pass.remaining == 0 {
-            self.spent_passes = self.spent_passes.saturating_add(1);
-            self.waiting_max = self.waiting_max.max(pass.waiting);
-        }
-    }
-
-    pub(crate) fn packed(&mut self, elapsed: Duration) {
-        self.pack = self.pack.saturating_add(elapsed);
-        self.packed = self.packed.saturating_add(1);
+        self.ready_max = self.ready_max.max(end.ready);
+        self.queued_max = self.queued_max.max(end.queued);
     }
 
     pub(crate) fn spawned(&mut self, kind: TaskKind) {
@@ -149,32 +123,21 @@ impl ColumnSupply {
         let Some(since) = self.since else {
             return;
         };
-        let full_since = self.full_since.map(|full_since| {
-            self.full = self
-                .full
-                .saturating_add(now.saturating_duration_since(full_since));
-            now
-        });
         if !self.is_quiet() {
             let interval = now.saturating_duration_since(since);
             if window == Window::Open && interval < REPORT_EVERY {
-                self.full_since = full_since;
                 return;
             }
             self.report(interval, &gauges());
         }
         *self = Self {
             dimension: mem::take(&mut self.dimension),
-            full_since,
             ..Self::default()
         };
     }
 
     fn is_quiet(&self) -> bool {
-        self.full_passes == 0
-            && self.spent_passes == 0
-            && self.packed == 0
-            && self.finish.is_zero()
+        self.finish.is_zero()
             && self
                 .tasks
                 .iter()
@@ -186,11 +149,12 @@ impl ColumnSupply {
     }
 
     fn report(&self, interval: Duration, gauges: &Gauges) {
-        let [plan, fill, run, merge] = [
+        let [plan, fill, run, merge, pack] = [
             TaskKind::Plan,
             TaskKind::Fill,
             TaskKind::Run,
             TaskKind::Merge,
+            TaskKind::Pack,
         ]
         .map(|kind| self.tally(kind));
         info!(
@@ -198,17 +162,10 @@ impl ColumnSupply {
             dimension = %self.dimension,
             interval_us = micros(interval),
             busy_us = micros(self.busy),
-            dispatch_us = micros(self.dispatch),
-            pack_us = micros(self.pack),
+            receive_us = micros(self.receive),
             finish_us = micros(self.finish),
+            dispatch_us = micros(self.dispatch),
             passes = self.passes,
-            full_passes = self.full_passes,
-            full_us = micros(self.full),
-            parked_at_full = self.parked_at_full,
-            spent_passes = self.spent_passes,
-            waiting_max = self.waiting_max,
-            parked_at_full_max = self.parked_at_full_max,
-            packed = self.packed,
             workers = gauges.workers,
             plan_tasks = plan.spawned,
             plan_work_us = micros(plan.work),
@@ -220,13 +177,15 @@ impl ColumnSupply {
             run_work_us = micros(run.work),
             merge_tasks = merge.spawned,
             merge_work_us = micros(merge.work),
-            slots = gauges.slots,
+            pack_tasks = pack.spawned,
+            pack_work_us = micros(pack.work),
             in_flight = gauges.in_flight,
+            queued = gauges.queued,
+            queued_max = self.queued_max,
+            ready = gauges.ready,
+            ready_max = self.ready_max,
+            plan_jobs = gauges.plan_jobs,
             parked = gauges.parked,
-            fresh = gauges.fresh,
-            touched = gauges.touched,
-            forgotten = gauges.forgotten,
-            climbed = gauges.climbed,
             staged = gauges.staged,
             staged_bytes = gauges.staged_bytes,
             "generator"

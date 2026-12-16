@@ -77,20 +77,21 @@ pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
         }
         let supply = &report.supply;
         println!(
-            "       supply: {} generator lines, full {} ms, parked at full {} (max {}), waiting max {}, in flight max {} of {} slots, busy {} ms, dispatch {} ms, pack {} ms, staged max {} B, landed max {}, waiting gets max {}",
+            "       supply: {} generator lines, busy {} ms (receive {}, finish {}, dispatch {}), in flight max {}, queued max {}, ready max {}, parked max {}, {} pack tasks of {} ms, staged max {} B, landed max {}, held gets max {}",
             supply.generator_lines,
-            supply.full_us / 1000,
-            supply.parked_at_full,
-            supply.parked_at_full_max,
-            supply.waiting_max,
-            supply.in_flight_max,
-            supply.slots,
             supply.busy_us / 1000,
+            supply.receive_us / 1000,
+            supply.finish_us / 1000,
             supply.dispatch_us / 1000,
-            supply.pack_us / 1000,
+            supply.in_flight_max,
+            supply.queued_max,
+            supply.ready_max,
+            supply.parked_max,
+            supply.pack_tasks,
+            supply.pack_work_us / 1000,
             supply.staged_bytes_max,
             supply.cell_landed_max,
-            supply.cell_waiting_gets_max,
+            supply.cell_held_gets_max,
         );
         reports.push(report);
     }

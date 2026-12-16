@@ -13,9 +13,7 @@ use mcrs_voxel::SectionPos;
 use tracing::error;
 
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{
-    GenerationStage, IN_FLIGHT_PER_THREAD, SchedulerConfig, available_threads,
-};
+use crate::generation_stage::{GenerationStage, SchedulerConfig, available_threads};
 use crate::plan_dimensions::DimensionPlans;
 
 #[derive(Component)]
@@ -51,9 +49,7 @@ pub(crate) fn build_world_generation(
         .get_resource::<GenerationThreads>()
         .map_or_else(available_threads, |threads| threads.0);
     let config = SchedulerConfig {
-        max_in_flight: threads.get().saturating_mul(IN_FLIGHT_PER_THREAD),
         num_threads: threads,
-        ..SchedulerConfig::default()
     };
     let rows = first..first.saturating_add(count);
     let Ok(mut entity) = host.get_entity_mut(label) else {

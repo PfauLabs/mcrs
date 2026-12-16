@@ -80,18 +80,13 @@ enum Evict {
 
 #[derive(Clone, Copy, Debug)]
 struct Drive {
-    in_flight: usize,
-    batch: usize,
+    threads: usize,
     order: Order,
     evict: Evict,
 }
 
 fn machine_parallelism() -> usize {
-    SchedulerConfig::default().max_in_flight
-}
-
-fn default_batch() -> usize {
-    SchedulerConfig::default().max_dispatch_per_pass
+    SchedulerConfig::default().num_threads.get()
 }
 
 const EVICT_FIRINGS: usize = 6;
@@ -146,9 +141,7 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
     let layout = dim.ctx.terrain.layout;
     let mut stage = GenerationStage::new(
         SchedulerConfig {
-            max_in_flight: drive.in_flight,
-            max_dispatch_per_pass: drive.batch,
-            ..Default::default()
+            num_threads: NonZeroUsize::new(drive.threads).unwrap(),
         },
         layout.section_ys(),
     );
@@ -175,6 +168,12 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
             };
             generated.entry(column).or_default().extend(rows);
         }
+        assert!(
+            stage.in_flight.len() <= 2 * drive.threads,
+            "{drive:?}: {} tasks went to the pool, more than its threads and a look-ahead of one \
+             task per thread",
+            stage.in_flight.len()
+        );
 
         let generation = &mut stage;
         match drive.evict {
@@ -347,14 +346,12 @@ impl Census {
 fn small_drives() -> Vec<Drive> {
     vec![
         Drive {
-            in_flight: machine_parallelism(),
-            batch: default_batch(),
+            threads: machine_parallelism(),
             order: Order::Spiral,
             evict: Evict::Never,
         },
         Drive {
-            in_flight: machine_parallelism(),
-            batch: default_batch(),
+            threads: machine_parallelism(),
             order: Order::RowMajor,
             evict: Evict::OnTicks,
         },
@@ -528,8 +525,6 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     let mut link = Link::new(
         GenerationStage::new(
             SchedulerConfig {
-                max_in_flight: 64,
-                max_dispatch_per_pass: 64,
                 num_threads: NonZeroUsize::new(2).unwrap(),
             },
             rows.clone(),
@@ -577,21 +572,19 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
 }
 
 #[test]
-fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
+fn a_fill_task_takes_the_owed_columns_of_its_group_on_any_pool() {
     use mcrs_minecraft_worldgen_corpus_fixtures::support::build_beta_router;
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
-    let square: Vec<ColumnPos> = (4..8)
+    let square: BTreeSet<ColumnPos> = (4..8)
         .flat_map(|x| (-8..-4).map(move |z| ColumnPos::new(x, z)))
         .collect();
-    for (num_threads, filling) in [(1, 16), (64, 2)] {
-        let num_threads = NonZeroUsize::new(num_threads).unwrap();
+    let apart = ColumnPos::new(8, -8);
+    for num_threads in [1, 64] {
         let mut stage = GenerationStage::new(
             SchedulerConfig {
-                max_in_flight: 2,
-                max_dispatch_per_pass: 2,
-                num_threads,
+                num_threads: NonZeroUsize::new(num_threads).unwrap(),
             },
             ctx.terrain.layout.section_ys(),
         );
@@ -600,29 +593,25 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
         for &col in &square {
             stage.receive(view_want(col));
         }
-        stage.receive(view_want(ColumnPos::new(8, -8)));
+        stage.receive(view_want(apart));
         assert_eq!(
             end.step(&mut stage).count(),
             0,
             "no column is generated yet"
         );
 
-        let mut started: Vec<(i32, i32)> = stage
+        let fills: Vec<BTreeSet<ColumnPos>> = stage
             .in_flight
             .iter()
             .filter_map(|stage| match stage {
-                InFlightStage::Column(col) => Some((col.x, col.z)),
-                InFlightStage::Plan(_) => None,
+                InFlightStage::Fill(group) => Some(group.columns().collect()),
+                _ => None,
             })
             .collect();
-        started.sort_unstable();
-        started.dedup();
-        let mut expected: Vec<(i32, i32)> = square.iter().map(|col| (col.x, col.z)).collect();
-        expected.sort_unstable();
-        assert_eq!(started.len(), filling, "{num_threads} threads");
-        assert!(
-            started.iter().all(|col| expected.contains(col)),
-            "{num_threads} threads: {started:?} are columns of the square"
+        assert_eq!(
+            fills,
+            [square.clone(), BTreeSet::from([apart])],
+            "{num_threads} threads: one task fills each group, with every owed column of it"
         );
     }
 }
@@ -659,8 +648,6 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
         SchedulerConfig {
-            max_in_flight: 64,
-            max_dispatch_per_pass: 64,
             num_threads: NonZeroUsize::new(2).unwrap(),
         },
         ctx.terrain.layout.section_ys(),
@@ -696,8 +683,6 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let mut stage = GenerationStage::new(
         SchedulerConfig {
-            max_in_flight: 1,
-            max_dispatch_per_pass: 1,
             num_threads: NonZeroUsize::new(1).unwrap(),
         },
         ctx.terrain.layout.section_ys(),
@@ -741,8 +726,6 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
     for centers in [[0, 1_000], [1_000, 2_000]] {
         let mut stage = GenerationStage::new(
             SchedulerConfig {
-                max_in_flight: 1,
-                max_dispatch_per_pass: 1,
                 num_threads: NonZeroUsize::new(1).unwrap(),
             },
             ctx.terrain.layout.section_ys(),
@@ -833,8 +816,6 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         ctx.terrain.program.biomes = overworld.terrain.program.biomes.clone();
         let mut stage = GenerationStage::new(
             SchedulerConfig {
-                max_in_flight: 1,
-                max_dispatch_per_pass: 1,
                 num_threads: NonZeroUsize::new(1).unwrap(),
             },
             rows,
@@ -881,8 +862,6 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
     );
     let mut stage = GenerationStage::new(
         SchedulerConfig {
-            max_in_flight: 1,
-            max_dispatch_per_pass: 1,
             num_threads: NonZeroUsize::new(1).unwrap(),
         },
         ctx.terrain.layout.section_ys(),
@@ -953,8 +932,6 @@ fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
     let done = top_of_ladder(ctx.decoration.rung_count());
     let mut stage = GenerationStage::new(
         SchedulerConfig {
-            max_in_flight: 1,
-            max_dispatch_per_pass: 1,
             num_threads: NonZeroUsize::new(1).unwrap(),
         },
         ctx.terrain.layout.section_ys(),
@@ -1119,8 +1096,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
 #[test]
 fn the_parallel_ladder_generates_ores_that_write_across_columns() {
     let drive = Drive {
-        in_flight: 2,
-        batch: default_batch(),
+        threads: 2,
         order: Order::Shuffled(0xD317A),
         evict: Evict::UnderARun,
     };
@@ -1322,8 +1298,6 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
         .chain([(1, 10), (0, settled)])
         .collect();
     let serial = SchedulerConfig {
-        max_in_flight: 1,
-        max_dispatch_per_pass: 1,
         num_threads: NonZeroUsize::new(1).unwrap(),
     };
     for (consumer, path) in [(Consumer::ModernOre, walk), (MINESHAFT, jump)] {

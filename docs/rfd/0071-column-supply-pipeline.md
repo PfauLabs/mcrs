@@ -629,7 +629,7 @@ changes this table in the same commit.
 The thread `ColumnGen` of each dimension writes the line `generator`. It writes the line at the
 first step that comes one second or more after the start of the interval. It also writes the
 line at a step after which the generator is idle, so the last interval of a run is not lost. A
-step without dispatched, packed or finished work ends the interval and writes no line. An
+step without a spawned or finished task ends the interval and writes no line. An
 interval starts at the first input or task result after the previous line, so it does not
 contain an idle gap. A time is in microseconds.
 
@@ -638,24 +638,24 @@ contain an idle gap. A time is in microseconds.
 | `dimension` | the key of the dimension |
 | `interval_us` | the wall time from the start of the interval to the line |
 | `busy_us` | the time that the thread `ColumnGen` spent in receive, finish and step |
-| `dispatch_us`, `passes` | the time of the dispatch passes, and the count of the passes |
-| `pack_us`, `packed` | the time of the pack of each delivered column, and the count of the columns |
-| `finish_us` | the time to accept the results of the tasks |
-| `full_passes` | the passes that started with no free slot |
-| `full_us` | the wall time from a full pass to the next pass with a free slot |
-| `parked_at_full`, `parked_at_full_max` | the sum and the maximum of the parked columns at the full passes |
-| `spent_passes` | the passes that used all the budget |
-| `waiting_max` | the most entries of the queues `forgotten`, `touched` and `fresh` at the end of a spent pass; an upper bound of the ready work that did not go out |
-| `workers` | the threads of the pool `ChunkGen` |
-| `<kind>_tasks`, `<kind>_work_us` | for each kind `plan`, `fill`, `run` and `merge`: the pool tasks that started, and the time that the finished tasks ran |
+| `receive_us` | the part of `busy_us` that accepted inputs |
+| `finish_us` | the part of `busy_us` that accepted the results of the tasks |
+| `dispatch_us`, `passes` | the part of `busy_us` in the dispatch passes, and the count of the passes |
+| `workers` | the threads of the pool `ChunkGen`; the look-ahead is equal to this count |
+| `<kind>_tasks`, `<kind>_work_us` | for each kind `plan`, `fill`, `run`, `merge` and `pack`: the pool tasks that started, and the time that the finished tasks ran |
 | `fill_columns`, `fill_columns_max` | the columns of the fill tasks, and the most columns of one fill task |
-| `slots` | `max_in_flight` |
-| `in_flight`, `parked` | at the line: the occupied slots of tasks, and the parked columns |
-| `fresh`, `touched`, `forgotten`, `climbed` | at the line: the length of each queue |
+| `in_flight` | at the line: the pool tasks that did not end |
+| `queued`, `queued_max` | at the line, and the most at the end of a pass: the pool tasks that wait for a thread, that is `in_flight` minus `workers` |
+| `ready`, `ready_max` | at the line, and the most at the end of a pass: the entries of the ready queue |
+| `plan_jobs` | at the line: the plan jobs that wait for the look-ahead |
+| `parked` | at the line: the columns that wait for a plan |
 | `staged`, `staged_bytes` | at the line: the entries of the staging store, and their bytes |
 
 The busy share of the workers is the sum of `<kind>_work_us` divided by `workers × interval_us`.
-The busy share of the thread `ColumnGen` is `busy_us / interval_us`. `staged_bytes` counts each
+The busy share of the thread `ColumnGen` is `busy_us / interval_us`. The rest of `busy_us` after
+`receive_us`, `finish_us` and `dispatch_us` is the emission of the answers and the retention of
+the plans. The ready queue holds the columns that an event touched. An entry can be stale, and
+the dispatch thread checks it again when it takes it. `staged_bytes` counts each
 snapshot once, its section palettes, its vectors and the deltas. It does not count the hash
 tables of the palettes or the heightmaps.
 
