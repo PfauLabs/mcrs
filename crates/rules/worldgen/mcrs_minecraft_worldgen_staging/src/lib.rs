@@ -9,7 +9,7 @@ pub use column_blocks::ColumnBlocks;
 pub use column_region::{ColumnRegion, PlaceBuffers, RegionInputs, run_region};
 pub use ring_cubes::RingCubes;
 pub use staging::{
-    ColumnDelta, FilledSnapshot, RegionSnapshots, SectionData, Stage, StagingStore,
+    ColumnDelta, FilledSnapshot, RegionSnapshots, RungMerge, SectionData, Stage, StagingStore,
     TerrainHeightmaps, cell_index, ladder_reach, merge_column, rank, region_column,
 };
 pub use stored_biomes::{present_biomes, stored_biome, stored_biomes_between};

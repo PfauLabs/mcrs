@@ -127,6 +127,14 @@ pub const fn cell_index(slot: usize, local: LocalPos) -> u32 {
     (slot * LocalPos::COUNT + local.index()) as u32
 }
 
+pub enum RungMerge {
+    Carried,
+    Pending {
+        base: Arc<FilledSnapshot>,
+        deltas: Vec<Arc<ColumnDelta>>,
+    },
+}
+
 pub struct ColumnDelta {
     pub source_rank: u8,
     pub writes: Vec<(u32, VoxelId)>,
@@ -263,18 +271,18 @@ impl StagingStore {
         }
     }
 
-    pub fn carry(&mut self, col: ColumnPos, rung: usize) -> bool {
-        let Some(base) = self.base(col, rung).cloned() else {
-            return false;
-        };
-        let untouched = self
-            .deltas(col, rung)
+    pub fn carry_or_take_merge(&mut self, col: ColumnPos, rung: usize) -> Option<RungMerge> {
+        let base = self.base(col, rung).cloned()?;
+        let deltas = self.deltas(col, rung);
+        let untouched = deltas
             .iter()
             .all(|delta| delta.writes.is_empty() && delta.block_entities.is_empty());
         if untouched {
             self.commit_merge(col, rung, base);
+            return Some(RungMerge::Carried);
         }
-        untouched
+        self.release_base(col, rung);
+        Some(RungMerge::Pending { base, deltas })
     }
 
     pub fn take_merge(

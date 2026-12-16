@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::{
-    ColumnDelta, FilledSnapshot, Stage, StagingStore, ladder_reach,
+    ColumnDelta, FilledSnapshot, RungMerge, Stage, StagingStore, ladder_reach,
 };
 use mcrs_minecraft_worldgen_staging::{PlaceBuffers, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
@@ -1192,13 +1192,14 @@ impl GenerationStage {
                 });
             }
             Owed::Merge(rung) => {
-                if self.store.carry(v, rung) {
-                    self.touched.extend(v.square(1));
-                    self.climbed.push(v);
-                    return;
-                }
-                let Some((base, deltas)) = self.store.take_merge(v, rung) else {
-                    return;
+                let (base, deltas) = match self.store.carry_or_take_merge(v, rung) {
+                    Some(RungMerge::Pending { base, deltas }) => (base, deltas),
+                    Some(RungMerge::Carried) => {
+                        self.touched.extend(v.square(1));
+                        self.climbed.push(v);
+                        return;
+                    }
+                    None => return,
                 };
                 let ctx = Arc::clone(ctx);
                 self.spawn(step, v, Stage::Merging(rung as u8), async move {
