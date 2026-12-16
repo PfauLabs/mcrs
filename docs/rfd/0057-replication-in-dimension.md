@@ -169,7 +169,10 @@ pairing needs columns and changes only.
 **Removal paths.**
 
 - A subject that despawns: an observer on the removal of `Viewers` moves its viewers into the
-  removal queue of the tick.
+  removal queue of the tick. The same observer moves the signals of the subject that come before
+  its removal, such as a pickup or a death event, into that queue with the same viewers. The
+  encode system then sends them before the removal, also when the subject despawned before the
+  encode in the same tick.
 - A pair that ends: the pairing system puts the subject into the removal queue of the viewer.
 - A viewer that leaves the world: its client needs no removal. The viewer leaves by a despawn,
   so its components are gone before the pairing system runs. The despawn observer pushes the
@@ -204,8 +207,11 @@ data.
 
 1. the signals that come before a removal: death event, pickup (PLD-DTH-002, IEN-NET-004);
 2. one removal packet for the subjects that the viewer lost;
-3. for each subject in the order of its wire id: its signals, then its spawn bundle or its
-   update, then the velocity of a hurt subject (TRK-UPD order, DMG-NET-003, DMG-NET-004).
+3. for each subject in the order of its wire id:
+   - for a viewer that already holds the subject: its signals, then its update, then the
+     velocity of a hurt subject (TRK-UPD order, DMG-NET-003, DMG-NET-004);
+   - for a new viewer: the spawn bundle first, then the signals of the tick. A client drops a
+     signal for an id that it does not hold, so a signal before the spawn is lost.
 
 Removal before spawn gives PLD-NET-005 for one id. The workers of the encode system write into
 buffers of their own. The system sorts the results by this key and appends them to `DimOutput`.
@@ -538,8 +544,10 @@ by distance, density control, edges as processes, a parallel Muxer.
   bytes. This is the cost of parity. A plugin answers it when a measurement asks.
 - **No backpressure.** Today the deferred lane drains only when the socket has room, and the
   throttle sheds mob moves. After step 3, the queue of a slow client grows. The kick of a stalled
-  writer ends it: 30 s above `STALLED_WRITER_BYTES`, or at once above 256 MiB unsent. The memory
-  per stalled connection is then at most 256 MiB, and the kick is the accepted result.
+  writer ends it: 30 s above `STALLED_WRITER_BYTES`, or when the unsent bytes are above 256 MiB.
+  The 256 MiB is a trigger, not a bound: the bridge checks it before it appends the output of a
+  tick, and the append itself has no limit. The memory of a stalled connection can therefore pass
+  256 MiB by the output of one tick before the kick. The kick is the accepted result.
 - **The column step waits for other work.** Until it lands, pairing has no column condition and
   the column path keeps the Muxer stage and `mcrs_engine_tile_delta`.
 
