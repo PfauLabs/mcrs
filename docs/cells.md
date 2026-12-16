@@ -180,8 +180,7 @@ All cells count the same logical tick `T`.
 
 A cell receives messages from other cells at the start of a tick. A message that a cell sends
 during tick `T` applies at tick `T + 1`, in a stable order by key. A cross-cell effect is
-therefore one tick late. The ordering policy of each domain states this delay. The exchange of
-player states is the one exception: it runs inside tick `T` (section "Rules between cells").
+therefore always one tick late. The ordering policy of each domain states this delay.
 
 The start of a tick is the sync point (`DomainInput`). It applies, in this order:
 
@@ -197,15 +196,10 @@ Simplest now: lockstep. All cells tick `T`, then all cells tick `T + 1`. The dim
 this way today.
 
 Later: synchronization with neighbours only. A cell starts `T + 1` when it has the messages of
-its neighbours for `T`. Far cells do not wait for each other, except for the player states.
+its neighbours for `T`. Far cells do not wait for each other.
 
 Both modes give the same world, because a message from `T` always applies at `T + 1`. The
 change between them is local to the driver of the tree.
-
-The player table of the AI holds each player of the world (AIT-CDN-002). Thus in both modes, each
-cell waits in each tick for the player states of each cell of its world. By default, it waits inside
-tick `T` for the states of tick `T`. Under PHY-DEV-012, it waits before tick `T` for the states of
-the end of tick `T - 1`.
 
 A cell with no player, no remote ticket and no section, and with no input, message or answer
 that waits in it, skips the schedules of a tick. It still applies the input of the tick, so a
@@ -232,7 +226,6 @@ that sent it.
 | Domain | Rule | Delay |
 |---|---|---|
 | Player that walks across | a move at the end of the tick; the new owner spawns it with its session, its wire id, its view, its replication state and its hot ticket. The client gets no packet of the move, and the viewers see no despawn | none: the old owner publishes the tick of the move, the new owner the next tick |
-| Player states | a message would apply only in tick `T + 1`, and the AI and the physics read the player states of tick `T`. Thus after the owner accepts the client moves of tick `T`, it sends a row for each of its players to each other cell of the world, inside the tick. The row holds the state of the player table of the AI (AIT-CDN-002). The despawn check of the AI reads the nearest player at all distances, so the rows cover each player of the world, not only the players near a boundary. For a player near the boundary, the row also holds the accepted state of the physics (`physics-architecture.md`, section 8.2). Each cell has the rows of each cell before it first reads a player state in tick `T`. Under PHY-DEV-012, each cell reads the rows of the end of tick `T - 1` for each player, also for its own players. These rows reach each cell at the sync point | none; one tick for each player in each cell under PHY-DEV-012 |
 | Hot ticket of a player | the owner sends each change to the other cells. The ticket holds the simulation area of the player. Each cell keeps a remote ticket and raises it on its own columns and on its halo | one tick for the cells that do not own the player |
 | Block change in an owned column | the owner applies it, and the coordinator sends it only to the cells that read the column: their halo, or a column next to a column that they light in cold space | one tick for the halo |
 | Block write into a column of another cell | a message to the owner, which applies it with all its flags | one tick, and one more for the halo of the writer |
