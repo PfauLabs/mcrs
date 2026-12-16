@@ -54,14 +54,10 @@ pub(crate) fn build_dimension_plans(
     for missing in terrain_tables.missing() {
         log_missing_terrain(missing);
     }
-    if terrain_tables
+    let no_noise_settings = terrain_tables
         .missing()
         .iter()
-        .any(|missing| matches!(missing, MissingTerrainTable::NoiseSettings))
-    {
-        exit.write(AppExit::error());
-        return;
-    }
+        .any(|missing| matches!(missing, MissingTerrainTable::NoiseSettings));
 
     let mut plans = DimensionPlans::default();
     for (key, dimension_type) in list.iter() {
@@ -73,6 +69,10 @@ pub(crate) fn build_dimension_plans(
         let ChunkGenerator::Noise(_) = generator else {
             continue;
         };
+        if no_noise_settings {
+            exit.write(AppExit::error());
+            return;
+        }
         let Some(config) = registries
             .registry::<DimensionTypeFile>()
             .and_then(|types| types.get(dimension_type))
