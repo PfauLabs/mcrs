@@ -15,8 +15,8 @@ sources:
   - AGENTS.md
   - crates/rules/physics/mcrs_minecraft_body_grid/src/body_grid.rs
   - crates/rules/physics/mcrs_minecraft_body_grid/src/tile_bodies.rs
-  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/player_table.rs
-  - crates/rules/mob/mcrs_minecraft_mob_ai/src/think.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/ai_players.rs
+  - crates/rules/mob/mcrs_minecraft_mob_ai/src/cadence.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/think_mobs.rs
   - crates/data/entity/mcrs_minecraft_entity_key/src/entity_uuid.rs
   - crates/data/entity/mcrs_minecraft_entity_key/src/writer_key.rs
@@ -90,11 +90,11 @@ Some of the scaling terms, such as shard, cell and tile, come from the design in
 | Cap, budget | The cap limits the players one client sees, and the budget limits bytes per second spent on players. Mobs count toward neither. | - |
 | Subject, viewer | A subject is an entity that is seen, and a viewer is a client that sees it. Both terms come from [`replication.md`](https://github.com/PfauLabs/mcrs/blob/main/docs/replication.md). | - |
 | Section, column | A section is 16x16x16 blocks, and a column is a stack of sections. | Minestom `Chunk`, which holds `Section`s. |
-| Row | A row is one record in a particular table, such as a body-grid row or an AI player-table row. These tables are views for their consumers. Players and mobs are Bevy entities with components; a row does not own their health. | - |
+| Row | A row is one record in a particular table, such as a body-grid row. Such a table is a view for its consumer. Players and mobs are Bevy entities with components; a row does not own their health. | - |
 | Entity UUID, writer key | `EntityUuid` is the stable UUID used to order entities. `WriterKey` identifies a source of writes. A Bevy `Entity` id is local to a world and is a different kind of id. | - |
 | Acknowledged tick | `PlayPings` owns the last play tick acknowledged by one connection. This counts connection flushes, not server ticks. An inbound packet carries the acknowledgement and arrival time captured when it arrived. Counters from different connections cannot be compared. | - |
 | Vitals, defence | `Vitals` is the shared health state of a player or mob. `Defence` holds the inputs that reduce or reject a hit. [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) describes the damage pipeline. | - |
-| Mob AI, goals, wait | The mob AI is one pass over the mobs of a dimension world in each tick. For each mob it observes, applies the intents, steers and thinks. Its kernel thinks only for the mobs that a timer or a fact wakes, and waits replace per-tick checks. Goals are one kind of mob AI. The brain is the name of memories, sensors and behaviours. | Paper mob goals (`Mob`, `Goal`), loosely. |
+| Mob AI, goals | The mob AI is one pass over the mobs of a dimension world in each tick. For each mob it observes, evaluates the goals on the full-evaluation ticks of the mob, applies the intents and steers, all in the same tick. Goals are one kind of mob AI. The brain is the name of memories, sensors and behaviours. | Paper mob goals (`Mob`, `Goal`), loosely. |
 | Volume | A volume is one API for blocks, heights and biomes. Worldgen, the client and the kernels all use it. | Minestom `Block.Getter`, loosely. |
 | Collision table | The collision table holds the shapes and state flags of blocks for the physics kernel. | - |
 

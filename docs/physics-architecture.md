@@ -29,7 +29,7 @@ current path, and its own issue decides who writes it.
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
 | Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick, one tick later from another cell (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
-| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; the snapshot is the start-of-tick state; a decision applies in the next tick; proposals per component; `max_lag` 2 is the margin of a hold time | §5 |
+| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; a decision reads the state at the point of the AI step of its mob; a decision applies at once, in the same tick; proposals per component | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
 | Players | L0 and L1 on the network threads, per connection in stream order; L2 in the world before the entity pass, so entities see the moves of this tick (PHY-CMP-021); the server copy follows PHY-CMP-023 | §8 |
 
@@ -328,48 +328,33 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 
 - **Issue (AIT-CDN-001).** The AI step issues each part at its vanilla period (AIT-VAN-025), with
   the phase from the UUID (AIT-DEV-003), never by wall time or load.
-- **Snapshot (AIT-LAG-001).** A decision of issue tick `T` reads the bodies and steering states at
-  the start of `T`, the block copy of `T`, the players of `T` (AIT-CDN-002), the facts, and the AI
-  state of its entity. No older version of a body, of a steering state or of a section exists.
+- **Read state (AIT-LAG-001).** A decision of tick `T` reads the state at the point of the AI step
+  of its mob in `T`: its own entity and AI state, the other bodies at that point, the block copy of
+  `T`, the players of `T` (AIT-CDN-002) and the facts before that point.
 - **Path search** reads the navigation and the start-of-tick block copy (AIT U7). It runs to its
   node budget (PATH-SRC-001) in the decision run of one tick.
 - **Cheap inputs (technique).** Behaviour conditions re-run only when an input changed, by a change
   counter on the memories; only mobs with a path hear block changes on it (an active-navigator set
   per tile); path types and tag bits per state are precomputed.
-- **Random values (AIT-LAG-008)** come from a stream of the world seed, the UUID, the issue
-  tick and the part.
+- **Random values (AIT-LAG-008)** come from a stream of the world seed, the UUID, the tick and
+  the part.
 - **Output.** A decision writes only the AI and steering state of its entity (AIT-DEC-007). A
   change of another entity or of shared state is a proposal.
 
 ### 5.3 Application
 
-- **Decisions per entity (AIT-LAG-002).** A decision of issue tick `T` applies in tick `T + 1`,
-  before the hot step of its entity: the AI writes the component `MobIntent`, and `MotionStep` of
-  `T + 1` reads it, after the proposal grants changed the entity. The order is `(issue tick, UUID)`
-  (AIT-LAG-007). The grant step of `DomainInput` keeps only the proposals.
-- **Revalidation (AIT-LAG-005/006).** The step checks each decision against the current state: the
-  entity was removed or changed dimension; the attack target is not alive, not in the dimension,
-  cannot be attacked, or is outside the follow range; the mob teleported after the issue tick and
-  the decision has a path; the path starts more than `s + 1` blocks from the mob; the path
-  goes to an entity that is not alive or not in the dimension; a reflex took a control flag that the
-  decision needs; the condition of a removal changed. A stale decision drops whole; the steering
-  keeps its state; a fact goes to the AI.
+- **Decisions per entity (AIT-LAG-002).** A decision applies in the AI step that computes it, in
+  the same tick. The AI step writes the component `MobIntent`, and `MotionStep` of the same tick
+  reads it. Thus a path that a goal requests moves the mob in that tick. No decision waits for a
+  later tick, so no decision is stale at its application.
+- **Which mobs (GOAL-FRM-009, AIT-VAN-001).** A mob that the motion pass does not step in a tick
+  does no AI step in that tick. The AI asks the predicate of the motion pass for the current tick.
 - **Proposals (AIT-CPL-002..005)** keep one global point, in `DomainInput`. They
   are split into components of proposals that name a common entity (union-find), and the components
-  are granted in parallel, each in the order `(issue tick, UUID)`. An item merge grant enters
+  are granted in parallel, each in the order of the UUID of the proposer. An item merge grant enters
   the claim arbitration of its tick (AIT-CPL-005, PHY-CMP-017).
-- **Timers** that a decision starts count from the application (AIT-LAG-010); hold times end by
-  AIT-LAG-009.
 
-### 5.4 Delay and `max_lag`
-
-The delay of a decision is 1 tick (AIT-LAG-002). No setting changes it. A decision is never older
-than 1 tick at its application (AIT-INV-004). The decisions of one tick do not depend on the machine
-that runs the server or on its load (AIT-INV-002).
-
-`max_lag` is the margin of a hold time and defaults to 2 (AIT-LAG-003). It does not change the delay.
-
-### 5.5 The cost of the decision run
+### 5.4 The cost of the decision run
 
 The decision run is a step of the hot tick (AIT-LAG-012), so its cost is on the critical path of the
 tick. Its work is proportional to the number of due parts, not to the number of mobs.
@@ -377,13 +362,13 @@ tick. Its work is proportional to the number of due parts, not to the number of 
 When the AI work exceeds the budget of the tick, the operator can, in this order: lower the mob
 caps or the entity-ticking range; add cores or place cells in other processes.
 
-### 5.6 Players
+### 5.5 Players
 
 A decision sees each player of the dimension in its state after the client input of the tick
 (AIT-CDN-002). A per-column reverse index of near players at fixed radii (technique) serves the
 despawn distances, the idle time, orb attraction, spawning, entity tracking and the player push.
 
-### 5.7 What the hot loop never waits for
+### 5.6 What the hot loop never waits for
 
 The light and generation stages, the data layer or the disk, the muxer, encryption, the sockets and
 L0/L1.
@@ -926,8 +911,7 @@ short.
   `Inline` against `Thread` gives equal world hashes and tile deltas.
 - One world against four cells: equal, except C2, C3 and C5 cases, which the test reports.
 - Save and load in the middle of a run: the run after the load equals the run without it.
-- AI: a decision of issue tick `T` applies in tick `T + 1`, never later; the application per entity
-  equals one grant step; revalidation drops whole.
+- AI: a decision applies in the AI step that computes it, in the same tick (AIT-LAG-002).
 
 ### 10.4 Regression tests for references across a boundary
 

@@ -21,7 +21,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/vitals_countdown.rs
-  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/player_table.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/ai_players.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob_ai/src/mob_ai_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
   - crates/engine/host/mcrs_minecraft_engine_cells/src/dim_tick.rs
@@ -75,7 +75,7 @@ One system can still have many entities to process. The motion pass splits its B
 
 No entity reads another entity's new motion state during the pass. The design note calls this Jacobi: all entities read the same frozen grid while computing their own next state. Tiles group spatial data and replication interest; they do not hold authoritative mob rows.
 
-Players are Bevy entities too. The AI builds a player table from their components, and the player publisher queries those components to produce tile events. Such tables and body rows are projections for a consumer, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
+Players are Bevy entities too. The mob AI reads their components through the player query, and the player publisher queries those components to produce tile events. Body rows are a projection for a consumer, not another player entity or another health model. Player movement uses a separate path from `MotionStep`.
 
 ## Hits have two apply points
 
@@ -130,7 +130,7 @@ Redstone and the many-node layout are directions and do not exist yet. Redstone 
 
 ## Rest skips the full physics step
 
-The project's direction is work proportional to change.[^365] The motion query still visits its entities, but rest can skip the full physics step until motion or nearby blocks change. A hit or an attribute edit can wake a resting mob. Mob AI uses waits for decisions, and damage counters have an explicit work set. These skips reduce work; they do not make every resting entity free.
+The project's direction is work proportional to change.[^365] The motion query still visits its entities, but rest can skip the full physics step until motion or nearby blocks change. A hit or an attribute edit can wake a resting mob. Mob AI evaluates the goals of a mob only on its full-evaluation ticks, and damage counters have an explicit work set. These skips reduce work; they do not make every resting entity free.
 
 Two costs are not measured yet: an idle server tick and the memory per section.[^320][^324]
 
