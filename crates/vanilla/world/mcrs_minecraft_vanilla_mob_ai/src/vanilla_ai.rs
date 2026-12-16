@@ -1,6 +1,7 @@
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 
@@ -17,17 +18,21 @@ pub enum VanillaAi {
     Chicken(ChickenGoals),
 }
 
-impl<W: GoalWorld + ?Sized> MobAi<W> for VanillaAi {
+impl MobAi for VanillaAi {
     fn rules(&self) -> &'static AiRules {
         match self {
-            Self::Pig(goals) => MobAi::<W>::rules(goals),
-            Self::Cow(goals) => MobAi::<W>::rules(goals),
-            Self::Sheep(goals) => MobAi::<W>::rules(goals),
-            Self::Chicken(goals) => MobAi::<W>::rules(goals),
+            Self::Pig(goals) => goals.rules(),
+            Self::Cow(goals) => goals.rules(),
+            Self::Sheep(goals) => goals.rules(),
+            Self::Chicken(goals) => goals.rules(),
         }
     }
 
-    fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64 {
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerView + ?Sized,
+    {
         match self {
             Self::Pig(goals) => goals.evaluate(turn, intents),
             Self::Cow(goals) => goals.evaluate(turn, intents),

@@ -326,7 +326,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### mob
 
-- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel and the runner over rows sorted by UUID
+- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its tick count, seed and players, the full evaluation cadence, and the reads of the world and of the players by a goal
 - `mcrs_minecraft_mob_control`: The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation
 - `mcrs_minecraft_mob_view`: What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy
 
@@ -364,7 +364,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
-- `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, the wait gate, keyed random values and the path track
+- `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, keyed random values and the path track
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
 - `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
@@ -430,7 +430,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, keep-alive, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables
-- `mcrs_minecraft_engine_mob_ai`: The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob
+- `mcrs_minecraft_engine_mob_ai`: The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, evaluates the goals, applies the intents and steers each mob in the same tick
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
@@ -603,7 +603,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### mob
 
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
-- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI runner on
+- `mcrs_minecraft_mob_fixtures`: Flat ground with an optional pond that the goal tests read as the world of a goal
 
 ### molang
 

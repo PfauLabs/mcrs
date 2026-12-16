@@ -9,7 +9,6 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_trig::wrap_degrees;
 
 struct Walker {
@@ -63,7 +62,6 @@ impl Walker {
 fn walk_to(target: DVec3) -> Intents {
     Intents {
         path: Some(PathIntent::Walk {
-            ticket: Ticket(1),
             target,
             speed_modifier: 1.0,
         }),
@@ -72,14 +70,13 @@ fn walk_to(target: DVec3) -> Intents {
 }
 
 #[test]
-fn fol_006_repeated_walks_keep_the_stuck_window_when_tickets_and_speed_change() {
+fn fol_006_repeated_walks_keep_the_stuck_window_when_speed_changes() {
     let mut walker = Walker::new(DVec3::ZERO);
     walker.moves = false;
     walker.input.speed = 0.25;
     for tick in 1..=101 {
         walker.apply(Intents {
             path: Some(PathIntent::Walk {
-                ticket: Ticket(tick),
                 target: DVec3::new(10.0, 0.0, 0.0),
                 speed_modifier: if tick < 50 { 1.0 } else { 2.0 },
             }),
@@ -88,12 +85,11 @@ fn fol_006_repeated_walks_keep_the_stuck_window_when_tickets_and_speed_change() 
         let output = walker.tick();
         let expected = (tick == 101).then_some(PathEnd::Stuck);
         assert_eq!(output.path_ended, expected, "follower tick {tick}");
-        assert_eq!(walker.control.applied().ticket, Ticket(tick));
         if tick == 50 {
             assert_eq!(output.steering.unwrap().speed, 0.5);
         }
     }
-    assert_eq!(walker.control.applied().progress, Progress::Ended);
+    assert_eq!(walker.control.applied(), Progress::Ended);
 }
 
 #[test]
@@ -161,7 +157,7 @@ fn fol_003_reaching_the_node_precedes_the_stuck_check_at_tick_101() {
 fn a_walker_reaches_its_target_and_stops() {
     let mut walker = Walker::new(DVec3::new(0.5, 0.0, 0.5));
     walker.apply(walk_to(DVec3::new(8.5, 0.0, 3.5)));
-    assert_eq!(walker.control.applied().progress, Progress::Running);
+    assert_eq!(walker.control.applied(), Progress::Running);
     let distance = (8.0_f64 * 8.0 + 3.0 * 3.0).sqrt();
     let steady = 0.25 * 0.25 * 2.2026;
     let mut ended = None;
@@ -179,7 +175,7 @@ fn a_walker_reaches_its_target_and_stops() {
     );
     let position = walker.input.position;
     assert!((position.x - 8.5).abs() < 0.45 && (position.z - 3.5).abs() < 0.45);
-    assert_eq!(walker.control.applied().progress, Progress::Ended);
+    assert_eq!(walker.control.applied(), Progress::Ended);
     assert_eq!(
         walker.tick().steering.unwrap().forward,
         0.0,

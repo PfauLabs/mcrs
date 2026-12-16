@@ -9,6 +9,7 @@ use mcrs_minecraft_goals::Selector;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::Intents;
@@ -17,7 +18,6 @@ use mcrs_minecraft_mob_view::Panic;
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;
 use crate::LookAtPlayerGoal;
-use crate::STROLL_IDLE_LIMIT;
 use crate::StrollGoal;
 use crate::panic;
 use mcrs_minecraft_goals::PathTrack;
@@ -75,8 +75,6 @@ const STROLL_SPEED: f32 = 1.0;
 const LOOK_RANGE: f64 = 6.0;
 
 static PIG_RULES: AiRules = AiRules {
-    player_range: LOOK_RANGE,
-    idle_limit: STROLL_IDLE_LIMIT,
     idle_reset_range: IDLE_RESET_RANGE,
 };
 
@@ -90,7 +88,6 @@ pub struct FarmAnimalGoals<A> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 struct GoalStates {
     path: PathTrack,
-    stroll: StrollGoal,
     look_at_player: LookAtPlayerGoal,
     look_around: LookAroundGoal,
     published: Panic,
@@ -101,69 +98,26 @@ impl<A: FarmAnimal> FarmAnimalGoals<A> {
     pub fn selector(&self) -> &Selector {
         &self.selector
     }
-
-    fn next_wake<W: ?Sized>(&self, turn: &Turn<'_, W>, changed: Changed) -> u64 {
-        let goals = &self.goals;
-        let tick = turn.tick;
-        let next = turn.next_evaluation();
-        let ahead = next - tick;
-        let selector = self.selector.released();
-        let examined = |goal| selector.is_examined(&PIG_GOALS, goal, turn.view.disabled);
-        let busy = (!self.selector.is_running(PANIC) && panic::panic_record_fresh(turn.view, next))
-            || self.selector.is_running(LOOK_AT_PLAYER);
-        let draws = (examined(STROLL)
-            && StrollGoal::is_eligible(turn, ahead)
-            && goals.stroll.gate().due().is_none())
-            || (examined(LOOK_AT_PLAYER) && goals.look_at_player.gate().due().is_none())
-            || (examined(LOOK_AROUND) && goals.look_around.gate().due().is_none());
-        if changed == Changed::Yes || busy || draws {
-            return next;
-        }
-        let idle_limit = goals.stroll.gate().due().map(|_| {
-            let remaining = u64::from(STROLL_IDLE_LIMIT.saturating_sub(turn.view.idle_time));
-            turn.cadence.next_evaluation(tick.saturating_add(remaining))
-        });
-        [
-            goals.stroll.gate().due(),
-            goals.look_at_player.gate().due(),
-            goals.look_around.gate().due(),
-            goals.look_around.ends(),
-            idle_limit,
-        ]
-        .into_iter()
-        .flatten()
-        .min()
-        .unwrap_or(u64::MAX)
-    }
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized> MobAi<W> for FarmAnimalGoals<A> {
+impl<A: FarmAnimal> MobAi for FarmAnimalGoals<A> {
     fn rules(&self) -> &'static AiRules {
         &PIG_RULES
     }
 
-    fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64 {
-        let mut goals = PigTurn::<A, W> {
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerView + ?Sized,
+    {
+        let mut goals = PigTurn::<A, W, P> {
             turn,
             goals: &mut self.goals,
             intents,
             destination: None,
-            eligible: 0,
-            changed: Changed::No,
             animal: PhantomData,
         };
         self.selector.evaluate(&mut goals, turn.view.disabled);
-        let (eligible, changed) = (goals.eligible, goals.changed);
-        let ineligible = |goal: usize| eligible & (1 << goal) == 0;
-        if ineligible(STROLL) {
-            self.goals.stroll.end_wait();
-        }
-        if ineligible(LOOK_AT_PLAYER) {
-            self.goals.look_at_player.end_wait();
-        }
-        if ineligible(LOOK_AROUND) {
-            self.goals.look_around.end_wait();
-        }
         let panic = if self.selector.is_running(PANIC) {
             Panic::Panicking
         } else {
@@ -173,27 +127,20 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized> MobAi<W> for FarmAnimalGoals<A> {
             self.goals.published = panic;
             intents.panic = Some(panic);
         }
-        self.next_wake(turn, changed)
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Changed {
-    Yes,
-    No,
-}
-
-struct PigTurn<'s, 't, 'a, A, W: ?Sized> {
-    turn: &'t Turn<'a, W>,
+struct PigTurn<'s, 't, 'a, A, W: ?Sized, P: ?Sized> {
+    turn: &'t Turn<'a, W, P>,
     goals: &'s mut GoalStates,
     intents: &'s mut Intents,
     destination: Option<DVec3>,
-    eligible: u8,
-    changed: Changed,
     animal: PhantomData<A>,
 }
 
-impl<A: FarmAnimal, W: GoalWorld + ?Sized> Goals for PigTurn<'_, '_, '_, A, W> {
+impl<A: FarmAnimal, W: GoalWorld + ?Sized, P: PlayerView + ?Sized> Goals
+    for PigTurn<'_, '_, '_, A, W, P>
+{
     fn specs(&self) -> &[GoalSpec] {
         &PIG_GOALS
     }
@@ -204,20 +151,9 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized> Goals for PigTurn<'_, '_, '_, A, W> {
             PANIC if panic::panic_record_fresh(turn.view, turn.tick) => {
                 panic::panic_destination(turn)
             }
-            STROLL => {
-                if StrollGoal::is_eligible(turn, 0) {
-                    self.eligible |= 1 << STROLL;
-                }
-                self.goals.stroll.start_destination(turn)
-            }
-            LOOK_AT_PLAYER => {
-                self.eligible |= 1 << LOOK_AT_PLAYER;
-                return self.goals.look_at_player.can_start(turn, LOOK_RANGE);
-            }
-            LOOK_AROUND => {
-                self.eligible |= 1 << LOOK_AROUND;
-                return self.goals.look_around.can_start(turn);
-            }
+            STROLL => StrollGoal::start_destination(turn),
+            LOOK_AT_PLAYER => return self.goals.look_at_player.can_start(turn, LOOK_RANGE),
+            LOOK_AROUND => return LookAroundGoal::can_start(turn),
             _ => None,
         };
         self.destination.is_some()
@@ -236,7 +172,6 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized> Goals for PigTurn<'_, '_, '_, A, W> {
     }
 
     fn start(&mut self, goal: usize) {
-        self.changed = Changed::Yes;
         let turn = self.turn;
         match goal {
             PANIC | STROLL => {
@@ -258,7 +193,6 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized> Goals for PigTurn<'_, '_, '_, A, W> {
     }
 
     fn stop(&mut self, goal: usize) {
-        self.changed = Changed::Yes;
         match goal {
             STROLL => self.goals.path.clear(self.intents),
             LOOK_AT_PLAYER => self.goals.look_at_player.stop(),

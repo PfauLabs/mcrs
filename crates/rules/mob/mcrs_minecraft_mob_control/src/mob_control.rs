@@ -1,6 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_mob_view::Applied;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_motion_state::Orientation;
 
 use crate::BodyFlags;
@@ -39,7 +39,7 @@ impl MobControl {
     }
 
     #[must_use]
-    pub const fn applied(&self) -> Applied {
+    pub const fn applied(&self) -> Progress {
         self.follower.applied()
     }
 

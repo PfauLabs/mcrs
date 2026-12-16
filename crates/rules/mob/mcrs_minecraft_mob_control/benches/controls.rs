@@ -16,7 +16,6 @@ use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_motion_state::Orientation;
 
 const MOBS: u32 = 50_000;
@@ -42,7 +41,6 @@ fn mobs() -> Vec<Mob> {
             let intents = match index % 3 {
                 0 => Intents {
                     path: Some(PathIntent::Walk {
-                        ticket: Ticket(1),
                         target: DVec3::new(position.x + 8.0, 0.0, position.z + 3.0),
                         speed_modifier: 1.0,
                     }),

@@ -6,13 +6,12 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_mob_ai::AiRules;
-use mcrs_minecraft_mob_ai::PlayerTable;
+use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
-use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
@@ -31,9 +30,13 @@ use crate::sensed::Sensed;
 
 pub(crate) struct Observed {
     pub(crate) view: MobView,
-    pub(crate) struck: bool,
-    pub(crate) idle_reset: bool,
-    pub(crate) resumed: bool,
+    pub(crate) step: AiStep,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AiStep {
+    Run { tick_count: u64 },
+    Skip,
 }
 
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -49,7 +52,6 @@ pub struct AiBody {
     pub hit_tick: Option<u64>,
     pub panic: Panic,
     pub age: Option<u32>,
-    pub stalled: bool,
 }
 
 impl AiBody {
@@ -71,14 +73,13 @@ impl AiBody {
             hit_tick: None,
             panic: Panic::Calm,
             age: None,
-            stalled: false,
         })
     }
 
     pub(crate) fn observe<A>(
         &mut self,
         panic_causes: &AiPanicCauses<A>,
-        players: &PlayerTable,
+        players: &impl PlayerView,
         tick: u64,
         id: EntityId,
         sensed: Sensed<'_>,
@@ -108,19 +109,22 @@ impl AiBody {
                 DamageCause::Other
             },
         });
+        let step = if self.age == Some(state.age) {
+            AiStep::Skip
+        } else {
+            AiStep::Run {
+                tick_count: u64::from(state.age).saturating_add(1),
+            }
+        };
+        self.age = Some(state.age);
         let reach = self.rules.idle_reset_range;
-        let near = players.qualified_within(position, reach);
-        let idle_time = if near || struck_now {
+        self.idle_time = if struck_now || players.qualified_within(position, reach) {
             0
+        } else if step == AiStep::Skip {
+            self.idle_time
         } else {
             self.idle_time.saturating_add(1)
         };
-        let idle_reset = idle_time == 0 && self.idle_time >= self.rules.idle_limit;
-        self.idle_time = idle_time;
-        let stalled = self.age == Some(state.age);
-        let resumed = self.stalled && !stalled;
-        self.stalled = stalled;
-        self.age = Some(state.age);
         let marks = [
             (sensed.is_alive(), MobFlags::ALIVE),
             (state.body.flags.on_ground, MobFlags::ON_GROUND),
@@ -142,9 +146,7 @@ impl AiBody {
                 disabled: ControlFlags::NONE,
                 path: self.control.applied(),
             },
-            struck: struck_now,
-            idle_reset,
-            resumed,
+            step,
         }
     }
 
@@ -160,7 +162,7 @@ impl AiBody {
         world: &BlockGoalWorld<'_, V>,
         tick: u64,
         sensed: Sensed<'_>,
-    ) -> Option<(MobIntent, Option<PathEnd>)> {
+    ) -> Option<MobIntent> {
         let state = sensed.state;
         let living = state.living.filter(|_| sensed.is_alive())?;
         let head_yaw_limit = self.kind.mob()?.head_yaw_limit;
@@ -204,6 +206,6 @@ impl AiBody {
             head_yaw: out.head_yaw.or(turned.map(|turned| turned.head_yaw)),
             body_yaw: turned.map(|turned| turned.body_yaw),
         };
-        Some((intent, out.path_ended))
+        Some(intent)
     }
 }

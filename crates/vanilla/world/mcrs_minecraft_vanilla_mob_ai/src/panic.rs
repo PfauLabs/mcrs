@@ -24,7 +24,7 @@ pub fn panic_record_fresh(view: &MobView, tick: u64) -> bool {
     })
 }
 
-pub fn panic_destination<W: GoalWorld + ?Sized>(turn: &Turn<'_, W>) -> Option<DVec3> {
+pub fn panic_destination<W: GoalWorld + ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>) -> Option<DVec3> {
     let view = turn.view;
     let block = BlockPos::from(view.position);
     if view.flags.contains(MobFlags::ON_FIRE)

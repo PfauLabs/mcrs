@@ -1,7 +1,5 @@
 use bevy_ecs::prelude::With;
-use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
-use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -13,7 +11,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::PlayerTable;
+use mcrs_minecraft_mob_ai::PlayerView;
 
 pub(crate) type Players<'w, 's> = Query<
     'w,
@@ -29,12 +27,11 @@ pub(crate) type Players<'w, 's> = Query<
     With<Player>,
 >;
 
-#[derive(Resource, Debug, Default)]
-pub(crate) struct AiPlayers(pub(crate) PlayerTable);
+pub(crate) struct AiPlayers<'q, 'w, 's>(pub(crate) &'q Players<'w, 's>);
 
-pub(crate) fn rebuild_players(players: Players, mut table: ResMut<AiPlayers>) {
-    table.0.rebuild(
-        players
+impl PlayerView for AiPlayers<'_, '_, '_> {
+    fn players(&self) -> impl Iterator<Item = PlayerRow> {
+        self.0
             .iter()
             .map(|(owner, uuid, transform, mode, vitals, body)| {
                 let spectator = mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
@@ -56,6 +53,6 @@ pub(crate) fn rebuild_players(players: Players, mut table: ResMut<AiPlayers>) {
                     visibility: 1.0,
                     vehicle: None,
                 }
-            }),
-    );
+            })
+    }
 }

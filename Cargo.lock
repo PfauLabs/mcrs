@@ -6884,7 +6884,6 @@ version = "0.5.8"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
- "bevy_utils",
  "glam",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
@@ -7885,7 +7884,6 @@ name = "mcrs_minecraft_goals"
 version = "0.5.8"
 dependencies = [
  "glam",
- "libm",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_view",
@@ -9525,14 +9523,7 @@ name = "mcrs_minecraft_mob_fixtures"
 version = "0.5.8"
 dependencies = [
  "glam",
- "libm",
- "mcrs_minecraft_entity",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_ai",
- "mcrs_minecraft_mob_view",
- "mcrs_minecraft_random",
- "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_voxel",
 ]
 
@@ -11649,7 +11640,6 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_tasks",
- "criterion",
  "glam",
  "libm",
  "mcrs_minecraft_damage",
@@ -11675,7 +11665,6 @@ dependencies = [
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_random",
  "mcrs_voxel",
- "rayon",
 ]
 
 [[package]]

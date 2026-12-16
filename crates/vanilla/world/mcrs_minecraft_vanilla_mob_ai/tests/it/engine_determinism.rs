@@ -20,7 +20,6 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
-use mcrs_minecraft_engine_mob_ai::AiWake;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_body;
@@ -38,6 +37,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_pose::Pose;
@@ -51,8 +51,8 @@ const SHORT_TICKS: u64 = 60;
 const HALF_TILES: i32 = 3;
 const CACTUS: u32 = 7;
 const HIT_TICK: u64 = 50;
-const SHORT_GOLDEN: u64 = 2_951_590_022_844_871_952;
-const LONG_GOLDEN: u64 = 3_605_069_291_084_944_828;
+const SHORT_GOLDEN: u64 = 2_788_719_180_362_036_079;
+const LONG_GOLDEN: u64 = 1_194_055_078_155_025_282;
 
 fn pig_goals(kind: &'static EntityTypeData) -> Option<PigGoals> {
     (kind.entity_type == EntityType::Pig).then(PigGoals::default)
@@ -100,11 +100,7 @@ impl Run {
         scene
             .app
             .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES));
-        let ai = AiDriver::new(
-            WorldSeed(42),
-            MobAiPlugin::<PigGoals>::DEFAULT_MAX_LAG,
-            pig_goals,
-        );
+        let ai = AiDriver::new(WorldSeed(42), pig_goals);
         let world = scene.app.world_mut();
         world.insert_resource(AiPanicCauses::<PigGoals>::new([CACTUS]));
         world.insert_resource(ai);
@@ -207,12 +203,11 @@ impl Run {
             }
         }
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&MotionState, &MotionId, &AiWake, &MobAiState<PigGoals>)>();
+        let mut query = world.query::<(&MotionState, &MotionId, &MobAiState<PigGoals>)>();
         let mut entries: Vec<_> = query.iter(world).collect();
         entries.sort_unstable_by_key(|(state, ..)| state.0.key);
-        for (_, id, wake, ai) in entries {
+        for (_, id, ai) in entries {
             id.0.hash(&mut hasher);
-            wake.tick.hash(&mut hasher);
             ai.0.hash(&mut hasher);
         }
         hasher.finish()
@@ -233,7 +228,6 @@ impl Run {
 struct Crowd {
     hash: u64,
     walked: usize,
-    evaluations: u64,
 }
 
 fn forward() -> Vec<u32> {
@@ -258,11 +252,7 @@ fn run_orders(ticks: u64, orders: &[Vec<u32>]) -> Crowd {
         .zip(&end)
         .filter(|(from, to)| from.with_y(0.0).distance(to.with_y(0.0)) > 1.0)
         .count();
-    Crowd {
-        hash,
-        walked,
-        evaluations: runs[0].ai().evaluations(),
-    }
+    Crowd { hash, walked }
 }
 
 fn assert_short_crowd(crowd: &Crowd) {
@@ -274,11 +264,6 @@ fn assert_short_crowd(crowd: &Crowd) {
         crowd.walked > 0,
         "the pigs near the player and the hit pigs walk: {}",
         crowd.walked
-    );
-    assert!(
-        crowd.evaluations > u64::from(PIGS),
-        "every pig is evaluated: {}",
-        crowd.evaluations
     );
 }
 
@@ -302,13 +287,17 @@ fn the_ai_of_a_crowd_ends_on_the_golden_state_at_8_threads_in_any_spawn_order() 
 
 struct SecondAi(PigGoals);
 
-impl<W: GoalWorld + ?Sized> MobAi<W> for SecondAi {
+impl MobAi for SecondAi {
     fn rules(&self) -> &'static AiRules {
-        MobAi::<W>::rules(&self.0)
+        self.0.rules()
     }
 
-    fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64 {
-        self.0.evaluate(turn, intents)
+    fn evaluate<W, P>(&mut self, turn: &Turn<'_, W, P>, intents: &mut Intents)
+    where
+        W: GoalWorld + ?Sized,
+        P: PlayerView + ?Sized,
+    {
+        self.0.evaluate(turn, intents);
     }
 }
 
@@ -324,16 +313,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .app
         .add_plugins(MobAiPlugin::new(pig_goals, PANIC_CAUSES))
         .add_plugins(MobAiPlugin::new(second_ai, PANIC_CAUSES))
-        .insert_resource(AiDriver::new(
-            WorldSeed(42),
-            MobAiPlugin::<PigGoals>::DEFAULT_MAX_LAG,
-            pig_goals,
-        ))
-        .insert_resource(AiDriver::new(
-            WorldSeed(42),
-            MobAiPlugin::<SecondAi>::DEFAULT_MAX_LAG,
-            second_ai,
-        ))
+        .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
+        .insert_resource(AiDriver::new(WorldSeed(42), second_ai))
         .insert_resource(GameTime(1));
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(1);
@@ -374,13 +355,9 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         !pig.contains::<MobAiState<SecondAi>>(),
         "the second plugin leaves the pig alone"
     );
-    assert!(
-        scene
-            .app
-            .world()
-            .resource::<AiDriver<PigGoals>>()
-            .evaluations()
-            > 0,
+    assert_eq!(
+        scene.app.world().resource::<AiDriver<PigGoals>>().tick(),
+        Some(5),
         "the schedule ran the first think system"
     );
 }
@@ -389,16 +366,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
 fn the_ai_takes_its_ticks_from_the_game_time() {
     use_threads(1);
     let mut run = Run::starting_at(&[0], 500);
-    let pig = run.struck[0];
-    assert_eq!(
-        run.scene
-            .app
-            .world()
-            .get::<AiWake>(pig)
-            .map(|wake| wake.tick),
-        Some(500),
-        "a mob admitted before the pass of game time 500 is first evaluated at 500"
-    );
     run.tick(500);
     assert_eq!(
         run.ai().tick(),
@@ -408,24 +375,62 @@ fn the_ai_takes_its_ticks_from_the_game_time() {
 }
 
 #[test]
-fn a_mob_admitted_at_negative_game_time_gets_its_ai_when_the_time_reaches_zero() {
+fn a_hit_pig_panics_at_its_next_evaluation_and_calms_down_when_the_record_expires() {
     use_threads(1);
-    let mut run = Run::starting_at(&[0], -3);
-    let pig = run.struck[0];
-    run.scene.step();
+    let order: Vec<u32> = (0..1_000).collect();
+    let mut run = Run::new(&order);
+    let world = run.scene.app.world_mut();
+    run.struck = world
+        .query_filtered::<Entity, bevy_ecs::query::With<Mob>>()
+        .iter(world)
+        .collect();
+    let pigs = run.struck.len();
+    let mut starts = vec![Vec::new(); pigs];
+    let mut panicking = vec![false; pigs];
+    let mut calm_from = HIT_TICK;
+    for tick in 1..=HIT_TICK + 111 {
+        run.tick(tick);
+        let world = run.scene.app.world();
+        for (index, &pig) in run.struck.iter().enumerate() {
+            let now = world
+                .get::<MobAiState<PigGoals>>(pig)
+                .is_some_and(|ai| ai.0.selector().is_running(0));
+            if now && !panicking[index] {
+                starts[index].push(tick);
+            }
+            if now {
+                calm_from = tick + 1;
+            }
+            panicking[index] = now;
+        }
+    }
+    let first: Vec<u64> = starts
+        .iter()
+        .filter_map(|ticks| ticks.first().copied())
+        .collect();
     assert!(
-        run.scene.app.world().get::<AiWake>(pig).is_none(),
-        "no AI pass runs at a negative game time"
+        first.iter().all(|&tick| tick + 1 >= HIT_TICK),
+        "no pig panics before the tick that applies the hit"
     );
-    run.tick(0);
+    let prompt = first.iter().filter(|&&tick| tick <= HIT_TICK).count() as f64 / pigs as f64;
     assert!(
-        run.scene.app.world().get::<AiWake>(pig).is_some(),
-        "the mob is admitted at the first usable game time"
+        (0.64..=0.74).contains(&prompt),
+        "the first evaluation after the hit starts the panic unless all 10 tries of D(5, 4) fail, \
+         1 - (8/9)^10 = 0.69; got {prompt}"
     );
-    assert_eq!(run.ai().tick(), Some(0), "the pass of game time 0 runs");
+    let last = starts.iter().flatten().max().copied();
     assert!(
-        run.ai().evaluations() > 0,
-        "the admitted mob is evaluated at game time 0"
+        last.is_some_and(|last| last <= HIT_TICK + 40),
+        "a panic starts only while the record is fresh: {last:?}"
+    );
+    let restarted = starts.iter().filter(|ticks| ticks.len() >= 2).count();
+    assert!(
+        restarted * 4 > pigs,
+        "a path that ends while the record is fresh starts the panic again: {restarted} pigs"
+    );
+    assert!(
+        calm_from <= HIT_TICK + 111,
+        "every pig is calm 111 ticks after the hit; the last panics until {calm_from}"
     );
 }
 
@@ -443,11 +448,6 @@ mod exhaustive {
             crowd.walked > 20,
             "the pigs near the player and the hit pigs walk: {}",
             crowd.walked
-        );
-        assert!(
-            crowd.evaluations > u64::from(PIGS),
-            "every pig is evaluated: {}",
-            crowd.evaluations
         );
     }
 

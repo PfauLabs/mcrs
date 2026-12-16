@@ -1,15 +1,5 @@
 use glam::DVec3;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Ticket(pub u32);
-
-impl Ticket {
-    #[must_use]
-    pub const fn next(self) -> Self {
-        Self(self.0.wrapping_add(1))
-    }
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Intents {
     pub path: Option<PathIntent>,
@@ -17,32 +7,10 @@ pub struct Intents {
     pub panic: Option<Panic>,
 }
 
-impl Intents {
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.path.is_none() && self.look.is_none() && self.panic.is_none()
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PathIntent {
-    Walk {
-        ticket: Ticket,
-        target: DVec3,
-        speed_modifier: f32,
-    },
-    Clear {
-        ticket: Ticket,
-    },
-}
-
-impl PathIntent {
-    #[must_use]
-    pub const fn ticket(&self) -> Ticket {
-        match self {
-            Self::Walk { ticket, .. } | Self::Clear { ticket } => *ticket,
-        }
-    }
+    Walk { target: DVec3, speed_modifier: f32 },
+    Clear,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

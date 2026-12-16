@@ -1,14 +1,11 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::With;
-use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_ecs::world::Mut;
-use bevy_utils::Parallel;
-use core::mem;
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -19,23 +16,20 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
-use mcrs_minecraft_mob_ai::AiPass;
 use mcrs_minecraft_mob_ai::MobAi;
-use mcrs_minecraft_mob_ai::PlayerRow;
-use mcrs_minecraft_mob_ai::think;
+use mcrs_minecraft_mob_ai::Turn;
+use mcrs_minecraft_mob_ai::is_full_evaluation;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_random::WorldSeed;
 
 use crate::AiBody;
-use crate::AiCadence;
 use crate::AiDriver;
-use crate::AiWake;
 use crate::BlockGoalWorld;
 use crate::MobAiState;
-use crate::PathWake;
-use crate::PendingIntents;
+use crate::ai_body::AiStep;
 use crate::ai_panic_causes::AiPanicCauses;
-use crate::ai_window::AiWindow;
-use crate::ai_window::add_count;
-use crate::player_table::AiPlayers;
+use crate::ai_players::AiPlayers;
+use crate::ai_players::Players;
 use crate::sensed::Sensed;
 
 type Thinkers<'w, 's, A> = Query<
@@ -49,9 +43,6 @@ type Thinkers<'w, 's, A> = Query<
         &'static mut AiBody,
         &'static mut MobIntent,
         &'static mut MobAiState<A>,
-        &'static AiCadence,
-        &'static mut AiWake,
-        &'static mut PendingIntents,
     ),
 >;
 
@@ -63,20 +54,13 @@ type Thinker<'a, A> = (
     Mut<'a, AiBody>,
     Mut<'a, MobIntent>,
     Mut<'a, MobAiState<A>>,
-    &'a AiCadence,
-    Mut<'a, AiWake>,
-    Mut<'a, PendingIntents>,
 );
 
-#[derive(Debug, Default)]
-pub(crate) struct ThinkScratch {
-    players: Vec<PlayerRow>,
-    mobs: u64,
-    evaluations: u64,
-}
-
 struct ThinkPass<'a, A: 'static> {
-    ai: AiPass<'a, BlockGoalWorld<'a, DimensionView<'a>>>,
+    tick: u64,
+    seed: WorldSeed,
+    players: AiPlayers<'a, 'a, 'a>,
+    world: BlockGoalWorld<'a, DimensionView<'a>>,
     panic_causes: &'a AiPanicCauses<A>,
 }
 
@@ -85,14 +69,12 @@ pub(crate) fn think_mobs<A>(
     world: WorldView,
     time: Res<GameTime>,
     tables: Res<PhysicsTables>,
-    players: Res<AiPlayers>,
+    players: Players,
     panic_causes: Res<AiPanicCauses<A>>,
     mut thinkers: Thinkers<A>,
     mut ai: ResMut<AiDriver<A>>,
-    mut window: ResMut<AiWindow<A>>,
-    mut threads: Local<Parallel<ThinkScratch>>,
 ) where
-    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: MobAi + Send + Sync + 'static,
 {
     let Some(blocks) = world.get(*dimension) else {
         return;
@@ -111,90 +93,48 @@ pub(crate) fn think_mobs<A>(
         );
         return;
     };
-    let goal_world = BlockGoalWorld::new(&blocks, tables.collision());
     let pass = ThinkPass {
-        ai: AiPass {
-            tick,
-            seed: ai.seed(),
-            max_lag: ai.max_lag(),
-            players: &players.0,
-            world: &goal_world,
-        },
+        tick,
+        seed: ai.seed(),
+        players: AiPlayers(&players),
+        world: BlockGoalWorld::new(&blocks, tables.collision()),
         panic_causes: &panic_causes,
     };
-    let shared = &*threads;
-    thinkers.par_iter_mut().for_each_init(
-        || shared.borrow_local_mut(),
-        |scratch, thinker| {
-            pass.think(scratch, thinker);
-        },
-    );
-    let mut mobs = 0;
-    let mut evaluations = 0;
-    for scratch in threads.iter_mut() {
-        add_count(
-            &mut mobs,
-            mem::take(&mut scratch.mobs),
-            "mobs of an AI pass",
-        );
-        add_count(
-            &mut evaluations,
-            mem::take(&mut scratch.evaluations),
-            "evaluations of an AI pass",
-        );
-    }
-    if ai.count(evaluations).is_none() {
-        tracing::error!("the count of mob AI evaluations is at the maximum");
-    }
-    window.record(tick, mobs, evaluations);
+    thinkers
+        .par_iter_mut()
+        .for_each(|thinker| pass.think(thinker));
 }
 
 impl<A> ThinkPass<'_, A>
 where
-    A: for<'a, 'w> MobAi<BlockGoalWorld<'a, DimensionView<'w>>> + Send + Sync + 'static,
+    A: MobAi + Send + Sync + 'static,
 {
-    fn think(&self, scratch: &mut ThinkScratch, thinker: Thinker<'_, A>) {
-        let (id, state, vitals, hits, body, mut intent, mob_ai, cadence, wake, pending) = thinker;
+    fn think(&self, thinker: Thinker<'_, A>) {
+        let (id, state, vitals, hits, body, mut intent, mob_ai) = thinker;
         let sensed = Sensed {
             state: &state.0,
             vitals,
             hits,
         };
         let body = body.into_inner();
-        let mob_ai = &mut mob_ai.into_inner().0;
-        let wake = wake.into_inner();
-        let pending = &mut pending.into_inner().0;
-        add_count(&mut scratch.mobs, 1, "mobs of an AI pass");
-        let tick = self.ai.tick;
-        let observed = body.observe(self.panic_causes, self.ai.players, tick, id.0, sensed);
-        if let Some(intents) = pending.take() {
+        let observed = body.observe(self.panic_causes, &self.players, self.tick, id.0, sensed);
+        if let AiStep::Run { tick_count } = observed.step
+            && is_full_evaluation(tick_count, state.0.phase)
+        {
+            let turn = Turn {
+                tick: self.tick,
+                tick_count,
+                seed: self.seed,
+                view: &observed.view,
+                players: &self.players,
+                world: &self.world,
+            };
+            let mut intents = Intents::default();
+            mob_ai.into_inner().0.evaluate(&turn, &mut intents);
             body.apply(&intents, sensed.state);
         }
-        let path_before = mem::replace(&mut wake.path, PathWake::Quiet);
-        if let Some((steered, ended)) = body.steer(self.ai.world, tick, sensed) {
+        if let Some(steered) = body.steer(&self.world, self.tick, sensed) {
             intent.set_if_neq(steered);
-            if ended.is_some() {
-                wake.path = PathWake::Ended;
-            }
-        }
-        let woken = observed.struck
-            || observed.idle_reset
-            || observed.resumed
-            || path_before == PathWake::Ended;
-        let Some(intents) = think(
-            mob_ai,
-            &mut wake.tick,
-            cadence.0,
-            woken,
-            &observed.view,
-            &self.ai,
-            &mut scratch.players,
-        ) else {
-            return;
-        };
-        add_count(&mut scratch.evaluations, 1, "evaluations of an AI pass");
-        if !intents.is_empty() {
-            *pending = Some(intents);
         }
     }
 }

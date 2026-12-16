@@ -119,7 +119,6 @@ fn a_goal_stopped_by_an_interrupt_keeps_its_other_flags_until_the_next_evaluatio
          is not examined (GOAL-FRM-002)"
     );
     assert_eq!(selector.holder(1), Some(1));
-    assert_eq!(selector.released().holder(1), None);
 
     script.events.clear();
     selector.evaluate(&mut script, ControlFlags::NONE);

@@ -1,215 +1,173 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_mob_ai::Cadence;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
 use mcrs_minecraft_mob_ai::Turn;
-use mcrs_minecraft_mob_ai::WakeMode;
-use mcrs_minecraft_mob_ai::run_ai;
 use mcrs_minecraft_mob_fixtures::FlatGround;
-use mcrs_minecraft_mob_fixtures::IdleRule;
-use mcrs_minecraft_mob_fixtures::PenConfig;
-use mcrs_minecraft_mob_fixtures::PenLook;
-use mcrs_minecraft_mob_fixtures::PigPen;
 use mcrs_minecraft_mob_fixtures::Pond;
-use mcrs_minecraft_mob_view::Applied;
 use mcrs_minecraft_mob_view::ControlFlags;
 use mcrs_minecraft_mob_view::DamageCause;
 use mcrs_minecraft_mob_view::DamageRecord;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
-use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_vanilla_mob_ai::ChickenGoals;
 use mcrs_minecraft_vanilla_mob_ai::CowGoals;
 use mcrs_minecraft_vanilla_mob_ai::PigGoals;
 use mcrs_minecraft_vanilla_mob_ai::SheepGoals;
+use mcrs_voxel::BlockPos;
 
-fn walk_speed(modifier: f64) -> f64 {
-    let speed = modifier * 0.25;
-    speed * speed * 2.2026
+const HIT_TICK: u64 = 19;
+
+fn pig(key: u128, position: DVec3, ground: &FlatGround) -> MobView {
+    let in_water = ground
+        .pond
+        .is_some_and(|pond| pond.holds(BlockPos::from(position)));
+    let flags = MobFlags::ALIVE.union(MobFlags::ON_GROUND);
+    MobView {
+        mob: EntityId(0),
+        key: EntityUuid::from_u128(key << 64 | key),
+        position,
+        eye_height: 1.0,
+        flags: if in_water {
+            flags.union(MobFlags::IN_WATER)
+        } else {
+            flags
+        },
+        idle_time: 0,
+        damage: None,
+        disabled: ControlFlags::NONE,
+        path: Progress::Ended,
+    }
 }
 
-pub(crate) fn is_speed(walk: Option<f64>, modifier: f64) -> bool {
-    walk.is_some_and(|speed| (speed - walk_speed(modifier)).abs() < 1e-9)
-}
-
-fn pen(pigs: u32, side: i32, idle: IdleRule) -> PigPen {
-    let config = PenConfig {
-        side,
-        pigs,
-        players: 0,
-        hurt_chance: 0.0,
-        idle,
-        seed: 41,
+fn decide<A: MobAi + Default>(
+    view: &MobView,
+    tick: u64,
+    players: &[PlayerRow],
+    ground: &FlatGround,
+) -> Intents {
+    let turn = Turn {
+        tick,
+        tick_count: 1,
+        seed: WorldSeed(41),
+        view,
+        players,
+        world: ground,
     };
-    PigPen::new(config, WorldSeed(41), 2, WakeMode::Sleep)
+    let mut intents = Intents::default();
+    A::default().evaluate(&turn, &mut intents);
+    intents
 }
 
-#[test]
-fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
-    let pigs = 1_000;
-    let mut pen = pen(pigs, 512, IdleRule::AlwaysFar);
-    while pen.tick() < 20 {
-        pen.step(run_ai).unwrap();
-    }
-    for index in 0..pigs as usize {
-        pen.hurt(index, DamageCause::Panic);
-    }
-    let hit = 19;
-    let mut starts = vec![Vec::new(); pigs as usize];
-    let mut walking = vec![false; pigs as usize];
-    while pen.tick() <= 130 {
-        let tick = pen.step(run_ai).unwrap();
-        for (index, was) in walking.iter_mut().enumerate() {
-            let now = is_speed(pen.pig(index).unwrap().walk_speed, 1.25);
-            if now && !*was {
-                starts[index].push(tick);
-            }
-            *was = now;
-        }
-    }
-    let prompt = starts
-        .iter()
-        .filter(|ticks| ticks.first().is_some_and(|&tick| tick <= hit + 3))
-        .count() as f64
-        / f64::from(pigs);
-    assert!(
-        (0.64..=0.74).contains(&prompt),
-        "the first evaluation after the hit starts the panic unless all 10 tries of D(5, 4) fail, \
-         1 - (8/9)^10 = 0.69; got {prompt}"
-    );
-    let last = starts.iter().flatten().max().copied().unwrap();
-    assert!(
-        last <= hit + 40 + 1,
-        "a panic path starts only while the record is fresh, issued at most 40 ticks after the \
-         hit and applied one tick later; the last start is at {last}"
-    );
-    let restarted = starts.iter().filter(|ticks| ticks.len() >= 2).count();
-    assert!(
-        restarted * 2 > pigs as usize,
-        "a path that ends while the record is fresh starts the panic again: {restarted} pigs"
-    );
-    for index in 0..pigs as usize {
-        let pig = pen.pig(index).unwrap();
-        assert_eq!(
-            pig.panic,
-            Panic::Calm,
-            "pig {index} still panics at tick 130"
-        );
-        assert!(!is_speed(pig.walk_speed, 1.25));
+fn walk(intents: &Intents) -> Option<(DVec3, f32)> {
+    match intents.path {
+        Some(PathIntent::Walk {
+            target,
+            speed_modifier,
+        }) => Some((target, speed_modifier)),
+        _ => None,
     }
 }
 
-fn stroll_gaps(pigs: u32, ticks: u64) -> Vec<u64> {
-    let mut pen = pen(pigs, 1024, IdleRule::AlwaysNear);
-    let mut ended = vec![None; pigs as usize];
-    let mut walking = vec![false; pigs as usize];
-    let mut gaps = Vec::new();
-    while pen.tick() <= ticks {
-        let tick = pen.step(run_ai).unwrap();
-        for (index, was) in walking.iter_mut().enumerate() {
-            let walk = pen.pig(index).unwrap().walk_speed;
-            let now = walk.is_some();
-            if now && !*was {
-                assert!(is_speed(walk, 1.0), "only the stroll walks without a hit");
-                if let Some(end) = ended[index] {
-                    gaps.push(tick - end);
-                }
-            }
-            if !now && *was {
-                ended[index] = Some(tick);
-            }
-            *was = now;
-        }
-    }
-    gaps
-}
-
-fn gap_mean(gaps: &[u64]) -> f64 {
-    gaps.iter().sum::<u64>() as f64 / gaps.len() as f64
-}
-
-fn first_gap_fraction(gaps: &[u64]) -> f64 {
-    gaps.iter().filter(|&&gap| gap <= 3).count() as f64 / gaps.len() as f64
-}
-
-#[test]
-fn a_short_run_of_strolls_has_the_geometric_mean_gap_within_four_standard_errors() {
-    let gaps = stroll_gaps(200, 1_000);
-    let count = gaps.len() as f64;
-    let mean = gap_mean(&gaps);
-    let variance = gaps
-        .iter()
-        .map(|&gap| (gap as f64 - mean).powi(2))
-        .sum::<f64>()
-        / (count - 1.0);
-    let mean_error = 4.0 * (variance / count).sqrt();
-    assert!(
-        count > 500.0 && (mean - 120.5).abs() <= mean_error,
-        "the mean gap is 120.5 ticks within {mean_error}; got {mean} over {count} gaps"
-    );
-}
-
-mod exhaustive {
-    use super::*;
-
-    #[test]
-    fn stroll_starts_after_geometric_count_with_chance_one_in_sixty() {
-        let gaps = stroll_gaps(800, 3_000);
-        let count = gaps.len() as f64;
-        let mean = gap_mean(&gaps);
-        assert!(
-            count > 8_000.0 && (114.0..=127.0).contains(&mean),
-            "the gap from the end of a stroll to the next start is 1 or 2 ticks to the next \
-             evaluation, 2 ticks for each of the 59 failed gates on average and 1 tick of delay: \
-             120.5; got {mean} over {count} gaps"
-        );
-        let first = first_gap_fraction(&gaps);
-        assert!(
-            (0.010..=0.024).contains(&first),
-            "the gate passes in the first examined evaluation with the chance 1/60; got {first}"
-        );
+fn hurt(view: MobView) -> MobView {
+    MobView {
+        damage: Some(DamageRecord {
+            tick: HIT_TICK,
+            cause: DamageCause::Panic,
+        }),
+        ..view
     }
 }
 
 #[test]
-fn a_pig_looks_at_a_player_within_six_blocks_and_never_at_one_farther() {
-    let pigs = 24;
-    let mut pen = pen(pigs, 128, IdleRule::AlwaysFar);
-    let centre = DVec3::new(64.0, 0.0, 64.0);
-    for index in 0..pigs as usize {
-        let angle = index as f64 * 0.7;
-        let distance = if index % 2 == 0 { 5.9 } else { 6.1 };
-        let position = DVec3::new(
-            centre.x + distance * angle.cos(),
-            0.0,
-            centre.z + distance * angle.sin(),
-        );
-        pen.place_pig(index, position);
-    }
-    pen.set_players(vec![PlayerRow {
-        player: EntityId(1),
-        key: EntityUuid::from_u128(1 << 64 | 1),
-        position: centre,
+fn an_idle_pig_starts_a_stroll_in_one_examination_of_sixty() {
+    let ground = FlatGround {
+        side: 64,
+        pond: None,
+    };
+    let view = pig(1, DVec3::new(32.5, 0.0, 32.5), &ground);
+    let turns = 30_000u64;
+    let strolls = (0..turns)
+        .filter(|&tick| {
+            walk(&decide::<PigGoals>(&view, tick, &[], &ground))
+                .is_some_and(|(_, speed)| speed == 1.0)
+        })
+        .count() as f64;
+    let chance = 1.0 / 60.0;
+    let error = 4.0 * (chance * (1.0 - chance) / turns as f64).sqrt();
+    let share = strolls / turns as f64;
+    assert!(
+        (share - chance).abs() <= error,
+        "the stroll starts with the chance 1/60 within {error}; got {share}"
+    );
+}
+
+fn player(key: u128, position: DVec3) -> PlayerRow {
+    PlayerRow {
+        player: EntityId(u64::try_from(key).unwrap_or(u64::MAX)),
+        key: EntityUuid::from_u128(key << 64 | key),
+        position,
         eye_height: 1.62,
         flags: PlayerFlags::ALIVE,
         visibility: 1.0,
         vehicle: None,
-    }]);
-    let mut looked = vec![false; pigs as usize];
-    while pen.tick() <= 2_000 {
-        pen.step(run_ai).unwrap();
-        for (index, seen) in looked.iter_mut().enumerate() {
-            *seen |= pen.pig(index).unwrap().look == PenLook::AtPlayer;
+    }
+}
+
+fn look_point(view: &MobView, players: &[PlayerRow], ground: &FlatGround) -> Option<DVec3> {
+    (0..1_000).find_map(
+        |tick| match decide::<PigGoals>(view, tick, players, ground).look {
+            Some(LookIntent::At { point, .. }) => Some(point),
+            _ => None,
+        },
+    )
+}
+
+#[test]
+fn a_pig_looks_at_a_player_within_six_blocks_and_never_at_one_farther() {
+    let ground = FlatGround {
+        side: 128,
+        pond: None,
+    };
+    let centre = DVec3::new(64.0, 0.0, 64.0);
+    let players = [player(1, centre)];
+    for (distance, sees) in [(5.9, true), (6.1, false)] {
+        for key in 0..24u128 {
+            let angle = key as f64 * 0.7;
+            let position = centre + DVec3::new(angle.cos(), 0.0, angle.sin()) * distance;
+            let view = pig(key + 2, position, &ground);
+            assert_eq!(
+                look_point(&view, &players, &ground).is_some(),
+                sees,
+                "pig {key} and a player at {distance} blocks"
+            );
         }
     }
-    for (index, seen) in looked.iter().enumerate() {
-        assert_eq!(*seen, index % 2 == 0, "pig {index} at 5.9 or 6.1 blocks");
+}
+
+#[test]
+fn a_pig_between_two_players_at_one_distance_looks_at_the_lower_uuid() {
+    let ground = FlatGround {
+        side: 64,
+        pond: None,
+    };
+    let view = pig(9, DVec3::new(32.5, 0.0, 32.5), &ground);
+    let east = player(1, DVec3::new(35.5, 0.0, 32.5));
+    let west = player(2, DVec3::new(29.5, 0.0, 32.5));
+    for players in [[east, west], [west, east]] {
+        let point = look_point(&view, &players, &ground);
+        assert_eq!(
+            point.map(|point| point.x),
+            Some(35.5),
+            "the tie goes to the lower UUID in the east"
+        );
     }
 }
 
@@ -221,18 +179,18 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
         max_x: 43,
         max_z: 43,
     };
-    let mut pen = pen(1, 64, IdleRule::AlwaysNear);
-    pen.flood(pond);
+    let ground = FlatGround {
+        side: 64,
+        pond: Some(pond),
+    };
     let start = DVec3::new(32.5, 0.0, 32.5);
-    pen.place_pig(0, start);
-    let mut target = None;
-    while target.is_none() && pen.tick() <= 3_000 {
-        pen.step(run_ai).unwrap();
-        let pig = pen.pig(0).unwrap();
-        if is_speed(pig.walk_speed, 1.0) {
-            target = pig.walk_target;
-        }
-    }
+    let view = pig(1, start, &ground);
+    let target = (0..3_000)
+        .find_map(|tick| walk(&decide::<PigGoals>(&view, tick, &[], &ground)))
+        .map(|(target, speed)| {
+            assert_eq!(speed, 1.0, "only the stroll walks without a hit");
+            target
+        });
     let target = target.expect("the pig strolls out of the pond");
     let block = (target.x.floor() as i32, target.z.floor() as i32);
     let in_pond = (pond.min_x..=pond.max_x).contains(&block.0)
@@ -247,69 +205,35 @@ fn a_pig_in_the_middle_of_a_pond_strolls_to_land_beyond_ten_blocks() {
 
 #[test]
 fn a_burning_pig_panics_into_the_nearest_water() {
-    let mut pen = pen(1, 64, IdleRule::AlwaysFar);
-    pen.flood(Pond {
-        min_x: 13,
-        min_z: 20,
-        max_x: 36,
-        max_z: 43,
-    });
-    pen.place_pig(0, DVec3::new(10.5, 0.0, 32.5));
-    while pen.tick() < 20 {
-        pen.step(run_ai).unwrap();
-    }
-    pen.set_on_fire(0, true);
-    pen.hurt(0, DamageCause::Panic);
-    let mut target = None;
-    while target.is_none() && pen.tick() <= 30 {
-        pen.step(run_ai).unwrap();
-        let pig = pen.pig(0).unwrap();
-        if is_speed(pig.walk_speed, 1.25) {
-            target = pig.walk_target;
-        }
-    }
+    let ground = FlatGround {
+        side: 64,
+        pond: Some(Pond {
+            min_x: 13,
+            min_z: 20,
+            max_x: 36,
+            max_z: 43,
+        }),
+    };
+    let view = hurt(pig(1, DVec3::new(10.5, 0.0, 32.5), &ground));
+    let view = MobView {
+        flags: view.flags.union(MobFlags::ON_FIRE),
+        ..view
+    };
     assert_eq!(
-        target,
-        Some(DVec3::new(13.5, 0.0, 32.5)),
-        "the panic walks into the water 3 blocks east"
+        walk(&decide::<PigGoals>(&view, HIT_TICK + 1, &[], &ground)),
+        Some((DVec3::new(13.5, 0.0, 32.5), 1.25)),
+        "the panic walks into the water 3 blocks east at once"
     );
 }
 
-fn panic_modifier<A: MobAi<FlatGround> + Default>() -> Option<f32> {
+fn panic_modifier<A: MobAi + Default>() -> Option<f32> {
     let ground = FlatGround {
         side: 64,
         pond: None,
     };
     (0..32u128).find_map(|key| {
-        let view = MobView {
-            mob: EntityId(0),
-            key: EntityUuid::from_u128(key << 64),
-            position: DVec3::new(32.5, 0.0, 32.5),
-            eye_height: 1.0,
-            flags: MobFlags::ALIVE.union(MobFlags::ON_GROUND),
-            idle_time: 0,
-            damage: Some(DamageRecord {
-                tick: 19,
-                cause: DamageCause::Panic,
-            }),
-            disabled: ControlFlags::NONE,
-            path: Applied::default(),
-        };
-        let turn = Turn {
-            tick: 20,
-            seed: WorldSeed(41),
-            max_lag: 0,
-            cadence: Cadence::new(1, 0),
-            view: &view,
-            players: &[],
-            world: &ground,
-        };
-        let mut intents = Intents::default();
-        A::default().evaluate(&turn, &mut intents);
-        match intents.path {
-            Some(PathIntent::Walk { speed_modifier, .. }) => Some(speed_modifier),
-            _ => None,
-        }
+        let view = hurt(pig(key, DVec3::new(32.5, 0.0, 32.5), &ground));
+        walk(&decide::<A>(&view, HIT_TICK + 1, &[], &ground)).map(|(_, speed)| speed)
     })
 }
 

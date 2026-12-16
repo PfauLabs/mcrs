@@ -89,13 +89,6 @@ impl Selector {
         })
     }
 
-    #[must_use]
-    pub fn released(&self) -> Self {
-        let mut next = *self;
-        next.release_stopped();
-        next
-    }
-
     fn release_stopped(&mut self) {
         let running = self.running;
         for holder in &mut self.holders {

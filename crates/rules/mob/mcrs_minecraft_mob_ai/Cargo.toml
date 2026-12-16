@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_mob_ai"
-description = "What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel and the runner over rows sorted by UUID"
+description = "What a host gives the AI of a mob without Bevy: the AI trait, the turn with its tick count, seed and players, the full evaluation cadence, and the reads of the world and of the players by a goal"
 version.workspace = true
 edition.workspace = true
 

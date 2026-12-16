@@ -5,7 +5,6 @@ use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
 
@@ -36,7 +35,6 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     assert_eq!(
         follower.accept(
             PathResult::Search(result),
-            Ticket(2),
             2.0,
             &input,
             |_| false,
@@ -55,7 +53,6 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
     assert_eq!(
         follower.accept(
             PathResult::NoPathToEntity,
-            Ticket(3),
             3.0,
             &input,
             |_| false,
@@ -64,11 +61,10 @@ fn req_004_same_search_positions_keep_the_index_node_data_and_stuck_window() {
         PathAcceptance::Same
     );
     assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
-    follower.apply(&PathIntent::Clear { ticket: Ticket(4) }, input.position);
+    follower.apply(&PathIntent::Clear, input.position);
     assert_eq!(follower.end_reason(), Some(PathEnd::Stuck));
     follower.apply(
         &PathIntent::Walk {
-            ticket: Ticket(5),
             target: DVec3::new(20.5, 0.0, 0.5),
             speed_modifier: 1.0,
         },
@@ -94,7 +90,7 @@ fn req_004_missing_entity_results_preserve_everything_and_other_missing_or_done_
         follower.step(&input);
         let before = follower.clone();
         let keeps = matches!(result, PathResult::NoPathToEntity);
-        let outcome = follower.accept(result, Ticket(2), 2.0, &input, |_| false, |_| false);
+        let outcome = follower.accept(result, 2.0, &input, |_| false, |_| false);
         if keeps {
             assert_eq!(outcome, PathAcceptance::Same);
             assert_eq!(follower, before);
@@ -130,7 +126,6 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
     assert_eq!(
         follower.accept(
             PathResult::Search(route.clone()),
-            Ticket(1),
             1.0,
             &input,
             cauldron,
@@ -157,7 +152,6 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
     assert_eq!(
         follower.accept(
             PathResult::Current,
-            Ticket(2),
             2.0,
             &input,
             |_| panic!("the current path is not raised twice"),
@@ -166,14 +160,7 @@ fn req_004_cauldrons_raise_nodes_in_order_and_copy_all_node_fields_to_the_follow
         PathAcceptance::Same
     );
     assert_eq!(
-        follower.accept(
-            PathResult::Search(route),
-            Ticket(3),
-            3.0,
-            &input,
-            cauldron,
-            |_| false
-        ),
+        follower.accept(PathResult::Search(route), 3.0, &input, cauldron, |_| false),
         PathAcceptance::Same
     );
     assert_eq!(follower.step(&input).wanted.unwrap().speed_modifier, 3.0);
@@ -188,7 +175,6 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
         let mut follower = Follower::default();
         follower.accept(
             PathResult::Search(route),
-            Ticket(1),
             1.0,
             &input,
             |at| at.x == 10,
@@ -204,7 +190,6 @@ fn req_004_cauldrons_keep_a_higher_following_node_and_reject_coordinate_overflow
     assert_eq!(
         follower.accept(
             PathResult::Search(invalid),
-            Ticket(1),
             1.0,
             &input,
             |_| true,
@@ -227,7 +212,6 @@ fn req_004_a_cauldron_copies_the_path_type_that_disables_cutting_the_next_corner
     let mut follower = Follower::default();
     follower.accept(
         PathResult::Search(route),
-        Ticket(1),
         1.0,
         &input,
         |at| at.x == 0,
@@ -267,7 +251,6 @@ fn req_004_a_changed_search_result_restarts_the_timeout_and_an_equal_one_keeps_i
         assert_eq!(
             follower.accept(
                 PathResult::Search(path(second)),
-                Ticket(2),
                 2.0,
                 &input,
                 |_| false,

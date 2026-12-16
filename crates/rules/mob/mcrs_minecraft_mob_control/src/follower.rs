@@ -2,13 +2,12 @@ use crate::{BodyFlags, ControlInput, PathEnd};
 use core::slice;
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_mob_view::{Applied, PathIntent, Progress, Ticket};
+use mcrs_minecraft_mob_view::{PathIntent, Progress};
 use mcrs_minecraft_path::{Node, Path};
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Follower {
-    ticket: Ticket,
     path: Path,
     speed_modifier: f32,
     floor: Option<f64>,
@@ -48,14 +47,11 @@ const STUCK_TICKS: u64 = 100;
 
 impl Follower {
     #[must_use]
-    pub const fn applied(&self) -> Applied {
-        Applied {
-            ticket: self.ticket,
-            progress: if self.is_running() {
-                Progress::Running
-            } else {
-                Progress::Ended
-            },
+    pub const fn applied(&self) -> Progress {
+        if self.is_running() {
+            Progress::Running
+        } else {
+            Progress::Ended
         }
     }
 
@@ -77,7 +73,6 @@ impl Follower {
     pub fn accept(
         &mut self,
         mut result: PathResult,
-        ticket: Ticket,
         speed_modifier: f32,
         input: &ControlInput,
         is_cauldron: impl Fn(BlockPos) -> bool,
@@ -92,7 +87,6 @@ impl Follower {
         }
         if outcome == PathAcceptance::Dropped {
             self.drop_path();
-            self.ticket = ticket;
             return outcome;
         }
         if let PathResult::Search(path) = result {
@@ -108,14 +102,12 @@ impl Follower {
             self.start_path(temporary_position(input, has_floatable_fluid));
         }
         self.speed_modifier = speed_modifier;
-        self.ticket = ticket;
         outcome
     }
 
     pub fn apply(&mut self, intent: &PathIntent, position: DVec3) {
         match *intent {
             PathIntent::Walk {
-                ticket,
                 target,
                 speed_modifier,
             } => {
@@ -131,12 +123,8 @@ impl Follower {
                 }
                 self.floor = Some(target.y);
                 self.speed_modifier = speed_modifier;
-                self.ticket = ticket;
             }
-            PathIntent::Clear { ticket } => {
-                self.drop_path();
-                self.ticket = ticket;
-            }
+            PathIntent::Clear => self.drop_path(),
         }
     }
 

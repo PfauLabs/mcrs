@@ -4,39 +4,48 @@ use mcrs_minecraft_goals::KeyedRandom;
 use mcrs_minecraft_mob_ai::GoalWorld;
 use mcrs_minecraft_mob_ai::PlayerFlags;
 use mcrs_minecraft_mob_ai::PlayerRow;
+use mcrs_minecraft_mob_ai::PlayerView;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::LOOK_AT_PLAYER_COUNT;
 use crate::LOOK_AT_PLAYER_WAIT;
-use mcrs_minecraft_goals::Gate;
 
 pub const LOOK_CHANCE: f64 = 0.02;
 
+pub const LOOK_HOLD: u8 = 2;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LookAtPlayerGoal {
-    gate: Gate,
     player: Option<EntityId>,
     count: u8,
 }
 
 impl LookAtPlayerGoal {
-    pub fn can_start<W: GoalWorld + ?Sized>(&mut self, turn: &Turn<'_, W>, range: f64) -> bool {
-        if !self.gate.passes(turn, LOOK_AT_PLAYER_WAIT, LOOK_CHANCE) {
+    pub fn can_start<W: GoalWorld + ?Sized, P: PlayerView + ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        range: f64,
+    ) -> bool {
+        if !KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_WAIT).chance(LOOK_CHANCE) {
             return false;
         }
         self.player = nearest_player(turn, range).map(|row| row.player);
         self.player.is_some()
     }
 
-    pub fn start<W: ?Sized>(&mut self, turn: &Turn<'_, W>) {
+    pub fn start<W: ?Sized, P: ?Sized>(&mut self, turn: &Turn<'_, W, P>) {
         let draw = KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_COUNT).below(40);
         let total = 40 + draw;
         self.count = u8::try_from(total / 2 + total % 2).unwrap_or(u8::MAX);
     }
 
-    pub fn tick<W: ?Sized>(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) {
+    pub fn tick<W: ?Sized, P: PlayerView + ?Sized>(
+        &mut self,
+        turn: &Turn<'_, W, P>,
+        intents: &mut Intents,
+    ) {
         if let Some(row) = self.row(turn)
             && row.flags.contains(PlayerFlags::ALIVE)
         {
@@ -44,14 +53,18 @@ impl LookAtPlayerGoal {
                 point: row.eye(),
                 turn_speed: None,
                 pitch_limit: None,
-                hold: look_hold(turn.max_lag),
+                hold: LOOK_HOLD,
             });
         }
         self.count = self.count.saturating_sub(1);
     }
 
     #[must_use]
-    pub fn can_continue<W: ?Sized>(&self, turn: &Turn<'_, W>, range: f64) -> bool {
+    pub fn can_continue<W: ?Sized, P: PlayerView + ?Sized>(
+        &self,
+        turn: &Turn<'_, W, P>,
+        range: f64,
+    ) -> bool {
         self.count > 0
             && self.row(turn).is_some_and(|row| {
                 row.flags.contains(PlayerFlags::ALIVE)
@@ -63,38 +76,24 @@ impl LookAtPlayerGoal {
         self.player = None;
     }
 
-    #[must_use]
-    pub const fn gate(&self) -> Gate {
-        self.gate
-    }
-
-    pub fn end_wait(&mut self) {
-        self.gate.end();
-    }
-
-    fn row<'a, W: ?Sized>(&self, turn: &Turn<'a, W>) -> Option<&'a PlayerRow> {
+    fn row<W: ?Sized, P: PlayerView + ?Sized>(&self, turn: &Turn<'_, W, P>) -> Option<PlayerRow> {
         let player = self.player?;
-        turn.players.iter().find(|row| row.player == player)
+        turn.players.players().find(|row| row.player == player)
     }
 }
 
-#[must_use]
-pub fn look_hold(max_lag: u8) -> u8 {
-    max_lag.saturating_add(1)
-}
-
-pub fn nearest_player<'a, W: GoalWorld + ?Sized>(
-    turn: &Turn<'a, W>,
+pub fn nearest_player<W: GoalWorld + ?Sized, P: PlayerView + ?Sized>(
+    turn: &Turn<'_, W, P>,
     range: f64,
-) -> Option<&'a PlayerRow> {
+) -> Option<PlayerRow> {
     let view = turn.view;
     let eye = DVec3::new(
         view.position.x,
         view.position.y + f64::from(view.eye_height),
         view.position.z,
     );
-    let mut best: Option<(f64, &PlayerRow)> = None;
-    for row in turn.players {
+    let mut best: Option<(f64, PlayerRow)> = None;
+    for row in turn.players.players() {
         if !row.is_qualified() || row.vehicle == Some(view.mob) {
             continue;
         }
@@ -103,10 +102,10 @@ pub fn nearest_player<'a, W: GoalWorld + ?Sized>(
             continue;
         }
         let distance = row.position.distance_squared(eye);
-        if best.is_some_and(|(best_distance, _)| distance >= best_distance) {
-            continue;
-        }
-        if turn.world.line_of_sight(eye, row.eye()) {
+        let closer = best.is_none_or(|(best_distance, best_row)| {
+            distance < best_distance || (distance == best_distance && row.key < best_row.key)
+        });
+        if closer && turn.world.line_of_sight(eye, row.eye()) {
             best = Some((distance, row));
         }
     }

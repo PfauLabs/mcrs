@@ -8,7 +8,6 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::PathResult;
-use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
@@ -53,13 +52,6 @@ pub(super) fn path(positions: impl IntoIterator<Item = BlockPos>) -> Path {
 
 pub(super) fn following(route: Path, input: &ControlInput) -> Follower {
     let mut follower = Follower::default();
-    follower.accept(
-        PathResult::Search(route),
-        Ticket(1),
-        1.0,
-        input,
-        |_| false,
-        |_| false,
-    );
+    follower.accept(PathResult::Search(route), 1.0, input, |_| false, |_| false);
     follower
 }

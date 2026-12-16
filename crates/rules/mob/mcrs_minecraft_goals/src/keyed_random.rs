@@ -23,7 +23,7 @@ impl KeyedRandom {
     }
 
     #[must_use]
-    pub fn of_turn<W: ?Sized>(turn: &Turn<'_, W>, part: Part) -> Self {
+    pub fn of_turn<W: ?Sized, P: ?Sized>(turn: &Turn<'_, W, P>, part: Part) -> Self {
         Self::new(turn.seed, &turn.view.key, turn.tick, part)
     }
 
@@ -57,21 +57,6 @@ impl KeyedRandom {
     #[must_use]
     pub fn chance(&mut self, chance: f64) -> bool {
         self.unit() < chance
-    }
-
-    #[must_use]
-    pub fn trials_to_success(&mut self, chance: f64) -> u32 {
-        if chance >= 1.0 {
-            return 1;
-        }
-        if chance <= 0.0 {
-            return u32::MAX;
-        }
-        let failures = libm::floor(libm::log1p(-self.unit()) / libm::log1p(-chance));
-        if failures >= f64::from(u32::MAX - 1) {
-            return u32::MAX;
-        }
-        failures as u32 + 1
     }
 }
 

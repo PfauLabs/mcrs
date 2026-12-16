@@ -6,7 +6,6 @@ use mcrs_minecraft_mob_control::PathAcceptance;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_control::PathResult;
 use mcrs_minecraft_mob_view::PathIntent;
-use mcrs_minecraft_mob_view::Ticket;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;
 
@@ -27,7 +26,6 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
         assert_eq!(
             follower.accept(
                 PathResult::Search(route.clone()),
-                Ticket(1),
                 1.5,
                 &input,
                 |_| false,
@@ -62,14 +60,7 @@ fn fol_001_several_nodes_advance_one_at_a_time_and_use_the_wanted_floor_and_body
         assert_eq!(follower.step(&input).ended, Some(PathEnd::Done));
         assert_eq!(follower.end_reason(), Some(PathEnd::Done));
         assert_eq!(
-            follower.accept(
-                PathResult::Search(route),
-                Ticket(2),
-                1.0,
-                &input,
-                |_| false,
-                |_| false
-            ),
+            follower.accept(PathResult::Search(route), 1.0, &input, |_| false, |_| false),
             PathAcceptance::Changed
         );
         assert_eq!(follower.path().unwrap().next, 0);
@@ -231,7 +222,6 @@ fn fol_001_floatable_columns_supply_temporary_height_with_a_sixteen_block_scan_l
         let mut follower = Follower::default();
         follower.accept(
             PathResult::Search(path([BlockPos::new(3, 4, 0)])),
-            Ticket(1),
             1.0,
             &input,
             |_| false,
@@ -279,7 +269,6 @@ fn fol_004_a_new_next_node_restarts_the_timeout_including_the_origin() {
             assert_eq!(
                 follower.accept(
                     PathResult::Current,
-                    Ticket(2),
                     2.0,
                     &input,
                     |_| panic!("current paths skip the cauldron rule"),
@@ -320,7 +309,6 @@ fn fol_003_advancing_at_tick_101_keeps_the_next_node_and_restarts_the_stuck_wind
 fn warm_straight_routes_and_multi_node_steps_reuse_their_buffers_without_allocations() {
     let input = fixture::input(DVec3::new(0.5, 0.0, 0.5));
     let intent = PathIntent::Walk {
-        ticket: Ticket(1),
         target: DVec3::new(10.5, 0.0, 0.5),
         speed_modifier: 1.0,
     };
@@ -330,7 +318,7 @@ fn warm_straight_routes_and_multi_node_steps_reuse_their_buffers_without_allocat
     for _ in 0..1000 {
         follower.apply(&intent, input.position);
         std::hint::black_box(follower.step(&input));
-        follower.apply(&PathIntent::Clear { ticket: Ticket(2) }, input.position);
+        follower.apply(&PathIntent::Clear, input.position);
     }
     assert_eq!(
         allocations() - before,
@@ -339,7 +327,6 @@ fn warm_straight_routes_and_multi_node_steps_reuse_their_buffers_without_allocat
     );
     follower.accept(
         PathResult::Search(path([BlockPos::new(10, 0, 0), BlockPos::new(11, 0, 0)])),
-        Ticket(3),
         1.0,
         &input,
         |_| false,
@@ -347,14 +334,7 @@ fn warm_straight_routes_and_multi_node_steps_reuse_their_buffers_without_allocat
     );
     let before = allocations();
     for _ in 0..1000 {
-        follower.accept(
-            PathResult::Current,
-            Ticket(4),
-            1.0,
-            &input,
-            |_| false,
-            |_| false,
-        );
+        follower.accept(PathResult::Current, 1.0, &input, |_| false, |_| false);
         std::hint::black_box(follower.step_with(&input, |_| false, |_| None));
     }
     assert_eq!(

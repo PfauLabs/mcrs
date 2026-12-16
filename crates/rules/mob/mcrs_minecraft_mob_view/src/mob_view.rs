@@ -1,5 +1,4 @@
 use crate::ControlFlags;
-use crate::Ticket;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -14,7 +13,7 @@ pub struct MobView {
     pub idle_time: u32,
     pub damage: Option<DamageRecord>,
     pub disabled: ControlFlags,
-    pub path: Applied,
+    pub path: Progress,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -56,12 +55,6 @@ pub struct DamageRecord {
 pub enum DamageCause {
     Panic,
     Other,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Applied {
-    pub ticket: Ticket,
-    pub progress: Progress,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

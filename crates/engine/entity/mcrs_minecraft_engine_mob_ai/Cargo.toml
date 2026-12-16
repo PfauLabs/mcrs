@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob_ai"
-description = "The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob"
+description = "The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, evaluates the goals, applies the intents and steers each mob in the same tick"
 version.workspace = true
 edition.workspace = true
 
@@ -17,7 +17,6 @@ mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bevy_utils.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_mob_ai.workspace = true
 mcrs_minecraft_mob_view.workspace = true
