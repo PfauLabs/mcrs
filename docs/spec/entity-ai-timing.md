@@ -981,8 +981,9 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 It must see the state of the player after the accepted client input of tick `T`. This state includes
 the position, the flags spectator and alive, and the values of `mob-goals.md`, GOAL-QRY-005.
 
-The despawn check, the idle time reset and the orb attraction find the nearest player in this state.
-When two players are at the same distance, the player with the lower UUID comes first.
+A reflex that reads a player in tick `T` sees the same state. The despawn check, the idle time reset
+and the orb attraction find the nearest player in this state. When two players are at the same
+distance, the player with the lower UUID comes first.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -1083,8 +1084,8 @@ These entries record where this server differs from a vanilla server.
   PHY-CMP-016 does not give it. The merge class is a fixed function of the UUID, from 0 to 39.
   Two orbs can merge only when their merge classes are equal.
 - **Visible to the client:** no. The distribution of the phases and of the merge classes stays the
-  same. An implementation can give network ids in a way that depends on the layout, so this server
-  does not read them (PHY-CMP-013).
+  same. The network ids can depend on the load order, so this server does not read them
+  (PHY-CMP-013).
 - **Bug reference:** none.
 - **Test:** a differential test does not compare the phase of one mob. It compares the share of mobs
   on each phase. A vanilla parity test sets the phase offset to the remainder of the vanilla network

@@ -357,7 +357,7 @@ Preferred hybrid model:
 | Active blocks | sparse indices / activity structures |
 | Entities: hot motion state (position, velocity, motion flags, rest, steering) | components of the entity (`MotionState`, `MotionKind`); the physics kernel crate reads them through a body grid |
 | Entities: cold state (health, equipment, attributes, team, custom data) | Bevy ECS |
-| Entities: AI state (the AI, its cadence, its wake tick, the pending intents) | components of the mob entity, inserted when the mob gets an AI and removed with the entity; a save holds only the persisted memories, a load or a dimension change gives a new state, and a move to another cell carries the whole state (AIT-DEC-008 of `docs/spec/entity-ai-timing.md`); the save and the cell-move carry are not implemented yet (issue #1268) |
+| Entities: AI state (the AI, its cadence, its wake tick, the pending intents) | components of the mob entity, inserted when the mob gets an AI and removed with the entity; a save holds only the persisted memories, and a load or a dimension change gives a new state (AIT-DEC-008 of `docs/spec/entity-ai-timing.md`); the save is not implemented yet (issue #1268) |
 | Players | rows of the body store (position, rotation, pose); cold state in Bevy ECS |
 | Block entities | ECS or specialized sparse storage |
 | Scheduled block ticks | timing wheel / priority structure |

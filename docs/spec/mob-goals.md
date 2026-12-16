@@ -1466,8 +1466,8 @@ flags of each goal.
   below a roof, the sky darkness of the time and the weather, and the ambient light. These need a light engine of the server side, which no specification states yet. The block
   corpus must still give the solid render property and the solid value (SUP-DATA-004).
 - **U3**: partly resolved. GOAL-QRY-005 states the values of a player. Deferred: the invisibility of
-  a player, its armor count, the items with `mob_visibility`, and the clamp of the factor to `[0,
-  10]`. These need the effects and the equipment of a player.
+  a player, its armor count, the items with `mob_visibility`, and the clamp of the factor to
+  `[0, 10]`. These need the effects and the equipment of a player.
 - **U4**: partly resolved. GOAL-FLT-003 sets the fluid height to 0 on a dry world. Deferred: the
   fluid height of water and lava at the box of a mob, the lava flag and the in-water flag. These
   need the fluid model that `entity-physics.md`, section 12, puts out of scope.
