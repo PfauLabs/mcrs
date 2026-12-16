@@ -95,25 +95,16 @@ pub struct FeaturePlan {
     pub world: Arc<WorldStates>,
 }
 
-#[derive(Clone)]
-pub struct FeatureDecoration {
-    pub features: FeaturePlan,
-    pub structures: Arc<DimensionStructureTables>,
-    pub seed: u64,
-}
-
-impl FeatureDecoration {
-    fn plan(
+impl FeaturePlan {
+    fn build(
         tables: &WorldTables,
         registries: &Registries,
         blocks: &Blocks,
         seed: u64,
         dimension: &ResourceLocationBuf,
-        source: &BiomeSource,
+        biome_order: Vec<ResourceLocationBuf>,
+        structures: &DimensionStructureTables,
     ) -> Result<Self, PlanError> {
-        let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
-            .ok_or(PlanError::UnknownBiomeSource)?;
-        let structures = structure_tables(tables, registries, dimension, &biome_order)?;
         let sources = &tables.features;
         let world = world_states(&blocks.0, registries).map_err(PlanError::FeatureProgram)?;
         let biome_files = registries.registry::<BiomeFile>();
@@ -151,11 +142,43 @@ impl FeatureDecoration {
             &world,
         )
         .map_err(PlanError::FeatureProgram)?;
+        Ok(FeaturePlan {
+            program: Arc::new(program),
+            world: Arc::new(world),
+        })
+    }
+}
+
+#[derive(Clone)]
+pub struct FeatureDecoration {
+    pub features: FeaturePlan,
+    pub structures: Arc<DimensionStructureTables>,
+    pub seed: u64,
+}
+
+impl FeatureDecoration {
+    fn plan(
+        tables: &WorldTables,
+        registries: &Registries,
+        blocks: &Blocks,
+        seed: u64,
+        dimension: &ResourceLocationBuf,
+        source: &BiomeSource,
+    ) -> Result<Self, PlanError> {
+        let biome_order = possible_biomes(source, registries, &tables.parameter_lists)
+            .ok_or(PlanError::UnknownBiomeSource)?;
+        let structures = structure_tables(tables, registries, dimension, &biome_order)?;
+        let features = FeaturePlan::build(
+            tables,
+            registries,
+            blocks,
+            seed,
+            dimension,
+            biome_order,
+            &structures,
+        )?;
         Ok(FeatureDecoration {
-            features: FeaturePlan {
-                program: Arc::new(program),
-                world: Arc::new(world),
-            },
+            features,
             structures,
             seed,
         })
