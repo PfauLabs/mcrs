@@ -28,12 +28,12 @@ goals. This document cites those rules, and states only the changes for the llam
 - **Server**, **tick**, **entity**, **living entity**, **position**, **velocity**, **box**, **f32**,
   **f64**: as `entity-physics.md`, section 0.1, defines them.
 - **Mob**, **goal**, **control flag**, **full evaluation**, **evaluation unit**, **reflex**,
-  **decision**, **issue tick**, **snapshot**, **proposal**, **grant**, **pair action**, **order
+  **decision**, **proposal**, **grant**, **pair action**, **order
   key**, **idle time**, **follow range**: as `entity-ai-timing.md`, section 0.1, defines them.
 - **Goal list**, **target list**, **priority**, **examined**, **start condition**, **continue
   condition**, **start action**, **stop action**, **goal tick**, **per-tick goal**, **evaluation
   goal**, **feet distance**, **eye point**, **order key**, **qualified player**, **gate**,
-  **eligible**, **wait**, **busy**, **wake event**, **keyed random value**: as `mob-goals.md`,
+  **keyed random value**: as `mob-goals.md`,
   section 0.1, defines them.
 - **Age**, **baby**, **adult**, **love time**, **in love**, **love cause**, **age lock**: as
   `mob-animals.md`, section 0.1, defines them.
@@ -477,7 +477,7 @@ the tail link of its head (LLAMA-CAR-008).
 **LLAMA-CAR-002** (`source_suggested`, semantic, fidelity: exact, confidence: medium). `Q-CARAVAN`:
 
 - Set: the entities of the llama kind, except the mob, whose boxes intersect the box of the mob
-  grown by 9 on the `x` and `z` axes and by 4 on the `y` axis. Snapshot of the issue tick.
+  grown by 9 on the `x` and `z` axes and by 4 on the `y` axis.
 - Filter: two kinds of anchor:
   - A: the entity is in a caravan and has no tail;
   - B: the entity is leashed, is not in a caravan, and has no tail.
@@ -568,11 +568,11 @@ is possible in rare cases. Example: a leashed llama `a` leads `x`, a player leas
 each walk of the chain finds `x` leashed, so the cycle stays. Each chain walk ends after at most 9
 links. Thus a cycle never makes a walk endless.
 
-**LLAMA-CAR-010** (`design`, semantic, fidelity: envelope, confidence: medium). The caravan goal is
-a decision. The join is a pair action (LLAMA-COST-007). The continue condition reads the links, the
-leash states and the health of other llamas from the snapshot. The goal tick reads the position of
-the head link from the snapshot. The envelope is the allowed delay of AIT-DEC-003 for the goal
-selection.
+**LLAMA-CAR-010** (`design`, semantic, fidelity: exact, envelope for the join, confidence: medium).
+The caravan goal is a decision. It applies in the AI step that computes it (AIT-LAG-002). The join
+is a pair action, with the envelope of LLAMA-COST-007. The continue condition reads the links, the
+leash states and the health of other llamas in the state of AIT-LAG-001. The goal tick reads the
+position of the head link in the same state.
 
 ## 10. Targets and the spit
 
@@ -618,8 +618,7 @@ gate, confidence: medium). The wolf goal of a llama is CGOAL-NEAR with these val
 
 `Q-WOLF`, the start query:
 
-- Set: the wolves whose boxes intersect the box of the mob grown by `F` on each axis. Snapshot of
-  the issue tick.
+- Set: the wolves whose boxes intersect the box of the mob grown by `F` on each axis.
 - Filter: no owner; CGOAL-NEAR for an attack target: alive, not a spectator, not invulnerable, not
   on the team of the mob; a feet distance of at most `max(F × v, 2)`, with `v` the visibility factor
   of the wolf (GOAL-QRY-002); a line of sight from the mob (GOAL-QRY-003).
@@ -849,26 +848,12 @@ caravan start condition of the llama is false. In that case the server skips `Q-
 condition draws no random value. Thus the skip gives the same state in each tick. When the set is
 empty, the caravan start costs nothing for each llama of the dimension.
 
-**LLAMA-COST-003** (`design`, semantic, fidelity: exact, confidence: medium). The caravan goal under
-sleep and wake (GOAL-WAKE-001 to GOAL-WAKE-008):
-
-- Start: no gate. A llama is busy while it is not leashed, not in a caravan, its caravan goal is
-  examined, and an anchor is in reach (LLAMA-COST-002). The cost of this test depends on the number
-  of anchors, not on the number of llamas. For each anchor, find the llamas whose grown boxes
-  intersect it, as GOAL-WAKE-015 does for a tempt.
-- Wake events: an anchor that enters the reach of a llama; a stop of a member of a caravan; an
-  unleash of a llama. A join and a stop occur in full evaluations that run.
-- Continue: while the goal runs, the llama is busy. Each full evaluation walks the chain, applies
-  the far rule and requests a path.
-
 **LLAMA-COST-004** (`design`, semantic, fidelity: distribution, confidence: medium). The wolf gate
 after a presence test. The server tests first that an untamed wolf has a box that intersects the box
 of the llama grown by `F`. Only then does it draw the gate of 1/8, and only after a pass does it run
 `Q-WOLF`. The result of `Q-WOLF` is empty without such a wolf, and the gate is independent of the
-query. Thus the chance of a start in each full evaluation is that of LLAMA-TGT-003. Under sleep and
-wake, the presence test is a part before the gate (GOAL-WAKE-003). The server keeps the set of the
-untamed wolves of each dimension. A wolf that enters the reach of a llama, or a wolf that loses its
-owner, is a wake event of that llama. When the set is empty, the wolf goal costs nothing.
+query. Thus the chance of a start in each full evaluation is that of LLAMA-TGT-003. The server keeps
+the set of the untamed wolves of each dimension. When the set is empty, the wolf goal costs nothing.
 
 The class is `distribution`, not `exact`, because the reference draws the gate in each examined full
 evaluation. With keyed random values (LLAMA-DEV-001), the draws differ from those of a server with
@@ -876,8 +861,7 @@ no presence test. The law of the start time is the same.
 
 **LLAMA-COST-005** (`design`, semantic, fidelity: exact, confidence: medium). Other parts:
 
-- Revenge start: own state only. A hit with a living attacker is wake event 1 of GOAL-WAKE-005. The
-  revenge goal, the wolf goal and the ranged attack make a llama busy while they run.
+- Revenge start: own state only. The start condition reads the hurt-by record of the llama.
 - Heal: when the health is equal to the maximal health, the heal of LLAMA-TICK-001 does nothing. A
   server can skip its draw then. When the health is less, the server can draw the tick of the next
   heal from the geometric law of the chance 1/900.
@@ -898,8 +882,8 @@ ticks:
 |-------|----------------|------------------|-----------------------------------------------|
 | entity box query, caravan | none | 1 | 0 |
 | entity box query, wolves | none | 1/8 on average | 0 |
-| player table, tempt (`Q-TEMPT`) | 1 | 1 | 1, or 0 under GOAL-WAKE-015 |
-| player table, look (`Q-LOOK`) | after the gate 0.02 | after the gate 0.02 | the same |
+| players of the dimension, tempt (`Q-TEMPT`) | 1 | 1 | 1 |
+| players of the dimension, look (`Q-LOOK`) | after the gate 0.02 | after the gate 0.02 | the same |
 | random position search | after the gate 1/60, idle time less than 100 | the same | the same |
 | own-state tests | float, panic, breed, follow, look around | the same, and the buck, the revenge, the ranged attack | the same |
 
@@ -908,8 +892,8 @@ draw and the tail draw. LLAMA-COST-005 removes the two draws for a llama with fu
 
 Thus the reference does about 11.25 entity box queries in each second for each idle llama, and none
 for a pig. The caravan box is about 4.5 times the volume of the wolf box. With the two indexes, an
-idle llama does the same queries as an idle pig. A llama is busy only near an anchor or an untamed
-wolf.
+idle llama does the same queries as an idle pig. A llama does more queries only while an anchor or an
+untamed wolf is in reach.
 
 The motion cost differs. A stroll of a llama is at about 0.033 blocks in each tick, about one
 quarter of the speed of a pig (LLAMA-GOAL-003). A stroll of the same length thus takes about four
@@ -928,23 +912,23 @@ independent of the thread count:
 2. The grant checks these conditions on the current state at the merge point: the anchor is not
    removed and has no tail; the follower is not leashed and not in a caravan; the follower is not
    the anchor.
-3. The proposals of one merge point are granted in the order of AIT-LAG-007. The first grant for an
-   anchor wins. Each later proposal for that anchor is stale (AIT-CPL-002, step 2). Its goal does
-   not start, and the follower tries again in its next full evaluation.
-4. A grant writes both links in one step. A new follower is an anchor A for the snapshots of the
-   next ticks, not for the proposals of the same merge point.
+3. The proposals of one merge point are granted in the order of AIT-CPL-002. The first grant for an
+   anchor wins. Each later proposal for that anchor fails its check (AIT-CPL-002, step 2). Its goal
+   does not start, and the follower tries again in its next full evaluation.
+4. A grant writes both links in one step. A new follower is an anchor A for each decision after
+   that merge point, not for the proposals of the same merge point.
 5. A stop is also a pair action. Its proposal names the follower and its former head. The grant
    clears the head link of the follower. In the same step, it clears the tail link of the former
-   head when that link names this follower. No condition makes the proposal stale. The grant
+   head when that link names this follower. No condition makes the proposal fail. The grant
    applies at the merge point, as the grant of a join does. It is not a write of PHY-CMP-015.
-6. The chain walks of LLAMA-CAR-003 and LLAMA-CAR-005 read the snapshot. They read at most 9 rows
-   each.
+6. The chain walks of LLAMA-CAR-003 and LLAMA-CAR-005 read the state of AIT-LAG-001. They read at
+   most 9 llamas each.
 
 The envelope: the shape of each caravan (which llama follows which) can differ from the reference
 when two llamas select one anchor in one tick. The reference then gives the anchor to the llama that
 ticks first; that order is not a rule. A break of a caravan travels down the chain one link in each
-full evaluation, with the extra delay of the snapshot. These invariants stay true. Each llama has at
-most one head link and one tail link. When the tail link of `b` names `a`, the head link of `a`
+full evaluation, with the extra delay of 1 tick of the merge point (AIT-CPL-001). These invariants
+stay true. Each llama has at most one head link and one tail link. When the tail link of `b` names `a`, the head link of `a`
 names `b`. Only the stale links of LLAMA-CAR-008 break this rule. The reference also changes both
 links of a stop in one step, so a grant keeps this invariant at each point of the tick.
 
@@ -976,8 +960,8 @@ Provenance: `design`. Kind: semantic. Fidelity: envelope. Confidence: medium.
 - **Reference:** a join writes the links at once, in the tick order. A llama that ticks later in the
   same tick sees the new links. It can then select another anchor in the same tick, or join the new
   follower.
-- **This server:** a stale join retries in the next full evaluation. A new follower is an anchor
-  only for the snapshots of later ticks.
+- **This server:** a join that fails its check retries in the next full evaluation. A new follower
+  is an anchor only for the decisions after the merge point of its grant.
 - **Visible to the client:** yes, rarely. A caravan of many llamas that form at one time can take a
   few more ticks to form, and its order can differ.
 

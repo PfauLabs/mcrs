@@ -57,7 +57,6 @@ The labels of `mob-goals.md`, sections 0.2 and 0.3, apply.
 | `WOLF-TICK` | the work of each tick that is not a goal |
 | `WOLF-HUNT` | the hunt of other mobs, and the flight from llamas |
 | `WOLF-DROP` | drops and experience |
-| `WOLF-WAKE` | the full evaluations that a wolf can skip |
 | `WOLF-COST` | the cost of a wolf, and the comparison to a pig |
 | `WOLF-DEV` | intentional deviations |
 
@@ -231,8 +230,7 @@ mate when all these conditions are true. This rule replaces ANIM-FOOD-004 for th
 - the partner does not have the sitting pose;
 - both are in love.
 
-Thus a wild wolf in love never finds a partner. Its breed goal never starts, but it is busy
-(GOAL-WAKE-004) until its love time ends.
+Thus a wild wolf in love never finds a partner. Its breed goal never starts.
 
 **WOLF-AGE-003** (`source_suggested`, semantic, confidence: high, fidelity: distribution). The child
 of a breed differs from ANIM-BREED-002 in these values:
@@ -525,53 +523,7 @@ adult that a player damaged in the last 100 ticks drops a uniform integer from 1
 that dies sends its death message to its owner, when the owner is a player online and the game rule
 `show_death_messages` is true. A wolf never despawns by the distance rules (ANIM-SAVE-001).
 
-## 12. Sleep, wake and cost
-
-### 12.1 The full evaluations that a wolf can skip
-
-**WOLF-WAKE-001** (`design`, semantic, confidence: medium, fidelity: exact). The rules of
-GOAL-WAKE-001 to GOAL-WAKE-008 apply to the wolf, with these additions. A full evaluation of a wolf
-is quiet only when the conditions of GOAL-WAKE-002 are true, and the probes of WOLF-WAKE-003 are all
-empty.
-
-**WOLF-WAKE-002** (`design`, semantic, confidence: medium, fidelity: distribution for the gates).
-The gates of the wolf (GOAL-WAKE-003):
-
-| Goal | `p` | Parts before the gate |
-|------|-----|-----------------------|
-| stroll | `1/60` | no passenger controls the wolf; the idle time is less than 100 |
-| look at a player | `0.02` | none |
-| look around | `0.02` | none |
-| leap | `1/3` | no controlling passenger; an attack target 2 to 4 blocks away; on the ground |
-| target goal, priority 4 | `1/5` | none |
-| target goals, priority 5 and 6 | `1/5` | the wolf is not tame |
-| target goal, priority 7 | `1/5` | none |
-
-The empty-probe rule of CGOAL-NEAR-011 applies to the four target goals.
-
-**WOLF-WAKE-003** (`design`, semantic, confidence: medium, fidelity: exact). The goals with no
-gate need a probe in each full evaluation. A wolf is busy when one probe is not empty:
-
-| Goal | Probe | Empty when |
-|------|-------|-----------|
-| avoid (priority 3) | the llama kind index, in the avoid box | the wolf is tame, or no llama kind intersects the box |
-| beg (priority 9) | the player table | no qualified player within 8 blocks holds `bone` or `wolf_food` |
-| target goal, priority 4 | the anger state | the anger target is none or is not a player, and the wolf is not angry at all players (CGOAL-RESET-ANGER-004) |
-| target goal, priority 5 | the prey index, in the search box | the wolf is tame, or no prey intersects the box |
-| target goal, priority 6 | the turtle index, in the search box | the wolf is tame, or no baby turtle on land intersects the box |
-| target goal, priority 7 | the skeleton kind index, in the search box | no skeleton kind intersects the box |
-
-The probe of priority 4 reads only the own state. A probe that is empty gives the same result as
-the query of the reference, because the query result is a subset of the probe result.
-
-**WOLF-WAKE-004** (`design`, semantic, confidence: medium, fidelity: exact). A wolf is also busy
-while one of these conditions is true: it has an attack target; a target goal of priority 1 to 7
-runs; the avoid, the leap, the melee, the follow owner or the beg goal runs; it is tame and its
-owner is present; it is in love or is a baby (GOAL-WAKE-004). These are its wake events, in
-addition to GOAL-WAKE-005: an alert of CGOAL-HURT-004 that sets its attack target, and a change of
-the tame state.
-
-### 12.2 Cost
+## 12. Cost
 
 **WOLF-COST-001** (`source_suggested`, semantic, confidence: high, fidelity: exact). The reference
 work of a wild adult wolf in passive mode, in each full evaluation (each second tick):
@@ -579,9 +531,9 @@ work of a wild adult wolf in passive mode, in each full evaluation (each second 
 | Part | Query | Cadence |
 |------|-------|---------|
 | avoid (3) | enumerate each llama kind in the box of the wolf grown by 24 horizontally and 3 vertically: about `48.6 × 6.85 × 48.6` blocks | each evaluation; no gate |
-| beg (9) | scan the player table; one ray for each qualified player within 8 blocks | each evaluation; no gate |
-| look (10) | scan the player table, with rays | when the gate `0.02` passes |
-| target 4 | scan the player table; the filter "angry at" comes before the range and the ray | gate `1/5` |
+| beg (9) | scan the players of the dimension; one ray for each qualified player within 8 blocks | each evaluation; no gate |
+| look (10) | scan the players of the dimension, with rays | when the gate `0.02` passes |
+| target 4 | scan the players of the dimension; the filter "angry at" comes before the range and the ray | gate `1/5` |
 | target 5 | enumerate each animal in the box grown by 16 on each axis: about `32.6 × 32.85 × 32.6` blocks | tame test, then gate `1/5` |
 | target 6 | enumerate each turtle in the same box | tame test, then gate `1/5` |
 | target 7 | enumerate each skeleton kind in the same box | gate `1/5` |
@@ -595,25 +547,38 @@ animals in each such box costs about `0.2 × n` type tests for target 5 alone, i
 evaluation.
 
 **WOLF-COST-002** (`design`, semantic, confidence: high, fidelity: exact). This server answers each
-query of WOLF-COST-001 with the probes of WOLF-WAKE-003. In passive mode each probe is empty. Then
-the work of a wolf in a full evaluation is:
+query of WOLF-COST-001 with a probe, by the shortcuts of CGOAL-NEAR-010, CGOAL-AVOID-007 and
+CGOAL-OWNER-009. When a probe is empty, the goal does not start and needs no other work:
+
+| Goal | Probe | Empty when |
+|------|-------|-----------|
+| avoid (priority 3) | the llama kind index, in the avoid box | the wolf is tame, or no llama kind intersects the box |
+| beg (priority 9) | the players of the dimension (AIT-CDN-002) | no qualified player within 8 blocks holds `bone` or `wolf_food` |
+| target goal, priority 4 | the anger state | the anger target is none or is not a player, and the wolf is not angry at all players (CGOAL-RESET-ANGER-004) |
+| target goal, priority 5 | the prey index, in the search box | the wolf is tame, or no prey intersects the box |
+| target goal, priority 6 | the turtle index, in the search box | the wolf is tame, or no baby turtle on land intersects the box |
+| target goal, priority 7 | the skeleton kind index, in the search box | no skeleton kind intersects the box |
+
+The probe of priority 4 reads only the own state. A probe that is empty gives the same result as
+the query of the reference, because the query result is a subset of the probe result.
+
+In passive mode each probe is empty. Then the work of a wolf in a full evaluation is:
 
 - four index probes: the llama kind index, the prey index, the turtle index and the skeleton kind
   index. Each probe reads the cells of a sparse index that the box intersects;
-- one read of the player table for the beg, as for the tempt of a pig. With no non-spectator player
-  in the dimension, this read is empty at once;
-- the gates of the stroll, the look and the look around, as for a pig, as waits (GOAL-WAKE-003).
+- one read of the players of the dimension for the beg, as for the tempt of a pig. With no
+  non-spectator player in the dimension, this read is empty at once;
+- the gates of the stroll, the look and the look around, as for a pig.
 
-With all probes empty and no wait due, the evaluation is quiet (WOLF-WAKE-001). The cost then
-equals the cost of a quiet pig, plus four probes. A server can do the probes for many wolves in one
-batch, because each probe reads only the index and the box of the wolf.
+The cost then equals the cost of a pig in passive mode, plus four probes. A server can do the probes
+for many wolves in one batch, because each probe reads only the index and the box of the wolf.
 
 **WOLF-COST-003** (`design`, semantic, confidence: medium, fidelity: exact). The comparison with an
 adult pig in passive mode (GOAL-STR-005):
 
 | Work in each full evaluation | Pig | Wolf, reference | Wolf, this server |
 |------------------------------|-----|-----------------|-------------------|
-| player table reads | 1 (tempt) | 1 (beg) + 0.2 (target 4) + look gate | 1 (beg), the target 4 probe reads only own state |
+| reads of the players of the dimension | 1 (tempt) | 1 (beg) + 0.2 (target 4) + look gate | 1 (beg), the target 4 probe reads only own state |
 | box enumerations | 0 | 1 + 0.6 on average | 0 |
 | index probes | 0 | 0 | 4 |
 | rays | 0 with no player near | 1 for each llama kind in range, each player in 8 blocks, each candidate of a passed gate | 0 in passive mode |

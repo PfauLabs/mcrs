@@ -11,8 +11,8 @@ This document states the shared brain rules. It contains no complete mob definit
 
 - **Brain**, **memory**, **sensor**, **behaviour**, **AI step**, **guidance**, **path** and
   **line of sight**: as [entity-ai-timing.md](entity-ai-timing.md), section 0.1, defines them.
-- **Decision**, **reflex**, **allowed delay**, `max_lag`: as
-  [entity-ai-timing.md](entity-ai-timing.md), sections 2 and 3, define them.
+- **Decision**, **reflex**: as [entity-ai-timing.md](entity-ai-timing.md), section 0.1, defines
+  them.
 - **Body**: the mob whose brain acts.
 - **Brain update**: one eligible execution of AIT-VAN-017 for the body.
 - **Memory kind**: an entry of the registry `memory_module_type`, with its value kind and its
@@ -350,26 +350,11 @@ A new route must first receive path-follow progress in the next AI step. A new l
 request can reach its control in the current AI step. Species selection outside the brain
 must not cause a second start pass in that update.
 
-**BRAIN-DES-005** (`design`, semantic, confidence: medium, fidelity: envelope).
-Sensor scans, behaviour starts, behaviour ticks and path searches are decisions (AIT-DEC-001). Their
-allowed delay (AIT-DEC-003, AIT-LAG-002) can move the tick boundaries of this specification:
-
-- each run of a sensor scan (BRAIN-VAN-010), by up to its period;
-- the update in which a behaviour starts, ticks or stops (BRAIN-VAN-028 through BRAIN-VAN-037);
-- the update in which an activity request applies (BRAIN-VAN-022 through BRAIN-VAN-025). The
-  request has the allowed delay of the brain start check or brain tick that issues it
-  (AIT-DEC-003). A schedule request has the allowed delay of the behaviour that reads the schedule;
-- the route of a walk start or a recompute (AIT-DEC-005).
-
-A duration counts from the application (AIT-LAG-010). A delay must not move these parts:
-
-- the eligibility of a brain update (BRAIN-VAN-005);
-- the expiry countdown and erasure (BRAIN-VAN-004);
-- the 21-tick minimum between accepted schedule requests (BRAIN-VAN-025), in game time between
-  the applications of those requests;
-- the save and load layout (BRAIN-VAN-006 through BRAIN-VAN-008);
-- the reflexes: path follow, look and jump controls (AIT-RFX-001), and flotation (BRAIN-VAN-038,
-  AIT-RFX-005).
+**BRAIN-DES-005** (`design`, semantic, confidence: medium, fidelity: exact).
+Sensor scans, behaviour starts, behaviour ticks, activity requests and path searches are decisions
+(AIT-DEC-001). Each decision applies in the brain update that computes it (AIT-LAG-002). Thus the
+split into decisions and reflexes moves no tick boundary of this specification. Path follow, the
+look and jump controls (AIT-RFX-001) and flotation (BRAIN-VAN-038, AIT-RFX-005) are reflexes.
 
 ## 3. Activities
 

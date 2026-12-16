@@ -22,8 +22,8 @@ document states what they compute.
   vector**, **jump input**, **travel step**, **f32**, **f64**, **widen**, **`f32(v)`**: as
   `entity-physics.md`, section 0.1, defines them.
 - **Mob**, **goal**, **path**, **path search**, **next node**, **guidance**, **path follower**,
-  **move control**, **jump control**, **follow range**, **decision**, **reflex**, **issue tick**,
-  **snapshot**, **order key**: as `entity-ai-timing.md`, section 0.1, defines them.
+  **move control**, **jump control**, **follow range**, **decision**, **reflex**, **order key**: as
+  `entity-ai-timing.md`, section 0.1, defines them.
 - **Block position**: the integer position `(floor(x), floor(y), floor(z))` of a point.
 - **Mob block position**: the block position of the position of a mob.
 - **Air**: a state of the block `air`, `cave_air` or `void_air`.
@@ -276,7 +276,7 @@ it runs. Such a change applies to the next search, not to a search that runs.
 ### 3.1 Inputs
 
 **PATH-NOD-010** (`source_suggested`, semantic, confidence: medium). The node evaluator reads these
-inputs of the mob at the issue tick of the search:
+inputs of the mob, at the point of the AI step in which the search runs (AIT-LAG-001):
 
 - the position, the box, the on-ground flag and the dimensions;
 - the step height (PHY-STP-001);
@@ -439,11 +439,11 @@ health 20 confirms the limit: 16 on hard, 12 on normal and 8 on easy.
 
 **PATH-NOD-009** (`source_suggested`, semantic, confidence: medium). A collision test of a box in
 the evaluator uses the block colliders of PHY-SHP and the world border. It does not use entity
-colliders. A shape that depends on the entity (PHY-SHP-003) uses the state of the mob at the issue
-tick: its fall distance, its shift key state and the bottom of its own box, not of the tested box.
+colliders. A shape that depends on the entity (PHY-SHP-003) uses the state of the mob when the search
+runs: its fall distance, its shift key state and the bottom of its own box, not of the tested box.
 The implementation can use `query::intersects` with `NoBodies` of `mcrs_minecraft_collision_query`.
 
-The sweep to a node `p` starts from the box of the mob at the issue tick. Let `v = (p.x - x + sx /
+The sweep to a node `p` starts from the box of the mob when the search runs. Let `v = (p.x - x + sx /
 2, p.y - y + sy / 2, p.z - z + sz / 2)`, where `(x, y, z)` is the position and `(sx, sy, sz)` the
 size of the box. Let `n = ceil(|v| / a)`, where `a` is the mean of the three sizes. When `n = 0`, the
 sweep finds no collision. Else multiply `v` by `f32(1.0F / n)`, widened, and move the box by `v` for
@@ -639,11 +639,12 @@ baby pig is not on the ground in its first tick. Experiment: give a mob a stroll
 request for an entity fail. The mob walks on to the end of the stroll path.
 
 **PATH-REQ-005** (`design`, semantic, confidence: medium). A request is a decision (AIT-DEC-001). The
-search runs on the snapshot of the issue tick, and PATH-REQ-004 applies the result at the
-application tick. A navigation has at most one pending request. A new request of a later issue
-tick replaces a pending request; the result of the replaced request is dropped. Until the
-application, the follower uses the current path. The storage of the target, the reach range and
-the resets of PATH-REQ-004 occur at the application.
+search runs at the point of the request in the AI step, on the state of AIT-LAG-001. PATH-REQ-004
+applies the result at that point (AIT-LAG-002). The storage of the target, the reach range and the
+resets of PATH-REQ-004 occur at the same point. The path follower of the same AI step uses the
+result only when the request comes before the follower. A request of a brain comes after the
+follower, so the follower uses its path in the next AI step (BRAIN-VAN-009). A recompute that waits
+follows PATH-RCP-002.
 
 ## 6. The path follower
 
@@ -651,7 +652,8 @@ the resets of PATH-REQ-004 occur at the application.
 follower runs in each tick in step 4 of AIT-VAN-001. It counts its ticks. It does these steps:
 
 1. If a recompute waits (PATH-RCP-002), check its wait condition. When the condition no longer
-   holds, issue the recompute as a request (PATH-REQ-005). The follower does no search.
+   holds, do the recompute as a request (PATH-REQ-005). The request is a decision at this point of
+   the AI step. Its result applies before step 2. The follower itself does no search.
 2. If the path is done or the navigation has no path, stop.
 3. If the mob can update a path (PATH-REQ-001, step 2), do the steps of PATH-FOL-002 and
    PATH-FOL-003.
@@ -804,7 +806,10 @@ result of the move control and the jump control in this way:
 
 - It runs in each tick in which the mob has a navigation. It runs after the decay of PHY-INP-003
   and before the jump and the travel step of PHY-ORD-002.
-- It runs in step 3 of AIT-LAG-012. This is before the decision run of the tick.
+- It runs at its place in step 2 of AIT-LAG-012. The path follower runs in step 4 of AIT-VAN-001.
+  The move control and the jump control run in step 6.
+- The path follower uses the decisions of step 3 of AIT-VAN-001. The move control and the jump
+  control use the decisions of steps 3 and 5.
 - The sideways input is the value at the start of the tick, before the decay of PHY-INP-003,
   multiplied by `0.98F` once, as an f32 operation. The guidance does not decay it a second time.
   For example, a sideways input of `1.0F` at the start of the tick is `0.98F` after the guidance,
@@ -817,9 +822,9 @@ result of the move control and the jump control in this way:
 The sideways input is the same f32 operation on the same value as in PHY-ORD-002. Thus the result is
 bit-equal to PHY-ORD-002.
 
-The position, the on-ground flag and the box that the guidance reads are the values at the start of
-the tick. The base tick and the jump delay do not change them, so they are the values of step 4 of
-PHY-ORD-002.
+The position, the on-ground flag and the box that the guidance reads are the values at its place in
+the AI step. A decision of step 3 of AIT-VAN-001 can change them before the guidance, for example
+a teleport to the owner (CGOAL-OWNER-005).
 
 A zombified piglin with the speed modifier 1 and `movement_speed` 0.23 sets the speed and the
 forward input to 0.23. On a block with the friction `0.6F`, it walks at about 0.1165 blocks in each
@@ -854,12 +859,11 @@ The end of the path drops a waiting recompute: the path is done, the follower dr
 stops it. PATH-DEV-009 records the reference.
 
 **PATH-RCP-003** (`design`, semantic, confidence: medium). This server checks the trigger of
-PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The block changes are the
-`BlockPlaced` messages of `T`, with their old and new states; the system `stir_changed_blocks`
-already reads them. The check reads the guidance state at the start of `T + 1`. It tests each
-navigating mob of the dimension against each change, with no index. The recompute is a request
-with the issue tick `T + 1` (PATH-REQ-005). The tick of the last recompute of PATH-RCP-002 is the
-issue tick of the request. Section 13 records the difference from the reference as PATH-DEV-004.
+PATH-RCP-001 for the block changes of tick `T` at tick `T + 1`. The check uses the old and the new
+state of each change of `T`. It reads the guidance state at the start of `T + 1`. It tests each
+navigating mob of the dimension against each change, with no index. The recompute is a request in
+the AI step of the mob in tick `T + 1` (PATH-REQ-005). The tick of the last recompute of
+PATH-RCP-002 is `T + 1`. Section 13 records the difference from the reference as PATH-DEV-004.
 
 The goals and the behaviours give the other recompute triggers (AIT-VAN-015). The follower gives the
 stuck and the timeout triggers (PATH-FOL-003, PATH-FOL-004). This document does not add a
@@ -870,9 +874,9 @@ trigger.
 **PATH-DET-001** (`design`, semantic, confidence: high). A path search is a function of these
 inputs only:
 
-- the blocks of the snapshot of its issue tick (AIT-LAG-001), read through the search region;
-- the path type table of the tags of that tick (PATH-PRF-002);
-- the inputs of the mob of PATH-NOD-010, from the snapshot;
+- the blocks as AIT-LAG-001 states, read through the search region;
+- the path type table of the tags of the tick of the search (PATH-PRF-002);
+- the inputs of the mob of PATH-NOD-010;
 - the request: the targets, the reach range, `L` and the node multiplier;
 - the difficulty and the attack target, for the fall limit.
 
@@ -881,7 +885,8 @@ the same path on 1 thread and on N threads, in each division of the world into c
 order of the searches.
 
 **PATH-DET-002** (`design`, semantic, confidence: high). The search, the request and the recompute
-are decisions of the decision run (AIT-DEC-001), with the allowed delay of AIT-DEC-005. The follower,
+are decisions of the decision run (AIT-DEC-001). They apply in the AI step that computes them
+(AIT-LAG-002). The follower,
 the move control and the jump control are reflexes (AIT-RFX-001). They run in the hot tick and
 read the state of AIT-SPL-002. The block reads of the follower and the move control use the copy of
 PHY-CMP-009. A search runs to its node budget (PATH-SRC-001) or to its end in the decision run of one tick. It
@@ -893,20 +898,20 @@ search uses the full block position as its key. Section 13 records these choices
 PATH-DEV-002.
 
 **PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
-run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
-issue tick plus 1 (AIT-LAG-002).
+run of the AI step of the mob, on the state of AIT-LAG-001. The result applies at the point of the
+request in the same AI step (AIT-LAG-002, PATH-REQ-005).
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.
 Each mob with an AI has an entry, also when it has no path; a mob with `NoAI:1b` has none.
 `Navigation` holds the path, the stored target, the reach range, `L`, the speed modifier, the move
 operation, the wanted position, the timers of PATH-FOL-003 and PATH-FOL-004, the recompute state of
-PATH-RCP-002 and the pending request of PATH-REQ-005. `EntityRows::move_rows` moves the entry with
+PATH-RCP-002. `EntityRows::move_rows` moves the entry with
 its row. A despawn of the row removes the entry. The `BTreeMap` keeps the order of the entries
 independent of the thread count.
 
 **PATH-DET-006** (`design`, semantic, confidence: high). A mob whose navigation has a path that is
-not done, a pending request or a waiting recompute does not rest (`physics-architecture.md`,
+not done or a waiting recompute does not rest (`physics-architecture.md`,
 section 6.3). The guidance clears the rest state of the row in each such tick. Else the pass skips
 the follower of a resting row.
 
@@ -931,8 +936,8 @@ and caches:
   table stores the top because `CollisionTable` keeps only the context class of a state with a
   shape that depends on the entity. The build reads the definitions and the block tags, beside
   `build_tables` of `entity_physics_plugin.rs`, which already builds again when the registries
-  change. The search of PATH-DET-004 reads the table of its issue tick, so step G4 needs no
-  version for each snapshot (`physics-architecture.md`, section 15, question 65).
+  change. The search of PATH-DET-004 reads the table of the tick of the search, so step G4 needs
+  no version for each search (`physics-architecture.md`, section 15, question 65).
 - For each search, a cache of section references with their masks, of 64 entries
   (`physics-architecture.md`, section 6.7). `BlockWorld::section` builds the masks from the
   palette in each call, so the search must not call it for each block read.
@@ -947,7 +952,8 @@ and caches:
 - For each search, the nodes in an arena with a map from the position to the node, and the open set
   of PATH-SRC-005. The arena and the maps are cleared, not freed, between searches on one thread.
 
-A cache that lives longer than one search must give the same values as the snapshot of the search.
+A cache that lives longer than one search must give the same values as the blocks that the search
+reads (PATH-DET-001).
 The implementation must not keep a path type cache of the whole dimension (PATH-DEV-003).
 
 **PATH-PRF-003** (`design`, semantic, confidence: medium). The follower and the move control do a
@@ -1007,14 +1013,14 @@ only where the reference depends on an order that is not part of the world, or o
 - **Rule:** PATH-RCP-003.
 - **Reference:** the trigger runs inside the block change, in the same tick, and the recompute reads
   the world at that time.
-- **Visible to the client:** no, within AIT-DEV-001. The check of the trigger and the request each
-  add 1 tick. Thus, when the reference runs the recompute inside the block change, the new path
-  applies 2 ticks later. When the reference makes the recompute wait (PATH-RCP-002, step 1), the
-  shift is 1 or 2 ticks. The tick of the last recompute can be 1 tick late, so the wait can also
+- **Visible to the client:** yes, rarely. The check of the trigger adds 1 tick. The request adds
+  no tick (PATH-REQ-005). The reference can run the recompute inside the block change. Then the
+  shift of the new path is 1 tick when the change comes before the tick of the mob in `T`, else 0.
+  When the reference makes the recompute wait (PATH-RCP-002, step 1), the shift is 0 or 1 tick. The tick of the last recompute can be 1 tick late, so the wait can also
   end 1 tick late. When the mob cannot update a path at the check, the recompute waits until it
   can, as in the reference.
-- **Test:** as AIT-DEV-001: a differential test accepts a shift of the new path of 1 or 2 ticks.
-  It accepts a longer shift only when the mob cannot update a path in a tick of that shift.
+- **Test:** a differential test accepts a shift of the new path of 0 or 1 tick. It accepts a
+  longer shift only when the mob cannot update a path in a tick of that shift.
 
 ### PATH-DEV-005: Fence gates by the tag
 

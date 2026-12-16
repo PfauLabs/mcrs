@@ -15,7 +15,7 @@ The rules state results, not algorithms. Each rule has a fidelity class (GOAL se
 
 - The terms of `mob-goals.md`, section 0.1, apply. Examples are **goal list**, **target list**,
   **priority**, **examined**, **evaluation goal**, **per-tick goal**, **evaluation unit**, **gate**,
-  **wait**, **qualified player**, **visibility factor**, **line of sight check**, **feet point**,
+  **qualified player**, **visibility factor**, **line of sight check**, **feet point**,
   **eye point**, **feet distance**, **order key**, **world query**, **keyed random value**.
 - **Stored target**: the one entity that a mob keeps as its target, or none.
 - **Valid target test**: a test of an entity for one mob. It is false for a player in the game mode
@@ -186,7 +186,7 @@ examined (AIT-VAN-011).
 when the type set is not the players:
 
 - Set: the entities of the type set whose box intersects the box of the mob grown by `d` on each of
-  the three axes. Snapshot of the issue tick.
+  the three axes.
 - Filter: the combat test with the range `d`, with the visibility, with the line of sight.
 - Select: the smallest distance from the point `(x, e, z)` to the feet point of the candidate. `x`
   and `z` are those of the feet point of the mob, and `e` is the `y` of its eye point.
@@ -266,24 +266,24 @@ the result of `Q-NEAREST` equal:
   result. The rays that are not done do not change the result.
 
 **CGOAL-NEAR-011** (`design`, semantic, confidence: medium, fidelity: distribution). The gate of
-CGOAL-NEAR-004 is a gate of GOAL-WAKE-003, with `p = 1 / ceil(r / 2)`. The goal is eligible when it
-is examined, and, for the non-tame variant, the mob is not tame. These additional rules apply:
+CGOAL-NEAR-004 passes with the chance `1 / ceil(r / 2)`. The goal draws it in each full evaluation
+in which the goal is examined. For the non-tame variant, the mob must also not be tame. The gate and
+the query are independent. While the index probe of the box is empty, a pass of the gate gives no
+result. Thus the implementation can skip the draw of the gate while the probe is empty.
 
-- While the index probe of the box is empty, the gate has no effect: a pass gives no result. The
-  implementation can end the wait and draw no new wait.
-- In the first full evaluation in which the probe is not empty, the goal draws a new wait.
-
+Each draw is a keyed random value (AIT-LAG-008), so a skipped draw does not change the other draws.
 The geometric law has no memory. Thus the evaluation of the first start has the law of the
-reference. The probe is a part of each full evaluation of the mob. It is not a wake event.
+reference.
 
 **CGOAL-NEAR-012** (`design`, semantic, confidence: medium, fidelity: exact). Place of each part:
 
-- the start condition and the query: a decision (AIT-DEC-001). It reads the snapshot;
-- the continue condition: a decision. It reads the snapshot and casts at most one ray;
+- the start condition and the query: a decision (AIT-DEC-001). It reads the state of AIT-LAG-001;
+- the continue condition: a decision. It reads the state of AIT-LAG-001 and casts at most one ray;
 - the start action and the continue write: the attack target of the own mob only.
 
-The start of a target goal and the melee start check of the same full evaluation read the same
-attack target. The target list runs before the goal list (GOAL-FRM-001).
+Each of these decisions applies in the AI step that computes it (AIT-LAG-002). The target list runs
+before the goal list (GOAL-FRM-001). Thus the melee start check of a full evaluation reads the
+attack target that the target list set in the same full evaluation.
 
 ## 2. The hurt-by record and the hurt-by target goal
 
@@ -352,15 +352,13 @@ attack target stays until a goal of the receiver changes it.
 **CGOAL-HURT-005** (`design`, semantic, confidence: medium, fidelity: envelope). The alert is the
 pair action "alert" of AIT-CPL-004. The proposer is the mob of the hurt-by goal. The grant checks
 each receiver again: it is alive, of the same type, and has no attack target now. The envelope: the
-receivers see the new attack target in the same tick as the proposer, or at most `max_lag` ticks
-later (AIT-LAG-002).
+receivers get the new attack target at the merge point of the next tick (AIT-CPL-001, AIT-DEV-005).
 
 ### 2.1 Work of the hurt-by goal
 
 **CGOAL-HURT-006** (`design`, semantic, confidence: high, fidelity: exact). The start condition
 reads only the own hurt-by record and the kept attack time, until the attack time differs. Thus it
-is cheap in each full evaluation. A change of the record is a hit, which is wake event 1 of
-GOAL-WAKE-005. The alert reads one box query of the own type, one time for each start. Its box spans
+is cheap in each full evaluation. The alert reads one box query of the own type, one time for each start. Its box spans
 `2d + 1` blocks horizontally and 21 blocks vertically. An index of the entities of each type
 answers it. The continue condition casts at most one ray in each full evaluation.
 
@@ -472,7 +470,7 @@ reference costs of the goal:
 **CGOAL-MELEE-010** Place of each part (AIT-RFX-003): the cooldown, the reach test, the ray of the
 hit, the hit and the look target are a reflex. The start check and each path request are decisions.
 The path timer is a part of the decision state: the reflex counts it down, and the decision reads it
-at its issue tick. A melee hit changes another entity. It is a hit of DMG section 3, and DMG-ORD-001
+(AIT-LAG-001). A melee hit changes another entity. It is a hit of DMG section 3, and DMG-ORD-001
 states its place in the tick: the apply step of PHY-CMP-015.
 
 Provenance: `design`. Kind: semantic. Fidelity: exact. Confidence: medium.
@@ -499,10 +497,9 @@ evaluation goal with one parameter, the vertical speed `y0`. It keeps a target.
 The chance 1 in 3 is the chance 1 in 5 ticks of AIT-VAN-003. The goal stops in the first full
 evaluation after the mob lands.
 
-**CGOAL-LEAP-002** (`design`, semantic, confidence: medium, fidelity: envelope). The start of the
-leap is a decision. Its velocity write applies at the application of the decision (AIT-LAG-002). The
-envelope: the velocity write occurs 1 to `max_lag` ticks after the issue tick, and it uses the
-velocity of the mob at the application. The leap reads no world query. Its cost is one distance and
+**CGOAL-LEAP-002** (`design`, semantic, confidence: medium, fidelity: exact). The start of the
+leap is a decision. Its velocity write applies in the AI step that computes it (AIT-LAG-002). The
+write uses the velocity of the mob at that point of the AI step. The leap reads no world query. Its cost is one distance and
 one draw in each full evaluation in which the mob has an attack target at 2 to 4 blocks.
 
 ### 3.3 The ranged attack goal
@@ -560,7 +557,7 @@ entity to avoid and a path.
 **CGOAL-AVOID-002** (`source_suggested`, semantic, confidence: high, fidelity: exact). `Q-AVOID`:
 
 - Set: the entities of the type set whose box intersects the box of the mob grown by `D` on the `x`
-  and `z` axes and by 3 on the `y` axis. Snapshot of the issue tick.
+  and `z` axes and by 3 on the `y` axis.
 - Filter: the combat test (CGOAL-NEAR-002) with the range `D`, the visibility and the line of
   sight. The filter of step 3 is the filter of the goal.
 - Select: the smallest feet distance.
@@ -639,10 +636,10 @@ the result equal:
 The order of the random draws changes. With keyed random values (AIT-LAG-008) each draw has its own
 key, so the law of each result stays equal. The fidelity of the draws is `distribution`.
 
-**CGOAL-AVOID-008** (`design`, semantic, confidence: medium, fidelity: envelope). The start
+**CGOAL-AVOID-008** (`design`, semantic, confidence: medium, fidelity: exact). The start
 condition, the away search and the path search are one decision (AIT-DEC-001). The goal tick is a
-decision too. It writes only the speed modifier of the own navigation. The envelope is the allowed
-delay of AIT-DEC-003 for a random position.
+decision too. It writes only the speed modifier of the own navigation. Each decision applies in the
+AI step that computes it (AIT-LAG-002).
 
 ## 5. Anger of a neutral mob
 
@@ -749,8 +746,7 @@ owner-hurt target goal is the same goal with these changes:
 
 **CGOAL-OWNER-003** (`design`, semantic, confidence: high, fidelity: exact). Cost: the first
 condition is a test of the own state. A wild mob ends the start condition there. A tame mob reads
-two records of its owner. A change of these records is an event of the owner. The single-candidate
-test casts at most one ray.
+two records of its owner. The single-candidate test casts at most one ray.
 
 ### 6.2 Follow the owner
 
@@ -849,17 +845,12 @@ equal:
 - Else sort the players in range by the feet distance and do the rays in that order. The first
   player with a true ray is the result. Then do the item test of that player only.
 
-The wake rule of GOAL-WAKE-015 applies: a qualified player with an interesting item in range makes
-the mob busy. Else the beg goal does not need a full evaluation.
-
 ### 6.5 Work of the owner goals
 
-**CGOAL-OWNER-010** (`design`, semantic, confidence: medium, fidelity: envelope). Each start, tick
-and continue of the goals of this section is a decision. The teleport changes the position of the
-own mob. It is a move of the own row, not a pair action. It applies at the application of the
-decision, and the hot tick checks the collision of CGOAL-OWNER-005 again at the application. When
-the check fails at the application, the teleport does not occur. The envelope is the allowed delay
-of AIT-DEC-003 for a path search.
+**CGOAL-OWNER-010** (`design`, semantic, confidence: medium, fidelity: exact). Each start, tick
+and continue of the goals of this section is a decision. Each decision applies in the AI step that
+computes it (AIT-LAG-002). The teleport changes the position of the own mob, so it is not a pair
+action. The collision test of CGOAL-OWNER-005 and the move read the same state of AIT-LAG-001.
 
 ## 8. Intentional deviations
 
