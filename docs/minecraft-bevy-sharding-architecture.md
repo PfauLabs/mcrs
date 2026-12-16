@@ -164,15 +164,14 @@ Tile
     the work unit of the entity domain, and the replication tile of the Muxer
 
 Cell
-    Unit of placement: a part of a world that can run in another thread,
-    process or machine (cells.md)
+    Unit of placement: one world that can run on a thread of its own
 ```
 
-Where cells run, and how a player sees and simulates the world, is in `cells.md`: cells, the cell tree, the Muxer, the data layer and stages. How entities tick inside a world is in `physics-architecture.md`.
+The stages and the simplest server are in `cells.md`. How entities tick inside a world is in `physics-architecture.md`.
 
 A tile is a work unit, not a causal unit. A cell is a placement unit; it is not the unit of parallel work inside a process.
 
-The term **region file** is reserved for Anvil storage. Do not use `region` for simulation partitions. A `cell` is only a unit of placement (`cells.md`), never a causal partition.
+The term **region file** is reserved for Anvil storage. Do not use `region` for simulation partitions. A `cell` is only a unit of placement, never a causal partition.
 
 The only term for a simulation partition is **Shard**.
 
@@ -246,7 +245,7 @@ deferred effects (PHY-INV-015). This gives the entity domain three properties:
 - The causal unit is one entity for one tick. A vehicle and its passengers are one unit, because a
   passenger reads the new state of its vehicle.
 - The entity pass is one parallel map. It needs no islands, no merge or split, and no locks.
-- The result does not depend on the order, the thread count, the tasks or the cells.
+- The result does not depend on the order, the thread count or the tasks.
 
 What a shard did for entities, other units now do:
 
@@ -254,7 +253,7 @@ What a shard did for entities, other units now do:
 |------|------|
 | Memory locality and the work unit | the tile: 2 × 2 columns, full height |
 | Load balance | tasks: batches of tiles, or batches of `par_iter_mut` |
-| Placement in another process | the cell (`cells.md`) |
+| Placement on another thread | the cell |
 | Targeting, sensing, pathfinding | the mob: one parallel pass over the mobs in the tick, each mob writes only itself |
 
 Interactions that write another entity (a hit, a knockback, a pickup) are deferred effects. They
@@ -268,9 +267,6 @@ zones touch (PHY-CMP-018), and explosion groups around primed TNT that explodes 
 
 The order key of every rule above is the persisted UUID of PHY-CMP-013, not the network id,
 which an implementation gives per cell and does not save.
-
-The exact-parity mode does not use the start-of-tick rules. It ticks the entities in sequence, in
-the order in which they entered the tick list, over the same store and kernel.
 
 ---
 
@@ -421,7 +417,7 @@ The world view is a trait the host implements for its own storage: block state g
 
 Given the same state, view, messages and policy, a step returns the same writes and messages. A shard's random source is part of its state.
 
-The ordering policy and the shard layout are inputs, never assumptions. One shard covering the whole world, up to its full extent of 30 million blocks, with the vanilla ordering policy is the exact-parity mode, and it runs through the same code path as the sharded mode.
+The ordering policy and the shard layout are inputs, never assumptions.
 
 ## Driver
 
@@ -450,7 +446,7 @@ A step can also read only a frozen view and write only its own item. Then the dr
 
 Inside the tick, the engine's driver is Bevy. There is no task graph, worker scheduler or dependency analyser of our own between systems.
 
-Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers (`physics-architecture.md` §3.9). Bevy stays the scheduler between systems.
+Inside one system, a domain can run its tile tasks with dependency counters: a task starts when the tasks it reads from have ended, and each ending task decrements the counters of its dependents. The counters live for one tick, on the Bevy compute pool. The entity domain uses them to overlap the sequential groups, the movement checks and the main pass, and the block domain to drive its colour phases without global barriers. Bevy stays the scheduler between systems.
 
 - Shards are data: an index or a component per domain.
 - One system per domain steps every shard of that domain, in parallel across shards (`par_iter` or similar).
@@ -525,8 +521,6 @@ DespawnEntity
 
 This makes cross-shard causality explicit. Messages are applied in a stable sorted order at a sync point, so the result does not depend on which shard finished first.
 
-The cells of one world follow the same rule. `cells.md` section 4 lists the message and the delay of each domain across a cell boundary.
-
 ---
 
 # 16. Mutation and Commit Model
@@ -579,7 +573,6 @@ Parallel map: each entity reads the frozen state, writes its own components,
 Collider groups, main pass, explosion groups;
 writes to other entities applied in one apply step after the pass of T
 by (target key, writer key, write tick, sequence);
-a write from another cell joins the apply step of T+1;
 claims arbitrated after the block step
         |
         v

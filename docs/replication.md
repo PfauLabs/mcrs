@@ -4,8 +4,8 @@ This document describes how the Muxer sends the entities of a world to its clien
 10,000 players in one world, with the vanilla client and the vanilla protocol. The design changes
 only the server.
 
-It extends `cells.md`. The Muxer, the cells, the links and the placements stay as that document
-defines them. The engine does not know Minecraft: the game supplies the codec (section 7.3).
+The Muxer, the links and the placements stay as `mcrs_engine_muxer` and `mcrs_engine_link`
+define them. The engine does not know Minecraft: the game supplies the codec (section 7.3).
 
 ---
 
@@ -179,7 +179,7 @@ A tile is a square of columns, 2 × 2 by default. Tile edges align with the mini
 cell tree, so one cell owns each tile. The tile size is a parameter. A large tile sends more
 subjects that the viewer does not need. A small tile gives more subscriptions.
 
-A tile stream works as the version stream of a chunk (`cells.md`, section 6). It is a snapshot
+A tile stream works as the version stream of a chunk (`mcrs_engine_muxer::ChunkStream`). It is a snapshot
 and the deltas after it, merged by tick. A new subscriber gets the spawn bundles of the tile, then
 its deltas.
 
@@ -376,7 +376,7 @@ The PROXY protocol v2 keeps the address of the client.
   O(local viewers × subscriptions) references.
 - No term is N². The density hits the cap, not N.
 - The Coordinator keeps the map from session to edge to owner cell. The edge sends the input of a
-  player to the owner cell. The input applies at the sync point (`cells.md`, section 4).
+  player to the owner cell. The input applies at the start of the next tick of that cell.
 - Random placement of connections makes each edge subscribe to almost all active tiles. This is
   acceptable up to about 32 edges. Above that, place connections by region or add relays.
 

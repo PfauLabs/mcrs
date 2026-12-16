@@ -8,7 +8,7 @@ This note states how a command finds and changes players in every dimension. The
 ## The problem
 
 Each dimension runs in its own world, a cell of the coordinator. No part reads or writes the
-state of another part (`cells.md`, section 2). A command can select players of all dimensions
+state of another part (`CLAUDE.md`, "Crossing a boundary"). A command can select players of all dimensions
 and move a player from one world to another. Thus a command runs in one world, and its effects
 on other worlds are messages.
 

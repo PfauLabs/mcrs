@@ -24,17 +24,13 @@ current path, and its own issue decides who writes it.
 | Question | Decision | Section |
 |----------|----------|---------|
 | Hot-loop model | Jacobi tick: each entity reads a frozen start-of-tick state and writes only its own components. The entity pass is one parallel map (`MotionStep` with `par_iter_mut`), with no islands and no locks | §3 |
-| Work inside one system | per-tile dependency counters for the groups and the players: a task starts when the tasks it reads from are done. Bevy stays the scheduler between systems | §3.9 |
-| Sequential groups | collider groups (PHY-CMP-018) and explosion groups (PHY-CMP-020), found from the start-of-tick state; both start at the beginning of `Simulate` and overlap the main pass | §3.5 |
-| Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014); a sequential group is one unit | §3.5, §3.6 |
+| Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014) | §3.6 |
 | Order key | the persisted UUID of PHY-CMP-013, never the network id | §4 |
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
 | Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick, one tick later from another cell (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
-| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; the snapshot is the start-of-tick state; a decision applies in the next tick; proposals per component; `max_lag` 2 is the margin of a hold time; the exact-parity mode applies a decision at once | §5 |
+| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; the snapshot is the start-of-tick state; a decision applies in the next tick; proposals per component; `max_lag` 2 is the margin of a hold time | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
-| Partition | one world per dimension in a process; tiles as work units; cells for placement across processes | §7 |
-| Block domain | block tiles of 4 × 4 columns, 2 × 2 colours, dependency-driven phases, region-only access, undo and re-run for chains that leave the region | §7.4, §7.5 |
 | Players | L0 and L1 on the network threads, per connection in stream order; L2 in the world before the entity pass, so entities see the moves of this tick (PHY-CMP-021); the server copy follows PHY-CMP-023 | §8 |
 
 ### 0.1 Non-goals
@@ -51,8 +47,6 @@ them:
 - deleting projectiles after a number of chunk loads (§5.1 defers instead);
 - pathfinding that reads the live world from another thread (racy; mobs wait in place);
 - ignoring "moved too quickly" while the server lags;
-- a null or air value for a reference across a partition (§7.3 reads the start-of-tick state);
-- foreign chunks as solid walls (§7.3 uses halos);
 - double-buffered blocks (about 1 ms gained for about 10 core-ms per tick) and speculative ray
   tracing for explosions.
 
@@ -78,26 +72,24 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Own player tick, re-application, the query of PHY-SHP-012, the velocity of PHY-SRV-008, the teleport of PHY-SRV-010 | exact | PHY-CMP-005, PHY-NUM-001..007 | f64 operations with the listed f32 operations of PHY-NUM-003 and PHY-NUM-007, the sine table of PHY-NUM-005 and a raw f32 yaw; no tolerance |
 | Server-simulated motion | semantic, 1e-6 per tick | PHY-CMP-006, PHY-DEV-001 | optional f32 batch in air |
 | Discrete results | exact | PHY-CMP-007 | the batch never decides them |
-| Colliders | start of tick; hard colliders after the pre-pass | PHY-CMP-008, PHY-CMP-018, PHY-DEV-002 | §3.5 |
+| Colliders | start of tick; hard colliders after the pre-pass | PHY-CMP-008, PHY-CMP-018, PHY-DEV-002 | planned |
 | Blocks | end of the previous tick | PHY-CMP-009/010/011, PHY-DEV-003 | physics runs before every block write |
 | Push | start of tick, sum in key order | PHY-CMP-012, PHY-CMP-013, PHY-CMP-024, PHY-DEV-004 | a gather over the grid |
 | Crowd damage random value | a stream of (key, tick) | PHY-CMP-014, PHY-DEV-006 | no shared random source in the pass |
 | Writes to other entities | apply step after the pass of the same tick, in key order; one tick later from another cell | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
 | Claims | once per tick after the block domain; `command < entity < block`; several grants to one winner in the order of the target keys | PHY-CMP-017 | binned arbitration (§3.7) |
-| Item phase | an offset 0–3 from the UUID | PHY-CMP-016, PHY-DEV-007 | §6.6 |
+| Item phase | an offset 0–3 from the UUID | PHY-CMP-016, PHY-DEV-007 | planned |
 | Push cap | mutual top-`K`, only with `max_entity_cramming` 0 | PHY-CMP-019, PHY-DEV-008 | §3.3 |
-| Explosions | sequential groups in UUID order; rays of one explosion in parallel with keyed random values; opt-in wave mode for groups larger than `N`; other exploders as writes at `T + 1` | PHY-EXP-001..003, PHY-CMP-020, PHY-CMP-022, PHY-DEV-009..011 | §3.5 |
+| Explosions | sequential groups in UUID order; rays of one explosion in parallel with keyed random values; opt-in wave mode for groups larger than `N`; other exploders as writes at `T + 1` | PHY-EXP-001..003, PHY-CMP-020, PHY-CMP-022, PHY-DEV-009..011 | planned |
 | Block domain on entities | same tick, after the entity pass, in block order | PHY-BLK-001/002 | §3.7 |
 | Riding player | the vehicle writes its position; the client gives only the rotation | PHY-SRV-011 | §3.6 |
-| Start-of-tick state of a player | the state after the moves of this tick are accepted | PHY-CMP-021 (PHY-DEV-012 is the alternative, not used) | `predict` before the main pass (§3.9, §8.2) |
+| Start-of-tick state of a player | the state after the moves of this tick are accepted | PHY-CMP-021 (PHY-DEV-012 is the alternative, not used) | `predict` before the main pass (§8.2) |
 | Server copy of a player | jump at move handling; pushes and impulses from the pass; then 0.98 decay, small components to zero, block effects, own push | PHY-CMP-023, PHY-SRV-004, PHY-GRV-009, PHY-PSH-008 | §8.6 |
 | Mount trees | one unit, root first | PHY-ORD-014 | §3.6 |
-| Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | rest per tile (§6.6) |
+| Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | planned |
 | Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count, task split or cell layout |
-| Exact-parity mode | one world, sequential, live | PHY-ORD-010/011, PHY-PSH-006 | §3.8 |
 | AI timing | reflexes, the delay of 1 tick, hold times | AIT | §5 |
 | Push on the own player | bounded input, superset of pushers, kept positions | MVC-UNC-004..007, MVC-PRED-019 | §8.4 |
-| Block work | semantic level; chains whole in one partition; footprint bounds of Tables 1–7 | SIM-MODEL-006, 009, 102(a), 106, SIM-RND-001 | §7.4, §7.5 |
 | Raids | in `DomainInput`, after the proposal grants, before the entity pass | AIT-CPL-006 | `DomainInput` (§3.7) |
 
 ## 3. The hot loop
@@ -137,7 +129,7 @@ source.
 |-------|---------------------|---------------|
 | Blocks | by order: no block write between the freeze and `WorldWrite`; explosion groups write only into an overlay until `WorldWrite` | zero; a schedule test holds the order |
 | Bodies and positions of other entities | `BodyGrid` of the previous tick; its owner system updates it before the pass, and the pass does not write it | one update for each mover, spawn and despawn (§3.4) |
-| Hard colliders | `ColliderEnds`, ready per tile | §3.5 |
+| Hard colliders | `ColliderEnds`, ready per tile | planned |
 | Own components | read and written in place; no other entity reads them during the pass | zero |
 
 ### 3.3 Jacobi against interaction islands
@@ -149,7 +141,7 @@ source.
 | Wall time of the pass, 32 cores | ~7 ms | ≥ 37 ms in a dense area |
 | Parity gained | none needed (PHY-DEV-002/003/004) | closer to the reference order, which no policy requires |
 
-Decision: Jacobi. Islands stay only in the sequential exact-parity mode (§3.8).
+Decision: Jacobi.
 
 ### 3.4 The body grid and its owner system
 
@@ -185,48 +177,6 @@ the tick ran on one thread: the install of the tile grids (~0.9 ms), the serial 
 and the tile moves of the row design. In a tick of the bench, ~26k walkers move, ~2k standing walkers are awake,
 ~23k walkers rest, and of the 50k items 12.5k skip their tick at rest and 37.5k run the rest tick
 of PHY-ORD-005 without a move. Each living entity runs the push in each tick.
-
-### 3.5 Sequential groups
-
-Two rules make a small set of entities tick in sequence, in UUID order. The grid update finds the
-groups from `F_T`, so the set of groups does not depend on the thread count or the layout. Each
-group is one task. Both kinds start at the beginning of `Simulate` and overlap the main pass,
-through the per-tile dependency counters of §3.9.
-
-| | Collider group (PHY-CMP-018) | Explosion group (PHY-CMP-020) |
-|---|---|---|
-| Why | two moving hard colliders that read each other's start box overlap, and PHY-COL-003 then lets them pass | a TNT cannon needs the push of the charges in the move of the projectile in the same tick (PHY-EXP-002) |
-| Seeds | every awake hard collider (boats, rafts, minecarts, shulkers, happy ghasts) | every primed TNT with a fuse of 1 or less, and every creeper that reaches its fuse in this tick (AIT-RFX-002); the TNT and the creeper are known from their components at the start of the tick |
-| Growth | union of colliders whose read zones intersect, over the per-section list of hard colliders. A resting collider is not stepped: its start box is its end box | every entity whose read zone touches the reach (a cube of edge `4p`, grown by the displacement of the exploder), then every entity that an explosion of the group can ignite or move, until the group stops growing; groups that share an entity, or whose reaches intersect, merge |
-| Finding cost | union-find over ~10k colliders at 1M: < 0.5 core-ms | grid and position-table queries per seed: ~2 µs per seed |
-| Start | beginning of `Simulate` | beginning of `Simulate` |
-| Reads | other colliders of the group live; everything else from `F_T` | other members live; blocks through an overlay `CollisionWorld`: the copy point plus the removals of the earlier explosions of the group; everything else from `F_T` |
-| Writes | its entities; `ColliderEnds` for each tile that its zones touch | its entities; removed blocks into the overlay of the group; writes and claims into the queue of its task |
-| Who waits | a main-pass tile waits only for the collider groups whose zones touch it | the block step of a block tile waits only for the explosion groups whose reach touches it. The overlays commit at the start of `WorldWrite`, in group-key order |
-| Members | stepped by the group, left out of the main pass | stepped by the group, left out of the main pass |
-| Typical size | 1–3 | 1 TNT plus the entities in its reach: 1–20 |
-| Worst case | a pile of 5,000 boats: ~5 ms on one task, hidden while it does not touch the busiest tiles | 1,000 primed TNT: a true chain, ~30 ms with fanned-out rays, hidden behind the main pass up to the length of the pass |
-
-**Waves inside a collider group.** A collider reads only the colliders whose read zones touch its
-own. Inside a group, order the colliders by key and draw an edge from each to every later collider
-whose zone touches it. A collider runs when all its predecessors ran. This gives the result of the
-sequential key order, exactly, and costs one sort and one zone query per collider. It helps a line
-of boats on ice (depth ~1) and does nothing for a tight pile, where every zone touches every other.
-Adopted, because it is cheap.
-
-**Explosions.** The rays and the exposures of one explosion read the state at the step of that
-explosion (PHY-EXP-003), with keyed random values (PHY-DEV-010), so they fan out over the pool;
-the chain of explosions stays sequential. The opt-in wave mode of PHY-CMP-022 (PHY-DEV-011) removes
-the chain for a group with more than `N` members: every explosion traces from the start state of the
-group, the impulses and damage add per member in the order of the exploders' keys, the members then
-move in key order, and the removed blocks are the union. All rays of all explosions of the group then
-run in parallel. The mode changes TNT cannons, so it is off by default; an operator sets `N`.
-
-An exploder that does not show at the start of the tick (a fireball that hits a block) forms no
-group; its impulse and damage are writes at `T + 1` (PHY-DEV-009).
-
-The main pass reads `ColliderEnds` for the collision with a hard collider, and the start-of-tick
-grid for the push. A boat is both: its collision box is its end box, its push box its start box.
 
 ### 3.6 Mount trees
 
@@ -300,69 +250,6 @@ are effects. They apply in `WorldWrite`, before the scheduled ticks of the block
 that writes only the own entity is not an effect: it applies in the pass, at the step of the
 reference, with the block of the copy. The damage of the step and fall actions is not such a part:
 it is an own hit of the sorted queue, applied after the pass (DMG-ORD-002).
-
-### 3.8 Exact-parity mode
-
-Exact-parity mode is one world with every link `Inline`. It uses none of
-PHY-CMP-008, 009, 012, 014, 015, 017, 018 or 020. One sequential driver runs the dimension tick in the
-order of PHY-ORD-010:
-
-1. The client packets of the tick, in arrival order; a move packet changes its player when it is
-   handled (PHY-SRV-003).
-2. The dimensions in creation order.
-3. In each dimension: the world border, the weather, the time, the scheduled block ticks, the
-   scheduled fluid ticks, the raids, the random ticks and precipitation, the client broadcast, the
-   block events (SIM-TICK-002).
-4. `step_entities_in_order` over the entities in `TickListSeq` order, with a live collider view,
-   sequential push (PHY-PSH-006), immediate writes and claims.
-5. The block entities, then the life cycle and the output.
-6. The server part of each player, in connection order.
-
-The kernel functions and the decision functions are the same as in the sharded mode.
-
-### 3.9 Schedule of a tick
-
-Bevy schedules the systems of the `TickSet` phases. Inside one system, the work units are tiles
-or groups, and a task starts when its dependency counter reaches zero: each task that it reads from
-decrements the counter when it ends. The counters live in the system for one tick, on the Bevy
-compute pool. This is the only scheduling below Bevy.
-
-```text
-DomainInput:  commands (write-through); stage results (light, generation; columns land in
-              parallel, one batched structural change); cell mail (halo changes [C1], HaloBodies,
-              mailed claims);
-              proposals per component; raid tick; life cycle (batched mob spawns and despawns);
-              -> grid update: the owner system of `BodyGrid` updates the tiles of the movers, the
-                 spawns and the despawns; find collider and explosion groups; set the dependency
-                 counters (players included)
-ClientInput:  ClientTick per player (from the network threads, after L0/L1);
-              client-controlled vehicles; client block edits only send BlockSetRequest
-Simulate:     `entity_tick`, over entities, groups and players with dependency counters:
-                predict per player (accepts the moves, the jump of PHY-CMP-023 step 1) -> its
-                  accepted state in the player layer of `BodyGrid` (PHY-CMP-021)
-                collider groups (waves) -> ColliderEnds ready per tile
-                `MotionStep` (`par_iter_mut`, once the players and colliders near an entity are
-                  ready): `MobIntent` of the AI, reflexes, steering, push gather over the
-                  grid of the previous tick, tick_entity / tick_mount_tree, rest; the effects go
-                  to the per-thread queues
-                explosion groups (overlay), starting at once
-                server part per player, once the entities near it are done (PHY-CMP-023 steps 2, 3)
-WorldWrite:   apply step of the queues, after the motion pass (one serial system, sorted by
-                (`EntityUuid` of the target, `WriterKey`, write tick, sequence)): hits, knockback, impulses,
-                crowd hits; writes from other cells arrive one tick late
-              explosion overlays commit per block tile; entity block actions;
-              block phases (§7.5), each driven by dependencies per block tile:
-                scheduled block ticks -> fluid ticks -> random ticks and precipitation
-                -> broadcast cut -> block events -> block entities
-              -> claim arbitration (one serial system over the sorted queue), grants
-              -> exact-parity mode only: the driver of §3.8 replaces this phase and `Simulate`
-Project:      the publisher derives tile crossings; RiderPlaced; project_section_bricks; trim the kept changes
-Output:       tile events from mover lists; block changes and setbacks; cell mail
-```
-
-- Inside a task: no `Commands`, no structural change. Structural changes happen only at the life
-  cycle, batched.
-- `tests/it/schedule_ambiguity.rs` covers the new plugins.
 
 ## 4. Keys
 
@@ -615,18 +502,6 @@ The same owner system updates the position table. It covers what the hot steps r
 an orb moves to, a leash holder, the target of a homing bullet. A reference to an entity in another
 cell reads the halo copy of this table, never a null.
 
-### 6.6 Rest and wake per tile
-
-- Each tile has a stamp: the largest of the block change counters of its sections and their ring,
-  the grid revision of the tile and its neighbours, the border revision, and the decisions,
-  impulses and block-domain writes that target it. `StirredTiles` lists the tiles whose stamp
-  changed. A changed `MotionState` wakes its entity. In a stirred tile each resting entity compares
-  its zone stamp (10 ns).
-- The cheap exact path (technique): an entity on the ground, with zero horizontal velocity, only
-  gravity, and an unchanged floor section stays at rest without a full tick.
-- Enter rest: PHY-SKIP-001, 004, 006 and 007.
-- The item phase is the offset of PHY-CMP-016; a skipped item writes nothing.
-
 ### 6.7 Block access and shapes
 
 Per section, physics adds brick masks (`solid`, `full`, `large`, `action`, `coarse`, revision), an
@@ -714,167 +589,6 @@ Open points:
 - Block behaviours from plugins and the automatic start of a fall are open (#785).
 - The order of block packets against entity packets, and `add_transient_block`, are open (#787).
 - A network id does not return to the allocator of the cell.
-
-## 7. Partitioning
-
-### 7.1 Units
-
-| Unit | What it is for | Size |
-|------|----------------|------|
-| Tile | grid unit, replication tile, wake unit (`StirredTiles`) | 2 × 2 columns, full height |
-| Task | a batch of entities of `par_iter_mut`, or a batch of tiles, ~50–100 µs | adaptive |
-| Block tile | the work unit of the block domain, coloured 2 × 2 | 4 × 4 columns (2 × 2 tiles) |
-| Tile group | the work unit of the parallel muxer (REPL §7.12) | 8 × 8 tiles |
-| Cell | placement in another process or machine | a k-d area of region boxes |
-
-### 7.2 Cells against one world with tiles, in one process
-
-| Cost at 1M, 16 in-process cells | Cells | One world, tiles |
-|---------------------------------|-------|------------------|
-| Bodies near a boundary | 60k × 2 × 40 ns = 4.8 core-ms; 3.8 MB of mail per tick | none |
-| Halo sections | ~6% more sections; halo changes applied again | none |
-| Crossings | ~250 per tick × 2 µs | ~1.2k tile crossings, derived by the publisher; no move |
-| Boundary exceptions | C2, C3, C5, C6 | none |
-| Serial parts of the schedule | in parallel across cells | once per world |
-
-Decision: one world per dimension in a process. Cells are for placement across processes.
-
-### 7.3 Across processes
-
-| Case | Rule |
-|------|------|
-| A zone crosses into a neighbour's column | the halo, `HaloBodies` (grid rows) and the halo copy of the position table, at the start of the tick |
-| An entity walks into a neighbour's column | hysteresis `N` = 8 blocks; a mount tree crosses as one unit; the AI state goes with it |
-| A displacement of 30 blocks or more in one tick that leaves the cell | a teleport at the next tick (technique); bounds C2 |
-| Writes and block-domain writes for an entity of another cell | cell mail of `T`, into the queue of the apply step of `T + 1` |
-| Claims on an entity of another cell | cell mail of `T`, arbitrated in the owner at `T + 1` (C5, PHY-CMP-017) |
-| Split and merge | starting numbers (technique): one ring of buffer sections; merge within one section; split only when the area holds at least 8 sections of 16 × 16 chunks and at least one sixth of it is dead |
-
-Conflicts in a layout of many cells: **C1** halo changes must apply in `DomainInput` (engine fix
-E1); **C2** a zone past the halo, bounded by the teleport rule; **C3** a block action in another
-cell's column is one tick later (PHY-INV-014); **C5** a claim from another cell joins the
-arbitration one tick later; **C6** a death in the halo counts in the crowd fix-up (DMG-CRW-002) one
-tick later; a block chain that leaves the cell is a cross-cell effect, allowed only
-at the boundary level, and is reported.
-
-### 7.4 Block shards, first step: random ticks
-
-Random ticks are the first block domain to step in parallel inside one world, because their spec
-fixes only a distribution (SIM-MODEL-106). The kernel already draws the picks of a section and the
-values of its handlers from a stream keyed by section and step (`StreamKey::Section`).
-
-**Order in the dimension tick.** The driver runs `random_step` after the scheduled block and fluid ticks
-and before the block events (SIM-TICK-002, A.4). The colour phases and the serial step stay inside
-that slot. The client broadcast comes after the random ticks and before the block events
-(SIM-MODEL-107(a)); today the block step publishes all writes at the end, block events included
-(engine fix E5).
-
-**Area as a maintained index.** A section takes random ticks when its simulation level is at most
-31 and its column reached block-ticking status (SIM-TICK-005). Each block tile keeps the list of such
-sections that hold at least one position whose state ticks randomly; the list changes on a ticket
-change and when a count of ticking positions crosses zero.
-
-**Positions that tick.** Each section keeps `ticking: Vec<u16>`, the local indices whose state has a
-non-empty `RandomTickTable::kinds` (block, fluid, or both). Every write goes through one wrapper of
-`SectionBlocksMut::set` that compares the kinds of the old and new state: a push, or a scan of at most
-`n` entries and a swap-remove. `apply_write` uses the same wrapper; a landing section builds its list
-from its palette. Memory: ~0.5 GB at 10k players.
-
-**Picks drawn at the start of the step.** The index walks its tiles once in each step. For each
-listed section of an owned column, `k` times, it draws `u` in `0..4096` from the stream of the
-section; a `u` below `n = ticking.len()` is a hit at `ticking[u]`. Each hit then forks the stream of
-its handlers from the stream of the section (`draw_random_picks`). The walk also gives the columns
-that take precipitation: each tile keeps a bit for each column that holds a random-ticked section.
-The kernel gets only the hits and the columns. A hit reads the state at its position, runs the block
-handler if the state ticks, then the fluid handler with the state read before the block handler
-(SIM-RND-002). Each pick is uniform over 4096 positions. A position that starts to tick during the
-step takes picks from the next step (DEV-08).
-
-**Precipitation picks (SIM-RND-004).** Each random-ticked column takes `k` gates of 1/48 in every
-tick, with or without rain and weather. A hit runs at a uniform `(x, z)` of the column, at the height
-of the motion-blocking heightmap. Freezing happens without rain; snow and cauldrons fill only during
-rain. A block tile draws `m` from Binomial(`C × k`, 1/48) and picks `m` distinct (column, pick) slots,
-from a stream keyed by block tile and step.
-
-**Reach (SIM-MODEL-009).** The driver keeps the footprint bound per block state. Block tiles cover the
-whole height, so only the horizontal extent matters.
-
-| Handler (SIM-MODEL-009) | Horizontal bound | Fits a 32-block margin |
-|-------------------------|------------------|------------------------|
-| random ticks of Table 1 | ≤ ±5 | yes |
-| sapling, vanilla tree features | ±10 (−13..+34 vertically) | yes |
-| sapling whose tree feature the server cannot measure | none | no: serial |
-| sugar cane, cactus, nether portal | ±1, reads down the column | yes |
-| neighbour-changed: experimental wire ±17, piston ±14, powered and activator rail ±10 | ≤ ±17 | yes |
-| neighbour-changed: structure block | ±96 | no: serial |
-| shape functions (Table 4): default ±2; `nether_portal` ±22 | ≤ ±22 | yes |
-| side effects of placement and removal (Table 5): default ±2; fire that builds a portal ±22; experimental wire ±17; piston placement ±14 | ≤ ±22 | yes |
-| side effects (Table 5): `tripwire` ±42, `tripwire_hook` 42 along its line | ±42 | no: serial |
-| scheduled-tick handlers (Table 6), default ±2 | ±2 | yes |
-| block-event handlers (Table 7), default ±1 | ±1 | yes |
-| command block (Table 3) | none | no: serial |
-| block entities | not stated yet (SIM OQ-13) | until stated: serial |
-| groups of Table 3 (wire networks, piston contraptions, water and lava contact, shape cascades) | none as a group | each item checks its own bound |
-
-Every set without the keep-shape flag makes shape updates (SIM-SET-002 step 3). With the default
-bounds of Tables 4 and 5, a grass or crop set and its shape updates and side effects stay within
-about 3 blocks of the pick, far inside the 32-block margin, so they never take the serial path. Only
-tripwire lines, structure blocks, command blocks, unmeasured trees and long chains of Table 3 can
-leave a region.
-
-**Parallel phases by tile colour.** Block tiles of 4 × 4 columns are coloured 2 × 2 on the global
-grid. In one colour, each tile owns its **region**: the tile plus a margin of 32 blocks. Regions of
-one colour are disjoint and cover the plane.
-
-- A task **reads and writes only its region**. An item whose bound, placed at its target, leaves the
-  region is an overflow, for a read as for a write.
-- **Undo.** At the start of each pick the task records marks: its write log (position and old state
-  of each set), its output buffers (writes, scheduled ticks, block events, drops, spawns, entity
-  writes) and its chain state, plus a copy of the random stream. On an overflow the task restores the
-  old states in reverse, truncates the buffers, and queues the pick with **the position it picked**.
-- **Re-run.** Overflowed picks re-run with a region twice as wide, in parallel where those regions are
-  disjoint; a pick that overflows again re-runs in the global serial step, in the order
-  (tile key, section, pick index). A re-run uses the stored position and the stored stream state. It
-  reads the section as it is then; if the state no longer ticks, the pick does nothing. This is the
-  sequential order in which the pick ran after the other picks (SIM-MODEL-106(b)), with the chain as
-  one unit (SIM-MODEL-102(a)). SIM-RND-001 lets the picks of different sections interleave, and a
-  re-run is the same pick, with the same position and random values.
-- **Dependency-driven phases.** A block tile starts phase `p`, colour `c` when the tiles whose regions
-  overlap its region finished `(p, c − 1)` and it finished `(p − 1)`. This is the same partial order
-  as global barriers, so the result is identical, without the idle time of a barrier.
-  Decision for random ticks: the colours use global barriers. A commit of an overlay needs
-  exclusive access to the world, and a start by dependency needs in-place writes or layered
-  overlays. Change to dependency-driven phases only when a profile shows that the barriers cost
-  more than the cost of the barriers.
-- **Determinism.** Whether a pick overflows depends only on its region and the bounds; the serial
-  order is a stable key.
-- Each task has its own chain state, scratch and `StepOutput`; scheduled ticks take a calculated
-  sequence (P-SEQ: tile key, then task sequence).
-
-**Walk on threads.** The walk runs in batches of 32 block tiles on the threads of the tile tasks
-(`Spread`). Each section has its own stream, so the hits and their order do not depend on the
-threads. Each batch keeps its own buffers, and the walk joins the hits and columns of the batches
-in the order of the tiles. A tile checks its listed sections in a pass of its own before the first
-draw, so the cache misses of the sections overlap: with one pass, the walk is ~40% slower. After
-the walk, the calling thread removes the slots of sections that are no longer listed.
-
-
-### 7.5 Block shards as a whole
-
-| Domain | Global items (A.2) | Plan |
-|--------|--------------------|------|
-| Random ticks, precipitation | streams, section order: free | §7.4 |
-| Block entities | claims (PHY-CMP-017); bounds not stated yet (SIM OQ-13) | per block tile once SIM states their bounds; until then one serial step per phase |
-| Scheduled block and fluid ticks | sequence, budget, collect order | per block tile; each tile collects due ticks by the global key; when the budget binds, a merge of the sorted keys finds the cut; calculated sequence |
-| Neighbour and shape updates | the chain | inside the phase that causes them; bounds checked per item; undo and re-run |
-| Block events | one FIFO per dimension | per tile FIFO; undo and re-run |
-| Redstone mechanisms, flying machines, long tripwires, structure blocks | chains and ticks that cross regions every tick | causal groups (SIM-MODEL-102(a), second way; ARCH §9): a group whose items overflowed in recent ticks becomes its own partition, the union of the regions it touched, **started first** in each phase; a per-tick split by footprints (union-find over SIM-MODEL-009 bounds) separates parts that no longer touch |
-
-The phases keep their order (A.4): scheduled block ticks, fluid ticks, random ticks and
-precipitation, the broadcast cut, block events, block entities. Raids run in `DomainInput`
-(AIT-CPL-006). Each phase ends when its tiles and
-its serial step end; the next phase starts per tile by dependency, not by a global barrier. Messages
-between tiles exist only in a boundary-level instance.
 
 ## 8. Players and the movement checks
 
@@ -1014,10 +728,10 @@ pub trait CollisionSection {
     fn state(&self, at: LocalPos) -> BlockStateId;
 }
 
-/// An overlay of block states over a base world: explosion groups (§3.5) and the client view (§8.3).
+/// An overlay of block states over a base world: explosion groups and the client view (§8.3).
 pub struct BlockOverlay<'a, W> { base: &'a W, blocks: &'a FxHashMap<BlockPos, BlockStateId> }
 
-/// The driver picks `BodyGrid` plus `ColliderEnds`, or a live view (exact-parity mode).
+/// The driver picks `BodyGrid` plus `ColliderEnds`.
 pub trait BodyView {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>); // PHY-SHP-009
     fn neighbours(&self, of: &GridRow, out: &mut Vec<GridRow>);                     // PHY-RCH-006

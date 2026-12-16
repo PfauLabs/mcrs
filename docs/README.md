@@ -11,7 +11,7 @@ For people: start at https://mc.rs/docs/ (to read the source of the site, see `d
 | `spec/` | behavior of the game as rules with IDs. Start with `spec/README.md` | write or implement a specification |
 | `minecraft-bevy-sharding-architecture.md` | principles of the Bevy server: compatibility levels, sharding, ticks, determinism | change the engine design |
 | `physics-architecture.md` | per-tick simulation of entities, block domain, movement checks | touch physics or entity ticking |
-| `cells.md` | cells, the Muxer and the data layer | work on cells, the Muxer or the data layer |
+| `cells.md` | stages and the simplest server | work on a stage or on a server without the engine |
 | `inventory-design.md` | crate map and public API of the player inventory | work on the inventory of the server |
 | `inventory-client-design.md` | crate map and public API of the inventory on the client | work on the inventory of the client |
 | `lag-compensation.md` | what a client applied, and reach against what the client saw | work on lag compensation or reach |
