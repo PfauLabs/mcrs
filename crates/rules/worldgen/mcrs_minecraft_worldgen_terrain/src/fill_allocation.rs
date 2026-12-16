@@ -1,47 +1,10 @@
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 use std::sync::LazyLock;
 
 use crate::{FillBuffers, FillCache, FillWorker};
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
-
-thread_local! {
-    static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
-}
-
-struct CountingAllocator;
-
-fn count() {
-    let _ = ALLOCATIONS.try_with(|allocations| allocations.set(allocations.get() + 1));
-}
-
-// SAFETY: each method forwards to `System` with the arguments it received.
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        count();
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::alloc`.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        count();
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::alloc_zeroed`.
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        count();
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::realloc`.
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: the caller upholds the contract of `GlobalAlloc::dealloc`.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
+use mcrs_test_alloc::{CountingAllocator, allocations};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
@@ -86,10 +49,9 @@ fn assert_warm_fills_allocate_nothing(terrain: &NoiseTerrain, y_sections: &[i32]
         }
     }
     for at in MEASURED_COLUMNS {
-        ALLOCATIONS.with(|allocations| allocations.set(0));
+        let before = allocations();
         fill(&mut worker, &mut column, terrain, y_sections, at);
-        let allocations = ALLOCATIONS.with(Cell::get);
-        assert_eq!(allocations, 0, "column {at:?} allocated");
+        assert_eq!(allocations() - before, 0, "column {at:?} allocated");
     }
 }
 

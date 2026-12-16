@@ -12713,6 +12713,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_staging",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_surface",
+ "mcrs_test_alloc",
  "mcrs_voxel",
  "serde_json",
  "thiserror 2.0.18",
