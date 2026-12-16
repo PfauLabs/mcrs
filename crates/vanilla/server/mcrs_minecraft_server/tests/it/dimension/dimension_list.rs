@@ -1,6 +1,7 @@
 use bevy_app::{App, AppExit};
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::DimSpawnQueue;
@@ -9,12 +10,13 @@ use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_light_engine::block_light::BlockLightRegistry;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::{CurrentRegistries, Resolver};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;
-use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions};
 
 use crate::support::preset;
@@ -84,6 +86,56 @@ fn a_preset_that_names_no_world_preset_asks_the_app_to_exit_with_an_error() {
     });
     app.update();
     assert_eq!(app.should_exit(), Some(AppExit::error()));
+}
+
+#[test]
+fn a_noise_dimension_that_worldgen_cannot_plan_asks_the_app_to_exit_with_an_error() {
+    let overworld = preset("minecraft:normal")
+        .remove(&key("minecraft:overworld"))
+        .unwrap();
+    let ChunkGenerator::Noise(noise) = overworld.generator else {
+        panic!("the normal overworld is a noise dimension");
+    };
+    let beta_plains = Resolver::id(
+        test_registries(),
+        &ResourceKeyBuf::from_location("minecraft:beta_plains".parse().unwrap()),
+    )
+    .unwrap();
+    let cases = [
+        (
+            "a beta cave biome outside a beta biome source",
+            NoiseChunkGenerator {
+                biome_source: BiomeSource::Fixed { biome: beta_plains },
+                ..noise.clone()
+            },
+        ),
+        (
+            "noise settings the registry does not hold",
+            NoiseChunkGenerator {
+                settings: Id::checked(u16::MAX, usize::MAX).unwrap(),
+                ..noise.clone()
+            },
+        ),
+    ];
+    for (case, generator) in cases {
+        let broken = DimensionEntry {
+            dimension_type: overworld.dimension_type,
+            generator: ChunkGenerator::Noise(generator),
+        };
+        let mut app = booted(DimensionWorldsPlugin {
+            dimensions: Some(Dimensions::from([(key("test:broken"), broken)])),
+            ..Default::default()
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
+        while app.should_exit().is_none() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{case}: the app never exits"
+            );
+            app.update();
+        }
+        assert_eq!(app.should_exit(), Some(AppExit::error()), "{case}");
+    }
 }
 
 fn booted(worlds: DimensionWorldsPlugin) -> App {
