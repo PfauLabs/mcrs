@@ -10,8 +10,8 @@ change how an entity reaches a client, how a client sees other players, or what 
 `DimOutput`.
 
 The maintainer made the determinations in section "Maintainer determination". The author filled
-in the details. The text marks each detail as a proposal of the author. The section "Open
-questions" holds the points that the maintainer did not settle.
+in the details. The text marks each detail as a proposal of the author. The maintainer has
+settled each open question of the earlier versions.
 
 ## Terms
 
@@ -143,7 +143,8 @@ into the component. The encode system reads only the component.
 The pairing system applies TRK-RNG-001 and TRK-RNG-002 to every subject. Players, mobs and items
 use one rule. The range comes from the type table of the specification. The system clamps the
 view distance when it reads it, because `PlayerViewDistance` keeps the request. The percentage
-is a setting of the replication plugin, 100 by default.
+is a field of the replication plugin, 100 by default, and the server settings fill it
+(determination 12).
 
 A hidden player pairs with no viewer. A player that respawns in the same world, or becomes
 visible, starts its pairs again: each viewer gets the removal first and then the spawn bundle
@@ -221,8 +222,9 @@ world. The author proposes a new target for this, a list of session and epoch pa
 dimension world cannot keep them. The author proposes one byte buffer and one recipient vector
 per tick for all entity output. The encode system writes all payloads into the buffer and splits
 it into slices without a copy. The count of allocations per tick is then two and does not grow
-with subjects or viewers. AGENTS.md asks for no allocation in a steady tick, so this needs the
-grant of the maintainer, with a measurement. Open question 2 holds this.
+with subjects or viewers. AGENTS.md asks for no allocation in a steady tick. The maintainer
+grants these two allocations as an exception (determination 10). The pull request of step 4
+carries the bench, and the counting-allocator test asserts two allocations per tick.
 
 ### The host owns server-wide facts
 
@@ -265,15 +267,20 @@ keeps only this part, and the column step deletes it.
 
 - **Player ids.** The host gives each player its id from the session. The id stays the same
   across a respawn and a dimension change.
-- **Other ids.** Each dimension world allocates the ids of its other entities from a range of
-  its own. A world never waits for an id. The server stops using `MotionHold` for ids. The client
-  keeps the marker for its motion step.
+- **Other ids.** Each dimension world keeps its own counter over the even ids below 2^31. At the
+  end, the counter wraps and skips the ids that are live in `NetworkIds`. The host grants
+  nothing, so the grant, `EntityIdRanges` and the request through `DimOutput` go. A world never
+  waits for an id. The server stops using `MotionHold` for ids. The client keeps the marker for
+  its motion step.
+- **Equal ids in two worlds.** Two worlds can give the same id. The client sees one dimension
+  behind the epoch fence, so this is safe for the protocol. A log or a message across worlds names
+  a dimension and an id.
 - **Width.** An id fits the 32-bit wire id. The allocator checks the width, and `wire_id` returns
   an error instead of a truncation.
 - **Serverbound ids.** `NetworkIds` maps a wire id to an entity inside the dimension world. It
   stays.
 
-Open question 1 holds the allocation.
+This is determination 11.
 
 ### Dimension change
 
@@ -324,7 +331,7 @@ By the end of the migration these go. A re-export of an old path is not a deleti
 | `ClientOutput.tiles` | `mcrs_minecraft_engine_channel` |
 | `TileEvents`, `Replicated` | `mcrs_minecraft_engine_shared` |
 | `MobNews`, `Departures`, `PublishedTile`, `hold_unseen` | `mcrs_minecraft_engine_entity_motion_replication` |
-| The id grant on request and `EntityIdRanges`, if open question 1 takes the recommendation | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
+| The id grant and `EntityIdRanges` | `mcrs_minecraft_engine_cells`, `mcrs_minecraft_engine_dimension` |
 | `PendingPlayerSwings` | `mcrs_minecraft_engine_player_swing`; a message replaces it |
 | TRK-DEV-007, and TRK-DEV-004 in two parts | `docs/spec/entity-tracking.md`, with the tests that check them |
 | The design note `docs/replication.md` | `docs/` |
@@ -349,8 +356,8 @@ The cut of cells lands first. After it, a dimension is one world, and the host m
 reason left. Each step below leaves one path. A step that changes behaviour says so, and it
 names the rules that a second agent checks before the step merges.
 
-1. **Ids in the dimension world.** Each world allocates its other ids without a wait, by the
-   answer to open question 1. `wire_id` checks the width. The server stops using `MotionHold`
+1. **Ids in the dimension world.** Each world allocates its other ids without a wait, from its own
+   counter of even ids (determination 11). `wire_id` checks the width. The server stops using `MotionHold`
    for ids. Behaviour: none visible.
 2. **The tab list in the host, as the game does.** The host lists all players of the server,
    sends the profile entry before the first spawn, sends the latency at the period of the game
@@ -459,26 +466,6 @@ by distance, density control, edges as processes, a parallel Muxer.
 - **The column step waits for other work.** Until it lands, pairing has no column condition and
   the column path keeps the Muxer stage and `mcrs_engine_tile_delta`.
 
-## Open questions
-
-Each question has a recommended answer from the author.
-
-1. **The allocation of ids in a dimension world.** Recommended: each world keeps its own counter
-   over the even ids below 2^31. At the end it wraps and skips the ids that are live in
-   `NetworkIds`. The host grants nothing, so the grant, `EntityIdRanges` and the request through
-   `DimOutput` go. Ids of two worlds can then be equal. The client sees one dimension behind the
-   epoch fence, so this is safe for the protocol. A log or a message across worlds names a
-   dimension and an id. This reads "its own range" of determination 7 as the whole even space of
-   each world. The maintainer confirms that reading. The other answer is disjoint ranges from a
-   host grant: it keeps a host counter and a renewal round trip, and 32-bit ids limit it to 128
-   ranges of 2^24.
-2. **The allocation of the entity output.** Recommended: one byte buffer and one recipient vector
-   per tick, moved to the host, as section "Bytes to the host" says. It needs the grant of the
-   maintainer, with the measurement of step 4. The other answer returns the buffers through
-   `DimInput`; it adds a second path for buffers and is worth it only if the measurement asks.
-3. **The setting of the broadcast percentage.** Recommended: a field of the replication plugin,
-   100 by default, read by the pairing system. The server settings fill it.
-
 ## Maintainer determination
 
 The maintainer accepted these points on 2026-12-16.
@@ -502,9 +489,19 @@ The maintainer accepted these points on 2026-12-16.
 9. #102 and #155 close with this work. #156 is reframed: a budget is a possible plugin, after a
    measurement.
 
-Two points of the text read these determinations, and the maintainer confirms them. Point 7: the
-server stops using `MotionHold`, and the client keeps it for its motion step. Point 4: a subject
-at rest follows the game, so TRK-DEV-006 goes.
+The maintainer accepted these points of the review on 2026-12-16.
+
+10. The replication output may allocate two buffers per tick: one byte buffer and one recipient
+    vector, moved to the host. This is an exception to the rule of no allocation in a steady
+    tick. The pull request of step 4 carries the bench.
+11. Each dimension world keeps its own counter over the even ids below 2^31. It wraps and skips
+    the ids that are live in `NetworkIds`. Players get odd ids from the host. The host grants no
+    range, and `EntityIdRanges` goes. This is the reading of "its own range" in determination 7.
+12. `entity-broadcast-range-percentage` is a field of the replication plugin, 100 by default.
+    The server settings fill it.
+13. A subject at rest follows the game. TRK-DEV-006 goes.
+14. The server stops using `MotionHold` for ids. The client keeps the marker for its motion
+    step. This is the reading of "`MotionHold` goes" in determination 7.
 
 ## What would reopen this
 
@@ -520,7 +517,8 @@ at rest follows the game, so TRK-DEV-006 goes.
 ## Objections
 
 A second agent that did not write this RFD read it against the code at `8de506f690`. It found
-20 problems and judged the open questions. The author checked each one against the code.
+20 problems and judged the open questions of the first version. The author checked each one
+against the code.
 
 Accepted, and changed in the text:
 
@@ -537,7 +535,7 @@ Accepted, and changed in the text:
 7. The removal paths at a despawn and at the leave of a viewer are now named.
 8. The client uses `MotionHold`. Only the server stops using it.
 9. `wire_id` truncates to 32 bits. The allocator checks the width.
-10. The grant at creation exists. Open question 1 now proposes a counter per world.
+10. The grant at creation exists. A counter per world replaces it (determination 11).
 11. and 12. A mirror of the held columns is refused; pairing has no column condition until the
     column step, and the step graph says so.
 13. The entity bytes go through the deferred lane today. The text names the encoded payload and
@@ -546,18 +544,18 @@ Accepted, and changed in the text:
 15. Each type of `mcrs_minecraft_replication` now has a home.
 16. The entity data entries are the extension point for types, and step 3 names the vanilla
     crates.
-17. The output allocates per tick. Open question 2 holds the grant.
+17. The output allocates per tick. Determination 10 grants two allocations per tick.
 18. The edits to `docs/spec/entity-tracking.md` are now listed.
 19. TRK-RNG-001 is stated in full, and the pairing system clamps the view distance.
 20. The events of `DimOutput` carry a cause, and the order at a leave waits for its rule.
 
 On the open questions of the first version: the reviewer agreed with an own index (now in the
 proposal), with columns that land with the column pipeline (now in the proposal), and with no
-separate lane (now in the proposal). It disagreed with disjoint ranges; open question 1 takes its
+separate lane (now in the proposal). It disagreed with disjoint ranges; determination 11 takes its
 counter per world. It disagreed with keeping TRK-DEV-006; the text now follows the game.
 
-Rejected: none. The author keeps one part of finding 17 open: the reviewer offered three answers,
-and the choice needs the maintainer.
+Rejected: none. For finding 17 the reviewer offered three answers; the maintainer chose the
+author's answer (determination 10).
 
 A change to the proposal after the pass needs a new pass. This version has not had one.
 
