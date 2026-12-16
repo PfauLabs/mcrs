@@ -44,13 +44,23 @@ impl Default for AssetObjects {
 struct Fetch(Fetcher);
 
 #[derive(Resource, Default)]
-struct Loading {
+pub struct Loading {
     done: u64,
     total: u64,
     status: String,
     fonts: Option<Files>,
     unpacked_at: Option<Duration>,
     layer_settled: bool,
+}
+
+impl Loading {
+    pub fn done(&self) -> u64 {
+        self.done
+    }
+
+    pub fn total(&self) -> u64 {
+        self.total
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
