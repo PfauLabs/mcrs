@@ -252,7 +252,7 @@ pass of its dimension world. The row has:
 - the motion row of the type: the category, the dimensions and the step height of TRK-TYPE-001;
 - the living state with the default attributes of TRK-TYPE-003;
 - the UUID of PHY-CMP-013, which is also its order key;
-- a network id from the ids of the cell;
+- a network id from the ids of the dimension world;
 - the yaw of `Living`, as raw f32 degrees.
 
 The cold state of the mob holds only its entity type. In G1 each entity data value of a mob is a

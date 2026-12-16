@@ -881,8 +881,7 @@ inputs only:
 - the difficulty and the attack target, for the fall limit.
 
 The search uses no random value, no wall time and no state of another search. Thus a search gives
-the same path on 1 thread and on N threads, in each division of the world into cells, and in each
-order of the searches.
+the same path on 1 thread and on N threads, and in each order of the searches.
 
 **PATH-DET-002** (`design`, semantic, confidence: high). The search, the request and the recompute
 are decisions of the decision run (AIT-DEC-001). They apply in the AI step that computes them

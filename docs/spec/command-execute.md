@@ -1134,8 +1134,8 @@ of the rule column, and read the key and the arguments of each reply.
 
 ## 7. Intentional deviations
 
-- **CMD-EX-DEV-001: `this` of a foreign player.** After `execute in` moves the source to a
-  dimension that another cell runs, the player of the source has no entity in that cell. The
+- **CMD-EX-DEV-001: `this` of a foreign player.** After `execute in` moves the source to another
+  dimension, the player of the source has no entity in the world of that dimension. The
   condition of CMD-EX-060 then gives the context no `this`. A predicate that needs `this` fails
   for such a source, where the reference gives the player entity. Rule: CMD-EX-060.
 - **CMD-EX-DEV-002: values of the loot context of a predicate.** The condition of CMD-EX-060
@@ -1150,8 +1150,8 @@ of the rule column, and read the key and the arguments of each reply.
 ## 10. Unresolved
 
 - **`this` of a foreign player.** CMD-EX-DEV-001 leaves `this` absent when the player of the
-  source is in another cell. Question for the author: must the entity of a foreign player reach
-  the cell that runs the condition, or is the absent `this` the final behaviour?
+  source is in another dimension. Question for the author: must the entity of a foreign player
+  reach the world that runs the condition, or is the absent `this` the final behaviour?
 - **Partial preparation of `if function`.** When a tag has a function that needs macro
   arguments, the reference reports the error and still calls the functions of the tag before
   that function. The correct behaviour is not known: the stage can stop, or it can call no

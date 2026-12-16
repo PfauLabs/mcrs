@@ -43,9 +43,6 @@ id.
 - **Alike stack**: a stack in a slot that can accept more items of a given stack (INV-INS-001).
 - **Infinite materials**: the ability that a player in creative mode has.
 - **Dimension change**: as `dimension-change.md`, section 0.1, defines it.
-- **Cell**: a part of a dimension that the server simulates on its own. A player does not see the
-  border between two cells of one dimension.
-- **Cell crossing**: a move of a player from one cell to another cell of the same dimension.
 
 ### 0.2 Provenance
 
@@ -544,12 +541,8 @@ these stacks in the player inventory. At a dimension change, the server does the
 player enters the new dimension. When the open menu is not the inventory menu, the server sends
 `container_close` as INV-CLS-002 states.
 
-At a cell crossing, the server does not do these steps, and the open menu stays open. The cursor
-stack and the stacks of the craft grid move with the player to the new cell.
-
 Reason: issue 521 decides that a dimension change closes the menus as a leave does. Thus the
-stacks stay with the player. A cell crossing changes nothing, because the player does not see it.
-See deviations D4 and D6.
+stacks stay with the player. See deviations D4 and D6.
 
 **INV-CLS-004** (`source_suggested_black_box_confirmed`, semantic). The moves of a close fill only
 the slots that the insert rule selects, in the order of INV-INS-001. Thus a close can fill only

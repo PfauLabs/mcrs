@@ -2395,10 +2395,7 @@ writes:
   change only blocks.
 
 The block domain reads each entity at its state after the entity pass of the tick. The next entity
-pass reads the result. This is the order of the reference, so this rule is not a deviation. A
-block in one cell can write an entity in another cell. The owner of the entity must apply the write
-before the next entity pass. A layout that applies it one tick later uses the exception of
-PHY-INV-014, with the same bound of one tick, only for that entity.
+pass reads the result. This is the order of the reference, so this rule is not a deviation.
 
 **PHY-BLK-002** (`source_suggested`, client agreement, confidence: medium). A move with the kind
 `piston` limits the requested displacement `d` before step 3 of the move procedure:
@@ -2512,49 +2509,26 @@ increases `|d.x|` or `|d.z|`, and never changes their signs.
 **PHY-INV-013** (`source_suggested`, semantic, confidence: medium). After a horizontal collision of
 an entity with the restitution 0, the velocity component of each clipped axis is zero.
 
-**PHY-INV-014** Let an implementation use PHY-CMP-008 and PHY-CMP-009. Let the world be split into
-cells. Each cell reads a copy of the blocks and the collider boxes of its neighbours. The copy holds
-the state at the end of the previous server tick. Thus it is the same copy in each layout.
+**PHY-INV-014** Let an implementation use PHY-CMP-008 and PHY-CMP-009. The entity pass reads a
+copy of the blocks and the collider boxes. The copy holds the state at the end of the previous
+server tick. The copy must cover the read zone (PHY-RCH-001) of each entity. Then the physics result
+of each entity does not depend on the number of threads or on the split of the entity pass into
+tasks, bit for bit.
 
-The copy of each cell must cover the
-read zone (PHY-RCH-001) of each entity in the cell. Then the physics result of each entity is the
-same for one cell and for each split into many cells, bit for bit.
-
-Exception "claim across a cell boundary": a claim from another cell can join the arbitration of
-the next tick (PHY-CMP-017). The bound is one tick, only for the target of the claim.
-
-Exception "write across a cell boundary": a write from another cell, for example a hit, can join
-the apply step of the next tick (PHY-CMP-015). The write reaches its target at most one tick late.
-The tick of the target in the next tick runs without the write. The results of that tick, also
-the writes of the target to other entities, can thus differ from a layout of one cell. Example: a
-late hit kills the target. In the next tick, the target is still alive, and it can hit another
-entity. The bound of one tick applies to the arrival of the write, not to its results. A result that
-differs can change each later tick of the target. It can also change each later tick of an entity
-that the difference reaches through a write or a read, also through a chain of them.
-
-Exception "action across a cell boundary": an entity can start a block action in a column that
-another cell owns. This can be a step action, an inside action or a fall action. The owner applies that action one
-tick later than in a layout of one cell. Then physics sees the result of the action at `T + 2`, not
-at `T + 1`.
-
-The bound is one extra tick. It applies only to the block that the action changes. The
-other results stay the same in each layout.
-
-A copy that a cell makes after it handles the client packets breaks this invariant. The cell that
-owns a block would see a change by a packet in the same tick, and a neighbour cell one tick later.
+A copy that the tick makes after it handles the client packets breaks this invariant. An entity
+that ticks before the copy would not see a change by a packet, and an entity after it would.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **PHY-INV-015** Let an implementation use PHY-CMP-008, PHY-CMP-009 and PHY-CMP-012. Then the tick
 of each server-simulated entity reads only its own state and state from the end of the previous
 server tick. As an exception, it also reads each player in its state of PHY-CMP-021 from this tick.
-The copy of each cell must contain these player states before the entity pass. The tick writes
+The copy must contain these player states before the entity pass. The tick writes
 only its own state, except for the deferred block actions of PHY-RCH-002.
 Thus the physics result, with the push, is independent of the order of the entities. It is also
-independent of the number of threads and of the split into cells.
+independent of the number of threads.
 
-The copy of each cell must cover the zones of PHY-RCH-001 and PHY-RCH-006. The exceptions of
-PHY-INV-014 stay.
+The copy must cover the zones of PHY-RCH-001 and PHY-RCH-006.
 
 Three ordered parts keep this property, because their order does not depend on the layout:
 
@@ -2978,19 +2952,12 @@ writes in this order:
 3. the write tick: the tick in which the writer added the write, from the earliest;
 4. the sequence: the order in which one writer added its writes to one target in one tick.
 
-Thus, for one layout, the order does not depend on the thread count or the task split. The writes
-from the cell of the target have the same order in each layout. A write of
+Thus, for one layout, the order does not depend on the thread count or the task split. A write of
 tick `T` changes the target before the server sends the changes of tick `T`. The tick of the target
 in tick `T` does not see the write. The next tick of the target sees it. `entity-damage.md`,
 DMG-ORD-001, states the place of a hit.
 
-The apply step of a tick must contain each write of that tick from the cell of the target. An own
-hit (DMG-ORD-002) always comes from that cell. A write from another cell can arrive one tick late,
-as a claim can (PHY-CMP-017). The late write then joins the apply step of the next tick. Its write
-tick is earlier, so it comes before each write of the same writer to the same target. The write reaches
-its target at most one tick late. This is the exception "write across a cell boundary" of
-PHY-INV-014. The health and the death of the target can then change one tick later than in a layout
-of one cell. The order of the writes on that target can then also differ from a layout of one cell.
+The apply step of a tick must contain each write of that tick.
 
 A claim, for example a pickup, uses PHY-CMP-017 instead. The push is
 not such a write, because each entity computes its own push (PHY-CMP-012). The block domain does
@@ -3041,12 +3008,8 @@ sequence number of the command.
 This order follows the reference: commands run before the entities, and the hoppers tick after the
 entities. PHY-DEV-005 records the difference.
 
-The arbitration of a tick must contain each claim of that tick, also a claim from another cell. An
-implementation must deliver the claims of a tick to the owner of the target before the
-arbitration of that tick. A layout that delivers a claim one tick later uses the exception "claim
-across a cell boundary" of PHY-INV-014. Its bound is one tick, only for that target. The late claim
-joins the arbitration of the next tick. The target still has one winner in each tick, so an item
-cannot go to two writers.
+The arbitration of a tick must contain each claim of that tick. The target has one winner in each
+tick, so an item cannot go to two writers.
 
 **PHY-CMP-018** (`source_suggested`, semantic, confidence: medium). Policy `semantic`: the colliders
 of PHY-SHP-009, for example boats, rafts, shulkers and a happy ghast. The order-independent pass
@@ -3106,11 +3069,11 @@ PHY-CMP-008, PHY-CMP-012 and PHY-CMP-018 read the player in this state. Thus an 
 player move in the same tick, as in the reference.
 
 An implementation can handle the moves inside the tick, before the entity pass, and it then
-conforms. The copy of each cell must contain these player states before the entity pass
+conforms. The copy must contain these player states before the entity pass
 (PHY-INV-014).
 
-An implementation can instead read each player at its state from the end of the previous tick, in
-each cell. PHY-DEV-012 records this choice.
+An implementation can instead read each player at its state from the end of the previous tick.
+PHY-DEV-012 records this choice.
 
 **PHY-CMP-022** (`source_suggested`, semantic, confidence: medium). Policy `semantic`, opt-in: the
 wave mode of an explosion group. The mode is off by default. An implementation can turn it on for a
@@ -3151,13 +3114,13 @@ tick, the inputs of two births differ in one of these ways:
 
 - Two dimensions have two dimension keys. The hash reads the length of the key before its bytes,
   so two keys never give the same words.
-- A command runs in the cell that owns the column of its source. Thus one pair of a spawn point
+- A command runs in the world of the dimension of its source. Thus one pair of a spawn point
   and a source block has one world in one tick, and that world numbers its summons by the sequence.
-- Only the cell that owns a block changes it, so one block in one tick has one source of births.
+- Only the world of a dimension changes its blocks, so one block in one tick has one source of
+  births.
 - One parent numbers its children by the sequence.
 
-None of these inputs is a cell index. Thus a world of one cell and a world of many cells give the
-same UUIDs. The sequence of a command source follows the order of the command pass of its world.
+The sequence of a command source follows the order of the command pass of its world.
 That pass runs first the runs that other worlds hand over, in the order that they come, then the
 command lines of its players, in the order of the input of the tick.
 
@@ -3165,7 +3128,7 @@ Two new UUIDs can thus be equal only when the hash collides. The probability for
 `2^-122`, because the version and the variant fix 6 of the 128 bits.
 
 A spawn with a given UUID is refused when an entity of the world that applies the spawn has that
-UUID. Each cell of a dimension is such a world. The rules of PHY-CMP-013 compare only the entities
+UUID. The rules of PHY-CMP-013 compare only the entities
 of one world, so this check is sufficient for them while each entity stays in its world. Two
 dimensions can thus hold the same given UUID. A move of an entity to another world must check its
 UUID against that world again.
@@ -3293,13 +3256,8 @@ PHY-DEV-015 is different: it is a deviation of the packet phase, and each implem
     and it can move into the cell of the sand for one tick. In the next tick, the box
     already overlaps the shape of the sand. That shape does not stop the box on an axis where the
     overlap is more than `1.0E-7` (PHY-COL-003).
-  - Second effect, in a layout of many cells: an entity lands on `farmland` in a column that a
-    neighbour cell owns. The farmland changes to dirt one tick later than in a layout of one cell.
-    Physics sees the dirt at `T + 2` (PHY-INV-014).
 - **Test:** a differential test skips some entities. It skips an entity when a block in its read zone
-  changed after the previous server tick. For the second effect, the test accepts a delay of one
-  more tick for the block that the action changed. It compares the other blocks and entities with
-  no extra delay. It compares the next tick with a delay of one tick.
+  changed after the previous server tick. It compares the next tick with a delay of one tick.
 
 ### PHY-DEV-004: The push from the start of the tick
 
@@ -3335,15 +3293,10 @@ PHY-DEV-015 is different: it is a deviation of the packet phase, and each implem
     gets it, in the same tick.
   - The health of a target, and its death, change in the same tick as in the reference. But the
     tick of the target in that tick runs with the health before the hit.
-  - In a layout of many cells, a write from another cell can apply one tick later (PHY-CMP-015).
-    Then the health and the death of the target change one tick later than in the reference. A
-    target that a late hit kills still does its tick of the next tick alive. Its writes of that
-    tick, for example a hit on another entity, then also differ from the reference.
-- **Reason:** the result of a tick must not depend on the order of the entities, on the number of
-  threads or on the split into cells (PHY-INV-015). A write that applies at once breaks this.
+- **Reason:** the result of a tick must not depend on the order of the entities, or on the number of
+  threads (PHY-INV-015). A write that applies at once breaks this.
 - **Bug reference:** none.
-- **Test:** a differential test accepts a delay of one tick for each write to another entity. For a
-  write from another cell, it accepts one more tick and each result that PHY-INV-014 permits.
+- **Test:** a differential test accepts a delay of one tick for each write to another entity.
   For a conflict, it accepts each winner.
 
 ### PHY-DEV-006: Keyed random value for crowd damage
@@ -3496,8 +3449,6 @@ for client agreement. A server that computes another result gives false setbacks
   (PHY-BOX-007).
 - **U10**: no tool in the repository records the motion of the vanilla client. The rules for the
   player need a vanilla client and a proxy that records the serverbound move packets.
-- **U11**: two cells of one dimension can accept the same given UUID, because each cell refuses
-  only the UUIDs of its own entities (PHY-CMP-024).
 - **U12**: the start values of a new local player that the first player tick reads
   (PHY-ORD-015). No artefact gives them after a `login` or a `respawn` packet:
   - the on-ground flag and the other result flags;

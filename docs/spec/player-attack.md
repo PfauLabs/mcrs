@@ -638,9 +638,7 @@ user gets the hits of all packets of the tick together, in the order of the pack
 first of them applies. The hits of one attack packet are its primary hit and its sweep hits. In
 the apply step, the user gets all hits of that step together, before the first of them applies.
 
-The hit of a packet applies in the tick of its packet, also when the attacker and the target are in
-different cells. The exception "write across a cell boundary" of PHY-INV-014 does not apply to it.
-The update after the entity pass of the same tick sends the result of the hit: the entity data, the
+The hit of a packet applies in the tick of its packet. The update after the entity pass of the same tick sends the result of the hit: the entity data, the
 sounds and the packets of section 8, and the velocity of ATK-KB-005.
 
 Provenance: `source_suggested` for the place in the tick, `design` for the change of a hit by a

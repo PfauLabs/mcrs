@@ -81,8 +81,8 @@ the writes of one writer to one target in that tick.
   `TickSet::ClientInput` and before `TickSet::Simulate`. Thus it runs after the packet handlers of
   the tick and before the motion pass. It applies its requests in the order of the queue.
 - The pass chain: `Collect`, `Filter`, `Apply`, `Report`. It runs in `TickSet::WorldWrite`, after
-  the motion pass. It takes the hits of the entities of the pass, the own hits of DMG-ORD-002 and a
-  late write from another cell. It applies them in the sorted order.
+  the motion pass. It takes the hits of the entities of the pass and the own hits of DMG-ORD-002.
+  It applies them in the sorted order.
 
 The packet chain:
 
@@ -110,8 +110,7 @@ from the reference and its reason. Cost: one run of the chain for each tick with
 
 The pass chain:
 
-1. `Collect`. Each source of the pass appends its requests. A write from another cell keeps its
-   write tick and its sequence. The motion step appends the own hits of an entity (step action,
+1. `Collect`. Each source of the pass appends its requests. The motion step appends the own hits of an entity (step action,
    inside actions, freezing, fall, crowd; DMG-ORD-002) through a per-thread queue. The system that
    fills `Defence` runs here again, after the changes of the pass.
 2. `Filter`. A user system takes `ResMut<PendingHits>`. It changes an amount or removes a request.

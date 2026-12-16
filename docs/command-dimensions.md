@@ -7,7 +7,7 @@ This note states how a command finds and changes players in every dimension. The
 
 ## The problem
 
-Each dimension runs in its own world, a cell of the coordinator. No part reads or writes the
+Each dimension runs in its own world. No part reads or writes the
 state of another part (`CLAUDE.md`, "Crossing a boundary"). A command can select players of all dimensions
 and move a player from one world to another. Thus a command runs in one world, and its effects
 on other worlds are messages.
@@ -57,12 +57,6 @@ the cost so far and the source the line parsed for. The world sends the handoffs
 The coordinator hands them to the muxer, and the muxer puts each one in the input of its world
 for the next tick. That world parses the line again for the same source, and runs the chain on
 from the stage (`mcrs_command::resume`).
-
-In a world of more than one cell, a call with `SourceDimension` runs only in the cell that owns
-the column of the source. The halo of a cell is one tick behind its owner, so a read there can
-differ from a read in a world of one cell. A source in a column of another cell goes into a
-handoff for its own dimension. The coordinator splits each handoff by the owner of the column of
-each source, and gives each part to that cell.
 
 The vanilla `execute` modifiers, the conditions `entity` and `dimension`, `teleport` and
 `gamemode` run in any world. The conditions `block` and `loaded`, `positioned over`, `time` and
@@ -185,7 +179,7 @@ dimension before the run stage can therefore run more than the sequence limit in
 
 A player takes its network id from its session (`player_network_id`). Thus it keeps the id in
 every dimension (DIM-CHG-001). Every other entity takes a `GlobalEntityId` from a range of
-even ids that the coordinator grants its cell (`entity_ids`). Players take the odd ids, so the
+even ids that the coordinator grants its world (`entity_ids`). Players take the odd ids, so the
 two kinds of id never meet.
 
 ## Stored values

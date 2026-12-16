@@ -21,8 +21,7 @@ note, and it replaces the `Arc` snapshot with a copy by version, as #566 require
 ## Terms
 
 - **Host**: the main app. It owns the server-wide data, the sessions and the network.
-- **Cell**: one world that ticks a dimension, or a part of a dimension. `docs/cells.md`
-  describes it. A cell can run on a thread of its own.
+- **Cell**: the one world that ticks a dimension. A cell can run on a thread of its own.
 - **Boundary**: the input that the host moves into a cell, and the output that the cell
   returns. Nothing else crosses.
 - **Datum**: one server-wide value, such as the world clocks, the game rules or a scoreboard.
@@ -481,7 +480,7 @@ discussion.
 - [RFD 1: Requests for Discussion](0001-requests-for-discussion.md).
 - [RFD 2: Mission, principles and values](0002-mission-principles-values.md).
 - `CLAUDE.md`: Layers, ECS, Crossing a boundary, Ownership, locks, dispatch and allocation.
-- `docs/cells.md`: cells, the order of a merge and the delay of a crossing.
+- `docs/cells.md`: the stages and the simplest server.
 - `docs/spec/dimension-change.md`: DIM-CHG-001 to DIM-CHG-009.
 - `docs/spec/argument-entity.md`: ARG-ENT-019.
 - `docs/spec/persistence.md`: the saved form of a player.

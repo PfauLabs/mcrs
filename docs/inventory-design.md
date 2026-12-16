@@ -240,8 +240,7 @@ pub fn write<L: NameLookup>(file: &PlayerInventoryFile, names: &L, player: &mut 
 | `write` | Writes the three keys. It writes no cursor stack and no craft grid stack. |
 | `FileError` | Each variant has `Display`. A caller can match on it. |
 
-`PlayerItems` is also the snapshot type of section 4.5. The carry of a cell crossing keeps its
-codec in `vanilla_inventory`, because only the server reads it.
+`PlayerItems` is also the snapshot type of section 4.5.
 
 ## 4.5 `mcrs_minecraft_vanilla_inventory` (layer 6), gameplay
 

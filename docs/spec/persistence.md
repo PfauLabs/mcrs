@@ -43,7 +43,7 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
   stored column goes into the region file (SAVE-IO-010). A column that waits for a new attempt after
   a failed record write is not ready (SAVE-IO-004).
 - **Admission limit**: a number of dirty columns and a sum of their bytes. When the dirty columns
-  of a dimension reach one of the two values, its cells delay their unloads and their new loads
+  of a dimension reach one of the two values, its world delays its unloads and their new loads
   (SAVE-IO-007).
 - **Synchronous writes**: the setting that makes the writer force the files of each batch
   (SAVE-REGION-007).
@@ -58,7 +58,7 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
 - **View of a player**: the columns of a dimension that the server sends to a player in that
   dimension.
 - **Interest**: a column is in interest while at least one of these conditions is true:
-  - a cell has a section of the column loaded, or a section that waits for its load;
+  - the world of the dimension has a section of the column loaded, or a section that waits for its load;
   - the view of a player contains the column or one of the eight columns around it;
   - a read of the column waits for its answer.
 - **Saved data file**: a gzip NBT file below `data/`, with the layout of SAVE-DATA-001.
@@ -1545,7 +1545,7 @@ A user of the library can close a dimension while the server runs. Later, the us
 dimension with the same dimension key again. A close has these steps:
 
 1. The next tick of the dimension runs a save-all of its columns (SAVE-COLUMN-004).
-2. After that tick, the dimension runs no tick. Its cells stop between two ticks, never during a
+2. After that tick, the dimension runs no tick. Its world stops between two ticks, never during a
    tick.
 3. The host sends a flush request to the data layer of the dimension. The host does not wait for
    the answer, and the other dimensions continue their ticks.
@@ -1585,14 +1585,14 @@ The plugin of the data layer has one setting for each value of the admission lim
 are configuration of mcrs, not data of the game. The dirty columns reach the admission limit when
 their number or the sum of their bytes reaches the value of the setting (U5).
 
-While the dirty columns of a dimension are at the admission limit, each cell of that dimension
+While the dirty columns of a dimension are at the admission limit, the world of that dimension
 does these things:
 
 - It delays the unload of each column. The column stays loaded.
 - It delays the load of each column that it does not hold yet. The sections of that column wait
   for their load.
 
-When the record writes take the dirty columns below the admission limit, the cells do the delayed
+When the record writes take the dirty columns below the admission limit, the world does the delayed
 unloads and loads. The admission limit delays nothing else. A save-all, the periodic write of
 SAVE-COLUMN-002 and the close of SAVE-IO-011 can take the dirty columns above the admission limit.
 
@@ -1600,9 +1600,9 @@ Results:
 
 - The record writes of a dimension are slower than its write requests, and a player moves in one
   direction. The number of dirty columns stops its increase near the admission limit. The columns
-  behind the player stay loaded in the cells, and the cells load no column in front of the player.
+  behind the player stay loaded in the world, and the world loads no column in front of the player.
 - The disk becomes fast again. Each change of the columns that the player left goes into its
-  region file. The cells then do the delayed unloads and loads.
+  region file. The world then does the delayed unloads and loads.
 - During the slow writes, the game time of the dimension advances at the normal rate.
 
 Provenance: `design`. Reason: the memory of the dirty columns stays bounded under a slow disk. A
@@ -1688,16 +1688,16 @@ Confidence: high.
 
 The world generator brings a column to the status `minecraft:full` and answers it. The server puts
 each such answer into the data layer as a normal write. The column is a dirty column and an unlit
-column. The write happens also when no cell reads the column. The world generator makes only the
-columns that a read of a cell or a view of a player asks for, and the columns that these need
-(`generation-stages.md`, GEN-STG-004). A column that reached `minecraft:full` is answered also when
-no read asks for it any more, and the server stores it.
+column. The write happens also when the world does not read the column. The world generator makes
+only the columns that a read of the world or a view of a player asks for, and the columns that these
+need (`generation-stages.md`, GEN-STG-004). A column that reached `minecraft:full` is answered also
+when no read asks for it any more, and the server stores it.
 
 The stored column holds each part of a stored column (SAVE-COLUMN-001) that the world generator
 gave. Each block entity keeps its whole compound, for example the loot table of a chest.
 
-A read of the column gets the dirty column, from each cell. The answer is the same column as the
-first answer of the world generator, with the same block entities. A read for a cell that has some
+A read of the column gets the dirty column. The answer is the same column as the first answer of
+the world generator, with the same block entities. A read for a world that has some
 sections of the column loaded lands only the sections that wait for their load. The loaded sections
 keep their blocks. The batch and the flush write the column to the region file as they write each
 dirty column (SAVE-IO-004).
@@ -1727,13 +1727,13 @@ the game.
 
 ## SAVE-COLUMN-006: The light of a generated column
 
-An unlit column that a cell loads, or that a read gets, goes through the light pass. The light
+An unlit column that the world loads, or that a read gets, goes through the light pass. The light
 engine lights the column and the eight columns around it. When the light of the column is done, the
 server puts the lit column into the data layer as a normal write of the same position. This write
 replaces the unlit dirty column. It has the same blocks, block entities, scheduled ticks and
 structures as the unlit column. Only the light is new. The dirty column follows SAVE-REGION-002.
 
-The light pass runs for an unlit column only when a cell loads it or a read gets it. An unlit
+The light pass runs for an unlit column only when the world loads it or a read gets it. An unlit
 column that nobody loads and nobody reads stays unlit in the data layer.
 
 Results:
@@ -2012,12 +2012,10 @@ the wait in the configuration phase. Kind: file format and semantic. Confidence:
 
 ## SAVE-OWNERSHIP-001: Ownership and eviction
 
-A dimension has one data layer. The cells of a divided dimension share it. A column has one owner
-cell, which the region partition selects. Only the owner writes the column. A cell that does not own
-a column can ask the owner or the data layer for it. It can keep a copy for its view.
+A dimension has one data layer and one world. Only the world writes the column.
 
-A hot column lives in a cell. When the server unloads it, the owner writes it to the data layer and
-the cell releases its sections. A later load takes the column from the data layer before the world
+A hot column lives in the world. When the server unloads it, the world writes it to the data layer
+and releases its sections. A later load takes the column from the data layer before the world
 generator runs. The data layer answers from a dirty column first, and then from a region file.
 
 The data layer keeps a dirty column until its record write makes it durable
@@ -2077,7 +2075,7 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   the stored column or the payload length of its encode.
 
 - **U6.** A failed column stays dirty. It gets a new attempt only at a flush request or at a write
-  request of its region (SAVE-IO-004). At the admission limit, the cells delay their unloads, so
+  request of its region (SAVE-IO-004). At the admission limit, the world delays its unloads, so
   such a write request can fail to come. No rule states whether a failed column counts for the
   admission limit, or what ends the delay after a disk failure (SAVE-IO-007).
 
@@ -2359,8 +2357,8 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
 - **Reference:** the game keeps its pending columns with no limit. Under a slow disk, the memory of
   the pending columns increases while the players move.
 - **Reason:** the memory of the server stays bounded under a slow disk. A wait of the tick stops the
-  world for each player, and a drop loses changes. Thus the cells delay only their unloads and
-  their new loads.
+  world for each player, and a drop loses changes. Thus the world delays only its unloads and
+  its new loads.
 - **Visible to the client:** yes, only under a slow disk. The columns in front of a player start
   their simulation later than in the game. No change is lost.
 - **Bug reference:** `none`.

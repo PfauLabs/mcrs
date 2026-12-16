@@ -27,7 +27,7 @@ current path, and its own issue decides who writes it.
 | Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014); the colliders of a group step in UUID order (PHY-CMP-018) | §3.6 |
 | Order key | the persisted UUID of PHY-CMP-013, never the network id | §4 |
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
-| Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick, one tick later from another cell (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
+| Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
 | AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; a decision reads the state at the point of the AI step of its mob; a decision applies at once, in the same tick; proposals per component | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
@@ -63,7 +63,7 @@ them:
 | kernel cost of one awake entity | 0.75 µs | 0.75 µs | 0.6 µs physics + 0.1 µs push over ~3 neighbours + 0.05 µs steering |
 | hot columns | ~850k | ~850k | 10k players, simulation distance 6 (169 columns), half of them shared |
 
-All numbers are estimates from these assumptions and the kernel targets of the benchmarks (§10.6).
+All numbers are estimates from these assumptions and the kernel targets of the benchmarks (§10.5).
 
 ## 2. Policies this design relies on
 
@@ -76,7 +76,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Blocks | end of the previous tick | PHY-CMP-009/010/011, PHY-DEV-003 | physics runs before every block write |
 | Push | start of tick, sum in key order | PHY-CMP-012, PHY-CMP-013, PHY-CMP-024, PHY-DEV-004 | a gather over the grid |
 | Crowd damage random value | a stream of (key, tick) | PHY-CMP-014, PHY-DEV-006 | no shared random source in the pass |
-| Writes to other entities | apply step after the pass of the same tick, in key order; one tick later from another cell | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
+| Writes to other entities | apply step after the pass of the same tick, in key order | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
 | Claims | once per tick after the block domain; `command < entity < block`; several grants to one winner in the order of the target keys | PHY-CMP-017 | binned arbitration (§3.7) |
 | Item phase | an offset 0–3 from the UUID | PHY-CMP-016, PHY-DEV-007 | planned |
 | Push cap | mutual top-`K`, only with `max_entity_cramming` 0 | PHY-CMP-019, PHY-DEV-008 | §3.3 |
@@ -87,7 +87,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Server copy of a player | jump at move handling; pushes and impulses from the pass; then 0.98 decay, small components to zero, block effects, own push | PHY-CMP-023, PHY-SRV-004, PHY-GRV-009, PHY-PSH-008 | §8.6 |
 | Mount trees | one unit, root first | PHY-ORD-014 | §3.6 |
 | Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | planned |
-| Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count, task split or cell layout |
+| Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count or task split |
 | AI timing | reflexes, the delay of 1 tick, hold times | AIT | §5 |
 | Push on the own player | bounded input, superset of pushers, kept positions | MVC-UNC-004..007, MVC-PRED-019 | §8.4 |
 | Raids | in `DomainInput`, after the proposal grants, before the entity pass | AIT-CPL-006 | `DomainInput` (§3.7) |
@@ -113,7 +113,7 @@ state'_e, effects_e = tick(state_e, steering_e, F_T + end boxes of the hard coll
 
 It reads the zones of PHY-RCH-001 and PHY-RCH-006. It writes only `state'_e` and appends effects
 (PHY-RCH-002, PHY-CMP-015, PHY-CMP-017). PHY-INV-015 states that the result is then independent of
-the order of the entities, the thread count, the task split and the cell layout.
+the order of the entities, the thread count and the task split.
 
 The push follows PHY-CMP-012 with the order key of PHY-CMP-013 (§4). The push of step 9 of tick
 `T − 1` reads the boxes after the moves of `T − 1`, and only `F_T` holds them. Thus the pass adds
@@ -198,7 +198,7 @@ start-of-tick state.
 
 | Phase | Writer of the components of mobs and other moving entities | Writer of `PlayerRows` |
 |-------|------------------------|------------------------|
-| `DomainInput` | commands (write-through); mailed claims of `T − 1` from other cells; proposal grants; the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
+| `DomainInput` | commands (write-through); proposal grants; the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
 | `Simulate` | collider groups, `MotionStep` (the AI writes `MobIntent` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; the block domain (PHY-BLK-001) in block order; claim grants | the apply step; claim grants |
@@ -213,15 +213,14 @@ direct write of the accepted state.
 
 **Block domain (PHY-BLK-001).** Pistons, slime and honey blocks that a piston moves (mover kind
 `piston`, PHY-BLK-002) and shulker boxes (`shulker_box`) move entities. The block domain runs after
-the entity pass and writes the components directly, in block order. A block in one cell that writes an
-entity of another cell sends the write in the cell mail. The write joins the apply step of `T + 1`.
+the entity pass and writes the components directly, in block order.
 
 **The sorted queue and claims.** Every write and claim carries its `WriterKey`. A task appends it to the queue
 of its own thread. No lock is taken: each thread owns its queue. The apply step runs once per tick, after the
 motion pass of the same tick, and the claim arbitration runs later in `WorldWrite`. At each of them, one serial system takes the queues of every thread. It sorts the entries by
 (`EntityUuid` of the target, `WriterKey`, write tick, sequence) and applies them. The order never uses the Bevy
-`Entity`. A write from another cell arrives in the cell mail and joins the apply step of `T + 1`. A claim from another cell arrives one tick late in the same way. For one layout, the order and the f64 sum order do not depend on the thread count or the task split. The writes from the cell of the target keep the same order in each layout. A write from another cell can apply one tick later than in a layout of one cell, so a target can see another order there (PHY-DEV-005). No write waits for the start of
-the next tick, and `DomainInput` holds no write from the own cell. `WriterKey` and `YzxPos` move to
+`Entity`. The order and the f64 sum order do not depend on the thread count or the task split. No write waits for the start of
+the next tick, and `DomainInput` holds no write. `WriterKey` and `YzxPos` move to
 `mcrs_minecraft_entity_key` (planned).
 
 ```rust
@@ -236,8 +235,7 @@ pub enum WriterKey {              // variant order is the order of PHY-CMP-017
 removal are claims. The arbitration runs at the end of `WorldWrite`, after the block domain, in one
 serial system over the sorted queue: per target, the lowest key wins, and the winner and the
 target apply the grant in the same step, before `Output`. When one claimant wins several targets in one tick, the
-grants apply in the order of the target keys (PHY-CMP-017 step 5). A claim from another cell arrives
-one tick later and joins the arbitration of `T + 1` in the owner (PHY-CMP-017).
+grants apply in the order of the target keys (PHY-CMP-017 step 5).
 
 **Raids (AIT-CPL-006).** The raid tick runs in `DomainInput`, after the proposal grants and before the
 grid update, so the entity pass sees what it changed; the scheduled ticks that the reference puts before
@@ -282,8 +280,7 @@ impl EntityUuid {
 ```
 
 The birth inputs of two new UUIDs never repeat in one server: the dimension key separates the
-dimensions, and a command runs in the cell that owns the column of its source block. No input is a
-cell index, so one cell and many cells give the same UUIDs. A spawn with a given UUID is refused when
+dimensions, and a command runs in the world of the dimension of its source block. A spawn with a given UUID is refused when
 an entity of the world that applies it has that UUID. Thus two entities of one world never compare
 equal (PHY-CMP-024). `EntityBirths` in `mcrs_minecraft_engine` reads the inputs of a world. A UUID from a save, a load or a
 summon `UUID` stays as it is. The phase offset of PHY-CMP-016 is the two lowest bits of the UUID,
@@ -311,7 +308,7 @@ writes and claims.
 | melee and ranged attack | AIT-RFX-003 | fixed, one sight ray |
 | door on the path | AIT-RFX-004 | fixed; the open and close are block writes |
 | escape: float in a fluid, climb out of powder snow | AIT-RFX-005 | fixed |
-| effects of damage | AIT-RFX-006 | in the apply step of the same tick (from another cell: of the next tick); a fact to the AI |
+| effects of damage | AIT-RFX-006 | in the apply step of the same tick; a fact to the AI |
 | orb attraction | AIT-RFX-007 | one lookup in the per-column index of near players |
 | due events of the AI | AIT-RFX-008 | O(due), from the timing wheel |
 
@@ -360,7 +357,7 @@ The decision run is a step of the hot tick (AIT-LAG-012), so its cost is on the 
 tick. Its work is proportional to the number of due parts, not to the number of mobs.
 
 When the AI work exceeds the budget of the tick, the operator can, in this order: lower the mob
-caps or the entity-ticking range; add cores or place cells in other processes.
+caps or the entity-ticking range; add cores.
 
 ### 5.5 Players
 
@@ -430,7 +427,7 @@ components of the entity.
 - **Tile crossing.** No row moves. The publisher derives the crossing from the position with
   `Assigned`, `PublishedTile` and `Departures`.
 - **Players** are rows (approved decision 3). `Transform` stops being the truth for a player:
-  `column_streams`, `movement`, `cell_crossing`, `publish_player_tiles` and persistence read the
+  `column_streams`, `movement`, `publish_player_tiles` and persistence read the
   accepted state in `PlayerRows` (MVC-PRED-012).
 - A side column is a component. It never has a side table keyed by `EntityId`.
 
@@ -484,8 +481,7 @@ pub struct PositionRow {                    // 32 bytes; every entity and player
 ```
 
 The same owner system updates the position table. It covers what the hot steps read outside the grid: a look target, the player that
-an orb moves to, a leash holder, the target of a homing bullet. A reference to an entity in another
-cell reads the halo copy of this table, never a null.
+an orb moves to, a leash holder, the target of a homing bullet.
 
 ### 6.7 Block access and shapes
 
@@ -573,7 +569,7 @@ Open points:
 - The tracker is not public (#784).
 - Block behaviours from plugins and the automatic start of a fall are open (#785).
 - The order of block packets against entity packets, and `add_transient_block`, are open (#787).
-- A network id does not return to the allocator of the cell.
+- A network id does not return to the allocator of the world.
 
 ## 8. Players and the movement checks
 
@@ -600,12 +596,6 @@ tick, as in the reference; PHY-DEV-012 is not used.
 
 `predict` costs ~28 core-ms at 10k players, ~1.1 ms on 32 cores; its tasks overlap the collider
 groups, the explosion groups and the tiles with no player near them.
-
-In a layout of many cells, the copy of each cell must hold these player states before the pass
-(PHY-CMP-021, PHY-INV-014). The owner sends the accepted rows of the players near a boundary to the
-neighbour in a short exchange between `predict` and the pass, a few hundred rows per boundary. A
-server that does not want this exchange sets PHY-DEV-012 for all cells, so one cell and many cells
-still agree.
 
 A fast path (technique, where MVC allows it): with no collision in the tick and an unchanged box, the
 collision test of the new box is skipped.
@@ -909,24 +899,16 @@ short.
 
 - `tests/it/tick_determinism.rs` with entities, AI, players, pistons and TNT:
   `Inline` against `Thread` gives equal world hashes and tile deltas.
-- One world against four cells: equal, except C2, C3 and C5 cases, which the test reports.
 - Save and load in the middle of a run: the run after the load equals the run without it.
 - AI: a decision applies in the AI step that computes it, in the same tick (AIT-LAG-002).
 
-### 10.4 Regression tests for references across a boundary
-
-Each test runs in one cell and in two cells (technique: the border bugs of other servers): a pet
-teleports to its owner; a leash whose holder is in another cell; a fishing hook on an entity of
-another cell; a selector whose box crosses a boundary; a deflected projectile keeps its owner; a
-creaking whose home block is in another cell; block-break progress reaches every player in range.
-
-### 10.5 Vanilla parity
+### 10.4 Vanilla parity
 
 - Server entities: PHY E1–E8, E15–E20, E28–E41 within 1e-6, flags exact; push and writes within PHY-DEV-004/005.
 - Own player: PHY E9–E14, E21–E23, MVC C1–C7, bit for bit, no violation; they need the recorder of a
   vanilla client (U10).
 
-### 10.6 Benchmarks
+### 10.5 Benchmarks
 
 - `crates/rules/physics/mcrs_minecraft_player_tick/benches/`: one benchmark for each kernel entry point.
 - `tick_load` and `bot_load`: 10k players with 100k and 1M entities; they measure the cost of the AI step and the host time between ticks.
@@ -935,7 +917,7 @@ creaking whose home block is in another cell; block-break progress reaches every
 
 1. Block shards: the share of picks that re-run (measure it); the rule that makes a group a causal
    partition; the bounds of block entities (SIM OQ-13).
-2. AI state: persistence and the move to another cell.
+2. AI state: persistence.
 3. The muxer cost of 250k movers per tick, measured.
 4. A single long chain bounds the worst case: 1,000 TNT (~30 ms) or a 15 ms redstone machine. The
    opt-in wave mode and speculation are later options.

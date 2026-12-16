@@ -555,8 +555,7 @@ The pass applies the rule through the sorted queue (DMG-ORD-002):
 4. When the step 4 count is still more than `n - 1`, the apply step applies the crowd hit. A death
    from that hit joins the deaths that step 3 subtracts for the later entities.
 
-A tick in which no entity draws 0 in a crowd adds no crowd hit. In a layout of many cells, a death
-in the halo of another cell counts one tick late (`docs/physics-architecture.md`, C6).
+A tick in which no entity draws 0 in a crowd adds no crowd hit.
 
 Thus a crowd of `n + 1` loses at most one entity to crowd damage in one tick. When a death leaves
 `n` entities, the crowd damage stops for the others. The experiments D6 and D7 show this:
@@ -816,8 +815,7 @@ states the place of a hit of a command.
 In the pass, a hit from another entity applies in the apply step of the tick that wrote it
 (PHY-CMP-015, AIT-RFX-006). That apply step comes after the tick of each entity of the pass, and
 before the server sends the changes of the tick. Thus the target does its own tick with the health
-from before such a hit. The update of the same tick sends the new health. A hit from another cell
-can apply in the apply step of the next tick (PHY-CMP-015).
+from before such a hit. The update of the same tick sends the new health.
 
 The order is visible. An entity that lands on magma takes the `hot_floor` hit first, as a full
 hit. The fall hit of the same tick is then a partial hit, so the damage event names `hot_floor`.
@@ -946,14 +944,12 @@ Confidence: medium.
   the entity from the count of each entity that ticks later in the same tick.
 - **Reason:** the apply step applies the hits of the sorted queue in the order of the order key of
   the target (PHY-CMP-015). Thus the deaths of a crowd do not depend on the thread count or on the
-  order of the births. In a layout of many cells, a death in the halo of another cell counts one
-  tick late (DMG-CRW-002). Then the cell layout can change the crowd hits of that tick.
-- **Visible to the client:** yes, as the choice of the entity that dies. When the crowd is in one
-  cell and no other hit kills an entity of the crowd in the tick, the number of deaths of the crowd
-  in that tick is the same. Across cells, each cell can apply a lethal crowd hit in one tick.
+  order of the births.
+- **Visible to the client:** yes, as the choice of the entity that dies. When no other hit kills
+  an entity of the crowd in the tick, the number of deaths of the crowd in that tick is the same.
   The tick of a death can differ, as PHY-DEV-004 states.
 - **Bug reference:** none.
-- **Test:** for a crowd in one cell that no other hit kills, a differential test compares the
+- **Test:** for a crowd that no other hit kills, a differential test compares the
   number of crowd deaths and the distribution of the ticks of the deaths. It does not compare
   which entity dies.
 
@@ -1006,9 +1002,9 @@ Confidence: medium.
 - **Reason:** in mcrs, the apply step orders the hits by the writer key (PHY-CMP-015). Let B have a
   lower UUID than X. Then the attack of B applies first and is the full hit. The `hot_floor` hit and
   the fall hit of X are then partial hits or rejected hits. The tick list of the reference depends
-  on the order of the births, the loads and the cell layout. The writer key is total and fixed.
+  on the order of the births and the loads. The writer key is total and fixed.
   Thus, for the writes that reach the same apply step, the result does not depend on the thread
-  count or on the cell layout. A write from another cell can apply one tick late (PHY-CMP-015).
+  count.
   In the reference, a hit from an entity that ticks before the target sees the damage cooldown
   before the decrease of DMG-HIT-006. In mcrs, it sees the cooldown after that decrease. Example:
   the cooldown is 11 and the last amount is 10. In the reference, an external hit of 5 is rejected,

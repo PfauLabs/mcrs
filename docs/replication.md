@@ -175,15 +175,14 @@ pub enum EntityEvent { Spawn(..), Move(..), Data(..), Enter { from: TileKey }, L
 
 ## 7.2 Tiles and tile streams
 
-A tile is a square of columns, 2 × 2 by default. Tile edges align with the minimum leaf of the
-cell tree, so one cell owns each tile. The tile size is a parameter. A large tile sends more
+A tile is a square of columns, 2 × 2 by default. The tile size is a parameter. A large tile sends more
 subjects that the viewer does not need. A small tile gives more subscriptions.
 
 A tile stream works as the version stream of a chunk (`mcrs_engine_muxer::ChunkStream`). It is a snapshot
 and the deltas after it, merged by tick. A new subscriber gets the spawn bundles of the tile, then
 its deltas.
 
-Each entity has one global `EntityId`. The Coordinator gives each cell a range of ids. The wire
+Each entity has one global `EntityId`. The wire
 id of an entity comes from its `EntityId`. A player keeps the wire id of its session.
 
 ## 7.3 Encode once
@@ -406,16 +405,13 @@ When 2,000 players or more stand in one place, the Muxer uses these controls in 
 
 Limits of time dilation:
 
-- A message from tick T applies at tick T + 1. Thus a connected group of cells runs at the speed
-  of its slowest cell. Time dilation applies to the group, not to one cell.
-- The Muxer tells the viewers of the group the new tick rate (C11).
+- The Muxer tells the viewers of the cell the new tick rate (C11).
 - The movement checks of the server must count logical ticks, not wall time.
 
 ## 7.10 Determinism and tests
 
 - Tile deltas are a pure output of the tick. The world hash of
   `crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs` includes them.
-- For one cell against many cells, the tile deltas, sorted by tile key, must be equal.
 - The Muxer gives the tick only player input and tickets. Entity interest is not a ticket.
 - The planner of the Muxer is a pure function:
   `plan(&ViewerState, &TileHeaders, Measured) -> Vec<SubscriptionChange>`. Tests run it on
