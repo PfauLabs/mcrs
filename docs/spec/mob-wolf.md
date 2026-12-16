@@ -609,7 +609,7 @@ equals the cost of a quiet pig, plus four probes. A server can do the probes for
 batch, because each probe reads only the index and the box of the wolf.
 
 **WOLF-COST-003** (`design`, semantic, confidence: medium, fidelity: exact). The comparison with an
-adult pig in passive mode (GOAL-WAKE-019):
+adult pig in passive mode (GOAL-STR-005):
 
 | Work in each full evaluation | Pig | Wolf, reference | Wolf, this server |
 |------------------------------|-----|-----------------|-------------------|

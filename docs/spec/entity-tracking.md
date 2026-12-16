@@ -385,7 +385,7 @@ of the key `PersistenceRequired:1b` on a farm animal:
 Thus a pig with `PersistenceRequired:1b` stops its strolls after AI step 99 when no non-spectator
 player is near, as a pig without the key does. A benchmark summons each pig with the compound `{}`.
 The compound skips the first spawn setup, so the pig is an adult of the default variant.
-`mob-goals.md`, GOAL-WAKE-019 and GOAL-WAKE-020, state the motion and the reset of the idle time.
+`mob-goals.md`, GOAL-STR-005 and GOAL-STR-006, state the motion and the reset of the idle time.
 
 **TRK-SUM-004** (`source_suggested`, semantic, confidence: high). The success message is
 `commands.summon.success`, with the display name of the new entity, as a success message with the

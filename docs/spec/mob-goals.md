@@ -10,7 +10,7 @@ chicken. It gives hooks for the goals of hostile mobs.
 The rules state results, not algorithms. Each rule states how much freedom an implementation has,
 with a fidelity class (section 0.3).
 
-`entity-ai-timing.md` (AIT) states when each part of the AI runs, and which parts can be late.
+`entity-ai-timing.md` (AIT) states when each part of the AI runs.
 This document does not restate the cadence. It assigns each part to a reflex or to a decision with
 the rule AIT-SPL-001. `pathfinding.md` (PATH) states the path search and the path follower. This
 document states only the requests that the goals make. `mob-animals.md` (ANIM) states the data of
@@ -26,8 +26,8 @@ each animal type, for example its attributes, its food items, its love state and
 - **Mob**, **goal**, **control flag**, **goal selection**, **target selection**, **full
   evaluation**, **evaluation unit**, **path**, **guidance**, **path follower**, **move control**,
   **look control**, **jump control**, **look target**, **line of sight**, **idle time**,
-  **follow range**, **reflex**, **decision**, **issue tick**, **snapshot**, **application**,
-  **pair action**, **proposal**, **grant**: as `entity-ai-timing.md`, section 0.1, defines them.
+  **follow range**, **reflex**, **decision**, **pair action**, **proposal**, **grant**: as
+  `entity-ai-timing.md`, section 0.1, defines them.
 - **Request**, **reach range**, **speed modifier**, **done**, **mob path type**, **malus**:
   as `pathfinding.md`, section 0.1 and PATH-REQ-001, define them.
 - **Solid**: as `block-support.md`, SUP-SOLID-001, defines it.
@@ -97,15 +97,6 @@ each animal type, for example its attributes, its food items, its love state and
 - **Keyed random value**: a random value from the stream of AIT-LAG-008.
 - **Gate**: the random chance in a start condition, for example the chance of `0.02` of the look
   goal (GOAL-FRM-007).
-- **Eligible**: a goal with a gate is eligible in a full evaluation when it is examined there, and
-  each part of its start condition before the gate is true (GOAL-WAKE-003).
-- **Wait**: the number of eligible full evaluations up to the first one in which a gate passes
-  (GOAL-WAKE-003).
-- **Due**: a wait or a goal timer is due in the full evaluation in which it ends.
-- **Asleep**: the state of a mob in a full evaluation that the AI step skips (GOAL-WAKE-001).
-- **Quiet evaluation**: a full evaluation that the AI step can skip (GOAL-WAKE-002).
-- **Busy**: the state of a mob whose full evaluations all run (GOAL-WAKE-004).
-- **Wake event**: an event that makes the next full evaluation of a mob run (GOAL-WAKE-005).
 
 ### 0.2 Provenance
 
@@ -128,8 +119,7 @@ Each rule states its provenance, its kind, its confidence and its fidelity, for 
 
 - `exact`: the observable value or timing must match. Examples are a duration, a range, a speed,
   an item set, and a priority relation that a player can see. Where the vanilla server has a
-  random jitter, for example the phase of a full evaluation, the rule names it, and AIT gives the
-  allowed delay.
+  random jitter, for example the phase of a full evaluation, the rule names it.
 - `distribution`: a random choice. The rule states the support, the probabilities and the
   independence. These must match. The generator is free. A keyed random value is the default
   generator (AIT-LAG-008, AIT-DEV-002). A test compares distributions over many runs.
@@ -160,7 +150,6 @@ Each rule has an ID with the prefix `GOAL`. The second part names the section.
 | `GOAL-LKP` | look at a player |
 | `GOAL-LKR` | random look around |
 | `GOAL-EAT` | eat grass |
-| `GOAL-WAKE` | sleep and wake: the full evaluations that the AI step can skip |
 | `GOAL-ANI` | the goal lists and the data of the animals |
 | `GOAL-DEV` | intentional deviations |
 
@@ -169,15 +158,14 @@ Each rule has an ID with the prefix `GOAL`. The second part names the section.
 Each world query has an ID of the form `Q-<NAME>` and these parts:
 
 - **Set**: the entities or the block positions that the query can return. The set has a shape, a
-  range and the time of the snapshot.
+  range and the time of the read.
 - **Filter**: the conditions that each member of the result must pass.
 - **Select**: the rule that selects one member, or "all".
 - **Tie**: the rule for two members that the select rule cannot separate.
 - **Cadence**: when the goal makes the query.
 
 An implementation can answer a query from a spatial index, in a batch for many mobs. The result
-must equal the result of the definition. The query reads the snapshot of its issue tick
-(AIT-LAG-001).
+must equal the result of the definition. The query reads the state that AIT-LAG-001 states.
 
 ### 0.6 Scope
 
@@ -187,14 +175,13 @@ This document states:
   a goal, and the interrupt of an active goal;
 - the look control, the body rotation and the rotations that a client sees;
 - the requests that goals make to the navigation, and the random position searches;
-- the goals of the pig, the cow, the sheep and the chicken;
-- the full evaluations that the AI step can skip, and the events that wake a mob (section 4.10).
+- the goals of the pig, the cow, the sheep and the chicken.
 
 These subjects are out of scope:
 
 | Subject | Where |
 |---------|-------|
-| The cadence of the goal selection, the delay of a decision, pair actions in general | `entity-ai-timing.md` (AIT) |
+| The cadence of the goal selection, the AI step, pair actions in general | `entity-ai-timing.md` (AIT) |
 | The path search, the path follower, the move control `move_to` and the jump of the move control | `pathfinding.md` (PATH) |
 | The walker tick, the input vector and the jump from the ground | `entity-physics.md` (PHY) |
 | The packets of the rotations | `entity-tracking.md` (TRK) |
@@ -325,20 +312,15 @@ evaluation. The second AI step is a full evaluation only when the network id is 
 
 **GOAL-FRM-011** (`source_suggested`, semantic, confidence: high, fidelity: exact). The active
 state of some goals is a property that other mobs read. A mob is in panic while its panic goal
-runs. The breed goal of another animal reads it (GOAL-BRD-001). The snapshot of AIT-LAG-001 must
-contain it.
+runs. The breed goal of another animal reads it (GOAL-BRD-001), as AIT-LAG-001 states.
 
 ### 1.3 Reflexes and decisions
 
-**GOAL-FRM-012** (`design`, semantic, confidence: medium, fidelity: envelope). Each goal of
-section 4 states which of its parts are reflexes and which are decisions, by the rule AIT-SPL-001.
-A decision applies 1 tick after its issue tick (AIT-LAG-002). The envelope of each
-goal is the allowed delay of AIT-DEC-003. A timer that a decision starts counts from the
-application (AIT-LAG-010).
-
-A goal start that is a decision takes its flags at the application. Until the application, the
-current holders keep the flags. When a reflex took a flag that the decision needs, the decision is
-stale (AIT-LAG-005).
+**GOAL-FRM-012** (`design`, semantic, confidence: medium, fidelity: exact). Each goal of section 4
+states which of its parts are reflexes and which are decisions, by the rule AIT-SPL-001. A decision
+applies in the AI step that computes it (AIT-LAG-002). Thus a goal that starts in a full evaluation
+takes its flags and does its start action in that evaluation, as GOAL-FRM-002 states. A timer that
+a goal starts counts from that evaluation.
 
 ## 2. The controls
 
@@ -392,12 +374,6 @@ look point minus the feet point of the mob, with `dy` from the eye point. Let `h
 Thus the pitch is not a smooth turn. It is the pitch to the point, clamped to the pitch limit, in
 each tick of a look hold. When no look hold remains, the pitch is 0 at once, and the head returns to
 the body at 10 degrees in each tick.
-
-**GOAL-CTL-005** (`design`, semantic, confidence: medium, fidelity: envelope). A look target that a
-decision sets follows AIT-LAG-009. When the evaluation goal that sets it keeps its look, the hold
-lasts until the next application of the same goal, and at most `2 + max_lag - 1` ticks after the
-application (AIT-LAG-009). The envelope: the head must not return toward the body between two full evaluations
-of a goal that keeps its look.
 
 **GOAL-CTL-010** (`source_suggested`, semantic, confidence: high, fidelity: exact). A mob has the
 flag "look override". The flag is false at the start. These commands set it on a mob, after they
@@ -527,7 +503,7 @@ tempt an animal, an animal does not look at it, and it does not reset the idle t
 
 **GOAL-NAV-001** (`source_suggested`, semantic, confidence: high, fidelity: exact). A request to a
 point goes to the block position of the point with the reach range 1 (PATH-REQ-001). When the
-search gives no path, the mob has no path after the application.
+search gives no path, the mob has no path after the request.
 
 **GOAL-NAV-002** (`source_suggested_black_box_confirmed`, semantic, confidence: medium, fidelity:
 exact). A request to an entity goes to the block position of the feet point of that entity, with the
@@ -549,8 +525,8 @@ when it knows that the result is the current path.
 exact). A mob has one path. Each goal reads and writes the same path. A continue condition that
 reads "the path is not done" reads that path, also when another goal wrote it.
 
-**GOAL-NAV-006** (`design`, semantic, confidence: medium, fidelity: envelope). Each request is a
-decision (PATH-REQ-005). The envelope is the allowed delay of AIT-DEC-003 for a path search.
+**GOAL-NAV-006** (`design`, semantic, confidence: medium, fidelity: exact). Each request is a
+decision (PATH-REQ-005). The new path applies in the AI step of the request (AIT-LAG-002).
 
 ### 3.3 Random position searches
 
@@ -610,9 +586,9 @@ of a candidate `p` for an animal of section 5 is:
 Thus an animal prefers grass, and else a bright position.
 
 **GOAL-POS-005** (`design`, semantic, confidence: medium, fidelity: envelope). A random position
-search is a part of the decision of its goal (AIT-DEC-001). It reads the blocks and the light of the
-snapshot of the issue tick. The envelope of its result is the support of GOAL-POS-002 or GOAL-POS-003
-for that snapshot. The probabilities must match the stated draws.
+search is a part of the decision of its goal (AIT-DEC-001). It reads the blocks and the light as
+AIT-LAG-001 states. The envelope of its result is the support of GOAL-POS-002 or GOAL-POS-003 for
+those blocks. The probabilities must match the stated draws.
 
 **GOAL-POS-006** (`design`, semantic, confidence: medium, fidelity: exact under the conditions
 below, else envelope). A server without a light engine on the server side uses this walk value in
@@ -709,7 +685,7 @@ On fire means that the fire ticks of the mob are more than 0 and the type is not
 **GOAL-PNC-003** (`source_suggested`, semantic, confidence: medium, fidelity: exact). `Q-WATER`:
 
 - Set: the block positions `(X + dx, Y + dy, Z + dz)` with `|dx| ≤ 5`, `|dy| ≤ 1` and `|dz| ≤ 5`.
-  `(X, Y, Z)` is the block position of the mob. Snapshot of the issue tick.
+  `(X, Y, Z)` is the block position of the mob. The blocks as AIT-LAG-001 states.
 - Filter: the block has water.
 - Select: the smallest `|dx| + |dy| + |dz|`.
 - Tie: the smaller `dx`, then the smaller `dy`, then a positive `dz` before a negative `dz`.
@@ -719,10 +695,10 @@ On fire means that the fire ticks of the mob are more than 0 and the type is not
 The result is the block position itself, not its centre. The tie rule is the vanilla order, so this
 query has no deviation.
 
-**GOAL-PNC-004** (`design`, semantic, confidence: medium, fidelity: envelope). The panic goal is a
-decision (AIT-RFX-006, AIT-DEC-001). The reflex of the hit writes the damage record in the hot tick.
-The decision reads the record from the snapshot. The envelope is the allowed delay of AIT-DEC-003
-for a panic position.
+**GOAL-PNC-004** (`design`, semantic, confidence: medium, fidelity: exact). The panic goal is a
+decision (AIT-RFX-006, AIT-DEC-001). The reflex of the hit writes the damage record. The panic goal
+reads the record in each full evaluation in which it is examined. Thus a hit that applies before the
+AI step of the mob can start the panic in the same tick (AIT-VAN-010).
 
 ### 4.3 Breed approach
 
@@ -804,9 +780,9 @@ at the stop of the goal. The goal does not start in a full evaluation that is le
 after the stop. It can start in the first full evaluation that is 100 ticks or more after the stop.
 GOAL-DEV-002 records the vanilla count.
 
-**GOAL-TMP-005** (`design`, semantic, confidence: medium, fidelity: envelope). The tempt goal is a
-decision. Its look target follows GOAL-CTL-005. The envelope is the allowed delay of AIT-DEC-003 for
-the goal selection.
+**GOAL-TMP-005** (`design`, semantic, confidence: medium, fidelity: exact). The tempt goal is a
+decision. It sets the look target again in each full evaluation. The look hold of 2 ticks
+(GOAL-CTL-003) covers the tick between two full evaluations.
 
 ### 4.5 Follow an adult
 
@@ -837,8 +813,8 @@ the same type, not only a parent.
 - Tie: GOAL-QRY-004.
 - Cadence: in each full evaluation while the goal does not run and the mob is a baby.
 
-**GOAL-FOL-003** (`design`, semantic, confidence: medium, fidelity: envelope). The follow goal is a
-decision. The envelope is the allowed delay of AIT-DEC-003 for the goal selection.
+**GOAL-FOL-003** (`design`, semantic, confidence: medium, fidelity: exact). The follow goal is a
+decision (AIT-LAG-002).
 
 ### 4.6 Random stroll that avoids water
 
@@ -869,18 +845,17 @@ destination of the stroll goal is:
 
 The draw of the chance of `0.999` is independent of the draws of the searches.
 
-**GOAL-STR-003** (`design`, semantic, confidence: medium, fidelity: envelope). The stroll goal is a
-decision. Its random gate, its idle time test and its search read the snapshot of the issue tick.
-The envelope is the allowed delay of AIT-DEC-003 for a random position.
+**GOAL-STR-003** (`design`, semantic, confidence: medium, fidelity: exact). The stroll goal is a
+decision. Its random gate, its idle time test and its search read the state of AIT-LAG-001.
 
 **GOAL-STR-004** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
 exact). The idle time of an animal of section 5 obeys these rules:
 
 - A new mob has the idle time 0. The save of a mob does not hold the idle time. Thus a mob that
   loads from a save also has the idle time 0.
-- Each AI step adds 1 to the idle time before the goal selection of that step. Thus the stroll goal
-  is eligible in the AI steps 1 to 99 after the last reset.
-- A mob with `NoAI:1b` does no AI step, so its idle time does not change.
+- Each AI step adds 1 to the idle time before the goal selection of that step. Thus the idle time
+  test of the stroll goal is true in the AI steps 1 to 99 after the last reset.
+- A mob with `NoAI:1b` does no AI step, so its idle time does not increase.
 - Only two events set the idle time to 0. The first is the despawn check of AIT-VAN-020, step 5,
   when the nearest non-spectator player of the dimension is less than 32 blocks away. The second is
   a hit after the tests of DMG-HIT-001 (DMG-HIT-002, step 1).
@@ -893,7 +868,45 @@ These states do not change the idle time and do not stop its increase:
 - each game rule.
 
 A persistent mob only skips the removal steps 3 and 4 of AIT-VAN-020. Thus no key of the `summon`
-compound keeps the stroll eligible (`entity-tracking.md`, TRK-SUM-007).
+compound keeps the idle time test of the stroll true (`entity-tracking.md`, TRK-SUM-007).
+
+**GOAL-STR-005** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+distribution for the gates and the destinations, exact for each other part). Take adult pigs of
+`summon minecraft:pig <x> <y> <z> {}` on a dry superflat world. The only player of the dimension is
+in the game mode `spectator`. The pigs then move in two phases:
+
+1. AI steps 1 to 99: the stroll goal can start, with the chance 1 in 60 in each full evaluation in
+   which it is examined (GOAL-STR-001). The look around goal can start with the chance `0.02`. A
+   stroll that starts in this phase continues to the end of its path, also after AI step 99.
+2. After the last path ends: the position of each pig stays constant. Only the look around goal
+   starts. It turns the head, and the body follows the head (GOAL-LKR-001, GOAL-CTL-006).
+
+In both phases, no pig panics, is tempted, breeds, follows an adult or looks at a player. The
+spectator does not reset the idle time (GOAL-QRY-005). Thus no pig leaves phase 2. The compound `{}`
+skips the first spawn setup, so no pig is a baby (TRK-SUM-003). The key `PersistenceRequired:1b`
+does not change these phases (GOAL-STR-004).
+
+**GOAL-STR-006** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
+exact). A scene that needs strolls after AI step 99 must reset the idle time with a hit
+(GOAL-STR-004). The vanilla command with the fewest side effects is this command:
+
+```
+execute as @e[type=minecraft:pig] run damage @s 0 minecraft:drown
+```
+
+The interval of the runs must be at most 99 ticks. A hit of 0 points of `minecraft:drown` has
+these effects on each pig:
+
+- The idle time becomes 0.
+- The health does not change. The type is not in `panic_causes`, so the pig does not panic.
+- The type has the tags `no_impact` and `no_knockback`. Thus the hit marks no velocity and gives no
+  knockback.
+- A full hit sets the hurt time and the cooldown, and records the damage source. It sends the
+  damage event and plays the hurt sound (DMG-HIT-005).
+- Each run sends one success message (CMD-DMG-004). From the console, the message goes to the
+  server log.
+
+With an interval of 80 ticks, each pig stays in phase 1 of GOAL-STR-005.
 
 ### 4.7 Look at a player
 
@@ -917,7 +930,7 @@ with the chance 2/40. This is about 40 to 80 ticks.
 
 **GOAL-LKP-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). `Q-LOOK`:
 
-- Set: the players in the dimension of the mob, at the snapshot.
+- Set: the players in the dimension of the mob, in the state of AIT-CDN-002.
 - Filter: all these conditions are true:
   - the player is a qualified player;
   - the feet distance is at most `max(6 × v, 2)`, with `v` the visibility factor;
@@ -928,8 +941,8 @@ with the chance 2/40. This is about 40 to 80 ticks.
 - Tie: GOAL-QRY-004.
 - Cadence: in each full evaluation in which the goal is examined and the random gate passes.
 
-**GOAL-LKP-003** (`design`, semantic, confidence: medium, fidelity: envelope). The look goal is a
-decision. Its look target follows GOAL-CTL-005. The random gate and the query are independent. An
+**GOAL-LKP-003** (`design`, semantic, confidence: medium, fidelity: exact). The look goal is a
+decision. The random gate and the query are independent. An
 implementation can draw the gate first and make the query only when it passes.
 
 ### 4.8 Random look around
@@ -997,314 +1010,10 @@ The mob eats also when `mob_griefing` is false. ANIM-TICK-003 states the result 
 regrowth of the wool and the growth of a baby.
 
 **GOAL-EAT-003** (`design`, semantic, confidence: medium, fidelity: exact). The start of the eat goal
-is a decision. The event 10 and the path clear occur at the application. The eat timer counts from
-the application (AIT-LAG-010). The eat of GOAL-EAT-002 is a due event at the 18th full evaluation
-after the application. It is a reflex (AIT-RFX-008). It reads the blocks of the copy of PHY-CMP-009,
-and its block writes follow the rules of block writes.
-
-### 4.10 Sleep and wake
-
-The rules of this section let the AI step skip the goal selection of a mob in most full
-evaluations. A mob that skips only quiet evaluations makes the same decisions as a mob that runs
-each full evaluation. GOAL-WAKE-001 to GOAL-WAKE-008 state the goal selection. GOAL-WAKE-010 to
-GOAL-WAKE-014 state the goals of the benchmark: float, panic, stroll, look at a player and look
-around. GOAL-WAKE-015 to GOAL-WAKE-018 state the other goals of section 5.
-
-#### 4.10.1 The goal selection
-
-**GOAL-WAKE-001** (`design`, semantic, confidence: medium, fidelity: exact). The AI step can skip
-the goal selection of a mob in a quiet evaluation (GOAL-WAKE-002). It must run each other full
-evaluation. In a skipped evaluation, the mob is asleep:
-
-- no goal starts or stops, and no evaluation goal ticks;
-- the flags, the goal state and the guidance state do not change;
-- no wait draws a value, and no wait is due (GOAL-WAKE-003).
-
-The reflexes of the mob run as usual: the guidance, the look control, the body rotation, the goal
-tick of the look around goal (GOAL-LKR-002) and the float goal (GOAL-WAKE-010).
-
-**GOAL-WAKE-002** (`design`, semantic, confidence: medium, fidelity: exact). A full evaluation of a
-mob is quiet when all these conditions are true:
-
-1. The tick count of the mob is more than 1 (GOAL-FRM-010).
-2. The mob is not busy (GOAL-WAKE-004).
-3. No wait of the mob is due in this evaluation (GOAL-WAKE-003).
-4. No goal timer of the mob is due in this evaluation (GOAL-WAKE-006).
-5. No wake event of the mob occurred after its last full evaluation that ran (GOAL-WAKE-005).
-6. In its last full evaluation that ran, no goal started and no goal stopped.
-
-Condition 6 lets the next evaluation release the flags of a goal that stopped in step 3 of
-GOAL-FRM-002. It also lets each goal that became eligible draw its wait.
-
-**GOAL-WAKE-003** (`design`, semantic, confidence: medium, fidelity: distribution). This server
-draws a wait in place of a draw of a gate in each full evaluation:
-
-1. In a full evaluation in which a goal is eligible and has no wait, draw a wait `w`. The law of
-   `w` is geometric with the chance `p` of the gate: `P(w = k) = (1 - p)^(k - 1) × p`, for each
-   integer `k ≥ 1`.
-2. The gate fails in each eligible evaluation before the `w`-th one, counted from the evaluation of
-   the draw as the first. The gate passes in the `w`-th one. That evaluation is due.
-3. When the goal is not eligible in an evaluation, its wait ends. The gate draws nothing there.
-4. When the gate passes, the wait ends. If the rest of the start condition is false, the goal does
-   not start. The next eligible evaluation draws a new wait.
-
-The goals with a gate:
-
-| Goal | `p` | Parts before the gate |
-|------|-----|-----------------------|
-| stroll (GOAL-STR-001) | `1/60` | no passenger controls the mob; the idle time is less than 100 |
-| look at a player (GOAL-LKP-001) | `0.02` | none |
-| look around (GOAL-LKR-001) | `0.02` | none |
-| eat grass (GOAL-EAT-001) | `1/25` for a baby, `1/500` for an adult | none |
-
-The value `w = 1 + floor(ln(u) / ln(1 - p))`, with `u` uniform in `(0, 1]`, has this law. The
-random values come from the stream of AIT-LAG-008. The part names the goal and the wait. The issue
-tick is the tick of the evaluation of the draw.
-
-The geometric law has no memory. Thus the evaluation in which the gate passes has the law of
-independent draws in each eligible evaluation, which GOAL-FRM-007 states. A wait that ends and a new
-wait do not change this law. A server that runs each full evaluation uses the same waits. Its runs
-and the runs of a server that skips quiet evaluations are equal, tick by tick (AIT-INV-002).
-GOAL-DEV-004 records the vanilla draws.
-
-**GOAL-WAKE-004** (`design`, semantic, confidence: medium, fidelity: exact). A mob is busy while one
-of these conditions is true:
-
-- the panic goal does not run, and the damage record is fresh with a damage type in
-  `panic_causes`;
-- a tempt goal of the mob does not run, and a qualified player holds an item of its item test
-  within its range (GOAL-WAKE-015);
-- the mob is in love;
-- the mob is a baby;
-- the look goal, a tempt goal, the breed goal, the follow goal or the eat goal runs.
-
-Each of these states reads a world query, or writes the guidance state, in each full evaluation.
-Thus the mob cannot skip them. A busy state ends with no wake event: the next evaluation is quiet
-when the conditions of GOAL-WAKE-002 are true.
-
-**GOAL-WAKE-005** (`design`, semantic, confidence: medium, fidelity: exact). These are the wake
-events of a mob:
-
-1. A hit on the mob that passes the tests of DMG-HIT-001. The hit resets the idle time, and it can
-   set the damage record.
-2. The path of the mob becomes done, or the mob loses its path. A stop of the follower, a failed
-   request and a path clear are examples.
-3. A passenger mounts the mob or leaves it, or the controller of the mob changes (GOAL-ANI-007).
-4. The disabled flags of the mob change (GOAL-FRM-008).
-5. The idle time of the mob resets while it is 100 or more. A non-spectator player that comes less
-   than 32 blocks from the mob resets it (AIT-VAN-020).
-6. The mob enters love (ANIM-LOVE-001), or its age changes from adult to baby.
-7. The mob does an AI step after a tick with no AI step (GOAL-FRM-009). The clear of `NoAI`, the
-   end of the control by a player and the first tick of the column of the mob are examples.
-
-The event wakes the first full evaluation whose snapshot holds the event (AIT-LAG-001). The hot
-tick must detect each event in the tick in which it occurs. The decision of the woken evaluation
-applies 1 tick later (AIT-LAG-002).
-
-**GOAL-WAKE-006** (`design`, semantic, confidence: medium, fidelity: exact). The end of a look
-around is the only goal timer that wakes a mob (GOAL-WAKE-014). The timers of the other goals run
-while the mob is busy. The goal timer counts only AI steps. In a tick with no AI step, the mob ends
-each of its waits, and the goal timer does not count. The next AI step is a wake event
-(GOAL-WAKE-005, item 7).
-
-**GOAL-WAKE-007** (`design`, semantic, confidence: medium, fidelity: exact). The idle time can end
-the eligibility of the stroll goal with no wake event. In the first full evaluation in which the
-idle time is 100 or more, the wait of the stroll ends. That evaluation stays quiet when the other
-conditions of GOAL-WAKE-002 are true. An implementation can keep the tick of the last reset in place
-of a counter. It then computes the idle time at a due evaluation.
-
-**GOAL-WAKE-008** (`design`, semantic, confidence: medium, fidelity: exact). A quiet evaluation
-changes nothing when the AI step runs it in full. This is the reason for each step of
-GOAL-FRM-002:
-
-- Step 1: the continue condition of each running goal depends only on a busy state, a due timer
-  or a wake event. GOAL-WAKE-010 to GOAL-WAKE-018 list these for each goal.
-- Step 3: the examined goals change only in a full evaluation that runs, or by the wake events 3, 4
-  and 7. Each eligible goal has a wait that is not due, so each gate fails. Each start condition
-  without a gate is false, else the mob is busy.
-- Step 4: each evaluation goal that ticks keeps the mob busy. The other running goals have no
-  evaluation tick, or tick as a reflex.
-
-Thus the decisions of a sleeping mob are those of GOAL-FRM-002. The deterministic parts are exact.
-The gates and the random position searches have the fidelity `distribution`, as in section 4. The
-delay of each decision is that of AIT-LAG-002, with no extra delay.
-
-#### 4.10.2 The goals of the benchmark
-
-**GOAL-WAKE-010** (`design`, semantic, confidence: medium, fidelity: exact). Float in a fluid
-(GOAL-FLT-001):
-
-- Start and continue: the hot tick tests the fluid height and the lava flag at each full
-  evaluation of the mob, also when the mob is asleep. The test reads only the row of the mob
-  (GOAL-FLT-002).
-- Change: the fluid height of `entity_floatable` at the mob crosses the jump threshold, or the
-  lava flag changes. A mob whose box touches no block with a fluid state cannot change it. The hot
-  tick can skip the test for such a mob while the goal does not run.
-- Target choice: none. The jump draw in each goal tick is a reflex.
-- Selection: the float goal holds only `jump`. No other goal of the pig, the cow and the chicken
-  holds `jump`, so its start and its stop change no other goal. For a sheep, a start of the float
-  goal stops the eat goal. Thus it is a wake event of a sheep.
-
-With GOAL-FLT-003, the float goal never runs, and the test is false for each mob.
-
-**GOAL-WAKE-011** (`design`, semantic, confidence: medium, fidelity: exact). Panic (GOAL-PNC-002):
-
-- Start: the damage record and the destination search. A hit is wake event 1. While the panic goal
-  does not run and the record is fresh with a type of `panic_causes`, the mob is busy. Thus the
-  goal tries a new destination in each full evaluation until it starts, as GOAL-PNC-002 states. The
-  busy state ends in the first full evaluation in which the record is not fresh.
-- Continue: the path is not done. The end of the path is wake event 2.
-- Target choice: the destination, only at the start. The search has the fidelity
-  `distribution` (GOAL-POS-002).
-- Interrupt: no goal of section 5 interrupts the panic goal. A disabled `move` stops it (wake
-  event 4).
-
-Thus a hit wakes a pig. The pig sleeps while it runs on its path, and wakes at the end of each path.
-It runs again while the record is fresh.
-
-**GOAL-WAKE-012** (`design`, semantic, confidence: medium, fidelity: distribution for the gate and
-the destination, exact for each other part). Random stroll (GOAL-STR-001):
-
-- Start: a wait with `p = 1/60` (GOAL-WAKE-003). At the due evaluation, the goal searches the
-  destination (GOAL-STR-002). When the search gives no result, the goal does not start, and the
-  next eligible evaluation draws a new wait.
-- Eligible: the stroll goal is examined, no passenger controls the mob, and the idle time is less
-  than 100. For a pig, the stroll goal is examined while the panic goal, the breed goal and the
-  tempt goals do not run. The look around goal does not block it.
-- Changes of the eligibility: a start or a stop of the panic, breed or tempt goals, in a full
-  evaluation that runs; wake events 3, 4, 5 and 7; the end by the idle time (GOAL-WAKE-007).
-- Continue: the path is not done, and no passenger controls the mob. Wake events 2 and 3 change
-  it.
-- Target choice: the destination, only at the start.
-
-With no non-spectator player within 32 blocks, the idle time reaches 100 in the 100th AI step after
-the summon or the last hit. After that, the pig starts no stroll until a hit or a player resets the
-idle time.
-
-**GOAL-WAKE-013** (`design`, semantic, confidence: medium, fidelity: distribution for the gate,
-exact for each other part). Look at a player (GOAL-LKP-001):
-
-- Start: a wait with `p = 0.02`. At the due evaluation, the goal makes `Q-LOOK`. When it has no
-  result, the goal does not start, and the next eligible evaluation draws a new wait.
-- Eligible: the look goal is examined. For a pig, this is while the breed goal and the tempt goals
-  do not run. The look around goal does not block it. The rule of GOAL-FRM-002 for a goal that
-  stopped in step 3 applies.
-- A player that comes within 6 blocks is not a wake event. `Q-LOOK` is read only in the
-  evaluation in which the gate passes, and the gate has no memory.
-- Continue: while the goal runs, the mob is busy. Each full evaluation tests the player, the
-  distance and the look count, and sets the look target again.
-- Target choice: the player of `Q-LOOK`, only at the start.
-
-While the dimension of the mob has no qualified player, `Q-LOOK` has no result. Then an
-implementation can end the waits of the look goal. Later, a qualified player can enter the
-dimension, or a player there can become qualified. Then each mob of the dimension with an eligible
-look goal must draw a new wait in its next full evaluation. This event is a wake event of each such
-mob.
-
-**GOAL-WAKE-014** (`design`, semantic, confidence: medium, fidelity: distribution for the gate, the
-direction and the look time, exact for each other part). Random look around (GOAL-LKR-001):
-
-- Start: a wait with `p = 0.02`. The start action draws the direction and the look time `T`.
-- Eligible: the look around goal is examined. For a pig, no goal must hold `move` or `look`. Also,
-  no goal with one of these flags stopped in step 3 of the last evaluation.
-- Goal tick: a reflex in each tick (GOAL-LKR-002). It does not wake the mob.
-- Continue: a goal timer. The look time is `T - 1` after the goal tick of the start evaluation. It
-  decreases by 1 in each later AI step. The timer is due in the first full evaluation in which the
-  look time is less than 0 before the goal tick. In that evaluation, the goal stops.
-- Interrupt: the stroll goal and the look goal can start while the look around goal runs. Their
-  waits are due in full evaluations that run.
-- Target choice: the direction, only at the start.
-
-#### 4.10.3 The other goals of the animals
-
-**GOAL-WAKE-015** (`design`, semantic, confidence: medium, fidelity: exact). Tempt
-(GOAL-TMP-001):
-
-- Start: the calm-down is 0, and `Q-TEMPT` has a result. The goal has no gate.
-- Tempt state: in each tick, the hot tick tests each qualified player that holds an item of a
-  tempt item test in a hand. It finds each mob with that tempt goal within `max(R × v, 2)` of the
-  player, as `Q-TEMPT` states. Each mob that it finds is busy in the next full evaluation. The
-  cost of the test depends on the number of such players, not on the number of mobs.
-- Eligible: the tempt goal is examined. For a pig, this is while the panic goal, the breed goal
-  and the other tempt goal do not run. A start of the panic goal or the breed goal, and its stop,
-  occur in full evaluations that run.
-- Calm-down: its end needs no wake event. The goal can start only while a player tempts the mob,
-  and then the mob is busy.
-- Continue: while the goal runs, the mob is busy. The player can change in each full evaluation.
-- Target choice: the player of `Q-TEMPT`, in each full evaluation.
-
-**GOAL-WAKE-016** (`design`, semantic, confidence: medium, fidelity: exact). Breed approach
-(GOAL-BRD-001): a mob in love is busy. The start of the love is wake event 6. The end of the love by
-its timer, by a hit or by a breed needs no wake event. While the goal runs, the mob is busy. The
-partner is the result of `Q-PARTNER` at the start.
-
-**GOAL-WAKE-017** (`design`, semantic, confidence: medium, fidelity: exact). Follow an adult
-(GOAL-FOL-001): a baby is busy. A change from adult to baby is wake event 6. The growth of a baby
-into an adult needs no wake event. The adult is the result of `Q-ADULT` at the start.
-
-**GOAL-WAKE-018** (`design`, semantic, confidence: medium, fidelity: distribution for the gate,
-exact for each other part). Eat grass (GOAL-EAT-001):
-
-- Start: a wait with the `p` of GOAL-WAKE-003. At the due evaluation, the goal reads the blocks at
-  the mob and below it. When the test is false, the goal does not start.
-- Eligible: the eat goal is examined. For a sheep, the float, the panic, the breed, the tempt and
-  the eat goals must not run. No flag of the eat goal is disabled.
-- A change of the age between baby and adult changes `p`. It ends the wait, and the next
-  evaluation draws a new one. A growth into an adult needs no wake event, because a baby is busy.
-- Continue: while the goal runs, the mob is busy.
-
-#### 4.10.4 The benchmark scene
-
-Take an adult pig of `summon` on a dry superflat world with a pen of fences. No player tempts it. The
-pig runs its full evaluations only in these cases:
-
-- its first AI step, and its second AI step when its network id is even;
-- a wait that is due: the stroll in its first 100 AI steps, the look goal and the look around goal;
-- the end of a look around;
-- a hit, and each full evaluation in the 40 ticks after a hit while the panic goal does not run;
-- the end of a path of a stroll or a panic;
-- a full evaluation in which the look goal runs, near a qualified player;
-- the full evaluation after each start or stop.
-
-Each other full evaluation is quiet.
-
-**GOAL-WAKE-019** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
-distribution for the gates and the destinations, exact for each other part). Take adult pigs of
-`summon minecraft:pig <x> <y> <z> {}` on a dry superflat world. The only player of the dimension is
-in the game mode `spectator`. The pigs then move in two phases:
-
-1. AI steps 1 to 99: the stroll goal is eligible, with `p = 1/60` in each full evaluation
-   (GOAL-WAKE-012). The look around goal can start with `p = 0.02`. A stroll that starts in this phase
-   continues to the end of its path, also after AI step 99.
-2. After the last path ends: the position of each pig stays constant. Only the look around goal
-   starts. It turns the head, and the body follows the head (GOAL-LKR-001, GOAL-CTL-006).
-
-In both phases, no pig panics, is tempted, breeds, follows an adult or looks at a player. The
-spectator does not reset the idle time (GOAL-QRY-005). Thus wake event 5 never occurs, and no pig
-leaves phase 2. The compound `{}` skips the first spawn setup, so no pig is a baby (TRK-SUM-003).
-The key `PersistenceRequired:1b` does not change these phases (GOAL-STR-004).
-
-**GOAL-WAKE-020** (`source_suggested_black_box_confirmed`, semantic, confidence: high, fidelity:
-exact). A benchmark that needs strolls after AI step 99 must reset the idle time with a hit
-(GOAL-STR-004). The vanilla command with the fewest side effects is this command:
-
-```
-execute as @e[type=minecraft:pig] run damage @s 0 minecraft:drown
-```
-
-The interval of the runs must be at most 99 ticks. A hit of 0 points of `minecraft:drown` has
-these effects on each pig:
-
-- The idle time becomes 0. The hit is wake event 1.
-- The health does not change. The type is not in `panic_causes`, so the pig does not panic.
-- The type has the tags `no_impact` and `no_knockback`. Thus the hit marks no velocity and gives no
-  knockback.
-- A full hit sets the hurt time and the cooldown, and records the damage source. It sends the
-  damage event and plays the hurt sound (DMG-HIT-005).
-- Each run sends one success message (CMD-DMG-004). From the console, the message goes to the
-  server log.
-
-With an interval of 80 ticks, each pig stays in phase 1 of GOAL-WAKE-019.
+is a decision. The event 10 and the path clear occur in the full evaluation of the start. The eat
+timer counts from that evaluation. The eat of GOAL-EAT-002 is a due event at the 18th full
+evaluation after the start. It is a reflex (AIT-RFX-008). It reads the blocks of the copy of
+PHY-CMP-009, and its block writes follow the rules of block writes.
 
 ## 5. The animals
 

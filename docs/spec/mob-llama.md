@@ -915,7 +915,7 @@ The motion cost differs. A stroll of a llama is at about 0.033 blocks in each ti
 quarter of the speed of a pig (LLAMA-GOAL-003). A stroll of the same length thus takes about four
 times more ticks of the walker and the push. The step height 1.0 adds step tests at a wall. A path
 search of a llama can visit 640 nodes, against 256 for a pig (LLAMA-TYPE-003). The benchmark hit of
-GOAL-WAKE-020 has the same effect on a llama as on a pig. The type `drown` has no causing entity,
+GOAL-STR-006 has the same effect on a llama as on a pig. The type `drown` has no causing entity,
 and it is not in `panic_causes`. Thus no revenge and no panic starts.
 
 ### 14.4 The parallel tick of a caravan
