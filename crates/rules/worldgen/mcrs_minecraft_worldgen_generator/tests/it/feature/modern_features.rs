@@ -125,7 +125,7 @@ fn run_tables(
 
     let snapshots = region(center, &y_sections)?;
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
     let mut region = ColumnRegion::new(
@@ -134,7 +134,7 @@ fn run_tables(
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     decoration.run(&mut region, 0, &[], &mut FeatureBuffers::default());

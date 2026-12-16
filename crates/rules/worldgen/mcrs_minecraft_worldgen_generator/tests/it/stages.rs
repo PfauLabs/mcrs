@@ -68,7 +68,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
     let decoration = with_program(&ctx, Arc::new(idle_program()?));
@@ -78,7 +78,7 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
 
@@ -137,7 +137,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     let mut column = ColumnBlocks::new(&y_sections);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
     let decoration = with_program(&ctx, Arc::new(idle_program()?));
@@ -147,7 +147,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let mut rng = WorldgenRandom::new(3);

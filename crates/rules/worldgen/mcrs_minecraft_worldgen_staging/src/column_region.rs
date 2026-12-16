@@ -21,11 +21,11 @@ use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 use tracing::info_span;
 
+use crate::ring_cubes::RingCubes;
 use crate::staging::region_slot;
 use crate::stored_biomes::column_cell;
 use crate::{
-    ColumnBlocks, ColumnDelta, FilledSnapshot, RegionSnapshots, RingCubes, cell_index, rank,
-    region_column,
+    ColumnBlocks, ColumnDelta, FilledSnapshot, RegionSnapshots, cell_index, rank, region_column,
 };
 
 #[derive(Clone, Copy)]
@@ -40,8 +40,17 @@ pub struct RegionInputs<'a> {
 }
 
 #[derive(Default)]
-pub struct PlaceBuffers {
+pub struct RegionWrites {
     cubes: RingCubes,
+    own: Vec<(u32, VoxelId)>,
+    block_entities: Vec<GeneratedBlockEntity>,
+    entities: Vec<GeneratedEntity>,
+    ticks: Vec<PendingTick<GenerationKinds>>,
+}
+
+#[derive(Default)]
+pub struct PlaceBuffers {
+    writes: RegionWrites,
     feature: FeatureBuffers,
     biome: BiomeBuffers,
 }
@@ -56,12 +65,8 @@ pub struct ColumnRegion<'a> {
     states: &'a WorldStates,
     state_count: usize,
     maps: Option<ColumnHeightmapSet>,
-    own: Vec<(u32, VoxelId)>,
-    cubes: &'a mut RingCubes,
+    writes: &'a mut RegionWrites,
     biome: &'a mut BiomeBuffers,
-    block_entities: Vec<GeneratedBlockEntity>,
-    entities: Vec<GeneratedEntity>,
-    ticks: Vec<PendingTick<GenerationKinds>>,
 }
 
 impl<'a> ColumnRegion<'a> {
@@ -71,7 +76,7 @@ impl<'a> ColumnRegion<'a> {
         inputs: &'a RegionInputs<'a>,
         survive: &'a SurviveRules,
         states: &'a WorldStates,
-        cubes: &'a mut RingCubes,
+        writes: &'a mut RegionWrites,
         biome: &'a mut BiomeBuffers,
     ) -> Self {
         let y_sections = &snapshots[4].y_sections;
@@ -79,7 +84,11 @@ impl<'a> ColumnRegion<'a> {
             min_section_y: y_sections.first().copied().unwrap_or(0),
             sections: y_sections.len() as u32,
         };
-        cubes.begin(y_sections.len());
+        writes.cubes.begin(y_sections.len());
+        writes.own.clear();
+        writes.block_entities.clear();
+        writes.entities.clear();
+        writes.ticks.clear();
         Self {
             center: snapshots[4].col,
             layout,
@@ -90,12 +99,8 @@ impl<'a> ColumnRegion<'a> {
             states,
             state_count: inputs.blocks.state_count(),
             maps: snapshots[4].maps.clone(),
-            own: Vec::new(),
-            cubes,
+            writes,
             biome,
-            block_entities: Vec::new(),
-            entities: Vec::new(),
-            ticks: Vec::new(),
         }
     }
 
@@ -112,7 +117,7 @@ impl<'a> ColumnRegion<'a> {
     }
 
     pub fn spawn_entities(&mut self, entities: impl IntoIterator<Item = GeneratedEntity>) {
-        self.entities.extend(entities);
+        self.writes.entities.extend(entities);
     }
 
     #[inline]
@@ -158,12 +163,18 @@ impl<'a> ColumnRegion<'a> {
 
     pub fn finish(self) -> Vec<(ColumnPos, ColumnDelta)> {
         let source_rank = rank(self.center);
-        let cubes = self.cubes;
+        let RegionWrites {
+            cubes,
+            own,
+            block_entities: held_block_entities,
+            entities: held_entities,
+            ticks: held_ticks,
+        } = self.writes;
         let mut writes: [Vec<(u32, VoxelId)>; 9] =
             std::array::from_fn(|slot| cubes.drain_writes(slot));
-        writes[4] = self.own;
+        writes[4] = own.clone();
         let mut block_entities: [Vec<GeneratedBlockEntity>; 9] = Default::default();
-        for entity in self.block_entities {
+        for entity in held_block_entities.drain(..) {
             let at = entity.position();
             let col = ColumnPos::new(at.x >> 4, at.z >> 4);
             match region_slot(self.center, col).and_then(|slot| block_entities.get_mut(slot)) {
@@ -176,7 +187,7 @@ impl<'a> ColumnRegion<'a> {
             }
         }
         let mut entities: [Vec<GeneratedEntity>; 9] = Default::default();
-        for entity in self.entities {
+        for entity in held_entities.drain(..) {
             match region_slot(self.center, entity.column()).and_then(|slot| entities.get_mut(slot))
             {
                 Some(held) => held.push(entity),
@@ -188,7 +199,7 @@ impl<'a> ColumnRegion<'a> {
             }
         }
         let mut ticks: [Vec<PendingTick<GenerationKinds>>; 9] = Default::default();
-        for tick in self.ticks {
+        for tick in held_ticks.drain(..) {
             let at = tick.pos();
             let col = ColumnPos::new(at.x >> 4, at.z >> 4);
             if let Some(held) = region_slot(self.center, col).and_then(|slot| ticks.get_mut(slot)) {
@@ -282,7 +293,7 @@ impl VoxelStore for ColumnRegion<'_> {
             return BlockStateId::AIR;
         };
         let local = LocalPos::from(p);
-        let state = match self.cubes.get(slot, section, local.index()) {
+        let state = match self.writes.cubes.get(slot, section, local.index()) {
             Some(written) => written,
             None => filled_voxel(snapshot, section, local),
         };
@@ -307,6 +318,7 @@ impl VoxelStoreMut for ColumnRegion<'_> {
         let cell = cell_index(section, local);
         if slot != 4 {
             let old = self
+                .writes
                 .cubes
                 .replace(slot, section, local.index(), state)
                 .unwrap_or_else(|| filled_voxel(snapshot, section, local));
@@ -317,7 +329,7 @@ impl VoxelStoreMut for ColumnRegion<'_> {
             .get(lx as i32, p.y, lz as i32)
             .unwrap_or_default();
         self.blocks.set(lx as i32, p.y, lz as i32, state);
-        self.own.push((cell, state));
+        self.writes.own.push((cell, state));
         if let Some(maps) = self.maps.as_mut() {
             let predicates = self.inputs.predicates;
             let kinds = predicates.get(state);
@@ -347,6 +359,7 @@ impl BlockEntityVolume for ColumnRegion<'_> {
     fn block_entity(&self, at: BlockPos) -> Result<Option<&GeneratedBlockEntity>, Unavailable> {
         self.access(SectionPos::from(at)).check_read()?;
         if let Some(own) = self
+            .writes
             .block_entities
             .iter()
             .find(|held| held.position() == at)
@@ -371,7 +384,7 @@ impl BlockEntityVolumeMut for ColumnRegion<'_> {
         entity: GeneratedBlockEntity,
     ) -> Result<Option<GeneratedBlockEntity>, Denied> {
         self.access(SectionPos::from(at)).check_write()?;
-        Ok(set_held(&mut self.block_entities, at, entity))
+        Ok(set_held(&mut self.writes.block_entities, at, entity))
     }
 
     fn block_entity_mut(
@@ -380,6 +393,7 @@ impl BlockEntityVolumeMut for ColumnRegion<'_> {
     ) -> Result<Option<&mut GeneratedBlockEntity>, Denied> {
         self.access(SectionPos::from(at)).check_write()?;
         Ok(self
+            .writes
             .block_entities
             .iter_mut()
             .find(|held| held.position() == at))
@@ -390,7 +404,7 @@ impl ScheduleTicks<GenerationKinds> for ColumnRegion<'_> {
     fn schedule_tick(&mut self, tick: PendingTick<GenerationKinds>) -> Result<(), Denied> {
         let at = tick.pos();
         self.access(SectionPos::from(at)).check_write()?;
-        self.ticks.push(tick);
+        self.writes.ticks.push(tick);
         Ok(())
     }
 }
@@ -486,13 +500,13 @@ pub fn run_region(
     let centre = &snapshots[4];
     let _span = info_span!("world::column_run").entered();
     let PlaceBuffers {
-        cubes,
+        writes,
         feature,
         biome,
     } = buffers;
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
-    let mut region = ColumnRegion::new(snapshots, column, inputs, survive, states, cubes, biome);
+    let mut region = ColumnRegion::new(snapshots, column, inputs, survive, states, writes, biome);
     decorate(&mut region, feature);
     region.finish()
 }

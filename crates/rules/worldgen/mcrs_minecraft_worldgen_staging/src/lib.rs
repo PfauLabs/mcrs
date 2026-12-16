@@ -6,8 +6,7 @@ mod stored_biomes;
 mod worldgen_templates;
 
 pub use column_blocks::ColumnBlocks;
-pub use column_region::{ColumnRegion, PlaceBuffers, RegionInputs, run_region};
-pub use ring_cubes::RingCubes;
+pub use column_region::{ColumnRegion, PlaceBuffers, RegionInputs, RegionWrites, run_region};
 pub use staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, RungMerge, SectionData, Stage, StagingStore,
     TerrainHeightmaps, cell_index, ladder_reach, merge_column, rank, region_column,

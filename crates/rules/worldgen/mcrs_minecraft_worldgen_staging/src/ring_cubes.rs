@@ -47,7 +47,7 @@ impl SectionCube {
 }
 
 #[derive(Default)]
-pub struct RingCubes {
+pub(crate) struct RingCubes {
     pool: Vec<Box<SectionCube>>,
     tables: [Vec<Option<Box<SectionCube>>>; RING_SLOTS],
 }

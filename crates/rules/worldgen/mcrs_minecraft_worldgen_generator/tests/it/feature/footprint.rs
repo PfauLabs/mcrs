@@ -34,7 +34,7 @@ use mcrs_minecraft_worldgen_seed_map::{BiomeBuffers, ColumnBiomes, column_biome_
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
-use mcrs_minecraft_worldgen_staging::RingCubes;
+use mcrs_minecraft_worldgen_staging::RegionWrites;
 use mcrs_minecraft_worldgen_staging::{RegionInputs, stored_biome};
 
 const CENTRE: ColumnPos = ColumnPos { x: 0, z: 0 };
@@ -155,7 +155,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_records_nothing() {
     let snapshots = empty_region().unwrap();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
@@ -166,7 +166,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_records_nothing() {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let mut denied = DeniedAccesses::default();
@@ -254,7 +254,7 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
             ..*inputs
         };
         let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
-        let mut cubes = RingCubes::default();
+        let mut region_writes = RegionWrites::default();
         let mut biome = BiomeBuffers::default();
         let mut region = ColumnRegion::new(
             snapshots,
@@ -262,7 +262,7 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
             &inputs,
             decoration.survive_rules(),
             decoration.world_states(),
-            &mut cubes,
+            &mut region_writes,
             &mut biome,
         );
         let mut denied = DeniedAccesses::default();
@@ -304,7 +304,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let snapshots = empty_region().unwrap();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
@@ -315,7 +315,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let state = corpus().default_state("minecraft:stone").unwrap();
@@ -392,7 +392,7 @@ fn a_rewrite_answers_the_earlier_write() {
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     blocks.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
@@ -403,7 +403,7 @@ fn a_rewrite_answers_the_earlier_write() {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let (first, second) = (
@@ -450,7 +450,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     blocks.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
@@ -461,7 +461,7 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let dirt = VoxelId::from(corpus().default_state("minecraft:dirt").unwrap().number());
@@ -535,7 +535,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     let snapshots = empty_region().unwrap();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
     let ctx = bare_fill_context(build_beta_router().unwrap());
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let program = idle_program().expect("the idle program builds");
     let inputs = ctx.terrain.region_inputs();
@@ -546,7 +546,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let tick = |pos| PendingTick::Fluid {

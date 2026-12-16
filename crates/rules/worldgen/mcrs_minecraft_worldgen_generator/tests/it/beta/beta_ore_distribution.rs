@@ -125,7 +125,7 @@ fn the_region_takes_the_veins_the_box_takes() {
         });
     let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
     column.unpack(&snapshots[4].sections);
-    let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+    let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let (_, registry) =
         mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source().unwrap();
@@ -141,7 +141,7 @@ fn the_region_takes_the_veins_the_box_takes() {
         &inputs,
         decoration.survive_rules(),
         decoration.world_states(),
-        &mut cubes,
+        &mut region_writes,
         &mut biome,
     );
     let mut denied = DeniedAccesses::default();
@@ -212,7 +212,7 @@ fn the_populate_feature_is_the_populate_step() {
     let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
         let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
         column.unpack(&snapshots[4].sections);
-        let mut cubes = mcrs_minecraft_worldgen_staging::RingCubes::default();
+        let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
         let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
         let mut region = ColumnRegion::new(
             &snapshots,
@@ -220,7 +220,7 @@ fn the_populate_feature_is_the_populate_step() {
             &inputs,
             ctx.decoration.survive_rules(),
             ctx.decoration.world_states(),
-            &mut cubes,
+            &mut region_writes,
             &mut biome,
         );
         populate(&mut region);
