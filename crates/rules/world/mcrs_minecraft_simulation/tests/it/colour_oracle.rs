@@ -417,10 +417,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         },
         &mut host,
         &env,
-        PhaseInput {
-            inbound: &[],
-            ledgers: &[],
-        },
+        PhaseInput { inbound: &[] },
         &mut delivered,
     )
     .expect("no inbound messages");

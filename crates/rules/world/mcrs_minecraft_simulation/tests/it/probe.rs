@@ -8,9 +8,8 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody, Phase,
-    PhaseInput, SectionProperties, SimulatedSections, StepAt, StepError, StepOutput, StepState,
-    step,
+    BlockShard, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput, SectionProperties,
+    SimulatedSections, StepAt, StepError, StepOutput, StepState, step,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
@@ -734,18 +733,7 @@ impl Runner {
         inbound: &[Message<ProbeKinds>],
         out: &mut StepOutput<ProbeKinds>,
     ) -> Result<(), StepError> {
-        self.step_into_with(now, phase, inbound, &[], out)
-    }
-
-    pub fn step_into_with(
-        &mut self,
-        now: i64,
-        phase: Phase,
-        inbound: &[Message<ProbeKinds>],
-        ledgers: &[ChainLedger],
-        out: &mut StepOutput<ProbeKinds>,
-    ) -> Result<(), StepError> {
-        self.step_into_with_policy(now, phase, inbound, ledgers, &SemanticOrder, out)
+        self.step_into_with_policy(now, phase, inbound, &SemanticOrder, out)
     }
 
     fn step_into_with_policy<P: OrderingPolicy>(
@@ -753,7 +741,6 @@ impl Runner {
         now: i64,
         phase: Phase,
         inbound: &[Message<ProbeKinds>],
-        ledgers: &[ChainLedger],
         policy: &P,
         out: &mut StepOutput<ProbeKinds>,
     ) -> Result<(), StepError> {
@@ -777,7 +764,7 @@ impl Runner {
             at,
             &mut self.host,
             &env,
-            PhaseInput { inbound, ledgers },
+            PhaseInput { inbound },
             out,
         )
     }
@@ -790,7 +777,7 @@ impl Runner {
         policy: &P,
     ) -> Result<StepOutput<ProbeKinds>, StepError> {
         let mut out = StepOutput::default();
-        self.step_into_with_policy(now, phase, inbound, &[], policy, &mut out)?;
+        self.step_into_with_policy(now, phase, inbound, policy, &mut out)?;
         Ok(out)
     }
 
@@ -802,18 +789,6 @@ impl Runner {
     ) -> Result<StepOutput<ProbeKinds>, StepError> {
         let mut out = StepOutput::default();
         self.step_into(now, phase, inbound, &mut out)?;
-        Ok(out)
-    }
-
-    pub fn step_with(
-        &mut self,
-        now: i64,
-        phase: Phase,
-        inbound: &[Message<ProbeKinds>],
-        ledgers: &[ChainLedger],
-    ) -> Result<StepOutput<ProbeKinds>, StepError> {
-        let mut out = StepOutput::default();
-        self.step_into_with(now, phase, inbound, ledgers, &mut out)?;
         Ok(out)
     }
 
@@ -837,17 +812,8 @@ pub fn stamp(tick: i64, counter: u32) -> SubTick {
     SubTick::runtime(GameTick(tick), counter)
 }
 
-pub const ELSEWHERE: ShardId = ShardId(7);
-
 pub fn inbound(stamp: SubTick, body: MessageBody<ProbeKinds>) -> Message<ProbeKinds> {
-    Message {
-        stamp,
-        origin: ChainOrigin {
-            stamp,
-            partition: ELSEWHERE,
-        },
-        body,
-    }
+    Message { stamp, body }
 }
 
 fn message(counter: u32, body: MessageBody<ProbeKinds>) -> Message<ProbeKinds> {

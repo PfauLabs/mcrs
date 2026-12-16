@@ -1,20 +1,13 @@
 use mcrs_minecraft_block_behaviour::Movement;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
+use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, SubTick};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation_queue::BlockEvent;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ChainOrigin {
-    pub stamp: SubTick,
-    pub partition: ShardId,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Message<K: Kinds> {
     pub stamp: SubTick,
-    pub origin: ChainOrigin,
     pub body: MessageBody<K>,
 }
 

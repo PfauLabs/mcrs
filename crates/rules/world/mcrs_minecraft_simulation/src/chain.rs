@@ -1,5 +1,5 @@
-use crate::message::{ChainOrigin, UpdateRequest};
-use crate::output::{ChainLedger, StepReport};
+use crate::message::UpdateRequest;
+use crate::output::StepReport;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::BlockPos;
@@ -35,8 +35,6 @@ pub(crate) struct Chain<K: Kinds> {
     added: Vec<UpdateRequest<K>>,
     count: u32,
     running: bool,
-    origin: Option<ChainOrigin>,
-    sent: bool,
 }
 
 impl<K: Kinds> Default for Chain<K> {
@@ -46,8 +44,6 @@ impl<K: Kinds> Default for Chain<K> {
             added: Vec::new(),
             count: 0,
             running: false,
-            origin: None,
-            sent: false,
         }
     }
 }
@@ -58,8 +54,6 @@ impl<K: Kinds> Chain<K> {
         self.added.clear();
         self.count = 0;
         self.running = false;
-        self.origin = None;
-        self.sent = false;
     }
 
     pub(crate) fn enter(&mut self) -> bool {
@@ -68,14 +62,9 @@ impl<K: Kinds> Chain<K> {
         outermost
     }
 
-    pub(crate) fn seed(&mut self, origin: ChainOrigin, offered: u32) {
+    pub(crate) fn seed(&mut self) {
         self.running = true;
-        self.origin = Some(origin);
-        self.count = offered;
-    }
-
-    pub(crate) fn count(&self) -> u32 {
-        self.count
+        self.count = 0;
     }
 
     pub(crate) fn count_offer(
@@ -100,25 +89,9 @@ impl<K: Kinds> Chain<K> {
         self.added.push(request);
     }
 
-    pub(crate) fn sent_from(&mut self, own: ChainOrigin) -> ChainOrigin {
-        self.sent = true;
-        *self.origin.get_or_insert(own)
-    }
-
-    pub(crate) fn end(&mut self, chains: &mut Vec<ChainLedger>) {
-        if self.sent
-            && let Some(origin) = self.origin
-        {
-            let offered = self.count;
-            match chains.iter_mut().find(|ledger| ledger.origin == origin) {
-                Some(ledger) => ledger.offered = ledger.offered.max(offered),
-                None => chains.push(ChainLedger { origin, offered }),
-            }
-        }
+    pub(crate) fn end(&mut self) {
         self.count = 0;
         self.running = false;
-        self.origin = None;
-        self.sent = false;
     }
 
     pub(crate) fn next_frame(&mut self) -> Option<Frame<K>> {

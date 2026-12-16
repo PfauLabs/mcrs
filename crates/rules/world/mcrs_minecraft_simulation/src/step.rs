@@ -12,7 +12,6 @@ use mcrs_minecraft_simulation_queue::OrderingPolicy;
 use mcrs_minecraft_simulation_queue::{BlockEvent, Drained};
 use mcrs_minecraft_volume::{Access, Volume};
 use mcrs_voxel::SectionPos;
-use rustc_hash::FxHashMap;
 use std::mem::take;
 
 fn runs_ticks<V: SimulatedSections>(volume: &V, section: SectionPos) -> bool {
@@ -78,7 +77,6 @@ where
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
-    let mut carried = FxHashMap::default();
     let mut rest = input.inbound;
     while let Some((first, tail)) = rest.split_first() {
         if !is_update(first) {
@@ -86,24 +84,11 @@ where
             rest = tail;
             continue;
         }
-        let length = rest
-            .iter()
-            .take_while(|message| is_update(message) && message.origin == first.origin)
-            .count();
+        let length = rest.iter().take_while(|message| is_update(message)).count();
         let Some((run, after)) = rest.split_at_checked(length) else {
             return;
         };
-        let offered = carried.get(&first.origin).copied().unwrap_or_else(|| {
-            input
-                .ledgers
-                .iter()
-                .filter(|ledger| ledger.origin == first.origin)
-                .map(|ledger| ledger.offered)
-                .max()
-                .unwrap_or(0)
-        });
-        let ended = cx.seed_chain(first.origin, offered, run);
-        carried.insert(first.origin, ended);
+        cx.seed_chain(run);
         rest = after;
     }
 }

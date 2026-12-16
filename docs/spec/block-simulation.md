@@ -23,24 +23,15 @@ time, these blocks are `minecraft:fire` and `minecraft:soul_fire`.
 
 The document has two parts.
 
-- **Part A, the abstract model** (section A). Part A gives:
-  - the primitives that this document uses for all implementations
-  - the contract for all implementations that conform
-  - the freedoms that an implementation has
-  - the parameters that make one implementation different from another.
-
-  The rules in Part A have `SIM-MODEL` identifiers.
-- **Part B, instances** (sections B and 1 to 10). An instance is an
-  implementation that has a value for each parameter of Part A. Part B gives two
-  instances:
-  - The **vanilla instance** keeps the exact rules (sections 1 to 9, identifiers
-    `SIM-TICK`, `SIM-SET`, `SIM-NBR`, `SIM-SHP`, `SIM-SCH`, `SIM-BEV`, `SIM-RND`,
-    `SIM-RNG`). An exact-parity mode gives the same results as this instance,
-    except at the intentional deviations of section B.4.
-  - The **threaded instance** (section B.3) is a server that divides a dimension
-    into partitions. Each partition has its own tick. Section B.3 gives a summary
-    that compares its rules with vanilla, rule by rule. This instance is a
-    comparison only. It does not conform to Part A (A.0).
+- **Part A, work at the same time** (section A). Part A gives the footprint
+  bounds of block handlers, and the limits on work items that an instance runs
+  at the same time. The rules in Part A have `SIM-MODEL` identifiers.
+- **Part B, the vanilla instance** (sections B and 1 to 10). An instance is an
+  implementation of these rules. The **vanilla instance** keeps the exact rules
+  (sections 1 to 9, identifiers `SIM-TICK`, `SIM-SET`, `SIM-NBR`, `SIM-SHP`,
+  `SIM-SCH`, `SIM-BEV`, `SIM-RND`, `SIM-RNG`). An exact-parity mode gives the
+  same results as this instance, except at the intentional deviations of
+  section B.4.
 
   Section B.4 lists the intentional deviations: the points where all instances of
   this project keep the contract and do not copy vanilla.
@@ -201,342 +192,38 @@ reference implementation, not from an experiment.
 | `SIM-RND` | random ticks and precipitation picks |
 | `SIM-RNG` | random sources |
 | `SIM-FIRE` | the behavior of fire and soul fire (section 12) |
-| `SIM-MODEL` | the abstract model of Part A |
+| `SIM-MODEL` | footprint bounds and work at the same time (Part A) |
 | `DEV` | intentional deviations from vanilla (B.4) |
 
 ### 0.7 Model terms
 
-Part A explains these terms. This list is here for quick reference.
+This list is here for quick reference.
 
-- **Partition**: a group of sections that step together, one step at a time (SIM-MODEL-002).
-- **Partition step**: one advance of the work of one partition (SIM-MODEL-002). In vanilla, a partition step is one dimension tick. In Part A, *step* alone means a partition step.
-- **Halo**: the positions that a step can read or write synchronously. The step holds them exclusively until it ends (SIM-MODEL-002).
-- **Lock-step**, **free-running**: the two clock modes of SIM-MODEL-004.
-- **Guarantee level**: exact, semantic or boundary. Each instance states the level that it gives (A.0).
-- **Sequence**: the key of a scheduled tick that orders the calls that schedule ticks (SIM-MODEL-005). In vanilla, the sequence is the sub-tick order (SIM-SCH-001).
-- **Owned**: the partition of a section owns that section. A position is owned when its section is owned.
-- **Partition time** and **world time**: the clocks of SIM-MODEL-004. There is one partition time for each partition.
-- **Work item**: a scheduled tick, a neighbor request, a shape update, a block event, a random pick or a set (SIM-MODEL-005).
-- **Cross-partition effect**: a work item that one partition makes, with a target that another partition owns or that no partition owns (SIM-MODEL-007).
+- **Sequence**: the key of a scheduled tick that orders the calls that schedule ticks. In vanilla, the sequence is the sub-tick order (SIM-SCH-001).
+- **Work item**: a scheduled tick, a neighbor request, a shape update, a block event, a random pick or a set (section A).
 - **Footprint bound**: a box relative to the position of a handler call. The box contains each position that one call of that handler can read or write (SIM-MODEL-009).
-- **Ordering policy**: the rule that puts the work items of one queue in a partition into an order. It is also the rule that merges queues when partitions merge (SIM-MODEL-008).
-- **Instance**: an implementation, given by its value for each parameter of section A.5.
+- **Ordering policy**: the rule that puts the work items of one queue into an order.
+- **Instance**: an implementation of these rules.
 
 ---
+# Part A — Work at the same time
 
-# Part A — Abstract model
+## A. Footprints and the chain
 
-## A. The contract
-
-Part A is normative for all implementations. A rule in Part A gives these items:
-
-- what must be true (**invariants**)
-- what can change, and the limits of that change (**freedoms**)
-- what an implementation selects (**parameters**, collected in A.5).
-
-The detailed rules of sections 1 to 9 are the vanilla instance. A.6 shows which
-of these rules are true for all instances with no change.
-
-### A.0 Guarantee levels
-
-Each instance states the guarantee level that it gives:
-
-- **Exact.** The result is the result of vanilla, tick for tick, except at the
-  deviations of B.4. Only the vanilla policy over one partition for each
-  dimension gives this level (B.2).
-- **Semantic.** Inside each partition, the Observable result of each rule of
-  sections 1 to 9 holds. Items that depend on each other (SIM-MODEL-006) run in
-  the order that the rules give. Items in conflict whose order the rules leave
-  free run in an order that a stable rule selects. Independent items can run in
-  any order and at the same time. Each chain (SIM-NBR-003) runs as one unit
-  (SIM-MODEL-102). Some items outside the chain are in conflict with an item of
-  the chain. Such an item does not run between the first and the last item of
-  the chain.
-- **Boundary.** The semantic level holds inside each partition. An item that
-  crosses a partition boundary is a message (SIM-MODEL-007). The message runs
-  later than vanilla runs the item, so other work can see an intermediate state.
-
-In this document, an item *crosses a partition boundary* when its footprint
-(SIM-MODEL-006) is not inside the halo of its partition (SIM-MODEL-007). Such an
-item is a message to the partition that owns its target. That partition can be
-the same partition. An item with its
-footprint in the halo runs synchronously, also when another partition owns a
-position of the footprint.
-
-An instance at the boundary level states which item kinds can cross a boundary.
-It also states when the receiving partition applies them. The instance of this
-project gives the exact level with one partition for each
-dimension. With more partitions, it gives the boundary level (OQ-12).
-
-An instance that discards a cross-partition effect gives none of these levels.
-It does not conform to Part A. The threaded instance of B.3 is such an instance.
-This document gives it as a comparison only.
-
-### A.1 Primitives
-
-#### SIM-MODEL-001: Space
-
-- The world of one dimension is the grid of cubic sections of 0.2. This grid has
-  no limit. A section is the smallest unit of state ownership. These items are held
-  for each section:
-  - block states
-  - pending scheduled ticks
-  - client-sync marks
-  - post-processing marks
-  - random-tick eligibility.
-- Any group of sections (a vanilla column, a partition of the threaded server,
-  a shard) is an instance parameter. A group of sections is never part of the
-  contract.
-- The vertical extent is dimension data (0.2). It is not a property of the model.
-
-Provenance: `derived` from 0.2. Confidence: high.
-
-#### SIM-MODEL-002: Partitions
-
-- **Definition.** A *partition* is a group of sections. One step function
-  advances the work of these sections, one step at a time. At any time, each
-  section that holds simulated state belongs to not more than one partition of
-  its dimension. A section that is in no partition is not simulated.
-- **Step.** A *partition step* runs the phases of A.4 that run for each
-  partition. It runs them over the owned sections of the partition. In one step,
-  the work of the partition runs in the order that its ordering policy gives
-  (SIM-MODEL-008). A step reads and writes only these data:
-  - the sections of its halo
-  - read-only snapshots of state outside all partitions (world time, weather,
-    game rules, registries).
-- **Lifecycle.** Partitions can be created, merged and split. A merge or a split
-  occurs only between the steps of all partitions that it involves. It never
-  occurs while one of these partitions is inside a step.
-- **Halo.** The *halo* of a partition is a group of positions. A step can read
-  or write these positions synchronously from a work item at an owned position.
-  - The step holds each section of its halo exclusively until the step ends. No
-    other step that runs at the same time owns that section or has it in its
-    halo.
-  - The halo contains owned positions. It can also contain positions in
-    partitions that never step at the same time as this partition.
-  - An instance gives its halo (A.5, P-HALO). In vanilla, the halo is all
-    positions of all dimensions, because the dimensions step one after another.
-  - The halo of a partition does not change during a step. A step that needs a
-    position outside its halo uses a cross-partition effect (SIM-MODEL-007).
-
-Invariants:
-- Two partitions never write the same section in steps that overlap.
-- Each pending work item belongs to one partition only, or to an explicit
-  in-flight message (SIM-MODEL-007). That partition is the partition that owns
-  the target section of the item.
-- A merge or a split loses no pending work item. It changes no key of an item,
-  except the change that SIM-MODEL-004 allows. That change is a rebase of the due
-  tick by a clock offset.
-
-Freedoms:
-- the shape, the size and the formation rule of partitions
-- when to merge and split partitions
-- if steps of different partitions run at the same time.
-
-Provenance: `derived`. Confidence: high.
-
-#### SIM-MODEL-003: Section properties are inputs
-
-The six section properties of SIM-TICK-005 (*loaded*, *accepts ticks*, *runs
-scheduled ticks*, *delivers block events*, *random-ticked*, *broadcasts changes*)
-are inputs. The host gets them from its load machinery. The model has only these
-requirements:
-
-- A section that *runs scheduled ticks* also *accepts ticks* and is *loaded*.
-- A section that is *random-ticked* is also *loaded*.
-- A section that *accepts ticks* is not necessarily *loaded*. Also, a *loaded*
-  section does not necessarily have the property *accepts ticks* (SIM-TICK-005).
-- Each section that a partition steps over is owned by that partition.
-
-How the host calculates the properties (tickets, distances, column groups) is an
-instance parameter (P-PROPS). A section property can be different for two
-sections of one vanilla column only in a non-vanilla instance.
-
-Provenance: `derived` from SIM-TICK-005. Confidence: high.
-
-#### SIM-MODEL-004: Clocks
-
-- **World time** `W`: one counter for each dimension (vanilla: shared by all
-  dimensions, SIM-TICK-003). It advances one time in each server tick that runs
-  normally. Players, commands and saved world data see it as game time.
-- **Partition time** `τ(p)`: one counter for each partition. It advances by one
-  at each step of `p` that runs normally. Each scheduled tick of `p` uses `τ(p)`
-  as its clock. When the tick is scheduled, its due tick is `τ(p) + d`. The tick
-  is collected only when `τ(p) ≥ due`.
-- An instance does one of these two things:
-  - It ties each `τ(p)` to `W` (*lock-step*). Each step of each partition
-    advances together with `W`. As a result, `τ(p) = W` at all times.
-  - It lets the partition times drift (*free-running*).
-- **Rebase on merge.** When partition `a` is merged into `b`, each due tick of
-  `a` is shifted by `τ(b) − τ(a)`. As a result, the delay that remains
-  (`due − τ`) does not change. On a split, each part starts from the `τ` of the
-  parent.
-- **Persistence.** A saved tick stores the delay that remains, relative to the
-  clock of its owner at the time of the save. On load, the tick is due at the
-  clock of the loader plus that delay (SIM-SCH-012, SIM-SCH-013).
-
-Invariants (all instances):
-- **Delay.** A tick that is scheduled with delay `d ≥ 1` runs only after at
-  least `d` steps that run normally. These are steps of the partition that owns
-  the position of the tick, and they occur after the tick was scheduled. The
-  count continues across merges and splits. Time spent unloaded does not count.
-  Time spent loaded counts, also when ticks do not run (SIM-SCH-005, SIM-SCH-013).
-  Vanilla breaks this invariant in one case (B.4, DEV-02).
-- **No loss.** A pending tick stays pending until a phase collects it, also
-  across an unload and a load. A tick that ran does not run again after a load.
-  Vanilla breaks this invariant (B.4, DEV-01).
-- **Promptness.** When a tick is due, it runs at the first step in which its
-  section *runs scheduled ticks*, unless the budget (SIM-MODEL-104) defers it.
-- If two ticks of one partition are scheduled `k` steps apart with delays `d1`
-  and `d2`, they keep their relative due ticks: `due2 − due1 = k + d2 − d1`.
-
-Freedoms: if partition time is equal to world time or not. In a free-running
-instance, the relative time of two contraptions in different partitions is not
-defined. A contraption that spans partitions of different speeds sees each part
-at its own speed.
-
-Provenance: `derived` from SIM-TICK-003 and SIM-SCH-003. The free-running case is
-taken from the threaded instance. Confidence: high.
-
-#### SIM-MODEL-005: Work items and their keys
-
-| Item | Created by | Target | Identity (de-duplication) | Order key inside a partition (vanilla policy) | Rule |
-|------|------------|--------|---------------------------|-----------------------------------------------|------|
-| set | any caller | one position | none | program order of the caller | SIM-SET-002 |
-| neighbor request (4 kinds) | a write, a handler | 1 to 6 positions next to a source | none | chain order: depth first, request order (SIM-NBR-003) | SIM-NBR-002 |
-| shape update | a write | one neighbor of the written position, or a wire diagonal | none | chain order | SIM-SHP-001 |
-| scheduled tick | a handler or a write | one position | (position, type) for each kind | (due tick, priority, sequence), collected for each vanilla column (SIM-SCH-006) | SIM-SCH-001 |
-| block event | a handler | one position | (position, block, a, b) while pending | FIFO by insertion | SIM-BEV-001 |
-| random pick | the phase | one section | none | the order in which sections are visited, then pick index | SIM-RND-002 |
-
-- The **sequence** of a scheduled tick is a number that orders the calls that
-  schedule ticks. In vanilla, the sequence is the sub-tick counter of the
-  dimension (SIM-SCH-003).
-- The item itself carries each key that an ordering policy can use: the due
-  tick, the priority, the sequence and the insertion order. No key is calculated
-  from the identity of the partition, the thread or the column that holds the
-  item. The only exception is the vanilla collection order, which groups by
-  column (SIM-SCH-006).
-
-Provenance: `derived`. Confidence: high.
-
-#### SIM-MODEL-006: Causal dependency
-
-- Two items are *in conflict* when they touch one position, and at least one of
-  them writes that position. A conflict is a read after a write, a write after a
-  read, or a write after a write.
-- Work item `y` *depends on* item `x` in these two cases:
-  - `x` created `y` (creation).
-  - `x` and `y` are in conflict, and the rules of sections 1 to 9 put `x`
-    before `y` (order).
-- The rules leave the order of some items in conflict free. An example is two
-  overdue scheduled ticks in different sections (SIM-SCH-006). The instance
-  selects the order of such items with a stable rule (SIM-MODEL-008). The result
-  is the same on each run, but it can be different from vanilla. Items in
-  conflict never run at the same time.
-- A group of items is *causally connected* when creation or conflict joins
-  them.
-- The **footprint** of an item is the group of positions that it can read or
-  write when it runs. For the machinery of this document, the footprint has a
-  limit (A.2). What a block handler reads has a limit that the handler controls.
-  SIM-MODEL-009 gives this limit for each random-tick handler and each
-  neighbor-changed handler, as a footprint bound for each block type.
-
-  For example, a piston reads positions up to 14 blocks away along its axis. It
-  reads more positions to the side when it moves slime or honey blocks. The
-  piston does this in its neighbor-changed handler and in its block event, not
-  in a scheduled tick. A tripwire hook
-  reads up to 41 positions along its line.
-- The footprint of one item has a limit, but the footprint of a group has none.
-  A handler can create items, and these items can create more items, farther
-  away. An instance knows the footprint of an item only when the item exists.
-  An instance that runs groups at the same time must handle this growth through
-  its halo (P-HALO) and its choice for cross-partition effects (P-FOREIGN).
-- Two groups of items can run in any order and at the same time, with the same
-  result, if these conditions are true:
-  - No item of one group created an item of the other group.
-  - No item of one group writes a position that an item of the other group
-    reads or writes. Two items can read one position.
-
-  These conditions apply also to the items that the groups create while they
-  run. The shared counters of A.2 (sequence, budget, chain count, random state)
-  are the only exception.
-
-Provenance: `derived`. Kind: semantic. Confidence: high for the definition. The handler radii
-in this rule are examples. SIM-MODEL-009 gives the bounds and their confidence.
-
-#### SIM-MODEL-007: Cross-partition effects
-
-- A work item that a step of partition `p` makes is a *cross-partition effect*
-  if its footprint is not inside the halo of `p`. The *receiver* is the
-  partition that owns the target of the item. The receiver can be another
-  partition, or `p` itself when only a part of the footprint leaves the halo.
-  An example is a neighbor update or a block event at a piston near the edge of
-  the halo: the piston is in the halo, but the blocks that it moves are not. If
-  no partition owns the target, the target is not loaded.
-- For each item kind, an instance selects one of these choices (parameter
-  P-FOREIGN):
-  - **synchronous**: this choice is possible only when the halo covers the
-    footprint. In vanilla, the halo is all positions of all dimensions.
-  - **message**: the item is delivered to the receiver. It is applied at a
-    defined point of a step of the receiver, in a stable order.
-  - **load**: the target section is first loaded into `p`, as vanilla does
-    (SIM-SET-003).
-  - **discard**: the item has no effect.
-  - **refuse**: the call that makes the item fails with an error. The item has
-    no effect.
-- A message keeps all keys that the item carries (SIM-MODEL-005). If the item
-  has a due tick, the message carries it as the delay that remains. This due tick is
-  rebased into the clock of the receiver.
-- The application point and the order of the messages that arrive at the
-  receiver in one step are part of the ordering policy of the receiver. It must
-  not depend on the thread that delivered the messages.
-- **Progress.** Before the receiver applies a message, the instance makes the
-  halo of the receiver cover the footprint of the message. It merges partitions,
-  or it gives the receiver more sections, between steps (SIM-MODEL-002). The
-  footprint of one item has a limit (SIM-MODEL-006), so this growth ends, and
-  each message runs.
-
-Invariant: for all choices, an item is applied not more than one time. An
-instance that claims gameplay parity with vanilla across partition boundaries
-must not discard items. B.3 shows what breaks when items are discarded.
-
-The choice *message* gives the boundary level of A.0 for its item kind. The set
-that made the item returns before the item runs. Other work can see the state
-between the two.
-
-Provenance: `derived`. The discard and refuse choices are taken from the
-threaded instance (B.3). Confidence: high.
-
-#### SIM-MODEL-008: Ordering policy
-
-An *ordering policy* has two parts, for each queue and each partition:
-
-- the total order in which the step runs the items of that queue
-- the rule that combines the queues of two partitions on a merge, and divides
-  them on a split.
-
-The contract fixes only the invariants of A.3. The vanilla policy is the exact
-policy of sections 1 to 9. A policy is *stable* when the order depends only on
-the item keys and the stored state. The order of a stable policy never depends
-on when threads run, on hash iteration or on memory layout.
-
-Requirement: each policy of an instance that is used for an exact-parity mode is
-the vanilla policy over one partition for each dimension. All other policies
-must be stable: the same inputs give the same order on any thread. The policy of
-the threaded instance is not stable (B.3).
-
-Provenance: `derived`. Confidence: high.
+An instance can run some work items of one dimension tick at the same time, for
+example the random picks of sections that are far apart. A work item is a
+scheduled tick, a neighbor request, a shape update, a block event, a random pick
+or a set. The rules of this part give the limits of this freedom. They do not
+change the results of sections 1 to 12.
 
 #### SIM-MODEL-009: Footprint bounds of block handlers
 
 - **Use.** An instance uses the footprint bound of an item to decide where the
   item runs:
-  - If the bound, placed at the target of the item, is inside the halo of the
-    partition, the item can run synchronously in that partition.
-  - If not, the item crosses a partition boundary (A.0). At the boundary level,
-    the item follows SIM-MODEL-007. At the semantic level, an item of a chain
-    follows SIM-MODEL-102.
+  - If the bound, placed at the target of the item, is inside the area that the
+    item can touch while other items run, the item can run at the same time as
+    those items.
+  - If not, the item runs serially (SIM-MODEL-102).
 
   The block state at the target, at the time when the item runs, selects the row
   of the tables below.
@@ -563,8 +250,7 @@ Provenance: `derived`. Confidence: high.
   scheduled-tick handlers and block-event handlers. A row of these tables gives
   an exception to the default. A block type that is not in a row has the
   default bound.
-- The bound is a property of one call. A group of items has no bound
-  (SIM-MODEL-006). Table 3 gives the groups that a handler of Table 1 or Table 2
+- The bound is a property of one call. A group of items has no bound. Table 3 gives the groups that a handler of Table 1 or Table 2
   can start, and that have no spatial bound.
 
 **Table 1. Random-tick handlers.** A lava block receives two fluid random ticks
@@ -771,119 +457,25 @@ Result expected from the sources: the first farmland stays at moisture 7. The
 second farmland changes to dirt. If the second farmland stays moist, the box of
 `farmland` is too small.
 
-### A.2 Locality
+#### SIM-MODEL-102: The chain of an item that runs at the same time as other items
 
-A property is *local* when it can be found from one section and a limited
-neighborhood of that section. A property is *global* when it depends on the
-state of the whole partition (or dimension). Local properties can be divided
-between partitions freely. Global properties are either kept for each partition,
-or they must have a cross-partition protocol. If they are kept for each
-partition, they are different from vanilla when there are several partitions.
-
-| Mechanism | One step reads/writes | What is global | Rule |
-|-----------|----------------------|----------------|------|
-| set | the position, its 6 neighbors for updates | nothing | SIM-SET-002 |
-| neighbor request | 1 to 6 positions at distance 1 | the chain: its stack, its order across sections, its request count | SIM-NBR-001, SIM-NBR-003, SIM-NBR-004 |
-| comparator output update | up to 2 positions along each horizontal direction | nothing | SIM-NBR-006 |
-| shape update | 1 position at distance 1 (wire diagonal: distance 2) | the update limit travels with the cascade, not with a section | SIM-SHP-001..003 |
-| scheduled tick: schedule | its position | the sequence counter. De-duplication is for each position, so it is local | SIM-SCH-003, SIM-SCH-004 |
-| scheduled tick: collect | the heads of the queues of all sections | the budget, the merge order across columns | SIM-SCH-006, SIM-SCH-008 |
-| block event | one position | FIFO order of the single queue. The drain runs until the queue is empty | SIM-BEV-001, SIM-BEV-002 |
-| random pick | one section | the position generator and the dimension random streams. The order in which sections are visited | SIM-RND-001..003 |
-| precipitation pick | the surface position of one column, the position below it and the 4 horizontal neighbors of that position | the same as random picks. The random streams can be for each group of columns. The heightmap of the column is local | SIM-RND-004 |
-| client sync | marks for each section | nothing (packets for each section) | SIM-SET-005 |
-| save | one record for each vanilla column | the sequences that a load restores, for each column record | SIM-SCH-012, SIM-SCH-013 |
-
-Consequences:
-
-- Each **single step** of the machinery is local, with a radius of not more than
-  2 blocks. Block handlers add their own radii, and each of these radii has a
-  limit (SIM-MODEL-009). Some groups of items have no limit (SIM-MODEL-009,
-  Table 3).
-- The global items are a short list of **counters and orders**:
-  - the scheduled-tick sequence
-  - the scheduled-tick budget
-  - the chain request count
-  - the depth-first order of the chain
-  - the block event FIFO
-  - the random streams
-  - the order in which sections are visited.
-
-  A partitioned instance must keep each of these items for each partition. If
-  not, it must give the same result across partitions as one global counter or
-  order.
-
-Provenance: `derived` from the cited rules. Confidence: high.
-
-### A.3 Behavior contracts
-
-Each contract gives (a) invariants, (b) freedoms and (c) parameters (A.5).
-
-#### SIM-MODEL-101: Sets
-
-- (a) These items do not change in any instance:
-  - the flag semantics of SIM-SET-001
-  - the steps of SIM-SET-002 and their order
-  - the destroy of SIM-SET-004.
-
-  A set that the server refuses (SIM-SET-002 steps 1, 2.1 and 2.2) makes no
-  requests or updates, and sends nothing. A set that fails at step 2.6 already
-  wrote its state. It also ran the removal side effect, with the requests of that
-  side effect. Neighbor updates carry the old block type.
-- (b) There is no freedom inside one set.
-- (c) P-FOREIGN applies to sets with a footprint outside the halo. P-LOAD applies to sets at
-  positions that are not *loaded*.
-
-#### SIM-MODEL-102: Neighbor updates, shape updates and the chain
-
-- (a) The invariants are:
-  - Each accepted request runs one time only. Each update of a request runs not
-    more than one time.
-  - The handler that made a request completes before the request runs.
-  - A request reads the target state at the time when it runs. The captured
-    fields of SIM-NBR-002 are the exception.
-  - At the exact and the semantic levels (A.0), a set outside any chain returns
-    only after its whole chain. At the boundary level, it returns after the part
-    of its chain inside the halo of its partition.
-  - The traversal does not recurse (SIM-NBR-003).
-  - At the exact and the semantic levels, a chain is one unit (A.0). Its items
-    run in the order of SIM-NBR-003, with only the freedom of (b). The block
-    events that the chain queues and the ticks that it schedules keep the order
-    of that traversal.
-- (a) A chain that stays inside one partition runs in that partition as
-  SIM-NBR-003 gives.
-- (b) The order between requests of one chain that do not depend on each other
-  and are not in conflict (SIM-MODEL-006). The vanilla order is depth first, in
-  request order.
-  An implementation can use another order only for such requests.
-- (b) At the boundary level, a chain can cross a partition boundary. The part of
-  the chain on the other side of the boundary is a cross-partition effect
-  (SIM-MODEL-007). It runs later in the partition that receives it, as the start
-  of a new chain in that partition. At the exact and the semantic levels, each
-  chain runs in one partition.
-- (a) At the semantic level, a part of a chain must not be a message. This rule
-  applies to each chain, also to a chain that a random tick starts. Before an
-  item of a chain runs, the instance compares its footprint bound
-  (SIM-MODEL-009) with the halo. If the bound is not inside the halo, the
-  instance must complete the chain serially. The result must be the result of
-  one sequential order that the rules allow, with the chain as one unit. These
-  are examples of how an instance can do this:
-  - It undoes all effects of the work item that started the chain. Then it runs
-    that work item again in a serial step, with a halo that covers the
-    dimension. The second run uses the same position and the same random
-    values as the first run (SIM-RND-001).
-  - It runs the work item in a serial step from the start. It does this when
-    the work item is in a group whose chains left the halo in earlier steps.
-    It merges
-    the partitions of that group between steps (SIM-MODEL-002).
+- A chain (SIM-NBR-003) is one unit. A part of a chain must not run as a separate
+  item later. This rule applies to each chain, also to a chain that a random tick
+  starts. Before an item of a chain runs, the instance compares its footprint
+  bound (SIM-MODEL-009) with the area that the item can touch. If the bound is not
+  inside that area, the instance must complete the chain serially. The result
+  must be the result of one sequential order that the rules allow, with the chain
+  as one unit. An example: the instance undoes all effects of the work item that
+  started the chain. Then it runs that work item again in a serial step. The
+  second run uses the same position and the same random values as the first run
+  (SIM-RND-001).
 
   Other work items keep the freedoms of their own rules. For example, the
   serial step can come after the picks of other sections (SIM-MODEL-106).
-- (c) P-CHAIN (scope of the chain and its count), P-FOREIGN, P-LOAD.
 
-Reason for the serial chain at the semantic level: the order inside a chain is
-observable in vanilla. A message would change results, not only an internal
-order:
+Reason for the serial chain: the order inside a chain is observable in vanilla.
+A later part of the chain that runs separately would change results, not only an
+internal order:
 - A handler later in the chain reads the state that the items before it wrote.
   For example, a piston that the chain reaches resolves its push from the blocks
   at that time.
@@ -903,83 +495,20 @@ order:
   chains before it.
 
 The time of a random tick is random, but the chain that it starts is not. A
-detector of crop growth or tree growth that drives a piston uses this chain. A
-message is allowed only at the boundary level (b).
+detector of crop growth or tree growth that drives a piston uses this chain.
 
 Provenance: `derived` from SIM-NBR-003, SIM-NBR-004, SIM-BEV-001 and
 SIM-SCH-003. Kind: semantic. Confidence: high.
-
-#### SIM-MODEL-103: Limits
-
-- (a) **Update limit** (SIM-SHP-002): a shape cascade has not more than `L`
-  generations after the original set. When a block makes shape updates
-  directly with limit `L`, the cascade has not more than `L` + 1 generations
-  (SIM-SHP-001). By default, `L` = 512. The generations are counted for each
-  cascade, across sections and across partitions. A message carries the limit
-  that is left.
-- (a) **Chain limit**: a chain accepts not more than `M` requests (SIM-NBR-004).
-  If `M ≥ 0`, the server never fails on a long chain.
-- (b) If the chain is divided into pieces, one for each partition, the count can
-  be kept for each piece. Then a long chain that crosses `n` partitions can run
-  up to `n·M` requests. An instance gives this information (P-CHAIN).
-
-#### SIM-MODEL-104: Scheduled ticks
-
-- (a) The invariants are:
-  - the fields and the identity (SIM-SCH-001)
-  - the priority values and how they are decoded (SIM-SCH-002)
-  - de-duplication by (position, type) for each kind, until the tick is
-    collected (SIM-SCH-004)
-  - the delay, no-loss and promptness invariants of SIM-MODEL-004
-  - the type check when the tick runs (SIM-SCH-007)
-  - the block ticks of a step run before its fluid ticks (SIM-SCH-011)
-  - a tick is collected not more than one time, and a phase does not collect the
-    ticks that are scheduled during that phase (SIM-SCH-009)
-  - the queries of SIM-SCH-010.
-- (a) Inside one section, collected ticks run in full-key order.
-- (a) Inside one partition, if no collected tick is overdue, the collected ticks
-  run in (priority, sequence) order across all sections (SIM-SCH-006). This
-  order keeps the priorities of repeaters and comparators across section
-  boundaries.
-- (a) A merge, a split or a message keeps the priority and the sequence of a
-  tick. Only its due tick can be rebased (SIM-MODEL-004).
-- (b) The order across sections when some collected tick is overdue (vanilla: a
-  merge grouped by column, SIM-SCH-006). The scope and the value of the
-  budget: vanilla uses 65 536 for
-  each kind, for each dimension and for each step. With several partitions, the
-  budget is for each partition (P-BUDGET).
-- (b) The scope of the sequence counter (P-SEQ). If partitions that run at the
-  same time share one counter, the relative sequence of two ticks depends on
-  when threads run. A stable instance calculates the sequence from
-  partition-local state (for example (partition time, local counter)). It orders
-  ticks across merged partitions by a stable rule.
-- (c) P-CLOCK, P-SEQ, P-BUDGET, P-COLLECT, P-FOREIGN.
-
-#### SIM-MODEL-105: Block events
-
-- (a) The invariants are:
-  - de-duplication of equal pending events
-  - delivery checks the block type at the time of delivery
-  - the packet and its range (SIM-BEV-004)
-  - events are not saved
-  - the deferral while the position does not *deliver block events* keeps the
-    relative order of the events (SIM-BEV-003)
-  - events queued during a drain are delivered in the same drain (SIM-BEV-002).
-- (a) FIFO order among the events of one partition.
-- (b) The order between events of different partitions. When there are several
-  partitions, this order is not defined. On a merge, the two queues must be
-  combined by a stable rule (P-EVENTS).
-- (c) P-EVENTS, P-FOREIGN.
 
 #### SIM-MODEL-106: Random ticks and precipitation
 
 - (a) Only the distributions are invariants (SIM-RND-001, SIM-RNG-001):
   - Each randomly ticking block state of a *random-ticked* section receives
-    random ticks at the rate of `k` uniform picks in each step. The picks are
+    random ticks at the rate of `k` uniform picks in each dimension tick. The picks are
     over the 4096 positions of the section, with replacement.
-  - Precipitation has `k` picks for each column surface in each step. Each pick
-    is a hit with the probability 1/48. A column gets not more than `k` hits in
-    one step, and each hit has a uniform (x, z) in the column.
+  - Precipitation has `k` picks for each column surface in each dimension tick.
+    Each pick is a hit with the probability 1/48. A column gets not more than `k`
+    hits in one dimension tick, and each hit has a uniform (x, z) in the column.
 - (b) The order in which sections are visited, the random streams and the pick
   algorithm are free if these two conditions are true:
   - Each pick is uniform over the positions of the section.
@@ -989,218 +518,30 @@ SIM-SCH-003. Kind: semantic. Confidence: high.
   correlated (SIM-RND-002).
 - (b) The precipitation gates of a group of columns can come from one stream for
   the group. The order of the hits is free (SIM-RND-004).
-- (c) P-RNG, P-RANDOM.
-
-#### SIM-MODEL-107: Client sync
-
-- (a) SIM-SET-005: not more than one block-state packet for each section in each
-  broadcast. The packet carries the states that the section has at that time. The broadcast
-  of a step comes after the scheduled ticks and random ticks of the step, and
-  before its block events.
-- (b) The order across sections.
-
-#### SIM-MODEL-108: Persistence
-
-- (a) The save layout of SIM-SCH-012. This layout is the save format, which is
-  exact. It contains these items:
-  - one record for each vanilla column
-  - delays relative to the clock of the owner
-  - restored sequences `k − m` for each record and each kind (SIM-SCH-013).
-- (b) There is no freedom in the format. The time when a column record is written
-  is free.
-
-#### SIM-MODEL-109: Time gates
-
-- (a) Freeze and step (SIM-TICK-004) stop and release all gated phases. Pending
-  ticks wait. They do not run early after a resume.
-- (b) The scope of the gate: one gate for the world, or one gate for each
-  partition (P-GATE). With a gate for each partition, partition time stops while
-  world time can advance.
-
-### A.4 Phases of a partition step
-
-Each instance runs these phases in this order, in each partition step that runs
-normally (SIM-TICK-002):
-
-1. the scheduled block ticks
-2. the scheduled fluid ticks
-3. the random picks and the precipitation picks, with the client broadcast after
-   them
-4. the block events
-5. entities and block entities.
-
-Neighbor and shape updates run inside the phase that causes them. Other work can
-run between these phases. In vanilla:
-
-- Raids run after the scheduled fluid ticks.
-- Ticket work, load work and spawning work run before the random picks.
-  Spawning work draws from the dimension random.
-- Special spawners run after the random picks and before the broadcast.
-- Entities and block entities run only while the dimension is not idle
-  (P-IDLE).
-
-Work that does not belong to a partition (world border, weather) can run outside
-partitions, one time for each dimension. World time advances one time for each
-server tick (SIM-TICK-003).
-
-Provenance: `source_suggested` for both instances (B.2, B.3). Confidence: high.
-
-### A.5 Parameters an instance chooses
-
-| Id | Parameter | Values |
-|----|-----------|--------|
-| P-SHAPE | partition shape and granularity | for example: whole dimension; groups of whole columns; groups of cubic sections |
-| P-FORM | formation, merge and split rule, and when they apply | for example: none; proximity of loaded columns, merged on contact and split when emptied; causal connectivity |
-| P-HALO | positions that a step can touch synchronously | for example: whole dimension; owned area minus a margin |
-| P-CLOCK | lock-step or free-running partition time; rebase rule | SIM-MODEL-004 |
-| P-SCHED | how steps are scheduled; catch-up when late | for example: one loop; independent deadlines for each partition |
-| P-SEQ | scope of the scheduled-tick sequence counter | for each dimension; for each partition; calculated |
-| P-COLLECT | collection order across sections | vanilla column merge; global full key; for each section |
-| P-BUDGET | budget scope and value | for each dimension; for each partition |
-| P-CHAIN | scope of a chain and its count | for each dimension; for each partition piece |
-| P-EVENTS | scope of the block event queue, and merge rule | for each dimension; for each partition, appended on merge |
-| P-FOREIGN | what occurs to each item kind with a footprint outside the halo | synchronous; message; load; discard; refuse with an error |
-| P-LOAD | if a read or a write at a valid unloaded position loads it, and how long the section stays loaded after that | yes, held by a temporary ticket (vanilla); no |
-| P-PROPS | how section properties are calculated | vanilla tickets for each column; other |
-| P-RNG | random streams and their scope | one for each dimension; for each partition; for each section |
-| P-RANDOM | random pick algorithm | vanilla picks in each section; others that keep the rates |
-| P-GATE | scope of freeze, step and pause-when-empty | for each server; for each partition |
-| P-WIRE | algorithm that evaluates redstone wire | vanilla; alternatives with other update orders |
-| P-IDLE | when a dimension stops the ticks of its entities and block entities | vanilla: 300 dimension ticks after the last keep-active ticket (SIM-TICK-002); never; other rules |
-| P-CAPTURE | the neighbor state that a queued shape update gives to the shape function | the state captured at request time (vanilla); the state when the update runs |
-
-### A.6 Which detailed rules hold for all instances
-
-- **Universal as written**: all instances keep these rules, for all parameter
-  values:
-  - SIM-SET-001, SIM-SET-002 (without the synchronous load of step 2),
-    SIM-SET-004. At the boundary level, the updates of a set complete in the set
-    only inside the halo (SIM-MODEL-102).
-  - SIM-NBR-002, SIM-NBR-005
-  - SIM-SHP-002
-  - SIM-SCH-001, SIM-SCH-002, SIM-SCH-004, SIM-SCH-007, SIM-SCH-010,
-    SIM-SCH-011, SIM-SCH-012 (layout), SIM-SCH-013 (restored sequences),
-    SIM-SCH-014, SIM-SCH-019
-  - SIM-FIRE-001 to SIM-FIRE-010, SIM-FIRE-012
-  - SIM-BEV-001, SIM-BEV-004
-  - SIM-RND-003, as the vanilla generator. Other instances can replace it
-    (P-RNG).
-- **Universal observable result, instance order**: SIM-NBR-001, SIM-NBR-003,
-  SIM-NBR-006, SIM-SHP-001, SIM-SHP-003, SIM-SCH-006, SIM-SET-005, SIM-RND-001,
-  SIM-RND-002, SIM-RND-004, SIM-BEV-002. At the boundary level, SIM-NBR-003
-  holds without its guarantee that the whole chain completes before the call
-  returns. Only the part of the chain inside the halo completes (SIM-MODEL-102).
-- **Instance-specific**:
-  - SIM-TICK-001 to SIM-TICK-005 (loop, clocks, gates, section properties)
-  - SIM-SET-003 (load)
-  - SIM-NBR-004 (chain scope), SIM-NBR-007 (draws from the dimension random)
-  - SIM-SHP-004 (the neighbor state that a queued shape update gives, P-CAPTURE)
-  - SIM-SCH-003 (sequence scope), SIM-SCH-005 (how queues are grouped),
-    SIM-SCH-008 (budget scope), SIM-SCH-009 (phase boundaries are for each step),
-    SIM-SCH-015, SIM-SCH-016, SIM-SCH-017
-  - SIM-BEV-003 (eligibility input)
-  - SIM-RNG-001, SIM-FIRE-011 (the random stream of each draw).
-
-All instances of this project also keep the deviations of B.4.
-
-Provenance: `derived`, checked against B.3. Confidence: medium. Each entry
-follows from the instance comparison. The confidence of that comparison is
-itself mixed.
 
 ---
 
-# Part B — Instances
+# Part B — The vanilla instance
 
-## B. Instances
-
-### B.1 Parameter map
-
-| Parameter | Vanilla (B.2, sections 1–9) | Threaded server (B.3) |
-|-----------|-----------------------------|-----------------------|
-| P-SHAPE | one partition for each dimension | unions of square groups of columns (default 16 × 16 columns, full height) |
-| P-FORM | none | groups that have any column with a load record. Each group is padded by one group on all sides. Merged when padded groups touch. Split after a step when enough groups emptied (B.3) |
-| P-HALO | all positions of all dimensions. A step can set blocks in another dimension synchronously (SIM-TICK-001) | owned groups; for most update paths, a 25-block margin must also be owned |
-| P-CLOCK | lock-step: partition time = world time, shared by all dimensions | free-running for each partition; rebased on merge |
-| P-SCHED | one loop, one dimension after another | each partition on a thread pool with its own deadline; a late partition skips periods and does not catch up |
-| P-SEQ | one counter for each dimension | one atomic counter for each dimension, shared by all partitions |
-| P-COLLECT | vanilla column merge (SIM-SCH-006) | the same algorithm in each partition |
-| P-BUDGET | 65 536 for each kind in each dimension | for each kind in each partition; configurable, default 65 536 |
-| P-CHAIN | one chain for each dimension | one chain for each partition |
-| P-EVENTS | one FIFO for each dimension | one FIFO for each partition; on merge, the events of the absorbed partition are appended |
-| P-FOREIGN | synchronous (the halo covers all targets) | neighbor and shape updates: discard. A set, a call that schedules a tick or a call that queues an event: refuse. A read of a loaded foreign position: unsynchronized read |
-| P-LOAD | yes, synchronously, for each column; a temporary ticket holds the column (SIM-SET-003) | updates do not load; other reads and writes load an owned column synchronously and refuse a foreign column |
-| P-PROPS | tickets for each column (SIM-TICK-005) | the tick state of each column in its load system |
-| P-RNG | one dimension random and one position generator for each dimension | one thread-local random in place of the dimension random, shared by all work that runs on the thread. One fast random for each partition, for random ticks. The position generator draws from the thread-local random |
-| P-RANDOM | vanilla picks | picks over a list of the positions that tick, one list for each section; the same rate for each block |
-| P-GATE | for each server; pause when empty | for each partition, and separately for the global tick; no step; pause when empty is disabled |
-| P-WIRE | the default evaluator; the experimental evaluator when `minecraft:redstone_experiments` is enabled | the default evaluator by default; two alternatives can be selected |
-| P-IDLE | 300 dimension ticks after the last keep-active ticket (SIM-TICK-002) | not examined |
-| P-CAPTURE | the state captured at request time (SIM-SHP-004) | not examined |
+## B. The vanilla instance
 
 ### B.2 The vanilla instance
 
 Sections 1 to 9 below are the vanilla instance. Their rules are exact. A
 **Vanilla grouping** paragraph shows where vanilla groups sections into columns.
-An exact-parity mode is this instance, with:
-
-- one partition for each dimension
-- a lock-step clock
-- the vanilla ordering policy for each queue
-- the deviations of B.4.
-
-### B.3 The threaded instance
-
-A threaded server is the instance in the right-hand column of B.1. This server is
-a fork of a widely used server. It splits each dimension into partitions and ticks
-these partitions at the same time. These items of its behavior are important for
-the model:
-
-- **Partitions are formed by proximity, not by causality.** Columns are grouped
-  into square groups (default 16 × 16 columns). A group belongs to a partition
-  when any column in it has a load record. Each such group pads itself with its
-  eight neighbor groups.
-  - Partitions merge when their padded groups touch. As a result, the owned areas
-    of two partitions are at least one group apart.
-  - Merges apply between steps. A merge is deferred while a partition that takes
-    part in it is inside a step.
-  - Splits are examined when a partition finishes a step and enough of its groups
-    emptied.
-- **Partition time is free-running.** Each partition has its own clock. The clock
-  of a new partition starts at 1. The clock advances one time in each step of the
-  partition. Scheduled ticks, saved tick delays and redstone torch burnout use
-  this clock. The global tick advances world time separately, with catch-up.
-  - On merge, the due ticks of the absorbed partition are shifted by the clock
-    difference.
-  - On split, each part copies the clock of the parent.
-- **Cross-partition effects are discarded or refused.** A neighbor or shape update
-  is skipped if its target is not owned with a 25-block margin, or if its target
-  is not loaded. It is an error to schedule a tick or to queue a block event at a
-  position that the partition does not own. Nothing is delivered as a message.
-- **Global counters stay global and are not always the same for the same
-  inputs.** The sub-tick counter is one atomic counter for each dimension, and
-  all partitions share it.
-- **Known divergences:**
-  - Pending ticks of the absorbed partition lose their priority when the clocks
-    are different at a merge.
-  - Random ticks and precipitation use streams for each partition and for each
-    thread.
-  - Lava receives one fluid random tick for each pick, not two.
-  - Client-sync marks depend on if the column was sent to a player or not.
-  - The gates have no step, and they apply for each partition.
-
-The reference sources of this document do not include that fork. Its rules are
-not checked against it.
+An exact-parity mode is this instance, with the vanilla ordering policy for each
+queue and the deviations of B.4.
 
 ### B.4 Intentional deviations
 
-All instances of this project keep the contract of Part A at these points. They
-do not copy vanilla, also in exact-parity mode. A differential test reads this
+All instances of this project keep these deviations. They do not copy vanilla,
+also in exact-parity mode. A differential test reads this
 list before it reports a difference from vanilla as a defect.
 
 | Id | Vanilla behavior | Behavior of this project | Rules |
 |----|------------------|--------------------------|-------|
-| DEV-01 | When the server removes a column from memory, it writes the column only if the column is marked unsaved. Scheduled ticks do not mark it. Ticks scheduled after its last save are lost. Ticks that ran after that save, and changed no block, run again after the next load. | Each removed column keeps its pending ticks in the save. A tick that ran does not run again. | SIM-MODEL-004, SIM-SCH-013, SIM-SCH-015 |
-| DEV-02 | In the overworld, steps 1 to 4 of the dimension tick run before game time advances. A tick that these steps schedule with delay 1 runs in step 6 of the same dimension tick. An example: the sleep check empties beds, and the set of a bed can schedule a tick. | Game time advances before any work of the dimension tick that can schedule a tick. A tick with delay `d ≥ 1` runs only after `d` partition steps. | SIM-MODEL-004, SIM-TICK-003, SIM-SCH-009 |
+| DEV-01 | When the server removes a column from memory, it writes the column only if the column is marked unsaved. Scheduled ticks do not mark it. Ticks scheduled after its last save are lost. Ticks that ran after that save, and changed no block, run again after the next load. | Each removed column keeps its pending ticks in the save. A tick that ran does not run again. | SIM-SCH-013, SIM-SCH-015 |
+| DEV-02 | In the overworld, steps 1 to 4 of the dimension tick run before game time advances. A tick that these steps schedule with delay 1 runs in step 6 of the same dimension tick. An example: the sleep check empties beds, and the set of a bed can schedule a tick. | Game time advances before any work of the dimension tick that can schedule a tick. A tick with delay `d ≥ 1` runs only after `d` dimension ticks. | SIM-TICK-003, SIM-SCH-009 |
 | DEV-03 | Two saved elements with the same (position, type) both activate, and both run. | Activation keeps only the first element of each (position, type). Not more than one tick is pending for each pair. | SIM-SCH-004, SIM-SCH-013 |
 | DEV-04 | An area clear does not update the group behind "will tick this tick". If a query came before the clear, a cleared pair continues to answer true. | An area clear also removes the pair from that group. | SIM-SCH-010, SIM-SCH-016 |
 | DEV-05 | A column record can carry a non-empty `UpgradeData` compound from an old upgrade. When the column gets to block-ticking status, vanilla schedules the neighbor ticks of that compound. It does this again at each new transition while the column stays in memory. | This project refuses such a record at load with an error, as it refuses a record of another world version. | SIM-SCH-013, SIM-SCH-017 |
@@ -1319,7 +660,7 @@ Provenance: `source_suggested`. Confidence: high.
   - Both run before random ticks.
   - Random ticks run before block events.
   - Block events run before entities and block entities.
-- **Numeric semantics:** each dimension has its own empty-dimension counter. The counter starts at 0, and it is not saved. This counter is the vanilla value of P-IDLE.
+- **Numeric semantics:** each dimension has its own empty-dimension counter. The counter starts at 0, and it is not saved.
   - After step 10, the counter is reset to 0 if the dimension holds a ticket of a type that keeps it active. This reset occurs also when the tick does not run normally. In vanilla, these types keep it active: `player_simulation`, `forced`, `portal`, `ender_pearl`. These types do not keep it active: `player_loading`, `player_spawn`, `spawn_search`, `dragon`, `unknown`. Then, if the tick runs normally, the counter is incremented.
   - Steps 11 and 12 run if, and only if, the counter is less than 300.
   - The counter is also reset when a non-player entity arrives from another dimension, or when an ender pearl registers its ticket. A player that arrives does not reset it.
@@ -1756,7 +1097,7 @@ Provenance: `source_suggested`. Confidence: high.
 | neighbors-around (SIM-NBR-001) | P, B, skipped direction, orientation | the state of each neighbor, in each update | up to 6 |
 | single, by position | target Q, B, orientation. The value of moved-by-piston is always false | Q's state | 1 |
 | single, with state | target Q, **Q's state**, B, orientation, moved-by-piston | nothing. The request uses the captured state | 1 |
-| shape update (SIM-SHP-001) | target Q, direction, **the state of the changed neighbor** (vanilla, P-CAPTURE), the position of that neighbor, flags, limit | Q's state | 1 |
+| shape update (SIM-SHP-001) | target Q, direction, **the state of the changed neighbor** (vanilla), the position of that neighbor, flags, limit | Q's state | 1 |
 
 - **Ordering constraints:** only the constraints of SIM-NBR-003.
 - **Numeric semantics:** each request counts as one toward the chain limit (SIM-NBR-004). The number of updates of the request has no effect on this.
@@ -1777,7 +1118,7 @@ Provenance: `source_suggested`. Confidence: high.
   - the request count of the chain.
 - **Preconditions:** none.
 - **Behavior:**
-  - **No chain is active.** The request starts a chain. All of the chain runs to completion before the request call returns. As a result, a set made outside any chain returns only after all the updates that it caused, directly or through other updates, are complete. At the boundary level, this rule applies only to the part of the chain inside the halo (SIM-MODEL-102).
+  - **No chain is active.** The request starts a chain. All of the chain runs to completion before the request call returns. As a result, a set made outside any chain returns only after all the updates that it caused, directly or through other updates, are complete.
   - **A chain is active.** The chain adds the request to the end of the *added* list, and the call returns immediately. The handler that made the request finishes before any of its requests run.
   - **Traversal.** The chain keeps a stack. The chain repeats these steps until the stack and the *added* list are both empty:
     1. Push the *added* list onto the stack in reverse order. The first element of the list is then on top.
@@ -1787,7 +1128,7 @@ Provenance: `source_suggested`. Confidence: high.
        - If an update that is not the last update added accepted requests, stop the request immediately after that update. The request stays on the stack, under the new requests.
   - When the chain ends, its count resets to 0. This is true if the chain ended normally, and also if an exception in a handler ended it.
 - **Ordering constraints:**
-  - Observable result: each accepted request runs one time only, and each update of a request runs not more than one time. A handler that runs inside a chain completes before any request that it made runs. A request made when no chain is active completes, together with all of its chain, before the call returns. At the boundary level, only the part of the chain inside the halo completes before the call returns.
+  - Observable result: each accepted request runs one time only, and each update of a request runs not more than one time. A handler that runs inside a chain completes before any request that it made runs. A request made when no chain is active completes, together with all of its chain, before the call returns.
   - Vanilla order: depth first. After each update, all the requests that the update added run before the next update of the same request. They run in the order in which the step added them. Each of them runs completely and depth first. Requests made during one update keep their request order.
 - **Numeric semantics:** none in this rule. For the limit, refer to SIM-NBR-004.
 - **Postconditions:** when a chain ends, the stack and the list are empty.
@@ -2000,7 +1341,7 @@ Provenance: `source_suggested`. Confidence: medium.
 - **Inputs:** a shape update that was queued during a chain, with a target that was changed before the update ran.
 - **Relevant state:** the state that the target has when the update runs.
 - **Preconditions:** a chain is active.
-- **Behavior:** the shape update runs the shape function of the state that the target has **when the update runs**. The neighbor state that it gives to the shape function is an instance parameter (P-CAPTURE):
+- **Behavior:** the shape update runs the shape function of the state that the target has **when the update runs**. The neighbor state that it gives to the shape function depends on the instance:
   - the state that was captured at request time (SIM-NBR-002). Vanilla uses this choice.
   - the state that the neighbor has when the update runs.
 - **Ordering constraints:** none.
@@ -2029,7 +1370,7 @@ Provenance: `source_suggested`. Confidence: high.
 | position | block position | where the tick runs. The position selects the section of the tick. |
 | due tick | signed 64-bit game time | the tick can run at this game time or later |
 | priority | one of seven values (SIM-SCH-002) | the order of ticks that are due together |
-| sub-tick order | signed 64-bit | the order of the call that scheduled the tick: the vanilla sequence (SIM-MODEL-005) |
+| sub-tick order | signed 64-bit | the order of the call that scheduled the tick: the vanilla sequence |
 
   The full key is (due tick, priority, sub-tick order). Block ticks and fluid ticks are two separate kinds. The two kinds have the same rules, except the handler check (SIM-SCH-007) and area clear and copy (SIM-SCH-016, block ticks only).
 - **Ordering constraints:** none.
@@ -2806,7 +2147,7 @@ Provenance: `source_suggested`. Confidence: high.
 | Client chain limit | 1 000 000, fixed | SIM-NBR-003 | `source_suggested` |
 | Position generator | `r = 3r + 1013904223`, `v = r >> 2`, x = `v & 15`, z = `(v >> 8) & 15`, y = `(v >> 16) & 15` | SIM-RND-003 | `source_suggested` |
 | Orientations | 48 | SIM-NBR-007 | `source_suggested` |
-| Empty-dimension threshold for the ticks of entities and block entities (vanilla value of P-IDLE) | counter < 300. If all dimension ticks run normally, the ticks of entities and block entities stop on the 299th dimension tick after the last keep-active ticket. Ticks that do not run normally do not count | SIM-TICK-002 | `source_suggested` |
+| Empty-dimension threshold for the ticks of entities and block entities | counter < 300. If all dimension ticks run normally, the ticks of entities and block entities stop on the 299th dimension tick after the last keep-active ticket. Ticks that do not run normally do not count | SIM-TICK-002 | `source_suggested` |
 | Pause when empty | `pause-when-empty-seconds` × 20, default 60 s. Only a dedicated server reads the property; other servers use 0 | SIM-TICK-001 | `source_suggested` |
 | Time sync interval | 20 server ticks | SIM-TICK-001 | `source_suggested` |
 | Delay of a fire tick | 30 + r(10): 30 to 39, uniform | SIM-FIRE-001, SIM-FIRE-009 | `source_suggested_black_box_confirmed` (E-F1: no saved fire tick has `t` above 39; E-F4: 50 new fires gave each value from 30 to 39) |
@@ -2839,20 +2180,6 @@ Each item lists the rules that it affects and an experiment that answers it.
     - some block entities: chest (also the trapped chest and the copper chests), ender chest, shulker box, bell, decorated pot, spawner, end gateway.
 
     The policy question stays open.
-- **OQ-10: Exact mode and partitioned mode on one code path** (SIM-MODEL-008).
-  - **Question:** the vanilla collection order (SIM-SCH-006) compares the heads of different columns by (priority, sequence) and ignores the due tick. In a partitioned instance, the sequence must be stable (P-SEQ). A sequence that is calculated from partition-local state is not the vanilla counter. Can one ordering policy give the same order as vanilla when there is one partition, and also be stable with several partitions?
-  - **Proposal:** in a partitioned mode, the sequence is (partition time when the tick is scheduled, partition id, local counter). In exact mode, the sequence is the vanilla counter. The two modes are different only in that policy. Make this decision when the scheduled-tick kernel is designed.
-- **OQ-11: Chain limit across partitions** (SIM-MODEL-103).
-  - **Question:** when a chain continues in another partition as a message, what occurs to its request count? Does the count travel with the chain (one limit for each chain, as in vanilla)? Or does it restart (one limit for each piece)?
-  - **Experiment:** none against vanilla (one partition). Make the decision by policy. A request count that travels with the chain keeps the vanilla bound of `M` requests for each chain.
-- **OQ-12: Work that crosses a partition boundary** (A.0, SIM-MODEL-007, SIM-MODEL-102).
-  - **Question:** which guarantee level does the instance of this project give when it has more than one partition?
-  - **Answered:** the boundary level. A cross-partition effect is a message. The receiving partition applies its messages in a stable order, at a point that the design of the partitioned kernel fixes. That point must not depend on when threads run.
-
-    For example, in a lock-step clock, a partition applies in the step of world time `W + 1` the messages that the steps of `W` sent. This example needs all messages of `W` before any step of `W + 1` starts: a barrier between the two, or an equal guarantee. Performance tests must measure the cost of this barrier together with the cost of the messages.
-  - **Reason:** the semantic level across partitions needs a hand-over of sections during a step. A hand-over needs safe points to stop a step and a protocol to add a section to a halo. It also needs a rule against two steps that wait for each other. This project does not build it, because each such protocol adds defects.
-  - **Consequence:** the formation rule keeps causally connected work in one partition, so crossings are rare. A cascade has no limit (SIM-MODEL-006), so formation cannot remove all crossings. A contraption that needs the exact order across a boundary runs correctly with one partition for each dimension (the exact level).
-  - **Note:** SIM-MODEL-102 gives a way to keep the semantic level for a chain without a hand-over. The instance undoes the work item and runs it again in a serial step. An instance that does this for each chain that leaves a halo can give the semantic level with more than one partition.
 - **OQ-13: Footprint bounds of block entities** (SIM-MODEL-009).
   - **Question:** SIM-MODEL-009 gives the bounds of random-tick handlers, neighbor-changed handlers, shape functions, side effects, scheduled-tick handlers and block-event handlers. What are the bounds of the ticks of block entities, for example hoppers, beacons, conduits and sculk catalysts?
   - **Proposal:** add a table for block entities, from the reference. Until then, an instance must not assume a bound for the tick of a block entity.
@@ -3203,16 +2530,15 @@ Provenance: `source_suggested_black_box_confirmed`. E-F7: soul fire on soul sand
 - **Preconditions:** none.
 - **Behavior:**
   - **Vanilla.** Each draw comes from the dimension random (SIM-RNG-001). The draws of other work in the dimension come between them.
-  - **This project** (P-RNG). The kernel holds one current stream while a work item runs. Each draw of the item and of the sets that it makes comes from that stream. The key of a stream must not use a sequence number, because the sequence depends on the division into cells (SIM-MODEL-005, D5). Each key starts with the dimension seed and the game time of the step:
+  - **This project**. The kernel holds one current stream while a work item runs. Each draw of the item and of the sets that it makes comes from that stream. The key of a stream must not use a sequence number. Each key starts with the dimension seed and the game time of the step:
 
     | Work item | Rest of the key | Why the key is unique in one step |
     |-----------|-----------------|-----------------------------------|
     | a scheduled tick | the kind (block or fluid), the type of the tick, its position | not more than one tick of each (position, type) is pending (SIM-SCH-004, DEV-03), and a phase collects it one time |
     | a block event | its position, block, `a` and `b`, and the count of equal events that the step delivered before it | the count separates an equal event that a drain delivers again |
     | a random pick | the stream that the pick forks from the stream of its section | the section and the index of the pick |
-    | a set request of the step input (a command, a player) | its position, and its index in the step input of the dimension, before the step divides the input between the cells | the input order is stable. An index that counts only the requests that one cell owns depends on the division into cells |
+    | a set request of the step input (a command, a player) | its position, and its index in the step input of the dimension | the input order is stable |
     | a chain item (a neighbor update, a shape update, a side effect) | none: it continues the stream of the work item that started the chain | the order of the chain is fixed (SIM-NBR-003) |
-    | a chain item that arrives as a message from another partition | its position, and the key of the message | messages apply in a stable order (SIM-MODEL-007) |
 
     A set inside a fire tick is part of the fire tick. Thus the placement side effect of that set draws from the stream of the tick, at its place in the order of the draws. An undo and re-run (SIM-MODEL-102) restores the state of the stream with the other state of the item.
   - The draws occur in the order of the rules, and only where a rule names a draw. The order is the order of the steps of SIM-FIRE-001, with the draws of SIM-FIRE-006, SIM-FIRE-007 and SIM-FIRE-009 at their places.
@@ -3224,9 +2550,9 @@ Provenance: `source_suggested_black_box_confirmed`. E-F7: soul fire on soul sand
 - **Invariants:** none.
 - **Conformance tests:**
   - Kernel: build a synthetic scene of 64 fires on netherrack, oak planks and air, with the gate open and a fixed seed. Run 1,000 steps two times. Result: the block states and the tick queues are equal after each step. Compare the hash of the final block states with a golden value in the test. The golden value also checks other processors: the arithmetic is integer, with one f32 comparison.
-  - Kernel: run the same scene with 1 and with 4 threads (one cell and four cells). Result: equal hashes. Failing twin: different hashes, because a stream key used the sequence of a shard.
+  - Kernel: run the same scene with 1 and with 4 threads. Result: equal hashes. Failing twin: different hashes, because a stream key used the sequence of a shard.
 
-Provenance: `derived` from SIM-RNG-001, P-RNG and SIM-MODEL-106. Kind: unspecified for parity with vanilla. The determinism is a requirement of this project. Confidence: high.
+Provenance: `derived` from SIM-RNG-001 and SIM-MODEL-106. Kind: unspecified for parity with vanilla. The determinism is a requirement of this project. Confidence: high.
 
 ### SIM-FIRE-012: The footprint of a fire tick and loaded positions
 

@@ -39,9 +39,8 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, ChainOrigin, Destroyed, Env, KernelConfig, Message, MessageBody, Phase,
-    PhaseInput, SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, TileRun,
-    TileScratch,
+    BlockShard, BlockWrite, Destroyed, Env, KernelConfig, Message, MessageBody, Phase, PhaseInput,
+    SectionProperties, SimulatedSections, StepAt, StepOutput, StepState, TileRun, TileScratch,
 };
 use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
@@ -260,7 +259,7 @@ impl DropOutlet<'_> {
         reason = "the broadcast marks allocate only for a section whose blocks change in this tick: the block update entries, and the simulation shard steps that grow their scheduling queues in the simulation crate, and the update entries move into the outbound packet"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(4))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 fn run_block_simulation<B, D>(
     mut requests: MessageReader<BlockSetRequest>,
     mut blocks: WorldViewMut,
@@ -318,7 +317,6 @@ fn run_block_simulation<B, D>(
         counter = counter.saturating_add(1);
         inbound.push(Message {
             stamp,
-            origin: ChainOrigin { stamp, partition },
             body: MessageBody::Set {
                 pos: request.pos,
                 state: request.new_state,
@@ -415,10 +413,7 @@ fn run_block_simulation<B, D>(
                 continue;
             }
         }
-        let input = PhaseInput {
-            inbound: messages,
-            ledgers: &[],
-        };
+        let input = PhaseInput { inbound: messages };
         let at = StepAt { now, phase };
         if let Err(error) = mcrs_minecraft_simulation::step(
             StepState {

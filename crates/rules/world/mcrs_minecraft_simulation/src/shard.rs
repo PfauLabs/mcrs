@@ -1,6 +1,5 @@
 use crate::Message;
 use crate::chain::{Chain, ChainLimit};
-use crate::output::ChainLedger;
 use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock, ShardId};
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation_queue::CollectScratch;
@@ -101,5 +100,4 @@ pub struct Env<'a, F, B, P> {
 
 pub struct PhaseInput<'a, K: Kinds> {
     pub inbound: &'a [Message<K>],
-    pub ledgers: &'a [ChainLedger],
 }
