@@ -189,8 +189,9 @@ pairing needs columns and changes only.
 
 ### One encode system
 
-The encode system runs in parallel over the subjects that have at least one viewer and are due:
-the subject changed, has a signal, has a new viewer, or reached the refresh count of
+The encode system runs in parallel over the subjects that are due and have at least one viewer
+or a signal for the own player. A subject is due when it changed, has a signal, has a new
+viewer, or reached the refresh count of
 TRK-UPD-016. Due subjects at rest wait in a queue keyed by their next refresh tick, so the work
 is in proportion to the due subjects, not to the population. For each subject, the system calls
 the packet functions of `mcrs_minecraft_replication_codec` with borrowed components and the
@@ -202,14 +203,16 @@ data.
   its new viewers.
 - **Temporal facts.** Swings, hurt, death, pickup and entity events are messages in the
   dimension world. The encode system reads them and sends each to the viewers of its subject. A
-  swing also goes to the own player where the specification says so.
+  hurt (DMG-NET-001) and a swing also go to the own player where the specification says so. A
+  subject with no viewer still sends them.
 - **Own client.** The state of the own player for its own client keeps its separate path: pose
   entries, own attributes, health. It writes `OutboundPlayerPacket` once, not also an
   intermediate form.
 
 **The order on one connection.** The author proposes this order for each viewer in a tick:
 
-1. the signals that come before a removal: death event, pickup (PLD-DTH-002, IEN-NET-004);
+1. the signals that come before a removal or before the spawn of a drop: the damage event of a
+   killing hit, death event, pickup (DMG-NET-003, PLD-DTH-002, IEN-NET-004);
 2. one removal packet for the subjects that the viewer lost;
 3. the spawn bundle of each subject that is new to the viewer, in the order of its wire id;
 4. for each subject in the order of its wire id:
@@ -218,8 +221,8 @@ data.
    - for a new viewer: the signals of the tick, then the update, then the velocity of a hurt
      subject.
 
-Step 3 comes before step 4 for all subjects. A drop of a dying player then spawns before the
-death event of that player, as PLD-DTH-001 requires. A signal comes after the spawn of its own
+Step 3 comes before step 4 for all subjects. A drop of a dying subject then spawns after its
+damage event and before its entity event 3, as DMG-NET-003 and PLD-DTH-001 require. A signal comes after the spawn of its own
 subject, because a client drops a signal for an id that it does not hold.
 
 The spawn bundle comes entirely from the last-sent state: the position base, the velocity, the
