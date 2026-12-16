@@ -23,7 +23,6 @@ this server. Section 10 gives the experiments.
   `entity-physics.md`, section 0.1, defines them.
 - **AI step**, **travel step**, **server-simulated entity**, **external impulse**: as
   `entity-physics.md`, section 0.1, defines them.
-- **Exact-parity mode**: as PHY-ORD-010 defines it.
 - **Mob**: a living entity that is not a player and that has an AI. A mob with the data value
   `NoAI:1b` has no AI.
 - **Hot tick**: the part of the server tick that moves the entities, computes the push and applies
@@ -83,7 +82,7 @@ this server. Section 10 gives the experiments.
   and their timers, the cadence of each part, and the tick of the next decision run. It also
   contains the decisions that wait for their application (AIT-DEC-008).
 - **Delay**: the number of ticks from the issue tick of a decision to its application. It is 1
-  (AIT-LAG-002), and 0 in the exact-parity mode (AIT-LAG-011).
+  (AIT-LAG-002).
 - **Allowed delay**: the largest delay of a part for which a player does not see a difference
   (AIT-DEC-002).
 - **`max_lag`**: the margin of a hold time, in ticks (AIT-LAG-003, AIT-LAG-009).
@@ -96,18 +95,13 @@ this server. Section 10 gives the experiments.
 - **Grant**: the result of a proposal that passes its check in the hot tick.
 - **Point of interest**: a block that the game records for villagers, for example a job site block
   or a bed. A villager claims it with a ticket.
-- **Order key**: the UUID of an entity, as PHY-CMP-013 defines it. It does not depend on the
-  division of the world into cells, and the save keeps it.
+- **Order key**: the UUID of an entity, as PHY-CMP-013 defines it. The save keeps it.
 - **Phase offset**: the value from 0 to 3 that PHY-CMP-016 derives from the UUID.
 - **Merge point**: the one global step at the start of a tick in which the proposals apply
   (AIT-CPL-002). The grants of the proposals apply there. A write between entities that is neither
   a grant nor a claim does not apply there. It applies in the apply step of PHY-CMP-015, after the
-  entity pass of the same tick. A write from another cell can apply in the apply step of the next
-  tick (PHY-CMP-015). A claim does not apply at the merge point. It enters the
+  entity pass of the same tick. A claim does not apply at the merge point. It enters the
   arbitration of PHY-CMP-017.
-- **Player table**: the states of all players of one dimension at the start of tick `T`
-  (PHY-CMP-021), in the order of their UUID. Each cell reads the same table (AIT-CDN-002).
-- **Cadence class**: a group of mobs that use one reduced cadence (AIT-CDN-003).
 
 ### 0.2 Provenance
 
@@ -644,8 +638,8 @@ break form. It also contains the check of the brain form with its cooldown. The 
 makes the mob walk into a closed door and stop. A late close leaves the door open after the mob
 passed.
 
-The open and the close are block writes. They follow the rules of block writes in `cells.md`. The
-mob itself sees the open door at the next tick (PHY-DEV-003), as for each block change.
+The open and the close are block writes. They follow the rules of block writes. The mob itself sees
+the open door at the next tick (PHY-DEV-003), as for each block change.
 
 **AIT-RFX-005** (`design`, semantic, confidence: medium). The escape from the block that the mob is
 in is a reflex. It contains the float in a fluid and the climb out of powder snow (AIT-VAN-009),
@@ -656,14 +650,13 @@ the mob sink. The search of a panic position is a decision (AIT-DEC-001).
 **AIT-RFX-006** The effects of damage on the mob that takes it are a reflex. They are the health,
 the hurt time, the knockback and the death. They also are the reset of the idle time, and the time
 and the source of the last damage. These writes are not claims. They apply in the apply step of
-PHY-CMP-015, in the tick of the hit (DMG-ORD-001). A write from another cell can apply one tick
-later (PHY-CMP-015). A hit from a client packet, for example an attack, applies before the pass,
-when the server handles that packet (`player-attack.md`, ATK-ORD-002). The reflex of the mob then
-sees it in the same tick. The removal of a mob after its death is not a claim. The mob leaves the world
-in the tick in which its death time reaches 20 (DMG-DTH-003). The own hits of DMG-ORD-002, for
-example the hits of the step action, the fall action and the crowd, also apply in the apply step.
-The hits of the base entity tick are an exception. They apply at their step, before the AI step
-(DMG-ORD-002), not in the apply step.
+PHY-CMP-015, in the tick of the hit (DMG-ORD-001). A hit from a client packet, for example an
+attack, applies before the pass, when the server handles that packet (`player-attack.md`,
+ATK-ORD-002). The reflex of the mob then sees it in the same tick. The removal of a mob after its
+death is not a claim. The mob leaves the world in the tick in which its death time reaches 20
+(DMG-DTH-003). The own hits of DMG-ORD-002, for example the hits of the step action, the fall action
+and the crowd, also apply in the apply step. The hits of the base entity tick are an exception. They
+apply at their step, before the AI step (DMG-ORD-002), not in the apply step.
 
 Then the hot tick sends a fact to the AI. The reaction is a decision: the revenge target, the
 panic and the alert. The reason: the health and the knockback are visible in the next update. The
@@ -673,8 +666,8 @@ vanilla reaction already has a delay of 0 or 1 tick for goals, and up to 19 brai
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-RFX-007** (`design`, semantic, confidence: medium). The attraction of an experience orb is a
-reflex (AIT-VAN-019). It reads the player table (AIT-CDN-002) for the nearest player within 8
-blocks. The reason: the orb moves in each tick, and the client simulates its motion.
+reflex (AIT-VAN-019). It finds the nearest player within 8 blocks among the players of the dimension
+(AIT-CDN-002). The reason: the orb moves in each tick, and the client simulates its motion.
 
 **AIT-RFX-008** (`design`, semantic, confidence: medium). The due events of the AI are reflexes. One
 due event is the end of a memory expiry that a reflex reads, for example the attack cooldown of a
@@ -764,10 +757,6 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
   come from the save (BRAIN-VAN-008). The goals, their timers and the tick count start again
   (GOAL-FRM-010). The activities, the behaviours and the sensor phases start again (BRAIN-VAN-008).
   No decision waits for its application.
-- A move of the entity to another cell carries the whole AI state. The decisions after the move
-  are equal to the decisions with no move.
-- It does not depend on the division of the world into cells, except for the effects across cells
-  of AIT-INV-001.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -780,7 +769,7 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
   the guidance;
 - the bodies and the guidance states of the other entities at the start of tick `T`;
 - the blocks of the copy of PHY-CMP-009 for tick `T`;
-- the player table of tick `T`;
+- the players of the dimension, in the state of AIT-CDN-002;
 - the facts of the ticks before `T`, and the facts of step 1 of AIT-LAG-012 in tick `T`.
 
 A fact that the application or the guidance of tick `T` raises is not in this snapshot. It is in the
@@ -877,13 +866,6 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 the application, not from the issue tick. Examples are the duration of a behaviour and the counter
 of a breed approach. Thus a late decision does not make a timer shorter.
 
-**AIT-LAG-011** The exact-parity mode (PHY-ORD-010) requires the delay 0. The decision run of tick
-`T` reads the live state. Each of its decisions applies in the AI step of its entity in tick `T`, at the
-vanilla place of its part (AIT-VAN-001). The rules AIT-LAG-001 to AIT-LAG-010 and AIT-LAG-012 do not
-apply in that mode.
-
-Provenance: `design`. Kind: semantic. Confidence: medium.
-
 **AIT-LAG-012** In each tick `T`, the AI step of a mob does these steps in this order:
 
 1. Observe the state of the mob. Raise the facts that this observation finds. Examples are damage
@@ -893,13 +875,12 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 4. Find the due parts. A fact in the snapshot of tick `T` wakes the next full evaluation at tick `T`
    or later (`mob-goals.md`, GOAL-WAKE-005).
 5. When a part is due, do the decision run. It reads the snapshot of AIT-LAG-001. It reads the
-   players near the mob from the player table, in the order of their UUID.
+   players of the dimension in the state of AIT-CDN-002.
 6. Keep the decisions of the run in the AI state, for their application in tick `T + 1`.
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits. Thus
-the order of the mobs in the tick does not change the result. The machine that runs the server and
-the division of the world into cells also do not change it, except for the effects across cells of
-AIT-INV-001.
+the order of the mobs in the tick does not change the result. The machine that runs the server also
+does not change it.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -928,8 +909,7 @@ merge point, in the order of AIT-LAG-007. For each proposal, it does these steps
    names.
 
 Thus each pair action is atomic: each entity sees all of its changes in the same hot tick, or none.
-The result does not depend on the machine that runs the server or on the division into cells,
-except for the effects across cells of AIT-INV-001.
+The result does not depend on the machine that runs the server.
 
 **AIT-CPL-003** (`design`, semantic, confidence: medium). An entity takes part in at most one
 granted pair action of one kind at one merge point, unless the kind permits more. The item merge
@@ -986,11 +966,10 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## 5. The cadence
 
-**AIT-CDN-001** By default, the decision run issues each part at its vanilla period (AIT-VAN-025).
-The decision run of an entity issues a decision of a part in each tick in which the vanilla server
-runs that part. A part whose vanilla phase reads the network id reads the phase offset of
-PHY-CMP-016 in its place (AIT-DEV-003). The issue never depends on wall time or on the load of the
-server.
+**AIT-CDN-001** The decision run issues each part at its vanilla period (AIT-VAN-025). The decision
+run of an entity issues a decision of a part in each tick in which the vanilla server runs that
+part. A part whose vanilla phase reads the network id reads the phase offset of PHY-CMP-016 in its
+place (AIT-DEV-003). The issue never depends on wall time or on the load of the server.
 
 The goal selection of a mob is an exception. The decision run can skip a full evaluation that
 `mob-goals.md`, GOAL-WAKE-002, states to be quiet. A quiet evaluation gives no change, so the skip
@@ -998,55 +977,17 @@ is not visible.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
-A reduced rate for far mobs is visible in mob farms and in villages. Other servers removed it for
-that reason. Thus this server keeps the vanilla periods by default.
+**AIT-CDN-002** In tick `T`, a decision of a mob must see each player of the dimension of the mob.
+It must see the state of the player after the accepted client input of tick `T`. This state includes
+the position, the flags spectator and alive, and the values of `mob-goals.md`, GOAL-QRY-005.
 
-**AIT-CDN-002** Each dimension has one player table. The table holds one row for each player of the
-dimension, in the order of the UUID. A row holds the state of the player at the start of tick `T`
-(PHY-CMP-021). The position comes after the server accepts the client moves of tick `T`. The other
-values come after the client input of tick `T`. These values are the flags spectator and alive, and
-the values of `mob-goals.md`, GOAL-QRY-005.
-
-The nearest player of the despawn check, of the idle time reset and of the orb attraction comes from
-this table. When two players are at the same distance, the player with the lower UUID comes first.
-
-In tick `T`, each read of the table in a dimension gets the same rows, in each division of the
-world. This includes the players that stand in a column of another cell, at each distance from the
-mob. `cells.md`, section 4, states how each cell gets these rows.
-
-Example: a mob that is not persistent stands 200 blocks from the only player of the dimension. The
-player stands in a column of another cell. The despawn check finds that player and removes the mob
-in the same tick as in a world of one cell.
-
-When PHY-DEV-012 applies, each row holds the state of the player at the end of tick `T - 1`. This
-applies to each player, also to a player in the same cell as the mob. AIT-DEV-007 records this
-choice.
-
-In the exact-parity mode, AIT-LAG-011 takes precedence over each fixed row of this rule, also when
-PHY-DEV-012 applies. The rows are not fixed for the tick. Each read of the table gets the live
-values of each player at the time of the read: the position, the flags and the values of
-GOAL-QRY-005.
-Example: an entity kills a player earlier in the same tick. A later look query of a mob reads the
-flag alive as false, and the mob does not look at that player. The fixed rows of the other
-paragraphs apply in each other mode.
+The despawn check, the idle time reset and the orb attraction find the nearest player in this state.
+When two players are at the same distance, the player with the lower UUID comes first.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
-**AIT-CDN-003** (`design`, semantic, confidence: medium). A server can set reduced cadences for far
-mobs, as a recorded deviation (AIT-DEV-006). This is off by default. When it is on, these rules
-apply:
-
-- The cadence class of a mob at an issue tick comes only from the distance to the nearest player in
-  the player table. Two runs from the same world and the same client input give each mob the same
-  class, on each machine, at each load of the server and in each division of the world.
-- The class multiplies the period of each decision by a factor of the class. It does not change a
-  reflex.
-- The class changes only at a full evaluation of the mob.
-- A class never applies to a mob within 32 blocks of a player.
-
-**AIT-CDN-004** (`design`, semantic, confidence: medium). The vanilla server has its own distance
-rules: the despawn distances and the idle time (AIT-VAN-020), and the chunks that tick entities.
-These rules are not cadence classes. This server keeps them in each mode.
+**AIT-CDN-004** (`design`, semantic, confidence: medium). The distance rules of the vanilla server
+apply: the despawn distances and the idle time (AIT-VAN-020), and the chunks that tick entities.
 
 ## 6. Invariants
 
@@ -1054,29 +995,14 @@ These rules are not cadence classes. This server keeps them in each mode.
 values:
 
 - the machine that runs the server;
-- the division into cells;
 - the order of the entities in the tick;
 - the load of the server;
 - wall time.
 
-Exception "effects across cells": a write, a claim or a block action from another cell can arrive
-one tick later than in a world of one cell (PHY-INV-014). An example is a hit from another cell
-(AIT-RFX-006). The target reads the damage record one tick later, so its panic decision
-(`mob-goals.md`, GOAL-PNC-004) can come one tick later. The bound of one tick applies to the
-arrival, not to the decisions that follow. A later decision of the target, or of each mob that the
-difference reaches, can differ from a world of one cell.
-
-Exception "exact-parity mode": each decision reads the live state in the order of PHY-ORD-010
-(AIT-LAG-011). Thus the order of the entities in the tick changes a decision, as in the vanilla
-server. In that mode, this rule holds only for the machine that runs the server, the load of the
-server and wall time.
-
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-INV-002** Two runs from the same world and the same client input are equal tick by tick. This
-is true on each machine and at each load of the server. A run with one cell and a run with many
-cells are also equal. The exceptions of PHY-INV-014 stay.
-In the exact-parity mode, a run with one cell and a run with many cells can differ (AIT-INV-001).
+is true on each machine and at each load of the server.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -1103,24 +1029,19 @@ no value.
 | Value | Default | Rule |
 |-------|---------|------|
 | `max_lag` | 2 ticks | AIT-LAG-003, AIT-LAG-009 |
-| `far_cadence` | off | AIT-CDN-003 |
-| `far_cadence_classes` | none | AIT-CDN-003 |
 
 Provenance: `design`. Kind: semantic. Confidence: high.
 
 ## 8. Intentional deviations
 
-These entries record where this server differs from a vanilla server. AIT-DEV-001 to AIT-DEV-005
-apply in each mode except the exact-parity mode. AIT-DEV-006 applies only when the operator sets
-it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-parity mode.
+These entries record where this server differs from a vanilla server.
 
 ### AIT-DEV-001: Decisions apply 1 tick late
 
 - **Rule:** AIT-LAG-002.
 - **Reference:** the vanilla server applies each result of the AI in the tick of the part.
 - **Reason:** two runs from the same world and the same client input give the same decisions in
-  each tick (AIT-INV-002). The order of the mobs does not change them. The division of the world
-  does not change them, except for the effects across cells of AIT-INV-001.
+  each tick (AIT-INV-002). The order of the mobs does not change them.
 - **Visible to the client:** no, within the allowed delays. Examples:
   - Creeper swell: no difference. The swell is a reflex (AIT-RFX-002). Only the attack target can be
     late, by 1 tick. The vanilla target wait is already about 10 ticks.
@@ -1143,8 +1064,7 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the goals take random values from the random source of the mob.
   Section 9 of [mob-brain.md](mob-brain.md#9-random-sources) gives the reference random sources for brain choices.
 - **Reason:** two runs from the same world and the same client input give each decision the same
-  random values (AIT-LAG-008). The order of the entities and the division of the world do not change
-  them.
+  random values (AIT-LAG-008). The order of the entities does not change them.
 - **Visible to the client:** no, as a distribution. Each chance and each range stays the same.
 - **Bug reference:** none.
 - **Test:** a differential test compares distributions over many runs. It does not compare one
@@ -1155,8 +1075,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Rule:** AIT-CDN-001, PHY-CMP-016 and PHY-CMP-013.
 - **Reference:** the phase of the goal selection uses the network id (AIT-VAN-002). The merge
   classes of the experience orbs use the network id modulo 40 (AIT-VAN-019).
-- **Reason:** the phase of a mob stays the same after a save and a load, and in each division of
-  the world. The UUID gives this, and the network id does not (PHY-CMP-013).
+- **Reason:** the phase of a mob stays the same after a save and a load. The UUID gives this, and
+  the network id does not (PHY-CMP-013).
 - **This server:** a full evaluation occurs when `(t + o)` is even, or when `t ≤ 1`. `o` is the
   phase offset of PHY-CMP-016. This is the rule of PHY-CMP-016: the phase offset replaces the
   network id in the choice of a tick. The merge class of an orb is not the choice of a tick, so
@@ -1178,8 +1098,7 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
   ticked before it in the same tick at their new positions. It sees each block change before its own
   tick.
 - **Reason:** with a snapshot, the order of the entities in the tick does not change a decision
-  (AIT-INV-001). The division of the world does not change it, except for the effects across cells
-  of AIT-INV-001. A decision that reads the live world sees the entities that ticked before it, so
+  (AIT-INV-001). A decision that reads the live world sees the entities that ticked before it, so
   the order changes its result.
 - **Visible to the client:** no, as a separate effect. The difference is one tick of motion of the
   other entities. AIT-DEV-001 already contains it.
@@ -1192,9 +1111,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Reference:** the mob that ticks first does the pair action in its own tick. Examples: the first
   animal breeds, the first villager claims the point of interest, and the alert changes the other
   mobs in the same tick.
-- **Reason:** the winner of a conflict stays the same after a save and a load. It also stays the
-  same in each division of the world, except for the effects across cells of AIT-INV-001. The
-  merge point applies the proposals in the order of the UUID (AIT-LAG-007). The vanilla winner
+- **Reason:** the winner of a conflict stays the same after a save and a load. The merge point
+  applies the proposals in the order of the UUID (AIT-LAG-007). The vanilla winner
   depends on when each mob entered the tick list.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
   interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
@@ -1202,36 +1120,6 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **Bug reference:** none.
 - **Test:** a differential test accepts each winner of a conflict. It accepts a delay of 1 tick for
   each pair action.
-
-### AIT-DEV-006: Reduced cadence for far mobs
-
-- **Rule:** AIT-CDN-003.
-- **Reference:** the vanilla server has no cadence class.
-- **Reason:** with many mobs far from players, the server can keep its target tick rate. The
-  vanilla periods stay the default (AIT-CDN-001).
-- **Visible to the client:** yes. A far mob reacts later, and a farm far from players can change its
-  rate. This is the reason why the default is off.
-- **Bug reference:** none.
-- **Test:** a differential test runs with this deviation off.
-
-### AIT-DEV-007: The player table from the end of the previous tick
-
-- **Rule:** AIT-CDN-002, the paragraph on PHY-DEV-012. It applies only together with PHY-DEV-012,
-  and never in the exact-parity mode.
-- **Reference:** each mob of tick `T` sees each player of the dimension at the position that the
-  server accepted from the client moves of tick `T`. It sees the other values of the player after
-  the client input of tick `T`.
-- **Reason:** under PHY-DEV-012, the physics reads each player at its state from the end of the
-  previous tick. With this deviation, a mob sees each player at the same position as the physics in
-  the same tick.
-- **Visible to the client:** yes, a little. Each mob sees each change of a player 1 tick later.
-  This applies to the position and to each other value of the row: the flags spectator and alive,
-  and the values of `mob-goals.md`, GOAL-QRY-005. Examples are the despawn check, the start of a
-  tempt and the look at a player. A player that becomes a spectator can thus stay a target of a
-  tempt or a look for 1 tick. For the position, the difference is at most the displacement of the
-  player in one tick.
-- **Bug reference:** none.
-- **Test:** a differential test accepts a delay of 1 tick for each read of the player table.
 
 ## 9. Unresolved
 
@@ -1245,9 +1133,8 @@ it. AIT-DEV-007 applies only together with PHY-DEV-012, and never in the exact-p
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: closed. AIT-DEC-008 states what a save, a load, a change of dimension and a move to
-  another cell keep of the AI state.
-- **U6**: closed. The exact-parity mode has the delay 0, as AIT-LAG-011 requires.
+- **U5**: closed. AIT-DEC-008 states what a save, a load and a change of dimension keep of the AI
+  state.
 - **U7**: the path search of the decision run reads the blocks of the copy of PHY-CMP-009. The
   vanilla path search reads the live world. A block change in the same tick can give a different
   path.
