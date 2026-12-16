@@ -927,8 +927,8 @@ independent of the thread count:
 The envelope: the shape of each caravan (which llama follows which) can differ from the reference
 when two llamas select one anchor in one tick. The reference then gives the anchor to the llama that
 ticks first; that order is not a rule. A break of a caravan travels down the chain one link in each
-full evaluation, with the extra delay of 1 tick of the merge point (AIT-CPL-001). These invariants
-stay true. Each llama has at most one head link and one tail link. When the tail link of `b` names `a`, the head link of `a`
+full evaluation. The grant of each stop applies at the merge point of its tick (AIT-CPL-002).
+These invariants stay true. Each llama has at most one head link and one tail link. When the tail link of `b` names `a`, the head link of `a`
 names `b`. Only the stale links of LLAMA-CAR-008 break this rule. The reference also changes both
 links of a stop in one step, so a grant keeps this invariant at each point of the tick.
 

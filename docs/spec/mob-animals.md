@@ -864,10 +864,10 @@ The rules cite them as provenance.
 - **Reference:** the breed occurs in the tick of the initiator, in the order of the tick list. The
   partner does its own age step in the same tick when it ticks after the initiator. Thus its age
   is one less than the age of the initiator (experiment ANIM-E6).
-- **This server:** the breed is a pair action at the merge point at the start of a tick
-  (AIT-CPL-004). When both animals of a pair complete the breed goal in one tick, the animal with
-  the smaller UUID is the initiator. Both parents then do the age step in the same tick, so
-  their ages are equal.
+- **This server:** the breed is a pair action at the merge point after the entity pass of a tick
+  (AIT-CPL-002, AIT-CPL-004). When both animals of a pair complete the breed goal in one tick, the
+  animal with the smaller UUID is the initiator. Neither parent does an age step after the grant in
+  that tick, so their ages are equal.
 - **Visible to the client:** no. The age of a parent differs by at most 1 tick.
 
 ### ANIM-DEV-003: Two recipes for one pair of colours

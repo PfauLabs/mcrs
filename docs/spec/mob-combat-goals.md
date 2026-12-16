@@ -352,7 +352,8 @@ attack target stays until a goal of the receiver changes it.
 **CGOAL-HURT-005** (`design`, semantic, confidence: medium, fidelity: envelope). The alert is the
 pair action "alert" of AIT-CPL-004. The proposer is the mob of the hurt-by goal. The grant checks
 each receiver again: it is alive, of the same type, and has no attack target now. The envelope: the
-receivers get the new attack target at the merge point of the next tick (AIT-CPL-001, AIT-DEV-005).
+receivers get the new attack target at the merge point of the tick of the proposal (AIT-CPL-002,
+AIT-DEV-005).
 
 ### 2.1 Work of the hurt-by goal
 

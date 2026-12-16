@@ -90,11 +90,11 @@ this server. Section 9 gives the experiments.
   or a bed. A villager claims it with a ticket.
 - **Order key**: the UUID of an entity, as PHY-CMP-013 defines it. The save keeps it.
 - **Phase offset**: the value from 0 to 3 that PHY-CMP-016 derives from the UUID.
-- **Merge point**: the one global step at the start of a tick in which the proposals apply
-  (AIT-CPL-002). The grants of the proposals apply there. A write between entities that is neither
-  a grant nor a claim does not apply there. It applies in the apply step of PHY-CMP-015, after the
-  entity pass of the same tick. A claim does not apply at the merge point. It enters the
-  arbitration of PHY-CMP-017.
+- **Merge point**: the one global step of a tick in which the proposals of that tick apply
+  (AIT-CPL-002). It comes after the entity pass and after the apply step of PHY-CMP-015 of the same
+  tick. The grants of the proposals apply there. A write between entities that is neither a grant
+  nor a claim does not apply there. It applies in the apply step of PHY-CMP-015. A claim does not
+  apply at the merge point. It enters the arbitration of PHY-CMP-017.
 
 ### 0.2 Provenance
 
@@ -652,8 +652,8 @@ target, the draw time and the release.
 (AIT-VAN-008). The reflex contains the start and the close of the goal form, and the progress of the
 break form. It also contains the check of the brain form with its cooldown.
 
-The open and the close are block writes. They follow the rules of block writes. The mob itself sees
-the open door at the next tick (PHY-DEV-003), as for each block change.
+The open and the close are block writes. They apply as AIT-LAG-013 states. Each entity, the mob
+included, sees the open door from the next tick (PHY-DEV-003), as for each block change.
 
 **AIT-RFX-005** (`design`, semantic, confidence: medium). The escape from the block that the mob is
 in is a reflex. It contains the float in a fluid and the climb out of powder snow (AIT-VAN-009),
@@ -709,7 +709,7 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **AIT-DEC-007** A decision writes only the AI state and the guidance state of its own entity. A
 change of another entity, or of shared world state, is a proposal (section 4). A change of a block
-is a block write when the decision applies. It follows the rules of block writes. Only proposals
+is a block write. It applies as AIT-LAG-013 states. Only proposals
 apply at the merge point. Thus a tick with no proposal has no work at the merge point.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
@@ -734,14 +734,13 @@ state at the point of the AI step of the mob in that tick:
 - the state of its own entity at that point;
 - the bodies and the guidance states of the other entities at that point of the tick. An entity
   that ticked before the mob in the same tick has the state after its own tick;
-- the blocks, as the tick of the mob reads them;
+- the blocks of the copy of PHY-CMP-009, as the physics of the mob reads them (AIT-LAG-013);
 - the players of the dimension, in the state of AIT-CDN-002;
 - each fact that occurred before that point.
 
 A fact that occurs after that point is in the next AI step of the mob. An example is a hit from a
 mob that ticks later in the same tick. A decision is a function of this state and of its random
-values (AIT-LAG-008). It reads nothing else, for example no wall time. Section 8, U7, records an
-open question about the blocks.
+values (AIT-LAG-008). It reads nothing else, for example no wall time.
 
 **AIT-LAG-002** (`source_suggested`, semantic, confidence: medium). A decision applies in the AI
 step that computes it, in the same tick. The later steps of that AI step use it (AIT-VAN-001). For
@@ -771,8 +770,20 @@ does these steps in this order:
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits and the
 proposals of section 4. A decision can read the state of a mob that ticked before it in the same
-tick. Thus the order of the mobs in the tick can change a decision, as in the vanilla server. The
-machine and the thread count do not change it.
+tick. Thus the order of the mobs in the tick can change a decision, as in the vanilla server. For
+the same order of the tick list, the machine and the thread count do not change it (AIT-INV-002).
+
+**AIT-LAG-013** Each block read of a decision uses the copy of PHY-CMP-009. The physics of the same
+mob reads the same copy. The path search (`pathfinding.md`, PATH-DET-001) and the block queries of
+the goals (`mob-goals.md`, section 0.5) are such reads. In the exact-parity mode of PHY-ORD-010, a
+decision reads the blocks as the physics reads them in that mode.
+
+A block write from the tick of an entity does not change the copy during the entity pass. A reflex
+or a decision can make such a write. The write applies after the entity pass of the tick. Each
+block read of the pass sees it from the next tick, also a read of the entity that made it.
+AIT-DEV-006 records the difference from the vanilla server.
+
+Provenance: `design`. Kind: deviation (AIT-DEV-006). Confidence: medium.
 
 ## 4. Pair actions
 
@@ -785,9 +796,9 @@ proposal. A proposal has these fields:
 - the values that the decision read and that the action needs, for example the gossip of the other
   villager.
 
-A proposal changes nothing in its decision run. A proposal of tick `T` goes to the merge point of
-tick `T + 1`. A grant that makes a claim enters the arbitration of PHY-CMP-017 in the same tick
-`T + 1`. Only a grant at the merge point changes the world.
+A proposal changes nothing in its decision run. A proposal goes to the merge point of the tick in
+which the decision made it. A grant that makes a claim enters the arbitration of PHY-CMP-017 in that
+same tick. Only a grant at the merge point changes the world.
 
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
@@ -805,6 +816,16 @@ proposal, the hot tick does these steps:
 
 Thus each pair action is atomic: each entity sees all of its changes in the same hot tick, or none.
 The result does not depend on the machine that runs the server.
+
+The merge point of a tick contains each proposal of that tick. In each tick, it has this position:
+
+1. after the entity pass of the tick;
+2. after the apply step of PHY-CMP-015, so the checks see the hits of the tick;
+3. before the arbitration of PHY-CMP-017.
+
+Thus a pair action changes the world in the tick of its proposal, before the server sends the
+changes of that tick. Each entity, the proposer included, reads the grant in its first tick after
+the merge point. This is the same as for a write of PHY-CMP-015.
 
 **AIT-CPL-003** (`design`, semantic, confidence: medium). An entity takes part in at most one
 granted pair action of one kind at one merge point, unless the kind permits more. The item merge
@@ -847,11 +868,11 @@ UUID of the item that tries. A despawn is a claim of the removal in the same way
 raids before its entities in the same tick (step 3 of PHY-ORD-010). This server keeps that place. In
 each tick, the raid tick has this position:
 
-1. after the merge point of the tick;
-2. before the entity pass of the tick, thus before the AI step of each entity;
-3. after the block steps that PHY-ORD-010 puts before the raids.
+1. after the block steps that PHY-ORD-010 puts before the raids;
+2. before the entity pass of the tick, thus before the AI step of each entity.
 
-The raid tick reads the entities at their state after the merge point. The raid changes its raiders
+The raid tick reads the entities at their state at the start of the tick. This state contains the
+grants of the merge point of the previous tick. The raid changes its raiders
 directly, before the entity pass, so each raider uses the change in the same tick. A change that is
 a claim enters the arbitration of PHY-CMP-017. A raider that the raid adds follows the rules of
 PHY-ORD-011 for a new entity. The decisions of a raider, for example its path to the centre of the
@@ -896,7 +917,13 @@ The order of the mobs in the tick can change a decision, as in the vanilla serve
 
 **AIT-INV-002** (`design`, semantic, confidence: medium). Two runs from the same world, the same
 client input and the same order of the tick list are equal tick by tick. This is true on each
-machine. Section 8, U9, records an open question about the order of the tick list after a load.
+machine.
+
+The order of the tick list is the order in which the entities join the tick list of the dimension
+(PHY-ORD-010, step 4). A load does not sort the entities. After a load, the order comes from the
+order in which the chunks start to tick entities. An asynchronous load can give a different order
+in two runs, as in the vanilla server. Then the two runs can differ where a decision reads an
+entity that ticked before it in the same tick (AIT-LAG-012).
 
 **AIT-INV-003** (`design`, semantic, confidence: medium). A reflex is never late. It acts in the
 tick in which the vanilla server acts, from the state of AIT-SPL-002.
@@ -944,39 +971,47 @@ These entries record where this server differs from a vanilla server.
 
 ### AIT-DEV-005: Pair actions in the order of the merge point
 
-- **Rule:** AIT-CPL-002 and AIT-CPL-004.
+- **Rule:** AIT-CPL-001, AIT-CPL-002 and AIT-CPL-004.
 - **Reference:** the mob that ticks first does the pair action in its own tick. Examples: the first
   animal breeds, the first villager claims the point of interest, and the alert changes the other
-  mobs in the same tick.
+  mobs in the same tick. A mob that ticks after it in the same tick reads the result in that tick.
 - **Reason:** the winner of a conflict stays the same after a save and a load. The merge point
   applies the proposals in the order of the UUID (AIT-CPL-002). The vanilla winner
   depends on when each mob entered the tick list.
 - **Visible to the client:** yes, rarely. When two mobs want the same partner or the same point of
-  interest in one tick, a different mob can win. An alert reaches the pack 1 tick later. The total
-  of children, golems and claims stays the same.
+  interest in one tick, a different mob can win. Each pair action changes the world in the tick of
+  its proposal, as in the vanilla server. Some mobs tick after the proposer in the vanilla order.
+  Such a mob reacts to the result in its first tick after the merge point (PHY-DEV-005). An
+  example is a wolf that gets the attack target of an alert. The total of children, golems and
+  claims stays the same.
 - **Bug reference:** none.
-- **Test:** a differential test accepts each winner of a conflict. It accepts a delay of 1 tick for
-  each pair action.
+- **Test:** a differential test accepts each winner of a conflict. It compares the result of each
+  pair action in the tick of its proposal. For a mob that reacts to the result, it accepts the
+  difference of PHY-DEV-005.
+
+### AIT-DEV-006: Decisions read the blocks of the physics copy
+
+- **Rule:** AIT-LAG-001 and AIT-LAG-013, with PHY-CMP-009.
+- **Reference:** a decision reads the live world. It sees each block change that occurred before
+  the tick of its mob in the same server tick. A client packet, a block tick, a block event or an
+  entity that ticked earlier can make such a change.
+- **Reason:** in the order-independent pass (`entity-physics.md`, section 11.4), the entities of
+  one pass do not read the block writes of each other. Thus a decision does not depend on the order
+  of the entities for its blocks. It reads the same blocks as the physics of its mob.
+- **Visible to the client:** yes, rarely, as a delay of one tick. The delay occurs only when a block
+  that the decision reads changes in the same tick, before the AI step of the mob. An example is a
+  block next to the mob or on its path. The decision sees the change one tick later than in the
+  vanilla server, as the physics does (PHY-DEV-003).
+- **Bug reference:** none.
+- **Test:** a block that a decision reads can change after the previous server tick. A differential
+  test then accepts a delay of one tick for that decision. It compares the other decisions with no
+  delay.
 
 ## 8. Unresolved
 
-- **U1**: closed. PHY-CMP-013 defines the order key (the UUID), and PHY-CMP-016 defines the phase
-  offset.
-- **U2**: closed. The decision run is a step of the hot tick (AIT-LAG-012). Thus no tick waits for
-  a decision.
 - **U4**: the list of reflexes of section 2.1 is not complete for each mob type. Examples to
   classify are the sonic boom of the warden, the fangs of the evoker and the beam of the guardian.
   Others are the fireball of the ghast and the bullet of the shulker. AIT-SPL-001 gives the rule.
-- **U5**: closed. AIT-DEC-008 states what a save, a load and a change of dimension keep of the AI
-  state.
-- **U7**: a decision reads the blocks as the tick of the mob reads them (AIT-LAG-001). The vanilla
-  server reads the live world, so it sees each block change before the tick of the mob. Under
-  PHY-CMP-009, the physics reads the blocks from a copy of the end of the previous tick. Which of
-  the two states does a decision read under PHY-CMP-009? The path search and the block queries of
-  the goals are the main cases.
-- **U9**: the vanilla order of the tick list depends on the order in which the chunks start to tick
-  entities (PHY-ORD-010). That order can differ after a load. Which order of the tick list does a
-  load give in this server? AIT-INV-002 holds only for the same order.
 
 ## 9. Experiments
 

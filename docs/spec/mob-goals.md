@@ -165,7 +165,8 @@ Each world query has an ID of the form `Q-<NAME>` and these parts:
 - **Cadence**: when the goal makes the query.
 
 An implementation can answer a query from a spatial index, in a batch for many mobs. The result
-must equal the result of the definition. The query reads the state that AIT-LAG-001 states.
+must equal the result of the definition. The query reads the state that AIT-LAG-001 states. Its
+block reads use the copy of PHY-CMP-009 (AIT-LAG-013).
 
 ### 0.6 Scope
 
@@ -476,7 +477,8 @@ check from a mob to a target is true when all these conditions are true:
 The cache of AIT-VAN-004 can keep the result for one tick.
 
 **GOAL-QRY-004** (`design`, semantic, confidence: high, fidelity: exact). When the select rule of a
-query finds two members at the same distance, it selects the member with the smaller order key.
+query finds two members at the same distance, it selects the member with the smaller order key, the
+lower UUID.
 GOAL-DEV-001 records the vanilla order.
 
 **GOAL-QRY-005** (`design`, semantic, confidence: medium, fidelity: exact under the conditions
@@ -1143,8 +1145,13 @@ flags of each goal.
 - **Reference:** `Q-TEMPT` and `Q-LOOK` take the first player in the player list of the dimension.
   `Q-PARTNER` takes the first entity in the order of the entity storage. `Q-ADULT` takes the last
   entity in that order. These orders depend on the join order and on the storage of the sections.
+- **Reason:** the order key does not change after a save and a load. Thus a tie gives the same
+  member in each run. The player with the lower UUID wins a tie between two players.
 - **Visible to the client:** rarely. Only two members at exactly the same distance give a
   difference. A different partner or player can win.
+- **Bug reference:** none.
+- **Test:** a differential test accepts each member at the smallest distance as the result of a
+  tie.
 
 ### GOAL-DEV-002: The calm-down of the tempt counts ticks
 

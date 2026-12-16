@@ -874,7 +874,7 @@ trigger.
 **PATH-DET-001** (`design`, semantic, confidence: high). A path search is a function of these
 inputs only:
 
-- the blocks as AIT-LAG-001 states, read through the search region;
+- the blocks of the copy of PHY-CMP-009 (AIT-LAG-013), read through the search region;
 - the path type table of the tags of the tick of the search (PATH-PRF-002);
 - the inputs of the mob of PATH-NOD-010;
 - the request: the targets, the reach range, `L` and the node multiplier;
@@ -888,8 +888,9 @@ order of the searches.
 are decisions of the decision run (AIT-DEC-001). They apply in the AI step that computes them
 (AIT-LAG-002). The follower,
 the move control and the jump control are reflexes (AIT-RFX-001). They run in the hot tick and
-read the state of AIT-SPL-002. The block reads of the follower and the move control use the copy of
-PHY-CMP-009. A search runs to its node budget (PATH-SRC-001) or to its end in the decision run of one tick. It
+read the state of AIT-SPL-002. The block reads of the search, the follower and the move control use
+the same copy of PHY-CMP-009 (AIT-LAG-013). A block that changes in the tick of the search is in the
+search from the next tick (AIT-DEV-006). A search runs to its node budget (PATH-SRC-001) or to its end in the decision run of one tick. It
 never stops and resumes in a later tick.
 
 **PATH-DET-003** (`design`, semantic, confidence: high). The target order of PATH-SRC-004 is the
