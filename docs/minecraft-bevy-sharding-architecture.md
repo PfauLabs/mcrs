@@ -266,7 +266,7 @@ zones touch (PHY-CMP-018), and explosion groups around primed TNT that explodes 
 (PHY-CMP-020). The start-of-tick state decides them, and each group is one task.
 
 The order key of every rule above is the persisted UUID of PHY-CMP-013, not the network id,
-which an implementation gives per cell and does not save.
+which an implementation gives per world and does not save.
 
 ---
 

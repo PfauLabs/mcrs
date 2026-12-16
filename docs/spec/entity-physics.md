@@ -2515,9 +2515,6 @@ server tick. The copy must cover the read zone (PHY-RCH-001) of each entity. The
 of each entity does not depend on the number of threads or on the split of the entity pass into
 tasks, bit for bit.
 
-A copy that the tick makes after it handles the client packets breaks this invariant. An entity
-that ticks before the copy would not see a change by a packet, and an entity after it would.
-
 Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **PHY-INV-015** Let an implementation use PHY-CMP-008, PHY-CMP-009 and PHY-CMP-012. Then the tick
@@ -2952,7 +2949,7 @@ writes in this order:
 3. the write tick: the tick in which the writer added the write, from the earliest;
 4. the sequence: the order in which one writer added its writes to one target in one tick.
 
-Thus, for one layout, the order does not depend on the thread count or the task split. A write of
+Thus the order does not depend on the thread count or the task split. A write of
 tick `T` changes the target before the server sends the changes of tick `T`. The tick of the target
 in tick `T` does not see the write. The next tick of the target sees it. `entity-damage.md`,
 DMG-ORD-001, states the place of a hit.
