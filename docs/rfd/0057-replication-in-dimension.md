@@ -155,11 +155,15 @@ with the same id (PLD-NET-005).
 Work follows change, as AGENTS.md asks. TRK-RNG-003 lets the server check at other times. The
 author proposes that the system checks a pair when one of these changes:
 
-- the subject moves to another section;
-- the viewer moves to another section, or changes its view distance;
+- the subject changes its position, which includes a move to another section;
+- the viewer changes its position, or changes its view distance;
 - the held columns of the viewer change;
 - the visibility of a player changes;
 - a subject spawns or despawns, or a viewer joins or leaves the world.
+
+A move inside one section can bring a subject into range R, so the system does not wait for a
+section change. For a subject that moved, it re-checks the viewers of the sections in range. For a
+viewer that moved, it re-checks the subjects of the sections in range.
 
 The system finds the candidates in an index of subjects by column. The index has one owner and
 changes only when a subject changes column. The index is a resource of the dimension world.
@@ -172,7 +176,8 @@ pairing needs columns and changes only.
   removal queue of the tick. The same observer moves the signals of the subject that come before
   its removal, such as a pickup or a death event, into that queue with the same viewers. The
   encode system then sends them before the removal, also when the subject despawned before the
-  encode in the same tick.
+  encode in the same tick. A death event (entity event 3) of a subject that the same tick removes
+  is such a signal: it goes into the queue before the removal.
 - A pair that ends: the pairing system puts the subject into the removal queue of the viewer.
   When a player becomes hidden, the subject stays in the world and the pair ends. The pairing
   system then also moves the signals of the subject that come before its removal, such as the
@@ -211,14 +216,16 @@ data.
 
 **The order on one connection.** The author proposes this order for each viewer in a tick:
 
-1. the signals that come before a removal or before the spawn of a drop: the damage event of a
-   killing hit, death event, pickup (DMG-NET-003, PLD-DTH-002, IEN-NET-004);
+1. for a viewer that already held the subject before this tick, the signals that come before a
+   removal or before the spawn of a drop: the damage event of a killing hit, death event, pickup
+   (DMG-NET-003, PLD-DTH-002, IEN-NET-004). A viewer that is new to the subject in this tick gets
+   no signal in step 1;
 2. one removal packet for the subjects that the viewer lost;
 3. the spawn bundle of each subject that is new to the viewer, in the order of its wire id;
 4. for each subject in the order of its wire id:
    - for a viewer that already holds the subject: its signals, then its update, then the
      velocity of a hurt subject (TRK-UPD order, DMG-NET-003, DMG-NET-004);
-   - for a new viewer: the signals of the tick, then the update, then the velocity of a hurt
+   - for a new viewer: all signals of the tick, after the spawn of step 3, then the update, then the velocity of a hurt
      subject.
 
 Step 3 comes before step 4 for all subjects. A drop of a dying subject then spawns after its
