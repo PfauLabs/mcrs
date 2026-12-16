@@ -2,7 +2,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
-    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With, Without,
+    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
 };
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
@@ -18,8 +18,7 @@ use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text};
 
 use crate::publish_pose::pose_entries;
-use mcrs_minecraft_engine_column_streams::CellCrossing;
-use mcrs_minecraft_engine_player_flow::{AnnounceJoin, CrossedAt};
+use mcrs_minecraft_engine_player_flow::AnnounceJoin;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
@@ -66,7 +65,6 @@ pub fn publish_player_tiles(
             Option<&GameProfile>,
             Option<&ListedGameMode>,
             Has<AnnounceJoin>,
-            Option<&CrossedAt>,
             Option<&AttributeInstances>,
             (
                 &mcrs_minecraft_pose::Pose,
@@ -89,15 +87,11 @@ pub fn publish_player_tiles(
         profile,
         game_mode,
         announce,
-        crossed,
         attributes,
         (&body_pose, &shift, &sprinting, vitals),
         hidden,
     ) in &mut players
     {
-        if crossed.is_some() {
-            commands.entity(player).remove::<CrossedAt>();
-        }
         if !dimensions.contains(dimension.0) {
             continue;
         }
@@ -151,8 +145,7 @@ pub fn publish_player_tiles(
             continue;
         };
         let id = replicated.id;
-        let moved = crossed.is_none_or(|crossed| crossed.0 != *transform);
-        if transform.is_changed() && moved {
+        if transform.is_changed() {
             let from = replicated.tile;
             if from != tile {
                 events.push(from, id, EntityEvent::Leave { to: tile });
@@ -215,7 +208,7 @@ fn stored_attributes(attributes: &AttributeInstances) -> Vec<AttributeState> {
 
 pub fn publish_player_despawn(
     remove: On<Remove<Replicated>>,
-    players: Query<&Replicated, Without<CellCrossing>>,
+    players: Query<&Replicated>,
     mut events: ResMut<TileEvents>,
 ) {
     if let Ok(replicated) = players.get(remove.event().entity) {

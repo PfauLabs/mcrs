@@ -3,7 +3,6 @@
 extern crate alloc;
 
 mod capture_holders;
-mod carried_codec;
 mod departure_close;
 mod ender_items;
 mod inventory_persistence_plugin;

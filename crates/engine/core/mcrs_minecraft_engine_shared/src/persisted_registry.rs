@@ -26,7 +26,6 @@ pub enum CaptureCause {
     Autosave,
     Leave,
     DimensionChange,
-    CellCrossing,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -627,7 +626,7 @@ mod tests {
         );
         assert!(
             !registry
-                .capture(&world, entity, CaptureCause::CellCrossing)
+                .capture(&world, entity, CaptureCause::DimensionChange)
                 .unwrap()
                 .is_empty()
         );

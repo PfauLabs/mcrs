@@ -47,24 +47,6 @@ pub fn restore_holders(
         .load_inventory(vec![None]);
 }
 
-pub fn restore_carried(
-    In((player, stacks)): In<(Entity, PlayerItems)>,
-    mut commands: Commands,
-    players: Query<Option<&PlayerHolders>>,
-    armour: Option<Res<ArmourGates>>,
-) {
-    let Ok(holders) = players.get(player) else {
-        return;
-    };
-    let holders = holders_of(commands.reborrow(), player, holders, armour.as_deref());
-    load_carried(
-        commands.reborrow(),
-        holders,
-        stacks.cursor,
-        stacks.craft_grid,
-    );
-}
-
 fn load_carried(
     mut commands: Commands<'_, '_>,
     holders: PlayerHolders,

@@ -6,7 +6,6 @@ use crate::fixture::STONE;
 use crate::fixture::app;
 use crate::fixture::by_key;
 use crate::fixture::capture;
-use crate::fixture::capture_file;
 use crate::fixture::depart;
 use crate::fixture::dropped;
 use crate::fixture::holders;
@@ -63,52 +62,4 @@ fn inv_cls_003_a_leave_folds_the_cursor_and_the_craft_grid_into_the_inventory() 
             );
         }
     }
-}
-
-#[test]
-fn inv_slt_002_a_cell_crossing_carries_the_cursor_and_the_craft_grid() {
-    let mut from = app();
-    let from = from.world_mut();
-    let player = restore(from, &PersistedSnapshot::new());
-    let left = holders(from, player);
-    put(from, left.cursor, 0, STONE, 7);
-    put(from, left.craft_grid, 3, DIRT, 2);
-
-    let carried = capture(from, player, CaptureCause::CellCrossing);
-
-    let file = capture_file(from, player, CaptureCause::CellCrossing);
-    assert_eq!(
-        file.get_as::<Vec<NbtCompound>>(&["Inventory"])
-            .ok()
-            .flatten(),
-        Some(Vec::new()),
-        "the cursor stays out of the file"
-    );
-    assert!(
-        file.get("mcrs:cursor").is_none() && file.get("mcrs:craft_grid").is_none(),
-        "the file holds no carried value"
-    );
-    assert!(dropped(from).is_empty(), "a crossing drops nothing");
-
-    let mut to = app();
-    let to = to.world_mut();
-    let arrived = restore(to, &carried);
-    let entered = holders(to, arrived);
-    assert_eq!(stacks(to, entered.cursor), [(0, STONE, 7)]);
-    assert_eq!(stacks(to, entered.craft_grid), [(3, DIRT, 2)]);
-
-    depart(to, arrived, CaptureCause::Leave);
-    let mut written = capture(to, arrived, CaptureCause::Leave);
-    assert_eq!(
-        stacks(to, arrived),
-        [(0, STONE, 7), (1, DIRT, 2)],
-        "the leave folds the carried stacks into the inventory"
-    );
-    written.remove("Inventory");
-    let joined = restore(to, &written);
-    let joined = holders(to, joined);
-    assert!(
-        stacks(to, joined.cursor).is_empty() && stacks(to, joined.craft_grid).is_empty(),
-        "the carry ends with the leave"
-    );
 }

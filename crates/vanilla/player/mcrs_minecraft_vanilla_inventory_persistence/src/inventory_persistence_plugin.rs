@@ -5,7 +5,6 @@ use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
 use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistScope, PersistedAppExt};
 
-use crate::carried_codec::{CARRIED_KEYS, apply_carried, capture_carried};
 use crate::departure_close::{close_at_dimension_change, close_at_leave, departures_requested};
 use crate::item_file_codec::register_ender_items;
 use crate::player_file_codec::{apply_player_file, capture_player_file};
@@ -22,12 +21,6 @@ impl Plugin for InventoryPersistencePlugin {
             PersistScope::Persisted,
             capture_player_file,
             apply_player_file,
-        )
-        .register_persisted_codec(
-            CARRIED_KEYS,
-            PersistScope::TravelOnly,
-            capture_carried,
-            apply_carried,
         )
         .add_message::<InboundPlayerDespawn>()
         .add_message::<ChangeDimensionRequest>()

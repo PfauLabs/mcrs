@@ -1,5 +1,4 @@
 use bevy_ecs::message::Message;
-use bevy_ecs::query::With;
 use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -41,16 +40,6 @@ pub struct CarriedPlayer {
     unreadable: bool,
     pub(crate) departed_at: GameTime,
 }
-
-pub(crate) type Carriable = (
-    With<Player>,
-    With<EntityUuid>,
-    With<Transform>,
-    With<PlayerGameMode>,
-    With<PlayerFlying>,
-    With<PlayerOpLevel>,
-    With<TeleportState>,
-);
 
 impl CarriedPlayer {
     pub(crate) fn check(player: EntityRef<'_>) -> Result<(), DimensionChangeError> {

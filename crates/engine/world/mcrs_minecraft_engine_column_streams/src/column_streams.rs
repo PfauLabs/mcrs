@@ -4,7 +4,7 @@ use bevy_ecs::lifecycle::Discard;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, With,
-    Without, on_message,
+    on_message,
 };
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
@@ -38,7 +38,7 @@ use tracing::warn;
 use crate::column_packet::{DirectBits, StoredLight, encode_stored_column};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::{
-    CellCrossing, hot_tickets_stale, raise_hot_ticket, release_hot_ticket, track_hot_tickets,
+    hot_tickets_stale, raise_hot_ticket, release_hot_ticket, track_hot_tickets,
 };
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_anvil::StoredColumn;
@@ -290,7 +290,7 @@ pub(crate) fn report_player_views(
 
 fn close_player_view(
     discard: On<Discard<SentChunkView>>,
-    owners: Query<&Owner, Without<CellCrossing>>,
+    owners: Query<&Owner>,
     mut views: MessageWriter<PlayerView>,
 ) {
     if let Ok(owner) = owners.get(discard.event().entity) {

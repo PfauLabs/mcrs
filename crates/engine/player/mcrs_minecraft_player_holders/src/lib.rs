@@ -16,5 +16,4 @@ pub use hand_action::HandAction;
 pub use player_holders::PlayerHolders;
 pub use player_holders_plugin::PlayerHoldersPlugin;
 pub use player_inventory_action::{InventoryActionKind, PlayerInventoryAction};
-pub use restore_holders::restore_carried;
 pub use restore_holders::restore_holders;

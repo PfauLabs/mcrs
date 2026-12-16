@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::resource::Resource;
 use mcrs_engine_cell::CellId;
-use mcrs_minecraft_engine_session::PlayerSession;
 
 use mcrs_minecraft_engine_channel::RosterRow;
 
@@ -16,16 +15,6 @@ impl PlayerRoster {
 
     pub(crate) fn forget(&mut self, cell: CellId) {
         self.0.remove(&cell);
-    }
-
-    pub(crate) fn move_row(&mut self, session: PlayerSession, from: CellId, to: CellId) {
-        let Some(rows) = self.0.get_mut(&from) else {
-            return;
-        };
-        let Some(row) = rows.extract_if(.., |row| row.session == session).next() else {
-            return;
-        };
-        self.0.entry(to).or_default().push(row);
     }
 
     #[must_use]

@@ -356,13 +356,6 @@ pub(crate) struct DimTicked {
     pub(crate) output: DimOutput,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct CellMove {
-    pub(crate) session: PlayerSession,
-    pub(crate) from: CellId,
-    pub(crate) to: CellId,
-}
-
 impl DimCells {
     pub(crate) fn add(
         &mut self,
@@ -712,20 +705,13 @@ impl DimCells {
         split
     }
 
-    pub(crate) fn post(&mut self, from: CellId, mail: CellMail) -> Vec<CellMove> {
-        let Self {
-            dims,
-            cells,
-            sessions,
-            ..
-        } = self;
+    pub(crate) fn post(&mut self, from: CellId, mail: CellMail) {
+        let Self { dims, cells, .. } = self;
         let Some(dim) = cells.get(&from).and_then(|cell| dims.get(&cell.label)) else {
-            return Vec::new();
+            return;
         };
         let CellMail {
-            tickets,
             halo,
-            crossings,
             views,
             blocks:
                 BlockMail {
@@ -748,7 +734,6 @@ impl DimCells {
                 continue;
             };
             let inbox = &mut cell.inbox;
-            inbox.tickets.extend_from_slice(&tickets);
             inbox.blocks.ledgers.extend_from_slice(&ledgers);
             let index = cell.index;
             inbox.halo.extend(
@@ -778,23 +763,6 @@ impl DimCells {
                 inbox.blocks.messages.push(message);
             }
         }
-        let mut moves = Vec::new();
-        for crossing in crossings {
-            let session = crossing.session;
-            let Some(to) = place(
-                dim,
-                sessions,
-                session,
-                crossing.carried.transform().translation,
-            ) else {
-                continue;
-            };
-            moves.push(CellMove { session, from, to });
-            if let Some(inbox) = inbox(cells, Some(to)) {
-                inbox.crossings.push(crossing);
-            }
-        }
-        moves
     }
 
     pub(crate) fn forget_session(&mut self, session: PlayerSession) {

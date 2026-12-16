@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 
-use crate::dim_cells::{CellMove, DimCells, DimTicked};
+use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_tick::DimOutput;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
@@ -23,7 +23,6 @@ pub fn take_dim_outputs(world: &mut World) {
         .map(|mut cells| cells.take_outputs())
         .unwrap_or_default();
     let mut merged: Vec<DimMerged> = Vec::new();
-    let mut moves: Vec<CellMove> = Vec::new();
     for DimTicked {
         label,
         cell,
@@ -45,7 +44,7 @@ pub fn take_dim_outputs(world: &mut World) {
             roster.report(cell, mem::take(&mut output.roster));
         }
         if let Some(mut cells) = world.get_resource_mut::<DimCells>() {
-            moves.extend(cells.post(cell, mem::take(&mut output.cell_mail)));
+            cells.post(cell, mem::take(&mut output.cell_mail));
             let gone = output
                 .departures
                 .iter()
@@ -58,11 +57,6 @@ pub fn take_dim_outputs(world: &mut World) {
         match merged.iter_mut().find(|dim| dim.label == label) {
             Some(dim) => dim.output.merge(output),
             None => merged.push(DimMerged { label, output }),
-        }
-    }
-    if let Some(mut roster) = world.get_resource_mut::<PlayerRoster>() {
-        for CellMove { session, from, to } in moves {
-            roster.move_row(session, from, to);
         }
     }
     for DimMerged { label, mut output } in merged {

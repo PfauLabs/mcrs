@@ -1,5 +1,4 @@
 mod carried_attributes;
-mod cell_crossing;
 mod client_view_distance;
 mod consume_inbound_player_spawn;
 mod departure;
@@ -13,7 +12,6 @@ mod player_dimension_change;
 mod player_flow_plugin;
 mod player_order;
 
-pub use cell_crossing::{CrossedAt, Crossing, arrive, cross_players, update_remote};
 pub use consume_inbound_player_spawn::{AnnounceJoin, InboundPlayerSpawnSet};
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use dimension_change::{Arrival, DimensionChangeError};

@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime};
 use mcrs_minecraft_engine_channel::{
     ClientOutput, CommandHandoff, DimMail, ForeignPlayers, HeldJoins, RosterRow, ToDim,
 };
-use mcrs_minecraft_engine_column_streams::{ColumnRequests, RemoteTicket};
+use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, GenerationWant,
 };
@@ -146,9 +146,8 @@ fn is_idle(world: &mut World) -> bool {
 }
 
 fn holds_busy_entity(world: &World) -> bool {
-    let busy: [Option<ComponentId>; 4] = [
+    let busy: [Option<ComponentId>; 3] = [
         world.component_id::<Player>(),
-        world.component_id::<RemoteTicket>(),
         world.component_id::<SectionPos>(),
         world.component_id::<ColumnPosComponent>(),
     ];
