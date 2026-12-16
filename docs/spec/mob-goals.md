@@ -310,13 +310,18 @@ step in a tick when one of these is true:
 - a player controls it. The client of that player moves the mob (GOAL-ANI-007);
 - it does not tick (PHY-ORD-011).
 
-In such a tick the goals do not change. A active goal stays a active goal. Its timers do not
-count.
+In such a tick the goals do not change. An active goal stays an active goal. Its timers do not
+count, and the idle time does not increase. A hit and the despawn check (AIT-VAN-020) can still
+set the idle time to 0. In the first three cases the mob ticks, so its tick count
+increases, and its disabled flags change as GOAL-FRM-008 states. Thus the tick count, and not the
+count of AI steps, sets the full evaluations (AIT-VAN-002). A passenger mob and a leashed mob tick
+and do the AI step.
 
 **GOAL-FRM-010** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The save does
 not keep the state of the goals. After a load or a summon, no goal runs, and the tick count of the
-mob starts at 0. The tick count is 1 in the first AI step, so the first two AI steps are full
-evaluations (AIT-VAN-002).
+mob starts at 0. The tick count is 1 in the first AI step, so the first AI step is a full
+evaluation. The second AI step is a full evaluation only when the network id is even
+(AIT-VAN-002).
 
 **GOAL-FRM-011** (`source_suggested`, semantic, confidence: high, fidelity: exact). The active
 state of some goals is a property that other mobs read. A mob is in panic while its panic goal
@@ -1253,7 +1258,7 @@ exact for each other part). Eat grass (GOAL-EAT-001):
 Take an adult pig of `summon` on a dry superflat world with a pen of fences. No player tempts it. The
 pig runs its full evaluations only in these cases:
 
-- its first two AI steps;
+- its first AI step, and its second AI step when its network id is even;
 - a wait that is due: the stroll in its first 100 AI steps, the look goal and the look around goal;
 - the end of a look around;
 - a hit, and each full evaluation in the 40 ticks after a hit while the panic goal does not run;

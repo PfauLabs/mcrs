@@ -25,6 +25,9 @@ this server. Section 10 gives the experiments.
   `entity-physics.md`, section 0.1, defines them.
 - **Mob**: a living entity that is not a player and that has an AI. A mob with the data value
   `NoAI:1b` has no AI.
+- **Tick count**: a counter of an entity. It is 0 when the entity is created or loaded. It
+  increases by 1 at the start of each tick of the entity, before the AI step. It also increases in
+  a tick in which a mob does no AI step (AIT-VAN-001). The save does not keep it.
 - **Hot tick**: the part of the server tick that moves the entities, computes the push and applies
   the writes between entities (`entity-physics.md`, section 9).
 - **Decision run**: the step of the AI step of an entity that computes its decisions (AIT-LAG-012).
@@ -158,8 +161,23 @@ AI of a mob. In the vanilla server, the AI of a mob with goals does these steps 
 5. Do the part of the mob type. For a mob with a brain, this is the brain tick (AIT-VAN-017).
 6. Do the move control, then the look control, then the jump control (AIT-VAN-013).
 
-A mob with `NoAI:1b` does not do these steps. A mob runs these steps only when it ticks
-(PHY-ORD-011).
+The AI step comes before the jump and the travel step of the same tick (PHY-ORD-002). Thus the
+result of step 3 acts in the same tick. A goal can start in step 3 and request a path. Then step 4
+gives the move control its wanted position. The move control of step 6 sets the travel input. The
+travel step of the same tick moves the mob. A look target that a goal sets in step 3 turns the
+head in step 6 of the same tick. The body rotation runs after the travel step of the same tick
+(`mob-goals.md`, GOAL-CTL-006).
+
+A mob does these steps in each tick in which it ticks (PHY-ORD-011), except in these cases:
+
+- it has `NoAI:1b`;
+- it is dead, or in the dying state;
+- a player controls it (`mob-goals.md`, GOAL-ANI-007).
+
+In these three cases the tick count still increases. A passenger ticks as a part of the tick of its
+vehicle, so it does these steps. A leashed mob also does these steps. A mob that does not tick does
+not do these steps, and its tick count does not increase. An example is a mob in a chunk that does
+not tick entities.
 
 **AIT-VAN-002** (`source_suggested`, semantic, confidence: medium). The goal selection of a mob runs
 in each tick. Let `t` be the tick count of the mob and `n` its network id. A tick is a full
@@ -181,13 +199,24 @@ In a tick that is not a full evaluation, the goal selection ticks only some goal
 are the goals that need a tick in each tick (AIT-VAN-005). The other goals do nothing in that tick.
 
 Thus the start conditions and the continue conditions have a period of 2 ticks, with a phase from
-the network id. A start can occur 0 or 1 tick after its condition becomes true.
+the network id. A start can occur 0 or 1 tick after its condition becomes true. The target selection
+uses the same full evaluations as the goal selection.
+
+The tick count is 1 in the first tick of a mob. Thus the first AI step of a new mob is a full
+evaluation. Its second AI step is a full evaluation only when `n` is even.
 
 **AIT-VAN-003** (`source_suggested`, semantic, confidence: medium). A goal that ticks only in full
 evaluations counts its timers in evaluation units. A delay of `d` ticks in the goal is `ceil(d / 2)`
 evaluation units, so the real delay is `2 × ceil(d / 2)` ticks. A random chance of "1 in `r` ticks"
 is a chance of 1 in `ceil(r / 2)` in each full evaluation. A goal that ticks in each tick counts its
 timers in ticks.
+
+The division applies only to a chance that a goal states as an interval in ticks. Examples are the
+random stroll with the interval 120, which gives 1 in 60, and the eat grass with 1000, which gives
+1 in 500. A chance that a goal states as a probability of one start check does not change. The
+look at a player and the random look around use `0.02` in each full evaluation. A goal draws the
+chance of its start condition only in a full evaluation in which it is examined
+(`mob-goals.md`, GOAL-FRM-007).
 
 **AIT-VAN-004** (`source_suggested`, semantic, confidence: medium). A mob keeps the line of sight
 result for each other entity during one tick. The first query in a tick casts the ray. The other
@@ -289,8 +318,14 @@ The start of each goal is in a full evaluation.
 
 **AIT-VAN-010** (`source_suggested`, semantic, confidence: medium). The panic of a mob with goals
 starts in a full evaluation after the mob took damage of a type that causes panic. A mob on fire
-searches water in 5 blocks. Else it searches a random position. Thus the panic starts 0 or 1 tick
-after the damage.
+searches water in 5 blocks. Else it searches a random position. Thus the panic starts in the first
+or the second AI step of the mob after the damage, when a destination exists. The fire damage of
+a burning mob occurs in the tick of the mob, before its AI step. Thus that damage can start the
+panic in the same tick.
+
+The damage record (`mob-goals.md`, GOAL-PNC-001) gets the game time at the hit. A hit before the
+tick of the dimension, for example from a client packet or a command, gets the game time of the
+last tick. A hit in the tick of an entity gets the game time of the current tick.
 
 A mob with a brain reads the damage from a sensor (AIT-VAN-016). It can start to panic up to 19
 brain updates after the damage.
@@ -460,8 +495,8 @@ command `/tick freeze` does not hold. It runs also when the chunk of the entity 
 these steps:
 
 1. On the difficulty `peaceful`, remove a mob of a type that cannot exist on that difficulty.
-2. Find the nearest player of the dimension that is not a spectator. Use the distance in 3
-   dimensions. If the server finds no player, stop.
+2. Find the nearest player of the dimension that is not a spectator. A dead player counts. Use
+   the distance in 3 dimensions. If the server finds no player, stop.
 3. Let `D` be the despawn distance of the category of the mob. `D` is 64 for the category
    `water_ambient`, and 128 for the other categories. Remove a mob that is not persistent and is
    more than `D` blocks away.
@@ -469,7 +504,8 @@ these steps:
    - the idle time is more than 600;
    - the player is more than 32 blocks away;
    - a random chance of 1 in 800 passes.
-5. Else, when the player is less than 32 blocks away, set the idle time to 0.
+5. Else, when the player is less than 32 blocks away, set the idle time to 0. This step applies
+   also to a persistent mob.
 
 A mob is persistent when it has `PersistenceRequired:1b`, a leash or a vehicle. A name tag sets
 `PersistenceRequired:1b`. Some types never despawn far from players, for example a villager. The
