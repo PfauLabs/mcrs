@@ -653,6 +653,88 @@ mod tests {
         assert!(store.is_idle(), "the store gets no read for it");
     }
 
+    #[derive(Clone, Copy, Debug)]
+    enum WhileUnlit {
+        StaysCold,
+        Loads,
+        LoadsAndChanges,
+    }
+
+    #[test]
+    fn a_generated_column_that_loads_before_its_light_is_never_put_or_sent_from_the_generated_copy()
+    {
+        use crate::column_light::ColumnLight;
+        use crate::stored_columns_landing::tests::empty_column;
+        use mcrs_engine_store::StoreInput;
+
+        let column = ColumnPos::new(0, 0);
+        let cases = [
+            (WhileUnlit::StaysCold, 1),
+            (WhileUnlit::Loads, 0),
+            (WhileUnlit::LoadsAndChanges, 0),
+        ];
+        for (while_unlit, delivered) in cases {
+            let mut store = ColumnStoreLink::default();
+            store.generate_through_world();
+            let mut production = ColumnProduction::default();
+            production.screen(&mut vec![view(0, 0, 2)], None, &mut store);
+            production.want(column, &store);
+            let mut loading = ColumnLoading::bounded(0..=0);
+            let mut pending = Vec::new();
+            production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
+            store.push_fetched(column, FetchedAnswer::Generated(empty_column()));
+            production.take_store_answers(&mut store, Lights::Yes);
+            production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
+            for near in column.square(1).filter(|near| *near != column) {
+                store.push_fetched(near, FetchedAnswer::Generated(empty_column()));
+            }
+            production.take_store_answers(&mut store, Lights::Yes);
+            production.move_wanted(Some(&loading), &mut store, Lights::Yes, &mut pending);
+            assert!(
+                production.take_light_awaits().any(|asked| asked == column),
+                "an unlit generated column with its ring waits for light, {while_unlit:?}"
+            );
+            if let WhileUnlit::Loads | WhileUnlit::LoadsAndChanges = while_unlit {
+                loading.add_ticket(column);
+            }
+            if let WhileUnlit::LoadsAndChanges = while_unlit {
+                production.note_block_changes(
+                    [BlockChange {
+                        pos: BlockPos::new(0, 0, 0),
+                        state: BlockStateId::AIR,
+                    }],
+                    |_| false,
+                    &store,
+                    Lights::Yes,
+                );
+            }
+            let mut sent = Vec::new();
+            store.take_sent(&mut sent);
+            sent.clear();
+
+            production.lit(ColumnLight {
+                column,
+                sections: Vec::new(),
+            });
+            production.take_light(Some(&loading), &mut store);
+
+            store.take_sent(&mut sent);
+            let puts = sent
+                .iter()
+                .filter(|input| matches!(input, StoreInput::Put { key, .. } if *key == column))
+                .count();
+            let views = store
+                .take_viewed()
+                .filter(|viewed| viewed.column == column)
+                .count();
+            assert_eq!(
+                (puts, views),
+                (delivered, delivered),
+                "the lit generated column is put and sent only while no dimension holds it, {while_unlit:?}"
+            );
+        }
+    }
+
     #[test]
     fn moved_views_visit_the_columns_the_brute_force_visits() {
         let cases: [(&[ChunkTrackingView], &[ChunkTrackingView]); 7] = [
