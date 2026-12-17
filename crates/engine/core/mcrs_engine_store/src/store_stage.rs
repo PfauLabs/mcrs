@@ -41,6 +41,7 @@ pub(crate) struct StoreStage<D: DiskStore> {
     inputs: VecDeque<StoreInput<D::Key, D::Chunk>>,
     dirty: FxHashMap<D::Key, Dirty<D::Chunk, D::Encoded>>,
     written: FxHashSet<D::Key>,
+    unreadable: FxHashSet<D::Key>,
     held: FxHashMap<D::Region, Vec<D::Key>>,
     spare_keys: Vec<Vec<D::Key>>,
     order: WriteOrder<D::Key>,
@@ -57,6 +58,7 @@ impl<D: DiskStore> StoreStage<D> {
             inputs: VecDeque::new(),
             dirty: FxHashMap::default(),
             written: FxHashSet::default(),
+            unreadable: FxHashSet::default(),
             held: FxHashMap::default(),
             spare_keys: Vec::new(),
             order: WriteOrder::new(),
@@ -69,11 +71,12 @@ impl<D: DiskStore> StoreStage<D> {
 
     fn put(&mut self, key: D::Key, chunk: VersionedChunk<D::Chunk>) {
         if chunk.version == ChunkVersion::default() {
-            if self.written.contains(&key) {
+            if self.written.contains(&key) && !self.unreadable.contains(&key) {
                 return;
             }
         } else {
             self.written.insert(key);
+            self.unreadable.remove(&key);
         }
         if let Some(keys) = self.held.remove(&D::region_of(key)) {
             self.requeue(keys);
@@ -123,7 +126,11 @@ impl<D: DiskStore> StoreStage<D> {
                 chunk: dirty.chunk.clone(),
             };
         }
-        match self.disk.read(key) {
+        let read = self.disk.read(key);
+        if read.is_ok() {
+            self.unreadable.remove(&key);
+        }
+        match read {
             Ok(DiskRead::Found(chunk)) => StoreOutput::Found { key, chunk },
             Ok(DiskRead::Recovered(chunk)) => {
                 let place = self.order.push(key);
@@ -133,6 +140,7 @@ impl<D: DiskStore> StoreStage<D> {
             Ok(DiskRead::Missing) => StoreOutput::Missing { key },
             Err(err) => {
                 error!(%err, "the disk store did not read a chunk");
+                self.unreadable.insert(key);
                 StoreOutput::Unreadable { key }
             }
         }
@@ -417,6 +425,7 @@ mod tests {
         failing_force: bool,
         skipped: Option<u32>,
         recovered: Option<u32>,
+        unreadable: Vec<u32>,
         encodes: EncodeMode,
         started: Vec<Started>,
         encoded: Vec<u32>,
@@ -466,6 +475,9 @@ mod tests {
 
         fn read(&mut self, key: u32) -> Result<DiskRead<&'static str>, Failure> {
             self.reads += 1;
+            if self.unreadable.contains(&key) {
+                return Err(Failure);
+            }
             let Some(chunk) = self.chunks.get(&key).cloned() else {
                 return Ok(DiskRead::Missing);
             };
@@ -943,28 +955,62 @@ mod tests {
     fn a_generated_put_never_replaces_a_written_chunk_also_after_a_flush() {
         use StoreInput::{Flush, Get};
         let flushed = StageOutput::Flushed { ok: true };
+        let unreadable = StageOutput::Answer(StoreOutput::Unreadable { key: 1 });
         let cases = [
             (
                 "over an unflushed write",
+                vec![],
                 vec![put(1, 1, "edit"), put(1, 0, "gen"), Get { key: 1 }],
                 vec![found(1, 1, "edit")],
                 1,
             ),
             (
                 "over a write that a flush drained",
+                vec![],
                 vec![put(1, 1, "edit"), Flush, put(1, 0, "gen"), Get { key: 1 }],
                 vec![flushed.clone(), found(1, 1, "edit")],
                 1,
             ),
             (
                 "a lit copy replaces the generated one",
+                vec![],
                 vec![put(1, 0, "gen"), Flush, put(1, 0, "lit"), Get { key: 1 }],
-                vec![flushed, found(1, 0, "lit")],
+                vec![flushed.clone(), found(1, 0, "lit")],
+                2,
+            ),
+            (
+                "over a written record that a read did not read",
+                vec![1],
+                vec![
+                    put(1, 1, "edit"),
+                    Flush,
+                    Get { key: 1 },
+                    put(1, 0, "gen"),
+                    Flush,
+                ],
+                vec![flushed.clone(), unreadable.clone(), flushed.clone()],
+                2,
+            ),
+            (
+                "over a write that came after the failed read",
+                vec![1],
+                vec![
+                    Get { key: 1 },
+                    put(1, 0, "gen"),
+                    put(1, 1, "edit"),
+                    Flush,
+                    put(1, 0, "gen"),
+                    Flush,
+                ],
+                vec![unreadable, flushed.clone(), flushed],
                 2,
             ),
         ];
-        for (name, inputs, expected, writes) in cases {
-            let mut stage = StoreStage::new(MapDisk::default());
+        for (name, unreadable, inputs, expected, writes) in cases {
+            let mut stage = StoreStage::new(MapDisk {
+                unreadable,
+                ..MapDisk::default()
+            });
             let mut end = InlineEnd::new();
             let mut outputs = Vec::new();
             for input in inputs {
