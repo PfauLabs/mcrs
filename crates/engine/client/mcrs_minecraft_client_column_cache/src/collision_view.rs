@@ -92,15 +92,12 @@ mod tests {
     fn a_section_reads_as_outside_or_unloaded_by_its_place() {
         let blocks = TestBlocks::new();
         let tables = Tables::new(blocks.table.clone());
-        let layout = ColumnLayout {
-            min_section_y: 0,
-            sections: 2,
-        };
+        let layout = ColumnLayout::new(0, 2).expect("a column extent");
         let mut store = ColumnStore::default();
         store.enter(layout);
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(layout.min_section_y, vec![None, None]),
+            Column::unlit(layout.min_section_y(), vec![None, None]),
         );
         let world = ClientBlocks::new(&store, &tables);
         for (at, expected) in [

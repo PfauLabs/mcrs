@@ -64,7 +64,7 @@ fn states_of(name: &str, keep: impl Fn(u16) -> bool) -> Checked<FixedBitSet> {
 fn warm_allocations(ctx: &DimensionWorldgen, marker: &FixedBitSet) -> Checked<usize> {
     let centre = ColumnPos::new(0, 0);
     let mut store = StagingStore::default();
-    let mut column = ColumnBlocks::new(&[]);
+    let mut column = ColumnBlocks::new(ctx.terrain.layout);
     let mut worker = FillWorker::default();
     let mut group = FillGroup::default();
     for slot in 0..9 {

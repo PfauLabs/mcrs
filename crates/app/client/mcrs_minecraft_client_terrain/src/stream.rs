@@ -563,10 +563,7 @@ mod tests {
         let mut changes = Vec::new();
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         if store.extent().is_none() {
-            store.enter(ColumnLayout {
-                min_section_y: 0,
-                sections,
-            });
+            store.enter(ColumnLayout::new(0, sections).expect("a column extent"));
         }
         for pos in columns {
             store.insert(pos, stone_column(sections));

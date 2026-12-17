@@ -33,7 +33,7 @@ pub fn generate_area(
     let mut plan_buffers = PlanBuffers::default();
     let mut place_buffers = PlaceBuffers::default();
     let mut fill_group = FillGroup::default();
-    let mut column = ColumnBlocks::new(&[]);
+    let mut column = ColumnBlocks::new(terrain.layout);
     let mut planner = GenerationPlanner::default();
     let inputs = terrain.plan_inputs(index);
     for col in Bounds::around(min, max, ladder_reach(rungs)).columns() {

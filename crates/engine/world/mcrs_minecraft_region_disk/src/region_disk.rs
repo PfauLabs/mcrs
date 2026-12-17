@@ -686,7 +686,9 @@ mod tests {
     }
 
     fn full_maps() -> ColumnHeightmapSet {
-        let mut maps = ColumnHeightmapSet::new(16, 0).unwrap();
+        let mut maps = ColumnHeightmapSet::new(
+            mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
+        );
         for map in [
             &mut maps.surface.0,
             &mut maps.solid.0,
@@ -870,7 +872,12 @@ mod tests {
                 key,
                 NbtTag::LongArray(vec![
                     0;
-                    ColumnHeights::new(16, 0).unwrap().raw_longs().len()
+                    ColumnHeights::new(
+                        core::num::NonZeroU32::new(16).unwrap(),
+                        0
+                    )
+                    .raw_longs()
+                    .len()
                 ]),
             );
         }
@@ -1637,7 +1644,9 @@ mod tests {
         let (dirt, _) = section_at(Block::Dirt, 2);
         let (stone, mut chunk) = section_at(Block::Stone, 0);
         chunk.sections = vec![dirt, stone];
-        chunk.heightmaps = heightmaps_of(&ColumnHeightmapSet::new(48, 0).unwrap());
+        chunk.heightmaps = heightmaps_of(&ColumnHeightmapSet::new(
+            mcrs_minecraft_volume::ColumnLayout::new(0, 3).expect("a column extent"),
+        ));
 
         let read = stored(chunk).unwrap();
 

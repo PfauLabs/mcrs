@@ -305,7 +305,10 @@ mod tests {
         let mut store = ColumnStore::default();
         store.insert(
             pos,
-            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]),
+            Column::unlit(
+                EXTENT.min_section_y(),
+                vec![None; EXTENT.sections().get() as usize],
+            ),
         );
         store.drain_changes(&mut Vec::new());
         let remembered = Arc::downgrade(store.get(pos).expect("resident"));
@@ -315,7 +318,8 @@ mod tests {
             sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
             ..Default::default()
         };
-        let update = unpack_light_data(light, EXTENT.sections as usize + 2).expect("unpack");
+        let update =
+            unpack_light_data(light, EXTENT.sections().get() as usize + 2).expect("unpack");
         store.relight(pos, &update);
 
         assert_ne!(
@@ -538,7 +542,7 @@ mod tests {
         let packet = ClientboundLightUpdate::decode(&mut reader).expect("decode packet");
         assert!(reader.is_empty(), "{} bytes left unread", reader.len());
         assert_eq!(ColumnPos::new(packet.x.0, packet.z.0), pos);
-        unpack_light_data(packet.light_data, EXTENT.sections as usize + 2).expect("unpack")
+        unpack_light_data(packet.light_data, EXTENT.sections().get() as usize + 2).expect("unpack")
     }
 
     #[test]
@@ -680,7 +684,7 @@ mod tests {
                 data: Cow::Owned(NbtCompound::default()),
             },
         ];
-        let column = Column::unlit(EXTENT.min_section_y, vec![None, None])
+        let column = Column::unlit(EXTENT.min_section_y(), vec![None, None])
             .with_chunk_signs(ColumnPos::from(at), &entries);
         let signs: Vec<_> = column.signs().collect();
         assert_eq!(signs.len(), 1);
@@ -709,7 +713,12 @@ mod tests {
             extent: EXTENT,
             sky_light: true,
         };
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
+        let column = || {
+            Column::unlit(
+                EXTENT.min_section_y(),
+                vec![None; EXTENT.sections().get() as usize],
+            )
+        };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(dimension("minecraft:overworld"));

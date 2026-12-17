@@ -15,6 +15,7 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -62,7 +63,7 @@ pub enum ColumnFillError {
 pub fn generate_column(
     section_x: i32,
     section_z: i32,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     terrain: &NoiseTerrain,
     biomes: &ColumnBiomes,
     column: &mut ColumnBlocks,
@@ -77,8 +78,8 @@ pub fn generate_column(
         ..
     } = buffers;
     let filled = cache.fill_column_dense_any(
-        column, section_x, section_z, y_sections, terrain, cells, biomes, None, None, density,
-        fluid, climate,
+        column, section_x, section_z, layout, terrain, cells, biomes, None, None, density, fluid,
+        climate,
     )?;
 
     Ok(column.into_sections(&filled.biomes))
@@ -89,7 +90,7 @@ pub fn build_terrain_heightmaps(
     predicates: &HeightmapPredicates,
 ) -> Option<TerrainHeightmaps> {
     let set = build_dense_heightmaps(
-        column.y_sections(),
+        column.layout(),
         HeightmapKinds::SURFACE.union(HeightmapKinds::SOLID),
         |index| column.section_cells(index),
         predicates,
@@ -149,7 +150,7 @@ pub fn fill_pooled(
         ..
     } = buffers;
     let _span = info_span!("world::column_load").entered();
-    let y_sections = &ctx.y_sections;
+    let layout = ctx.layout;
 
     let terrain = &*ctx.terrain;
 
@@ -160,7 +161,7 @@ pub fn fill_pooled(
             column,
             col.x,
             col.z,
-            y_sections,
+            layout,
             terrain,
             cells,
             &ctx.program.biomes,
@@ -202,7 +203,7 @@ pub fn fill_pooled(
                 (Some((ids, states)), Some(material)) if filled.material_surface => {
                     debug_assert!(
                         spans_dimension(
-                            y_sections,
+                            layout,
                             router.noise.min_y,
                             router.noise.height.get() as i32
                         ),
@@ -214,7 +215,7 @@ pub fn fill_pooled(
                         col.z,
                         &mut filled.tops,
                         &filled.biomes,
-                        y_sections.first().copied().unwrap_or(0),
+                        layout.min_section_y(),
                         router,
                         material,
                         ids,
@@ -246,13 +247,13 @@ fn pack(
     terrain: Option<TerrainHeightmaps>,
 ) -> FilledSnapshot {
     let sections = column.into_sections(biomes);
-    let maps = build_column_heightmaps(&sections, &ctx.y_sections, &ctx.predicates);
+    let maps = build_column_heightmaps(&sections, ctx.layout, &ctx.predicates);
     FilledSnapshot {
         col,
-        y_sections: ctx.y_sections.clone(),
+        layout: ctx.layout,
         sections,
         terrain,
-        maps,
+        maps: Some(maps),
         block_entities: Vec::new(),
         entities: Vec::new(),
         ticks: Vec::new(),
@@ -435,6 +436,6 @@ where
         return Ok(None);
     };
     let terrain = &*ctx.terrain;
-    let climate = ClimateBox::sample(&terrain.router, table, columns, &ctx.y_sections, buffers)?;
+    let climate = ClimateBox::sample(&terrain.router, table, columns, ctx.layout, buffers)?;
     Ok(Some(climate))
 }

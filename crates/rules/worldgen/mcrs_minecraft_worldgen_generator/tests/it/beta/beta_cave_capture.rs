@@ -1,3 +1,4 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::SourceWindow;
@@ -146,7 +147,7 @@ mod exhaustive {
         terrain: NoiseTerrain,
         biome_source: BiomeSource,
         table: CarverBiomeTable,
-        y_sections: Vec<i32>,
+        layout: ColumnLayout,
     }
 
     impl BetaPipeline {
@@ -158,7 +159,7 @@ mod exhaustive {
                     &biome_source,
                 ),
                 biome_source,
-                y_sections: (0..8).collect(),
+                layout: ColumnLayout::new(0, 8).or_fault("a column extent")?,
             })
         }
 
@@ -170,16 +171,16 @@ mod exhaustive {
             let mut sections = generate_column(
                 chunk_x,
                 chunk_z,
-                &self.y_sections,
+                self.layout,
                 &self.terrain,
                 &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
                     &self.biome_source,
                 ),
-                &mut ColumnBlocks::new(&[]),
+                &mut ColumnBlocks::new(self.layout),
                 &mut FillWorker::default(),
             )?;
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
-            let mut column = ColumnBlocks::from_sections(&sections, &self.y_sections);
+            let mut column = ColumnBlocks::from_sections(&sections, self.layout);
             apply_beta_surface(
                 &mut column,
                 ColumnPos::new(chunk_x, chunk_z),
@@ -190,7 +191,7 @@ mod exhaustive {
                 &mut Workspace::new(),
             );
             column.write_back(&mut sections);
-            let mut column = ColumnBlocks::from_sections(&sections, &self.y_sections);
+            let mut column = ColumnBlocks::from_sections(&sections, self.layout);
             carve(
                 &mut column,
                 chunk_x,
@@ -208,12 +209,12 @@ mod exhaustive {
 
     fn write_pre_cave(
         sections: &mut [Option<(BlockPalette, BiomePalette)>],
-        y_sections: &[i32],
+        layout: ColumnLayout,
         fix_col: &ColumnFixture,
         local_x: i32,
         local_z: i32,
     ) -> Checked {
-        for (si, &sy) in y_sections.iter().enumerate() {
+        for (si, sy) in layout.section_ys().enumerate() {
             let base_y = sy * 16;
             let Some(Some((palette, _))) = sections.get_mut(si) else {
                 continue;
@@ -237,13 +238,13 @@ mod exhaustive {
 
     fn post_cave_mismatches(
         sections: &[Option<(BlockPalette, BiomePalette)>],
-        y_sections: &[i32],
+        layout: ColumnLayout,
         fix_col: &ColumnFixture,
         local_x: i32,
         local_z: i32,
     ) -> Checked<ColumnMismatches> {
         let mut col_mismatches = ColumnMismatches::new();
-        for (si, &sy) in y_sections.iter().enumerate() {
+        for (si, sy) in layout.section_ys().enumerate() {
             let Some(Some((palette, _))) = sections.get(si) else {
                 continue;
             };
@@ -279,7 +280,7 @@ mod exhaustive {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::beta_carver_table(&source);
 
         let world_seed: i64 = 12345;
-        let y_sections: Vec<i32> = (0..8).collect();
+        let layout = ColumnLayout::new(0, 8).expect("a column extent");
 
         let mut chunks: BTreeMap<(i32, i32), Vec<&ColumnFixture>> = BTreeMap::new();
         for col in &corpus.columns {
@@ -295,16 +296,17 @@ mod exhaustive {
             let block_x = cx * 16;
             let block_z = cz * 16;
 
-            let mut sections: Vec<Option<(BlockPalette, BiomePalette)>> = (0..y_sections.len())
-                .map(|_| Some((BlockPalette::default(), BiomePalette::default())))
-                .collect();
+            let mut sections: Vec<Option<(BlockPalette, BiomePalette)>> =
+                (0..(layout.sections().get() as usize))
+                    .map(|_| Some((BlockPalette::default(), BiomePalette::default())))
+                    .collect();
 
             for fix_col in fixture_cols {
                 let (local_x, local_z) = (fix_col.wx - block_x, fix_col.wz - block_z);
-                write_pre_cave(&mut sections, &y_sections, fix_col, local_x, local_z)?;
+                write_pre_cave(&mut sections, layout, fix_col, local_x, local_z)?;
             }
 
-            let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
+            let mut column = ColumnBlocks::from_sections(&sections, layout);
             carve(&mut column, *cx, *cz, world_seed, &router.router, &table);
             column.write_back(&mut sections);
 
@@ -314,7 +316,7 @@ mod exhaustive {
                 let local_z = fix_col.wz - block_z;
 
                 let col_mismatches =
-                    post_cave_mismatches(&sections, &y_sections, fix_col, local_x, local_z)?;
+                    post_cave_mismatches(&sections, layout, fix_col, local_x, local_z)?;
                 if !col_mismatches.is_empty() {
                     mismatches.push((fix_col.wx, fix_col.wz, col_mismatches));
                 }
@@ -384,12 +386,12 @@ mod exhaustive {
 
     fn surface_y(
         sections: &Sections,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         air: VoxelId,
         local_x: i32,
         local_z: i32,
     ) -> i32 {
-        for (si, &sy) in y_sections.iter().enumerate().rev() {
+        for (si, sy) in layout.section_ys().enumerate().rev() {
             let Some(Some((blocks, _))) = sections.get(si) else {
                 continue;
             };
@@ -404,7 +406,7 @@ mod exhaustive {
 
     fn cave_scan(
         sections: &Sections,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         surface_y: i32,
         air: VoxelId,
         lava: VoxelId,
@@ -414,7 +416,7 @@ mod exhaustive {
             cave_air: false,
             lava_below_10: false,
         };
-        for (si, &sy) in y_sections.iter().enumerate() {
+        for (si, sy) in layout.section_ys().enumerate() {
             let Some(Some((blocks, _))) = sections.get(si) else {
                 continue;
             };
@@ -456,7 +458,7 @@ mod exhaustive {
     #[test]
     fn generate_column_beta_has_caves() -> Checked {
         let pipeline = BetaPipeline::new()?;
-        let y_sections = &pipeline.y_sections;
+        let layout = pipeline.layout;
         let ids = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus());
         let sections = pipeline.carved_column(0, 0)?;
 
@@ -468,9 +470,9 @@ mod exhaustive {
 
         for local_x in 0..16i32 {
             for local_z in 0..16i32 {
-                let surface_y = surface_y(&sections, y_sections, air, local_x, local_z);
+                let surface_y = surface_y(&sections, layout, air, local_x, local_z);
                 let column = ColumnPos::new(local_x, local_z);
-                let scan = cave_scan(&sections, y_sections, surface_y, air, lava, column);
+                let scan = cave_scan(&sections, layout, surface_y, air, lava, column);
                 found_cave_air |= scan.cave_air;
                 found_lava_below_10 |= scan.lava_below_10;
             }
@@ -490,7 +492,7 @@ mod exhaustive {
     #[test]
     fn beta_real_pipeline_has_cave_air_below_y32() -> Checked {
         let pipeline = BetaPipeline::new()?;
-        let y_sections = &pipeline.y_sections;
+        let layout = pipeline.layout;
         let air = BetaCaveBlockIds::resolve(mcrs_minecraft_registry_fixtures::corpus()).air;
 
         let mut chunks_with_air = 0usize;
@@ -501,7 +503,7 @@ mod exhaustive {
                 let sections = pipeline.carved_column(chunk_x, chunk_z)?;
 
                 let mut air_below_32 = 0usize;
-                for (si, &sy) in y_sections.iter().enumerate() {
+                for (si, sy) in layout.section_ys().enumerate() {
                     let base_y = sy * 16;
                     if base_y >= 32 {
                         continue;

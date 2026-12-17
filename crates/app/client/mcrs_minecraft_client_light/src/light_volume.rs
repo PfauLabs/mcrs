@@ -114,11 +114,11 @@ impl Scope {
     }
 
     fn max_y(&self) -> i32 {
-        self.extent.min_section_y + self.extent.sections as i32 - 1
+        self.extent.min_section_y() + self.extent.sections().get() as i32 - 1
     }
 
     fn brick_rows(&self) -> RangeInclusive<i32> {
-        self.extent.min_section_y - 1..=self.max_y()
+        self.extent.min_section_y() - 1..=self.max_y()
     }
 
     fn colours(&self, section: IVec3) -> bool {
@@ -127,7 +127,7 @@ impl Scope {
     }
 
     fn world_rows(&self) -> RangeInclusive<i32> {
-        self.extent.min_section_y..=self.max_y()
+        self.extent.min_section_y()..=self.max_y()
     }
 
     fn around(&self, reach: i32) -> impl Iterator<Item = ColumnPos> + use<> {
@@ -186,7 +186,7 @@ fn rebuilt_by(at: ColumnPos) -> [ColumnPos; 3] {
 }
 
 fn dirtied_by(at: ColumnPos, extent: ColumnLayout) -> impl Iterator<Item = IVec3> {
-    let rows = extent.min_section_y - 1..=extent.min_section_y + extent.sections as i32;
+    let rows = extent.min_section_y() - 1..=extent.min_section_y() + extent.sections().get() as i32;
     rows.flat_map(move |y| {
         (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
     })
@@ -215,8 +215,8 @@ impl LightVolumeFeed {
         self.extent = Some(scope.extent);
         self.camera = column_of(scope.camera);
         queue.push(VolumeCommand::Reset {
-            min_section_y: scope.extent.min_section_y,
-            sections: scope.extent.sections,
+            min_section_y: scope.extent.min_section_y(),
+            sections: scope.extent.sections().get(),
         });
         let mut resident: Vec<ColumnPos> = store.resident().map(|(at, _)| at).collect();
         resident.sort_unstable_by_key(|&at| scope.columns_from_camera(at));
@@ -408,7 +408,7 @@ impl LightVolumeFeed {
             .collect();
         next.sort_unstable_by_key(|&section| (section - scope.camera).length_squared());
         next.truncate(per_frame);
-        let bounds = LightBounds::new(scope.extent.min_section_y, scope.max_y());
+        let bounds = LightBounds::new(scope.extent.min_section_y(), scope.max_y());
         let pool = AsyncComputeTaskPool::get();
         for section in next {
             self.to_build.remove(&section);
@@ -549,10 +549,7 @@ mod tests {
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 
-    const EXTENT: ColumnLayout = ColumnLayout {
-        min_section_y: 0,
-        sections: 4,
-    };
+    const EXTENT: ColumnLayout = ColumnLayout::new(0, 4).expect("a column extent");
 
     fn scope(radius: i32) -> Scope {
         Scope {
@@ -806,7 +803,8 @@ mod tests {
 
     fn column_in(extent: ColumnLayout, lit: &[i32]) -> Column {
         let lamp = glowstone();
-        let sections = extent.min_section_y..extent.min_section_y + extent.sections as i32;
+        let sections =
+            extent.min_section_y()..extent.min_section_y() + extent.sections().get() as i32;
         let sections = sections
             .map(|y| {
                 lit.contains(&y).then(|| {
@@ -820,7 +818,7 @@ mod tests {
                 })
             })
             .collect();
-        Column::unlit(extent.min_section_y, sections)
+        Column::unlit(extent.min_section_y(), sections)
     }
 
     fn column(lit: &[i32]) -> Column {
@@ -1051,10 +1049,7 @@ mod tests {
         assert!(bricks(&same).is_empty());
         assert_eq!(dirtied(&same), rows_of(&[lit], 0..=3));
 
-        let tall = ColumnLayout {
-            min_section_y: -2,
-            sections: 6,
-        };
+        let tall = ColumnLayout::new(-2, 6).expect("a column extent");
         store(&mut app).enter(Dimension {
             name: "minecraft:overworld".into(),
             extent: tall,

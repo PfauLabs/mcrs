@@ -23,10 +23,7 @@ fn a_sleeping_player_takes_the_facing_of_its_bed() {
         .and_then(|entry| entry.with_text(entry.default_state_id, "facing", "east"))
         .expect("the corpus has a red bed that faces east");
     let mut store = ColumnStore::default();
-    store.enter(ColumnLayout {
-        min_section_y: -4,
-        sections: 8,
-    });
+    store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
     store.insert(ColumnPos::new(0, 0), Column::unlit(-4, vec![None; 8]));
     store.set_block(BED, bed);
     let mut app = drawing_app();

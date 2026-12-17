@@ -21,7 +21,7 @@ pub fn column_bounds(layout: Option<ColumnLayout>) -> BoundingBox {
         (
             min_y,
             min_y
-                .saturating_add_unsigned(layout.height())
+                .saturating_add_unsigned(layout.height().get())
                 .saturating_sub(1),
         )
     });

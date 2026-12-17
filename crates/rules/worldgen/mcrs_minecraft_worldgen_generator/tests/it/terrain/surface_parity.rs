@@ -1,5 +1,6 @@
 use bytes::Buf;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use std::collections::BTreeMap;
 
@@ -87,14 +88,15 @@ fn assert_surfaced_columns_match_the_vanilla_chunks(dumps: &[&str]) -> Checked {
     for &name in dumps {
         let dump = read_dump(name);
         let (router, material) = overworld_material_router(dump.seed, &ids);
-        let y_sections: Vec<i32> = ((dump.min_y / 16)..((dump.min_y + dump.height) / 16)).collect();
+        let layout = ColumnLayout::new(dump.min_y / 16, (dump.height / 16) as u32)
+            .or_fault("a dump spans sections")?;
         let surfaced = surfaced_column(
             &router,
             &material,
             &ids,
             dump.chunk_x,
             dump.chunk_z,
-            &y_sections,
+            layout,
             false,
         )?;
 

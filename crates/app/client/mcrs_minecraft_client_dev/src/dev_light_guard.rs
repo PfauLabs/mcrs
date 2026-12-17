@@ -293,12 +293,12 @@ fn check(pos: ColumnPos, handle: Weak<Column>, world: Neighbourhood, air: Arc<[b
             faults,
         };
     };
-    let bottom = extent.min_section_y * SECTION_SIZE as i32;
+    let bottom = extent.min_section_y() * SECTION_SIZE as i32;
     let grid = Grid {
         world: &world,
         air: &air,
         bottom,
-        top: bottom + extent.sections as i32 * SECTION_SIZE as i32 - 1,
+        top: bottom + extent.sections().get() as i32 * SECTION_SIZE as i32 - 1,
     };
     let _ = grid.scan_column(pos, &mut faults);
     Report {

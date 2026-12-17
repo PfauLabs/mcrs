@@ -6,6 +6,7 @@
 )]
 
 use mcrs_minecraft_biome::zoom::FiddleCache;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use mcrs_minecraft_worldgen_seed_map::ClimateBox;
@@ -126,7 +127,7 @@ struct Stages {
 
 struct Pipeline<'a> {
     seed: u64,
-    y_sections: &'a [i32],
+    layout: ColumnLayout,
     terrain: &'a NoiseTerrain,
     material: &'a MaterialProgram,
     table: &'a MultiNoiseBiomeTable,
@@ -196,7 +197,7 @@ fn fill_bare<'a>(
             column,
             x,
             z,
-            pipeline.y_sections,
+            pipeline.layout,
             pipeline.terrain,
             cells,
             &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
@@ -234,7 +235,7 @@ fn run(
         pipeline.table,
         Some(climate),
         ColumnPos::new(x, z),
-        pipeline.y_sections,
+        pipeline.layout,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
     )
@@ -246,7 +247,7 @@ fn run(
         pipeline.table,
         Some(climate),
         ColumnPos::new(x, z),
-        pipeline.y_sections,
+        pipeline.layout,
         &mut BiomeBuffers::default(),
     )
     .unwrap();
@@ -275,7 +276,7 @@ fn run(
         z,
         &mut filled.tops,
         &biomes,
-        pipeline.y_sections[0],
+        pipeline.layout.min_section_y(),
         &pipeline.terrain.router,
         pipeline.material,
         pipeline.surface_ids,
@@ -319,7 +320,7 @@ fn warm_up(pipeline: &Pipeline, buffers: &mut Buffers, offset: i32) {
         &pipeline.terrain.router,
         pipeline.table,
         warm.iter().copied(),
-        pipeline.y_sections,
+        pipeline.layout,
         &mut BiomeBuffers::default(),
     )
     .unwrap();
@@ -365,7 +366,7 @@ fn measure(
                     &pipeline.terrain.router,
                     pipeline.table,
                     group.iter().copied(),
-                    pipeline.y_sections,
+                    pipeline.layout,
                     &mut BiomeBuffers::default(),
                 )
                 .unwrap();
@@ -538,11 +539,11 @@ fn main() {
         depth: terrain.router.noise.height.get() as i32,
         sea_level: terrain.router.sea_level,
     };
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).unwrap();
 
     let pipeline = Pipeline {
         seed,
-        y_sections: &y_sections,
+        layout,
         terrain: &terrain,
         material: &material,
         table: &table,
@@ -553,7 +554,7 @@ fn main() {
         height,
     };
     let mut buffers = Buffers {
-        column: ColumnBlocks::new(&y_sections),
+        column: ColumnBlocks::new(layout),
         scratch: MaterialBuffers::default(),
         plan: PlanBuffers::default(),
         cells: AquiferCells::default(),

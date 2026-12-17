@@ -213,8 +213,8 @@ impl Loader {
         let Some(extent) = store.extent() else {
             return false;
         };
-        let sections = i32::try_from(extent.sections).unwrap_or(i32::MAX);
-        let heights = extent.min_section_y..extent.min_section_y.saturating_add(sections);
+        let sections = i32::try_from(extent.sections().get()).unwrap_or(i32::MAX);
+        let heights = extent.min_section_y()..extent.min_section_y().saturating_add(sections);
         center.square(radius).all(|column| {
             store.holds(column)
                 && heights.clone().all(|y| {
@@ -233,8 +233,10 @@ impl Loader {
         let Some(extent) = store.extent() else {
             return false;
         };
-        let sections = i32::try_from(extent.sections).unwrap_or(i32::MAX);
-        if !(extent.min_section_y..extent.min_section_y.saturating_add(sections)).contains(&at[1]) {
+        let sections = i32::try_from(extent.sections().get()).unwrap_or(i32::MAX);
+        if !(extent.min_section_y()..extent.min_section_y().saturating_add(sections))
+            .contains(&at[1])
+        {
             return true;
         }
         if !self.surrounded(ColumnPos::new(at[0], at[2]), store) {
@@ -273,8 +275,8 @@ impl Loader {
                 if !self.surrounded(column, store) {
                     continue;
                 }
-                for step in 0..extent.sections {
-                    let at = [column.x, extent.min_section_y + step as i32, column.z];
+                for step in 0..extent.sections().get() {
+                    let at = [column.x, extent.min_section_y() + step as i32, column.z];
                     if self.sections.resident(at).is_none() && self.meshable(at, store) {
                         self.enqueue(at, focus);
                     }
@@ -1332,10 +1334,7 @@ pub(crate) mod tests {
     }
 
     fn a_section_is_queued_when_the_last_of_its_neighbours_arrives_not_when_it_does() {
-        let extent = ColumnLayout {
-            min_section_y: 0,
-            sections: 1,
-        };
+        let extent = ColumnLayout::new(0, 1).expect("a column extent");
         let stone = || stone_column(1);
 
         let mut loader = loader();
@@ -1387,10 +1386,7 @@ pub(crate) mod tests {
 
         let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
         let mut store = ColumnStore::default();
-        store.enter(ColumnLayout {
-            min_section_y: 0,
-            sections: 1,
-        });
+        store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
         for x in -1..=1 {
             for z in -1..=1 {
                 let section = Section {
@@ -1506,10 +1502,7 @@ pub(crate) mod tests {
         let mut loader = loader();
         let mut drawn = Messages::<SectionDrawn>::default();
         let mut store = ColumnStore::default();
-        store.enter(ColumnLayout {
-            min_section_y: 0,
-            sections: 1,
-        });
+        store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
         for x in -1..=1 {
             for z in -1..=1 {
                 store.insert(ColumnPos::new(x, z), stone());
@@ -1561,10 +1554,7 @@ pub(crate) mod tests {
         let mut loader = loader();
         let mut drawn = Messages::<SectionDrawn>::default();
         let mut store = ColumnStore::default();
-        store.enter(ColumnLayout {
-            min_section_y: 0,
-            sections: 1,
-        });
+        store.enter(ColumnLayout::new(0, 1).expect("a column extent"));
 
         let pos = ColumnPos::new(0, 0);
         store.insert(

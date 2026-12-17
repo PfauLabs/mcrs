@@ -7,6 +7,7 @@ use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId};
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource_id::TagId;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{LocalPos, SectionPos};
 use std::sync::Arc;
 
@@ -96,13 +97,14 @@ pub struct ColumnHeightmapSet {
 }
 
 impl ColumnHeightmapSet {
-    pub fn new(height: u32, min_y: i32) -> Option<Self> {
-        Some(Self {
-            surface: SurfaceHeightmap(ColumnHeights::new(height, min_y)?),
-            solid: SolidHeightmap(ColumnHeights::new(height, min_y)?),
-            motion: MotionHeightmap(ColumnHeights::new(height, min_y)?),
-            no_leaves: NoLeavesHeightmap(ColumnHeights::new(height, min_y)?),
-        })
+    pub fn new(layout: ColumnLayout) -> Self {
+        let (height, min_y) = (layout.height(), layout.min_y());
+        Self {
+            surface: SurfaceHeightmap(ColumnHeights::new(height, min_y)),
+            solid: SolidHeightmap(ColumnHeights::new(height, min_y)),
+            motion: MotionHeightmap(ColumnHeights::new(height, min_y)),
+            no_leaves: NoLeavesHeightmap(ColumnHeights::new(height, min_y)),
+        }
     }
 
     pub fn set(&mut self, kinds: HeightmapKinds, x: usize, z: usize, y: i32) {
@@ -185,11 +187,11 @@ pub fn apply_write(
 
 pub fn build_column_heightmaps(
     sections: &[Option<(BlockPalette, BiomePalette)>],
-    y_sections: &[i32],
+    layout: ColumnLayout,
     predicates: &HeightmapPredicates,
-) -> Option<ColumnHeightmapSet> {
+) -> ColumnHeightmapSet {
     descend(
-        y_sections,
+        layout,
         HeightmapKinds::all(),
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
@@ -200,20 +202,20 @@ pub fn build_column_heightmaps(
 }
 
 pub fn build_dense_heightmaps<'a>(
-    y_sections: &[i32],
+    layout: ColumnLayout,
     wanted: HeightmapKinds,
     section: impl Fn(usize) -> &'a [VoxelId],
     predicates: &HeightmapPredicates,
 ) -> Option<ColumnHeightmapSet> {
-    if (0..y_sections.len()).any(|index| section(index).len() != LocalPos::COUNT) {
+    if (0..layout.sections().get() as usize).any(|index| section(index).len() != LocalPos::COUNT) {
         return None;
     }
-    descend(
-        y_sections,
+    Some(descend(
+        layout,
         wanted,
         |index| Some(SectionCells::Dense(section(index))),
         predicates,
-    )
+    ))
 }
 
 fn uniform(cells: &[VoxelId]) -> Option<VoxelId> {
@@ -266,33 +268,28 @@ impl SectionCells<'_> {
 }
 
 fn descend<'a>(
-    y_sections: &[i32],
+    layout: ColumnLayout,
     wanted: HeightmapKinds,
     section: impl Fn(usize) -> Option<SectionCells<'a>>,
     predicates: &HeightmapPredicates,
-) -> Option<ColumnHeightmapSet> {
-    let first = *y_sections.first()?;
-    let last = *y_sections.last()?;
-    let min_y = first * SectionPos::SIZE as i32;
-    let height = ((last - first + 1) * SectionPos::SIZE as i32) as u32;
-
-    let mut set = ColumnHeightmapSet::new(height, min_y)?;
+) -> ColumnHeightmapSet {
+    let mut set = ColumnHeightmapSet::new(layout);
     let mut open = [wanted; SectionPos::AREA];
     scan_down(
         &mut set,
         &mut open,
         SectionPos::AREA,
-        y_sections,
+        layout,
         section,
         predicates,
     );
-    Some(set)
+    set
 }
 
 pub fn rebuild_column_heightmaps(
     maps: &mut ColumnHeightmapSet,
     sections: &[Option<(BlockPalette, BiomePalette)>],
-    y_sections: &[i32],
+    layout: ColumnLayout,
     predicates: &HeightmapPredicates,
     touched: &[bool; SectionPos::AREA],
 ) {
@@ -318,7 +315,7 @@ pub fn rebuild_column_heightmaps(
         maps,
         &mut open,
         remaining,
-        y_sections,
+        layout,
         |index| {
             let (blocks, _) = sections.get(index)?.as_ref()?;
             Some(SectionCells::Palette(&blocks.0))
@@ -331,11 +328,11 @@ fn scan_down<'a>(
     set: &mut ColumnHeightmapSet,
     open: &mut [HeightmapKinds; SectionPos::AREA],
     mut remaining: usize,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     section: impl Fn(usize) -> Option<SectionCells<'a>>,
     predicates: &HeightmapPredicates,
 ) {
-    for (index, &section_y) in y_sections.iter().enumerate().rev() {
+    for (index, section_y) in layout.section_ys().enumerate().rev() {
         if remaining == 0 {
             break;
         }

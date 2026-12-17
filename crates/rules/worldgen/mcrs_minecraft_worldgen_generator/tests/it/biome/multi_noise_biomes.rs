@@ -2,6 +2,7 @@ use mcrs_minecraft_biome::source::MultiNoiseBiomeEntry;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{preset_ids, registry_numbered_as};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -60,8 +61,8 @@ impl BiomeNames for NameList {
     }
 }
 
-fn y_sections() -> Vec<i32> {
-    (-4..20).collect()
+fn layout() -> Checked<ColumnLayout> {
+    ColumnLayout::new(-4, 24).or_fault("the overworld extent")
 }
 
 #[test]
@@ -98,14 +99,14 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
     table: &MultiNoiseBiomeTable,
     ids: &HashMap<String, u8>,
 ) -> Checked {
-    let sections = y_sections();
+    let sections = layout()?;
 
     let palettes = multi_noise_palettes(
         router,
         table,
         None,
         ColumnPos::new(0, 0),
-        &sections,
+        sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
     )?;
@@ -114,13 +115,13 @@ fn a_column_carries_its_cave_biome_under_its_surface_biome(
         table,
         None,
         ColumnPos::new(0, 0),
-        &sections,
+        sections,
         &mut BiomeBuffers::default(),
     )?;
-    let first = *sections.first().or_fault("the column has sections")?;
+    let first = sections.min_section_y();
     let column: Vec<u8> = sections
-        .iter()
-        .map(|&section_y| grid.get(1, (section_y - first) * 4, 1))
+        .section_ys()
+        .map(|section_y| grid.get(1, (section_y - first) * 4, 1))
         .collect();
     let distinct: std::collections::BTreeSet<u8> = column.iter().copied().collect();
     let mut stored = std::collections::BTreeSet::new();
@@ -327,16 +328,16 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     )
     .expect("the overworld preset resolves");
     a_column_carries_its_cave_biome_under_its_surface_biome(&router, &table, &ids)?;
-    let sections = y_sections();
+    let sections = layout()?;
     let (chunk_x, chunk_z) = (26, 90);
-    let first = sections[0];
+    let first = sections.min_section_y();
 
     let palettes = multi_noise_palettes(
         &router,
         &table,
         None,
         ColumnPos::new(chunk_x, chunk_z),
-        &sections,
+        sections,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
     )?;
@@ -345,13 +346,13 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
         &table,
         None,
         ColumnPos::new(chunk_x, chunk_z),
-        &sections,
+        sections,
         &mut BiomeBuffers::default(),
     )
     .expect("the multi-noise path builds a grid");
     assert_eq!(
         grid.volume.size(),
-        IVec3::new(6, sections.len() as i32 * 4, 6)
+        IVec3::new(6, sections.sections().get() as i32 * 4, 6)
     );
     assert_eq!(
         grid.volume.min_block(),
@@ -369,13 +370,13 @@ fn the_grid_rings_the_column_by_one_quart_cell() -> Checked {
     let zoom_seed = obfuscate_seed(router.world_seed as i64);
     let min = grid.volume.min_block();
     let origin = IVec3::new(min.x >> 2, min.y >> 2, min.z >> 2);
-    let (first_row, last_row) = (first * 4, sections[sections.len() - 1] * 4 + 3);
+    let (first_row, last_row) = (first * 4, sections.max_section_y() * 4 + 3);
     let plain_pick = |block: BlockPos| {
         let quart = quart_cell(zoom_seed, block);
         let row = quart.y.clamp(first_row, last_row) - origin.y;
         grid.get(quart.x - origin.x, row, quart.z - origin.z)
     };
-    for (index, &section_y) in sections.iter().enumerate() {
+    for (index, section_y) in sections.section_ys().enumerate() {
         for y in 0..16 {
             for z in 0..16 {
                 for x in 0..16 {
@@ -416,12 +417,9 @@ fn column_quarts_sampled_alone(
     router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &MultiNoiseBiomeTable,
     col: ColumnPos,
-    sections: &[i32],
+    sections: ColumnLayout,
 ) -> Checked<(SampleGrid, Vec<u8>)> {
-    let (&first, &last) = sections
-        .first()
-        .zip(sections.last())
-        .or_fault("the column has sections")?;
+    let (first, last) = (sections.min_section_y(), sections.max_section_y());
     let height = (last - first + 1) * 4;
     let volume = SampleGrid::new(
         IVec3::new(6, height, 6),
@@ -457,7 +455,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() -> Checked {
         biomes_of(&registry_numbered_as(&ids).unwrap()).unwrap(),
     )
     .expect("the overworld preset resolves");
-    let sections = y_sections();
+    let sections = layout()?;
     let full: Vec<ColumnPos> = (0..16)
         .map(|at| ColumnPos::new(-8 + at / 4, 4 + at % 4))
         .collect();
@@ -474,13 +472,13 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() -> Checked {
                 &router,
                 &table,
                 group.iter().copied(),
-                &sections,
+                sections,
                 &mut BiomeBuffers::default(),
             )
             .unwrap();
             for &col in group {
                 let grid = BiomeGrid::from_window(climate.window(col).unwrap());
-                let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, &sections)?;
+                let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, sections)?;
                 assert_eq!(grid.volume, volume, "seed {seed} column {col:?}");
                 assert!(
                     grid.ids == ids,
@@ -501,7 +499,7 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
     )
     .expect("the overworld preset resolves");
     let router = build_settings_router("overworld", 0).unwrap().router;
-    let sections = y_sections();
+    let sections = layout().unwrap();
     for (columns, refused) in [
         (
             [ColumnPos::new(0, 0), ColumnPos::new(256, 256)],
@@ -520,7 +518,7 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
             &router,
             &table,
             columns,
-            &sections,
+            sections,
             &mut BiomeBuffers::default(),
         );
         assert!(
@@ -531,7 +529,7 @@ fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
 }
 
 #[test]
-fn a_column_that_cannot_be_sampled_reports_its_cause_instead_of_no_sections() {
+fn a_column_past_the_block_coordinate_range_is_declined() {
     let ids = preset_ids();
     let table = MultiNoiseBiomeTable::of_preset(
         Preset::Overworld,
@@ -540,34 +538,16 @@ fn a_column_that_cannot_be_sampled_reports_its_cause_instead_of_no_sections() {
     .expect("the overworld preset resolves");
     let biomes = ColumnBiomes::MultiNoise(Arc::new(table));
     let router = build_settings_router("overworld", 0).unwrap().router;
-    let sections = y_sections();
-    for (col, y_sections, refused) in [
-        (
-            ColumnPos::new(0, 0),
-            &[][..],
-            ClimateSampleError::NoSections,
-        ),
-        (
-            ColumnPos::new(i32::MAX, 0),
-            &sections[..],
-            ClimateSampleError::OutOfRange,
-        ),
-    ] {
-        let palettes = column_biome_palettes(
-            &router,
-            &biomes,
-            None,
-            col,
-            y_sections,
-            &mut FiddleCache::default(),
-            &mut BiomeBuffers::default(),
-        );
-        assert!(
-            matches!(palettes, Err(error) if error == refused),
-            "{col:?} {}",
-            y_sections.len()
-        );
-    }
+    let palettes = column_biome_palettes(
+        &router,
+        &biomes,
+        None,
+        ColumnPos::new(i32::MAX, 0),
+        layout().unwrap(),
+        &mut FiddleCache::default(),
+        &mut BiomeBuffers::default(),
+    );
+    assert!(matches!(palettes, Err(ClimateSampleError::OutOfRange)));
 }
 
 #[test]
@@ -637,14 +617,14 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     })
     .unwrap()
     .router;
-    let sections: Vec<i32> = (-4..20).collect();
+    let sections = ColumnLayout::new(-4, 24).expect("a column extent");
     let left = ColumnPos::new(0, 0);
     let right = ColumnPos::new(1, 0);
     let group = ClimateBox::sample(
         &router,
         &table,
         [left, right],
-        &sections,
+        sections,
         &mut BiomeBuffers::default(),
     )
     .unwrap();
@@ -652,7 +632,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         &router,
         &table,
         [right],
-        &sections,
+        sections,
         &mut BiomeBuffers::default(),
     )
     .unwrap();

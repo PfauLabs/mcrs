@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, Generat
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::{
@@ -547,7 +548,7 @@ impl GenerationStage {
             self.forgotten.push(col);
             return None;
         };
-        let bottom = merged.y_sections.first().copied().unwrap_or(0);
+        let bottom = merged.layout.min_section_y();
         let sections: Option<Vec<StoredSection>> = self
             .rows
             .clone()
@@ -910,7 +911,7 @@ impl GenerationStage {
         }
         let ctx = Arc::clone(ctx);
         let mut worker = Some(self.warmest_fill_worker(&fills));
-        let mut column = Some(self.pooled_column());
+        let mut column = Some(self.pooled_column(ctx.terrain.layout));
         let mut task = Some(self.pool.spawn(async move {
             let mut fill_group = FillGroup::default();
             let mut current = None;
@@ -989,10 +990,10 @@ impl GenerationStage {
         }
     }
 
-    fn pooled_column(&mut self) -> ColumnBlocks {
+    fn pooled_column(&mut self, layout: ColumnLayout) -> ColumnBlocks {
         self.column_pool
             .pop()
-            .unwrap_or_else(|| ColumnBlocks::new(&[]))
+            .unwrap_or_else(|| ColumnBlocks::new(layout))
     }
 
     fn warmest_fill_worker(&mut self, fills: &[GroupFill]) -> FillWorker {
@@ -1179,7 +1180,7 @@ impl GenerationStage {
                     None => Vec::new(),
                 };
                 let ctx = Arc::clone(ctx);
-                let mut column = self.pooled_column();
+                let mut column = self.pooled_column(ctx.terrain.layout);
                 let mut buffers = self.place_pool.pop().unwrap_or_default();
                 self.spawn(step, v, Stage::Running(rung as u8), async move {
                     let inputs = ctx.terrain.region_inputs();

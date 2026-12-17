@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_heightmap::*;
-use mcrs_minecraft_volume::SectionBlocksMut;
+use mcrs_minecraft_volume::{ColumnLayout, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use std::sync::OnceLock;
 
@@ -93,13 +93,13 @@ fn water_and_leaves_land_where_the_lattice_says() {
 
 fn naive_heightmaps(
     sections: &[Option<(BlockPalette, BiomePalette)>],
-    y_sections: &[i32],
+    layout: ColumnLayout,
     table: &HeightmapPredicates,
 ) -> Option<ColumnHeightmapSet> {
-    let first = *y_sections.first()?;
-    let last = *y_sections.last()?;
-    let min_y = first * 16;
-    let mut set = ColumnHeightmapSet::new(((last - first + 1) * 16) as u32, min_y)?;
+    let first = layout.min_section_y();
+    let last = layout.max_section_y();
+    let min_y = layout.min_y();
+    let mut set = ColumnHeightmapSet::new(layout);
     for kind in [
         HeightmapKinds::SURFACE,
         HeightmapKinds::SOLID,
@@ -142,8 +142,8 @@ fn assert_same(built: &ColumnHeightmapSet, expected: &ColumnHeightmapSet, what: 
     }
 }
 
-fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, Vec<i32>)> {
-    let y_sections = vec![0, 1, 2, 3];
+fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, ColumnLayout)> {
+    let layout = ColumnLayout::new(0, 4)?;
     let mut sections: Vec<Option<(BlockPalette, BiomePalette)>> =
         vec![Some((BlockPalette::default(), BiomePalette::default())); 4];
 
@@ -206,15 +206,15 @@ fn sample_column() -> Option<(Vec<Option<(BlockPalette, BiomePalette)>>, Vec<i32
         }
     }
 
-    Some((sections, y_sections))
+    Some((sections, layout))
 }
 
 #[test]
 fn the_fused_pass_matches_the_naive_scan() {
     let table = predicates().unwrap();
-    let (sections, y_sections) = sample_column().unwrap();
-    let built = build_column_heightmaps(&sections, &y_sections, table).expect("a built column");
-    let expected = naive_heightmaps(&sections, &y_sections, table).unwrap();
+    let (sections, layout) = sample_column().unwrap();
+    let built = build_column_heightmaps(&sections, layout, table);
+    let expected = naive_heightmaps(&sections, layout, table).unwrap();
     assert_same(&built, &expected, "sample column");
 
     assert_eq!(built.surface.0.get(0, 0), 40);
@@ -238,17 +238,17 @@ fn the_fused_pass_matches_the_naive_scan() {
 #[test]
 fn an_empty_column_reports_its_floor() {
     let table = predicates().unwrap();
-    let y_sections = vec![-4, -3];
+    let layout = ColumnLayout::new(-4, 2).expect("a column extent");
     let sections: Vec<Option<(BlockPalette, BiomePalette)>> =
         vec![Some((BlockPalette::default(), BiomePalette::default())); 2];
-    let built = build_column_heightmaps(&sections, &y_sections, table).expect("a built column");
+    let built = build_column_heightmaps(&sections, layout, table);
     assert_eq!(built.surface.0.get(7, 9), -64);
     assert_eq!(built.motion.0.get(7, 9), -64);
 }
 
 fn spawn_column(
     sections: &[Option<(BlockPalette, BiomePalette)>],
-    y_sections: &[i32],
+    layout: ColumnLayout,
 ) -> Option<(App, Entity, Vec<Entity>)> {
     use mcrs_minecraft_engine_section::{
         ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, Ticking,
@@ -262,15 +262,12 @@ fn spawn_column(
         update_column_heightmaps.run_if(resource_exists::<BlockHeightmapPredicates>),
     );
 
-    let first = *y_sections.first()?;
-    let height = ((*y_sections.last()? - first + 1) * 16) as u32;
-    let min_y = first * 16;
+    let first = layout.min_section_y();
+    let height = layout.height().get();
+    let min_y = layout.min_y();
     let slot = |entity| ColumnSlot { entity };
 
-    let other_column = app
-        .world_mut()
-        .spawn(ColumnHeightmapSet::new(height, min_y)?)
-        .id();
+    let other_column = app.world_mut().spawn(ColumnHeightmapSet::new(layout)).id();
     let mut other_index = ColumnIndex::default();
     other_index.insert(ColumnPos::new(0, 0), slot(other_column));
     app.world_mut().spawn((
@@ -286,8 +283,8 @@ fn spawn_column(
     let mut section_index = SectionIndex::new();
     let section_entities: Vec<Entity> = sections
         .iter()
-        .zip(y_sections)
-        .map(|(section, &section_y)| {
+        .zip(layout.section_ys())
+        .map(|(section, section_y)| {
             let blocks = section.as_ref().map(|(b, _)| b.clone()).unwrap_or_default();
             let states = section_states(&blocks, corpus().state_count());
             let entity = app.world_mut().spawn(InDimension(dim)).id();
@@ -298,13 +295,13 @@ fn spawn_column(
         })
         .collect();
 
-    let mut chunks = ColumnSections::new(first, y_sections.len());
-    for (&section_y, &entity) in y_sections.iter().zip(&section_entities) {
+    let mut chunks = ColumnSections::new(first, layout.sections().get() as usize);
+    for (section_y, &entity) in layout.section_ys().zip(&section_entities) {
         chunks.set_loaded(section_y, entity);
     }
     let column = app
         .world_mut()
-        .spawn((chunks, ColumnHeightmapSet::new(height, min_y)?))
+        .spawn((chunks, ColumnHeightmapSet::new(layout)))
         .id();
     let mut index = ColumnIndex::default();
     index.insert(ColumnPos::new(0, 0), slot(column));
@@ -335,12 +332,12 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
     use mcrs_minecraft_random_tick::BlockUpdateFlags;
 
     let table = predicates().unwrap();
-    let (mut sections, y_sections) = sample_column().unwrap();
-    let (mut app, column, section_entities) = spawn_column(&sections, &y_sections).unwrap();
+    let (mut sections, layout) = sample_column().unwrap();
+    let (mut app, column, section_entities) = spawn_column(&sections, layout).unwrap();
     write_maps(
         &mut app,
         column,
-        &build_column_heightmaps(&sections, &y_sections, table).unwrap(),
+        &build_column_heightmaps(&sections, layout, table),
     );
 
     let air = VoxelId::default();
@@ -384,7 +381,7 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
         });
         app.update();
 
-        let rebuilt = build_column_heightmaps(&sections, &y_sections, table).unwrap();
+        let rebuilt = build_column_heightmaps(&sections, layout, table);
         assert_same(
             &read_maps(&app, column).unwrap(),
             &rebuilt,
@@ -427,10 +424,10 @@ fn priming_merges_partial_ranges_with_max() {
         .unwrap()
         .insert(ColumnPos::new(2, -3), slot(column));
 
-    let mut upper = ColumnHeightmapSet::new(64, 64).unwrap();
+    let mut upper = ColumnHeightmapSet::new(ColumnLayout::new(4, 4).expect("a column extent"));
     upper.surface.0.set(1, 1, 90);
     upper.solid.0.set(1, 1, 64);
-    let mut lower = ColumnHeightmapSet::new(64, 0).unwrap();
+    let mut lower = ColumnHeightmapSet::new(ColumnLayout::new(0, 4).expect("a column extent"));
     lower.surface.0.set(1, 1, 30);
     lower.solid.0.set(1, 1, 12);
 
@@ -463,7 +460,7 @@ fn priming_merges_partial_ranges_with_max() {
 
 #[test]
 fn heightmap_set_get_round_trip() {
-    let mut h = ColumnHeights::new(384, -64).unwrap();
+    let mut h = ColumnHeights::new(core::num::NonZeroU32::new(384).unwrap(), -64);
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let y = (z * SectionPos::SIZE + x) as i32 - 64;
@@ -480,7 +477,7 @@ fn heightmap_set_get_round_trip() {
 
 #[test]
 fn heightmap_packs_entries_lowest_index_in_lowest_bits() {
-    let mut h = ColumnHeights::new(384, 0).unwrap();
+    let mut h = ColumnHeights::new(core::num::NonZeroU32::new(384).unwrap(), 0);
     h.set(0, 0, 5);
     h.set(1, 0, 10);
     h.set(2, 0, 15);

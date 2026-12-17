@@ -27,7 +27,7 @@ impl WorldView<'_, '_> {
         let (index, config) = self.dimensions.get(dimension).ok()?;
         Some(DimensionView {
             index,
-            layout: layout(config),
+            layout: layout(config)?,
         })
     }
 }
@@ -36,18 +36,15 @@ impl WorldViewMut<'_, '_> {
     pub fn get_mut(&mut self, dimension: Entity) -> Option<DimensionViewMut<'_>> {
         let (index, config) = self.dimensions.get_mut(dimension).ok()?;
         Some(DimensionViewMut {
-            layout: layout(config),
+            layout: layout(config)?,
             index: index.into_inner(),
             random_ticks: self.random_ticks.as_deref_mut(),
         })
     }
 }
 
-fn layout(config: &DimensionTypeConfig) -> ColumnLayout {
-    ColumnLayout {
-        min_section_y: config.min_y >> SectionPos::BITS,
-        sections: config.section_count,
-    }
+fn layout(config: &DimensionTypeConfig) -> Option<ColumnLayout> {
+    ColumnLayout::new(config.min_y >> SectionPos::BITS, config.section_count)
 }
 
 pub struct DimensionView<'a> {
@@ -74,7 +71,7 @@ impl DimensionViewMut<'_> {
 fn bounds(layout: ColumnLayout) -> BoundingBox {
     let top = layout
         .min_y()
-        .saturating_add_unsigned(layout.height())
+        .saturating_add_unsigned(layout.height().get())
         .saturating_sub(1);
     BoundingBox {
         min: BlockPos::new(i32::MIN, layout.min_y(), i32::MIN),

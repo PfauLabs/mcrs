@@ -844,7 +844,9 @@ mod tests {
             .world_mut()
             .spawn((
                 ColumnSections::new(0, 0),
-                ColumnHeightmapSet::new(16, 0).unwrap(),
+                ColumnHeightmapSet::new(
+                    mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
+                ),
             ))
             .id();
         let dim = spawn_waiting_dimension(&mut app, waiting, column);

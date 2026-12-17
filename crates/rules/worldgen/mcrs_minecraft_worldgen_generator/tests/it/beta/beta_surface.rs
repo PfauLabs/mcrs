@@ -1,3 +1,4 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::ColumnPos;
@@ -30,20 +31,20 @@ fn beta_surface_bedrock_matches_back2beta_oracle() {
 
     let chunk_x = 0i32;
     let chunk_z = 0i32;
-    let y_sections: Vec<i32> = (0..8).collect();
+    let layout = ColumnLayout::new(0, 8).expect("a column extent");
     let mut sections = generate_column(
         chunk_x,
         chunk_z,
-        &y_sections,
+        layout,
         &router,
         &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(&biome_source),
-        &mut ColumnBlocks::new(&[]),
+        &mut ColumnBlocks::new(layout),
         &mut FillWorker::default(),
     )
     .expect("the column samples its biomes");
 
     let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(chunk_x, chunk_z);
-    let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
+    let mut column = ColumnBlocks::from_sections(&sections, layout);
     apply_beta_surface(
         &mut column,
         ColumnPos::new(chunk_x, chunk_z),
@@ -144,7 +145,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
     );
 
     let rust_stone_top_y = |sections: &GeneratedSections, lx: i32, lz: i32| -> Option<i32> {
-        let y_sections: Vec<i32> = (0..8).collect();
+        let layout = ColumnLayout::new(0, 8).expect("a column extent");
         for sy in (0..8i32).rev() {
             let si = sy as usize;
             if let Some(Some((blocks, _))) = sections.get(si) {
@@ -156,7 +157,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
                 }
             }
         }
-        let _ = y_sections;
+        let _ = layout;
         None
     };
 
@@ -171,7 +172,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
 
     let router = build_beta_router().unwrap();
     let (biome_source, _) = build_beta_biome_source().unwrap();
-    let y_sections: Vec<i32> = (0..8).collect();
+    let layout = ColumnLayout::new(0, 8).expect("a column extent");
 
     let corpus_map: std::collections::HashMap<(i32, i32), &[u8]> = corpus
         .columns
@@ -195,12 +196,12 @@ fn beta_terrain_height_matches_back2beta_oracle() {
             generate_column(
                 cx,
                 cz,
-                &y_sections,
+                layout,
                 &router,
                 &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
                     &biome_source,
                 ),
-                &mut ColumnBlocks::new(&[]),
+                &mut ColumnBlocks::new(layout),
                 &mut FillWorker::default(),
             )
             .expect("the column samples its biomes")

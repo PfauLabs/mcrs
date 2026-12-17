@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -52,7 +53,7 @@ fn overworld() -> Checked<StructureIndex> {
         heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         Arc::default(),
         Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        &(-4..20).collect::<Vec<i32>>(),
+        ColumnLayout::new(-4, 24).or_fault("the overworld extent")?,
     )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }
@@ -80,7 +81,7 @@ fn plains_villages() -> Checked<StructureIndex> {
         heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         Arc::default(),
         Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        &(-4..20).collect::<Vec<i32>>(),
+        ColumnLayout::new(-4, 24).or_fault("the overworld extent")?,
     )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }

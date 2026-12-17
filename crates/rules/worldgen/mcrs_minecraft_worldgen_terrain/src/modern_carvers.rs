@@ -621,6 +621,7 @@ pub fn whole_climate_space() -> ParameterPoint {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_noise::sample_grid::GridStep;
+    use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
     use mcrs_minecraft_worldgen_fixtures::worldgen_dir;
     use std::sync::Arc;
@@ -652,8 +653,8 @@ mod tests {
         }
     }
 
-    fn y_sections() -> Vec<i32> {
-        (-4..20).collect()
+    fn layout() -> ColumnLayout {
+        ColumnLayout::new(-4, 24).expect("the overworld extent")
     }
 
     fn horizontal() -> impl Iterator<Item = (i32, i32)> {
@@ -661,8 +662,7 @@ mod tests {
     }
 
     fn stone_column() -> (ColumnBlocks, VoxelId, VoxelId) {
-        let sections = y_sections();
-        let mut column = ColumnBlocks::new(&sections);
+        let mut column = ColumnBlocks::new(layout());
         let stone: VoxelId = corpus()
             .default_state("minecraft:stone")
             .unwrap()
@@ -673,7 +673,7 @@ mod tests {
             .unwrap()
             .number()
             .into();
-        for (index, &section_y) in sections.iter().enumerate() {
+        for (index, section_y) in layout().section_ys().enumerate() {
             for y in 0..16 {
                 for (x, z) in horizontal() {
                     let world_y = section_y * 16 + y;
@@ -719,7 +719,7 @@ mod tests {
             carvers_of(biome).unwrap()
         });
         let block_ids = ids();
-        let sections = y_sections();
+        let sections = layout();
         let mut plan_buffers = PlanBuffers::default();
 
         let mut fluid_ws = Workspace::new();
@@ -761,9 +761,9 @@ mod tests {
             let mut barrier = point_barrier(&terrain, &mut oracle_ws);
             let mut freed = 0;
             let heights = sections
-                .iter()
+                .section_ys()
                 .enumerate()
-                .flat_map(|(index, &section_y)| (0..16).map(move |y| (index, section_y * 16 + y)));
+                .flat_map(|(index, section_y)| (0..16).map(move |y| (index, section_y * 16 + y)));
             for (index, world_y) in heights {
                 for (x, z) in horizontal() {
                     let state = column.get(x, world_y, z).unwrap();

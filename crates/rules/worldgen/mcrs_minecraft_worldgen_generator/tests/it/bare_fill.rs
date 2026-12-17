@@ -1,3 +1,4 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -10,7 +11,7 @@ use mcrs_voxel::ColumnPos;
 pub(crate) fn fill_bare<'a>(
     column: &mut ColumnBlocks,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     terrain: &'a NoiseTerrain,
     cells: &'a mut AquiferCells,
     beard: Option<&Beard>,
@@ -20,7 +21,7 @@ pub(crate) fn fill_bare<'a>(
         column,
         col.x,
         col.z,
-        y_sections,
+        layout,
         terrain,
         cells,
         &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),

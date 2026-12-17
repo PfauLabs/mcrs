@@ -463,14 +463,13 @@ impl Volume for LightWorld {
     }
 
     fn column_layout(&self) -> Option<ColumnLayout> {
-        Some(ColumnLayout {
-            min_section_y: self.bounds.min_section_y,
-            sections: self
-                .bounds
+        ColumnLayout::new(
+            self.bounds.min_section_y,
+            self.bounds
                 .max_section_y
                 .abs_diff(self.bounds.min_section_y)
                 .saturating_add(1),
-        })
+        )
     }
 }
 

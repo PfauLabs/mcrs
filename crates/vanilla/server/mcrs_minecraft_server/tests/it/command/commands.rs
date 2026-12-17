@@ -201,8 +201,10 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
         );
         sections.set_loaded(chunk_y, section);
     }
-    let mut surface =
-        mcrs_minecraft_chunk::ColumnHeights::new(config.height, config.min_y).unwrap();
+    let mut surface = mcrs_minecraft_chunk::ColumnHeights::new(
+        core::num::NonZeroU32::new(config.height).unwrap(),
+        config.min_y,
+    );
     for x in 0..16 {
         for z in 0..16 {
             surface.set(x, z, 64);

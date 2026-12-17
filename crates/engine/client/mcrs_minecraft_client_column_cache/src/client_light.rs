@@ -77,13 +77,13 @@ fn engine_world(
     extent: ColumnLayout,
     sky: bool,
 ) -> (LightWorld, RangeInclusive<i32>) {
-    let max_section_y = extent.min_section_y + extent.sections as i32 - 1;
+    let max_section_y = extent.max_section_y();
     let world = LightWorld::new(
         Arc::clone(registry),
-        LightBounds::new(extent.min_section_y, max_section_y),
+        LightBounds::new(extent.min_section_y(), max_section_y),
     );
     let world = if sky { world } else { world.without_sky() };
-    (world, extent.min_section_y..=max_section_y)
+    (world, extent.min_section_y()..=max_section_y)
 }
 
 pub(crate) fn light_arrived(

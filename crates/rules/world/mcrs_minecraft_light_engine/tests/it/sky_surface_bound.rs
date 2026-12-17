@@ -43,7 +43,10 @@ fn load(world: &mut LightWorld, sections: &[SectionBlocks]) {
 }
 
 fn surface_of(sections: &[SectionBlocks]) -> Arc<ColumnHeights> {
-    let mut surface = ColumnHeights::new((SECTIONS_Y * 16) as u32, 0).unwrap();
+    let mut surface = ColumnHeights::new(
+        core::num::NonZeroU32::new((SECTIONS_Y * 16) as u32).unwrap(),
+        0,
+    );
     for z in 0..SectionPos::SIZE {
         for x in 0..SectionPos::SIZE {
             let mut top = 0;

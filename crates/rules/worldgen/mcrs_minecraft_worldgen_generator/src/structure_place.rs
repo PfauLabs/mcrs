@@ -4,6 +4,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_structure_piece::piece::LiquidSettings;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_feature::placer::{
     ColumnDecoration, DeniedAccesses, Site, WorldGenVolume,
 };
@@ -68,11 +69,8 @@ fn frozen_manifest(
     frozen.manifest(id).ok_or(PlaceError::UnknownTemplate(id))
 }
 
-pub fn column_clip(col: ColumnPos, y_sections: &[i32]) -> BoundingBox {
-    let (first, last) = y_sections
-        .first()
-        .zip(y_sections.last())
-        .map_or((0, 0), |(&first, &last)| (first, last));
+pub fn column_clip(col: ColumnPos, layout: ColumnLayout) -> BoundingBox {
+    let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let min_y = first << SectionPos::BITS;
     let max_y = (last << SectionPos::BITS) + SectionPos::MASK as i32;
     BoundingBox {

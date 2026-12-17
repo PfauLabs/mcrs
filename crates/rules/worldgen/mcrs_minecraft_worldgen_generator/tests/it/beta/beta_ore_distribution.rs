@@ -118,12 +118,12 @@ fn the_region_takes_the_veins_the_box_takes() {
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of(center, |col| {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot(
                 col,
-                &ctx.terrain.y_sections,
+                ctx.terrain.layout,
                 |section_y| (0..8).contains(&section_y).then_some(stone),
                 None,
             )
         });
-    let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
+    let mut column = ColumnBlocks::new(ctx.terrain.layout);
     column.unpack(&snapshots[4].sections);
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
@@ -202,7 +202,7 @@ fn the_populate_feature_is_the_populate_step() {
         mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of(center, |col| {
             mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot(
                 col,
-                &ctx.terrain.y_sections,
+                ctx.terrain.layout,
                 |section_y| (0..8).contains(&section_y).then_some(stone),
                 None,
             )
@@ -210,7 +210,7 @@ fn the_populate_feature_is_the_populate_step() {
 
     let inputs = ctx.terrain.region_inputs();
     let writes = |populate: &dyn Fn(&mut ColumnRegion<'_>)| {
-        let mut column = ColumnBlocks::new(&ctx.terrain.y_sections);
+        let mut column = ColumnBlocks::new(ctx.terrain.layout);
         column.unpack(&snapshots[4].sections);
         let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
         let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();

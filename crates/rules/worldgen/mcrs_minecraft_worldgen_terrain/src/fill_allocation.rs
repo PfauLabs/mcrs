@@ -1,3 +1,4 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use std::sync::LazyLock;
 
 use crate::{FillBuffers, FillCache, FillWorker};
@@ -21,7 +22,7 @@ fn fill(
     worker: &mut FillWorker,
     column: &mut ColumnBlocks,
     terrain: &NoiseTerrain,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     (x, z): (i32, i32),
 ) {
     let FillWorker { buffers, cache } = worker;
@@ -31,38 +32,37 @@ fn fill(
         cells,
         ..
     } = buffers;
-    let filled = cache.fill_column_blocks(
-        column, x, z, y_sections, terrain, cells, None, density, fluid,
-    );
+    let filled =
+        cache.fill_column_blocks(column, x, z, layout, terrain, cells, None, density, fluid);
     std::hint::black_box(&filled.tops);
 }
 
-fn assert_warm_fills_allocate_nothing(terrain: &NoiseTerrain, y_sections: &[i32]) {
+fn assert_warm_fills_allocate_nothing(terrain: &NoiseTerrain, layout: ColumnLayout) {
     let mut worker = FillWorker {
         buffers: FillBuffers::default(),
         cache: FillCache::with_capacity(CACHE_COLUMNS),
     };
-    let mut column = ColumnBlocks::new(&[]);
+    let mut column = ColumnBlocks::new(layout);
     for x in -WARM_RADIUS..WARM_RADIUS {
         for z in -WARM_RADIUS..WARM_RADIUS {
-            fill(&mut worker, &mut column, terrain, y_sections, (x, z));
+            fill(&mut worker, &mut column, terrain, layout, (x, z));
         }
     }
     for at in MEASURED_COLUMNS {
         let before = allocations();
-        fill(&mut worker, &mut column, terrain, y_sections, at);
+        fill(&mut worker, &mut column, terrain, layout, at);
         assert_eq!(allocations() - before, 0, "column {at:?} allocated");
     }
 }
 
 #[test]
 fn a_warm_overworld_fill_allocates_nothing_per_column() {
-    let y_sections: Vec<i32> = (-4..20).collect();
-    assert_warm_fills_allocate_nothing(&OVERWORLD, &y_sections);
+    let layout = ColumnLayout::new(-4, 24).expect("the overworld extent");
+    assert_warm_fills_allocate_nothing(&OVERWORLD, layout);
 }
 
 #[test]
 fn a_warm_beta_fill_allocates_nothing_per_column() {
-    let y_sections: Vec<i32> = (0..8).collect();
-    assert_warm_fills_allocate_nothing(&BETA, &y_sections);
+    let layout = ColumnLayout::new(0, 8).expect("eight sections");
+    assert_warm_fills_allocate_nothing(&BETA, layout);
 }

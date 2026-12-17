@@ -31,7 +31,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub struct RegionInputs<'a> {
     pub blocks: &'a BlockDefinitions,
-    pub y_sections: &'a [i32],
+    pub layout: ColumnLayout,
     pub predicates: &'a HeightmapPredicates,
     pub height: HeightContext,
     pub biomes: &'a ColumnBiomes,
@@ -79,12 +79,8 @@ impl<'a> ColumnRegion<'a> {
         writes: &'a mut RegionWrites,
         biome: &'a mut BiomeBuffers,
     ) -> Self {
-        let y_sections = &snapshots[4].y_sections;
-        let layout = ColumnLayout {
-            min_section_y: y_sections.first().copied().unwrap_or(0),
-            sections: y_sections.len() as u32,
-        };
-        writes.cubes.begin(y_sections.len());
+        let layout = snapshots[4].layout;
+        writes.cubes.begin(layout.sections().get() as usize);
         writes.own.clear();
         writes.block_entities.clear();
         writes.entities.clear();
@@ -155,8 +151,12 @@ impl<'a> ColumnRegion<'a> {
     fn stored_biome(&self, p: BlockPos) -> Option<u8> {
         let slot = region_slot(self.center, ColumnPos::new(p.x >> 4, p.z >> 4))?;
         let snapshot = self.snapshots.get(slot)?;
-        let &first = snapshot.y_sections.first()?;
-        let (section, y) = column_cell(first, snapshot.y_sections.len(), p.y);
+        let layout = snapshot.layout;
+        let (section, y) = column_cell(
+            layout.min_section_y(),
+            layout.sections().get() as usize,
+            p.y,
+        );
         let (_, biomes) = snapshot.sections.get(section)?.as_ref()?;
         biomes.0.get((p.x & 15) as usize, y, (p.z & 15) as usize)
     }
@@ -242,7 +242,7 @@ impl Volume for ColumnRegion<'_> {
             ),
             max: BlockPos::new(
                 (self.center.x + 2) * 16 - 1,
-                self.layout.min_y() + self.layout.height() as i32 - 1,
+                self.layout.min_y() + self.layout.height().get() as i32 - 1,
                 (self.center.z + 2) * 16 - 1,
             ),
         }
@@ -467,13 +467,13 @@ impl WorldGenVolume for ColumnRegion<'_> {
             return biome;
         }
         let inputs = self.inputs;
-        let sections = inputs
-            .y_sections
-            .first()
-            .map_or(0..0, |&first| first..first + inputs.y_sections.len() as i32);
-        inputs
-            .biomes
-            .stored_biome_at(inputs.router, self.biome, inputs.zoom_seed, sections, p)
+        inputs.biomes.stored_biome_at(
+            inputs.router,
+            self.biome,
+            inputs.zoom_seed,
+            inputs.layout.section_ys(),
+            p,
+        )
     }
 
     fn extent(&self) -> HeightContext {
@@ -504,7 +504,7 @@ pub fn run_region(
         feature,
         biome,
     } = buffers;
-    column.reset(&centre.y_sections);
+    column.reset(centre.layout);
     column.unpack(&centre.sections);
     let mut region = ColumnRegion::new(snapshots, column, inputs, survive, states, writes, biome);
     decorate(&mut region, feature);

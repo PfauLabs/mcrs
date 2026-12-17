@@ -16,7 +16,7 @@ use mcrs_minecraft_worldgen_seed_map::EndBiomes;
 use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 use mcrs_minecraft_worldgen_terrain::SurfaceStates;
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
+    ColumnGenerator, ColumnProgram, TerrainContext, dimension_layout,
 };
 
 #[test]
@@ -42,7 +42,7 @@ fn the_end_spikes_stand_around_the_origin() {
         mcrs_minecraft_worldgen_corpus_fixtures::support::material_router("end", seed, &registry)
             .unwrap();
     let terrain = Arc::new(terrain);
-    let y_sections = dimension_y_sections(&terrain.router, 0, 16);
+    let layout = dimension_layout(&terrain.router, 0, 16).expect("a column extent");
     let tables = tree_tables("minecraft:the_end", "minecraft:end_spike");
     let program = build_program(&tables, corpus_features(), &registry, seed as i64);
     let decoration = mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::feature_decoration(
@@ -71,7 +71,7 @@ fn the_end_spikes_stand_around_the_origin() {
             },
             terrain,
             material: Some(Arc::new(material)),
-            y_sections,
+            layout,
         },
         decoration,
     );

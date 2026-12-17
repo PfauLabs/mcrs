@@ -33,7 +33,7 @@ pub(crate) fn remove_spent_entities(
 ) {
     let lowest = columns
         .extent()
-        .map(|extent| f64::from(extent.min_section_y) * SectionPos::SIZE as f64 - BELOW_WORLD);
+        .map(|extent| f64::from(extent.min_section_y()) * SectionPos::SIZE as f64 - BELOW_WORLD);
     let below_world = |outcome: &StepOutcome| lowest.is_some_and(|lowest| outcome.start.y < lowest);
     for (entity, client, outcome, data, fuse, stack) in &entities {
         if !outcome.is_of(tick.0) {

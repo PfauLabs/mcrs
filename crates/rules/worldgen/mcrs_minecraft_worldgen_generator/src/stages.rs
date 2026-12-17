@@ -67,7 +67,7 @@ impl DimensionWorldgen {
         let climate = biome_climates(&tables.features.climate, inputs.registries)
             .map_err(PlanError::FeatureProgram)?;
         let terrain = TerrainPlan::build(inputs, dimension, carvers, &decoration.structures)?
-            .context(min_y, section_count);
+            .context(min_y, section_count)?;
         let structures = StructureIndex::new(
             Arc::clone(&decoration.structures),
             Arc::clone(&terrain.terrain),
@@ -75,7 +75,7 @@ impl DimensionWorldgen {
             terrain.predicates.clone(),
             Arc::clone(&decoration.features.world),
             climate,
-            &terrain.y_sections,
+            terrain.layout,
         )
         .map_err(|error| TerrainPlanError::OriginNeedsSpawn {
             dimension: dimension.clone(),
@@ -255,7 +255,7 @@ impl FeatureDecoration {
         }
 
         let origin = BlockPos::new(col.x * 16, region.inputs().height.min_y, col.z * 16);
-        let clip = column_clip(col, region.inputs().y_sections);
+        let clip = column_clip(col, region.inputs().layout);
         let mut column = ColumnDecoration {
             volume: &mut *region,
             states: world,

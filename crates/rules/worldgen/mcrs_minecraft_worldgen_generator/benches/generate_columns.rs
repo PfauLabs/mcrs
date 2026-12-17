@@ -3,6 +3,7 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 use criterion::{Criterion, criterion_group, criterion_main};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
@@ -12,21 +13,21 @@ use std::hint::black_box;
 
 use mcrs_minecraft_worldgen_corpus_fixtures::support::build_settings_router;
 
-fn y_sections() -> Vec<i32> {
-    (-4..20).collect()
+fn layout() -> ColumnLayout {
+    ColumnLayout::new(-4, 24).unwrap()
 }
 
 fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::NoiseTerrain) {
-    let y = y_sections();
+    let y = layout();
     let mut checksum = 0u64;
     for i in 0..4 {
         let results = generate_column(
             i,
             -i,
-            &y,
+            y,
             terrain,
             &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
-            &mut ColumnBlocks::new(&[]),
+            &mut ColumnBlocks::new(y),
             &mut FillWorker::default(),
         )
         .unwrap();
@@ -50,7 +51,7 @@ fn bench_settings(c: &mut Criterion, label: &str) {
     let terrain = build_settings_router(label, 845).unwrap();
     checksum(label, &terrain);
 
-    let y = y_sections();
+    let y = layout();
     let mut group = c.benchmark_group("generate_column");
     group.sample_size(10);
     group.bench_function(label, |b| {
@@ -61,10 +62,10 @@ fn bench_settings(c: &mut Criterion, label: &str) {
             black_box(generate_column(
                 cx,
                 cz,
-                &y,
+                y,
                 &terrain,
                 &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
-                &mut ColumnBlocks::new(&[]),
+                &mut ColumnBlocks::new(y),
                 &mut FillWorker::default(),
             ))
             .unwrap()

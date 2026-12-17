@@ -104,7 +104,11 @@ impl Column {
         biome_count: usize,
     ) -> Result<Column, ColumnDecodeError> {
         let sections = data
-            .sections(layout.sections as usize, block_state_count, biome_count)
+            .sections(
+                layout.sections().get() as usize,
+                block_state_count,
+                biome_count,
+            )
             .map_err(ColumnDecodeError::Sections)?
             .into_iter()
             .map(|section| {
@@ -131,8 +135,8 @@ impl Column {
             })
             .collect::<Result<_, ColumnDecodeError>>()?;
 
-        let mut column = Column::unlit(layout.min_section_y, sections);
-        let light = unpack_light_data(light, (layout.sections as usize).saturating_add(2))
+        let mut column = Column::unlit(layout.min_section_y(), sections);
+        let light = unpack_light_data(light, (layout.sections().get() as usize).saturating_add(2))
             .map_err(ColumnDecodeError::Light)?;
         column.relight(&light);
         Ok(column)

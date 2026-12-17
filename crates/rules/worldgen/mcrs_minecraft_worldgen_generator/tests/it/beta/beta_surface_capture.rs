@@ -1,4 +1,5 @@
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::LocalPos;
@@ -217,12 +218,12 @@ mod exhaustive {
 
     fn generated_column(
         sections: &[Option<(BlockPalette, BiomePalette)>],
-        y_sections: &[i32],
+        layout: ColumnLayout,
         local_x: i32,
         local_z: i32,
     ) -> Checked<[BlockStateId; 128]> {
         let mut generated = [BlockStateId::AIR; 128];
-        for (si, sy) in y_sections.iter().enumerate() {
+        for (si, sy) in layout.section_ys().enumerate() {
             let Some(Some((blocks, _))) = sections.get(si) else {
                 continue;
             };
@@ -357,7 +358,7 @@ mod exhaustive {
         let (biome_source, _) = build_beta_biome_source().unwrap();
         let biome_table = build_beta_lookup_table();
 
-        let y_sections: Vec<i32> = (0..8).collect();
+        let layout = ColumnLayout::new(0, 8).expect("a column extent");
 
         let mut chunks: BTreeMap<(i32, i32), Vec<&ColumnFixture>> = BTreeMap::new();
         for col in &corpus.columns {
@@ -369,7 +370,7 @@ mod exhaustive {
         let mut total_columns: u64 = 0;
         let mut all_mismatches: Vec<ColumnMismatch> = Vec::new();
         let mut worker = FillWorker::default();
-        let mut generated = ColumnBlocks::new(&[]);
+        let mut generated = ColumnBlocks::new(layout);
 
         for ((cx, cz), fixture_cols) in &chunks {
             let block_x = cx * 16;
@@ -378,7 +379,7 @@ mod exhaustive {
             let mut sections = generate_column(
                 *cx,
                 *cz,
-                &y_sections,
+                layout,
                 &terrain,
                 &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
                     &biome_source,
@@ -388,7 +389,7 @@ mod exhaustive {
             )?;
 
             let mut rng = mcrs_minecraft_worldgen_terrain::beta_surface_rng(*cx, *cz);
-            let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
+            let mut column = ColumnBlocks::from_sections(&sections, layout);
             apply_beta_surface(
                 &mut column,
                 ColumnPos::new(*cx, *cz),
@@ -406,7 +407,7 @@ mod exhaustive {
                 let local_x = fix_col.wx - block_x;
                 let local_z = fix_col.wz - block_z;
 
-                let generated = generated_column(&sections, &y_sections, local_x, local_z)?;
+                let generated = generated_column(&sections, layout, local_x, local_z)?;
 
                 match column_matches(&generated, fix_col, &terrain.router, &biome_table)? {
                     ColumnMatchResult::Match => {}

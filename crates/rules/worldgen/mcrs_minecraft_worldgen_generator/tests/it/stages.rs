@@ -1,6 +1,7 @@
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::{HeightmapPredicates, build_column_heightmaps};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_feature::placer::{DeniedAccesses, Site, StateMask};
 use mcrs_minecraft_worldgen_generator::generator::decoration_seed;
 use mcrs_minecraft_worldgen_generator_fixtures::column_plans::plan_alone;
@@ -10,7 +11,7 @@ use mcrs_minecraft_worldgen_staging::{
 };
 use mcrs_minecraft_worldgen_terrain::BetaCaveBlockIds;
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnGenerator, ColumnProgram, FillGroup, FillWorker, TerrainContext, dimension_y_sections,
+    ColumnGenerator, ColumnProgram, FillGroup, FillWorker, TerrainContext, dimension_layout,
     fill_pooled,
 };
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos};
@@ -45,27 +46,27 @@ fn predicates() -> Checked<HeightmapPredicates> {
     ))
 }
 
-fn flat_snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, fill: VoxelId) -> FilledSnapshot {
+fn flat_snapshot(col: ColumnPos, layout: ColumnLayout, fill: VoxelId) -> FilledSnapshot {
     mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot(
         col,
-        y_sections,
+        layout,
         |_| Some(fill),
         None,
     )
 }
 
-fn region_of(center: ColumnPos, y_sections: &Arc<[i32]>, fill: VoxelId) -> RegionSnapshots {
+fn region_of(center: ColumnPos, layout: ColumnLayout, fill: VoxelId) -> RegionSnapshots {
     mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::region_of(center, |col| {
-        flat_snapshot(col, y_sections, fill)
+        flat_snapshot(col, layout, fill)
     })
 }
 
 #[test]
 fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
-    let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
+    let layout = ColumnLayout::new(0, 2).expect("a column extent");
     let center = ColumnPos::new(-1, 2);
-    let snapshots = region_of(center, &y_sections, VoxelId(1));
-    let mut column = ColumnBlocks::new(&y_sections);
+    let snapshots = region_of(center, layout, VoxelId(1));
+    let mut column = ColumnBlocks::new(layout);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
@@ -131,10 +132,10 @@ fn the_writer_keeps_the_centre_and_routes_the_ring() -> Checked {
 fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     use mcrs_minecraft_worldgen_template_place::witch;
 
-    let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
+    let layout = ColumnLayout::new(0, 2).expect("a column extent");
     let center = ColumnPos::new(-1, 2);
-    let snapshots = region_of(center, &y_sections, VoxelId(1));
-    let mut column = ColumnBlocks::new(&y_sections);
+    let snapshots = region_of(center, layout, VoxelId(1));
+    let mut column = ColumnBlocks::new(layout);
     column.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
@@ -172,7 +173,7 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
     assert!(of(west).writes.is_empty());
 
     let merged = merge_column(
-        flat_snapshot(west, &y_sections, VoxelId(1)),
+        flat_snapshot(west, layout, VoxelId(1)),
         &[Arc::new(ColumnDelta {
             source_rank: rank(center),
             writes: Vec::new(),
@@ -189,9 +190,9 @@ fn an_entity_reaches_the_column_under_it_and_merges_in_once() -> Checked {
 
 #[test]
 fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
-    let y_sections: Arc<[i32]> = Arc::from(vec![0i32]);
+    let layout = ColumnLayout::new(0, 1).expect("a column extent");
     let col = ColumnPos::new(0, 0);
-    let snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
+    let snapshot = flat_snapshot(col, layout, VoxelId(1));
     let cell = cell_index(0, LocalPos::new(5, 6, 7));
     let mut store = StagingStore::default();
     for source in [
@@ -235,10 +236,14 @@ fn a_merge_applies_deltas_in_ascending_rank() -> Checked {
 
 #[test]
 fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -> Checked {
-    let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
+    let layout = ColumnLayout::new(0, 2).expect("a column extent");
     let col = ColumnPos::new(0, 0);
-    let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
-    snapshot.maps = build_column_heightmaps(&snapshot.sections, &y_sections, &predicates()?);
+    let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
+    snapshot.maps = Some(build_column_heightmaps(
+        &snapshot.sections,
+        layout,
+        &predicates()?,
+    ));
     let air = VoxelId(0);
     let writes = vec![
         (cell_index(1, LocalPos::new(5, 15, 7)), air),
@@ -259,8 +264,7 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
         &predicates()?,
         &StateMask::default(),
     );
-    let rebuilt = build_column_heightmaps(&merged.sections, &y_sections, &predicates()?)
-        .expect("the column has sections");
+    let rebuilt = build_column_heightmaps(&merged.sections, layout, &predicates()?);
     let kept = merged.maps.expect("the column keeps its maps");
     assert_eq!(kept.surface.0.get(5, 7), 30);
     for (kept, rebuilt) in [
@@ -276,9 +280,9 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
 
 #[test]
 fn a_merge_carries_the_block_entities_the_snapshot_arrived_with() -> Checked {
-    let y_sections: Arc<[i32]> = Arc::from(vec![0i32]);
+    let layout = ColumnLayout::new(0, 1).expect("a column extent");
     let col = ColumnPos::new(1, -1);
-    let mut snapshot = flat_snapshot(col, &y_sections, VoxelId(1));
+    let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
     let has_block_entity = mcrs_minecraft_worldgen_feature::placer::mask_of([1u16]);
     snapshot.block_entities = vec![GeneratedBlockEntity::Beehive {
         x: 20,
@@ -336,7 +340,7 @@ mod exhaustive {
             );
         let carved = dimension_worldgen(
             TerrainContext {
-                y_sections: dimension_y_sections(&terrain.router, -64, 24),
+                layout: dimension_layout(&terrain.router, -64, 24).expect("a column extent"),
                 blocks: blocks().0.clone(),
                 predicates: heightmap_predicates(blocks(), block_tags().unwrap()),
                 program: ColumnProgram {
@@ -365,7 +369,7 @@ mod exhaustive {
 
         let mut scratch = FillWorker::default();
         let mut group = FillGroup::default();
-        let mut column = ColumnBlocks::new(&[]);
+        let mut column = ColumnBlocks::new(carved.terrain.layout);
         let mut opened = 0;
         let columns = (-5..=5).flat_map(|x| (-5..=5).map(move |z| ColumnPos::new(x, z)));
         for col in columns {
@@ -415,10 +419,10 @@ mod exhaustive {
 
 #[test]
 fn a_merge_drops_the_block_entity_of_an_overwritten_block() -> Checked {
-    let y_sections: Arc<[i32]> = Arc::from(vec![4i32]);
+    let layout = ColumnLayout::new(4, 1).expect("a column extent");
     let col = ColumnPos::new(0, 0);
     let (stone, chest) = (VoxelId(1), VoxelId(2));
-    let snapshot = flat_snapshot(col, &y_sections, stone);
+    let snapshot = flat_snapshot(col, layout, stone);
     let at = BlockPos::new(3, 70, 5);
     let cell = cell_index(0, LocalPos::from(at));
     let entity =

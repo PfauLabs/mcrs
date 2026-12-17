@@ -61,7 +61,7 @@ pub(crate) fn decorate_region(
     centre: ColumnPos,
     radius: i32,
 ) -> Checked<BTreeMap<ColumnPos, Census>> {
-    let (ctx, y_sections) = tree_dimension(biome, placed_id, seed);
+    let (ctx, layout) = tree_dimension(biome, placed_id, seed);
     let logs = tag_states("minecraft:logs")?;
     let leaves = tag_states("minecraft:leaves")?;
     let region = generate_area(
@@ -72,7 +72,7 @@ pub(crate) fn decorate_region(
         ColumnPos::new(centre.x + radius, centre.z + radius),
     )?;
 
-    let height = y_sections.len() * 16;
+    let height = (layout.sections().get() as usize) * 16;
     let mut censuses = BTreeMap::new();
     for (col, merged) in region {
         let mut column = vec![VoxelId::default(); height * 256];

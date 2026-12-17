@@ -2,6 +2,7 @@ use super::super::fault::Checked;
 use super::super::fault::Fault;
 use super::super::fault::OrFault;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_seed_map::HeightProbe;
 use mcrs_voxel::ColumnPos;
 use std::sync::Arc;
@@ -197,9 +198,11 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> Checked<Structure
         heightmap_predicates(blocks(), block_tags().or_fault("the block tags")?),
         Arc::clone(mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states()),
         Arc::clone(corpus_climate().or_fault("the corpus climate")?),
-        &((dimension.accessor_min_y >> 4)
-            ..((dimension.accessor_min_y + dimension.accessor_height) >> 4))
-            .collect::<Vec<i32>>(),
+        ColumnLayout::new(
+            dimension.accessor_min_y >> 4,
+            (dimension.accessor_height >> 4) as u32,
+        )
+        .or_fault("the dimension spans sections")?,
     )
     .map_err(|error| Fault::new(format!("the corpus places no set at the origin: {error}")))
 }

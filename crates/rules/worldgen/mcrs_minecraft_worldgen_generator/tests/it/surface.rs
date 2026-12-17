@@ -1,5 +1,6 @@
 use crate::bare_fill::fill_bare;
 use crate::fault::{Checked, OrFault};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
 
 use mcrs_minecraft_registry_fixtures::corpus;
@@ -79,7 +80,7 @@ pub(super) fn surfaced_column(
     ids: &HashMap<String, u16>,
     section_x: i32,
     section_z: i32,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     bypass_shortcuts: bool,
 ) -> Checked<ColumnBlocks> {
     surfaced_column_with(
@@ -87,7 +88,7 @@ pub(super) fn surfaced_column(
         material,
         ids,
         (section_x, section_z),
-        y_sections,
+        layout,
         bypass_shortcuts,
         Carved::No,
     )
@@ -104,20 +105,20 @@ fn surfaced_column_with(
     material: &MaterialProgram,
     ids: &HashMap<String, u16>,
     (section_x, section_z): (i32, i32),
-    y_sections: &[i32],
+    layout: ColumnLayout,
     bypass_shortcuts: bool,
     carved: Carved,
 ) -> Checked<ColumnBlocks> {
     let table = table_over(ids)?;
-    let first_section = *y_sections.first().or_fault("a column has a section")?;
+    let first_section = layout.min_section_y();
 
-    let mut column = ColumnBlocks::new(y_sections);
+    let mut column = ColumnBlocks::new(layout);
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
     let mut filled = fill_bare(
         &mut column,
         ColumnPos::new(section_x, section_z),
-        y_sections,
+        layout,
         terrain,
         &mut cells,
         None,
@@ -128,7 +129,7 @@ fn surfaced_column_with(
         &table,
         None,
         ColumnPos::new(section_x, section_z),
-        y_sections,
+        layout,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
     )?;
@@ -179,25 +180,21 @@ fn surfaced_column_with(
 #[test]
 fn only_a_whole_column_is_surfaced() {
     let (min_y, height) = (-64, 384);
-    let spans = |sections: &[i32]| spans_dimension(sections, min_y, height);
-    let whole: Vec<i32> = (-4..20).collect();
+    let spans = |min_section: i32, sections: u32| {
+        let layout = ColumnLayout::new(min_section, sections).expect("a column extent");
+        spans_dimension(layout, min_y, height)
+    };
 
-    assert!(spans(&whole));
-    assert!(!spans(&whole[..12]));
-    assert!(!spans(&whole[12..]));
-    assert!(!spans(&[]));
-
-    let mut holed = whole.clone();
-    holed.remove(6);
-    holed.push(20);
-    assert!(!spans(&holed));
+    assert!(spans(-4, 24));
+    assert!(!spans(-4, 12));
+    assert!(!spans(8, 12));
 }
 
 #[test]
 fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() -> Checked {
     let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(845, &ids);
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let mut carved_changes = 0;
     for index in 0..24_i32 {
         let section_x = (index * 7_919).rem_euclid(4_001) - 2_000;
@@ -208,7 +205,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() -> Checked {
                 &material,
                 &ids,
                 (section_x, section_z),
-                &y_sections,
+                layout,
                 bypass,
                 carved,
             )
@@ -216,7 +213,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() -> Checked {
         let memoised = column(false, Carved::Lattice)?;
         let bypassed = column(true, Carved::Lattice)?;
         let uncarved = column(false, Carved::No)?;
-        for (section, section_y) in y_sections.iter().enumerate() {
+        for (section, section_y) in layout.section_ys().enumerate() {
             let cells = memoised.section_cells(section).iter();
             let others = bypassed.section_cells(section).iter();
             let plain = uncarved.section_cells(section).iter();
@@ -278,17 +275,11 @@ fn carve_tops(plain: &ColumnBlocks, grass: VoxelId, dirt: VoxelId, fluid: VoxelI
 fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() -> Checked {
     let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let (mut regrown, mut kept_water) = (0, 0);
     for (section_x, section_z) in [(3, -7), (40, 0), (-12, 5), (0, 0)] {
         let plain = surfaced_column(
-            &terrain,
-            &material,
-            &ids,
-            section_x,
-            section_z,
-            &y_sections,
-            false,
+            &terrain, &material, &ids, section_x, section_z, layout, false,
         )?;
 
         let state = |name| VoxelId::from(corpus().default_state(name).unwrap().number());
@@ -301,13 +292,13 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
         } = carve_tops(&plain, grass, dirt, fluid);
 
         let table = table_over(&ids)?;
-        let mut column = ColumnBlocks::new(&y_sections);
+        let mut column = ColumnBlocks::new(layout);
         let mut cells = AquiferCells::default();
         let mut fluid_ws = Workspace::new();
         let mut filled = fill_bare(
             &mut column,
             ColumnPos::new(section_x, section_z),
-            &y_sections,
+            layout,
             &terrain,
             &mut cells,
             None,
@@ -318,7 +309,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             &table,
             None,
             ColumnPos::new(section_x, section_z),
-            &y_sections,
+            layout,
             &mut FiddleCache::default(),
             &mut BiomeBuffers::default(),
         )?;
@@ -330,7 +321,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() ->
             section_z,
             &mut filled.tops,
             &biomes,
-            y_sections[0],
+            layout.min_section_y(),
             &terrain.router,
             &material,
             &surface_ids(&ids),
@@ -391,35 +382,24 @@ fn bypassing_every_shortcut_writes_the_same_blocks() -> Checked {
     let mut banded = 0;
     let mut multi_biome = 0;
 
-    for (section_x, section_z, y_sections) in [
-        (3, -7, (2..6).collect::<Vec<i32>>()),
-        (-22, 38, (-4..0).collect()),
-        (3, -7, (-4..20).collect()),
-        (-22, 38, (-4..20).collect()),
+    for (section_x, section_z, (min_section, sections)) in [
+        (3, -7, (2, 4)),
+        (-22, 38, (-4, 4)),
+        (3, -7, (-4, 24)),
+        (-22, 38, (-4, 24)),
     ] {
-        if grid_biomes(&terrain, &ids, section_x, section_z, &y_sections)? > 1 {
+        let layout = ColumnLayout::new(min_section, sections).expect("a column extent");
+        if grid_biomes(&terrain, &ids, section_x, section_z, layout)? > 1 {
             multi_biome += 1;
         }
         let memoised = surfaced_column(
-            &terrain,
-            &material,
-            &ids,
-            section_x,
-            section_z,
-            &y_sections,
-            false,
+            &terrain, &material, &ids, section_x, section_z, layout, false,
         )?;
         let bypassed = surfaced_column(
-            &terrain,
-            &material,
-            &ids,
-            section_x,
-            section_z,
-            &y_sections,
-            true,
+            &terrain, &material, &ids, section_x, section_z, layout, true,
         )?;
 
-        for (index, &section_y) in y_sections.iter().enumerate() {
+        for (index, section_y) in layout.section_ys().enumerate() {
             let (left, right) = (memoised.section_cells(index), bypassed.section_cells(index));
             for (at, (left, right)) in left.iter().zip(right).enumerate() {
                 let (left, right) = (*left, *right);
@@ -449,7 +429,7 @@ fn grid_biomes(
     ids: &HashMap<String, u16>,
     section_x: i32,
     section_z: i32,
-    y_sections: &[i32],
+    layout: ColumnLayout,
 ) -> Checked<usize> {
     let table = table_over(ids)?;
     let grid = multi_noise_grid(
@@ -457,7 +437,7 @@ fn grid_biomes(
         &table,
         None,
         ColumnPos::new(section_x, section_z),
-        y_sections,
+        layout,
         &mut BiomeBuffers::default(),
     )?;
     let mut present = [false; 256];
@@ -488,7 +468,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() -> Checked {
 
         let mut scratch = FillWorker::default();
         let mut group = FillGroup::default();
-        let mut column = ColumnBlocks::new(&[]);
+        let mut column = ColumnBlocks::new(ctx.terrain.layout);
         let snapshot = fill_pooled(
             &ctx.terrain,
             &ctx.structures,
@@ -568,20 +548,20 @@ fn surfaced_column_fixed(
     ids: &HashMap<String, u16>,
     biome: &str,
     (section_x, section_z): (i32, i32),
-    y_sections: &[i32],
+    layout: ColumnLayout,
     bypass_shortcuts: bool,
 ) -> Checked<ColumnBlocks> {
     use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 
-    let first_section = *y_sections.first().or_fault("a column has a section")?;
+    let first_section = layout.min_section_y();
 
-    let mut column = ColumnBlocks::new(y_sections);
+    let mut column = ColumnBlocks::new(layout);
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
     let mut filled = fill_bare(
         &mut column,
         ColumnPos::new(section_x, section_z),
-        y_sections,
+        layout,
         terrain,
         &mut cells,
         None,
@@ -591,7 +571,7 @@ fn surfaced_column_fixed(
     let id = u8::try_from(*ids.get(biome).or_fault(format!("{biome} has a biome id"))?)
         .ok()
         .or_fault("a biome id the palette can store")?;
-    let biomes = vec![BiomePalette::homogeneous(id); y_sections.len()];
+    let biomes = vec![BiomePalette::homogeneous(id); layout.sections().get() as usize];
 
     let mut scratch = MaterialBuffers::default();
     scratch.bypass_shortcuts(bypass_shortcuts);
@@ -634,7 +614,7 @@ mod exhaustive {
 
 fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) -> Checked {
     let ids = biome_ids()?;
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let mut seen = std::collections::BTreeSet::new();
     for &seed in seeds {
         let (terrain, material) = overworld_material_router(seed, &ids);
@@ -642,24 +622,12 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) -
             let section_x = (index * 7_919).rem_euclid(4_001) - 2_000;
             let section_z = (index * 6_271).rem_euclid(4_001) - 2_000;
             let memoised = surfaced_column(
-                &terrain,
-                &material,
-                &ids,
-                section_x,
-                section_z,
-                &y_sections,
-                false,
+                &terrain, &material, &ids, section_x, section_z, layout, false,
             )?;
             let bypassed = surfaced_column(
-                &terrain,
-                &material,
-                &ids,
-                section_x,
-                section_z,
-                &y_sections,
-                true,
+                &terrain, &material, &ids, section_x, section_z, layout, true,
             )?;
-            for (section, &section_y) in y_sections.iter().enumerate() {
+            for (section, section_y) in layout.section_ys().enumerate() {
                 let cells = memoised.section_cells(section).iter();
                 for (at, (left, right)) in cells.zip(bypassed.section_cells(section)).enumerate() {
                     let (left, right) = (*left, *right);
@@ -699,7 +667,7 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) -
 fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)]) -> Checked {
     let ids = biome_ids()?;
     let (terrain, material) = overworld_material_router(2, &ids);
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let bands: Vec<VoxelId> = material.clay_bands().to_vec();
     assert!(!bands.is_empty());
 
@@ -716,7 +684,7 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
                 &ids,
                 biome,
                 (section_x, section_z),
-                &y_sections,
+                layout,
                 false,
             )?;
             let walked = surfaced_column_fixed(
@@ -725,11 +693,11 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
                 &ids,
                 biome,
                 (section_x, section_z),
-                &y_sections,
+                layout,
                 true,
             )?;
 
-            for index in 0..y_sections.len() {
+            for index in 0..(layout.sections().get() as usize) {
                 let (left, right) = (settled.section_cells(index), walked.section_cells(index));
                 for (at, (left, right)) in left.iter().zip(right).enumerate() {
                     let (left, right) = (*left, *right);

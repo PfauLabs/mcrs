@@ -11,6 +11,10 @@ use mcrs_minecraft_worldgen_seed_map::BiomeTableError;
 pub enum TerrainPlanError {
     #[error("the dimension has no generator that fills columns")]
     NoColumnGenerator,
+    #[error(
+        "a dimension of {sections} sections from y {min_y} and the noise range give no column extent"
+    )]
+    NoColumnExtent { min_y: i32, sections: u32 },
     #[error("the registries declare no noise settings registry")]
     NoNoiseSettingsRegistry,
     #[error("the dimension names noise settings the registry does not number: {settings:?}")]

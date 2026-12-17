@@ -1,4 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_volume::ColumnLayout;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -659,7 +660,8 @@ mod exhaustive {
             assert_eq!(structure.step as u8, expected.step, "{label}: step");
             assert_eq!(structure.step_index, expected.index, "{label}: step index");
             let (min_y, height, _) = dimension(&case.dimension)?;
-            let y_sections: Vec<i32> = (min_y >> 4..(min_y + height) >> 4).collect();
+            let layout = ColumnLayout::new(min_y >> 4, (height >> 4) as u32)
+                .expect("the dimension spans sections");
             let liquid = match &structure.kind {
                 StructureKind::Jigsaw { config, .. } => config.liquid_settings,
                 _ => LiquidSettings::default(),
@@ -683,7 +685,7 @@ mod exhaustive {
                         rng: &mut rng,
                     },
                     &start,
-                    column_clip(chunk.chunk, &y_sections),
+                    column_clip(chunk.chunk, layout),
                     liquid,
                 )?;
                 let spawns = run.spawns;

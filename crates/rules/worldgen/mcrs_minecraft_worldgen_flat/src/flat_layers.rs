@@ -1,5 +1,6 @@
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,13 +23,11 @@ impl FlatLayers {
     }
 
     #[must_use]
-    pub fn block_palettes(&self, y_sections: &[i32]) -> Vec<BlockPalette> {
-        let min_y = y_sections
-            .first()
-            .map_or(0, |&bottom| bottom.saturating_mul(Self::SECTION_HEIGHT));
-        y_sections
-            .iter()
-            .map(|&section_y| self.section(min_y, section_y))
+    pub fn block_palettes(&self, layout: ColumnLayout) -> Vec<BlockPalette> {
+        let min_y = layout.min_y();
+        layout
+            .section_ys()
+            .map(|section_y| self.section(min_y, section_y))
             .collect()
     }
 
@@ -60,7 +59,7 @@ mod tests {
 
     #[test]
     fn the_layers_stack_from_the_bottom_of_the_dimension() {
-        let y_sections: Vec<i32> = (-4..20).collect();
+        let layout = ColumnLayout::new(-4, 24).expect("24 sections from -4");
         let state = |number| BlockStateId::checked(number, 4).expect("below the bound");
         let (bedrock, dirt, grass) = (state(1), state(2), state(3));
         let layers = FlatLayers::new(vec![
@@ -77,7 +76,7 @@ mod tests {
                 height: 1,
             },
         ]);
-        let palettes = layers.block_palettes(&y_sections);
+        let palettes = layers.block_palettes(layout);
         let at = |y: usize, x: usize, z: usize| palettes[0].get_cell(x, y, z).expect("inside");
         assert_eq!(
             [

@@ -41,10 +41,7 @@ fn state(name: &str) -> BlockStateId {
 
 fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
-    store.enter(ColumnLayout {
-        min_section_y: -4,
-        sections: 8,
-    });
+    store.enter(ColumnLayout::new(-4, 8).expect("a column extent"));
     store.insert(ColumnPos::new(0, 0), Column::unlit(-4, vec![None; 8]));
     store.set_block(FLOOR, state("minecraft:stone"));
     let blocks = test_corpus().0.clone();

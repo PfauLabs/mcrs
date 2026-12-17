@@ -4,6 +4,7 @@ use crate::fault::OrFault;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer::point_barrier;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
@@ -22,15 +23,15 @@ use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
 #[test]
 fn cell_elimination_matches_the_block_by_block_fill() {
     let terrain = build_router("overworld", 845).unwrap();
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
     let (section_x, section_z) = (3, -7);
-    let mut column = ColumnBlocks::new(&y_sections);
+    let mut column = ColumnBlocks::new(layout);
     let mut cells = AquiferCells::default();
     let mut fluid_ws = Workspace::new();
     let filled = fill_bare(
         &mut column,
         ColumnPos::new(section_x, section_z),
-        &y_sections,
+        layout,
         &terrain,
         &mut cells,
         None,
@@ -54,7 +55,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
     let mut barrier = point_barrier(&terrain, &mut barrier_ws);
     let mut checked = 0usize;
 
-    for &section_y in &y_sections {
+    for section_y in layout.section_ys() {
         let volume = SampleGrid::dense(
             IVec3::splat(16),
             IVec3::new(section_x * 16, section_y * 16, section_z * 16),
@@ -83,8 +84,8 @@ fn cell_elimination_matches_the_block_by_block_fill() {
     }
     assert_eq!(checked, 24 * 16 * 16 * 16);
 
-    let bottom = y_sections[0] * 16;
-    let top = y_sections[y_sections.len() - 1] * 16 + 15;
+    let bottom = layout.min_section_y() * 16;
+    let top = layout.max_section_y() * 16 + 15;
     let mut settled = 0usize;
     for z in 0..16 {
         for x in 0..16 {
@@ -124,7 +125,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
     let dim = structure_dimension("minecraft:village_plains", "minecraft:plains");
     let index = &*dim.ctx.structures;
     let terrain = &*dim.ctx.terrain.terrain;
-    let y_sections = &dim.ctx.terrain.y_sections[..];
+    let layout = dim.ctx.terrain.layout;
     let stone = terrain.router.default_block_state;
     let (mut checked, mut raised, mut carved) = (0usize, 0usize, 0usize);
 
@@ -137,12 +138,12 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
             )
             .or_fault(format!("{col:?} beside the village carries no beard"))?;
         let fill = |beard: Option<&Beard>| {
-            let mut column = ColumnBlocks::new(y_sections);
+            let mut column = ColumnBlocks::new(layout);
             let mut cells = AquiferCells::default();
             fill_bare(
                 &mut column,
                 col,
-                y_sections,
+                layout,
                 terrain,
                 &mut cells,
                 beard,
@@ -166,7 +167,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         );
         let mut barrier_ws = Workspace::new();
         let mut barrier = point_barrier(terrain, &mut barrier_ws);
-        for &section_y in y_sections {
+        for section_y in layout.section_ys() {
             let volume = SampleGrid::dense(
                 IVec3::splat(16),
                 IVec3::new(col.x * 16, section_y * 16, col.z * 16),
@@ -202,7 +203,10 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         }
     }
     let columns = ((2 * radius + 1) * (2 * radius + 1)) as usize;
-    assert_eq!(checked, columns * y_sections.len() * 16 * 16 * 16);
+    assert_eq!(
+        checked,
+        columns * (layout.sections().get() as usize) * 16 * 16 * 16
+    );
     assert!(
         raised > 0,
         "the beard raised no air to stone around the village"
@@ -214,16 +218,16 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
 #[test]
 fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
     let terrain = build_router("overworld", 845).unwrap();
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
     let group: Vec<ColumnPos> = (-8..-4)
         .flat_map(|z| (0..4).map(move |x| ColumnPos::new(x, z)))
         .collect();
     let blocks = |col: ColumnPos, cells: &mut AquiferCells| {
-        let mut column = ColumnBlocks::new(&y_sections);
+        let mut column = ColumnBlocks::new(layout);
         fill_bare(
             &mut column,
             col,
-            &y_sections,
+            layout,
             &terrain,
             cells,
             None,

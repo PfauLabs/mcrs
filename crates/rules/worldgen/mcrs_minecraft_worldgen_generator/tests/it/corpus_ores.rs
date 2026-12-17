@@ -1,6 +1,7 @@
 use crate::fault::Checked;
 use crate::fault::Fault;
 use crate::fault::OrFault;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_biomes;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_program;
 use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_tables;
@@ -29,7 +30,7 @@ use mcrs_minecraft_worldgen_generator::structure_place::column_clip;
 
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
-use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
+use mcrs_minecraft_worldgen_terrain::dimension_layout;
 
 use mcrs_minecraft_worldgen_staging::{FilledSnapshot, RegionSnapshots, region_column};
 
@@ -90,13 +91,13 @@ fn fillers() -> Checked<BTreeMap<&'static str, VoxelId>> {
 
 fn snapshot(
     col: ColumnPos,
-    y_sections: &Arc<[i32]>,
+    layout: ColumnLayout,
     terrain: Terrain,
     fillers: &BTreeMap<&str, VoxelId>,
 ) -> FilledSnapshot {
     flat_snapshot(
         col,
-        y_sections,
+        layout,
         |section_y| {
             terrain
                 .section(section_y)
@@ -110,7 +111,7 @@ fn veins_of(
     program: &FeatureProgram,
     named: &[String],
     ctx: &DimensionWorldgen,
-    y_sections: &Arc<[i32]>,
+    layout: ColumnLayout,
     col: ColumnPos,
     terrain: Terrain,
 ) -> Checked<(BTreeMap<String, usize>, usize)> {
@@ -118,12 +119,12 @@ fn veins_of(
     let snapshots: RegionSnapshots = std::array::from_fn(|slot| {
         Arc::new(snapshot(
             region_column(col, slot),
-            y_sections,
+            layout,
             terrain,
             &fillers,
         ))
     });
-    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
+    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, layout);
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();
@@ -154,7 +155,7 @@ fn veins_of(
             volume: &mut region,
             states: mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
             origin,
-            clip: column_clip(col, y_sections),
+            clip: column_clip(col, layout),
             seed,
         },
         &mut scratch,
@@ -210,14 +211,14 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() -> Checked {
     let mut report: Vec<String> = Vec::new();
     for terrain in [Terrain::Overworld, Terrain::Nether] {
         let noise = Arc::new(build_settings_router(terrain.settings(), 12345).unwrap());
-        let y_sections = dimension_y_sections(&noise.router, -64, 24);
+        let layout = dimension_layout(&noise.router, -64, 24).expect("a column extent");
         let mut ctx = fill_context_with(noise, Some(Arc::clone(&program)));
         ctx.terrain.program.biomes = ore_biomes();
 
         let mut bands: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         let mut blocks_band = (usize::MAX, 0usize);
         for col in UNITS {
-            let (counts, written) = veins_of(&program, &named, &ctx, &y_sections, col, terrain)?;
+            let (counts, written) = veins_of(&program, &named, &ctx, layout, col, terrain)?;
             for feature in &named {
                 let veins = counts.get(feature).copied().unwrap_or(0);
                 let band = bands.entry(feature.clone()).or_insert((usize::MAX, 0));

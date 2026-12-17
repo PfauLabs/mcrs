@@ -12,6 +12,7 @@ use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
 use mcrs_minecraft_heightmap::build_column_heightmaps;
 use mcrs_minecraft_noise::sample_grid::{GridStep, SampleGrid};
 use mcrs_minecraft_region_file::{RecordCompression, RecordPayload, RegionFile, SynchronousWrites};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
@@ -108,11 +109,7 @@ fn chunk_of(
     snapshot: &FilledSnapshot,
     rows: &std::ops::Range<i32>,
 ) -> anyhow::Result<Chunk> {
-    let bottom = snapshot
-        .y_sections
-        .first()
-        .copied()
-        .context("a column has no sections")?;
+    let bottom = snapshot.layout.min_section_y();
     let mut sections = Vec::new();
     for y in rows.clone() {
         let (blocks, biomes) = y
@@ -147,12 +144,9 @@ fn chunk_of(
         .sections
         .get(first..first + rows.len())
         .context("a section of the dimension is not generated")?;
-    let maps = build_column_heightmaps(
-        kept,
-        &rows.clone().collect::<Vec<_>>(),
-        &data.terrain.predicates,
-    )
-    .context("a column has no heightmaps")?;
+    let layout = ColumnLayout::new(rows.start, u32::try_from(rows.len())?)
+        .context("the dimension rows give no column extent")?;
+    let maps = build_column_heightmaps(kept, layout, &data.terrain.predicates);
     let longs = |heights: &ColumnHeights| {
         Some(
             heights

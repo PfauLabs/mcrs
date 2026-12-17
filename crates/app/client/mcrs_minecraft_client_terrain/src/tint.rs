@@ -179,8 +179,8 @@ fn surface_biome(
     let Some(extent) = store.extent() else {
         return 0;
     };
-    for step in (0..extent.sections).rev() {
-        let sy = extent.min_section_y + step as i32;
+    for step in (0..extent.sections().get()).rev() {
+        let sy = extent.min_section_y() + step as i32;
         if store
             .stored_section(SectionPos::new(column.x, sy, column.z))
             .is_some()
@@ -324,10 +324,7 @@ mod tests {
         let highest = section_holding(PalettedContainer::from_cells(&cells).unwrap());
         let lower = section_holding(PalettedContainer::Homogeneous(3));
 
-        let extent = ColumnLayout {
-            min_section_y: 0,
-            sections: 3,
-        };
+        let extent = ColumnLayout::new(0, 3).expect("a column extent");
         let column = ColumnPos::new(0, 0);
         let mut store = ColumnStore::default();
         store.enter(extent);

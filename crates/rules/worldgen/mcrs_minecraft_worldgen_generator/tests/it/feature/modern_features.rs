@@ -1,6 +1,7 @@
 use crate::fault::Checked;
 use crate::fault::OrFault;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::placer::FeatureBuffers;
 use std::sync::Arc;
@@ -18,7 +19,7 @@ use mcrs_minecraft_worldgen_generator::features::FeatureTables;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_staging::ColumnRegion;
 use mcrs_minecraft_worldgen_staging::RegionSnapshots;
-use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
+use mcrs_minecraft_worldgen_terrain::dimension_layout;
 
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_registry_fixtures::biome_registry;
@@ -101,10 +102,10 @@ fn coal_ore() -> Checked<VoxelId> {
     Ok(VoxelId::from(state.number()))
 }
 
-fn region(center: ColumnPos, y_sections: &Arc<[i32]>) -> Checked<RegionSnapshots> {
+fn region(center: ColumnPos, layout: ColumnLayout) -> Checked<RegionSnapshots> {
     let stone = stone()?;
     Ok(region_of(center, |col| {
-        flat_snapshot(col, y_sections, |_| Some(stone), Some(100))
+        flat_snapshot(col, layout, |_| Some(stone), Some(100))
     }))
 }
 
@@ -117,14 +118,14 @@ fn run_tables(
     center: ColumnPos,
 ) -> Checked<Vec<(ColumnPos, Vec<(u32, VoxelId)>)>> {
     let terrain = Arc::new(build_beta_router()?);
-    let y_sections = dimension_y_sections(&terrain.router, -64, 24);
+    let layout = dimension_layout(&terrain.router, -64, 24).or_fault("a column extent")?;
     let registry = biome_registry(&[BIOME])?;
     let program = Arc::new(program_of(&tables, &registry));
     let ctx = bare_fill_context(terrain);
     let decoration = with_program(&ctx, Arc::clone(&program));
 
-    let snapshots = region(center, &y_sections)?;
-    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
+    let snapshots = region(center, layout)?;
+    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, layout);
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
     let inputs = ctx.terrain.region_inputs();

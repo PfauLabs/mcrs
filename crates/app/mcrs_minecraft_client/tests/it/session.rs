@@ -140,13 +140,13 @@ fn receive_respawn(
 }
 
 fn column(extent: ColumnLayout) -> Column {
-    Column::unlit(extent.min_section_y, vec![None; extent.sections as usize])
+    Column::unlit(
+        extent.min_section_y(),
+        vec![None; extent.sections().get() as usize],
+    )
 }
 
-const OVERWORLD_EXTENT: ColumnLayout = ColumnLayout {
-    min_section_y: -4,
-    sections: 24,
-};
+const OVERWORLD_EXTENT: ColumnLayout = ColumnLayout::new(-4, 24).expect("a column extent");
 
 fn overworld() -> Dimension {
     Dimension {
@@ -270,7 +270,10 @@ fn a_respawn_into_another_dimension_replaces_the_client_world() {
         store.is_empty(),
         "the overworld's columns are not the nether's"
     );
-    assert_eq!(store.extent().map(|extent| extent.sections), Some(16));
+    assert_eq!(
+        store.extent().map(|extent| extent.sections().get()),
+        Some(16)
+    );
     assert_ne!(
         sky_key(&app).unwrap(),
         overworld_sky,
@@ -279,10 +282,7 @@ fn a_respawn_into_another_dimension_replaces_the_client_world() {
 
     app.world_mut().resource_mut::<ColumnStore>().insert(
         ColumnPos::new(3, 3),
-        column(ColumnLayout {
-            min_section_y: 0,
-            sections: 16,
-        }),
+        column(ColumnLayout::new(0, 16).expect("a column extent")),
     );
     receive_respawn(&mut app, connection, "minecraft:the_nether", nether);
     assert_eq!(

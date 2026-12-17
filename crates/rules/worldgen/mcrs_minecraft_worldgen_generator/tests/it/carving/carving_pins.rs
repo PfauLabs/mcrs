@@ -244,7 +244,7 @@ fn column_digest(
     buffers: &mut FillWorker,
 ) -> Checked<u64> {
     let mut group = FillGroup::default();
-    let mut blocks = ColumnBlocks::new(&[]);
+    let mut blocks = ColumnBlocks::new(context.terrain.layout);
     let col = ColumnPos::new(column.0, column.1);
     let snapshot = fill_pooled(
         &context.terrain,

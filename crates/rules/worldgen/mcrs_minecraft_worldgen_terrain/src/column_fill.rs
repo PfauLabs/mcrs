@@ -4,6 +4,7 @@ use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen::beard::Beard;
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
@@ -61,7 +62,7 @@ impl FillCache {
         column: &mut ColumnBlocks,
         section_x: i32,
         section_z: i32,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         terrain: &'a NoiseTerrain,
         cells: &'a mut AquiferCells,
         biomes: &ColumnBiomes,
@@ -76,12 +77,12 @@ impl FillCache {
             biomes,
             climate,
             ColumnPos::new(section_x, section_z),
-            y_sections,
+            layout,
             &mut self.fiddle,
             biome_buffers,
         )?;
         let FilledBlocks { tops, fluid } = self.fill_column_blocks(
-            column, section_x, section_z, y_sections, terrain, cells, beard, density, fluid,
+            column, section_x, section_z, layout, terrain, cells, beard, density, fluid,
         );
         Ok(FilledColumn {
             biomes,
@@ -103,7 +104,7 @@ impl FillCache {
         column: &mut ColumnBlocks,
         section_x: i32,
         section_z: i32,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         terrain: &'a NoiseTerrain,
         cells: &'a mut AquiferCells,
         beard: Option<&Beard>,
@@ -113,7 +114,7 @@ impl FillCache {
         self.retarget(&terrain.router);
         let block_x = section_x * 16;
         let block_z = section_z * 16;
-        column.reset(y_sections);
+        column.reset(layout);
 
         let mut tops = [NO_TOP; 256];
         let mut fluid =
@@ -242,10 +243,7 @@ fn fill_column_dense(
     let noise_router = &terrain.router;
     let noise_min_y = noise_router.noise.min_y;
     let noise_max_y = noise_min_y + noise_router.noise.height.get() as i32;
-    for index in 0..column.y_sections().len() {
-        let Some(&section_y) = column.y_sections().get(index) else {
-            break;
-        };
+    for (index, section_y) in column.layout().section_ys().enumerate() {
         let section_min_y = section_y * 16;
         if section_min_y >= noise_max_y || section_min_y + 16 <= noise_min_y {
             continue;

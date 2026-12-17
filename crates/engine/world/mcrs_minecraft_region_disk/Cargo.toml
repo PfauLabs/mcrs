@@ -36,5 +36,6 @@ tracing.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_structure_piece.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

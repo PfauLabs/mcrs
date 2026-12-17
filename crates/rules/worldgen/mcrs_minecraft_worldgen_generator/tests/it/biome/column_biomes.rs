@@ -7,6 +7,7 @@ use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registry_fixtures::biomes_of;
 use mcrs_minecraft_registry_fixtures::{block_tags, blocks, preset_ids, registry_numbered_as};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_corpus_fixtures::beta_surface::build_beta_biome_source;
 use mcrs_minecraft_worldgen_corpus_fixtures::support::{build_beta_router, build_settings_router};
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -17,7 +18,7 @@ use mcrs_minecraft_worldgen_seed_map::{
 };
 use mcrs_minecraft_worldgen_staging::{stored_biome, stored_biomes_between};
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
-use mcrs_minecraft_worldgen_terrain::dimension_y_sections;
+use mcrs_minecraft_worldgen_terrain::dimension_layout;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::collections::BTreeSet;
 use std::sync::{Arc, LazyLock};
@@ -59,7 +60,7 @@ fn end_index() -> Checked<StructureIndex> {
         heightmap_predicates(blocks(), block_tags().or_fault("the block tags load")?),
         Arc::default(),
         Arc::from([]),
-        &(0..16).collect::<Vec<i32>>(),
+        ColumnLayout::new(0, 16).or_fault("the End extent")?,
     )?;
     Ok(index)
 }
@@ -80,7 +81,7 @@ fn chunk_on_a_biome_edge(biome: &mut impl FnMut(IVec3) -> u16) -> Checked<(i32, 
 fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
     let narrowed = IDS.try_map(u8::try_from).unwrap();
     let router = &end_terrain().unwrap().router;
-    let y_sections = dimension_y_sections(router, 0, 16);
+    let layout = dimension_layout(router, 0, 16).expect("a column extent");
     let index = end_index().unwrap();
     let mut biome = index.noise_biomes();
     let edge = chunk_on_a_biome_edge(&mut biome).unwrap();
@@ -90,7 +91,7 @@ fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
             router,
             &narrowed,
             ColumnPos::new(chunk_x, chunk_z),
-            &y_sections,
+            layout,
             &mut buffers,
         )
         .expect("an end column has rows");
@@ -118,13 +119,13 @@ fn every_quart_of_an_end_column_takes_the_biome_the_structures_pick() {
 fn an_end_column_near_the_origin_stores_the_end_alone() {
     let biomes = end_biomes().unwrap();
     let router = &end_terrain().unwrap().router;
-    let y_sections = dimension_y_sections(router, 0, 16);
+    let layout = dimension_layout(router, 0, 16).expect("a column extent");
     let (palettes, _) = column_biome_palettes(
         router,
         &biomes,
         None,
         ColumnPos::new(0, 0),
-        &y_sections,
+        layout,
         &mut FiddleCache::default(),
         &mut BiomeBuffers::default(),
     )
@@ -140,7 +141,7 @@ fn an_end_column_near_the_origin_stores_the_end_alone() {
 
 struct RealColumn {
     block_x: i32,
-    sections: Vec<i32>,
+    layout: ColumnLayout,
     zoom_seed: i64,
     grid: BiomeGrid,
     containers: Vec<Container>,
@@ -149,7 +150,7 @@ struct RealColumn {
 fn real_column() -> Checked<RealColumn> {
     let router = build_settings_router("overworld", 2)?.router;
     let table = overworld_table()?;
-    let sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).or_fault("a column extent")?;
     let zoom_seed = obfuscate_seed(2);
 
     for chunk_x in 0..64 {
@@ -159,13 +160,13 @@ fn real_column() -> Checked<RealColumn> {
             &table,
             None,
             ColumnPos::new(chunk_x, 0),
-            &sections,
+            layout,
             &mut BiomeBuffers::default(),
         )?;
         let containers = upscale_biomes(
             grid.window(),
             zoom_seed,
-            &sections,
+            layout,
             &mut FiddleCache::default(),
         );
         let mixed = containers.iter().any(|container| {
@@ -176,7 +177,7 @@ fn real_column() -> Checked<RealColumn> {
         if mixed {
             return Ok(RealColumn {
                 block_x,
-                sections,
+                layout,
                 zoom_seed,
                 grid,
                 containers,
@@ -189,7 +190,7 @@ fn real_column() -> Checked<RealColumn> {
 #[test]
 fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
     let column = real_column().unwrap();
-    let first = column.sections[0];
+    let first = column.layout.min_section_y();
     let min = column.grid.volume.min_block();
     let rows = column.grid.volume.size().y;
     let expected = |pos: BlockPos| {
@@ -202,7 +203,7 @@ fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
     };
 
     let lowest = first * 16;
-    let highest = (first + column.sections.len() as i32) * 16 - 1;
+    let highest = (first + column.layout.sections().get() as i32) * 16 - 1;
     for y in lowest..=highest {
         for z in 0..16 {
             for x in 0..16 {
@@ -221,9 +222,9 @@ fn the_stored_read_equals_the_clamped_zoom_at_every_block() {
 #[test]
 fn the_biomes_between_two_heights_hold_every_biome_read_between_them() {
     let column = real_column().unwrap();
-    let first = column.sections[0];
+    let first = column.layout.min_section_y();
     let lowest = first * 16;
-    let highest = (first + column.sections.len() as i32) * 16 - 1;
+    let highest = (first + column.layout.sections().get() as i32) * 16 - 1;
     let strips = [(0, 0), (15, 0), (0, 15), (15, 15), (8, 8)];
     let ranges = [
         (0, 5),
@@ -290,19 +291,19 @@ fn column_grid(
     router: &NoiseRouter,
     biomes: &ColumnBiomes,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     buffers: &mut BiomeBuffers,
 ) -> Checked<BiomeGrid> {
     let (block_x, block_z) = (col.x * 16, col.z * 16);
     match biomes {
-        ColumnBiomes::MultiNoise(table) => Ok(multi_noise_grid(
-            router, table, None, col, y_sections, buffers,
-        )?),
+        ColumnBiomes::MultiNoise(table) => {
+            Ok(multi_noise_grid(router, table, None, col, layout, buffers)?)
+        }
         ColumnBiomes::Beta(beta) => Ok(BiomeGrid::from_window(beta_biome_grid(
             router, beta, block_x, block_z, buffers,
         ))),
         ColumnBiomes::TheEnd(end) => {
-            let grid = end_biome_grid(router, end, col, y_sections, buffers)?;
+            let grid = end_biome_grid(router, end, col, layout, buffers)?;
             Ok(BiomeGrid::from_window(grid))
         }
         ColumnBiomes::Fixed(_) => Err(Fault::new("the variant has no grid")),
@@ -345,9 +346,9 @@ fn the_source_biome_at_a_quart_is_the_biome_of_the_column_grid() {
     let mut buffers = BiomeBuffers::default();
     let mut point = Workspace::new();
     for (name, router, biomes, columns) in &cases {
-        let y_sections = dimension_y_sections(router, 0, 16);
+        let layout = dimension_layout(router, 0, 16).expect("a column extent");
         for &col in columns {
-            let grid = column_grid(router, biomes, col, &y_sections, &mut buffers).unwrap();
+            let grid = column_grid(router, biomes, col, layout, &mut buffers).unwrap();
             let size = grid.volume.size();
             let rows: Vec<(i32, i32)> = if size.y == 1 {
                 [-17, 0, 31].map(|quart_y| (0, quart_y)).to_vec()

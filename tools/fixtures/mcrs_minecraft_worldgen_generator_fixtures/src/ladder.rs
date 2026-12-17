@@ -1,6 +1,7 @@
 use crate::corpus_ores::one_biome_registry;
 use crate::corpus_ores::ore_program;
 use crate::corpus_ores::ore_tables;
+use mcrs_minecraft_volume::ColumnLayout;
 
 use crate::feature_programs::build_program_with;
 use crate::feature_programs::corpus_features;
@@ -17,7 +18,7 @@ use mcrs_minecraft_worldgen_terrain::ModernCarverBlockIds;
 
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 use mcrs_minecraft_worldgen_terrain::{
-    ColumnGenerator, ColumnProgram, TerrainContext, dimension_y_sections,
+    ColumnGenerator, ColumnProgram, TerrainContext, dimension_layout,
 };
 
 use mcrs_minecraft_worldgen_staging::SectionData;
@@ -115,7 +116,7 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         ctx.terrain.predicates.clone(),
         Arc::clone(&ctx.decoration.features.world),
         Arc::clone(corpus_climate().unwrap()),
-        &(-4..20).collect::<Vec<i32>>(),
+        ColumnLayout::new(-4, 24).expect("a column extent"),
     )
     .expect("the corpus places no set at the origin");
     let wanted = frozen.structure_ids[&ResourceLocationBuf::read(structure).unwrap()];
@@ -163,7 +164,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
         }
     };
     let terrain = Arc::new(build_beta_router().unwrap());
-    let y_sections = dimension_y_sections(&terrain.router, -64, 24);
+    let layout = dimension_layout(&terrain.router, -64, 24).expect("a column extent");
     let (program, features) = match consumer {
         Consumer::BetaOre => (
             ColumnProgram {
@@ -217,7 +218,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             program,
             terrain,
             material: None,
-            y_sections: y_sections.clone(),
+            layout,
         },
         decoration,
     );

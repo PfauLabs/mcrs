@@ -123,11 +123,11 @@ fn the_client_logs_in_configures_and_joins_the_embedded_server() {
     assert!(world.get::<ChunkCacheCenter>(connection).is_some());
     assert!(world.get::<ChunkCacheRadius>(connection).is_some());
     let store = world.resource::<ColumnStore>();
-    let extent = store
-        .extent()
-        .expect("the login named a dimension type with a height");
+    assert!(
+        store.extent().is_some(),
+        "the login named a dimension type with a height"
+    );
     assert!(!store.is_empty(), "no column reached the store");
-    assert!(extent.sections > 0, "a dimension of no sections");
 
     assert_session_registries(&client, connection);
 }

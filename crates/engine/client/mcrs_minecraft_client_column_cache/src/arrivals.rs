@@ -170,10 +170,10 @@ fn dimension_of(registries: &Registries, current: &CurrentDimension) -> Option<D
     )?)?;
     Some(Dimension {
         name: current.key.to_string(),
-        extent: ColumnLayout {
-            min_section_y: dimension_type.min_y >> SectionPos::BITS,
-            sections: dimension_type.height >> SectionPos::BITS,
-        },
+        extent: ColumnLayout::new(
+            dimension_type.min_y >> SectionPos::BITS,
+            dimension_type.height >> SectionPos::BITS,
+        )?,
         sky_light: dimension_type.has_skylight,
     })
 }
@@ -252,7 +252,7 @@ pub(crate) fn on_light_update(
     let pos = ColumnPos::new(update.x.0, update.z.0);
     match unpack_light_data(
         update.light_data,
-        (extent.sections as usize).saturating_add(2),
+        (extent.sections().get() as usize).saturating_add(2),
     ) {
         Ok(light) => arrivals.push(Arrival::Light(pos, light)),
         Err(error) => error!("light update for column {pos:?}: {error:#}"),
@@ -381,7 +381,12 @@ mod tests {
 
     #[test]
     fn clearing_departs_every_column_and_drops_what_was_on_its_way() {
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
+        let column = || {
+            Column::unlit(
+                EXTENT.min_section_y(),
+                vec![None; EXTENT.sections().get() as usize],
+            )
+        };
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
@@ -439,24 +444,12 @@ mod tests {
         };
         assert_eq!(
             reach(&overworld),
-            Some((
-                ColumnLayout {
-                    min_section_y: -4,
-                    sections: 24,
-                },
-                true
-            ))
+            Some((ColumnLayout::new(-4, 24).expect("a column extent"), true))
         );
         let nether = named("minecraft:the_nether", THE_NETHER.into());
         assert_eq!(
             reach(&nether),
-            Some((
-                ColumnLayout {
-                    min_section_y: 0,
-                    sections: 16,
-                },
-                false
-            ))
+            Some((ColumnLayout::new(0, 16).expect("a column extent"), false))
         );
         let past = CurrentDimension::of(&PlayerSpawnInfo::new(
             Id::checked(types.len() as u16, types.len() + 1).unwrap(),

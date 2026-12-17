@@ -14,6 +14,7 @@ use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource_id::{Id, NarrowError};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{EROSION, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
@@ -179,38 +180,28 @@ pub fn column_biome_palettes(
     biomes: &ColumnBiomes,
     climate: Option<&ClimateBox>,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     fiddle: &mut FiddleCache,
     buffers: &mut BiomeBuffers,
 ) -> Result<(Vec<BiomePalette>, bool), ClimateSampleError> {
     Ok(match biomes {
         ColumnBiomes::MultiNoise(table) => {
-            let palettes = multi_noise_palettes(
-                noise_router,
-                table,
-                climate,
-                col,
-                y_sections,
-                fiddle,
-                buffers,
-            )?;
+            let palettes =
+                multi_noise_palettes(noise_router, table, climate, col, layout, fiddle, buffers)?;
             (palettes, true)
         }
         ColumnBiomes::Fixed(biome) => (
-            vec![BiomePalette::homogeneous(*biome); y_sections.len()],
+            vec![BiomePalette::homogeneous(*biome); layout.sections().get() as usize],
             true,
         ),
         ColumnBiomes::Beta(beta) => {
             let (block_x, block_z) = (col.x * 16, col.z * 16);
             let grid = beta_biome_grid(noise_router, beta, block_x, block_z, buffers);
-            (
-                upscale_column(grid, noise_router, y_sections, fiddle),
-                false,
-            )
+            (upscale_column(grid, noise_router, layout, fiddle), false)
         }
         ColumnBiomes::TheEnd(end) => {
-            let grid = end_biome_grid(noise_router, end, col, y_sections, buffers)?;
-            (upscale_column(grid, noise_router, y_sections, fiddle), true)
+            let grid = end_biome_grid(noise_router, end, col, layout, buffers)?;
+            (upscale_column(grid, noise_router, layout, fiddle), true)
         }
     })
 }
@@ -218,11 +209,11 @@ pub fn column_biome_palettes(
 fn upscale_column(
     grid: BiomeWindow<'_>,
     noise_router: &NoiseRouter,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     fiddle: &mut FiddleCache,
 ) -> Vec<BiomePalette> {
     let zoom_seed = obfuscate_seed(noise_router.world_seed as i64);
-    upscale_biomes(grid, zoom_seed, y_sections, fiddle)
+    upscale_biomes(grid, zoom_seed, layout, fiddle)
 }
 
 pub fn multi_noise_palettes(
@@ -230,21 +221,12 @@ pub fn multi_noise_palettes(
     table: &MultiNoiseBiomeTable,
     climate: Option<&ClimateBox>,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     fiddle: &mut FiddleCache,
     buffers: &mut BiomeBuffers,
 ) -> Result<Vec<BiomePalette>, ClimateSampleError> {
-    let upscale =
-        |window: BiomeWindow<'_>| upscale_column(window, noise_router, y_sections, fiddle);
-    with_column_window(
-        noise_router,
-        table,
-        climate,
-        col,
-        y_sections,
-        buffers,
-        upscale,
-    )
+    let upscale = |window: BiomeWindow<'_>| upscale_column(window, noise_router, layout, fiddle);
+    with_column_window(noise_router, table, climate, col, layout, buffers, upscale)
 }
 
 pub fn multi_noise_grid(
@@ -252,11 +234,11 @@ pub fn multi_noise_grid(
     table: &MultiNoiseBiomeTable,
     climate: Option<&ClimateBox>,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     buffers: &mut BiomeBuffers,
 ) -> Result<BiomeGrid, ClimateSampleError> {
     let copy = BiomeGrid::from_window;
-    with_column_window(noise_router, table, climate, col, y_sections, buffers, copy)
+    with_column_window(noise_router, table, climate, col, layout, buffers, copy)
 }
 
 fn with_column_window<R>(
@@ -264,13 +246,11 @@ fn with_column_window<R>(
     table: &MultiNoiseBiomeTable,
     climate: Option<&ClimateBox>,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     buffers: &mut BiomeBuffers,
     lend: impl FnOnce(BiomeWindow<'_>) -> R,
 ) -> Result<R, ClimateSampleError> {
-    let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
-        return Err(ClimateSampleError::NoSections);
-    };
+    let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let spans_sections = |window: &BiomeWindow<'_>| {
         let volume = window.volume();
         volume.min_block().y == first * 16 && volume.size().y == (last - first + 1) * 4
@@ -280,7 +260,7 @@ fn with_column_window<R>(
         return Ok(lend(window));
     }
     let BiomeBuffers { climate, alone, .. } = buffers;
-    let window = alone.sample_column(noise_router, table, col, y_sections, climate)?;
+    let window = alone.sample_column(noise_router, table, col, layout, climate)?;
     Ok(lend(window))
 }
 
@@ -357,13 +337,11 @@ pub fn end_biome_grid<'b>(
     noise_router: &NoiseRouter,
     end: &EndBiomes<u8>,
     col: ColumnPos,
-    y_sections: &[i32],
+    layout: ColumnLayout,
     buffers: &'b mut BiomeBuffers,
 ) -> Result<BiomeWindow<'b>, ClimateSampleError> {
-    use ClimateSampleError::{NoSections, OutOfRange};
-    let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
-        return Err(NoSections);
-    };
+    use ClimateSampleError::OutOfRange;
+    let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let rows = || last.checked_sub(first)?.checked_add(1)?.checked_mul(4);
     let rows = rows().ok_or(OutOfRange)?;
     let row_count = usize::try_from(rows)
@@ -552,12 +530,10 @@ fn fill_nearest(
 pub fn upscale_biomes(
     grid: BiomeWindow<'_>,
     zoom_seed: i64,
-    sections: &[i32],
+    layout: ColumnLayout,
     cache: &mut FiddleCache,
 ) -> Vec<VoxelPalette<u8, EDGE>> {
-    let (Some(&first), Some(&last)) = (sections.first(), sections.last()) else {
-        return Vec::new();
-    };
+    let (first, last) = (layout.min_section_y(), layout.max_section_y());
     let min = grid.volume().min_block();
     let column = UpscaleColumn {
         grid,
@@ -577,9 +553,9 @@ pub fn upscale_biomes(
         [6, (last - first + 1) * 4 + 2, 6],
     );
 
-    sections
-        .iter()
-        .map(|&section_y| {
+    layout
+        .section_ys()
+        .map(|section_y| {
             let block_y = section_y * 16;
             let quarts = column.neighbourhood(block_x >> 2, section_y * 4, block_z >> 2);
             if let Some(biome) = quarts.single_biome() {
@@ -629,6 +605,7 @@ mod tests {
     use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
     use mcrs_minecraft_noise::sample_grid::GridStep;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
+    use mcrs_minecraft_volume::ColumnLayout;
     use mcrs_voxel::BlockPos;
 
     type Container = VoxelPalette<u8, 16>;
@@ -707,7 +684,7 @@ mod tests {
         let containers = upscale_biomes(
             grid.window(),
             zoom_seed,
-            &sections,
+            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
             &mut FiddleCache::default(),
         );
 
@@ -748,7 +725,7 @@ mod tests {
             let containers = upscale_biomes(
                 grid.window(),
                 zoom_seed,
-                &sections,
+                ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
                 &mut FiddleCache::default(),
             );
             assert_eq!(containers.len(), sections.len());
@@ -772,7 +749,7 @@ mod tests {
         let containers = upscale_biomes(
             grid.window(),
             zoom_seed,
-            &sections,
+            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
             &mut FiddleCache::default(),
         );
 
@@ -802,7 +779,7 @@ mod tests {
         let containers = upscale_biomes(
             grid.window(),
             zoom_seed,
-            &sections,
+            ColumnLayout::new(sections[0], sections.len() as u32).unwrap(),
             &mut FiddleCache::default(),
         );
 

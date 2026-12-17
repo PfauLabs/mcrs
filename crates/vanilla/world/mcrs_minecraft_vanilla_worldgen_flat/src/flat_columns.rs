@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_generation::{
 };
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_world::DimensionBuild;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_flat::FlatColumn;
 use mcrs_voxel::SectionPos;
 use tracing::error;
@@ -39,14 +40,16 @@ pub(crate) fn claim_flat_dimension(
         return;
     };
     let first = build.type_config.min_y >> SectionPos::BITS;
-    let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
-    let y_sections: Vec<i32> = (first..first.saturating_add(count)).collect();
+    let Some(layout) = ColumnLayout::new(first, build.type_config.section_count) else {
+        error!(%dimension, "the dimension type gives no column extent");
+        return;
+    };
     let column = host
         .get_resource::<BlockHeightmapPredicates>()
         .zip(host.get_resource::<Blocks>())
-        .and_then(|(predicates, blocks)| {
-            let flat = FlatColumn::build(settings, &y_sections, &predicates.0)?;
-            Some(stored_flat_column(first, flat, blocks.state_count()))
+        .map(|(predicates, blocks)| {
+            let flat = FlatColumn::build(settings, layout, &predicates.0);
+            stored_flat_column(first, flat, blocks.state_count())
         });
     let Some(column) = column else {
         error!(%dimension, "no heightmap predicates or blocks for this flat dimension");

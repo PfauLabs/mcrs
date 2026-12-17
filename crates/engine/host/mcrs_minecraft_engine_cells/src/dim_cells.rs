@@ -1068,7 +1068,9 @@ mod tests {
         let mut column = StoredColumn::new(
             ChunkStatus::Full,
             0,
-            ColumnHeightmapSet::new(16, 0).unwrap(),
+            ColumnHeightmapSet::new(
+                mcrs_minecraft_volume::ColumnLayout::new(0, 1).expect("a column extent"),
+            ),
         );
         column.inhabited_time = inhabited_time;
         column

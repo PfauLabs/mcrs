@@ -179,12 +179,12 @@ pub fn assert_session_registries(client: &App, connection: Entity) {
         .extent()
         .expect("the store holds the extent of the dimension");
     assert_eq!(
-        extent.sections * 16,
+        extent.sections().get() * 16,
         dimension_type.height,
         "the column height is the dimension type's"
     );
     assert_eq!(
-        extent.min_section_y * 16,
+        extent.min_section_y() * 16,
         dimension_type.min_y,
         "the column floor is the dimension type's"
     );

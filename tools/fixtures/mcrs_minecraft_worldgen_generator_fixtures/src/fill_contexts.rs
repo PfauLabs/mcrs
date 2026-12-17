@@ -3,6 +3,7 @@ use mcrs_minecraft_registry_fixtures::block_tags;
 use mcrs_minecraft_registry_fixtures::blocks;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_volume::ColumnLayout;
 use std::sync::{Arc, LazyLock};
 
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
@@ -34,7 +35,7 @@ pub fn dimension_worldgen(
         terrain.predicates.clone(),
         Arc::clone(&decoration.features.world),
         Arc::from([]),
-        &terrain.y_sections,
+        terrain.layout,
     )
     .unwrap_or_else(|error| panic!("the fixture tables place no set at the origin: {error}"));
     DimensionWorldgen {
@@ -92,11 +93,8 @@ pub fn fill_context_with(
     let decoration = feature_decoration(&terrain, features);
     dimension_worldgen(
         mcrs_minecraft_worldgen_terrain::TerrainContext {
-            y_sections: mcrs_minecraft_worldgen_terrain::dimension_y_sections(
-                &terrain.router,
-                -64,
-                24,
-            ),
+            layout: mcrs_minecraft_worldgen_terrain::dimension_layout(&terrain.router, -64, 24)
+                .expect("a column extent"),
             terrain,
             material: None,
             blocks: blocks().0.clone(),
@@ -191,13 +189,12 @@ pub fn parameter_list_id(
 
 pub fn flat_snapshot(
     col: ColumnPos,
-    y_sections: &Arc<[i32]>,
+    layout: ColumnLayout,
     section_block: impl Fn(i32) -> Option<VoxelId>,
     top: Option<i32>,
 ) -> FilledSnapshot {
     let terrain = top.map(|top| {
-        let mut heights =
-            ColumnHeights::new(y_sections.len() as u32 * 16, y_sections[0] * 16).unwrap();
+        let mut heights = ColumnHeights::new(layout.height(), layout.min_y());
         for x in 0..16 {
             for z in 0..16 {
                 heights.set(x, z, top);
@@ -207,10 +204,10 @@ pub fn flat_snapshot(
     });
     FilledSnapshot {
         col,
-        y_sections: y_sections.clone(),
-        sections: y_sections
-            .iter()
-            .map(|&section_y| {
+        layout,
+        sections: layout
+            .section_ys()
+            .map(|section_y| {
                 let block = section_block(section_y)?;
                 Some((
                     BlockPalette::homogeneous(block),

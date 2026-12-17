@@ -1,4 +1,4 @@
-use core::num::{NonZeroU8, NonZeroUsize};
+use core::num::{NonZeroU8, NonZeroU32, NonZeroUsize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DataLength {
@@ -36,6 +36,15 @@ impl Bits {
             width: NonZeroU8::new(u8::try_from(width).ok()?)?,
             per_long: NonZeroUsize::new(usize::try_from(64u32.checked_div(width)?).ok()?)?,
         })
+    }
+
+    #[must_use]
+    pub const fn holding(max: NonZeroU32) -> Self {
+        let width = NonZeroU8::MIN.saturating_add(max.ilog2() as u8);
+        Self {
+            width,
+            per_long: NonZeroUsize::MIN.saturating_add(64 / width.get() as usize - 1),
+        }
     }
 
     #[inline]

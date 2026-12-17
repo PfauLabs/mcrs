@@ -4,6 +4,7 @@
     reason = "an example has no caller to return an error to"
 )]
 use mcrs_minecraft_chunk::voxel_palette::BlockPalette;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_staging::ColumnBlocks;
 use mcrs_minecraft_worldgen_terrain::FillWorker;
 use mcrs_minecraft_worldgen_terrain::generate_column;
@@ -37,7 +38,7 @@ fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<
 
 fn main() {
     let prefix = std::env::args().nth(1).expect("output prefix");
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
 
     let (ox, oz) = std::env::args().nth(2).map_or((0, 0), |s| {
         let (a, b) = s.split_once(',').expect("cx,cz");
@@ -52,10 +53,10 @@ fn main() {
             let results = generate_column(
                 ox + i % 8,
                 oz + i / 8,
-                &y_sections,
+                layout,
                 &terrain,
                 &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::plains_biomes(),
-                &mut ColumnBlocks::new(&[]),
+                &mut ColumnBlocks::new(layout),
                 &mut FillWorker::default(),
             )
             .expect("the column samples its biomes");

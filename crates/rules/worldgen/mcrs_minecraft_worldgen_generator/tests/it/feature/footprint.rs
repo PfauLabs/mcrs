@@ -1,4 +1,5 @@
 use crate::fault::{Checked, OrFault};
+use mcrs_minecraft_volume::ColumnLayout;
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
@@ -38,8 +39,8 @@ use mcrs_minecraft_worldgen_staging::RegionWrites;
 use mcrs_minecraft_worldgen_staging::{RegionInputs, stored_biome};
 
 const CENTRE: ColumnPos = ColumnPos { x: 0, z: 0 };
-const Y_SECTIONS: [i32; 1] = [0];
-const FAR_SECTIONS: [i32; 4] = [0, 1, 2, 3];
+const LAYOUT: ColumnLayout = ColumnLayout::new(0, 1).expect("one section");
+const FAR_SECTIONS: ColumnLayout = ColumnLayout::new(0, 4).expect("four sections");
 
 fn idle_program() -> Checked<FeatureProgram> {
     let (_, registry) = build_beta_biome_source()?;
@@ -47,14 +48,18 @@ fn idle_program() -> Checked<FeatureProgram> {
 }
 
 fn empty_region() -> Checked<RegionSnapshots> {
-    let y_sections: Arc<[i32]> = Y_SECTIONS.as_slice().into();
+    let layout = LAYOUT;
     let predicates = heightmap_predicates(
         blocks(),
         block_tags().or_fault("the corpus has block tags")?,
     );
     Ok(region_of(CENTRE, |col| {
-        let mut snapshot = flat_snapshot(col, &y_sections, |_| Some(world_states().air), None);
-        snapshot.maps = build_column_heightmaps(&snapshot.sections, &y_sections, &predicates);
+        let mut snapshot = flat_snapshot(col, layout, |_| Some(world_states().air), None);
+        snapshot.maps = Some(build_column_heightmaps(
+            &snapshot.sections,
+            layout,
+            &predicates,
+        ));
         snapshot
     }))
 }
@@ -71,11 +76,14 @@ struct FarReads {
     end_row: Option<FarRead>,
 }
 
-fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) -> Checked<FarReads> {
+fn far_reads(
+    router: &NoiseRouter,
+    biomes: &ColumnBiomes,
+    layout: ColumnLayout,
+) -> Checked<FarReads> {
     let zoom_seed = obfuscate_seed(router.world_seed as i64);
-    let first = *y_sections.first().or_fault("the region has a section")?;
-    let bottom = first * 16;
-    let top = bottom + 16 * y_sections.len() as i32;
+    let bottom = layout.min_y();
+    let top = bottom + layout.height().get() as i32;
     let mut point = Workspace::new();
     let mut source = |quart: QuartPos| biomes.source_biome_at(router, &mut point, quart);
     let (mut edge, mut beneath, mut end_row) = (None, None, None);
@@ -86,7 +94,7 @@ fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) ->
             biomes,
             None,
             col,
-            y_sections,
+            layout,
             &mut FiddleCache::default(),
             &mut BiomeBuffers::default(),
         )?;
@@ -97,7 +105,8 @@ fn far_reads(router: &NoiseRouter, biomes: &ColumnBiomes, y_sections: &[i32]) ->
                 })
             })
         };
-        let stored_at = |at: BlockPos| stored_biome(&stored, first, at.x, at.y, at.z);
+        let stored_at =
+            |at: BlockPos| stored_biome(&stored, layout.min_section_y(), at.x, at.y, at.z);
         for at in blocks([bottom + 5, top - 6]) {
             let biome = stored_at(at);
             let naive = QuartPos::new(at.x >> 2, at.y >> 2, at.z >> 2);
@@ -153,7 +162,7 @@ fn fea_bnd_003_005_a_read_outside_the_area_gives_air_and_records_nothing() {
     ];
 
     let snapshots = empty_region().unwrap();
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    let mut blocks = ColumnBlocks::new(LAYOUT);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
@@ -245,15 +254,15 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
             edge,
             beneath,
             end_row,
-        } = far_reads(router, biomes, &FAR_SECTIONS)?;
+        } = far_reads(router, biomes, FAR_SECTIONS)?;
         let inputs = RegionInputs {
             biomes,
             router,
             zoom_seed: obfuscate_seed(router.world_seed as i64),
-            y_sections: &FAR_SECTIONS,
+            layout: FAR_SECTIONS,
             ..*inputs
         };
-        let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+        let mut blocks = ColumnBlocks::new(LAYOUT);
         let mut region_writes = RegionWrites::default();
         let mut biome = BiomeBuffers::default();
         let mut region = ColumnRegion::new(
@@ -302,7 +311,7 @@ fn far_biome_reads_are_the_stored_biome_of_their_column(
 #[test]
 fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
     let snapshots = empty_region().unwrap();
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    let mut blocks = ColumnBlocks::new(LAYOUT);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();
@@ -385,11 +394,11 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
 #[test]
 fn a_rewrite_answers_the_earlier_write() {
     let stone = VoxelId::from(corpus().default_state("minecraft:stone").unwrap().number());
-    let y_sections: Arc<[i32]> = Y_SECTIONS.as_slice().into();
+    let layout = LAYOUT;
     let snapshots = region_of(CENTRE, |col| {
-        flat_snapshot(col, &y_sections, |_| Some(stone), None)
+        flat_snapshot(col, layout, |_| Some(stone), None)
     });
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    let mut blocks = ColumnBlocks::new(LAYOUT);
     blocks.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
@@ -443,11 +452,11 @@ fn fea_bnd_001_002_004_a_write_outside_the_extent_is_silent_and_one_outside_the_
     ];
 
     let stone = VoxelId::from(corpus().default_state("minecraft:stone").unwrap().number());
-    let y_sections: Arc<[i32]> = Y_SECTIONS.as_slice().into();
+    let layout = LAYOUT;
     let snapshots = region_of(CENTRE, |col| {
-        flat_snapshot(col, &y_sections, |_| Some(stone), None)
+        flat_snapshot(col, layout, |_| Some(stone), None)
     });
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    let mut blocks = ColumnBlocks::new(LAYOUT);
     blocks.unpack(&snapshots[4].sections);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
@@ -533,7 +542,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
     use mcrs_minecraft_scheduled_tick::{PendingTick, ScheduleTicks, TickUrgency};
 
     let snapshots = empty_region().unwrap();
-    let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
+    let mut blocks = ColumnBlocks::new(LAYOUT);
     let ctx = bare_fill_context(build_beta_router().unwrap());
     let mut region_writes = mcrs_minecraft_worldgen_staging::RegionWrites::default();
     let mut biome = mcrs_minecraft_worldgen_seed_map::BiomeBuffers::default();

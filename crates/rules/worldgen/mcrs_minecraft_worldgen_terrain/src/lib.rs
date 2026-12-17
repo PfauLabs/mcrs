@@ -32,7 +32,7 @@ pub use terrain_column::{
 };
 pub use terrain_plan::{
     ColumnGenerator, ColumnProgram, NoiseCarvers, TerrainContext, TerrainInputs, TerrainPlan,
-    build_router, dimension_y_sections, refuse_misplaced_beardifier,
+    build_router, dimension_layout, refuse_misplaced_beardifier,
 };
 pub use terrain_plan_error::TerrainPlanError;
 pub use terrain_tables::{FillIds, MissingTerrainTable, PresetBiomeTables, TerrainTables};

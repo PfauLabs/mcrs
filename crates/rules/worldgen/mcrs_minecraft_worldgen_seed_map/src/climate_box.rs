@@ -6,6 +6,7 @@ use glam::IVec3;
 use mcrs_minecraft_biome::climate::{ClimateMatch, TargetPoint};
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CLIMATE_ROOTS;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
@@ -18,8 +19,6 @@ const MAX_COLUMNS: u16 = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClimateSampleError {
-    #[error("the column lists no section")]
-    NoSections,
     #[error("the climate sample lists no column")]
     NoColumns,
     #[error("the climate sample spans more than {MAX_COLUMNS} columns")]
@@ -158,7 +157,7 @@ impl ClimateBox {
         noise_router: &NoiseRouter,
         table: &MultiNoiseBiomeTable,
         columns: I,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         buffers: &mut BiomeBuffers,
     ) -> Result<Self, ClimateSampleError>
     where
@@ -166,13 +165,7 @@ impl ClimateBox {
         I::IntoIter: Clone,
     {
         let mut sampled = Self::default();
-        sampled.resample(
-            noise_router,
-            table,
-            columns,
-            y_sections,
-            &mut buffers.climate,
-        )?;
+        sampled.resample(noise_router, table, columns, layout, &mut buffers.climate)?;
         Ok(sampled)
     }
 
@@ -181,7 +174,7 @@ impl ClimateBox {
         noise_router: &NoiseRouter,
         table: &MultiNoiseBiomeTable,
         columns: I,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         buffers: &mut ClimateBuffers,
     ) -> Result<(), ClimateSampleError>
     where
@@ -189,7 +182,7 @@ impl ClimateBox {
         I::IntoIter: Clone,
     {
         let columns = columns.into_iter();
-        let layout = BoxLayout::of(columns.clone(), y_sections)?;
+        let layout = BoxLayout::of(columns.clone(), layout)?;
         let ClimateBuffers { ws, roots, quarts } = buffers;
         let roots = layout.fill_roots(noise_router, ws, roots);
         self.members.clear();
@@ -235,10 +228,10 @@ impl ClimateBox {
         noise_router: &NoiseRouter,
         table: &MultiNoiseBiomeTable,
         col: ColumnPos,
-        y_sections: &[i32],
+        layout: ColumnLayout,
         buffers: &mut ClimateBuffers,
     ) -> Result<BiomeWindow<'_>, ClimateSampleError> {
-        let layout = BoxLayout::of(core::iter::once(col), y_sections)?;
+        let layout = BoxLayout::of(core::iter::once(col), layout)?;
         let ClimateBuffers { ws, roots, quarts } = buffers;
         let roots = layout.fill_roots(noise_router, ws, roots);
         quarts.clear();
@@ -304,12 +297,10 @@ struct BoxLayout {
 impl BoxLayout {
     fn of(
         mut columns: impl Iterator<Item = ColumnPos>,
-        y_sections: &[i32],
+        layout: ColumnLayout,
     ) -> Result<Self, ClimateSampleError> {
-        use ClimateSampleError::{NoColumns, NoSections, OutOfRange, TooManyColumns};
-        let (Some(&first), Some(&last)) = (y_sections.first(), y_sections.last()) else {
-            return Err(NoSections);
-        };
+        use ClimateSampleError::{NoColumns, OutOfRange, TooManyColumns};
+        let (first, last) = (layout.min_section_y(), layout.max_section_y());
         let start = columns.next().ok_or(NoColumns)?;
         let (min, max) = columns.fold((start, start), |(min, max), col| {
             (

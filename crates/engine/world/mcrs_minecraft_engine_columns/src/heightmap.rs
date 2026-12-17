@@ -11,6 +11,7 @@ use mcrs_minecraft_heightmap::{
     SurfaceHeightmap, apply_write, heightmap_predicates,
 };
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
@@ -96,13 +97,16 @@ pub fn prime_column_heightmaps(
             merge_max(&mut motion.0, &built.motion.0);
             merge_max(&mut no_leaves.0, &built.no_leaves.0);
         } else {
-            let Some(mut set) = ColumnHeightmapSet::new(config.height, config.min_y) else {
+            let Some(layout) =
+                ColumnLayout::new(config.min_y >> SectionPos::BITS, config.section_count)
+            else {
                 tracing::error!(
                     height = config.height,
-                    "dimension height has no heightmap width"
+                    "the dimension type gives no column extent"
                 );
                 continue;
             };
+            let mut set = ColumnHeightmapSet::new(layout);
             merge_max(&mut set.surface.0, &built.surface.0);
             merge_max(&mut set.solid.0, &built.solid.0);
             merge_max(&mut set.motion.0, &built.motion.0);

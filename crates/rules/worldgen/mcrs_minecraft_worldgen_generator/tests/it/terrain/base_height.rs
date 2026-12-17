@@ -1,4 +1,5 @@
 use crate::bare_fill::fill_bare;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_seed_map::HeightProbe;
@@ -21,15 +22,15 @@ const COLUMNS: [(i32, i32); 6] = [(0, 0), (15, 15), (7, 8), (3, 12), (15, 0), (0
 fn base_height_matches_a_descent_of_the_raw_fill() {
     let terrain = build_settings_router("overworld", 42).unwrap();
     let predicates = heightmap_predicates(blocks(), block_tags().unwrap());
-    let y_sections: Vec<i32> = (-4..20).collect();
-    let mut column = ColumnBlocks::new(&y_sections);
+    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
+    let mut column = ColumnBlocks::new(layout);
     let mut probe = HeightProbe::default();
     for (chunk_x, chunk_z) in [(3, -7), (-12, 5), (0, 0), (40, 0)] {
         let mut cells = AquiferCells::default();
         fill_bare(
             &mut column,
             ColumnPos::new(chunk_x, chunk_z),
-            &y_sections,
+            layout,
             &terrain,
             &mut cells,
             None,

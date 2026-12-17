@@ -1,3 +1,4 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use std::sync::Arc;
 
 use crate::beta_caves::BetaCaveBlockIds;
@@ -62,7 +63,7 @@ pub struct TerrainContext {
     pub terrain: Arc<NoiseTerrain>,
     pub material: Option<Arc<MaterialProgram>>,
     pub blocks: Arc<BlockDefinitions>,
-    pub y_sections: Arc<[i32]>,
+    pub layout: ColumnLayout,
     pub predicates: HeightmapPredicates,
     pub program: ColumnProgram,
 }
@@ -170,8 +171,17 @@ impl TerrainPlan {
         })
     }
 
-    #[must_use]
-    pub fn context(&self, min_y: i32, section_count: u32) -> TerrainContext {
+    pub fn context(
+        &self,
+        min_y: i32,
+        section_count: u32,
+    ) -> Result<TerrainContext, TerrainPlanError> {
+        let layout = dimension_layout(&self.terrain.router, min_y, section_count).ok_or(
+            TerrainPlanError::NoColumnExtent {
+                min_y,
+                sections: section_count,
+            },
+        )?;
         let blocks = &self.blocks;
         let biome = &self.biome_source;
         let fill_ids = &self.fill_ids;
@@ -189,18 +199,18 @@ impl TerrainPlan {
                 ),
             },
         };
-        TerrainContext {
+        Ok(TerrainContext {
             terrain: Arc::clone(&self.terrain),
             material: Some(Arc::clone(&self.material)),
             blocks: Arc::clone(blocks),
-            y_sections: dimension_y_sections(&self.terrain.router, min_y, section_count),
+            layout,
             predicates: self.predicates.clone(),
             program: ColumnProgram {
                 generator,
                 biomes: self.biomes.clone(),
                 carvers: self.carvers.clone(),
             },
-        }
+        })
     }
 }
 
@@ -210,7 +220,7 @@ impl TerrainContext {
         let router = &self.terrain.router;
         RegionInputs {
             blocks: &self.blocks,
-            y_sections: &self.y_sections,
+            layout: self.layout,
             predicates: &self.predicates,
             height: self.height_context(),
             biomes: &self.program.biomes,
@@ -241,13 +251,18 @@ impl TerrainContext {
     }
 }
 
-pub fn dimension_y_sections(router: &NoiseRouter, min_y: i32, section_count: u32) -> Arc<[i32]> {
+pub fn dimension_layout(
+    router: &NoiseRouter,
+    min_y: i32,
+    section_count: u32,
+) -> Option<ColumnLayout> {
     let config_bottom = min_y >> SectionPos::BITS;
     let noise_bottom = router.noise.min_y >> SectionPos::BITS;
     let bottom = config_bottom.min(noise_bottom);
-    let top = (config_bottom + section_count as i32)
-        .max(noise_bottom + (router.noise.height.get() as i32 >> SectionPos::BITS));
-    (bottom..top).collect()
+    let config_top = config_bottom.checked_add_unsigned(section_count)?;
+    let noise_top =
+        noise_bottom.checked_add_unsigned(router.noise.height.get() >> SectionPos::BITS)?;
+    ColumnLayout::new(bottom, config_top.max(noise_top).abs_diff(bottom))
 }
 
 fn world_ids(tables: &TerrainTables) -> Result<&WorldIds, TerrainPlanError> {

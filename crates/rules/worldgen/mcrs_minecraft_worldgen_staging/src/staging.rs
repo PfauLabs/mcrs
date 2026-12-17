@@ -8,6 +8,7 @@ use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps, rebuild_column_heightmaps,
 };
 use mcrs_minecraft_scheduled_tick::PendingTick;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, StateMask};
 use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
 use mcrs_voxel::{ColumnPos, LocalPos, SectionPos};
@@ -146,7 +147,7 @@ pub struct ColumnDelta {
 #[derive(Clone)]
 pub struct FilledSnapshot {
     pub col: ColumnPos,
-    pub y_sections: Arc<[i32]>,
+    pub layout: ColumnLayout,
     pub sections: Vec<Option<SectionData>>,
     pub terrain: Option<TerrainHeightmaps>,
     pub maps: Option<ColumnHeightmapSet>,
@@ -158,10 +159,7 @@ pub struct FilledSnapshot {
 impl FilledSnapshot {
     #[inline]
     pub fn slot(&self, world_y: i32) -> Option<usize> {
-        let first = *self.y_sections.first()?;
-        usize::try_from((world_y >> 4) - first)
-            .ok()
-            .filter(|slot| *slot < self.y_sections.len())
+        self.layout.index_of(world_y >> 4)
     }
 }
 
@@ -442,13 +440,16 @@ pub fn merge_column(
             Some(maps) => rebuild_column_heightmaps(
                 maps,
                 &merged.sections,
-                &merged.y_sections,
+                merged.layout,
                 predicates,
                 &touched,
             ),
             None => {
-                merged.maps =
-                    build_column_heightmaps(&merged.sections, &merged.y_sections, predicates);
+                merged.maps = Some(build_column_heightmaps(
+                    &merged.sections,
+                    merged.layout,
+                    predicates,
+                ));
             }
         }
     }
@@ -521,7 +522,7 @@ mod tests {
     fn bare(col: ColumnPos) -> FilledSnapshot {
         FilledSnapshot {
             col,
-            y_sections: Arc::from(vec![0i32]),
+            layout: ColumnLayout::new(0, 1).expect("one section at zero"),
             sections: vec![None],
             terrain: None,
             maps: None,

@@ -38,10 +38,7 @@ pub(crate) fn biome(
     store.biome_at(at).unwrap_or(0)
 }
 
-pub(crate) const EXTENT: ColumnLayout = ColumnLayout {
-    min_section_y: -1,
-    sections: 2,
-};
+pub(crate) const EXTENT: ColumnLayout = ColumnLayout::new(-1, 2).expect("a column extent");
 
 pub(crate) fn encoded<T: Encode>(value: &T) -> Vec<u8> {
     let mut bytes = Vec::new();

@@ -1,45 +1,36 @@
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelId};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::SectionPos;
 
 pub struct ColumnBlocks {
-    y_sections: Vec<i32>,
-    first_section_y: i32,
-    present_floors: Vec<i32>,
+    layout: ColumnLayout,
     cells: Vec<VoxelId>,
 }
 
 impl ColumnBlocks {
     pub const SECTION_VOLUME: usize = BlockPalette::VOLUME;
 
-    pub fn new(y_sections: &[i32]) -> Self {
-        let mut present_floors = Vec::new();
-        fill_present_floors(y_sections, &mut present_floors);
+    pub fn new(layout: ColumnLayout) -> Self {
         Self {
-            y_sections: y_sections.to_vec(),
-            first_section_y: y_sections.first().copied().unwrap_or(0),
-            present_floors,
-            cells: vec![VoxelId::default(); y_sections.len() * Self::SECTION_VOLUME],
+            layout,
+            cells: vec![VoxelId::default(); cell_count(layout)],
         }
     }
 
-    pub fn reset(&mut self, y_sections: &[i32]) {
-        if self.y_sections != y_sections {
-            self.y_sections.clear();
-            self.y_sections.extend_from_slice(y_sections);
-            self.first_section_y = y_sections.first().copied().unwrap_or(0);
-            fill_present_floors(y_sections, &mut self.present_floors);
-            self.cells
-                .resize(y_sections.len() * Self::SECTION_VOLUME, VoxelId::default());
+    pub fn reset(&mut self, layout: ColumnLayout) {
+        if self.layout != layout {
+            self.layout = layout;
+            self.cells.resize(cell_count(layout), VoxelId::default());
         }
         self.cells.fill(VoxelId::default());
     }
 
     pub fn from_sections(
         sections: &[Option<(BlockPalette, BiomePalette)>],
-        y_sections: &[i32],
+        layout: ColumnLayout,
     ) -> Self {
-        let mut column = Self::new(y_sections);
+        let mut column = Self::new(layout);
         column.unpack(sections);
         column
     }
@@ -61,8 +52,8 @@ impl ColumnBlocks {
         }
     }
 
-    pub fn y_sections(&self) -> &[i32] {
-        &self.y_sections
+    pub fn layout(&self) -> ColumnLayout {
+        self.layout
     }
 
     #[must_use]
@@ -129,19 +120,16 @@ impl ColumnBlocks {
 
     #[must_use]
     pub fn present_bottom(&self, world_y: i32) -> i32 {
-        self.slot(world_y >> 4)
-            .and_then(|slot| self.present_floors.get(slot))
-            .copied()
-            .unwrap_or(world_y)
+        if self.layout.contains_section_y(world_y >> 4) {
+            self.layout.min_y()
+        } else {
+            world_y
+        }
     }
 
     #[inline]
     fn slot(&self, section_y: i32) -> Option<usize> {
-        let guess = section_y.wrapping_sub(self.first_section_y) as usize;
-        if self.y_sections.get(guess) == Some(&section_y) {
-            return Some(guess);
-        }
-        self.y_sections.iter().position(|&sy| sy == section_y)
+        self.layout.index_of(section_y)
     }
 
     #[inline]
@@ -317,15 +305,6 @@ fn column_index(local_x: i32, local_z: i32) -> Option<usize> {
         .then(|| (local_z as usize) * 16 + local_x as usize)
 }
 
-fn fill_present_floors(y_sections: &[i32], floors: &mut Vec<i32>) {
-    floors.clear();
-    let mut floor = i32::MIN;
-    let mut previous = None;
-    for &section_y in y_sections {
-        if previous.and_then(|below: i32| below.checked_add(1)) != Some(section_y) {
-            floor = section_y.saturating_mul(16);
-        }
-        floors.push(floor);
-        previous = Some(section_y);
-    }
+fn cell_count(layout: ColumnLayout) -> usize {
+    layout.sections().get() as usize * ColumnBlocks::SECTION_VOLUME
 }

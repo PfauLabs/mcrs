@@ -227,7 +227,10 @@ mod tests {
         store.enter(EXTENT);
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]),
+            Column::unlit(
+                EXTENT.min_section_y(),
+                vec![None; EXTENT.sections().get() as usize],
+            ),
         );
         store.set_block(broken, stone);
         let old = store
@@ -272,10 +275,7 @@ mod tests {
         ground.blocks.fill(stone);
         ground.states = vec![stone];
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
-        store.enter(ColumnLayout {
-            min_section_y: 0,
-            sections: 2,
-        });
+        store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
         store.insert(
             ColumnPos::new(0, 0),
             Column::unlit(0, vec![Some(ground), None]),
@@ -365,10 +365,7 @@ mod tests {
             );
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.set_unlit_light(mode);
-        store.enter(ColumnLayout {
-            min_section_y: 0,
-            sections: 2,
-        });
+        store.enter(ColumnLayout::new(0, 2).expect("a column extent"));
         app
     }
 
@@ -584,10 +581,7 @@ mod tests {
             .resource_mut::<ColumnStore>()
             .enter(Dimension {
                 name: String::new(),
-                extent: ColumnLayout {
-                    min_section_y: 0,
-                    sections: 2,
-                },
+                extent: ColumnLayout::new(0, 2).expect("a column extent"),
                 sky_light: false,
             });
         let mut held = unlit_column(None);
@@ -704,7 +698,12 @@ mod tests {
                 ),
             );
         let pos = ColumnPos::new(4, -7);
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
+        let column = || {
+            Column::unlit(
+                EXTENT.min_section_y(),
+                vec![None; EXTENT.sections().get() as usize],
+            )
+        };
 
         app.world_mut()
             .resource_mut::<ColumnStore>()
@@ -716,7 +715,8 @@ mod tests {
             sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
             ..Default::default()
         };
-        let update = unpack_light_data(light, EXTENT.sections as usize + 2).expect("unpack");
+        let update =
+            unpack_light_data(light, EXTENT.sections().get() as usize + 2).expect("unpack");
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.relight(pos, &update);
         store.insert(pos, column());

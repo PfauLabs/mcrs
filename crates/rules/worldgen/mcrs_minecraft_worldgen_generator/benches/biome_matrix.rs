@@ -6,6 +6,7 @@
 )]
 
 use mcrs_minecraft_chunk::voxel_palette::BiomePalette;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_seed_map::BiomeBuffers;
@@ -74,7 +75,7 @@ struct Bench<'a> {
     names: &'a [String],
     ids: &'a Ids,
     registry: &'a Registries,
-    y_sections: &'a [i32],
+    layout: ColumnLayout,
 }
 
 struct Ids {
@@ -111,7 +112,7 @@ fn main() {
     let registry = test_registries();
     let (terrain, material) = material_router("overworld", seed, registry).unwrap();
     let ids = surface_ids(registry);
-    let y_sections: Vec<i32> = (-4..20).collect();
+    let layout = ColumnLayout::new(-4, 24).expect("a column extent");
 
     let bench = Bench {
         terrain: &terrain,
@@ -119,7 +120,7 @@ fn main() {
         names: &names,
         ids: &ids,
         registry,
-        y_sections: &y_sections,
+        layout,
     };
     match mode.as_str() {
         "natural" => {
@@ -143,7 +144,7 @@ fn run_pinned(
         terrain,
         material,
         ids,
-        y_sections,
+        layout,
         ..
     } = *bench;
     let mut total = Duration::ZERO;
@@ -157,7 +158,7 @@ fn run_pinned(
                     column,
                     cx,
                     cz,
-                    y_sections,
+                    layout,
                     terrain,
                     &mut cells,
                     &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
@@ -177,7 +178,7 @@ fn run_pinned(
                 cz,
                 &mut filled.tops,
                 &filled.biomes,
-                y_sections[0],
+                layout.min_section_y(),
                 &terrain.router,
                 material,
                 &ids.surface,
@@ -196,12 +197,12 @@ fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
         terrain,
         names,
         registry,
-        y_sections,
+        layout,
         ..
     } = *bench;
     let overworld = overworld_subset(names);
 
-    let mut column = ColumnBlocks::new(y_sections);
+    let mut column = ColumnBlocks::new(layout);
     let mut scratch = MaterialBuffers::default();
     let columns = f64::from(side * side) * offsets.len() as f64;
 
@@ -258,13 +259,13 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
         names,
         ids,
         registry,
-        y_sections,
+        layout,
     } = *bench;
     let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(registry).unwrap())
         .expect("the overworld preset resolves");
     let natural = ColumnBiomes::MultiNoise(Arc::new(table));
 
-    let mut column = ColumnBlocks::new(y_sections);
+    let mut column = ColumnBlocks::new(layout);
     let mut scratch = MaterialBuffers::default();
     let mut per: BTreeMap<u8, (u32, f64, f64)> = BTreeMap::new();
 
@@ -278,7 +279,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                     &mut column,
                     cx,
                     cz,
-                    y_sections,
+                    layout,
                     terrain,
                     &mut cells,
                     &natural,
@@ -299,7 +300,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 cz,
                 &mut tops,
                 &filled.biomes,
-                y_sections[0],
+                layout.min_section_y(),
                 &terrain.router,
                 material,
                 &ids.surface,
@@ -317,7 +318,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                     &mut column,
                     cx,
                     cz,
-                    y_sections,
+                    layout,
                     terrain,
                     &mut cells,
                     &mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::column_biomes(
@@ -338,7 +339,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 cz,
                 &mut tops,
                 &pinned_fill.biomes,
-                y_sections[0],
+                layout.min_section_y(),
                 &terrain.router,
                 material,
                 &ids.surface,

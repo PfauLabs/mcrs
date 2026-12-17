@@ -5,6 +5,9 @@ use mcrs_minecraft_client_player::{ClientPlayerPlugin, FoodLevel, GameModePlugin
 use mcrs_minecraft_client_session_fixtures::{TestSession, stone_floor};
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_volume::ColumnLayout;
+
+const FLOOR: ColumnLayout = ColumnLayout::new(0, 2).expect("a column extent");
 
 pub fn session(position: DVec3) -> TestSession {
     session_with(position, ())
@@ -28,6 +31,6 @@ pub fn session_with<M>(position: DVec3, extra: impl Plugins<M>) -> TestSession {
             },
         ),
     );
-    stone_floor(&mut session.app);
+    stone_floor(&mut session.app, FLOOR);
     session
 }

@@ -7,15 +7,12 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{ColumnPos, LocalPos};
+use std::iter;
 
 pub const FLOOR_TOP: f64 = 16.0;
 
-pub fn stone_floor(app: &mut App) {
+pub fn stone_floor(app: &mut App, extent: ColumnLayout) {
     let blocks = TestBlocks::new();
-    let extent = ColumnLayout {
-        min_section_y: 0,
-        sections: 2,
-    };
     let ground = Section {
         blocks: Box::new([blocks.stone; LocalPos::COUNT]),
         biomes: PalettedContainer::Homogeneous(0),
@@ -25,7 +22,13 @@ pub fn stone_floor(app: &mut App) {
     columns.enter(extent);
     columns.insert(
         ColumnPos::new(0, 0),
-        Column::unlit(extent.min_section_y, vec![Some(ground), None]),
+        Column::unlit(
+            extent.min_section_y(),
+            iter::once(Some(ground))
+                .chain(iter::repeat_with(|| None))
+                .take(extent.sections().get() as usize)
+                .collect(),
+        ),
     );
     app.insert_resource(columns)
         .insert_resource(ClientPhysicsTables::new(Tables::new(blocks.table)));

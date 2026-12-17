@@ -1,7 +1,8 @@
 use mcrs_minecraft_noise::sample_grid::GridStep;
 use mcrs_minecraft_numeric::Divisor;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
+use mcrs_minecraft_volume::ColumnLayout;
+use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::ops::Range;
@@ -185,17 +186,11 @@ impl StructureIndex {
         predicates: HeightmapPredicates,
         world: Arc<WorldStates>,
         climate: Arc<[BiomeClimate]>,
-        y_sections: &[i32],
+        layout: ColumnLayout,
     ) -> Result<StructureIndex, OriginNeedsSpawn> {
         origin_needs_spawn(&tables, &terrain.router)?;
         let router = &terrain.router;
-        let (accessor_min_y, accessor_height) = match y_sections.first() {
-            Some(&first) => (
-                first << SectionPos::BITS,
-                (y_sections.len() as i32) << SectionPos::BITS,
-            ),
-            None => (router.noise.min_y, router.noise.height.get() as i32),
-        };
+        let (accessor_min_y, accessor_height) = (layout.min_y(), layout.height().get() as i32);
         let seed = router.world_seed as i64;
         let rings = ring_sets(&tables, seed, &terrain.router, &biomes);
         Ok(StructureIndex {

@@ -1,3 +1,6 @@
+use core::num::NonZeroU32;
+use core::ops::Range;
+
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 #[repr(u8)]
@@ -94,21 +97,67 @@ pub(crate) fn within(bounds: BoundingBox, pos: BlockPos) -> bool {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ColumnLayout {
-    pub min_section_y: i32,
-    pub sections: u32,
+    min_section_y: i32,
+    sections: NonZeroU32,
 }
 
+const SECTION_HEIGHT: NonZeroU32 = NonZeroU32::MIN.saturating_add(SectionPos::SIZE as u32 - 1);
+
 impl ColumnLayout {
+    pub const fn new(min_section_y: i32, sections: u32) -> Option<Self> {
+        let Some(sections) = NonZeroU32::new(sections) else {
+            return None;
+        };
+        let Some(end_section_y) = min_section_y.checked_add_unsigned(sections.get()) else {
+            return None;
+        };
+        if min_section_y.checked_mul(SectionPos::SIZE as i32).is_none()
+            || end_section_y.checked_mul(SectionPos::SIZE as i32).is_none()
+        {
+            return None;
+        }
+        Some(Self {
+            min_section_y,
+            sections,
+        })
+    }
+
+    pub const fn min_section_y(self) -> i32 {
+        self.min_section_y
+    }
+
+    pub const fn sections(self) -> NonZeroU32 {
+        self.sections
+    }
+
+    pub const fn section_ys(self) -> Range<i32> {
+        self.min_section_y
+            ..self
+                .min_section_y
+                .saturating_add_unsigned(self.sections.get())
+    }
+
+    pub const fn max_section_y(self) -> i32 {
+        self.section_ys().end.saturating_sub(1)
+    }
+
     pub const fn min_y(self) -> i32 {
         self.min_section_y.saturating_mul(SectionPos::SIZE as i32)
     }
 
-    pub const fn height(self) -> u32 {
-        self.sections.saturating_mul(SectionPos::SIZE as u32)
+    pub const fn height(self) -> NonZeroU32 {
+        self.sections.saturating_mul(SECTION_HEIGHT)
     }
 
     pub const fn contains_section_y(self, section_y: i32) -> bool {
         let offset = (section_y as i64).wrapping_sub(self.min_section_y as i64);
-        offset >= 0 && offset < self.sections as i64
+        offset >= 0 && offset < self.sections.get() as i64
+    }
+
+    pub fn index_of(self, section_y: i32) -> Option<usize> {
+        if !self.contains_section_y(section_y) {
+            return None;
+        }
+        usize::try_from(section_y.abs_diff(self.min_section_y)).ok()
     }
 }

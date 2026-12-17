@@ -477,7 +477,7 @@ fn fill(
 ) -> Checked<(ColumnBlocks, Vec<u16>)> {
     let mut scratch = FillWorker::default();
     let mut group = FillGroup::default();
-    let mut column = ColumnBlocks::new(&[]);
+    let mut column = ColumnBlocks::new(context.terrain.layout);
     let snapshot = fill_pooled(
         &context.terrain,
         &context.structures,
@@ -494,7 +494,7 @@ fn fill(
             None => blocks.push(u16::MAX),
         }
     }
-    let column = ColumnBlocks::from_sections(&snapshot.sections, &snapshot.y_sections);
+    let column = ColumnBlocks::from_sections(&snapshot.sections, snapshot.layout);
     Ok((column, blocks))
 }
 
