@@ -489,12 +489,9 @@ impl GenerationStage {
     }
 
     pub(crate) fn retain_plans(&mut self) {
-        if self.planner.wants_retain() {
-            self.release_plans();
+        if !self.planner.wants_retain() {
+            return;
         }
-    }
-
-    pub(crate) fn release_plans(&mut self) {
         let reach = self.fill_reach();
         if let Some(inputs) = self
             .ctx

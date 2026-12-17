@@ -1605,10 +1605,7 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], config: Scheduler
                 stage.receive(view_want(col));
             }
         }
-        for iteration in 0..iterations {
-            if iteration % 16 == 0 {
-                stage.release_plans();
-            }
+        for _ in 0..iterations {
             for answer in end.step(&mut stage) {
                 let column = answer.column;
                 match answer.outcome {

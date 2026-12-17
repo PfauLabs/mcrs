@@ -386,11 +386,6 @@ impl StagingStore {
             .filter_map(|(col, entry)| Some((*col, entry.stage?)))
     }
 
-    pub fn retain(&mut self, keep: impl Fn(ColumnPos, Stage) -> bool) {
-        self.columns
-            .retain(|col, entry| entry.stage.is_some_and(|stage| keep(*col, stage)));
-    }
-
     pub fn len(&self) -> usize {
         self.columns.len()
     }
@@ -540,7 +535,12 @@ mod tests {
         assert!(store.neighbourhood_reached(centre, Stage::Filled));
         assert!(!store.neighbourhood_reached(centre, Stage::Ran(0)));
 
-        store.retain(|col, _| col == centre);
+        for slot in 0..9 {
+            let col = region_column(centre, slot);
+            if col != centre {
+                store.forget(col);
+            }
+        }
         assert!(store.region(centre, 0).is_none());
         assert_eq!(store.len(), 1);
     }
@@ -681,7 +681,7 @@ mod tests {
         store.insert_staged(col, 0, Arc::new(merged));
         store.set_stage(col, Stage::Merged(0));
 
-        store.retain(|_, _| false);
+        store.forget(col);
 
         assert!(
             store.block_entities(col).is_empty(),
