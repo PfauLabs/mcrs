@@ -993,7 +993,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
 }
 
 #[test]
-fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
+fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
     let ctx = fill_context(Consumer::ModernOre).ctx;
     assert!(
         ctx.decoration.rung_count() > 0,
@@ -1013,7 +1013,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     for col in wanted {
         stage.receive(view_want(col));
     }
-    let released = |stage: &GenerationStage, col: ColumnPos| {
+    let beside_a_merged_neighbour = |stage: &GenerationStage, col: ColumnPos| {
         !stage.is_in_flight(col)
             && stage
                 .store
@@ -1034,7 +1034,9 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
             GenerationOutcome::Missing | GenerationOutcome::Failed => Err(answer.column),
         }));
         if failed.is_none()
-            && let Some(col) = wanted.into_iter().find(|&col| released(&stage, col))
+            && let Some(col) = wanted
+                .into_iter()
+                .find(|&col| beside_a_merged_neighbour(&stage, col))
         {
             stage.fail(col);
             failed = Some(col);
