@@ -16,8 +16,8 @@ use mcrs_minecraft_worldgen_staging::{
 use mcrs_minecraft_worldgen_staging::{PlaceBuffers, merge_column, run_region};
 use mcrs_minecraft_worldgen_terrain::ColumnSpan;
 use mcrs_minecraft_worldgen_terrain::cover_fill_group;
+use mcrs_minecraft_worldgen_terrain::{ColumnFillError, FillGroup, FillWorker};
 use mcrs_minecraft_worldgen_terrain::{ColumnPlan, PlanBuffers, PlanJob};
-use mcrs_minecraft_worldgen_terrain::{FillGroup, FillWorker};
 use mcrs_minecraft_worldgen_terrain::{GenerationPlanner, PlanResult, PlanTicket};
 use mcrs_minecraft_worldgen_terrain::{fill_group_climate, fill_pooled};
 use mcrs_voxel::ColumnPos;
@@ -945,15 +945,20 @@ impl GenerationStage {
                         let rest = rest.take_while(|next| next.group == fill.group);
                         iter::once(fill.col).chain(rest.map(|next| next.col))
                     };
-                    sampled = match fill_group_climate(
-                        &ctx.terrain,
-                        group(),
-                        &mut pooled.buffers.climate,
-                    ) {
-                        Ok(climate) => {
-                            fill_group.climate = climate;
-                            true
-                        }
+                    let covered =
+                        fill_group_climate(&ctx.terrain, group(), &mut pooled.buffers.climate)
+                            .and_then(|climate| {
+                                fill_group.climate = climate;
+                                fill_group.cells = AquiferCells::default();
+                                cover_fill_group(
+                                    &ctx.terrain.terrain,
+                                    group(),
+                                    &mut fill_group.cells,
+                                )
+                                .map_err(ColumnFillError::from)
+                            });
+                    sampled = match covered {
+                        Ok(()) => true,
                         Err(err) => {
                             error!(
                                 x = fill.col.x,
@@ -964,8 +969,6 @@ impl GenerationStage {
                             false
                         }
                     };
-                    fill_group.cells = AquiferCells::default();
-                    cover_fill_group(&ctx.terrain.terrain, group(), &mut fill_group.cells);
                 }
                 if !sampled {
                     continue;

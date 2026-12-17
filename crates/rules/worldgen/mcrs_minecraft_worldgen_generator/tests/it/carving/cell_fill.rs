@@ -244,13 +244,36 @@ fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
     };
 
     let mut shared = AquiferCells::default();
-    cover_fill_group(&terrain, group.iter().copied(), &mut shared);
+    cover_fill_group(&terrain, group.iter().copied(), &mut shared)
+        .expect("the group lies in the block coordinate range");
     for &col in &group {
         let grouped = blocks(col, &mut shared);
         let alone = blocks(col, &mut AquiferCells::default());
         assert!(
             grouped == alone,
             "column {col:?} differs when its group shares the aquifer cells"
+        );
+    }
+}
+
+#[test]
+fn a_fill_group_past_the_block_coordinate_range_is_declined() {
+    let terrain = build_router("overworld", 845).unwrap();
+    for (column, covered) in [
+        (
+            ColumnPos::new(i32::MAX / 16 + 1, 0),
+            Err(ClimateSampleError::OutOfRange),
+        ),
+        (
+            ColumnPos::new(0, i32::MIN / 16 - 1),
+            Err(ClimateSampleError::OutOfRange),
+        ),
+    ] {
+        let mut cells = AquiferCells::default();
+        assert_eq!(
+            cover_fill_group(&terrain, [column], &mut cells),
+            covered,
+            "{column:?}"
         );
     }
 }

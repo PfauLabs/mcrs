@@ -324,7 +324,7 @@ fn warm_up(pipeline: &Pipeline, buffers: &mut Buffers, offset: i32) {
         &mut BiomeBuffers::default(),
     )
     .unwrap();
-    cover_fill_group(pipeline.terrain, warm.iter().copied(), &mut buffers.cells);
+    cover_fill_group(pipeline.terrain, warm.iter().copied(), &mut buffers.cells).unwrap();
     for col in &warm {
         run(pipeline, buffers, &climate, col.x, col.z);
     }
@@ -372,7 +372,8 @@ fn measure(
                 .unwrap();
                 let share = (thread_time() - t) / group.len() as u32;
                 let t = thread_time();
-                cover_fill_group(pipeline.terrain, group.iter().copied(), &mut buffers.cells);
+                cover_fill_group(pipeline.terrain, group.iter().copied(), &mut buffers.cells)
+                    .unwrap();
                 let cover_share = (thread_time() - t) / group.len() as u32;
                 for col in group {
                     let ColumnRun {

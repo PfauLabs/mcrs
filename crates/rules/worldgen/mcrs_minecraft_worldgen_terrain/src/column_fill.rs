@@ -385,10 +385,10 @@ pub fn cover_fill_group(
     terrain: &NoiseTerrain,
     columns: impl IntoIterator<Item = ColumnPos>,
     cells: &mut AquiferCells,
-) {
+) -> Result<(), ClimateSampleError> {
     let mut columns = columns.into_iter();
     let Some(first) = columns.next() else {
-        return;
+        return Ok(());
     };
     let (low, high) = columns.fold((first, first), |(low, high), col| {
         (
@@ -396,14 +396,16 @@ pub fn cover_fill_group(
             ColumnPos::new(high.x.max(col.x), high.z.max(col.z)),
         )
     });
+    let block = |column: i32| column.checked_mul(16).ok_or(ClimateSampleError::OutOfRange);
     let (min, max) = fill_bounds(
         &terrain.router,
-        low.x * 16,
-        low.z * 16,
-        high.x * 16,
-        high.z * 16,
+        block(low.x)?,
+        block(low.z)?,
+        block(high.x)?,
+        block(high.z)?,
     );
     cells.cover(terrain, min, max);
+    Ok(())
 }
 
 fn fill_bounds(
