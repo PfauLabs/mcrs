@@ -504,9 +504,9 @@ SIM-SCH-003. Kind: semantic. Confidence: high.
 
 - (a) Only the distributions are invariants (SIM-RND-001, SIM-RNG-001):
   - Each randomly ticking block state of a *random-ticked* section receives
-    random ticks at the rate of `k` uniform picks in each dimension tick. The picks are
+    random ticks at the rate of `k` uniform picks in each dimension tick that runs normally. The picks are
     over the 4096 positions of the section, with replacement.
-  - Precipitation has `k` picks for each column surface in each dimension tick.
+  - Precipitation has `k` picks for each column surface in each dimension tick that runs normally.
     Each pick is a hit with the probability 1/48. A column gets not more than `k`
     hits in one dimension tick, and each hit has a uniform (x, z) in the column.
 - (b) The order in which sections are visited, the random streams and the pick
