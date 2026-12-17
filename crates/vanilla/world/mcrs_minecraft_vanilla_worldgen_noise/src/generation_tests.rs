@@ -1038,14 +1038,21 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     let mut failed = None;
     let mut answered = Vec::new();
     for step in 0..2_000 {
-        answered.extend(end.step(&mut stage).map(|answer| answer.column));
+        answered.extend(end.step(&mut stage).map(|answer| match answer.outcome {
+            GenerationOutcome::Generated(_) => Ok(answer.column),
+            GenerationOutcome::Missing | GenerationOutcome::Failed => Err(answer.column),
+        }));
         if failed.is_none()
             && let Some(col) = wanted.into_iter().find(|&col| released(&stage, col))
         {
             stage.fail(col);
             failed = Some(col);
         }
-        if failed.is_some_and(|col| answered.contains(&col)) {
+        if failed.is_some_and(|col| {
+            answered
+                .iter()
+                .any(|answer| answer.as_ref().ok() == Some(&col))
+        }) {
             break;
         }
         assert!(
@@ -1057,8 +1064,8 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
         panic!("no wanted column waited while a neighbour merged");
     };
     assert!(
-        answered.contains(&failed),
-        "{failed:?} got no answer after its retry"
+        answered.contains(&Ok(failed)),
+        "{failed:?} was not generated after its retry: {answered:?}"
     );
 }
 

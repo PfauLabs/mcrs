@@ -257,20 +257,6 @@ impl StagingStore {
         }
     }
 
-    pub(crate) fn release_base(&mut self, col: ColumnPos, rung: usize) {
-        let Some(entry) = self.columns.get_mut(&col) else {
-            return;
-        };
-        match rung.checked_sub(1) {
-            Some(below) => {
-                if let Some(staged) = entry.staged.get_mut(below) {
-                    *staged = None;
-                }
-            }
-            None => entry.filled = None,
-        }
-    }
-
     pub fn carry_or_take_merge(&mut self, col: ColumnPos, rung: usize) -> Option<RungMerge> {
         let base = self.base(col, rung).cloned()?;
         let deltas = self.deltas(col, rung);
@@ -281,7 +267,6 @@ impl StagingStore {
             self.commit_merge(col, rung, base);
             return Some(RungMerge::Carried);
         }
-        self.release_base(col, rung);
         Some(RungMerge::Pending { base, deltas })
     }
 
