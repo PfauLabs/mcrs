@@ -1451,15 +1451,15 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
 }
 
-fn assert_each_top_column_answered_once(
+fn assert_no_column_generated_again(
     stage: &GenerationStage,
     answers: &BTreeMap<ColumnPos, usize>,
     done: Stage,
 ) {
-    let twice: Vec<_> = answers.iter().filter(|(_, count)| **count != 1).collect();
+    let again: Vec<_> = answers.iter().filter(|(_, count)| **count != 1).collect();
     assert!(
-        twice.is_empty(),
-        "columns generated more than once (column, count): {twice:?}"
+        again.is_empty(),
+        "columns generated again while their first answer exists (column, count): {again:?}"
     );
     let unanswered: Vec<ColumnPos> = stage
         .store
@@ -1486,8 +1486,13 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
         .chain([(3, 10), (2, 10)].into_iter().cycle().take(40))
         .chain([(1, 10), (0, settled)])
         .collect();
+    let serial = SchedulerConfig {
+        max_in_flight: 1,
+        max_dispatch_per_pass: 1,
+        num_threads: NonZeroUsize::new(1).unwrap(),
+    };
     for (consumer, path) in [(Consumer::ModernOre, walk), (MINESHAFT, jump)] {
-        leave_and_return(consumer, &path);
+        leave_and_return(consumer, &path, serial.clone());
     }
 }
 
@@ -1505,7 +1510,7 @@ fn expected_references(dim: &Dimension, col: ColumnPos) -> BTreeMap<String, BTre
     references
 }
 
-fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
+fn leave_and_return(consumer: Consumer, path: &[(i32, usize)], config: SchedulerConfig) {
     let dim = fill_context(consumer);
     let ctx = &dim.ctx;
     assert!(
@@ -1513,14 +1518,8 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
         "the neighbours of a column feed it"
     );
     let y_sections = &ctx.terrain.y_sections;
-    let mut stage = GenerationStage::new(
-        SchedulerConfig {
-            max_in_flight: 1,
-            max_dispatch_per_pass: 1,
-            num_threads: NonZeroUsize::new(1).unwrap(),
-        },
-        all_rows(y_sections),
-    );
+    let rungs = ctx.decoration.rung_count();
+    let mut stage = GenerationStage::new(config, all_rows(y_sections));
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let distance = 2;
@@ -1541,10 +1540,12 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
     let mut failed = Vec::new();
     let mut answers: BTreeMap<ColumnPos, usize> = BTreeMap::new();
     let mut unlike_references = Vec::new();
+    let mut asked = BTreeSet::new();
     for (at, &(x, iterations)) in path.iter().enumerate() {
         stage.receive(GenerationInput::Views(vec![view(x)]));
         for col in in_view(x) {
             if !generated.contains_key(&col) {
+                asked.insert(col);
                 stage.receive(view_want(col));
             }
         }
@@ -1580,6 +1581,11 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
             }
         }
     }
+    let unasked: Vec<&ColumnPos> = answers.keys().filter(|col| !asked.contains(col)).collect();
+    assert!(
+        unasked.is_empty(),
+        "{consumer:?}: columns generated that no view asked for: {unasked:?}"
+    );
     assert!(
         failed.is_empty(),
         "{consumer:?}: failed (move, column): {failed:?}"
@@ -1588,15 +1594,8 @@ fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
         unlike_references.is_empty(),
         "{consumer:?}: structure references unlike the index (move, column): {unlike_references:?}"
     );
-    let done = top_of_ladder(ctx.decoration.rung_count());
-    assert!(
-        stage
-            .finishing
-            .iter()
-            .all(|col| stage.store.stage(*col).is_some_and(|at| at >= done)),
-        "{consumer:?}: a column kept beside a merged neighbour climbs to the top of the ladder"
-    );
-    assert_each_top_column_answered_once(&stage, &answers, done);
+    let done = top_of_ladder(rungs);
+    assert_no_column_generated_again(&stage, &answers, done);
     let (back, _) = path.last().copied().unwrap();
     assert!(
         in_view(back).all(|col| generated.contains_key(&col)),

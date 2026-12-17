@@ -91,7 +91,6 @@ pub(crate) struct GenerationStage {
     rows: Range<i32>,
     pub(crate) priority_index: FxHashMap<ColumnPos, ColumnKey>,
     pinned: FxHashSet<ColumnPos>,
-    pub(crate) finishing: FxHashSet<ColumnPos>,
     pub(crate) in_flight: InFlight<InFlightStage, Option<Task<()>>>,
     pub(crate) touched: Vec<ColumnPos>,
     pub(crate) fresh: BTreeSet<ColumnKey>,
@@ -126,7 +125,6 @@ impl GenerationStage {
             rows,
             priority_index: FxHashMap::default(),
             pinned: FxHashSet::default(),
-            finishing: FxHashSet::default(),
             in_flight: InFlight::default(),
             touched: Vec::new(),
             fresh: BTreeSet::new(),
@@ -172,8 +170,7 @@ impl GenerationStage {
 
     pub(crate) fn wanted_within(&self, col: ColumnPos, radius: i32, done: Stage) -> bool {
         col.square(radius).any(|u| {
-            (self.priority_index.contains_key(&u) || self.finishing.contains(&u))
-                && self.store.stage(u).is_none_or(|at| at < done)
+            self.priority_index.contains_key(&u) && self.store.stage(u).is_none_or(|at| at < done)
         })
     }
 
@@ -275,21 +272,6 @@ impl GenerationStage {
     }
 
     fn evict_outside_halo(&mut self) {
-        let done = top_of_ladder(self.rungs());
-        self.finishing
-            .retain(|&col| self.store.stage(col).is_some_and(|at| at < done));
-        let started: Vec<ColumnPos> = self
-            .store
-            .stages()
-            .filter(|&(col, stage)| self.started(col, stage))
-            .map(|(col, _)| col)
-            .collect();
-        let reach = self.fill_reach();
-        for col in started {
-            if self.finishing.insert(col) {
-                self.forgotten.extend(col.square(reach));
-            }
-        }
         let released: Vec<ColumnPos> = self
             .store
             .stages()
@@ -305,19 +287,6 @@ impl GenerationStage {
         let done = top_of_ladder(self.rungs());
         let owes_answer = stage >= done && stage != Stage::Delivered;
         self.outside_halo(col) && !owes_answer && !self.feeds_a_wanted_column(col)
-    }
-
-    fn started(&self, col: ColumnPos, stage: Stage) -> bool {
-        stage >= Stage::Ran(0)
-            && stage < top_of_ladder(self.rungs())
-            && self.outside_halo(col)
-            && col.square(1).any(|near| {
-                near != col
-                    && self
-                        .store
-                        .stage(near)
-                        .is_some_and(|at| at >= Stage::Merging(0))
-            })
     }
 
     fn reprioritize(&mut self) {
@@ -395,7 +364,6 @@ impl GenerationStage {
         };
         if let Some(stage) = self.store.stage(col)
             && self.releases(col, stage)
-            && !self.started(col, stage)
         {
             self.store.forget(col);
             self.forgotten.push(col);
@@ -444,10 +412,7 @@ impl GenerationStage {
         }
         self.attempts.remove(&col);
         let done = top_of_ladder(self.rungs());
-        let reach = self.fill_reach();
-        self.finishing
-            .retain(|&started| started.chebyshev_distance(col) > reach);
-        for wanted in col.square(reach) {
+        for wanted in col.square(self.fill_reach()) {
             if self.store.stage(wanted).is_some_and(|at| at >= done) {
                 continue;
             }
