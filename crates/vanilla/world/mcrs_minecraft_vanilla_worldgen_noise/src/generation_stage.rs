@@ -269,7 +269,7 @@ impl GenerationStage {
     }
 
     fn outside_halo(&self, col: ColumnPos) -> bool {
-        !self.views.is_empty() && !self.within_views(col, self.halo_reach())
+        !self.within_views(col, self.halo_reach())
     }
 
     fn evict_outside_halo(&mut self) {
@@ -281,6 +281,17 @@ impl GenerationStage {
             .collect();
         for col in released {
             self.store.forget(col);
+        }
+    }
+
+    fn release_around(&mut self, col: ColumnPos) {
+        for near in col.square(self.fill_reach()) {
+            if let Some(stage) = self.store.stage(near)
+                && !stage.in_flight()
+                && self.releases(near, stage)
+            {
+                self.store.forget(near);
+            }
         }
     }
 
@@ -396,6 +407,14 @@ impl GenerationStage {
             StageResult::Merged(rung, merged) => {
                 self.store.commit_merge(col, rung, Arc::new(*merged));
             }
+        }
+        if self.priority_index.contains_key(&col)
+            && self
+                .store
+                .stage(col)
+                .is_some_and(|at| at >= top_of_ladder(self.rungs()))
+        {
+            self.release_around(col);
         }
     }
 
@@ -573,6 +592,7 @@ impl GenerationStage {
         self.unwant(col);
         self.fresh.remove(&key);
         let block_entities = self.store.deliver(col);
+        self.release_around(col);
         let stored = if let Some(sections) = sections {
             Some(stored_column(
                 self.rows.start,

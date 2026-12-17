@@ -1061,6 +1061,69 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
 }
 
 #[test]
+fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
+    let dim = fill_context(Consumer::ModernOre);
+    let ctx = &dim.ctx;
+    assert!(
+        ctx.decoration.rung_count() > 0,
+        "the neighbours of the column feed it"
+    );
+    let done = top_of_ladder(ctx.decoration.rung_count());
+    let mut stage = GenerationStage::new(
+        SchedulerConfig {
+            max_in_flight: 1,
+            max_dispatch_per_pass: 1,
+            num_threads: NonZeroUsize::new(1).unwrap(),
+        },
+        ctx.terrain.layout.section_ys(),
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+    let view = |x: i32| {
+        vec![ChunkTrackingView {
+            center: mcrs_voxel::SectionPos::new(x, 0, dim.centre.z),
+            distance: 2,
+            vert_distance: 8,
+            min_section_y: i32::MIN,
+            max_section_y: i32::MAX,
+        }]
+    };
+    let col = dim.centre;
+    stage.receive(GenerationInput::Views(view(col.x)));
+    stage.receive(view_want(col));
+    let mut jumped = false;
+    let mut generated = false;
+    for _ in 0..10_000 {
+        generated |= end.step(&mut stage).any(|answer| {
+            answer.column == col && matches!(answer.outcome, GenerationOutcome::Generated(_))
+        });
+        let waited = end.wait(&mut stage);
+        if !jumped
+            && stage
+                .store
+                .stage(col)
+                .is_some_and(|at| at >= done && at != Stage::Delivered)
+        {
+            stage.receive(GenerationInput::Views(view(col.x + 1_000)));
+            jumped = true;
+        }
+        if !waited && !stage.has_work() {
+            break;
+        }
+    }
+    assert!(jumped, "the column never owed its answer");
+    assert!(
+        generated,
+        "the column that owed its answer was not answered"
+    );
+    let staged: Vec<(ColumnPos, Stage)> = stage.store.stages().collect();
+    assert!(
+        staged.is_empty(),
+        "staging holds columns that no view and no want reach: {staged:?}"
+    );
+}
+
+#[test]
 fn a_filled_column_lays_its_bedrock_floor() {
     use mcrs_minecraft_biome::source::BiomeSource;
 
