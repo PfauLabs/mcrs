@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_control::Control;
 use mcrs_minecraft_client_control::ControlPlugin;
@@ -22,7 +23,7 @@ use mcrs_minecraft_entity_visual::{ClientEntity, SyncedData};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos};
 
 use crate::local_world::LocalWorld;
 
@@ -175,7 +176,23 @@ fn build_pig_arena(app: &mut App) -> (Entity, i32) {
         target.is_some()
     });
     test_support::round_trip(app).unwrap();
+    let stone = app
+        .world()
+        .resource::<Blocks>()
+        .default_state("minecraft:stone")
+        .unwrap();
+    test_support::update_until(app, |app| {
+        client_block(app, BlockPos::new(0, -2, 2)) == Some(stone)
+            && client_block(app, BlockPos::new(0, -1, 2)) == Some(BlockStateId::AIR)
+    });
     target.unwrap()
+}
+
+fn client_block(app: &App, pos: BlockPos) -> Option<BlockStateId> {
+    app.world()
+        .resource::<ColumnStore>()
+        .get(ColumnPos::from(pos))?
+        .block_state(pos.y >> 4, LocalPos::from(pos).index())
 }
 
 #[test]
