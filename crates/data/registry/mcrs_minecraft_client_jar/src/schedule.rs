@@ -172,11 +172,17 @@ impl Queue {
 
     pub(crate) fn withdraw(&mut self, spans: &[Range<u64>]) {
         self.forget(spans);
-        self.pending.retain(|&(_, start, end)| {
-            !spans
-                .iter()
-                .any(|span| start < span.end && span.start < end)
-        });
+        let (dropped, kept): (BTreeSet<_>, BTreeSet<_>) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition(|&(_, start, end)| {
+                spans
+                    .iter()
+                    .any(|span| start < span.end && span.start < end)
+            });
+        self.pending = kept;
+        for (_, start, end) in dropped {
+            self.claimed.remove(&(start..end));
+        }
         for span in spans {
             self.counted.remove(span);
         }
@@ -806,6 +812,17 @@ pub(crate) mod tests {
 
         assert!(web.asked_for(&(directory.start()..jar.len() as u64)));
         assert_eq!(web.files.len(), 5);
+    }
+
+    #[test]
+    fn withdrawing_part_of_a_chunk_frees_the_rest_of_it_to_be_asked_for_again() {
+        let mut queue = Queue::default();
+        let (whole, withdrawn, rest) = (100..200, 150..200, 100..150);
+        queue.enqueue(ASSETS, &[whole], Accounting::Counted);
+        queue.withdraw(&[withdrawn]);
+        assert!(queue.next().is_none());
+        queue.enqueue(DIRECTORY, &[rest], Accounting::Counted);
+        assert_eq!(queue.next().unwrap().range, 100..150);
     }
 
     #[test]
