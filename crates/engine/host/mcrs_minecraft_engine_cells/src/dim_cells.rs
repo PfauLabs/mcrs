@@ -591,8 +591,7 @@ impl DimCells {
             .flat_map(|dim| dim.cells.iter().copied())
     }
 
-    #[must_use]
-    pub fn owner(&self, label: Entity) -> Option<CellId> {
+    fn owner(&self, label: Entity) -> Option<CellId> {
         self.dims.get(&label)?.owner()
     }
 
