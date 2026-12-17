@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 
 use crate::fonts::{FontHint, font_textures, is_font_definition, is_texture};
-use crate::{Artifact, Directory, Files, Release, verify};
+use crate::{Artifact, Directory, Files, Release, is_web_resource, verify};
 
 pub(crate) const HINTED_FONTS: u32 = 0;
 pub(crate) const DIRECTORY: u32 = 1;
@@ -218,8 +218,27 @@ enum Phase {
         directory: Directory,
         textures: Vec<Range<u64>>,
         everything: Vec<Range<u64>>,
+        hinted: bool,
     },
     Delivered,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    Whole,
+    Web,
+}
+
+impl Reach {
+    pub(crate) const THIS_BUILD: Self = if cfg!(target_family = "wasm") {
+        Self::Web
+    } else {
+        Self::Whole
+    };
+
+    fn wants(self, name: &str) -> bool {
+        self == Self::Whole || is_web_resource(name)
+    }
 }
 
 pub(crate) struct Plan {
@@ -228,28 +247,42 @@ pub(crate) struct Plan {
     tail: Range<u64>,
     directory_artifact: Artifact<'static>,
     host: &'static str,
+    reach: Reach,
 }
 
 impl Plan {
     pub(crate) fn new(release: &'static Release<'static>, held: Ranges) -> Self {
+        Self::reaching(release, held, Reach::THIS_BUILD)
+    }
+
+    pub(crate) fn reaching(release: &'static Release<'static>, held: Ranges, reach: Reach) -> Self {
         let host = release.jar.url.split('/').nth(2).unwrap_or(release.jar.url);
         let tail = release.jar.size - release.directory.size..release.jar.size;
         let mut queue = Queue::resume(held);
+        let mut needs_directory = true;
         let phase = match FontHint::for_release(release) {
             Some(hint) => {
                 let spans = hint.spans();
                 queue.enqueue(HINTED_FONTS, &spans, Accounting::Counted);
+                if reach == Reach::Web && !hint.assets.is_empty() {
+                    queue.enqueue(TEXTURES, &hint.assets.textures(), Accounting::Counted);
+                    queue.enqueue(ASSETS, &hint.assets.spans(), Accounting::Counted);
+                    needs_directory = false;
+                }
                 Phase::HintedFonts { hint, spans }
             }
             None => Phase::Directory { hinted: None },
         };
-        queue.enqueue(DIRECTORY, std::slice::from_ref(&tail), Accounting::Counted);
+        if needs_directory {
+            queue.enqueue(DIRECTORY, std::slice::from_ref(&tail), Accounting::Counted);
+        }
         Self {
             queue,
             phase,
             tail,
             directory_artifact: release.directory,
             host,
+            reach,
         }
     }
 
@@ -345,28 +378,9 @@ impl Plan {
         pick: &mut impl FnMut(&str) -> bool,
         stepped: &mut Stepped,
     ) -> Phase {
+        let reach = self.reach;
         match phase {
-            Phase::HintedFonts { hint, spans } => {
-                match unpack(read, &hint.directory(), &spans, |_| true) {
-                    Ok(files) => {
-                        tracing::info!(
-                            files = files.len(),
-                            "fonts arrived where the hint put them"
-                        );
-                        stepped.fonts = Some(files);
-                        Phase::Directory {
-                            hinted: Some((hint, spans)),
-                        }
-                    }
-                    Err(error) => {
-                        tracing::warn!(
-                            "the font hint is wrong, waiting for the central directory: {error}"
-                        );
-                        self.queue.forget(&spans);
-                        Phase::Directory { hinted: None }
-                    }
-                }
-            }
+            Phase::HintedFonts { hint, spans } => self.hinted_fonts(hint, spans, read, stepped),
             Phase::Directory { hinted } => self.directory(read, hinted),
             Phase::FontDefinitions { directory, spans } => {
                 match unpack(read, &directory, &spans, is_font_definition) {
@@ -410,11 +424,21 @@ impl Plan {
                 directory,
                 textures,
                 everything,
-            } => match unpack(read, &directory, &everything, pick) {
+                hinted,
+            } => match unpack(read, &directory, &everything, |name| {
+                reach.wants(name) && pick(name)
+            }) {
                 Ok(files) => {
                     tracing::info!(files = files.len(), "assets arrived");
                     stepped.assets = Some(files);
                     Phase::Delivered
+                }
+                Err(error) if hinted => {
+                    tracing::warn!(
+                        "the asset hint is wrong, waiting for the central directory: {error}"
+                    );
+                    self.queue.forget(&everything);
+                    self.ask_for_directory()
                 }
                 Err(error) => {
                     tracing::warn!("{error}; fetching the assets again");
@@ -424,6 +448,7 @@ impl Plan {
                         directory,
                         textures,
                         everything,
+                        hinted,
                     }
                 }
             },
@@ -475,15 +500,64 @@ impl Plan {
         Phase::FontDefinitions { directory, spans }
     }
 
+    fn hinted_fonts(
+        &mut self,
+        hint: FontHint,
+        spans: Vec<Range<u64>>,
+        read: &impl Fn(Range<u64>) -> Result<Vec<u8>, String>,
+        stepped: &mut Stepped,
+    ) -> Phase {
+        let assets_hinted = self.reach == Reach::Web && !hint.assets.is_empty();
+        match unpack(read, &hint.directory(), &spans, |_| true) {
+            Ok(files) => {
+                tracing::info!(files = files.len(), "fonts arrived where the hint put them");
+                stepped.fonts = Some(files);
+                if assets_hinted {
+                    Phase::Assets {
+                        directory: hint.assets.directory(),
+                        textures: hint.assets.textures(),
+                        everything: hint.assets.spans(),
+                        hinted: true,
+                    }
+                } else {
+                    Phase::Directory {
+                        hinted: Some((hint, spans)),
+                    }
+                }
+            }
+            Err(error) => {
+                tracing::warn!(
+                    "the font hint is wrong, waiting for the central directory: {error}"
+                );
+                self.queue.forget(&spans);
+                if assets_hinted {
+                    self.queue.forget(&hint.assets.spans());
+                }
+                self.ask_for_directory()
+            }
+        }
+    }
+
+    fn ask_for_directory(&mut self) -> Phase {
+        self.queue.enqueue(
+            DIRECTORY,
+            std::slice::from_ref(&self.tail),
+            Accounting::Counted,
+        );
+        Phase::Directory { hinted: None }
+    }
+
     fn assets(&mut self, directory: Directory) -> Phase {
-        let textures = directory.spans(is_texture);
-        let everything = directory.spans(|_| true);
+        let reach = self.reach;
+        let textures = directory.spans(|name| reach.wants(name) && is_texture(name));
+        let everything = directory.spans(|name| reach.wants(name));
         self.queue.enqueue(TEXTURES, &textures, Accounting::Counted);
         self.queue.enqueue(ASSETS, &everything, Accounting::Counted);
         Phase::Assets {
             directory,
             textures,
             everything,
+            hinted: false,
         }
     }
 }
@@ -508,8 +582,186 @@ fn unpack(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::io::{Cursor, Write};
+
+    use zip::CompressionMethod;
+    use zip::write::SimpleFileOptions;
+
     use super::*;
+    use crate::{directory_digest, sha1_hex};
+
+    pub(crate) struct Fetched {
+        pub(crate) requests: Vec<Range<u64>>,
+        pub(crate) files: Files,
+    }
+
+    impl Fetched {
+        pub(crate) fn bytes(&self) -> u64 {
+            self.requests
+                .iter()
+                .map(|range| range.end - range.start)
+                .sum()
+        }
+
+        fn asked_for(&self, span: &Range<u64>) -> bool {
+            self.requests
+                .iter()
+                .any(|range| range.start < span.end && span.start < range.end)
+        }
+    }
+
+    pub(crate) fn fetch(jar: &[u8], release: &'static Release<'static>, reach: Reach) -> Fetched {
+        let mut plan = Plan::reaching(release, Ranges::default(), reach);
+        let mut fetched = Fetched {
+            requests: Vec::new(),
+            files: Files::new(),
+        };
+        for _ in 0..10_000 {
+            for chunk in plan.claim(WORKERS) {
+                fetched.requests.push(chunk.range.clone());
+                plan.settle(&chunk, chunk.range.end);
+            }
+            let mut stepped = Stepped::default();
+            plan.advance(
+                |span| Ok(jar[span.start as usize..span.end as usize].to_vec()),
+                &mut |_: &str| true,
+                &mut stepped,
+            );
+            if let Some(files) = stepped.assets {
+                fetched.files = files;
+            }
+            if plan.is_delivered() {
+                return fetched;
+            }
+        }
+        panic!("the plan never delivered");
+    }
+
+    fn web_jar() -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        let noise = |seed: u32, len: usize| -> Vec<u8> {
+            let mut state = seed;
+            (0..len)
+                .map(|_| {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    (state >> 24) as u8
+                })
+                .collect()
+        };
+        let mut file = |name: &str, options, bytes: &[u8]| {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(bytes).unwrap();
+        };
+        file("net/minecraft/Main.class", deflated, &noise(1, 100_000));
+        file(
+            "assets/minecraft/models/block/stone.json",
+            deflated,
+            &noise(2, 30_000),
+        );
+        file(
+            "assets/minecraft/textures/gui/widgets.png",
+            deflated,
+            &noise(3, 80_000),
+        );
+        file(
+            "assets/minecraft/textures/block/stone.png",
+            deflated,
+            &noise(4, 40_000),
+        );
+        file(
+            "assets/minecraft/font/default.json",
+            stored,
+            br#"{"providers":[{"type":"bitmap","file":"minecraft:font/ascii.png","ascent":7,"chars":["a"]}]}"#,
+        );
+        file(
+            "assets/minecraft/textures/font/ascii.png",
+            deflated,
+            &noise(5, 5_000),
+        );
+        file("assets/minecraft/lang/en_us.json", stored, br#"{"a":"b"}"#);
+        file("net/minecraft/Other.class", deflated, &noise(6, 150_000));
+        drop(file);
+        zip.finish().unwrap().into_inner()
+    }
+
+    fn release_of(jar: &[u8], hint: String) -> &'static Release<'static> {
+        let leak = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+        let (directory_sha1, directory_size) = directory_digest(jar).unwrap();
+        let url = "http://jar.test/client.jar";
+        Box::leak(Box::new(Release {
+            id: "sample",
+            jar: Artifact {
+                url,
+                sha1: leak(sha1_hex(jar)),
+                size: jar.len() as u64,
+            },
+            directory: Artifact {
+                url,
+                sha1: leak(directory_sha1),
+                size: directory_size,
+            },
+            json: Artifact {
+                url: "http://jar.test/sample.json",
+                sha1: "",
+                size: 0,
+            },
+            font_hint: leak(hint),
+        }))
+    }
+
+    fn names(files: &Files) -> Vec<&str> {
+        let mut names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+        names.sort_unstable();
+        names
+    }
+
+    #[test]
+    fn the_web_plan_with_a_hint_skips_the_directory_and_the_folders_it_never_reads() {
+        let jar = web_jar();
+        let hint = FontHint::of(&jar, &sha1_hex(&jar)).unwrap();
+        let release = release_of(&jar, serde_json::to_string(&hint).unwrap());
+        let directory = Directory::of(&jar).unwrap();
+        let gui = directory
+            .spans(|name| name.contains("/gui/"))
+            .pop()
+            .unwrap();
+
+        let web = fetch(&jar, release, Reach::Web);
+
+        assert_eq!(
+            names(&web.files),
+            [
+                "minecraft/font/default.json",
+                "minecraft/lang/en_us.json",
+                "minecraft/models/block/stone.json",
+                "minecraft/textures/block/stone.png",
+                "minecraft/textures/font/ascii.png",
+            ]
+        );
+        assert!(!web.asked_for(&(directory.start()..jar.len() as u64)));
+        assert!(!web.asked_for(&gui));
+        let whole = fetch(&jar, release, Reach::Whole);
+        assert!(whole.asked_for(&gui));
+        assert!(whole.bytes() - web.bytes() > 80_000);
+    }
+
+    #[test]
+    fn a_hint_that_is_wrong_falls_back_to_the_directory() {
+        let jar = web_jar();
+        let hint = FontHint::of(&jar, &sha1_hex(&jar)).unwrap();
+        let mut value = serde_json::to_value(&hint).unwrap();
+        value["assets"]["files"][0][3] = 1.into();
+        let release = release_of(&jar, value.to_string());
+        let directory = Directory::of(&jar).unwrap();
+
+        let web = fetch(&jar, release, Reach::Web);
+
+        assert!(web.asked_for(&(directory.start()..jar.len() as u64)));
+        assert_eq!(web.files.len(), 5);
+    }
 
     #[test]
     fn ranges_join_split_and_report_gaps() {

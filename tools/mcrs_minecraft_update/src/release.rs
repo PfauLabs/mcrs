@@ -196,7 +196,10 @@ pub fn descriptor(
 }
 
 pub fn font_hint(jar: &[u8]) -> Result<String, UpdateError> {
-    pretty(&FontHint::of(jar, &sha1_hex(jar))?)
+    let mut text = serde_json::to_string(&FontHint::of(jar, &sha1_hex(jar))?)
+        .map_err(|error| UpdateError::json("a generated document", error))?;
+    text.push('\n');
+    Ok(text)
 }
 
 pub fn refuse_dirty(status: &str, allow_dirty: bool) -> Result<(), UpdateError> {

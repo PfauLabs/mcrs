@@ -3,7 +3,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Directory, Entry, Files, JarError, Release, merge};
+use crate::{Directory, Entry, Files, JarError, Release, asset_name, is_web_resource, merge};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
     name.split_once('/')
@@ -63,6 +63,92 @@ pub fn font_files(directory: &Directory, chunks: &[(u64, &[u8])]) -> Result<File
 pub struct FontHint {
     pub jar_sha1: String,
     pub fonts: Vec<HintedFont>,
+    #[serde(default)]
+    pub assets: HintedAssets,
+}
+
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
+pub struct HintedAssets {
+    spans: Vec<[u64; 2]>,
+    textures: Vec<[u64; 2]>,
+    files: Vec<HintedFile>,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+struct HintedFile(String, u64, u16, u32, u64, u64);
+
+impl HintedAssets {
+    fn of(directory: &Directory) -> Self {
+        let spans = |pick: fn(&str) -> bool| {
+            directory
+                .spans(pick)
+                .into_iter()
+                .map(|span| [span.start, span.end])
+                .collect()
+        };
+        let files = directory
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                let name = asset_name(&entry.name).filter(|name| is_web_resource(name))?;
+                Some(HintedFile(
+                    name.to_owned(),
+                    entry.offset,
+                    entry.method,
+                    entry.crc32,
+                    entry.compressed,
+                    entry.size,
+                ))
+            })
+            .collect();
+        Self {
+            spans: spans(is_web_resource),
+            textures: spans(|name| is_web_resource(name) && is_texture(name)),
+            files,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.files.is_empty()
+    }
+
+    fn fits(&self, entries_end: u64) -> bool {
+        self.files.is_empty() == self.spans.is_empty()
+            && self
+                .spans
+                .iter()
+                .chain(&self.textures)
+                .all(|[start, end]| start < end && *end <= entries_end)
+    }
+
+    pub(crate) fn spans(&self) -> Vec<Range<u64>> {
+        self.spans.iter().map(|[start, end]| *start..*end).collect()
+    }
+
+    pub(crate) fn textures(&self) -> Vec<Range<u64>> {
+        self.textures
+            .iter()
+            .map(|[start, end]| *start..*end)
+            .collect()
+    }
+
+    pub(crate) fn directory(&self) -> Directory {
+        let entries = self
+            .files
+            .iter()
+            .map(
+                |HintedFile(name, offset, method, crc32, compressed, size)| Entry {
+                    name: format!("assets/{name}"),
+                    offset: *offset,
+                    method: *method,
+                    crc32: *crc32,
+                    compressed: *compressed,
+                    size: *size,
+                },
+            )
+            .collect();
+        Directory::new(entries, u64::MAX)
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -101,6 +187,7 @@ impl FontHint {
         Ok(Self {
             jar_sha1: jar_sha1.to_owned(),
             fonts,
+            assets: HintedAssets::of(&directory),
         })
     }
 
@@ -119,7 +206,8 @@ impl FontHint {
                     || hint
                         .fonts
                         .iter()
-                        .any(|font| font.offset.saturating_add(font.span) > entries_end) =>
+                        .any(|font| font.offset.saturating_add(font.span) > entries_end)
+                    || !hint.assets.fits(entries_end) =>
             {
                 tracing::warn!("the font hint points outside the jar's entries; ignoring it");
                 None

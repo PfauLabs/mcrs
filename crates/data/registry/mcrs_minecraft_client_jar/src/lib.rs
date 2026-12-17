@@ -25,6 +25,7 @@ mod index_layer;
 mod jar_error;
 #[cfg(not(target_family = "wasm"))]
 mod native;
+mod resource;
 mod schedule;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod test_data_error;
@@ -45,6 +46,7 @@ pub use index_layer::{IndexLayer, ObjectFailure};
 pub use jar_error::JarError;
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
+pub use resource::{is_resource, is_web_resource};
 pub use schedule::Stepped;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use test_data_error::TestDataError;

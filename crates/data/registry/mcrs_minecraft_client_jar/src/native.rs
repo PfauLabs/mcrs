@@ -1298,6 +1298,46 @@ mod tests {
                 "src/font_hint.json does not match the pinned jar; the update tool rewrites it"
             );
         }
+
+        #[test]
+        fn the_web_plan_fetches_the_pinned_jar_without_its_directory() {
+            use crate::schedule::Reach;
+            use crate::schedule::tests::fetch;
+            use crate::{is_resource, is_web_resource};
+
+            let jar = locate(&candidates(), &RELEASE.jar, &Progress::default()).expect(
+                "a pinned client jar installed by a launcher, or downloaded by one run of the client",
+            );
+            let whole = fetch(&jar, &RELEASE, Reach::Whole);
+            let web = fetch(&jar, &RELEASE, Reach::Web);
+            println!(
+                "whole: {} bytes in {} requests; web: {} bytes in {} requests; hint: {} bytes",
+                whole.bytes(),
+                whole.requests.len(),
+                web.bytes(),
+                web.requests.len(),
+                RELEASE.font_hint.len()
+            );
+
+            let directory_start = Directory::of(&jar).unwrap().start();
+            assert!(
+                web.requests
+                    .iter()
+                    .all(|range| range.end <= directory_start)
+            );
+            let mut expected: Files = whole
+                .files
+                .into_iter()
+                .filter(|(name, _)| is_resource(name) && is_web_resource(name))
+                .collect();
+            let mut fetched = web.files;
+            expected.sort();
+            fetched.sort();
+            assert!(
+                expected == fetched,
+                "the hint covers the same files the directory yields"
+            );
+        }
     }
 
     mod online {
