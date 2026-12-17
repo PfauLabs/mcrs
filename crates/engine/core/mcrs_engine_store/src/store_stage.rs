@@ -2,14 +2,14 @@ use std::collections::VecDeque;
 use std::mem;
 
 use mcrs_engine_link::{Stage, Step, TaskId, TaskOutcome};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tracing::error;
 
 use crate::disk_store::{
     BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize,
 };
 use crate::store_messages::{StoreInput, StoreOutput};
-use crate::versioned_chunk::VersionedChunk;
+use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
 use crate::write_order::{Attempt, Dirty, EncodeState, WriteOrder, WritePlace};
 
 const ENCODES_AHEAD: usize = 32;
@@ -40,6 +40,7 @@ pub(crate) struct StoreStage<D: DiskStore> {
     disk: D,
     inputs: VecDeque<StoreInput<D::Key, D::Chunk>>,
     dirty: FxHashMap<D::Key, Dirty<D::Chunk, D::Encoded>>,
+    written: FxHashSet<D::Key>,
     held: FxHashMap<D::Region, Vec<D::Key>>,
     spare_keys: Vec<Vec<D::Key>>,
     order: WriteOrder<D::Key>,
@@ -55,6 +56,7 @@ impl<D: DiskStore> StoreStage<D> {
             disk,
             inputs: VecDeque::new(),
             dirty: FxHashMap::default(),
+            written: FxHashSet::default(),
             held: FxHashMap::default(),
             spare_keys: Vec::new(),
             order: WriteOrder::new(),
@@ -66,6 +68,13 @@ impl<D: DiskStore> StoreStage<D> {
     }
 
     fn put(&mut self, key: D::Key, chunk: VersionedChunk<D::Chunk>) {
+        if chunk.version == ChunkVersion::default() {
+            if self.written.contains(&key) {
+                return;
+            }
+        } else {
+            self.written.insert(key);
+        }
         if let Some(keys) = self.held.remove(&D::region_of(key)) {
             self.requeue(keys);
         }
@@ -928,5 +937,42 @@ mod tests {
         let disk = &stage.disk;
         assert_eq!(disk.encoded, [2]);
         assert_eq!(disk.record_writes, [2]);
+    }
+
+    #[test]
+    fn a_generated_put_never_replaces_a_written_chunk_also_after_a_flush() {
+        use StoreInput::{Flush, Get};
+        let flushed = StageOutput::Flushed { ok: true };
+        let cases = [
+            (
+                "over an unflushed write",
+                vec![put(1, 1, "edit"), put(1, 0, "gen"), Get { key: 1 }],
+                vec![found(1, 1, "edit")],
+                1,
+            ),
+            (
+                "over a write that a flush drained",
+                vec![put(1, 1, "edit"), Flush, put(1, 0, "gen"), Get { key: 1 }],
+                vec![flushed.clone(), found(1, 1, "edit")],
+                1,
+            ),
+            (
+                "a lit copy replaces the generated one",
+                vec![put(1, 0, "gen"), Flush, put(1, 0, "lit"), Get { key: 1 }],
+                vec![flushed, found(1, 0, "lit")],
+                2,
+            ),
+        ];
+        for (name, inputs, expected, writes) in cases {
+            let mut stage = StoreStage::new(MapDisk::default());
+            let mut end = InlineEnd::new();
+            let mut outputs = Vec::new();
+            for input in inputs {
+                stage.receive(input);
+                outputs.extend(settle(&mut end, &mut stage));
+            }
+            assert_eq!(outputs, expected, "{name}");
+            assert_eq!(stage.disk.record_writes.len(), writes, "{name}");
+        }
     }
 }
