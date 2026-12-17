@@ -3,7 +3,7 @@ use mcrs_engine_link::{InFlight, Step, TaskOutcome};
 use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::ChunkBlocks;
-use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, LOADING_RINGS};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
@@ -36,6 +36,7 @@ use tracing::{error, info_span, trace, warn};
 use crate::column_supply::{ColumnSupply, DispatchEnd, Gauges, TaskKind, Window};
 use crate::generated_ticks;
 use crate::generation_input::GenerationInput;
+use crate::recency::Recency;
 use mcrs_minecraft_worldgen_generator::stages::DimensionWorldgen;
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
@@ -150,6 +151,8 @@ impl StageOutput {
 
 pub(crate) const GENERATION_ATTEMPTS: u8 = 3;
 
+pub(crate) const RELEASABLE_COLUMNS: usize = 4096;
+
 struct PackInputs {
     col: ColumnPos,
     merged: Arc<FilledSnapshot>,
@@ -174,6 +177,13 @@ pub(crate) struct GenerationStage {
     pub(crate) failed: Vec<ColumnPos>,
     answers: Vec<GenerationAnswer>,
     packing: FxHashSet<ColumnPos>,
+    covered: FxHashMap<ColumnPos, u32>,
+    cover_pins: FxHashSet<ColumnPos>,
+    pins: FxHashMap<ColumnPos, u32>,
+    pin_reach: i32,
+    releasable: Recency,
+    releasable_bound: usize,
+    forgotten: Recency,
     pub(crate) store: StagingStore,
     pub(crate) column_pool: Vec<ColumnBlocks>,
     pub(crate) fill_pool: Vec<FillWorker>,
@@ -206,6 +216,13 @@ impl GenerationStage {
             failed: Vec::new(),
             answers: Vec::new(),
             packing: FxHashSet::default(),
+            covered: FxHashMap::default(),
+            cover_pins: FxHashSet::default(),
+            pins: FxHashMap::default(),
+            pin_reach: ladder_reach(1),
+            releasable: Recency::default(),
+            releasable_bound: RELEASABLE_COLUMNS,
+            forgotten: Recency::default(),
             store: StagingStore::default(),
             column_pool: Vec::new(),
             fill_pool: Vec::new(),
@@ -218,6 +235,10 @@ impl GenerationStage {
             pool,
             supply: ColumnSupply::default(),
         }
+    }
+
+    pub(crate) fn bound_releasable(&mut self, columns: usize) {
+        self.releasable_bound = columns;
     }
 
     pub(crate) fn workers(&self) -> usize {
@@ -298,8 +319,144 @@ impl GenerationStage {
 
     #[cfg(test)]
     pub(crate) fn evict(&mut self, col: ColumnPos) {
-        self.store.forget(col);
+        self.forget(col);
         self.enqueue(col);
+    }
+
+    fn forget(&mut self, col: ColumnPos) {
+        if self
+            .store
+            .stage(col)
+            .is_some_and(|stage| stage > Stage::Filling)
+        {
+            self.forgotten.insert(col);
+            while self.forgotten.len() > self.releasable_bound {
+                self.forgotten.pop_oldest();
+            }
+        }
+        self.store.forget(col);
+        self.releasable.remove(col);
+    }
+
+    fn pinning(&self, col: ColumnPos) -> bool {
+        self.priority_index.contains_key(&col)
+            || self.packing.contains(&col)
+            || self.cover_pins.contains(&col)
+    }
+
+    fn repin(&mut self, col: ColumnPos, was: bool) {
+        let now = self.pinning(col);
+        if was == now {
+            return;
+        }
+        for near in col.square(self.pin_reach) {
+            if now {
+                let count = self.pins.entry(near).or_default();
+                *count = count.saturating_add(1);
+                self.releasable.remove(near);
+                continue;
+            }
+            let Some(count) = self.pins.get_mut(&near) else {
+                continue;
+            };
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                self.pins.remove(&near);
+                self.release(near);
+            }
+        }
+    }
+
+    fn release(&mut self, col: ColumnPos) {
+        if self.store.stage(col).is_some() {
+            self.releasable.insert(col);
+        }
+    }
+
+    fn rebuild_pins(&mut self) {
+        self.pin_reach = self.fill_reach();
+        self.pins.clear();
+        self.releasable.clear();
+        let pinning: FxHashSet<ColumnPos> = self
+            .priority_index
+            .keys()
+            .chain(self.packing.iter())
+            .chain(self.cover_pins.iter())
+            .copied()
+            .collect();
+        for col in pinning {
+            for near in col.square(self.pin_reach) {
+                let count = self.pins.entry(near).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+        let unpinned: Vec<ColumnPos> = self
+            .store
+            .stages()
+            .map(|(col, _)| col)
+            .filter(|col| !self.pins.contains_key(col))
+            .collect();
+        for col in unpinned {
+            self.release(col);
+        }
+    }
+
+    fn evict_releasable(&mut self) {
+        while self.releasable.len() > self.releasable_bound {
+            let Some(col) = self.releasable.pop_oldest() else {
+                break;
+            };
+            self.forget(col);
+            self.supply.evicted();
+        }
+    }
+
+    fn cover(&mut self, coverage: Vec<ColumnCoverage>) {
+        for change in coverage {
+            match change {
+                ColumnCoverage::Entered(column) => {
+                    let was = self.pinning(column);
+                    let count = self.covered.entry(column).or_default();
+                    *count = count.saturating_add(1);
+                    if *count == 1 && self.store.stage(column) != Some(Stage::Delivered) {
+                        self.cover_pins.insert(column);
+                    }
+                    self.repin(column, was);
+                }
+                ColumnCoverage::Left(column) => {
+                    let was = self.pinning(column);
+                    if let Some(count) = self.covered.get_mut(&column) {
+                        *count = count.saturating_sub(1);
+                        if *count == 0 {
+                            self.covered.remove(&column);
+                            self.cover_pins.remove(&column);
+                        }
+                    }
+                    self.repin(column, was);
+                }
+                ColumnCoverage::Unlit(_) => {}
+            }
+        }
+    }
+
+    fn bury_around(&mut self, col: ColumnPos) {
+        for near in col.square(1) {
+            if self.store.stage(near) == Some(Stage::Delivered)
+                && self.store.neighbourhood_reached(near, Stage::Delivered)
+            {
+                self.store.tombstone(near);
+            }
+        }
+    }
+
+    fn reopen_around(&mut self, col: ColumnPos) {
+        for near in col.square(1) {
+            if self.store.stage(near) == Some(Stage::Delivered) && self.store.merged(near).is_none()
+            {
+                self.forget(near);
+                self.enqueue(near);
+            }
+        }
     }
 
     pub(crate) fn want(&mut self, col: ColumnPos, pin: GenerationPin) {
@@ -310,7 +467,9 @@ impl GenerationStage {
             return;
         }
         let key = self.key(col);
+        let was = self.pinning(col);
         self.priority_index.insert(col, key);
+        self.repin(col, was);
         self.ready.push(Reverse(Ready {
             distance_sq: key.distance_sq,
             progress: Progress::Fill,
@@ -334,15 +493,10 @@ impl GenerationStage {
                     .filter_map(|col| self.priority_index.get(col).copied())
                     .collect()
             };
-            let mut abandoned = false;
             for key in stale {
                 if !self.pinned.contains(&key.col) && !self.within_views(key.col, LOADING_RINGS) {
                     self.abandon(key);
-                    abandoned = true;
                 }
-            }
-            if views_moved || abandoned {
-                self.evict_outside_halo();
             }
         }
     }
@@ -370,51 +524,21 @@ impl GenerationStage {
     }
 
     fn unwant(&mut self, col: ColumnPos) -> Option<ColumnKey> {
+        let was = self.pinning(col);
         self.pinned.remove(&col);
-        self.priority_index.remove(&col)
+        self.cover_pins.remove(&col);
+        let key = self.priority_index.remove(&col);
+        self.repin(col, was);
+        key
     }
 
-    fn halo_reach(&self) -> i32 {
-        let halo = i32::try_from(self.rungs())
-            .unwrap_or(i32::MAX)
-            .saturating_mul(2);
-        LOADING_RINGS.saturating_add(halo)
-    }
-
-    fn outside_halo(&self, col: ColumnPos) -> bool {
-        !self.within_views(col, self.halo_reach())
-    }
-
-    fn evict_outside_halo(&mut self) {
-        let released: Vec<ColumnPos> = self
-            .store
-            .stages()
-            .filter(|&(col, stage)| !stage.in_flight() && self.releases(col, stage))
-            .map(|(col, _)| col)
-            .collect();
-        for col in released {
-            self.store.forget(col);
-        }
-    }
-
-    fn release_around(&mut self, col: ColumnPos) {
-        for near in col.square(self.fill_reach()) {
-            if let Some(stage) = self.store.stage(near)
-                && !stage.in_flight()
-                && self.releases(near, stage)
-            {
-                self.store.forget(near);
-            }
-        }
-    }
-
-    fn releases(&self, col: ColumnPos, stage: Stage) -> bool {
-        let done = top_of_ladder(self.rungs());
-        let owes_answer = stage >= done && stage != Stage::Delivered;
-        let wanted_near = col
-            .square(self.fill_reach())
-            .any(|u| self.priority_index.contains_key(&u));
-        self.outside_halo(col) && !owes_answer && !wanted_near
+    fn settle_answer(&mut self, col: ColumnPos) {
+        let was = self.pinning(col);
+        self.packing.remove(&col);
+        self.pinned.remove(&col);
+        self.cover_pins.remove(&col);
+        self.priority_index.remove(&col);
+        self.repin(col, was);
     }
 
     fn reprioritize(&mut self) {
@@ -484,8 +608,7 @@ impl GenerationStage {
                 self.answers.push(answer);
             }
             (InFlightStage::Pack(col), _) => {
-                self.packing.remove(&col);
-                self.unwant(col);
+                self.settle_answer(col);
                 error!(?col, "the pack of a column ended without a result");
                 self.failed.push(col);
             }
@@ -524,14 +647,7 @@ impl GenerationStage {
         }
     }
 
-    fn admits(&mut self, col: ColumnPos, ticket: Stage) -> bool {
-        if let Some(stage) = self.store.stage(col)
-            && self.releases(col, stage)
-        {
-            self.store.forget(col);
-            self.enqueue(col);
-            return false;
-        }
+    fn admits(&self, col: ColumnPos, ticket: Stage) -> bool {
         self.store.stage(col) == Some(ticket)
     }
 
@@ -547,18 +663,10 @@ impl GenerationStage {
 
     fn climbed(&mut self, col: ColumnPos) {
         self.enqueue_around(col);
-        if self.priority_index.contains_key(&col)
-            && self
-                .store
-                .stage(col)
-                .is_some_and(|at| at >= top_of_ladder(self.rungs()))
-        {
-            self.release_around(col);
-        }
     }
 
     pub(crate) fn fail(&mut self, col: ColumnPos) {
-        self.store.forget(col);
+        self.forget(col);
         if !self.feeds_a_wanted_column(col) {
             self.attempts.remove(&col);
             return;
@@ -597,6 +705,7 @@ impl GenerationStage {
             planner,
             parked,
             woken,
+            releasable,
             ..
         } = self;
         let inputs = ctx
@@ -613,6 +722,7 @@ impl GenerationStage {
             }
             if stage == Some(Stage::Planning) {
                 store.forget(col);
+                releasable.remove(col);
             }
             woken.push(col);
             false
@@ -666,7 +776,7 @@ impl GenerationStage {
             return;
         }
         let Some(merged) = self.store.merged(col).cloned() else {
-            self.store.forget(col);
+            self.forget(col);
             self.enqueue(col);
             return;
         };
@@ -679,6 +789,7 @@ impl GenerationStage {
             );
         }
         let block_entities = self.store.deliver(col);
+        self.bury_around(col);
         let inputs = PackInputs {
             col,
             merged,
@@ -687,7 +798,9 @@ impl GenerationStage {
         };
         let ctx = Arc::clone(ctx);
         let rows = self.rows.clone();
+        let was = self.pinning(col);
         self.packing.insert(col);
+        self.repin(col, was);
         self.supply.spawned(TaskKind::Pack);
         self.spawn(step, InFlightStage::Pack(col), async move {
             StageOutput::of(StageResult::Packed(pack(&ctx, rows, inputs)))
@@ -951,11 +1064,17 @@ impl GenerationStage {
         match input {
             GenerationInput::Context(ctx) => {
                 self.ctx = Some(Arc::new(*ctx));
+                if self.fill_reach() != self.pin_reach {
+                    self.rebuild_pins();
+                }
                 self.planner.reset();
                 self.wake_parked();
             }
             GenerationInput::Want { column, pin } => self.want(column, pin),
-            GenerationInput::Views(views) => self.screen(views),
+            GenerationInput::Views { views, coverage } => {
+                self.cover(coverage);
+                self.screen(views);
+            }
             GenerationInput::Centres(centres) => self.centre(centres),
         }
     }
@@ -977,14 +1096,12 @@ impl GenerationStage {
             let _span = info_span!("world::column_emit").entered();
             let mut answers = mem::take(&mut self.answers);
             for answer in answers.drain(..) {
-                let col = answer.column;
-                self.packing.remove(&col);
-                self.unwant(col);
+                self.settle_answer(answer.column);
                 step.emit(answer);
-                self.release_around(col);
             }
             self.answers = answers;
         }
+        self.evict_releasable();
         self.dispatch(step);
         self.retain_plans();
         self.release_attempts();
@@ -1135,6 +1252,10 @@ impl GenerationStage {
                 continue;
             }
             if let Some(plan) = self.plan_fill(ctx, col) {
+                if self.forgotten.remove(col) {
+                    self.supply.refilled();
+                }
+                self.reopen_around(col);
                 self.store.set_stage(col, Stage::Filling);
                 group.mask |= bit;
                 fills.push((col, plan));

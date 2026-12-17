@@ -64,6 +64,8 @@ pub(crate) struct ColumnSupply {
     tasks: [TaskTally; TaskKind::COUNT],
     fill_columns: u64,
     fill_columns_max: usize,
+    refills: u64,
+    evicted: u64,
 }
 
 fn micros(duration: Duration) -> u64 {
@@ -111,6 +113,14 @@ impl ColumnSupply {
             .fill_columns
             .saturating_add(u64::try_from(columns).unwrap_or(u64::MAX));
         self.fill_columns_max = self.fill_columns_max.max(columns);
+    }
+
+    pub(crate) fn refilled(&mut self) {
+        self.refills = self.refills.saturating_add(1);
+    }
+
+    pub(crate) fn evicted(&mut self) {
+        self.evicted = self.evicted.saturating_add(1);
     }
 
     pub(crate) fn worked(&mut self, kind: TaskKind, work: Duration) {
@@ -172,6 +182,8 @@ impl ColumnSupply {
             fill_tasks = fill.spawned,
             fill_columns = self.fill_columns,
             fill_columns_max = self.fill_columns_max,
+            refills = self.refills,
+            evicted = self.evicted,
             fill_work_us = micros(fill.work),
             run_tasks = run.spawned,
             run_work_us = micros(run.work),

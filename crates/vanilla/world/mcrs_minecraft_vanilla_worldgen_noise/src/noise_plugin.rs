@@ -10,9 +10,11 @@ use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_worldgen_staging::WorldgenTemplates;
 
 use crate::dimension_world::build_dimension_world;
+use crate::generation_stage::RELEASABLE_COLUMNS;
 use crate::plan_dimensions::build_dimension_plans;
 use crate::world_generation::{
-    WorldGeneration, build_world_generation, collect_world_columns, request_world_columns,
+    ReleasableColumns, WorldGeneration, build_world_generation, collect_world_columns,
+    request_world_columns,
 };
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -24,12 +26,22 @@ pub enum WorldGenerationSet {
     Request,
 }
 
-#[derive(Default)]
-pub struct NoiseWorldgenPlugin;
+pub struct NoiseWorldgenPlugin {
+    pub releasable_columns: usize,
+}
+
+impl Default for NoiseWorldgenPlugin {
+    fn default() -> Self {
+        Self {
+            releasable_columns: RELEASABLE_COLUMNS,
+        }
+    }
+}
 
 impl Plugin for NoiseWorldgenPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<WorldgenTemplates>();
+        app.insert_resource(ReleasableColumns(self.releasable_columns));
         app.add_systems(
             OnEnter(AppState::Playing),
             build_dimension_plans

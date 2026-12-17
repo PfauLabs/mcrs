@@ -1,6 +1,7 @@
 use bevy_app::AppExit;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
 use bevy_tasks::AsyncComputeTaskPool;
@@ -25,6 +26,9 @@ impl WorldGeneration {
     }
 }
 
+#[derive(Resource, Clone, Copy)]
+pub(crate) struct ReleasableColumns(pub(crate) usize);
+
 pub(crate) fn build_world_generation(
     host: &mut World,
     label: Entity,
@@ -41,6 +45,7 @@ pub(crate) fn build_world_generation(
     let first = build.type_config.min_y >> SectionPos::BITS;
     let count = i32::try_from(build.type_config.section_count).unwrap_or(0);
     let rows = first..first.saturating_add(count);
+    let releasable = host.get_resource::<ReleasableColumns>().copied();
     let Ok(mut entity) = host.get_entity_mut(label) else {
         return;
     };
@@ -55,6 +60,9 @@ pub(crate) fn build_world_generation(
         return;
     };
     let mut stage = GenerationStage::new(pool, rows);
+    if let Some(bound) = releasable {
+        stage.bound_releasable(bound.0);
+    }
     stage.supply.name(build.dimension.location().to_string());
     let mut link = Link::new(stage, Placement::Thread);
     link.send(GenerationInput::Context(Box::new(worldgen)));
@@ -79,10 +87,11 @@ pub(crate) fn request_world_columns(
                 pin: want.pin,
             });
         }
-        if let Some(views) = requests.take_changed_views() {
-            generation
-                .link
-                .send(GenerationInput::Views(views.collect()));
+        if let Some(coverage) = requests.take_changed_interest() {
+            generation.link.send(GenerationInput::Views {
+                views: requests.views().collect(),
+                coverage,
+            });
         }
         if let Some(centres) = requests.take_changed_centres() {
             generation

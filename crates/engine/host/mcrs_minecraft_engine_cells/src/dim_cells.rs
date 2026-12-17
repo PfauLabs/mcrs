@@ -22,6 +22,7 @@ use mcrs_engine_store::{
 use mcrs_engine_store::{SharedStore, StoreInput, StoreOutput};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::{Versioned, WorldDifficulty};
+use mcrs_minecraft_engine_column_lifecycle::ColumnCoverage;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
@@ -573,6 +574,13 @@ impl DimCells {
             .iter_mut()
             .filter(move |ticked| ticked.label == label)
             .filter_map(|ticked| Some((ticked.cell, ticked.output.load_centres.take()?)))
+    }
+
+    pub fn take_coverage(&mut self, label: Entity) -> impl Iterator<Item = ColumnCoverage> + '_ {
+        self.outputs
+            .iter_mut()
+            .filter(move |ticked| ticked.label == label)
+            .flat_map(|ticked| ticked.output.coverage.drain(..))
     }
 
     pub fn reported_views(&self) -> impl Iterator<Item = ReportedView> + '_ {

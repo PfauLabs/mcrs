@@ -16,6 +16,11 @@ pub struct Supply {
     pub ready_max: u64,
     pub parked_max: u64,
     pub staged_bytes_max: u64,
+    pub staged_max: u64,
+    pub staged_bytes_per_entry: u64,
+    pub fill_columns: u64,
+    pub refills: u64,
+    pub evicted: u64,
     pub cell_landed: u64,
     pub cell_landed_max: u64,
     pub cell_held_gets_max: u64,
@@ -50,6 +55,8 @@ fn lines(log: &str) -> impl Iterator<Item = Line<'_>> {
 
 pub fn parse(log: &str) -> Supply {
     let mut supply = Supply::default();
+    let mut staged_bytes = 0u64;
+    let mut staged = 0u64;
     for line in lines(log) {
         match line.kind {
             "generator" => {
@@ -66,6 +73,12 @@ pub fn parse(log: &str) -> Supply {
                 supply.ready_max = supply.ready_max.max(line.value("ready_max"));
                 supply.parked_max = supply.parked_max.max(line.value("parked"));
                 supply.staged_bytes_max = supply.staged_bytes_max.max(line.value("staged_bytes"));
+                supply.staged_max = supply.staged_max.max(line.value("staged"));
+                staged_bytes += line.value("staged_bytes");
+                staged += line.value("staged");
+                supply.fill_columns += line.value("fill_columns");
+                supply.refills += line.value("refills");
+                supply.evicted += line.value("evicted");
             }
             "cell" => {
                 supply.cell_lines += 1;
@@ -78,6 +91,7 @@ pub fn parse(log: &str) -> Supply {
             _ => {}
         }
     }
+    supply.staged_bytes_per_entry = staged_bytes.checked_div(staged).unwrap_or(0);
     supply
 }
 

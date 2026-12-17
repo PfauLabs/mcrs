@@ -94,6 +94,14 @@ pub fn all(root: &Path, options: &Options) -> Result<bool, String> {
             supply.cell_deferred_max,
             supply.cell_held_gets_max,
         );
+        println!(
+            "       staging: {} columns filled, {} refills, {} evicted, staged max {} entries, {} B per entry",
+            supply.fill_columns,
+            supply.refills,
+            supply.evicted,
+            supply.staged_max,
+            supply.staged_bytes_per_entry,
+        );
         reports.push(report);
     }
     if let Some(path) = &options.json {

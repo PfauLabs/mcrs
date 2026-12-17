@@ -10,6 +10,7 @@ mod generation_tests;
 mod locate;
 mod noise_plugin;
 mod plan_dimensions;
+mod recency;
 mod world_generation;
 
 pub use locate::LocateCommandPlugin;

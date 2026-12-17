@@ -6943,6 +6943,7 @@ dependencies = [
  "mcrs_minecraft_chunk_key",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
+ "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_heightmap",

@@ -13,7 +13,7 @@ pub struct WorldGenPlugin;
 
 impl Plugin for WorldGenPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(NoiseWorldgenPlugin);
+        app.add_plugins(NoiseWorldgenPlugin::default());
         app.add_systems(
             OnEnter(AppState::Playing),
             write_templates.before(DimensionPlanSet),

@@ -295,6 +295,14 @@ impl StagingStore {
         self.columns.remove(&col);
     }
 
+    pub fn tombstone(&mut self, col: ColumnPos) {
+        if let Some(entry) = self.columns.get_mut(&col) {
+            entry.filled = None;
+            entry.staged = Vec::new();
+            entry.out = Vec::new();
+        }
+    }
+
     pub fn insert_filled(&mut self, snapshot: FilledSnapshot) {
         let col = snapshot.col;
         self.columns.entry(col).or_default().filled = Some(Arc::new(snapshot));

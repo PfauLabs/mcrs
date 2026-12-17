@@ -3,14 +3,16 @@ use std::time::Instant;
 use bevy_app::SubApp;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::ComponentId;
-use bevy_ecs::message::{Message, Messages};
+use bevy_ecs::message::{Message, MessageCursor, Messages};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::{ScheduleLabel, SystemSet};
 use bevy_ecs::system::{Res, ResMut};
-use bevy_ecs::world::World;
+use bevy_ecs::world::{Mut, World};
 use mcrs_engine_cell::{SubAppWorld, Tick};
 use mcrs_minecraft_core::{Versioned, WorldDifficulty};
-use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, HotTicket, LoadCentres, TraceEvent};
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnCoverage, ColumnTraceLog, HotTicket, LoadCentres, TraceEvent,
+};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
@@ -97,6 +99,7 @@ pub struct DimOutput {
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
     pub(crate) generation_asks: Vec<ColumnWant>,
     pub(crate) load_centres: Option<Vec<ColumnPos>>,
+    pub(crate) coverage: Vec<ColumnCoverage>,
     pub(crate) player_save_failed: bool,
     pub(crate) sample: Option<DimensionSample>,
 }
@@ -314,7 +317,20 @@ fn take_output(world: &mut World, ran_since: Option<Instant>) -> DimOutput {
             .map(|centres| centres.columns().to_vec());
     }
     output.sample = take_sample(world, ran_since);
+    read_coverage(world, &mut output.coverage);
     output
+}
+
+#[derive(Resource, Default)]
+struct CoverageCursor(MessageCursor<ColumnCoverage>);
+
+fn read_coverage(world: &mut World, out: &mut Vec<ColumnCoverage>) {
+    world.init_resource::<CoverageCursor>();
+    world.resource_scope(|world, mut cursor: Mut<CoverageCursor>| {
+        if let Some(messages) = world.get_resource::<Messages<ColumnCoverage>>() {
+            out.extend(cursor.0.read(messages).copied());
+        }
+    });
 }
 
 fn drain_into<M: Message>(world: &mut World, out: &mut Vec<M>) {
