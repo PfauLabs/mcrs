@@ -267,7 +267,10 @@ pub(crate) fn land_stored_columns(
             } else {
                 Some(match from {
                     ReadFrom::Store => FetchedAnswer::Stored(chunk),
-                    ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
+                    ReadFrom::Generation => {
+                        store.put_generated(column, chunk.chunk.clone());
+                        FetchedAnswer::Generated(chunk.chunk)
+                    }
                 })
             }
         } else {
@@ -313,6 +316,9 @@ fn read_arrived(
         Answer::Generated(answer) => answer,
     };
     if !store.awaits_generation(column) {
+        if let GenerationOutcome::Generated(chunk) = outcome {
+            store.put_generated(column, *chunk);
+        }
         return None;
     }
     match outcome {
@@ -738,6 +744,37 @@ pub(crate) mod tests {
             );
             assert!(!world.entity(section).contains::<TakenFromStore>());
         }
+    }
+
+    #[test]
+    fn a_generated_column_that_nothing_reads_any_more_is_written_once() {
+        let column = ColumnPos::new(1, 2);
+        let mut world = World::new();
+        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
+        world.init_resource::<PendingColumnHeightmaps>();
+        world.init_resource::<PendingColumnFacts>();
+        world.init_resource::<LandingPace>();
+        let dim = world.spawn_empty().id();
+        world
+            .entity_mut(dim)
+            .insert((Dimension, SectionIndex::new()));
+        let mut store = ColumnStoreLink::default();
+        store.generate_through_world();
+        store.receive_generated(vec![GenerationAnswer {
+            column,
+            outcome: GenerationOutcome::Generated(Box::new(empty_column())),
+        }]);
+        world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
+        world.run_system_once(land_stored_columns).unwrap();
+
+        let mut sent = Vec::new();
+        world.resource_mut::<ColumnStoreLink>().take_sent(&mut sent);
+        let puts = sent
+            .iter()
+            .filter(|input| matches!(input, StoreInput::Put { key, .. } if *key == column))
+            .count();
+        assert_eq!(puts, 1, "an arrived column that lands nowhere is written");
     }
 
     fn move_section(world: &mut World, section: Entity, to: SectionStage) {

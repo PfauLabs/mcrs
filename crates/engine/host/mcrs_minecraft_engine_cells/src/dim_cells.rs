@@ -595,8 +595,28 @@ impl DimCells {
         answer: GenerationAnswer,
         askers: &[CellId],
     ) {
+        let Some(last) = askers
+            .iter()
+            .rev()
+            .find(|asker| self.cells.contains_key(asker))
+            .copied()
+        else {
+            self.put_generated(label, answer);
+            return;
+        };
+        for asker in askers.iter().filter(|asker| **asker != last) {
+            if let Some(cell) = self.cells.get_mut(asker) {
+                cell.generated.push(answer.clone());
+            }
+        }
+        if let Some(cell) = self.cells.get_mut(&last) {
+            cell.generated.push(answer);
+        }
+    }
+
+    fn put_generated(&mut self, label: Entity, answer: GenerationAnswer) {
         if self.save != SavePhase::Closed
-            && let GenerationOutcome::Generated(stored) = &answer.outcome
+            && let GenerationOutcome::Generated(stored) = answer.outcome
             && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
             && let Some(owner) = dim.owner()
         {
@@ -606,21 +626,10 @@ impl DimCells {
                     key: answer.column,
                     chunk: VersionedChunk {
                         version: ChunkVersion::default(),
-                        chunk: (**stored).clone(),
+                        chunk: *stored,
                     },
                 },
             );
-        }
-        let Some((last, rest)) = askers.split_last() else {
-            return;
-        };
-        for asker in rest {
-            if let Some(cell) = self.cells.get_mut(asker) {
-                cell.generated.push(answer.clone());
-            }
-        }
-        if let Some(cell) = self.cells.get_mut(last) {
-            cell.generated.push(answer);
         }
     }
 
@@ -1236,15 +1245,15 @@ mod tests {
     }
 
     #[test]
-    fn a_generated_answer_is_stored_once_and_reaches_each_asker() {
+    fn a_generated_answer_reaches_each_asker_unwritten_and_is_written_when_nobody_asks() {
         use mcrs_minecraft_engine_columns::ColumnStoreLink;
 
         let generated = || GenerationOutcome::Generated(Box::new(column(7)));
         let cases = [
             ("generated with no asker", generated(), 0, 1),
-            ("generated for one asker", generated(), 1, 1),
-            ("generated for two askers", generated(), 2, 1),
-            ("abandoned", GenerationOutcome::Abandoned, 1, 0),
+            ("generated for one asker", generated(), 1, 0),
+            ("generated for two askers", generated(), 2, 0),
+            ("missing", GenerationOutcome::Missing, 1, 0),
             ("failed", GenerationOutcome::Failed, 0, 0),
         ];
         for (name, outcome, asked, stored) in cases {

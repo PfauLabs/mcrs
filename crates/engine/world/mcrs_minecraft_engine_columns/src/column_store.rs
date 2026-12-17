@@ -626,16 +626,20 @@ impl ColumnStoreLink {
         }
     }
 
-    pub(crate) fn put_lit(&mut self, column: ColumnPos, version: ChunkVersion, lit: &StoredColumn) {
-        if self.generates() {
-            self.sent.push(StoreInput::Put {
-                key: column,
-                chunk: VersionedChunk {
-                    version,
-                    chunk: lit.clone(),
+    pub(crate) fn put_generated(&mut self, column: ColumnPos, chunk: StoredColumn) {
+        if self.last_written(column).is_none() {
+            self.put_lit(
+                column,
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk,
                 },
-            });
+            );
         }
+    }
+
+    pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
+        self.sent.push(StoreInput::Put { key: column, chunk });
     }
 
     pub(crate) fn refuse(&mut self, column: ColumnPos, sections: Vec<Entity>) {

@@ -4,12 +4,8 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Component, Has, Local, On, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
-};
-use mcrs_minecraft_engine_section::{
-    ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnCoverage, ColumnLightSettled, ColumnLoading};
+use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
 use mcrs_voxel::ColumnPos;
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
@@ -122,7 +118,6 @@ pub(crate) fn write_cold_columns(
     columns: Query<(&ColumnSections, Has<ColumnLightFinal>)>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
-    light_gated: Option<Res<LightGated>>,
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
@@ -139,7 +134,7 @@ pub(crate) fn write_cold_columns(
         let Some(slot) = index.get(&column) else {
             continue;
         };
-        let Ok((column_sections, light_final)) = columns.get(slot.entity) else {
+        let Ok((column_sections, _)) = columns.get(slot.entity) else {
             continue;
         };
         let Some(rows) = section_rows(column_sections) else {
@@ -151,11 +146,9 @@ pub(crate) fn write_cold_columns(
         let Some(origin) = origin(column_sections, &marks) else {
             continue;
         };
-        let unlit = light_gated.is_some() && !light_final;
         let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
         match origin {
             Origin::Unchanged if !ticks_changed => continue,
-            Origin::Generated if unlit && !ticks_changed => continue,
             Origin::Unchanged | Origin::Generated | Origin::Kept => {}
         }
         if let Some(stored) = snapshots.take_unlit(slot.entity) {
