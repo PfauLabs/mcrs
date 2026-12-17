@@ -594,7 +594,7 @@ write this RFD reads it. Its objections go here.
 - RFD 26: The cut criteria for a crate that has no witness.
   `docs/rfd/0026-crate-cut-criteria.md`.
 - `AGENTS.md`, sections "Layers" and "Ownership, locks, dispatch and allocation".
-- `docs/physics-architecture.md`, sections 3.5, 8.6 and 8.7.
+- `docs/physics-architecture.md`, sections 8.6 and 8.7.
 - `docs/spec/entity-physics.md`.
 - `docs/spec/movement-checks.md`, MVC-VAN-008 and MVC-VAN-009, and the table of layers.
 

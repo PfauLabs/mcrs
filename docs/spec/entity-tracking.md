@@ -278,7 +278,7 @@ values that differ from the defaults. These systems make spawn requests:
 - any later system that adds a mob, with the birth source that PHY-CMP-013 gives it.
 
 The life cycle of `DomainInput` applies the spawn requests of the tick in the order of their
-UUIDs (`physics-architecture.md`, section 3.9). The command effects apply in `DomainInput` before
+UUIDs (`physics-architecture.md`, section 3.7). The command effects apply in `DomainInput` before
 the life cycle, so the new row ticks first in the `Simulate` of the same tick.
 
 **TRK-LIFE-003** (`black_box_confirmed`, semantic, confidence: high). A new mob of a spawn request
