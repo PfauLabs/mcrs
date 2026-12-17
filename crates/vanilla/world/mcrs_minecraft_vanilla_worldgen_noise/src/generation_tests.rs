@@ -147,10 +147,7 @@ fn force_eviction(
 
 fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region, usize) {
     let layout = dim.ctx.terrain.layout;
-    let mut stage = GenerationStage::new(
-        pool(drive.threads),
-        layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(drive.threads), layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
 
@@ -528,13 +525,7 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
     let layout = ctx.terrain.layout;
     let rows = layout.section_ys();
-    let mut link = Link::new(
-        GenerationStage::new(
-            pool(2),
-            rows.clone(),
-        ),
-        placement,
-    );
+    let mut link = Link::new(GenerationStage::new(pool(2), rows.clone()), placement);
     link.send(GenerationInput::Context(Box::new(ctx.clone())));
 
     want(&mut link, col);
@@ -586,10 +577,7 @@ fn a_fill_task_takes_the_owed_columns_of_its_group_on_any_pool() {
         .collect();
     let apart = ColumnPos::new(8, -8);
     for num_threads in [1, 64] {
-        let mut stage = GenerationStage::new(
-            pool(num_threads),
-            ctx.terrain.layout.section_ys(),
-        );
+        let mut stage = GenerationStage::new(pool(num_threads), ctx.terrain.layout.section_ys());
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         for &col in &square {
@@ -648,10 +636,7 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
-    let mut stage = GenerationStage::new(
-        pool(2),
-        ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(2), ctx.terrain.layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
@@ -681,10 +666,7 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
     use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router().unwrap()));
-    let mut stage = GenerationStage::new(
-        pool(1),
-        ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let col = ColumnPos::new(0, 0);
@@ -722,10 +704,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
         "the neighbours of the column feed it"
     );
     for centers in [[0, 1_000], [1_000, 2_000]] {
-        let mut stage = GenerationStage::new(
-            pool(1),
-            ctx.terrain.layout.section_ys(),
-        );
+        let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
@@ -810,13 +789,17 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
         let rungs = ctx.decoration.rung_count();
         let rows = ctx.terrain.layout.section_ys();
         ctx.terrain.program.biomes = overworld.terrain.program.biomes.clone();
-        let mut stage = GenerationStage::new(
-            pool(1),
-            rows,
-        );
+        let mut stage = GenerationStage::new(pool(1), rows);
         let mut end = InlineEnd::new();
         stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(i32::MAX / 16, 0);
+        stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
+            center: mcrs_voxel::SectionPos::new(col.x + 1, 0, col.z - 3),
+            distance: 8,
+            vert_distance: 8,
+            min_section_y: i32::MIN,
+            max_section_y: i32::MAX,
+        }]));
         for ask in 0..2 {
             stage.receive(view_want(col));
             let mut answers = Vec::new();
@@ -854,10 +837,7 @@ fn a_column_that_fails_after_a_neighbour_merged_is_generated_after_its_retry() {
         ctx.decoration.rung_count() > 0,
         "the neighbours of the column feed it"
     );
-    let mut stage = GenerationStage::new(
-        pool(1),
-        ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let wanted = [ColumnPos::new(0, 0), ColumnPos::new(1, 0)];
@@ -922,10 +902,7 @@ fn a_column_answered_after_its_view_jumped_away_leaves_nothing_staged() {
         "the neighbours of the column feed it"
     );
     let done = top_of_ladder(ctx.decoration.rung_count());
-    let mut stage = GenerationStage::new(
-        pool(1),
-        ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(1), ctx.terrain.layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let view = |x: i32| {
@@ -1450,10 +1427,7 @@ fn a_started_column_is_delivered_before_the_fills_of_the_columns_wanted_after_it
         .map(|col| ColumnPos::new(col.x + dim.centre.x, col.z + dim.centre.z))
         .collect();
     let first = ColumnPos::new(dim.centre.x + radius, dim.centre.z + radius);
-    let mut stage = GenerationStage::new(
-        pool(2),
-        dim.ctx.terrain.layout.section_ys(),
-    );
+    let mut stage = GenerationStage::new(pool(2), dim.ctx.terrain.layout.section_ys());
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     stage.receive(view_want(first));
