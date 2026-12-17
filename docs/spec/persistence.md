@@ -14,7 +14,7 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
 - **Region**: the 32 by 32 group of columns that one `r.<x>.<z>.mca` file holds.
 - **Stored column**: the form of a column while it is cold or on disk.
 - **Dirty column**: a stored column that the data layer must write to a region file, and that the
-  region file does not hold yet. A provisional column is not a dirty column.
+  region file does not hold yet. Each generated column is a dirty column (SAVE-COLUMN-005).
 - **Data layer**: the part of the server that holds stored columns and writes them to region files.
   Each dimension has one data layer.
 - **Read request**: a request to the data layer for the stored column at one position. The answer
@@ -51,10 +51,10 @@ The label `design` marks a rule that states a choice of mcrs where the game stat
   writer writes: `deflate`, `lz4` or `none` (SAVE-REGION-008).
 - **Generated column**: a column whose blocks the world generator made in this run. Its blocks did
   not come from a region file or from a dirty column.
-- **Settled light**: the light of a column after the light engine lit the column and the eight
-  columns around it. The light work that reached these columns before is also done.
-- **Provisional column**: a generated column that the data layer keeps in memory and never writes
-  to a region file (SAVE-COLUMN-005).
+- **Unlit column**: a generated column that has no section light. The light engine did not light
+  it yet.
+- **Lit column**: a column after the light engine lit the column and the eight columns around it.
+  The light work that reached these columns before is also done.
 - **View of a player**: the columns of a dimension that the server sends to a player in that
   dimension.
 - **Interest**: a column is in interest while at least one of these conditions is true:
@@ -1086,15 +1086,13 @@ Provenance: `design`. Kind: semantic. Confidence: high. SAVE-CHUNK-001 states th
 A column that the server unloads is written when at least one of these is true:
 
 - at least one section came from a dirty column or a region file, or changed since it landed;
-- a scheduled block or fluid tick changed since the column landed;
-- every section was generated, and the light of the column settled.
+- a scheduled block or fluid tick changed since the column landed.
 
-A section that came from a provisional column counts as a generated section. A column that came
-back from the data layer unchanged is not written again. A generated column whose light did not
-settle is not written. The data layer keeps it as a provisional column while the column is in
-interest (SAVE-COLUMN-005). A load after the end of the interest generates the column again
-(SAVE-COLUMN-006). The scheduled ticks leave the simulation queues on every cold path, also when
-the column is not written.
+A column that came back from the data layer unchanged is not written again. The server writes a
+generated column when the world generator answers (SAVE-COLUMN-005) and when its light is done
+(SAVE-COLUMN-006). Thus the unload of a generated column that did not change needs no write. The
+scheduled ticks leave the simulation queues on every cold path, also when the column is not
+written.
 
 A change to a block entity after its section landed marks the section dirty. A block entity that is
 created in the same tick as the section lands does not mark the section, because the section is
@@ -1346,8 +1344,8 @@ decision #388 (SAVE-FILE-002). Kind: semantic. Confidence: high.
 ## SAVE-COLUMN-004: Write order
 
 A cold column is put into the data layer while its sections still hold their blocks. The data layer
-keeps it until its record write (SAVE-IO-004). A read request sees a dirty column or a provisional
-column before the column on disk (SAVE-IO-001). Thus a column that cooled and loads again in the
+keeps it until its record write (SAVE-IO-004). A read request sees a dirty column
+before the column on disk (SAVE-IO-001). Thus a column that cooled and loads again in the
 same run does not read the older region record.
 
 A save-all request is serviced after the heightmaps are updated, at the end of the tick of the
@@ -1686,69 +1684,66 @@ newer record. Cases 2 and 3 apply the rules of SAVE-QUARANTINE-001 and SAVE-VERS
 writes. The column revision and the unreadable answer are choices of mcrs. Kind: semantic.
 Confidence: high.
 
-## SAVE-COLUMN-005: The provisional column
+## SAVE-COLUMN-005: A generated column is stored
 
-The world generator answers a read of a column for a cell or for a view of a player. The data layer
-then keeps a copy of that answer as a provisional column. The copy holds each part of a stored
-column (SAVE-COLUMN-001) that the world generator gave. Each block entity keeps its whole compound,
-for example the loot table of a chest.
+The world generator brings a column to the status `minecraft:full` and answers it. The server puts
+each such answer into the data layer as a normal write. The column is a dirty column and an unlit
+column. The write happens also when no cell reads the column. The world generator makes only the
+columns that a read of a cell or a view of a player asks for, and the columns that these need
+(`generation-stages.md`, GEN-STG-004). A column that reached `minecraft:full` is answered also when
+no read asks for it any more, and the server stores it.
 
-A read of the column gets the provisional column, from each cell. The answer is the same column as
-the first answer of the world generator, with the same block entities. Thus the world generator
-makes a column one time only while the column stays in interest. A read for a cell that has some
+The stored column holds each part of a stored column (SAVE-COLUMN-001) that the world generator
+gave. Each block entity keeps its whole compound, for example the loot table of a chest.
+
+A read of the column gets the dirty column, from each cell. The answer is the same column as the
+first answer of the world generator, with the same block entities. A read for a cell that has some
 sections of the column loaded lands only the sections that wait for their load. The loaded sections
-keep their blocks.
+keep their blocks. The batch and the flush write the column to the region file as they write each
+dirty column (SAVE-IO-004).
 
-A dirty column of the same position replaces the provisional column. A provisional column never
-replaces a dirty column or a record of a region file. An answer of the world generator that
-arrives after a dirty column of its position does not become a provisional column. The exception is
-a position whose last read gave an unreadable answer (SAVE-QUARANTINE-001). The data layer remembers
-such a position. At that position, an answer of the world generator becomes a provisional column
-also after a dirty column arrived. The data layer forgets the position when a later read of it
-succeeds.
+The world generator makes the column again from the seed only in these cases:
 
-A batch and a flush write only dirty columns. A provisional column never becomes ready and never
-goes into a batch (SAVE-IO-004). A save-all writes the loaded columns of the world
-(SAVE-COLUMN-004), and no provisional column. At the shutdown and at the close of a dimension
-(SAVE-IO-011), the provisional columns go away with no write.
+1. The data layer dropped the dirty column at an unreadable position (SAVE-IO-010, case 2). The
+   next read of the position makes the world generator generate the column again. Thus the world
+   generator makes the column one time after each such drop.
+2. The column stayed below `minecraft:full` and left the demand (`generation-stages.md`,
+   GEN-STG-007). The column that the world generator makes again has the same blocks and block
+   entities.
+
+The exception is a column within 1 of a column at `minecraft:full`. There the copy that the world
+generator makes again can differ, and the full column can get new blocks (`generation-stages.md`,
+GEN-STG-005).
 
 Results:
 
-- A second read of a generated column in interest gives the same blocks and the same block
-  entities as the first read. A chest of a generated structure keeps its loot table.
-- No flush and no unload writes a generated column whose light did not settle and that did not
-  change since it landed (SAVE-COLUMN-002).
+- A second read of a generated column gives the same blocks and the same block entities as the
+  first read. A chest of a generated structure keeps its loot table.
+- A generated column that nobody reads is in the data layer as a dirty column with no section
+  light.
 
 Provenance: `design`. Kind: semantic. Confidence: high. SAVE-DEV-019 records the difference from
 the game.
 
-## SAVE-COLUMN-006: The end of a provisional column
+## SAVE-COLUMN-006: The light of a generated column
 
-A provisional column ends in one of these ways:
+An unlit column that a cell loads, or that a read gets, goes through the light pass. The light
+engine lights the column and the eight columns around it. When the light of the column is done, the
+server puts the lit column into the data layer as a normal write of the same position. This write
+replaces the unlit dirty column. It has the same blocks, block entities, scheduled ticks and
+structures as the unlit column. Only the light is new. The dirty column follows SAVE-REGION-002.
 
-1. The light of the column settles while no cell has a section of the column loaded. The data
-   layer then takes the column with its settled light. This copy replaces the provisional column
-   as a dirty column. It has the same blocks, block entities, scheduled ticks and structures as
-   the provisional column. Only the light is new. The dirty column follows SAVE-REGION-002.
-2. The light settles while a cell has the column loaded. The provisional column stays. The unload
-   of the column follows SAVE-COLUMN-002. A column that the unload writes replaces the provisional
-   column.
-3. The column leaves interest. The data layer drops the provisional column. A later read of the
-   column gets the answer "missing", and the world generator makes the column again. The world
-   generator gives the same blocks and block entities from the seed. The exception is a column
-   within 1 of a column at `minecraft:full`. There the copy can differ, as in the game, and the
-   full column can get new blocks (`generation-stages.md`, GEN-STG-005). That copy is a new
-   provisional column.
-4. The data layer answered a read of the position as unreadable, because the quarantine copy
-   failed (SAVE-QUARANTINE-001). The column can become a dirty column as item 1 or item 2 state.
-   No write of that column changes the region file. A flush, an unload and a save-all leave the
-   record at that position as it is (SAVE-QUARANTINE-001). The data layer drops a dirty column at
-   that position with no record write (SAVE-IO-010, case 2), and the region file does not change.
-   The next read of the position in interest makes the world generator generate the column again.
-   Thus the world generator makes the column one time after each such drop while the column stays
-   in interest.
+The light pass runs for an unlit column only when a cell loads it or a read gets it. An unlit
+column that nobody loads and nobody reads stays unlit in the data layer.
 
-Provenance: `design`. Kind: semantic. Confidence: high.
+Results:
+
+- A read after the second write gets the lit column and needs no light pass.
+- A column goes through the light pass one time while the data layer keeps its lit column.
+- The record on disk follows SAVE-COLUMN-001. A column that a restart loads from a region file can
+  need the light pass again.
+
+Provenance: `design`. Kind: semantic. Confidence: medium.
 
 ## SAVE-QUARANTINE-001: Quarantine
 
@@ -1763,7 +1758,7 @@ If the copy succeeds, the column reads as missing and the world can generate a r
 copy fails, the read returns an unreadable answer and the column is never written over. A write to
 a position whose read gave an unreadable answer does not change the region file. The flush counts
 that column as complete, so it does not keep the column for a retry (SAVE-REGION-002). A generated
-column at that position follows SAVE-COLUMN-006, item 4. A region that does not exist reads as
+column at that position follows SAVE-COLUMN-005, item 1. A region that does not exist reads as
 missing with no quarantine. A region is quarantined at most one time in a run. After a successful
 replacement write, the server clears the in-memory quarantine mark.
 
@@ -2023,8 +2018,7 @@ a column can ask the owner or the data layer for it. It can keep a copy for its 
 
 A hot column lives in a cell. When the server unloads it, the owner writes it to the data layer and
 the cell releases its sections. A later load takes the column from the data layer before the world
-generator runs. The data layer answers from a dirty column or a provisional column first, and then
-from a region file.
+generator runs. The data layer answers from a dirty column first, and then from a region file.
 
 The data layer keeps a dirty column until its record write makes it durable
 (SAVE-IO-004). The number of open region files is bounded. A file that no read and no record write
@@ -2338,27 +2332,26 @@ and `flock` attempts of E2 ran by hand with a script, and the fixture does not h
   the stub and the `.mcc` file have one method.
   A second test uses a stub of `127` and the same `.mcc` file. The read follows SAVE-QUARANTINE-001.
 
-### SAVE-DEV-019: A generated column with unsettled light stays in memory only
+### SAVE-DEV-019: A generated column is stored when it is made
 
-- **Rule:** SAVE-COLUMN-002, SAVE-COLUMN-005 and SAVE-COLUMN-006, item 3.
+- **Rule:** SAVE-COLUMN-002, SAVE-COLUMN-005 and SAVE-COLUMN-006.
 - **Reference:** the game keeps a generated column in memory while a ticket keeps the column
   loaded. It answers each later request from that copy. A column that leaves the loaded range waits
   for its save, and a request in that time takes the same copy back. The save at the unload has no
   condition on the light. The game writes `isLightOn` only when its light engine finished the light
-  of the column. A column with no `isLightOn` gets new light when the game loads it.
-- **Reason:** the server writes no light (SAVE-COLUMN-001). The world generator gives the same
-  column again from the seed, so a region file needs no generated column that did not change.
-  Beside a column at `minecraft:full`, the copy can differ (SAVE-COLUMN-006, item 3). The
-  provisional column ends with the interest, not with a ticket, because a view of a player also
-  reads columns that no ticket loads.
-- **Visible to the client:** no, when no column within 1 is at `minecraft:full`. A column that the
-  world generator makes again then has the same blocks and block entities. Yes, beside a column at
-  `minecraft:full`. There the copy can differ from the column that the game keeps, and the full
-  column can get new blocks (`generation-stages.md`, GEN-STG-005).
+  of the column. A column with no `isLightOn` gets new light when the game loads it. A column that
+  no ticket loads is not saved.
+- **Reason:** the work of the world generator is large. A stored column gives the same answer to
+  each later read, also after a column left the view and came back. The stored column never differs
+  from its first answer beside a column at `minecraft:full` (GEN-STG-005). The server writes the
+  column when it is made, not at an unload that depends on a ticket, because a view of a player
+  also reads columns that no ticket loads.
+- **Visible to the client:** no. A region file can hold more generated columns than the game saves,
+  for example columns of a view that no ticket loaded. The content of each column is the same as
+  its first answer.
 - **Bug reference:** `none`.
-- **Test:** a differential test of region files does not compare a generated column that did not
-  change since it landed and whose light did not settle. It does not compare a column made again
-  beside a full column, and it does not compare that full column.
+- **Test:** a differential test of region files compares the content of the columns that both the
+  game and mcrs saved. It does not compare the set of generated columns in a region file.
 
 ### SAVE-DEV-020: Dirty columns have an admission limit
 

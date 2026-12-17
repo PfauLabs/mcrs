@@ -174,7 +174,8 @@ semantic. Confidence: high.
      save has no saved column at that position, the column gets the target `minecraft:full`.
   2. A column `C` has the target `T`. Let `U` be a step up to `T`, with a row `(S, r)` in
      GEN-STG-002. Then each column within `r` of `C` gets the target `S`.
-- A column with no target status is not a demanded column.
+- A column with no target status is not a demanded column. The world generator does not start a
+  column that is not demanded.
 - A saved column has the reached status `minecraft:full`. Item 2 never makes the world generator
   run a step of a saved column.
 - The target status of a column can go up when the interest grows. It can go down when the
@@ -197,7 +198,7 @@ item 1, because it follows from the persistence rules of mcrs. Kind: semantic. C
 - No step of `N` runs again. The step `minecraft:features` of `N` wrote blocks into the first copy
   of `C`. The copy that the world generator makes again does not get these blocks.
 - The content of a column that the world generator makes again beside `N` can differ from its
-  first content (`persistence.md`, SAVE-COLUMN-006, item 3).
+  first content (`persistence.md`, SAVE-COLUMN-005).
 - This document releases no data of a column at `minecraft:full`. `persistence.md` states when such
   a column leaves memory.
 
@@ -297,7 +298,7 @@ the game.
     (`persistence.md`, SAVE-COLUMN-005).
 - A column that is not a saved column can lose its target status. Then the world generator can
   forget its reached status and its stage data. A later demand makes the column again from the
-  seed (`persistence.md`, SAVE-COLUMN-006, item 3).
+  seed (`persistence.md`, SAVE-COLUMN-005, item 2).
 
 Results:
 
@@ -415,7 +416,7 @@ None.
   from the seed. Its step `minecraft:features` writes again into each column within 1, also into a
   column below full that got the first writes. GEN-STG-010, item 3, drops these writes.
 - **Reason:** mcrs reads no column below full and writes none (`persistence.md`, SAVE-VERSION-001,
-  SAVE-IO-010 and SAVE-DEV-019). The world generator makes such a column again from the seed.
+  SAVE-IO-010). The world generator makes such a column again from the seed.
 - **Visible to the client:** no, when each column within 1 of the column made again is below full
   (GEN-STG-008). Yes, beside a column at full. There the column made again can differ from the
   column that the game continues from its record. The full column gets the writes of the column
@@ -445,7 +446,7 @@ None.
   neighbour. That content can hold results of later steps of the neighbour and of other columns.
   Thus the order of the steps of two columns can change the result where their writes meet.
 - **Reason:** the content of a column must depend only on the seed, the data pack and the
-  position. `persistence.md`, SAVE-COLUMN-006, item 3, and GEN-STG-010 depend on this for a column
+  position. `persistence.md`, SAVE-COLUMN-005, and GEN-STG-010 depend on this for a column
   with no full column within 1.
 - **Visible to the client:** yes, at column borders. Where two features meet, the result can
   differ from the result of the game. The game itself has no fixed result there.
