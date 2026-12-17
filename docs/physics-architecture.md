@@ -24,7 +24,7 @@ current path, and its own issue decides who writes it.
 | Question | Decision | Section |
 |----------|----------|---------|
 | Hot-loop model | Jacobi tick: each entity reads a frozen start-of-tick state and writes only its own components. The entity pass is one parallel map (`MotionStep` with `par_iter_mut`), with no islands and no locks | §3 |
-| Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014) | §3.6 |
+| Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014); the colliders of a group step in UUID order (PHY-CMP-018) | §3.6 |
 | Order key | the persisted UUID of PHY-CMP-013, never the network id | §4 |
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
 | Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick, one tick later from another cell (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |

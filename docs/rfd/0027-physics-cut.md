@@ -74,7 +74,7 @@ the witnesses.
 
 `server_part` with `server_jump`, `ColliderEnds`, and `limit_piston` with `PistonSums` have
 callers only in `tests/it`. `docs/physics-architecture.md` plans a caller for each of them:
-section 8.6 for the server part of a player, section 3.5 for `ColliderEnds`. The specification
+section 8.6 for the server part of a player, section 6.2 for `ColliderEnds`. The specification
 `docs/spec/entity-physics.md` gives the rule of each. Thus they are not speculative code, and
 this RFD keeps them.
 

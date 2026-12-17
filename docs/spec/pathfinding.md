@@ -907,7 +907,7 @@ independent of the thread count.
 
 **PATH-DET-006** (`design`, semantic, confidence: high). A mob whose navigation has a path that is
 not done, a pending request or a waiting recompute does not rest (`physics-architecture.md`,
-section 6.6). The guidance clears the rest state of the row in each such tick. Else the pass skips
+section 6.3). The guidance clears the rest state of the row in each such tick. Else the pass skips
 the follower of a resting row.
 
 ## 10. Cost and caches

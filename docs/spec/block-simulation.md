@@ -202,6 +202,7 @@ This list is here for quick reference.
 - **Sequence**: the key of a scheduled tick that orders the calls that schedule ticks. In vanilla, the sequence is the sub-tick order (SIM-SCH-001).
 - **Work item**: a scheduled tick, a neighbor request, a shape update, a block event, a random pick or a set (section A).
 - **Footprint bound**: a box relative to the position of a handler call. The box contains each position that one call of that handler can read or write (SIM-MODEL-009).
+- **Free area**: the positions that an item can read or write while other items run. The instance gives the free area. An item whose footprint bound is inside the free area does not conflict with the other items that run (SIM-MODEL-009).
 - **Ordering policy**: the rule that puts the work items of one queue into an order.
 - **Instance**: an implementation of these rules.
 
@@ -220,9 +221,8 @@ change the results of sections 1 to 12.
 
 - **Use.** An instance uses the footprint bound of an item to decide where the
   item runs:
-  - If the bound, placed at the target of the item, is inside the area that the
-    item can touch while other items run, the item can run at the same time as
-    those items.
+  - If the bound, placed at the target of the item, is inside the free area, the item can run at the same time as
+    other items.
   - If not, the item runs serially (SIM-MODEL-102).
 
   The block state at the target, at the time when the item runs, selects the row
@@ -462,7 +462,7 @@ second farmland changes to dirt. If the second farmland stays moist, the box of
 - A chain (SIM-NBR-003) is one unit. A part of a chain must not run as a separate
   item later. This rule applies to each chain, also to a chain that a random tick
   starts. Before an item of a chain runs, the instance compares its footprint
-  bound (SIM-MODEL-009) with the area that the item can touch. If the bound is not
+  bound (SIM-MODEL-009) with the free area. If the bound is not
   inside that area, the instance must complete the chain serially. The result
   must be the result of one sequential order that the rules allow, with the chain
   as one unit. An example: the instance undoes all effects of the work item that
