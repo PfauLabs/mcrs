@@ -1,5 +1,5 @@
 use crate::generation_input::GenerationInput;
-use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig};
+use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig, top_of_ladder};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::StoredColumn;
@@ -1442,4 +1442,98 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
         checked += 1;
     }
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
+}
+
+#[test]
+fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_it() {
+    let dim = fill_context(Consumer::ModernOre);
+    let ctx = &dim.ctx;
+    assert!(
+        ctx.decoration.rung_count() > 0,
+        "the neighbours of a column feed it"
+    );
+    let y_sections = &ctx.terrain.y_sections;
+    let mut stage = GenerationStage::new(
+        SchedulerConfig {
+            max_in_flight: 1,
+            max_dispatch_per_pass: 1,
+            num_threads: NonZeroUsize::new(1).unwrap(),
+        },
+        all_rows(y_sections),
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
+    let distance = 2;
+    let view = |x: i32| ChunkTrackingView {
+        center: mcrs_voxel::SectionPos::new(x, 0, 0),
+        distance: distance as u8,
+        vert_distance: 8,
+        min_section_y: i32::MIN,
+        max_section_y: i32::MAX,
+    };
+    let in_view = |x: i32| {
+        (x - distance..=x + distance)
+            .flat_map(move |cx| (-distance..=distance).map(move |cz| ColumnPos::new(cx, cz)))
+    };
+    let mut generated: BTreeMap<ColumnPos, BTreeMap<i32, ChunkBlocks>> = BTreeMap::new();
+    let mut failed = Vec::new();
+    let path: Vec<i32> = (0..12).chain((0..12).rev()).collect();
+    for (at, &x) in path.iter().enumerate() {
+        stage.receive(GenerationInput::Views(vec![view(x)]));
+        for col in in_view(x) {
+            if !generated.contains_key(&col) {
+                stage.receive(view_want(col));
+            }
+        }
+        let last = at + 1 == path.len();
+        for _ in 0..if last { 10_000 } else { 10 } {
+            for answer in end.step(&mut stage) {
+                let column = answer.column;
+                match answer.outcome {
+                    GenerationOutcome::Failed => failed.push((at, column)),
+                    GenerationOutcome::Missing => {}
+                    GenerationOutcome::Generated(_) => {
+                        let rows = generated_blocks(answer).unwrap();
+                        generated.entry(column).or_default().extend(rows);
+                    }
+                }
+            }
+            if !end.wait(&mut stage) && !stage.has_work() {
+                break;
+            }
+        }
+    }
+    assert!(failed.is_empty(), "failed (move, column): {failed:?}");
+    let done = top_of_ladder(ctx.decoration.rung_count());
+    assert!(
+        stage
+            .finishing
+            .iter()
+            .all(|col| stage.store.stage(*col).is_some_and(|at| at >= done)),
+        "a column kept beside a merged neighbour climbs to the top of the ladder"
+    );
+    let back = path.last().copied().unwrap();
+    assert!(
+        in_view(back).all(|col| generated.contains_key(&col)),
+        "every column of the last view is generated"
+    );
+    let delivered: Vec<ColumnPos> = generated.keys().copied().collect();
+    let got = region_of(y_sections, &delivered, &generated);
+    let mut oracle = run_oracle(&dim, &delivered);
+    oracle.retain(|col, _| generated.contains_key(col));
+    assert_eq!(
+        oracle.len(),
+        delivered.len(),
+        "the oracle covers each delivered column"
+    );
+    let mut census = Census::default();
+    census.take(&oracle, &got, "leave and return");
+    assert!(
+        census.differ.is_empty(),
+        "{} of {} blocks differ: {:?}\nfirst {:?}",
+        census.total(),
+        census.compared,
+        census.differ,
+        census.first
+    );
 }

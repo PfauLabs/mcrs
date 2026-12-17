@@ -397,6 +397,12 @@ impl StagingStore {
         })
     }
 
+    pub fn stages(&self) -> impl Iterator<Item = (ColumnPos, Stage)> + '_ {
+        self.columns
+            .iter()
+            .filter_map(|(col, entry)| Some((*col, entry.stage?)))
+    }
+
     pub fn retain(&mut self, keep: impl Fn(ColumnPos, Stage) -> bool) {
         self.columns
             .retain(|col, entry| entry.stage.is_some_and(|stage| keep(*col, stage)));
