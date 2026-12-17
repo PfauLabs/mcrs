@@ -3,6 +3,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
+use crate::resource::web_rule;
 use crate::{Directory, Entry, Files, JarError, Release, asset_name, is_web_resource, merge};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
@@ -69,6 +70,7 @@ pub struct FontHint {
 
 #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq)]
 pub struct HintedAssets {
+    rule: String,
     spans: Vec<[u64; 2]>,
     textures: Vec<[u64; 2]>,
     files: Vec<HintedFile>,
@@ -102,6 +104,7 @@ impl HintedAssets {
             })
             .collect();
         Self {
+            rule: web_rule(),
             spans: spans(is_web_resource),
             textures: spans(|name| is_web_resource(name) && is_texture(name)),
             files,
@@ -212,7 +215,13 @@ impl FontHint {
                 tracing::warn!("the font hint points outside the jar's entries; ignoring it");
                 None
             }
-            Ok(hint) => Some(hint),
+            Ok(mut hint) => {
+                if !hint.assets.is_empty() && hint.assets.rule != web_rule() {
+                    tracing::warn!("the asset hint was made for another selection; ignoring it");
+                    hint.assets = HintedAssets::default();
+                }
+                Some(hint)
+            }
             Err(error) => {
                 tracing::warn!("the font hint is unreadable, ignoring it: {error}");
                 None
@@ -254,5 +263,21 @@ impl HintedFont {
             compressed: self.compressed,
             size: self.size,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RELEASE;
+
+    #[test]
+    fn the_committed_hint_was_made_for_the_selection_in_the_code() {
+        let hint: FontHint = serde_json::from_str(RELEASE.font_hint).unwrap();
+        assert_eq!(
+            hint.assets.rule,
+            web_rule(),
+            "src/font_hint.json is stale; the update tool rewrites it"
+        );
     }
 }

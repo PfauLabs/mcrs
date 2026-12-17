@@ -28,6 +28,10 @@ pub fn is_resource(path: &str) -> bool {
     !namespace.is_empty() && FOLDERS.contains(&folder) && !path.ends_with('/')
 }
 
+pub(crate) fn web_rule() -> String {
+    format!("{}|{}", FOLDERS.join(","), NOT_ON_THE_WEB.join(","))
+}
+
 #[must_use]
 pub fn is_web_resource(path: &str) -> bool {
     is_resource(path)

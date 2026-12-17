@@ -170,6 +170,18 @@ impl Queue {
         }
     }
 
+    pub(crate) fn withdraw(&mut self, spans: &[Range<u64>]) {
+        self.forget(spans);
+        self.pending.retain(|&(_, start, end)| {
+            !spans
+                .iter()
+                .any(|span| start < span.end && span.start < end)
+        });
+        for span in spans {
+            self.counted.remove(span);
+        }
+    }
+
     pub(crate) fn holds(&self, spans: &[Range<u64>]) -> bool {
         self.held.covers(spans)
     }
@@ -248,6 +260,7 @@ pub(crate) struct Plan {
     directory_artifact: Artifact<'static>,
     host: &'static str,
     reach: Reach,
+    fonts_delivered: bool,
 }
 
 impl Plan {
@@ -283,6 +296,7 @@ impl Plan {
             directory_artifact: release.directory,
             host,
             reach,
+            fonts_delivered: false,
         }
     }
 
@@ -341,7 +355,13 @@ impl Plan {
             Phase::Delivered => "the rest of the jar",
         };
         Stepped {
-            total_known: matches!(self.phase, Phase::Assets { .. } | Phase::Delivered),
+            total_known: match &self.phase {
+                Phase::Assets { .. } | Phase::Delivered => true,
+                Phase::HintedFonts { hint, .. } => {
+                    self.reach == Reach::Web && !hint.assets.is_empty()
+                }
+                _ => false,
+            },
             ..self
                 .queue
                 .progress(format!("Downloading {what} from {}", self.host))
@@ -411,7 +431,9 @@ impl Plan {
                 Ok(more) => {
                     files.extend(more);
                     tracing::info!(files = files.len(), "fonts arrived");
-                    stepped.fonts = Some(files);
+                    if !self.fonts_delivered {
+                        stepped.fonts = Some(files);
+                    }
                     self.assets(directory)
                 }
                 Err(error) => {
@@ -437,7 +459,7 @@ impl Plan {
                     tracing::warn!(
                         "the asset hint is wrong, waiting for the central directory: {error}"
                     );
-                    self.queue.forget(&everything);
+                    self.queue.withdraw(&everything);
                     self.ask_for_directory()
                 }
                 Err(error) => {
@@ -512,6 +534,7 @@ impl Plan {
             Ok(files) => {
                 tracing::info!(files = files.len(), "fonts arrived where the hint put them");
                 stepped.fonts = Some(files);
+                self.fonts_delivered = assets_hinted;
                 if assets_hinted {
                     Phase::Assets {
                         directory: hint.assets.directory(),
@@ -529,10 +552,10 @@ impl Plan {
                 tracing::warn!(
                     "the font hint is wrong, waiting for the central directory: {error}"
                 );
-                self.queue.forget(&spans);
                 if assets_hinted {
-                    self.queue.forget(&hint.assets.spans());
+                    self.queue.withdraw(&hint.assets.spans());
                 }
+                self.queue.forget(&spans);
                 self.ask_for_directory()
             }
         }
@@ -594,6 +617,7 @@ pub(crate) mod tests {
     pub(crate) struct Fetched {
         pub(crate) requests: Vec<Range<u64>>,
         pub(crate) files: Files,
+        fonts_handed_out: usize,
     }
 
     impl Fetched {
@@ -616,6 +640,7 @@ pub(crate) mod tests {
         let mut fetched = Fetched {
             requests: Vec::new(),
             files: Files::new(),
+            fonts_handed_out: 0,
         };
         for _ in 0..10_000 {
             for chunk in plan.claim(WORKERS) {
@@ -628,6 +653,7 @@ pub(crate) mod tests {
                 &mut |_: &str| true,
                 &mut stepped,
             );
+            fetched.fonts_handed_out += usize::from(stepped.fonts.is_some());
             if let Some(files) = stepped.assets {
                 fetched.files = files;
             }
@@ -761,6 +787,36 @@ pub(crate) mod tests {
 
         assert!(web.asked_for(&(directory.start()..jar.len() as u64)));
         assert_eq!(web.files.len(), 5);
+        assert_eq!(
+            web.fonts_handed_out, 1,
+            "the fonts are not handed out twice"
+        );
+    }
+
+    #[test]
+    fn a_hint_made_for_another_selection_is_not_used_for_assets() {
+        let jar = web_jar();
+        let hint = FontHint::of(&jar, &sha1_hex(&jar)).unwrap();
+        let mut value = serde_json::to_value(&hint).unwrap();
+        value["assets"]["rule"] = "another".into();
+        let release = release_of(&jar, value.to_string());
+        let directory = Directory::of(&jar).unwrap();
+
+        let web = fetch(&jar, release, Reach::Web);
+
+        assert!(web.asked_for(&(directory.start()..jar.len() as u64)));
+        assert_eq!(web.files.len(), 5);
+    }
+
+    #[test]
+    fn withdrawn_work_leaves_neither_chunks_nor_totals() {
+        let mut queue = Queue::default();
+        queue.enqueue(ASSETS, &[100..200, 5_000..6_000], Accounting::Counted);
+        let withdrawn = 100..200;
+        queue.withdraw(&[withdrawn]);
+        assert_eq!(queue.next().unwrap().range, 5_000..6_000);
+        assert!(queue.next().is_none());
+        assert_eq!(queue.counted.len(), 1_000);
     }
 
     #[test]
