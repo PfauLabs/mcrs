@@ -246,6 +246,27 @@ fn an_empty_column_reports_its_floor() {
     assert_eq!(built.motion.0.get(7, 9), -64);
 }
 
+#[test]
+fn a_dense_section_of_the_wrong_length_is_an_error() {
+    let table = predicates().unwrap();
+    let layout = ColumnLayout::new(-4, 2).expect("a column extent");
+    let whole = vec![VoxelId(0); LocalPos::COUNT];
+    let short = vec![VoxelId(0); LocalPos::COUNT - 1];
+    let built = build_dense_heightmaps(
+        layout,
+        HeightmapKinds::all(),
+        |index| if index == 0 { &whole } else { &short },
+        table,
+    );
+    assert_eq!(
+        built.err(),
+        Some(SectionLengthError {
+            section: 1,
+            cells: LocalPos::COUNT - 1,
+        })
+    );
+}
+
 fn spawn_column(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     layout: ColumnLayout,

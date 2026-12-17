@@ -37,7 +37,7 @@ impl AreaView<'_> {
     }
 
     fn surface(&self, x: i32, z: i32) -> Option<i32> {
-        let maps = self.column(x, z)?.maps.as_ref()?;
+        let maps = &self.column(x, z)?.maps;
         Some(maps.surface.0.get(local(x), local(z)))
     }
 

@@ -573,7 +573,7 @@ impl GenerationStage {
         self.unwant(col);
         self.fresh.remove(&key);
         let block_entities = self.store.deliver(col);
-        let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
+        let stored = if let Some(sections) = sections {
             Some(stored_column(
                 self.rows.start,
                 sections,
@@ -586,7 +586,7 @@ impl GenerationStage {
             warn!(
                 x = col.x,
                 z = col.z,
-                "a generated column lacks the blocks of a section or its heightmaps"
+                "a generated column lacks the blocks of a section"
             );
             None
         };

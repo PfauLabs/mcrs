@@ -11,7 +11,8 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::voxel_palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_heightmap::{
-    HeightmapKinds, HeightmapPredicates, build_column_heightmaps, build_dense_heightmaps,
+    HeightmapKinds, HeightmapPredicates, SectionLengthError, build_column_heightmaps,
+    build_dense_heightmaps,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -54,6 +55,8 @@ pub struct FillGroup {
 pub enum ColumnFillError {
     #[error(transparent)]
     Biomes(#[from] ClimateSampleError),
+    #[error(transparent)]
+    Heightmaps(#[from] SectionLengthError),
 }
 
 #[cfg_attr(
@@ -88,17 +91,20 @@ pub fn generate_column(
 pub fn build_terrain_heightmaps(
     column: &ColumnBlocks,
     predicates: &HeightmapPredicates,
-) -> Option<TerrainHeightmaps> {
+) -> Result<TerrainHeightmaps, SectionLengthError> {
     let set = build_dense_heightmaps(
         column.layout(),
         HeightmapKinds::SURFACE.union(HeightmapKinds::SOLID),
         |index| column.section_cells(index),
         predicates,
     )?;
-    Some(TerrainHeightmaps::new(set.surface.0, set.solid.0))
+    Ok(TerrainHeightmaps::new(set.surface.0, set.solid.0))
 }
 
-fn terrain_maps(ctx: &TerrainContext, column: &ColumnBlocks) -> Option<TerrainHeightmaps> {
+fn terrain_maps(
+    ctx: &TerrainContext,
+    column: &ColumnBlocks,
+) -> Result<TerrainHeightmaps, SectionLengthError> {
     let _span = info_span!("world::column_terrain_maps").entered();
     build_terrain_heightmaps(column, &ctx.predicates)
 }
@@ -234,7 +240,7 @@ pub fn fill_pooled(
     }
     cache.keep_fluid(&filled.fluid);
 
-    let terrain = terrain_maps(ctx, column);
+    let terrain = terrain_maps(ctx, column)?;
 
     Ok(pack(ctx, col, column, &filled.biomes, terrain))
 }
@@ -244,7 +250,7 @@ fn pack(
     col: ColumnPos,
     column: &ColumnBlocks,
     biomes: &[BiomePalette],
-    terrain: Option<TerrainHeightmaps>,
+    terrain: TerrainHeightmaps,
 ) -> FilledSnapshot {
     let sections = column.into_sections(biomes);
     let maps = build_column_heightmaps(&sections, ctx.layout, &ctx.predicates);
@@ -253,7 +259,7 @@ fn pack(
         layout: ctx.layout,
         sections,
         terrain,
-        maps: Some(maps),
+        maps,
         block_entities: Vec::new(),
         entities: Vec::new(),
         ticks: Vec::new(),

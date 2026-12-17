@@ -55,11 +55,7 @@ fn empty_region() -> Checked<RegionSnapshots> {
     );
     Ok(region_of(CENTRE, |col| {
         let mut snapshot = flat_snapshot(col, layout, |_| Some(world_states().air), None);
-        snapshot.maps = Some(build_column_heightmaps(
-            &snapshot.sections,
-            layout,
-            &predicates,
-        ));
+        snapshot.maps = build_column_heightmaps(&snapshot.sections, layout, &predicates);
         snapshot
     }))
 }

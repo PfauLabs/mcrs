@@ -193,30 +193,36 @@ pub fn flat_snapshot(
     section_block: impl Fn(i32) -> Option<VoxelId>,
     top: Option<i32>,
 ) -> FilledSnapshot {
-    let terrain = top.map(|top| {
-        let mut heights = ColumnHeights::new(layout.height(), layout.min_y());
-        for x in 0..16 {
-            for z in 0..16 {
-                heights.set(x, z, top);
+    let sections: Vec<_> = layout
+        .section_ys()
+        .map(|section_y| {
+            let block = section_block(section_y)?;
+            Some((
+                BlockPalette::homogeneous(block),
+                BiomePalette::homogeneous(0),
+            ))
+        })
+        .collect();
+    let maps =
+        mcrs_minecraft_heightmap::build_column_heightmaps(&sections, layout, flat_predicates());
+    let terrain = match top {
+        Some(top) => {
+            let mut heights = ColumnHeights::new(layout.height(), layout.min_y());
+            for x in 0..16 {
+                for z in 0..16 {
+                    heights.set(x, z, top);
+                }
             }
+            TerrainHeightmaps::new(heights.clone(), heights)
         }
-        TerrainHeightmaps::new(heights.clone(), heights)
-    });
+        None => TerrainHeightmaps::new(maps.surface.0.clone(), maps.solid.0.clone()),
+    };
     FilledSnapshot {
         col,
         layout,
-        sections: layout
-            .section_ys()
-            .map(|section_y| {
-                let block = section_block(section_y)?;
-                Some((
-                    BlockPalette::homogeneous(block),
-                    BiomePalette::homogeneous(0),
-                ))
-            })
-            .collect(),
+        sections,
         terrain,
-        maps: None,
+        maps,
         block_entities: Vec::new(),
         entities: Vec::new(),
         ticks: Vec::new(),
@@ -239,6 +245,14 @@ pub fn beta_carver_table(
     mcrs_minecraft_worldgen_terrain::CarverBiomeTable::beta(&beta, |_| {
         Arc::from([mcrs_minecraft_worldgen_carver::config::CarverConfig::BetaCave])
     })
+}
+
+fn flat_predicates() -> &'static mcrs_minecraft_heightmap::HeightmapPredicates {
+    static PREDICATES: LazyLock<mcrs_minecraft_heightmap::HeightmapPredicates> =
+        LazyLock::new(|| {
+            mcrs_minecraft_heightmap::heightmap_predicates(blocks(), block_tags().unwrap())
+        });
+    &PREDICATES
 }
 
 pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates> {

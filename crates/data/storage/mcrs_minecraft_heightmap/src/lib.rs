@@ -9,6 +9,7 @@ use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource_id::TagId;
 use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{LocalPos, SectionPos};
+use std::fmt;
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -201,16 +202,42 @@ pub fn build_column_heightmaps(
     )
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SectionLengthError {
+    pub section: usize,
+    pub cells: usize,
+}
+
+impl fmt::Display for SectionLengthError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "section {} holds {} cells instead of {}",
+            self.section,
+            self.cells,
+            LocalPos::COUNT
+        )
+    }
+}
+
+impl std::error::Error for SectionLengthError {}
+
 pub fn build_dense_heightmaps<'a>(
     layout: ColumnLayout,
     wanted: HeightmapKinds,
     section: impl Fn(usize) -> &'a [VoxelId],
     predicates: &HeightmapPredicates,
-) -> Option<ColumnHeightmapSet> {
-    if (0..layout.sections().get() as usize).any(|index| section(index).len() != LocalPos::COUNT) {
-        return None;
+) -> Result<ColumnHeightmapSet, SectionLengthError> {
+    let wrong = (0..layout.sections().get() as usize)
+        .map(|index| SectionLengthError {
+            section: index,
+            cells: section(index).len(),
+        })
+        .find(|error| error.cells != LocalPos::COUNT);
+    if let Some(error) = wrong {
+        return Err(error);
     }
-    Some(descend(
+    Ok(descend(
         layout,
         wanted,
         |index| Some(SectionCells::Dense(section(index))),

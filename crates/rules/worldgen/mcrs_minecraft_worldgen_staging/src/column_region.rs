@@ -64,7 +64,7 @@ pub struct ColumnRegion<'a> {
     survive: &'a SurviveRules,
     states: &'a WorldStates,
     state_count: usize,
-    maps: Option<ColumnHeightmapSet>,
+    maps: ColumnHeightmapSet,
     writes: &'a mut RegionWrites,
     biome: &'a mut BiomeBuffers,
 }
@@ -130,20 +130,18 @@ impl<'a> ColumnRegion<'a> {
     fn map_height(&self, kind: HeightmapName, x: i32, z: i32) -> Option<i32> {
         let (slot, lx, lz) = self.locate(BlockPos::new(x, 0, z))?;
         let snapshot = self.snapshots.get(slot)?;
-        let maps = || {
-            if slot == 4 {
-                self.maps.as_ref()
-            } else {
-                snapshot.maps.as_ref()
-            }
+        let maps = if slot == 4 {
+            &self.maps
+        } else {
+            &snapshot.maps
         };
         let heights = match kind {
-            HeightmapName::WorldSurfaceWg => &snapshot.terrain.as_ref()?.surface,
-            HeightmapName::OceanFloorWg => &snapshot.terrain.as_ref()?.solid,
-            HeightmapName::WorldSurface => &maps()?.surface.0,
-            HeightmapName::OceanFloor => &maps()?.solid.0,
-            HeightmapName::MotionBlocking => &maps()?.motion.0,
-            HeightmapName::MotionBlockingNoLeaves => &maps()?.no_leaves.0,
+            HeightmapName::WorldSurfaceWg => &snapshot.terrain.surface,
+            HeightmapName::OceanFloorWg => &snapshot.terrain.solid,
+            HeightmapName::WorldSurface => &maps.surface.0,
+            HeightmapName::OceanFloor => &maps.solid.0,
+            HeightmapName::MotionBlocking => &maps.motion.0,
+            HeightmapName::MotionBlockingNoLeaves => &maps.no_leaves.0,
         };
         Some(heights.get(lx, lz))
     }
@@ -330,16 +328,14 @@ impl VoxelStoreMut for ColumnRegion<'_> {
             .unwrap_or_default();
         self.blocks.set(lx as i32, p.y, lz as i32, state);
         self.writes.own.push((cell, state));
-        if let Some(maps) = self.maps.as_mut() {
-            let predicates = self.inputs.predicates;
-            let kinds = predicates.get(state);
-            let read = |at: i32| {
-                self.blocks
-                    .get(lx as i32, at, lz as i32)
-                    .unwrap_or_default()
-            };
-            maps.apply_write(lx, lz, p.y, kinds, predicates, &read);
-        }
+        let predicates = self.inputs.predicates;
+        let kinds = predicates.get(state);
+        let read = |at: i32| {
+            self.blocks
+                .get(lx as i32, at, lz as i32)
+                .unwrap_or_default()
+        };
+        self.maps.apply_write(lx, lz, p.y, kinds, predicates, &read);
         self.state(old)
     }
 }
@@ -349,7 +345,7 @@ impl HeightVolume for ColumnRegion<'_> {
         if !self.contains(BlockPos::new(x, self.layout.min_y(), z)) {
             return Err(Unavailable::Outside);
         }
-        self.map_height(kind, x, z).ok_or(Unavailable::Unloaded)
+        self.map_height(kind, x, z).ok_or(Unavailable::Outside)
     }
 }
 
@@ -438,10 +434,7 @@ impl WorldGenVolume for ColumnRegion<'_> {
                     }
                     continue;
                 };
-                let Some(terrain) = self
-                    .snapshots
-                    .get(slot)
-                    .and_then(|snapshot| snapshot.terrain.as_ref())
+                let Some(terrain) = self.snapshots.get(slot).map(|snapshot| &snapshot.terrain)
                 else {
                     if outside_reaches {
                         return true;

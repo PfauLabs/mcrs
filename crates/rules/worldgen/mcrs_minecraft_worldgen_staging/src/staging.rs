@@ -5,7 +5,7 @@ use mcrs_minecraft_chunk::{
     voxel_palette::{BiomePalette, BlockPalette},
 };
 use mcrs_minecraft_heightmap::{
-    ColumnHeightmapSet, HeightmapPredicates, build_column_heightmaps, rebuild_column_heightmaps,
+    ColumnHeightmapSet, HeightmapPredicates, rebuild_column_heightmaps,
 };
 use mcrs_minecraft_scheduled_tick::PendingTick;
 use mcrs_minecraft_volume::ColumnLayout;
@@ -149,8 +149,8 @@ pub struct FilledSnapshot {
     pub col: ColumnPos,
     pub layout: ColumnLayout,
     pub sections: Vec<Option<SectionData>>,
-    pub terrain: Option<TerrainHeightmaps>,
-    pub maps: Option<ColumnHeightmapSet>,
+    pub terrain: TerrainHeightmaps,
+    pub maps: ColumnHeightmapSet,
     pub block_entities: Vec<GeneratedBlockEntity>,
     pub entities: Vec<GeneratedEntity>,
     pub ticks: Vec<PendingTick<GenerationKinds>>,
@@ -436,22 +436,13 @@ pub fn merge_column(
         }
     }
     if any_touched {
-        match &mut merged.maps {
-            Some(maps) => rebuild_column_heightmaps(
-                maps,
-                &merged.sections,
-                merged.layout,
-                predicates,
-                &touched,
-            ),
-            None => {
-                merged.maps = Some(build_column_heightmaps(
-                    &merged.sections,
-                    merged.layout,
-                    predicates,
-                ));
-            }
-        }
+        rebuild_column_heightmaps(
+            &mut merged.maps,
+            &merged.sections,
+            merged.layout,
+            predicates,
+            &touched,
+        );
     }
     merged.block_entities = settle_block_entities(
         block_entities
@@ -520,12 +511,14 @@ mod tests {
     }
 
     fn bare(col: ColumnPos) -> FilledSnapshot {
+        let layout = ColumnLayout::new(0, 1).expect("one section at zero");
+        let heights = ColumnHeights::new(layout.height(), layout.min_y());
         FilledSnapshot {
             col,
-            layout: ColumnLayout::new(0, 1).expect("one section at zero"),
+            layout,
             sections: vec![None],
-            terrain: None,
-            maps: None,
+            terrain: TerrainHeightmaps::new(heights.clone(), heights),
+            maps: ColumnHeightmapSet::new(layout),
             block_entities: Vec::new(),
             entities: Vec::new(),
             ticks: Vec::new(),

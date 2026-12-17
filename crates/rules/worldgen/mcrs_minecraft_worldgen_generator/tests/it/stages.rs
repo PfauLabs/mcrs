@@ -239,11 +239,7 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
     let layout = ColumnLayout::new(0, 2).expect("a column extent");
     let col = ColumnPos::new(0, 0);
     let mut snapshot = flat_snapshot(col, layout, VoxelId(1));
-    snapshot.maps = Some(build_column_heightmaps(
-        &snapshot.sections,
-        layout,
-        &predicates()?,
-    ));
+    snapshot.maps = build_column_heightmaps(&snapshot.sections, layout, &predicates()?);
     let air = VoxelId(0);
     let writes = vec![
         (cell_index(1, LocalPos::new(5, 15, 7)), air),
@@ -265,7 +261,7 @@ fn a_merge_repairs_the_heightmaps_of_the_columns_it_wrote_and_keeps_the_rest() -
         &StateMask::default(),
     );
     let rebuilt = build_column_heightmaps(&merged.sections, layout, &predicates()?);
-    let kept = merged.maps.expect("the column keeps its maps");
+    let kept = merged.maps;
     assert_eq!(kept.surface.0.get(5, 7), 30);
     for (kept, rebuilt) in [
         (&kept.surface.0, &rebuilt.surface.0),
@@ -393,8 +389,8 @@ mod exhaustive {
                 &mut scratch,
             )
             .unwrap();
-            let (terrain, maps) = (after.terrain.unwrap(), after.maps.unwrap());
-            let before = before.terrain.unwrap();
+            let (terrain, maps) = (after.terrain, after.maps);
+            let before = before.terrain;
             for index in 0..256 {
                 let (lx, lz) = (index / 16, index % 16);
                 assert_eq!(
