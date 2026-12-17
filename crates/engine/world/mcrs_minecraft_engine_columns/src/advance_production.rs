@@ -89,10 +89,6 @@ pub(crate) fn advance_production<H: HeldColumns>(
     production.take_light(loading, store);
     production.move_wanted(loading, store, lights, &mut pending);
     let production = &*production;
-    store.release_provisional(|column| {
-        loading.is_some_and(|loading| loading.is_column_loaded(column))
-            || production.is_viewed(column)
-    });
     store.release_written(|column| {
         loading.is_some_and(|loading| loading.is_column_loaded(column)) || production.holds(column)
     });

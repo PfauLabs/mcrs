@@ -562,7 +562,8 @@ impl DimCells {
             .flat_map(|dim| dim.cells.iter().copied())
     }
 
-    fn owner(&self, label: Entity) -> Option<CellId> {
+    #[must_use]
+    pub fn owner(&self, label: Entity) -> Option<CellId> {
         self.dims.get(&label)?.owner()
     }
 
@@ -668,12 +669,10 @@ impl DimCells {
             let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, ticked.label) else {
                 continue;
             };
-            let puts = ticked.output.store_inputs.extract_if(.., |input| {
-                matches!(
-                    input,
-                    StoreInput::Put { .. } | StoreInput::PutProvisional { .. }
-                )
-            });
+            let puts = ticked
+                .output
+                .store_inputs
+                .extract_if(.., |input| matches!(input, StoreInput::Put { .. }));
             for input in puts {
                 dim.send(ticked.cell, input);
             }

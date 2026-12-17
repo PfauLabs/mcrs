@@ -107,10 +107,6 @@ pub(crate) fn land_stored_columns(
         }
         let (column, version) = match &answer {
             StoreOutput::Found { key, chunk } => (*key, chunk.version),
-            StoreOutput::Provisional { key, .. } => {
-                store.hold_provisional(*key);
-                (*key, ChunkVersion::default())
-            }
             StoreOutput::Missing { key }
             | StoreOutput::Unreadable { key }
             | StoreOutput::Failed { key } => (*key, ChunkVersion::default()),
@@ -136,18 +132,10 @@ pub(crate) fn land_stored_columns(
         let Some(read) = store.take_read(column) else {
             continue;
         };
-        let generated =
-            read.from == ReadFrom::Generation && matches!(answer, StoreOutput::Found { .. });
-        let from = match answer {
-            StoreOutput::Provisional { .. } => ReadFrom::Generation,
-            _ => read.from,
-        };
+        let from = read.from;
         let found = found_chunk(answer);
-        store.check_interest(column);
+        store.check_written(column);
         let answer = if let Some(chunk) = found {
-            if generated {
-                store.keep_provisional(column, chunk.chunk.clone());
-            }
             let (kept, landed) = match read.produced {
                 Produced::Yes if read.sections.is_empty() => (Some(chunk), None),
                 Produced::Yes => (Some(chunk.clone()), Some(chunk.chunk)),
@@ -192,10 +180,6 @@ pub(crate) fn land_stored_columns(
 fn found_chunk(answer: ColumnStoreOutput) -> Option<VersionedChunk<StoredColumn>> {
     match answer {
         StoreOutput::Found { chunk, .. } => Some(chunk),
-        StoreOutput::Provisional { chunk, .. } => Some(VersionedChunk {
-            version: ChunkVersion::default(),
-            chunk,
-        }),
         StoreOutput::Missing { .. }
         | StoreOutput::Unreadable { .. }
         | StoreOutput::Failed { .. } => None,
@@ -219,7 +203,7 @@ fn refuse_column(store: &mut ColumnStoreLink, column: ColumnPos, stages: &mut Se
         }
         held
     });
-    store.check_interest(column);
+    store.check_written(column);
     store.refuse(column, read.sections);
     if read.produced == Produced::Yes {
         store.push_fetched(column, FetchedAnswer::Unheld);
@@ -485,7 +469,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sections_from_a_generated_or_a_provisional_answer_land_as_generated() {
+    fn sections_from_a_generated_answer_land_as_generated_and_the_column_is_put_once() {
         let column = ColumnPos::new(1, 2);
         let mut world = World::new();
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
@@ -522,38 +506,30 @@ pub(crate) mod tests {
 
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
-        store.take(column, sections[0]);
+        for &section in &sections {
+            store.take(column, section);
+        }
         store.receive(vec![StoreOutput::Missing { key: column }]);
         world.insert_resource(store);
         world.run_system_once(land_stored_columns).unwrap();
         world
             .resource_mut::<ColumnStoreLink>()
-            .receive(vec![StoreOutput::Found {
+            .receive_generated(vec![StoreOutput::Found {
                 key: column,
                 chunk: VersionedChunk {
                     version: ChunkVersion::default(),
-                    chunk: stored.clone(),
+                    chunk: stored,
                 },
             }]);
         world.run_system_once(land_stored_columns).unwrap();
 
-        let mut store = world.resource_mut::<ColumnStoreLink>();
-        store.take(column, sections[1]);
-        store.receive(vec![StoreOutput::Provisional {
-            key: column,
-            chunk: stored,
-        }]);
-        world.run_system_once(land_stored_columns).unwrap();
-
         let mut sent = Vec::new();
         world.resource_mut::<ColumnStoreLink>().take_sent(&mut sent);
-        let kept = sent
+        let puts = sent
             .iter()
-            .filter(
-                |input| matches!(input, StoreInput::PutProvisional { key, .. } if *key == column),
-            )
+            .filter(|input| matches!(input, StoreInput::Put { key, .. } if *key == column))
             .count();
-        assert_eq!(kept, 1, "only the answer of the world generator is kept");
+        assert_eq!(puts, 1, "the answer of the world generator is written once");
         for section in sections {
             assert_eq!(
                 world.get::<SectionStage>(section),

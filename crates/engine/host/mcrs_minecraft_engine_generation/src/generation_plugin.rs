@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Query, ResMut, SystemSet, any_with_component};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_engine_cells::{DimCells, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_columns::GenerationOutcome;
 
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
@@ -54,23 +55,26 @@ fn route_column_requests(
 
 fn deliver_generated_columns(
     mut cells: ResMut<DimCells>,
-    mut generation: Query<(&mut ColumnRequests, &mut ColumnAnswers)>,
+    mut generation: Query<(Entity, &mut ColumnRequests, &mut ColumnAnswers)>,
 ) {
-    for (mut requests, mut answers) in &mut generation {
+    for (label, mut requests, mut answers) in &mut generation {
         if answers.is_empty() {
             continue;
         }
         for answer in answers.drain_in_column_order() {
-            let Some(askers) = requests.take_askers(answer.column) else {
-                continue;
-            };
-            let Some((last, rest)) = askers.split_last() else {
-                continue;
-            };
-            for &cell in rest {
+            let askers = requests.take_askers(answer.column);
+            let generated = matches!(answer.outcome, GenerationOutcome::Generated(_));
+            let owner = cells.owner(label).filter(|owner| {
+                generated && askers.as_ref().is_none_or(|askers| !askers.contains(owner))
+            });
+            let mut cells_to = askers.iter().flatten().copied().chain(owner).peekable();
+            while let Some(cell) = cells_to.next() {
+                if cells_to.peek().is_none() {
+                    cells.deliver_generated(cell, answer);
+                    break;
+                }
                 cells.deliver_generated(cell, answer.clone());
             }
-            cells.deliver_generated(*last, answer);
         }
     }
 }

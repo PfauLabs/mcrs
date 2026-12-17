@@ -95,7 +95,7 @@ pub(crate) fn report_cold_columns(dims: Query<&ColumnLoading>, mut store: ResMut
             if loading.is_column_loaded(column) {
                 continue;
             }
-            store.check_interest(column);
+            store.check_written(column);
         }
     }
 }
@@ -304,7 +304,6 @@ mod tests {
     use super::*;
     use bevy_app::App;
     use bevy_ecs::change_detection::DetectChangesMut;
-    use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_engine_section::ColumnSlot;
@@ -416,31 +415,5 @@ mod tests {
                 "{request:?} handles the tick of a loaded column the wrong way"
             );
         }
-    }
-
-    #[test]
-    fn a_held_column_that_cools_is_released() {
-        let column = ColumnPos::new(0, 0);
-        let mut store = ColumnStoreLink::default();
-        store.hold_provisional(column);
-        store.release_provisional(|_| true);
-        let mut app = App::new();
-        app.insert_resource(store);
-        app.add_systems(bevy_app::Update, report_cold_columns);
-        let mut loading = ColumnLoading::bounded(0..=0);
-        loading.add_ticket(column);
-        loading.remove_ticket(column);
-        app.world_mut().spawn((loading, ColumnIndex::default()));
-        app.update();
-
-        let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
-        store.release_provisional(|_| false);
-        let mut sent = Vec::new();
-        store.take_sent(&mut sent);
-        assert!(
-            sent.iter()
-                .any(|input| matches!(input, StoreInput::Release { key } if *key == column)),
-            "a column that cooled is released"
-        );
     }
 }

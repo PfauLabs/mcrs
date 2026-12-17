@@ -2,14 +2,14 @@ use std::collections::VecDeque;
 use std::mem;
 
 use mcrs_engine_link::{Stage, Step, TaskId, TaskOutcome};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use tracing::error;
 
 use crate::disk_store::{
     BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, RecordDecision, RecordSize,
 };
 use crate::store_messages::{StoreInput, StoreOutput};
-use crate::versioned_chunk::{ChunkVersion, VersionedChunk};
+use crate::versioned_chunk::VersionedChunk;
 use crate::write_order::{Attempt, Dirty, EncodeState, WriteOrder, WritePlace};
 
 const ENCODES_AHEAD: usize = 32;
@@ -34,20 +34,12 @@ enum StepWork {
     RecordWrite,
 }
 
-struct Provisional<C> {
-    chunk: C,
-    holders: u32,
-}
-
 type EncodeResult<D> = Result<<D as DiskStore>::Encoded, <D as DiskStore>::Error>;
 
 pub(crate) struct StoreStage<D: DiskStore> {
     disk: D,
     inputs: VecDeque<StoreInput<D::Key, D::Chunk>>,
     dirty: FxHashMap<D::Key, Dirty<D::Chunk, D::Encoded>>,
-    provisional: FxHashMap<D::Key, Provisional<D::Chunk>>,
-    written: FxHashSet<D::Key>,
-    unreadable: FxHashSet<D::Key>,
     held: FxHashMap<D::Region, Vec<D::Key>>,
     spare_keys: Vec<Vec<D::Key>>,
     order: WriteOrder<D::Key>,
@@ -63,9 +55,6 @@ impl<D: DiskStore> StoreStage<D> {
             disk,
             inputs: VecDeque::new(),
             dirty: FxHashMap::default(),
-            provisional: FxHashMap::default(),
-            written: FxHashSet::default(),
-            unreadable: FxHashSet::default(),
             held: FxHashMap::default(),
             spare_keys: Vec::new(),
             order: WriteOrder::new(),
@@ -77,8 +66,6 @@ impl<D: DiskStore> StoreStage<D> {
     }
 
     fn put(&mut self, key: D::Key, chunk: VersionedChunk<D::Chunk>) {
-        self.written.insert(key);
-        self.provisional.remove(&key);
         if let Some(keys) = self.held.remove(&D::region_of(key)) {
             self.requeue(keys);
         }
@@ -97,39 +84,6 @@ impl<D: DiskStore> StoreStage<D> {
         }
         let place = self.order.push(key);
         self.dirty.insert(key, Dirty::new(chunk, place));
-    }
-
-    fn put_provisional(&mut self, key: D::Key, chunk: D::Chunk) {
-        if self.written.contains(&key) && !self.unreadable.contains(&key) {
-            return;
-        }
-        self.provisional
-            .entry(key)
-            .and_modify(|held| held.holders = held.holders.saturating_add(1))
-            .or_insert(Provisional { chunk, holders: 1 });
-    }
-
-    fn settle(&mut self, key: D::Key, chunk: D::Chunk) {
-        if !self.provisional.contains_key(&key) || self.written.contains(&key) {
-            return;
-        }
-        self.put(
-            key,
-            VersionedChunk {
-                version: ChunkVersion::default(),
-                chunk,
-            },
-        );
-    }
-
-    fn release(&mut self, key: D::Key) {
-        let Some(held) = self.provisional.get_mut(&key) else {
-            return;
-        };
-        held.holders = held.holders.saturating_sub(1);
-        if held.holders == 0 {
-            self.provisional.remove(&key);
-        }
     }
 
     fn requeue(&mut self, mut keys: Vec<D::Key>) {
@@ -160,18 +114,7 @@ impl<D: DiskStore> StoreStage<D> {
                 chunk: dirty.chunk.clone(),
             };
         }
-        if let Some(held) = self.provisional.get_mut(&key) {
-            held.holders = held.holders.saturating_add(1);
-            return StoreOutput::Provisional {
-                key,
-                chunk: held.chunk.clone(),
-            };
-        }
-        let read = self.disk.read(key);
-        if read.is_ok() {
-            self.unreadable.remove(&key);
-        }
-        match read {
+        match self.disk.read(key) {
             Ok(DiskRead::Found(chunk)) => StoreOutput::Found { key, chunk },
             Ok(DiskRead::Recovered(chunk)) => {
                 let place = self.order.push(key);
@@ -181,7 +124,6 @@ impl<D: DiskStore> StoreStage<D> {
             Ok(DiskRead::Missing) => StoreOutput::Missing { key },
             Err(err) => {
                 error!(%err, "the disk store did not read a chunk");
-                self.unreadable.insert(key);
                 StoreOutput::Unreadable { key }
             }
         }
@@ -429,9 +371,6 @@ impl<D: DiskStore> Stage for StoreStage<D> {
         while let Some(input) = self.inputs.pop_front() {
             match input {
                 StoreInput::Put { key, chunk } => self.put(key, chunk),
-                StoreInput::PutProvisional { key, chunk } => self.put_provisional(key, chunk),
-                StoreInput::Settle { key, chunk } => self.settle(key, chunk),
-                StoreInput::Release { key } => self.release(key),
                 StoreInput::Get { key } => {
                     let output = self.answer(key);
                     step.emit(StageOutput::Answer(output));
@@ -458,7 +397,7 @@ impl<D: DiskStore> Stage for StoreStage<D> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::versioned_chunk::keep_latest;
+    use crate::versioned_chunk::{ChunkVersion, keep_latest};
     use mcrs_engine_link::{InlineEnd, Link, Placement};
     use rustc_hash::FxHashMap;
 
@@ -468,7 +407,6 @@ mod tests {
         failing_region: Option<u32>,
         failing_force: bool,
         skipped: Option<u32>,
-        unreadable: Vec<u32>,
         recovered: Option<u32>,
         encodes: EncodeMode,
         started: Vec<Started>,
@@ -519,9 +457,6 @@ mod tests {
 
         fn read(&mut self, key: u32) -> Result<DiskRead<&'static str>, Failure> {
             self.reads += 1;
-            if self.unreadable.contains(&key) {
-                return Err(Failure);
-            }
             let Some(chunk) = self.chunks.get(&key).cloned() else {
                 return Ok(DiskRead::Missing);
             };
@@ -532,7 +467,7 @@ mod tests {
         }
 
         fn record_decision(&self, key: u32, _: &VersionedChunk<&'static str>) -> RecordDecision {
-            if self.skipped == Some(key) || self.unreadable.contains(&key) {
+            if self.skipped == Some(key) {
                 RecordDecision::Skip
             } else {
                 RecordDecision::Write
@@ -993,134 +928,5 @@ mod tests {
         let disk = &stage.disk;
         assert_eq!(disk.encoded, [2]);
         assert_eq!(disk.record_writes, [2]);
-    }
-
-    fn provisional(key: u32, chunk: &'static str) -> StoreInput<u32, &'static str> {
-        StoreInput::PutProvisional { key, chunk }
-    }
-
-    type ProvisionalCase = (
-        &'static str,
-        Vec<u32>,
-        Vec<StoreInput<u32, &'static str>>,
-        Vec<StageOutput<u32, &'static str>>,
-    );
-
-    fn provisional_cases() -> Vec<ProvisionalCase> {
-        use StageOutput::Answer;
-        use StoreInput::{Flush, Get, Release};
-        let held = |chunk| Answer(StoreOutput::Provisional { key: 1, chunk });
-        let missing = Answer(StoreOutput::Missing { key: 1 });
-        let unreadable = Answer(StoreOutput::Unreadable { key: 1 });
-        let settled = |chunk| StoreInput::Settle { key: 1, chunk };
-        vec![
-            (
-                "a flush keeps it and writes nothing",
-                vec![],
-                vec![provisional(1, "gen"), Flush, Get { key: 1 }],
-                vec![StageOutput::Flushed { ok: true }, held("gen")],
-            ),
-            (
-                "a written chunk replaces it",
-                vec![],
-                vec![provisional(1, "gen"), put(1, 0, "lit"), Get { key: 1 }],
-                vec![found(1, 0, "lit")],
-            ),
-            (
-                "its settled copy replaces it as a written chunk",
-                vec![],
-                vec![provisional(1, "gen"), settled("lit"), Get { key: 1 }],
-                vec![found(1, 0, "lit")],
-            ),
-            (
-                "a settled copy never replaces a write that a flush drained",
-                vec![],
-                vec![
-                    provisional(1, "gen"),
-                    put(1, 1, "edit"),
-                    Flush,
-                    settled("lit"),
-                    Flush,
-                    Get { key: 1 },
-                ],
-                vec![
-                    StageOutput::Flushed { ok: true },
-                    StageOutput::Flushed { ok: true },
-                    found(1, 1, "edit"),
-                ],
-            ),
-            (
-                "a settled copy without a provisional chunk is ignored",
-                vec![],
-                vec![settled("lit"), Get { key: 1 }],
-                vec![missing.clone()],
-            ),
-            (
-                "over an unreadable record it answers reads again after a write and a flush",
-                vec![1],
-                vec![
-                    Get { key: 1 },
-                    provisional(1, "gen"),
-                    put(1, 1, "edit"),
-                    Flush,
-                    Get { key: 1 },
-                    provisional(1, "gen"),
-                    Get { key: 1 },
-                ],
-                vec![
-                    unreadable.clone(),
-                    StageOutput::Flushed { ok: true },
-                    unreadable,
-                    held("gen"),
-                ],
-            ),
-            (
-                "it never replaces a written chunk, also after a flush",
-                vec![],
-                vec![
-                    put(1, 1, "edit"),
-                    Flush,
-                    provisional(1, "gen"),
-                    Get { key: 1 },
-                ],
-                vec![StageOutput::Flushed { ok: true }, found(1, 1, "edit")],
-            ),
-            (
-                "a reader holds it until it releases it",
-                vec![],
-                vec![
-                    provisional(1, "gen"),
-                    Get { key: 1 },
-                    Release { key: 1 },
-                    Get { key: 1 },
-                    Release { key: 1 },
-                    Release { key: 1 },
-                    Get { key: 1 },
-                ],
-                vec![held("gen"), held("gen"), missing],
-            ),
-        ]
-    }
-
-    #[test]
-    fn a_provisional_chunk_answers_reads_until_a_written_one_or_its_last_holder_ends_it() {
-        for (name, unreadable, inputs, expected) in provisional_cases() {
-            let disk = MapDisk {
-                unreadable,
-                ..MapDisk::default()
-            };
-            let mut stage = StoreStage::new(disk);
-            let mut end = InlineEnd::new();
-            let mut outputs = Vec::new();
-            for input in inputs {
-                stage.receive(input);
-                outputs.extend(settle(&mut end, &mut stage));
-            }
-            assert_eq!(outputs, expected, "{name}");
-            assert!(
-                stage.disk.chunks.values().all(|chunk| chunk.chunk != "gen"),
-                "{name}: a provisional chunk reached the disk"
-            );
-        }
     }
 }

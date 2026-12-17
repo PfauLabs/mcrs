@@ -253,7 +253,13 @@ impl ColumnProduction {
             }
         }
         match source {
-            Source::Generation => store.settle(column, stored.clone()),
+            Source::Generation if relit => store.put_lit(
+                column,
+                VersionedChunk {
+                    version: ChunkVersion::default(),
+                    chunk: stored.clone(),
+                },
+            ),
             Source::DataLayer(version) if relit => store.put_lit(
                 column,
                 VersionedChunk {
@@ -261,7 +267,7 @@ impl ColumnProduction {
                     chunk: stored.clone(),
                 },
             ),
-            Source::DataLayer(_) | Source::Dimension => {}
+            Source::Generation | Source::DataLayer(_) | Source::Dimension => {}
         }
         store.view(column, stored, wanted.delivery);
     }
@@ -459,7 +465,7 @@ fn check_left_columns(
     new: &[ChunkTrackingView],
     store: &mut ColumnStoreLink,
 ) {
-    visit_left_columns(old, new, |column| store.check_interest(column));
+    visit_left_columns(old, new, |column| store.check_written(column));
 }
 
 struct Span {
