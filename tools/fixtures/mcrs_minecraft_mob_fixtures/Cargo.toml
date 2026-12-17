@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_mob_fixtures"
-description = "The pig pen scene on flat ground that the goal tests and the pig stage bench run the brain runner on"
+description = "The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI runner on"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -15,10 +15,11 @@ workspace = true
 [dependencies]
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
-mcrs_minecraft_brain.workspace = true
+mcrs_minecraft_mob_ai.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_vanilla_mob_ai.workspace = true
 mcrs_minecraft_mob_view.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_voxel.workspace = true

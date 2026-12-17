@@ -169,11 +169,11 @@ mcrs_minecraft_engine_entity_visual = { path = "crates/engine/entity/mcrs_minecr
 mcrs_minecraft_engine_entity_motion_state = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion_state" }
 mcrs_minecraft_engine_entity_motion_replication = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication" }
 mcrs_minecraft_engine_mob_attributes = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_attributes" }
-mcrs_minecraft_brain = { path = "crates/rules/mob/mcrs_minecraft_brain" }
+mcrs_minecraft_mob_ai = { path = "crates/rules/mob/mcrs_minecraft_mob_ai" }
 mcrs_minecraft_goals = { path = "crates/rules/mob/mcrs_minecraft_goals" }
 mcrs_minecraft_mob_control = { path = "crates/rules/mob/mcrs_minecraft_mob_control" }
 mcrs_minecraft_mob_view = { path = "crates/rules/mob/mcrs_minecraft_mob_view" }
-mcrs_minecraft_engine_brain = { path = "crates/engine/entity/mcrs_minecraft_engine_brain" }
+mcrs_minecraft_engine_mob_ai = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_ai" }
 mcrs_minecraft_move_report = { path = "crates/wire/mcrs_minecraft_move_report" }
 mcrs_minecraft_move_validate = { path = "crates/network/mcrs_minecraft_move_validate" }
 mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_predict" }
@@ -457,6 +457,7 @@ mcrs_minecraft_random = { path = "crates/base/math/mcrs_minecraft_random" }
 mcrs_minecraft_light_engine = { path = "crates/rules/world/mcrs_minecraft_light_engine", default-features = false }
 mcrs_minecraft_light_color = { path = "crates/rules/world/mcrs_minecraft_light_color", default-features = false }
 mcrs_minecraft_vanilla_light = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_light" }
+mcrs_minecraft_vanilla_mob_ai = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai" }
 mcrs_minecraft_vanilla_worldgen = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen" }
 mcrs_minecraft_vanilla_worldgen_flat = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_flat" }
 mcrs_minecraft_vanilla_worldgen_noise = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise", default-features = false }
@@ -544,6 +545,7 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
 mcrs_minecraft_vanilla_worldgen.workspace = true
 mcrs_minecraft_vanilla_access.workspace = true
+mcrs_minecraft_vanilla_mob_ai.workspace = true
 bevy_diagnostic = { version = "0.20.1", optional = true }
 
 [dev-dependencies]

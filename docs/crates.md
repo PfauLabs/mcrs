@@ -326,6 +326,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### mob
 
+- `mcrs_minecraft_mob_ai`: What a host gives the AI of a mob without Bevy: the AI trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the AI step kernel and the runner over rows sorted by UUID
 - `mcrs_minecraft_mob_control`: The per-tick controls of a mob without Bevy: the path follower, the move control, the jump control, the look control and the body rotation
 - `mcrs_minecraft_mob_view`: What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy
 
@@ -359,12 +360,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
 - `mcrs_minecraft_body_grid`: The grid of the bodies of a dimension and the push between entities
-- `mcrs_minecraft_brain`: What a host gives a mob brain without Bevy: the brain trait, the turn with its cadence, seed and player rows, the read of the world by a goal, the player table, the brain kernel and the runner over rows sorted by UUID
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
 - `mcrs_minecraft_edit_box`: The edit box of the client GUI without rendering: text, cursor, selection, key input and the parts a renderer draws
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
-- `mcrs_minecraft_goals`: The goals of passive mobs: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
+- `mcrs_minecraft_goals`: The goal machinery of a mob without Bevy: the goal selector with its control flags, the goal specs, the wait gate, keyed random values and the path track
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
 - `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
@@ -404,7 +404,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_access`: The ban list and the whitelist of the server, their files and the messages that edit and enforce them
 - `mcrs_minecraft_engine_block`: The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
-- `mcrs_minecraft_engine_brain`: The AI of the mobs of a dimension world: the brain state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob
 - `mcrs_minecraft_engine_bridge`: The session side of the network edge: the bridge between the connections and the host, sessions, disconnects, dimension inputs, latency and the online count
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
 - `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence
@@ -431,6 +430,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_item_request`: The values of an inventory request: its operations, its id, its kind, its purpose and the source that made it
 - `mcrs_minecraft_engine_login`: The phases of a server session before play and at its end: status, login, configuration, keep-alive, the loopback operators and the shutdown
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables
+- `mcrs_minecraft_engine_mob_ai`: The AI of the mobs of a dimension world: the AI state as components of the mob entity, and one system that observes, applies the intents, steers and thinks for each mob
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
@@ -487,6 +487,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_item_entity`: The vanilla item entity: a dropped stack that moves with the motion pass, ages, merges and is picked up
 - `mcrs_minecraft_vanilla_item_launch`: The launch of a vanilla item entity: how another crate asks for a dropped stack
 - `mcrs_minecraft_vanilla_light`: Vanilla light wired into the dimension worlds: the block light table, the light engine driver of each dimension and the light updates sent to the players
+- `mcrs_minecraft_vanilla_mob_ai`: The vanilla AI of passive mobs: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the farm animals, the AI of each mob type with goals, and the plugin that adds it to each dimension
 - `mcrs_minecraft_vanilla_player_attack`: The melee attack of a player on an entity: the damage amount, the hit request from the attack packet and the knockback of the hit
 - `mcrs_minecraft_vanilla_respawn`: Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules
 - `mcrs_minecraft_vanilla_server_state`: The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list
@@ -602,7 +603,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### mob
 
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
-- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the brain runner on
+- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI runner on
 
 ### molang
 

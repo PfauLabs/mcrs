@@ -193,7 +193,7 @@ when the type set is not the players:
 - Tie: GOAL-QRY-004.
 - Cadence: in each full evaluation in which the goal is examined and the gate passes.
 
-`Q-NEAREST-PLAYER`, when the type set is the players: the same query over the player table of the
+`Q-NEAREST-PLAYER`, when the type set is the players: the same query over the players of the
 dimension (AIT-CDN-002), with no box. The range test of step 5 limits the distance.
 
 The vertical size of the box is `d`, not a smaller value. Thus a wolf with `d = 16` searches 16
@@ -827,7 +827,7 @@ the item test "interesting". It keeps a player and a look time. It has no gate.
 
 **CGOAL-OWNER-008** (`source_suggested`, semantic, confidence: high, fidelity: exact). `Q-BEG`:
 
-- Set: the player table of the dimension.
+- Set: the players of the dimension, in the state of AIT-CDN-002.
 - Filter: the non-combat test (CGOAL-NEAR-002) with the range `L`, the visibility and the line of
   sight.
 - Select: the smallest feet distance.
@@ -843,7 +843,7 @@ full evaluation in which the goal is examined, before the item test. These short
 equal:
 
 - When no qualified player of the dimension is within `max(L × v, 2)`, the result is none. This is
-  a read of the player table, as for `Q-TEMPT` (GOAL-QRY-005).
+  a read of the players of the dimension, as for `Q-TEMPT` (GOAL-QRY-005).
 - When no qualified player within that range holds an interesting item, the start condition is
   false. No ray is needed.
 - Else sort the players in range by the feet distance and do the rays in that order. The first

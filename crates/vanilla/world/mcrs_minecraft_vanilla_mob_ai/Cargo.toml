@@ -1,0 +1,50 @@
+[package]
+name = "mcrs_minecraft_vanilla_mob_ai"
+description = "The vanilla AI of passive mobs: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the farm animals, the AI of each mob type with goals, and the plugin that adds it to each dimension"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+glam = { workspace = true, features = ["nostd-libm"] }
+libm.workspace = true
+mcrs_minecraft_mob_ai.workspace = true
+mcrs_minecraft_engine_mob_ai.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_goals.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+mcrs_voxel.workspace = true
+
+[dev-dependencies]
+bevy_ecs.workspace = true
+bevy_tasks = { workspace = true, features = ["multi_threaded"] }
+criterion = { workspace = true }
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_damage.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_motion_state.workspace = true
+mcrs_minecraft_engine_mob.workspace = true
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_physics_fixtures.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_mob_fixtures.workspace = true
+mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_random.workspace = true
+rayon.workspace = true
+
+[[bench]]
+name = "pig_stage"
+harness = false

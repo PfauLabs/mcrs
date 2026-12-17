@@ -799,20 +799,23 @@ set the forward input. None of them sets the sideways input, so the sideways inp
 after the decay. The vertical input stays 0. The jump control sets the jump input to true in the
 tick of a jump, and to false in each other tick. PHY-INP-004 then applies the jump.
 
-**PATH-MOV-004** (`design`, semantic, confidence: medium). The guidance writes the result of the
-move control and the jump control into the walker row of `mcrs_minecraft_motion_state` in this way:
+**PATH-MOV-004** (`design`, semantic, confidence: medium). The path guidance of a mob applies the
+result of the move control and the jump control in this way:
 
-- It runs in the tile task, before `tick_entity` of the row, in each tick in which the mob has a
-  navigation.
-- It sets `Living::steering` in each such tick to `Steering { input, jump, speed }`. `input` has
-  `sideways = f32(old sideways × 0.98F)`, `vertical = 0` and `forward` from the operation. `jump`
-  is the value of the jump control. `speed` is the mob speed; a step that does not set the mob speed
-  keeps the old `Living::speed`.
-- It sets `Living::yaw` to the yaw of PATH-MOV-002 step 3, when that step runs.
+- It runs in each tick in which the mob has a navigation. It runs after the decay of PHY-INP-003
+  and before the jump and the travel step of PHY-ORD-002.
+- It runs in step 3 of AIT-LAG-012. This is before the decision run of the tick.
+- The sideways input is the value at the start of the tick, before the decay of PHY-INP-003,
+  multiplied by `0.98F` once, as an f32 operation. The guidance does not decay it a second time.
+  For example, a sideways input of `1.0F` at the start of the tick is `0.98F` after the guidance,
+  not `0.9604F`.
+- The vertical input is 0. The forward input comes from the operation.
+- The jump input is the value of the jump control.
+- The speed is the mob speed. A step that does not set the mob speed keeps the old speed.
+- The yaw is the yaw of PATH-MOV-002 step 3, when that step runs.
 
-`tick_living` multiplies the old input by `0.98F` and then replaces it with `Steering`. The product
-of the guidance is the same f32 operation on the same value, so the result is bit-equal to
-PHY-ORD-002. No kernel change is necessary.
+The sideways input is the same f32 operation on the same value as in PHY-ORD-002. Thus the result is
+bit-equal to PHY-ORD-002.
 
 The position, the on-ground flag and the box that the guidance reads are the values at the start of
 the tick. The base tick and the jump delay do not change them, so they are the values of step 4 of
@@ -891,8 +894,7 @@ PATH-DEV-002.
 
 **PATH-DET-004** (`design`, semantic, confidence: high). The engine runs a search in the decision
 run of the AI step of the mob, from the snapshot of the issue tick, and applies the result at the
-issue tick plus 1 (AIT-LAG-002). In the exact-parity mode, the search applies at once
-(AIT-LAG-011).
+issue tick plus 1 (AIT-LAG-002).
 
 **PATH-DET-005** (`design`, semantic, confidence: high). The navigation of a mob lives in its tile,
 next to the rows: `Tile` in `entity_rows.rs` gains `navigation: BTreeMap<EntityId, Navigation>`.
@@ -929,7 +931,7 @@ and caches:
   table stores the top because `CollisionTable` keeps only the context class of a state with a
   shape that depends on the entity. The build reads the definitions and the block tags, beside
   `build_tables` of `entity_physics_plugin.rs`, which already builds again when the registries
-  change. The inline runner of PATH-DET-004 reads the table of the same tick, so step G4 needs no
+  change. The search of PATH-DET-004 reads the table of its issue tick, so step G4 needs no
   version for each snapshot (`physics-architecture.md`, section 15, question 65).
 - For each search, a cache of section references with their masks, of 64 entries
   (`physics-architecture.md`, section 6.7). `BlockWorld::section` builds the masks from the

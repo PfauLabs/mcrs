@@ -1,9 +1,9 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::BuildHeight;
-use mcrs_minecraft_brain::CellFlags;
-use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::GroundCell;
-use mcrs_minecraft_brain::straight_route;
+use mcrs_minecraft_mob_ai::BuildHeight;
+use mcrs_minecraft_mob_ai::CellFlags;
+use mcrs_minecraft_mob_ai::GoalWorld;
+use mcrs_minecraft_mob_ai::GroundCell;
+use mcrs_minecraft_mob_ai::straight_route;
 use mcrs_voxel::BlockPos;
 
 const WATER_MALUS: f32 = 8.0;

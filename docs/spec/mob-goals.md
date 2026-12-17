@@ -27,8 +27,7 @@ each animal type, for example its attributes, its food items, its love state and
   evaluation**, **evaluation unit**, **path**, **guidance**, **path follower**, **move control**,
   **look control**, **jump control**, **look target**, **line of sight**, **idle time**,
   **follow range**, **reflex**, **decision**, **issue tick**, **snapshot**, **application**,
-  **pair action**, **proposal**, **grant**, **player table**: as
-  `entity-ai-timing.md`, section 0.1, defines them.
+  **pair action**, **proposal**, **grant**: as `entity-ai-timing.md`, section 0.1, defines them.
 - **Request**, **reach range**, **speed modifier**, **done**, **mob path type**, **malus**:
   as `pathfinding.md`, section 0.1 and PATH-REQ-001, define them.
 - **Solid**: as `block-support.md`, SUP-SOLID-001, defines it.
@@ -178,7 +177,7 @@ Each world query has an ID of the form `Q-<NAME>` and these parts:
 
 An implementation can answer a query from a spatial index, in a batch for many mobs. The result
 must equal the result of the definition. The query reads the snapshot of its issue tick
-(AIT-LAG-001), or the live state in the exact-parity mode (AIT-LAG-011).
+(AIT-LAG-001).
 
 ### 0.6 Scope
 
@@ -500,8 +499,8 @@ query finds two members at the same distance, it selects the member with the sma
 GOAL-DEV-001 records the vanilla order.
 
 **GOAL-QRY-005** (`design`, semantic, confidence: medium, fidelity: exact under the conditions
-below). The player table of AIT-CDN-002 holds these values of each player. The tempt query and the
-look query read only these values:
+below). The tempt query and the look query read only these values of each player, in the state of
+AIT-CDN-002:
 
 - the feet point, and the eye height of the current pose of the player;
 - the flags spectator and alive;
@@ -781,7 +780,7 @@ follows a player that holds its food almost at once.
 
 **GOAL-TMP-002** (`source_suggested`, semantic, confidence: medium, fidelity: exact). `Q-TEMPT`:
 
-- Set: the players in the dimension of the mob, at the snapshot (the player table, AIT-CDN-002).
+- Set: the players in the dimension of the mob, in the state of AIT-CDN-002.
 - Filter: a qualified player; the item in the main hand or in the off hand passes the item test; at
   a feet distance of at most `max(R × v, 2)`. `R` is the value of the attribute `tempt_range` of the
   mob (TRK-TYPE-004). `v` is the visibility factor of the player toward the mob. The query does not check
@@ -1466,8 +1465,8 @@ flags of each goal.
   full sky light at each candidate that is not above grass. Deferred: the block light, the sky light
   below a roof, the sky darkness of the time and the weather, and the ambient light. These need a light engine of the server side, which no specification states yet. The block
   corpus must still give the solid render property and the solid value (SUP-DATA-004).
-- **U3**: partly resolved. GOAL-QRY-005 states the player table. Deferred: the invisibility of a
-  player, its armor count, the items with `mob_visibility`, and the clamp of the factor to
+- **U3**: partly resolved. GOAL-QRY-005 states the values of a player. Deferred: the invisibility of
+  a player, its armor count, the items with `mob_visibility`, and the clamp of the factor to
   `[0, 10]`. These need the effects and the equipment of a player.
 - **U4**: partly resolved. GOAL-FLT-003 sets the fluid height to 0 on a dry world. Deferred: the
   fluid height of water and lava at the box of a mob, the lava flag and the in-water flag. These

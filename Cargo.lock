@@ -4333,6 +4333,7 @@ dependencies = [
  "mcrs_minecraft_server_settings",
  "mcrs_minecraft_vanilla_access",
  "mcrs_minecraft_vanilla_light",
+ "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_minecraft_vanilla_worldgen",
  "mcrs_minecraft_vanilla_worldgen_noise",
  "mcrs_minecraft_world_preset",
@@ -4673,18 +4674,6 @@ dependencies = [
  "mcrs_minecraft_physics_fixtures",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
-]
-
-[[package]]
-name = "mcrs_minecraft_brain"
-version = "0.5.8"
-dependencies = [
- "glam",
- "libm",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_mob_view",
- "mcrs_minecraft_random",
- "mcrs_voxel",
 ]
 
 [[package]]
@@ -6253,51 +6242,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_engine_brain"
-version = "0.5.8"
-dependencies = [
- "bevy_app",
- "bevy_ecs",
- "bevy_tasks",
- "bevy_utils",
- "glam",
- "mcrs_minecraft_brain",
- "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_collision_world",
- "mcrs_minecraft_damage",
- "mcrs_minecraft_engine_damage",
- "mcrs_minecraft_engine_dimension",
- "mcrs_minecraft_engine_entity",
- "mcrs_minecraft_engine_entity_motion_state",
- "mcrs_minecraft_engine_mob",
- "mcrs_minecraft_engine_physics",
- "mcrs_minecraft_engine_physics_fixtures",
- "mcrs_minecraft_engine_player_state",
- "mcrs_minecraft_engine_section",
- "mcrs_minecraft_engine_session",
- "mcrs_minecraft_engine_tick",
- "mcrs_minecraft_entity",
- "mcrs_minecraft_entity_data_key",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_tick",
- "mcrs_minecraft_entity_type_key",
- "mcrs_minecraft_game_mode",
- "mcrs_minecraft_goals",
- "mcrs_minecraft_mob_control",
- "mcrs_minecraft_mob_view",
- "mcrs_minecraft_motion_state",
- "mcrs_minecraft_physics_fixtures",
- "mcrs_minecraft_pose",
- "mcrs_minecraft_protocol_field",
- "mcrs_minecraft_random",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_volume",
- "mcrs_voxel",
- "tracing",
-]
-
-[[package]]
 name = "mcrs_minecraft_engine_bridge"
 version = "0.5.8"
 dependencies = [
@@ -6934,6 +6878,44 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_swing",
  "rustc-hash 2.1.1",
+ "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_mob_ai"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_utils",
+ "glam",
+ "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_engine_player_state",
+ "mcrs_minecraft_engine_section",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_data_key",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_tick",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_control",
+ "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_volume",
+ "mcrs_voxel",
  "tracing",
 ]
 
@@ -7908,16 +7890,13 @@ dependencies = [
 name = "mcrs_minecraft_goals"
 version = "0.5.8"
 dependencies = [
- "criterion",
  "glam",
  "libm",
- "mcrs_minecraft_brain",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_mob_fixtures",
+ "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
  "mcrs_voxel",
- "rayon",
 ]
 
 [[package]]
@@ -9491,6 +9470,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_mob_ai"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "libm",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_random",
+ "mcrs_voxel",
+]
+
+[[package]]
 name = "mcrs_minecraft_mob_bench"
 version = "0.5.8"
 dependencies = [
@@ -9540,12 +9531,13 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "libm",
- "mcrs_minecraft_brain",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_ai",
  "mcrs_minecraft_mob_view",
  "mcrs_minecraft_random",
+ "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_voxel",
 ]
 
@@ -10754,7 +10746,6 @@ dependencies = [
  "mcrs_minecraft_engine_access",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_block_update",
- "mcrs_minecraft_engine_brain",
  "mcrs_minecraft_engine_bridge",
  "mcrs_minecraft_engine_bus",
  "mcrs_minecraft_engine_cells",
@@ -10775,6 +10766,7 @@ dependencies = [
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_login",
  "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_engine_mob_ai",
  "mcrs_minecraft_engine_mob_attributes",
  "mcrs_minecraft_engine_packet_events",
  "mcrs_minecraft_engine_physics",
@@ -10792,7 +10784,6 @@ dependencies = [
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
- "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_entity_type_key",
@@ -10801,7 +10792,6 @@ dependencies = [
  "mcrs_minecraft_falling_block",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
- "mcrs_minecraft_goals",
  "mcrs_minecraft_heightmap",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_server",
@@ -10871,6 +10861,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_vanilla_light",
+ "mcrs_minecraft_vanilla_mob_ai",
  "mcrs_minecraft_vanilla_player_attack",
  "mcrs_minecraft_vanilla_respawn",
  "mcrs_minecraft_vanilla_server_state",
@@ -11651,6 +11642,42 @@ dependencies = [
  "rayon",
  "rustc-hash 2.1.1",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_mob_ai"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "bevy_tasks",
+ "criterion",
+ "glam",
+ "libm",
+ "mcrs_minecraft_damage",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_damage",
+ "mcrs_minecraft_engine_dimension",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_mob",
+ "mcrs_minecraft_engine_mob_ai",
+ "mcrs_minecraft_engine_physics",
+ "mcrs_minecraft_engine_physics_fixtures",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_data_key",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_type_key",
+ "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_ai",
+ "mcrs_minecraft_mob_fixtures",
+ "mcrs_minecraft_mob_view",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_random",
+ "mcrs_voxel",
+ "rayon",
 ]
 
 [[package]]

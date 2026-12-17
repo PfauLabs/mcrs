@@ -351,9 +351,8 @@ request can reach its control in the current AI step. Species selection outside 
 must not cause a second start pass in that update.
 
 **BRAIN-DES-005** (`design`, semantic, confidence: medium, fidelity: envelope).
-The tick boundaries of this specification are exact in the exact-parity mode (AIT-LAG-011).
-In the other modes, sensor scans, behaviour starts, behaviour ticks and path searches are
-decisions (AIT-DEC-001). Their allowed delay (AIT-DEC-003, AIT-LAG-002) can move these boundaries:
+Sensor scans, behaviour starts, behaviour ticks and path searches are decisions (AIT-DEC-001). Their
+allowed delay (AIT-DEC-003, AIT-LAG-002) can move the tick boundaries of this specification:
 
 - each run of a sensor scan (BRAIN-VAN-010), by up to its period;
 - the update in which a behaviour starts, ticks or stops (BRAIN-VAN-028 through BRAIN-VAN-037);

@@ -1,0 +1,34 @@
+use crate::{Cadence, PlayerRow};
+use mcrs_minecraft_mob_view::{Intents, MobView};
+use mcrs_minecraft_random::WorldSeed;
+
+pub trait MobAi<W: ?Sized> {
+    fn rules(&self) -> &'static AiRules;
+
+    fn evaluate(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) -> u64;
+}
+
+#[derive(Debug)]
+pub struct Turn<'a, W: ?Sized> {
+    pub tick: u64,
+    pub seed: WorldSeed,
+    pub max_lag: u8,
+    pub cadence: Cadence,
+    pub view: &'a MobView,
+    pub players: &'a [PlayerRow],
+    pub world: &'a W,
+}
+
+impl<W: ?Sized> Turn<'_, W> {
+    #[must_use]
+    pub fn next_evaluation(&self) -> u64 {
+        self.cadence.evaluation_after(self.tick)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AiRules {
+    pub player_range: f64,
+    pub idle_limit: u32,
+    pub idle_reset_range: f64,
+}
