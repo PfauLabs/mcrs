@@ -1444,6 +1444,28 @@ fn each_noise_dimension_plans_with_the_biomes_of_its_own_generator() {
     assert_eq!(checked, 3, "the normal preset has three noise dimensions");
 }
 
+fn assert_each_top_column_answered_once(
+    stage: &GenerationStage,
+    answers: &BTreeMap<ColumnPos, usize>,
+    done: Stage,
+) {
+    let twice: Vec<_> = answers.iter().filter(|(_, count)| **count != 1).collect();
+    assert!(
+        twice.is_empty(),
+        "columns generated more than once (column, count): {twice:?}"
+    );
+    let unanswered: Vec<ColumnPos> = stage
+        .store
+        .stages()
+        .filter(|&(col, at)| at >= done && !answers.contains_key(&col))
+        .map(|(col, _)| col)
+        .collect();
+    assert!(
+        unanswered.is_empty(),
+        "columns that reached the top of the ladder with no answer: {unanswered:?}"
+    );
+}
+
 #[test]
 fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_it() {
     let dim = fill_context(Consumer::ModernOre);
@@ -1477,6 +1499,7 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
     };
     let mut generated: BTreeMap<ColumnPos, BTreeMap<i32, ChunkBlocks>> = BTreeMap::new();
     let mut failed = Vec::new();
+    let mut answers: BTreeMap<ColumnPos, usize> = BTreeMap::new();
     let path: Vec<i32> = (0..12).chain((0..12).rev()).collect();
     for (at, &x) in path.iter().enumerate() {
         stage.receive(GenerationInput::Views(vec![view(x)]));
@@ -1493,6 +1516,7 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
                     GenerationOutcome::Failed => failed.push((at, column)),
                     GenerationOutcome::Missing => {}
                     GenerationOutcome::Generated(_) => {
+                        *answers.entry(column).or_default() += 1;
                         let rows = generated_blocks(answer).unwrap();
                         generated.entry(column).or_default().extend(rows);
                     }
@@ -1512,6 +1536,7 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
             .all(|col| stage.store.stage(*col).is_some_and(|at| at >= done)),
         "a column kept beside a merged neighbour climbs to the top of the ladder"
     );
+    assert_each_top_column_answered_once(&stage, &answers, done);
     let back = path.last().copied().unwrap();
     assert!(
         in_view(back).all(|col| generated.contains_key(&col)),

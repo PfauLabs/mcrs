@@ -527,11 +527,17 @@ impl GenerationStage {
             .climbed
             .drain(..)
             .filter_map(|col| {
-                let key = self.priority_index.get(&col)?;
-                self.store
-                    .stage(col)
-                    .is_some_and(|at| at >= done)
-                    .then_some(*key)
+                let stage = self.store.stage(col)?;
+                if stage < done {
+                    return None;
+                }
+                match self.priority_index.get(&col) {
+                    Some(key) => Some(*key),
+                    None => (stage != Stage::Delivered).then(|| ColumnKey {
+                        distance_sq: min_column_distance(&col, &self.players),
+                        col,
+                    }),
+                }
             })
             .collect();
         ready.sort_unstable();
@@ -552,8 +558,10 @@ impl GenerationStage {
     fn take_generated(&mut self, key: ColumnKey) -> Option<GenerationAnswer> {
         let ctx = self.ctx.as_ref()?;
         let col = key.col;
-        if self.priority_index.get(&col) != Some(&key) {
-            return None;
+        match self.priority_index.get(&col) {
+            Some(wanted) if *wanted != key => return None,
+            None if self.store.stage(col) == Some(Stage::Delivered) => return None,
+            _ => {}
         }
         let states = ctx.terrain.blocks.state_count();
         let Some(merged) = self.store.merged(col) else {
