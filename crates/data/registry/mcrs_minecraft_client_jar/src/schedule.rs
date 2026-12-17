@@ -178,6 +178,7 @@ impl Queue {
         Stepped {
             done: self.held.covered(&self.counted),
             total: self.counted.len(),
+            total_known: false,
             status,
             fonts: None,
             assets: None,
@@ -189,6 +190,7 @@ impl Queue {
 pub struct Stepped {
     pub done: u64,
     pub total: u64,
+    pub total_known: bool,
     pub status: String,
     pub fonts: Option<Files>,
     pub assets: Option<Files>,
@@ -305,8 +307,12 @@ impl Plan {
             Phase::Assets { .. } => "models",
             Phase::Delivered => "the rest of the jar",
         };
-        self.queue
-            .progress(format!("Downloading {what} from {}", self.host))
+        Stepped {
+            total_known: matches!(self.phase, Phase::Assets { .. } | Phase::Delivered),
+            ..self
+                .queue
+                .progress(format!("Downloading {what} from {}", self.host))
+        }
     }
 
     fn waiting(&self) -> Option<&[Range<u64>]> {

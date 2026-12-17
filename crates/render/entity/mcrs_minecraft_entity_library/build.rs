@@ -10,10 +10,15 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
+const WORKSPACE_ROOT: &str = match option_env!("MCRS_WORKSPACE_ROOT") {
+    Some(root) => root,
+    None => concat!(env!("CARGO_MANIFEST_DIR"), "/../../../.."),
+};
+
 const FOLDERS: [&str; 4] = ["entity", "animations", "geometry", "render_controllers"];
 
 fn main() {
-    let root = PathBuf::from(env!("MCRS_WORKSPACE_ROOT")).join("assets/mcrs/entity");
+    let root = PathBuf::from(WORKSPACE_ROOT).join("assets/mcrs/entity");
     let mut files = Vec::new();
     for folder in FOLDERS {
         let directory = root.join(folder);

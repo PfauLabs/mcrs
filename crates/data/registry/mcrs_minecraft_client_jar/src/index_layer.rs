@@ -1,6 +1,6 @@
 use crate::{AssetObject, Files};
 
-const FONTS: &str = "minecraft/font/";
+pub(crate) const FONTS: &str = "minecraft/font/";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct IndexLayer {

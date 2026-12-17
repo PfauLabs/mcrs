@@ -1,5 +1,7 @@
 use std::fmt::Write;
 use std::mem;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
@@ -41,16 +43,26 @@ impl Default for AssetObjects {
 }
 
 #[derive(Resource)]
-struct Fetch(Fetcher);
+struct Fetch(Fetcher, Arc<AtomicBool>);
 
 #[derive(Resource, Default)]
-struct Loading {
+pub struct Loading {
     done: u64,
     total: u64,
     status: String,
     fonts: Option<Files>,
     unpacked_at: Option<Duration>,
     layer_settled: bool,
+}
+
+impl Loading {
+    pub fn done(&self) -> u64 {
+        self.done
+    }
+
+    pub fn total(&self) -> u64 {
+        self.total
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -95,7 +107,9 @@ pub fn register(app: &mut App) {
     let objects = objects.unwrap_or_default().0;
     let root = Dir::default();
     register_source(app, root.clone());
-    app.insert_resource(Fetch(Fetcher::new(AssetStage::new(root, objects))))
+    let abandoned = Arc::new(AtomicBool::new(false));
+    let stage = AssetStage::new(root, objects, Arc::clone(&abandoned));
+    app.insert_resource(Fetch(Fetcher::new(stage), abandoned))
         .init_resource::<Loading>();
 }
 
@@ -136,21 +150,39 @@ enum Layer {
     Settled,
 }
 
+#[derive(Default)]
+struct Counts {
+    done: u64,
+    total: u64,
+    total_known: bool,
+    status: String,
+}
+
 struct AssetStage {
     root: Dir,
     downloading: Downloading,
     layer: Layer,
+    abandoned: Arc<AtomicBool>,
+    layer_settled: bool,
+    received: Arc<AtomicU64>,
+    jar: Counts,
+    reported: Counts,
     #[cfg(target_family = "wasm")]
     stepped: Option<Stepped>,
     unpacked: bool,
 }
 
 impl AssetStage {
-    fn new(root: Dir, objects: String) -> Self {
+    fn new(root: Dir, objects: String, abandoned: Arc<AtomicBool>) -> Self {
         Self {
             root,
+            abandoned,
             downloading: Downloading::Ready(Box::new(client_jar::Download::new(is_resource))),
             layer: Layer::Unstarted(objects),
+            layer_settled: false,
+            received: Arc::new(AtomicU64::new(0)),
+            jar: Counts::default(),
+            reported: Counts::default(),
             #[cfg(target_family = "wasm")]
             stepped: None,
             unpacked: false,
@@ -161,15 +193,17 @@ impl AssetStage {
         let Stepped {
             done,
             total,
+            total_known,
             status,
             fonts,
             assets,
         } = stepped;
-        step.emit(Fetched::Progress {
+        self.jar = Counts {
             done,
             total,
+            total_known,
             status,
-        });
+        };
         if let Some(fonts) = fonts {
             step.emit(Fetched::Fonts(fonts));
         }
@@ -214,6 +248,36 @@ impl AssetStage {
         });
     }
 
+    fn report(&mut self, step: &mut Step<'_, Self>) {
+        if !self.jar.total_known {
+            return;
+        }
+        let received = self.received.load(Ordering::Relaxed);
+        let done = self.jar.done + received;
+        let total = self.jar.total
+            + if self.layer_settled {
+                received
+            } else {
+                objects_total()
+            };
+        if (done, total) == (self.reported.done, self.reported.total)
+            && self.jar.status == self.reported.status
+        {
+            return;
+        }
+        self.reported = Counts {
+            total_known: true,
+            done,
+            total,
+            status: self.jar.status.clone(),
+        };
+        step.emit(Fetched::Progress {
+            done,
+            total,
+            status: self.jar.status.clone(),
+        });
+    }
+
     fn start_layer(&mut self, step: &mut Step<'_, Self>) {
         let Layer::Unstarted(objects) = &mut self.layer else {
             return;
@@ -221,7 +285,7 @@ impl AssetStage {
         let objects = mem::take(objects);
         let end = step.begin_task();
         self.layer = Layer::Open(end.id());
-        index_layer(end, objects);
+        index_layer(end, objects, Arc::clone(&self.received));
     }
 
     fn settle_layer(&mut self, step: &mut Step<'_, Self>) {
@@ -229,6 +293,11 @@ impl AssetStage {
             return;
         }
         match mem::replace(&mut self.layer, Layer::Settled) {
+            Layer::Held(_) if self.abandoned.load(Ordering::Relaxed) => {
+                warn!(
+                    "the text keeps to the jar's glyphs: the font fetch came after the assets were used"
+                );
+            }
             Layer::Held(layer) => fill_layer(&self.root, layer),
             Layer::Lost(error) => warn!("the text keeps to the jar's glyphs: {error}"),
             other => {
@@ -236,6 +305,7 @@ impl AssetStage {
                 return;
             }
         }
+        self.layer_settled = true;
         step.emit(Fetched::LayerSettled);
     }
 
@@ -243,6 +313,7 @@ impl AssetStage {
         self.start_layer(step);
         self.step_download(step);
         self.settle_layer(step);
+        self.report(step);
         if self.is_downloaded() && matches!(self.layer, Layer::Settled) {
             step.emit(Fetched::Done);
             self.downloading = Downloading::Over;
@@ -303,7 +374,17 @@ impl Stage for AssetStage {
 }
 
 #[cfg(not(target_family = "wasm"))]
-fn index_layer(end: TaskEnd<Task>, objects: String) {
+fn objects_total() -> u64 {
+    0
+}
+
+#[cfg(target_family = "wasm")]
+fn objects_total() -> u64 {
+    client_jar::font_objects_size()
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn index_layer(end: TaskEnd<Task>, objects: String, _received: Arc<AtomicU64>) {
     let spawned = std::thread::Builder::new()
         .name("font layer".to_owned())
         .spawn(move || end.finish(Task::Layer(client_jar::index_assets(&objects))));
@@ -313,9 +394,11 @@ fn index_layer(end: TaskEnd<Task>, objects: String) {
 }
 
 #[cfg(target_family = "wasm")]
-fn index_layer(end: TaskEnd<Task>, objects: String) {
+fn index_layer(end: TaskEnd<Task>, objects: String, received: Arc<AtomicU64>) {
     wasm_bindgen_futures::spawn_local(async move {
-        end.finish(Task::Layer(client_jar::index_assets(&objects).await));
+        end.finish(Task::Layer(
+            client_jar::index_assets(&objects, &received).await,
+        ));
     });
 }
 
@@ -433,6 +516,7 @@ fn poll_fetch(
         LayerWait::Waiting => {}
         LayerWait::Settled => next.set(VanillaAssets::Ready),
         LayerWait::Late => {
+            fetch.1.store(true, Ordering::Relaxed);
             warn!(
                 "the text keeps to the jar's glyphs: the font fetch took over {FONT_LAYER_DEADLINE:?}"
             );

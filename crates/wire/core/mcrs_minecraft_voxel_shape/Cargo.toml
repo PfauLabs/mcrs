@@ -14,4 +14,4 @@ workspace = true
 glam.workspace = true
 libm.workspace = true
 mcrs_minecraft_core.workspace = true
-tracing = { workspace = true, default-features = false }
+tracing.workspace = true

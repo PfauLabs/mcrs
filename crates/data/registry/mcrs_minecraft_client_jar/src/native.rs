@@ -217,6 +217,7 @@ fn local(jar: &[u8], pick: impl FnMut(&str) -> bool) -> Result<Stepped, VanillaD
     Ok(Stepped {
         done: size,
         total: size,
+        total_known: true,
         status: "Unpacking the client jar".to_owned(),
         fonts: Some(fonts),
         assets: Some(assets),
@@ -373,10 +374,16 @@ impl<P: FnMut(&str) -> bool> Download<P> {
         let Stepped {
             done,
             total,
+            total_known,
             status,
             ..
         } = fetching.plan.progress();
-        (stepped.done, stepped.total, stepped.status) = (done, total, status);
+        (
+            stepped.done,
+            stepped.total,
+            stepped.total_known,
+            stepped.status,
+        ) = (done, total, total_known, status);
         if let Some(failure) = &fetching.failure {
             stepped.status.clone_from(failure);
         }
@@ -449,6 +456,7 @@ impl<P: FnMut(&str) -> bool> Download<P> {
         Stepped {
             done: self.release.jar.size,
             total: self.release.jar.size,
+            total_known: true,
             status: status.to_owned(),
             fonts: None,
             assets: None,

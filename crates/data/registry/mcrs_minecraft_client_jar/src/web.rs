@@ -2,25 +2,27 @@ use std::collections::{BTreeMap, HashSet};
 use std::future::{Future, poll_fn};
 use std::ops::Range;
 use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::Poll;
 
 use js_sys::{Array, Promise, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::{JsFuture, future_to_promise};
 use web_sys::{
-    Cache, CacheStorage, Headers, ReadableStreamDefaultReader, Request, RequestInit, Response,
+    Cache, CacheStorage, Headers, ReadableStreamDefaultReader, Request, RequestCache, RequestInit,
+    Response,
 };
 
+use crate::index_layer::FONTS;
 use crate::schedule::{Chunk, Plan, Ranges, Stepped, WORKERS};
 use crate::{AssetObject, INDEX_OBJECTS, IndexLayer, RELEASE};
 
 const CACHE: &str = "mcrs-client-jar";
 const STALL_MS: i32 = 30_000;
-const OBJECT_BODY_MS: i32 = 60_000;
 const MIN_BACKOFF_MS: i32 = 1_000;
 const MAX_BACKOFF_MS: i32 = 30_000;
 const OBJECT_ATTEMPTS: u32 = 4;
-const FONT_DEADLINE_MS: i32 = 120_000;
 
 pub struct Download<P> {
     pick: P,
@@ -66,10 +68,16 @@ impl<P: FnMut(&str) -> bool> Download<P> {
         let Stepped {
             done,
             total,
+            total_known,
             status,
             ..
         } = self.plan.progress();
-        (stepped.done, stepped.total, stepped.status) = (done, total, status);
+        (
+            stepped.done,
+            stepped.total,
+            stepped.total_known,
+            stepped.status,
+        ) = (done, total, total_known, status);
         if let Some(failure) = &self.failure {
             stepped.status.clone_from(failure);
         }
@@ -171,6 +179,7 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
     let init = RequestInit::new();
     init.set_method("GET");
     init.set_headers(&headers);
+    init.set_cache(RequestCache::NoStore);
     let request = Request::new_with_str_and_init(RELEASE.jar.url, &init).map_err(describe)?;
     let window = web_sys::window().ok_or("no window")?;
     let response: Response = JsFuture::from(window.fetch_with_request(&request))
@@ -189,25 +198,9 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
         .unchecked_into();
     let length = range.end - range.start;
     while (bytes.len() as u64) < length {
-        let read = JsFuture::from(Promise::race(&Array::of2(
-            &reader.read(),
-            &timeout(STALL_MS),
-        )))
-        .await
-        .map_err(describe)?;
-        if read.is_undefined() {
-            let _ = reader.cancel();
-            return Err("the download stalled".to_owned());
-        }
-        if Reflect::get(&read, &"done".into())
-            .map_err(describe)?
-            .as_bool()
-            == Some(true)
-        {
+        let Some(data) = read_chunk(&reader).await? else {
             return Err(format!("the connection closed at byte {position}"));
-        }
-        let data =
-            Uint8Array::new(&Reflect::get(&read, &"value".into()).map_err(describe)?).to_vec();
+        };
         let from = position.max(range.start + bytes.len() as u64);
         let to = (position + data.len() as u64).min(range.end);
         if from < to
@@ -219,6 +212,28 @@ async fn stream(range: &Range<u64>, bytes: &mut Vec<u8>) -> Result<(), String> {
     }
     let _ = reader.cancel();
     Ok(())
+}
+
+async fn read_chunk(reader: &ReadableStreamDefaultReader) -> Result<Option<Vec<u8>>, String> {
+    let read = JsFuture::from(Promise::race(&Array::of2(
+        &reader.read(),
+        &timeout(STALL_MS),
+    )))
+    .await
+    .map_err(describe)?;
+    if read.is_undefined() {
+        let _ = reader.cancel();
+        return Err("the download stalled".to_owned());
+    }
+    if Reflect::get(&read, &"done".into())
+        .map_err(describe)?
+        .as_bool()
+        == Some(true)
+    {
+        return Ok(None);
+    }
+    let value = Reflect::get(&read, &"value".into()).map_err(describe)?;
+    Ok(Some(Uint8Array::new(&value).to_vec()))
 }
 
 async fn join_all<F: Future>(futures: impl IntoIterator<Item = F>) -> Vec<F::Output> {
@@ -299,19 +314,25 @@ async fn store(cache: &Cache, key: &str, bytes: &mut [u8]) {
     }
 }
 
-pub async fn index_assets(objects: &str) -> IndexLayer {
+fn wanted() -> impl Iterator<Item = &'static AssetObject<'static>> {
+    INDEX_OBJECTS
+        .iter()
+        .filter(|object| object.path.starts_with(FONTS))
+}
+
+pub fn font_objects_size() -> u64 {
+    wanted().map(|object| object.size).sum()
+}
+
+pub async fn index_assets(objects: &str, received: &Arc<AtomicU64>) -> IndexLayer {
     let promises = Array::new();
-    for object in INDEX_OBJECTS {
+    for object in wanted() {
         let url = object.url(objects);
-        let fetched = future_to_promise(async move {
-            fetch_object(object, &url)
+        let received = Arc::clone(received);
+        promises.push(&future_to_promise(async move {
+            fetch_object(object, &url, &received)
                 .await
                 .map(|bytes| Uint8Array::from(bytes.as_slice()).into())
-                .map_err(JsValue::from)
-        });
-        promises.push(&future_to_promise(async move {
-            within(fetched, FONT_DEADLINE_MS)
-                .await
                 .map_err(JsValue::from)
         }));
     }
@@ -319,7 +340,7 @@ pub async fn index_assets(objects: &str) -> IndexLayer {
         .await
         .map(|settled| Array::from(&settled))
         .map_err(describe);
-    IndexLayer::gather(INDEX_OBJECTS.iter().enumerate().map(|(index, object)| {
+    IndexLayer::gather(wanted().enumerate().map(|(index, object)| {
         let body = match &settled {
             Ok(settled) => settled_body(&settled.get(index as u32)),
             Err(error) => Err(error.clone()),
@@ -342,7 +363,11 @@ enum Miss {
     Failed(String),
 }
 
-async fn fetch_object(object: &AssetObject<'_>, url: &str) -> Result<Vec<u8>, String> {
+async fn fetch_object(
+    object: &AssetObject<'_>,
+    url: &str,
+    received: &AtomicU64,
+) -> Result<Vec<u8>, String> {
     let mut backoff = MIN_BACKOFF_MS;
     let mut failure = String::new();
     for attempt in 0..OBJECT_ATTEMPTS {
@@ -350,17 +375,31 @@ async fn fetch_object(object: &AssetObject<'_>, url: &str) -> Result<Vec<u8>, St
             sleep(backoff).await;
             backoff = (backoff * 2).min(MAX_BACKOFF_MS);
         }
-        match object_body(url).await {
-            Ok(bytes) if object.holds(&bytes) => return Ok(bytes),
-            Ok(_) => failure = "it is not the pinned object".to_owned(),
-            Err(Miss::Refused(error)) => return Err(format!("{url}: {error}")),
-            Err(Miss::Failed(error)) => failure = error,
+        let mut counted = 0;
+        let body = object_body(url, received, &mut counted)
+            .await
+            .and_then(|bytes| {
+                if object.holds(&bytes) {
+                    Ok(bytes)
+                } else {
+                    Err(Miss::Failed("it is not the pinned object".to_owned()))
+                }
+            });
+        match body {
+            Ok(bytes) => return Ok(bytes),
+            Err(miss) => {
+                received.fetch_sub(counted, Ordering::Relaxed);
+                match miss {
+                    Miss::Refused(error) => return Err(format!("{url}: {error}")),
+                    Miss::Failed(error) => failure = error,
+                }
+            }
         }
     }
     Err(format!("{url}: {failure}"))
 }
 
-async fn object_body(url: &str) -> Result<Vec<u8>, Miss> {
+async fn object_body(url: &str, received: &AtomicU64, counted: &mut u64) -> Result<Vec<u8>, Miss> {
     let window = web_sys::window().ok_or_else(|| Miss::Refused("no window".to_owned()))?;
     let fetched = Promise::race(&Array::of2(&window.fetch_with_str(url), &timeout(STALL_MS)));
     let response = JsFuture::from(fetched)
@@ -373,21 +412,18 @@ async fn object_body(url: &str) -> Result<Vec<u8>, Miss> {
     if !response.ok() {
         return Err(Miss::Failed(format!("HTTP {}", response.status())));
     }
-    let body = response
-        .array_buffer()
-        .map_err(|error| Miss::Failed(describe(error)))?;
-    let buffer = within(body, OBJECT_BODY_MS).await.map_err(Miss::Failed)?;
-    Ok(Uint8Array::new(&buffer).to_vec())
-}
-
-async fn within(promise: Promise, ms: i32) -> Result<JsValue, String> {
-    let settled = JsFuture::from(Promise::race(&Array::of2(&promise, &timeout(ms))))
-        .await
-        .map_err(describe)?;
-    if settled.is_undefined() {
-        return Err("the download stalled".to_owned());
+    let reader: ReadableStreamDefaultReader = response
+        .body()
+        .ok_or_else(|| Miss::Failed("a response without a body".to_owned()))?
+        .get_reader()
+        .unchecked_into();
+    let mut bytes = Vec::new();
+    while let Some(data) = read_chunk(&reader).await.map_err(Miss::Failed)? {
+        received.fetch_add(data.len() as u64, Ordering::Relaxed);
+        *counted += data.len() as u64;
+        bytes.extend_from_slice(&data);
     }
-    Ok(settled)
+    Ok(bytes)
 }
 
 async fn open_cache() -> Option<Cache> {
