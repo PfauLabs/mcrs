@@ -200,8 +200,10 @@ On the client the same components hold the same facts. The client writes `Body` 
 from packets, as AGENTS.md asks for a fact that both sides hold.
 
 A player is a body with its own components: `Transform` and the player state. The pass does not
-step a player. The rebuild reads the player components and writes a player row. One position
-component for every entity is its own change, step 6 of the migration.
+step a player. The rebuild reads the player components and writes a player row. The server does
+not push a player: the pass queues a push only for a mob, and a player row exists so that the
+player pushes mobs. One position component for every entity is its own change, step 6 of the
+migration.
 
 ### Kernel outline
 
@@ -350,8 +352,8 @@ is the machine of the baseline row: Apple M4 Max. Each run reports 8 and 16 thre
 
 The criteria:
 
-1. The median tick of each scene is at most 10 ms on 8 threads. A tick is 50 ms; RFD 2 and RFD 57
-   state no budget number.
+1. The median tick of each scene is at most 10 ms on 8 threads. A tick is 50 ms. The maintainer
+   set this budget (resolved question 8).
 2. On the spread scene, the rebuild costs no more than the upkeep that it replaces. The baseline
    is the bench "Upkeep alone" of step 1 of the migration.
 3. A test with a counting allocator shows zero allocations in a steady tick of 10,000 mobs. A
@@ -413,10 +415,14 @@ passes its tests. A step deletes the types it names.
    gives a gain above the noise, delete it. If they do not hold, the result goes to the maintainer.
 9. **The document.** Delete `docs/physics-architecture.md` and fix the 19 tracked files that link
    to it. Open one issue for each open item of its section 15 that is still open, and one issue
-   for each of sections 7.4, 7.5 and 8. Move this RFD to committed, and update the site page of the
+   for each of sections 7.4, 7.5 and 8, and one for the colliders of the follow-up work. Move this RFD to committed, and update the site page of the
    parallel tick.
 
 Step 1 comes first, and step 9 comes last.
+
+Follow-up work, not part of this RFD: the collision of boat, minecart and shulker colliders
+against entities. These colliders do not collide with entities today. Step 9 opens a separate
+issue for them.
 
 ### What this RFD replaces in `docs/physics-architecture.md`
 
@@ -439,7 +445,8 @@ Step 1 comes first, and step 9 comes last.
 
 ### Edits to the specifications
 
-- PHY-CMP-018 loses its pre-pass of collider groups, if the maintainer accepts open question 3.
+- PHY-CMP-018 loses its pre-pass of collider groups.
+- PHY-CMP-019 and PHY-DEV-008 lose the push cap. The game has no such cap.
 - PHY-ORD-010 and AIT-LAG-013 lose the exact-parity mode.
 - PHY-CMP-015 loses the text about cells and late writes from another cell, and the write tick
   goes from its sort key: each write of the queue has the tick of the apply step.
@@ -474,13 +481,7 @@ Step 1 comes first, and step 9 comes last.
 
 ## Open questions
 
-1. **Budget.** Is 10 ms of the 50 ms tick on 8 threads, on the spread and pens scenes, the budget
-   of the physics of 100,000 mobs?
-2. **Players and the push.** Does the server push a player? The proposal: no. Only the client of
-   the player pushes it (PHY-CMP-012).
-3. **Colliders and the push cap.** The proposal: drop the push cap of PHY-CMP-019 and PHY-DEV-008,
-   a mode that the game does not have. Boats, minecarts and shulkers do not collide with entities
-   today; the proposal is a separate issue.
+None.
 
 ## Resolved questions
 
@@ -495,6 +496,13 @@ Step 1 comes first, and step 9 comes last.
 6. **`Rest`.** Delete it, unless the spread bench shows a gain above the noise.
 7. **Two apply points.** Accepted: one apply function at two places in the schedule, as
    ATK-ORD-002 requires.
+8. **Budget.** 100,000 mobs run in 10 ms of the 50 ms tick on 8 threads, in the spread scene and
+   in the pens scene. This is a pass criterion of the bench.
+9. **Players and the push.** The server does not push a player. Only the own client of the player
+   pushes it (PHY-CMP-012). The pass queues pushes only for mobs. A player row in the grid exists
+   so that the player pushes mobs.
+10. **Push cap.** Dropped from PHY-CMP-019 and PHY-DEV-008, because the game has no such cap. The
+    edit is in the list of edits to the specifications.
 
 ## What would reopen this
 
@@ -505,8 +513,8 @@ Step 1 comes first, and step 9 comes last.
 
 ## Objections
 
-The pass of a second agent ran. This text applies its verified findings. The open questions go to
-the maintainer for a determination.
+The pass of a second agent ran. This text applies its verified findings. The maintainer answered
+the open questions.
 
 ## References
 
