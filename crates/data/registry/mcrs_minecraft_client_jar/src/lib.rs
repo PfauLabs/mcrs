@@ -120,6 +120,7 @@ pub fn directory_digest(jar: &[u8]) -> Result<(String, u64), JarError> {
 
 const CENTRAL_HEADER: u32 = 0x0201_4b50;
 const LOCAL_HEADER: u32 = 0x0403_4b50;
+const MAX_PREALLOCATED: usize = 64 << 20;
 const END_OF_DIRECTORY: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
 
 fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
@@ -183,6 +184,10 @@ impl Directory {
 
     pub(crate) fn entry(&self, name: &str) -> Option<&Entry> {
         self.entries.iter().find(|entry| entry.name == name)
+    }
+
+    pub(crate) fn entries(&self) -> &[Entry] {
+        &self.entries
     }
 
     pub(crate) fn extent(&self, entry: &Entry) -> Range<u64> {
@@ -322,12 +327,17 @@ fn inflate(entry: &Entry, local: &[u8]) -> Result<Vec<u8>, JarError> {
         });
     };
     let data = 30 + name_len as usize + extra_len as usize;
-    let data = local
-        .get(data..data + entry.compressed as usize)
-        .ok_or_else(|| JarError::EntryTruncated {
-            name: entry.name.clone(),
-        })?;
-    let mut bytes = Vec::with_capacity(entry.size as usize);
+    let truncated = || JarError::EntryTruncated {
+        name: entry.name.clone(),
+    };
+    let data = usize::try_from(entry.compressed)
+        .ok()
+        .and_then(|compressed| local.get(data..data.checked_add(compressed)?))
+        .ok_or_else(truncated)?;
+    let size = usize::try_from(entry.size).map_err(|_| JarError::BadChecksum {
+        name: entry.name.clone(),
+    })?;
+    let mut bytes = Vec::with_capacity(size.min(MAX_PREALLOCATED));
     match entry.method {
         0 => bytes.extend_from_slice(data),
         8 => {

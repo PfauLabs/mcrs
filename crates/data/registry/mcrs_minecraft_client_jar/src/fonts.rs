@@ -89,7 +89,7 @@ impl HintedAssets {
                 .collect()
         };
         let files = directory
-            .entries
+            .entries()
             .iter()
             .filter_map(|entry| {
                 let name = asset_name(&entry.name).filter(|name| is_web_resource(name))?;

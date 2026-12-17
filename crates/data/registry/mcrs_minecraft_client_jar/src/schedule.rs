@@ -800,6 +800,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_hint_with_an_impossible_entry_size_falls_back_to_the_directory() {
+        let jar = web_jar();
+        let hint = FontHint::of(&jar, &sha1_hex(&jar)).unwrap();
+        let mut value = serde_json::to_value(&hint).unwrap();
+        value["assets"]["files"][0][5] = u64::MAX.into();
+        let release = release_of(&jar, value.to_string());
+        let directory = Directory::of(&jar).unwrap();
+
+        let web = fetch(&jar, release, Reach::Web);
+
+        assert!(web.asked_for(&(directory.start()..jar.len() as u64)));
+        assert_eq!(web.files.len(), 5);
+    }
+
+    #[test]
     fn a_hint_made_for_another_selection_is_not_used_for_assets() {
         let jar = web_jar();
         let hint = FontHint::of(&jar, &sha1_hex(&jar)).unwrap();
