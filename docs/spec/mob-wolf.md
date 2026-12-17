@@ -578,7 +578,7 @@ adult pig in passive mode (GOAL-STR-005):
 
 | Work in each full evaluation | Pig | Wolf, reference | Wolf, this server |
 |------------------------------|-----|-----------------|-------------------|
-| reads of the players of the dimension | 1 (tempt) | 1 (beg) + 0.2 (target 4) + look gate | 1 (beg), the target 4 probe reads only own state |
+| reads of the players of the dimension | 1 (tempt) + look gate | 1 (beg) + 0.2 (target 4) + look gate | 1 (beg) + look gate; the target 4 probe reads only own state |
 | box enumerations | 0 | 1 + 0.6 on average | 0 |
 | index probes | 0 | 0 | 4 |
 | rays | 0 with no player near | 1 for each llama kind in range, each player in 8 blocks, each candidate of a passed gate | 0 in passive mode |

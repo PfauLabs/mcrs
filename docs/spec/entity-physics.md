@@ -2510,8 +2510,8 @@ increases `|d.x|` or `|d.z|`, and never changes their signs.
 an entity with the restitution 0, the velocity component of each clipped axis is zero.
 
 **PHY-INV-014** Let an implementation use PHY-CMP-008 and PHY-CMP-009. The entity pass reads a
-copy of the blocks and the collider boxes. The copy holds the state at the end of the previous
-server tick. The copy must cover the read zone (PHY-RCH-001) of each entity. Then the physics result
+copy of the blocks and the collider boxes. The copy holds the blocks at the end of the previous
+server tick, and the box of each collider after the pre-pass of PHY-CMP-018. The copy must cover the read zone (PHY-RCH-001) of each entity. Then the physics result
 of each entity does not depend on the number of threads or on the split of the entity pass into
 tasks, bit for bit.
 
@@ -2519,8 +2519,9 @@ Provenance: `design`. Kind: semantic. Confidence: medium.
 
 **PHY-INV-015** Let an implementation use PHY-CMP-008, PHY-CMP-009 and PHY-CMP-012. Then the tick
 of each server-simulated entity reads only its own state and state from the end of the previous
-server tick. As an exception, it also reads each player in its state of PHY-CMP-021 from this tick.
-The copy must contain these player states before the entity pass. The tick writes
+server tick. As an exception, it also reads each player in its state of PHY-CMP-021 from this tick,
+and the box of each collider after the pre-pass of PHY-CMP-018. The copy must contain these player
+states and collider boxes before the entity pass. The tick writes
 only its own state, except for the deferred block actions of PHY-RCH-002.
 Thus the physics result, with the push, is independent of the order of the entities. It is also
 independent of the number of threads.

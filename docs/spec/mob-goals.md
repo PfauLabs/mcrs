@@ -307,9 +307,10 @@ and do the AI step.
 
 **GOAL-FRM-010** (`source_suggested`, semantic, confidence: medium, fidelity: exact). The save does
 not keep the state of the goals. After a load or a summon, no goal runs, and the tick count of the
-mob starts at 0. The tick count is 1 in the first AI step, so the first AI step is a full
-evaluation. The second AI step is a full evaluation only when the network id is even
-(AIT-VAN-002).
+mob starts at 0. The tick count is 1 in the first tick, so an AI step in the first tick is a full
+evaluation. An AI step in the second tick is a full evaluation only when the network id is even
+(AIT-VAN-002). A mob with `NoAI:1b` still counts its ticks (GOAL-FRM-009). Its first AI step after
+`NoAI` is cleared follows AIT-VAN-002 for its tick count.
 
 **GOAL-FRM-011** (`source_suggested`, semantic, confidence: high, fidelity: exact). The active
 state of some goals is a property that other mobs read. A mob is in panic while its panic goal
@@ -905,8 +906,11 @@ these effects on each pig:
   knockback.
 - A full hit sets the hurt time and the cooldown, and records the damage source. It sends the
   damage event and plays the hurt sound (DMG-HIT-005).
-- Each run sends one success message (CMD-DMG-004). From the console, the message goes to the
-  server log.
+- A run at least 10 ticks after the last full hit gives a full hit and sends one success message
+  (CMD-DMG-004). From the console, the message goes to the server log.
+- A run less than 10 ticks after the last full hit is rejected by the cooldown (DMG-HIT-003). The
+  command fails with `commands.damage.invulnerable` and sends no success message (CMD-DMG-003). The
+  idle time still becomes 0.
 
 With an interval of 80 ticks, each pig stays in phase 1 of GOAL-STR-005.
 
@@ -1013,8 +1017,9 @@ regrowth of the wool and the growth of a baby.
 
 **GOAL-EAT-003** (`design`, semantic, confidence: medium, fidelity: exact). The start of the eat goal
 is a decision. The event 10 and the path clear occur in the full evaluation of the start. The eat
-timer counts from that evaluation. The eat of GOAL-EAT-002 is a due event at the 18th full
-evaluation after the start. It is a reflex (AIT-RFX-008). It reads the blocks of the copy of
+timer counts from that evaluation. The eat of GOAL-EAT-002 is a due event at the 18th goal
+tick. The first goal tick is in the full evaluation of the start, so the eat is at the 17th full
+evaluation after the start (GOAL-EAT-001). It is a reflex (AIT-RFX-008). It reads the blocks of the copy of
 PHY-CMP-009, and its block writes follow the rules of block writes.
 
 ## 5. The animals

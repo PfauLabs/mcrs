@@ -187,8 +187,8 @@ the rules crate derives `Component` on its type, as AGENTS.md permits. No wrappe
 apply point, the pass in `Simulate`, and the apply step in `WorldWrite`. This reading is the
 author's.
 
-The pass wakes a body at rest when `Body`, `Steering`, `Orientation`, `Vitals` or the attributes
-changed since its last run, when its death time counts, when a push or the crowd rule moves it
+The pass wakes a body at rest when `Body`, `Steering`, `Orientation`, `Vitals`, `NoGravity` or the
+attributes changed since its last run, when its death time counts, when a push or the crowd rule moves it
 before the kernel runs, or when a section of its read zone loads or unloads (PHY-SKIP-002). Bevy
 change detection gives the first fact without a stamp: a system does not see its own writes of
 its previous run as changes. Thus only the pass writes `Rest`. The stamp `Regrids.stepped` and
@@ -295,13 +295,16 @@ For each entry the apply step does this:
 - A hit applies through the one damage function of `mcrs_minecraft_engine_damage`. A crowd hit
   first subtracts the bodies that died earlier in the same crowd (DMG-CRW-002). The row of a dead
   body comes from `BodyGrid` at the start position of its `StepOutcome`. The grid is still the one
-  that the pass read.
+  that the pass read. A player has no `StepOutcome`, because the pass does not step it. Nothing
+  moves a player between the rebuild and the apply step, so the row of a dead player comes from
+  `BodyGrid` at the current position of the player.
 - The knockback of a hit is computed when the hit applies, from the result of the hit. A
   rejected hit gives no knockback, a `NO_KNOCKBACK` damage type removes the direction, and a
   knockback builds on the earlier knockbacks of the same batch. So a knockback is a field of the
   hit entry, not an impulse that is queued before the hit applies. `Knockback` is a value type of
-  `mcrs_minecraft_engine_damage`: the strength and the yaw of the attack. The vanilla attack crate
-  fills it.
+  `mcrs_minecraft_engine_damage`: the strength and the yaw of the attack, and the position of the
+  attacker. The default knockback moves the target away from that position (DMG-KB-001 step 2).
+  The extra knockback uses the strength and the yaw (ATK-KB-002). The vanilla attack crate fills it.
 - An impulse adds to `Body.velocity` of the target.
 
 So `ApplyOrder`, `EntityWrites`, `EntityWrite` and `apply_entity_writes` go.

@@ -29,7 +29,7 @@ current path, and its own issue decides who writes it.
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
 | Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
-| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; a decision reads the state at the point of the AI step of its mob; a decision applies at once, in the same tick; proposals per component | §5 |
+| AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; a decision reads its own mob at the point of its AI step and the other entities at the start of the tick; a decision applies at once, in the same tick; proposals per component | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
 | Players | L0 and L1 on the network threads, per connection in stream order; L2 in the world before the entity pass, so entities see the moves of this tick (PHY-CMP-021); the server copy follows PHY-CMP-023 | §8 |
 
@@ -88,9 +88,9 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Mount trees | one unit, root first | PHY-ORD-014 | §3.6 |
 | Rest | exact skip with the push and input rules | PHY-SKIP-001..007, PHY-INP-020 | planned |
 | Layout independence | | PHY-INV-014, PHY-INV-015 | same result for any thread count or task split |
-| AI timing | reflexes, the delay of 1 tick, hold times | AIT | §5 |
+| AI timing | reflexes; decisions apply in the same tick; reads of other entities from the start of the tick | AIT | §5 |
 | Push on the own player | bounded input, superset of pushers, kept positions | MVC-UNC-004..007, MVC-PRED-019 | §8.4 |
-| Raids | in `DomainInput`, after the proposal grants, before the entity pass | AIT-CPL-006 | `DomainInput` (§3.7) |
+| Raids | in `DomainInput`, before the entity pass; they see the proposal grants of the previous tick | AIT-CPL-006 | `DomainInput` (§3.7) |
 
 ## 3. The hot loop
 
@@ -198,10 +198,10 @@ start-of-tick state.
 
 | Phase | Writer of the components of mobs and other moving entities | Writer of `PlayerRows` |
 |-------|------------------------|------------------------|
-| `DomainInput` | commands (write-through); proposal grants; the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
+| `DomainInput` | commands (write-through); the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
 | `Simulate` | collider groups, `MotionStep` (the AI writes `MobIntent` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
-| `WorldWrite` | first the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; the block domain (PHY-BLK-001) in block order; claim grants | the apply step; claim grants |
+| `WorldWrite` | first the block domain (PHY-BLK-001) in block order (`BlockSimulationSet`); then the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; proposal grants at the merge point (AIT-CPL-002); claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
 **Commands before the grid update.** Commands run first in `DomainInput`, as the reference handles the
@@ -237,9 +237,9 @@ serial system over the sorted queue: per target, the lowest key wins, and the wi
 target apply the grant in the same step, before `Output`. When one claimant wins several targets in one tick, the
 grants apply in the order of the target keys (PHY-CMP-017 step 5).
 
-**Raids (AIT-CPL-006).** The raid tick runs in `DomainInput`, after the proposal grants and before the
-grid update, so the entity pass sees what it changed; the scheduled ticks that the reference puts before
-the raids ran in the previous `WorldWrite`. It is one serial step per raid, in the order of the raid
+**Raids (AIT-CPL-006).** The raid tick runs in `DomainInput`, before the grid update, so the entity pass
+sees what it changed. It sees the proposal grants of the merge point of the previous tick. The scheduled
+ticks that the reference puts before the raids ran in the previous `WorldWrite`. It is one serial step per raid, in the order of the raid
 centres (y, z, x).
 
 **Block actions of entities.** The step, inside and fall actions that the pass starts (PHY-RCH-002)
@@ -326,7 +326,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 - **Issue (AIT-CDN-001).** The AI step issues each part at its vanilla period (AIT-VAN-025), with
   the phase from the UUID (AIT-DEV-003), never by wall time or load.
 - **Read state (AIT-LAG-001).** A decision of tick `T` reads the state at the point of the AI step
-  of its mob in `T`: its own entity and AI state, the other bodies at that point, the block copy of
+  of its mob in `T`: its own entity and AI state, the other bodies at the start of `T`, the block copy of
   `T`, the players of `T` (AIT-CDN-002) and the facts before that point.
 - **Path search** reads the navigation and the start-of-tick block copy (AIT U7). It runs to its
   node budget (PATH-SRC-001) in the decision run of one tick.
@@ -346,7 +346,8 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
   later tick, so no decision is stale at its application.
 - **Which mobs (GOAL-FRM-009, AIT-VAN-001).** A mob that the motion pass does not step in a tick
   does no AI step in that tick. The AI asks the predicate of the motion pass for the current tick.
-- **Proposals (AIT-CPL-002..005)** keep one global point, in `DomainInput`. They
+- **Proposals (AIT-CPL-002..005)** keep one global point, the merge point in `WorldWrite`. It comes after
+  the apply step and before the claim grants of the same tick. The proposals
   are split into components of proposals that name a common entity (union-find), and the components
   are granted in parallel, each in the order of the UUID of the proposer. An item merge grant enters
   the claim arbitration of its tick (AIT-CPL-005, PHY-CMP-017).

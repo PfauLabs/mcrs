@@ -945,13 +945,14 @@ Confidence: medium.
 - **Reason:** the apply step applies the hits of the sorted queue in the order of the order key of
   the target (PHY-CMP-015). Thus the deaths of a crowd do not depend on the thread count or on the
   order of the births.
-- **Visible to the client:** yes, as the choice of the entity that dies. When no other hit kills
-  an entity of the crowd in the tick, the number of deaths of the crowd in that tick is the same.
-  The tick of a death can differ, as PHY-DEV-004 states.
+- **Visible to the client:** yes, as the choice of the entity that dies. The count uses the boxes
+  from the start of the tick (PHY-DEV-004). Thus the number of crowd deaths in one tick can also
+  differ, also when no other hit kills an entity of the crowd. The rate of the crowd deaths over
+  many ticks is the same.
 - **Bug reference:** none.
-- **Test:** for a crowd that no other hit kills, a differential test compares the
-  number of crowd deaths and the distribution of the ticks of the deaths. It does not compare
-  which entity dies.
+- **Test:** for a crowd that no other hit kills, a differential test compares the rate of the
+  crowd deaths and the distribution of the ticks of the deaths. It does not compare the number of
+  deaths in one tick, and it does not compare which entity dies.
 
 ### DMG-DEV-002: Own hits after the tick of the entity
 

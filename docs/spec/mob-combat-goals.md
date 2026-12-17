@@ -265,9 +265,9 @@ the result of `Q-NEAREST` equal:
   order key. Do the ray for each candidate in this order. The first candidate with a true ray is the
   result. The rays that are not done do not change the result.
 
-**CGOAL-NEAR-011** (`design`, semantic, confidence: medium, fidelity: distribution). The gate of
-CGOAL-NEAR-004 passes with the chance `1 / ceil(r / 2)`. The goal draws it in each full evaluation
-in which the goal is examined. For the non-tame variant, the mob must also not be tame. The gate and
+**CGOAL-NEAR-011** (`design`, semantic, confidence: medium, fidelity: distribution). When `r > 0`,
+the gate of CGOAL-NEAR-004 passes with the chance `1 / ceil(r / 2)`. The goal draws it in each full
+evaluation in which the goal is examined. When `r ≤ 0`, the goal has no gate and draws no value. For the non-tame variant, the mob must also not be tame. The gate and
 the query are independent. While the index probe of the box is empty, a pass of the gate gives no
 result. Thus the implementation can skip the draw of the gate while the probe is empty.
 

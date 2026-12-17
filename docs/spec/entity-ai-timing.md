@@ -189,8 +189,10 @@ Thus the start conditions and the continue conditions have a period of 2 ticks, 
 the network id. A start can occur 0 or 1 tick after its condition becomes true. The target selection
 uses the same full evaluations as the goal selection.
 
-The tick count is 1 in the first tick of a mob. Thus the first AI step of a new mob is a full
-evaluation. Its second AI step is a full evaluation only when `n` is even.
+The tick count is 1 in the first tick of a mob. Thus an AI step in the first tick of a new mob is a
+full evaluation. An AI step in its second tick is a full evaluation only when `n` is even. A mob
+that skips the AI step in its first ticks, for example with `NoAI:1b`, still counts those ticks.
+Its first AI step then follows the rule above for its tick count.
 
 **AIT-VAN-003** (`source_suggested`, semantic, confidence: medium). A goal that ticks only in full
 evaluations counts its timers in evaluation units. A delay of `d` ticks in the goal is `ceil(d / 2)`
@@ -732,14 +734,15 @@ state at the point of the AI step of the mob in that tick:
 
 - its own AI state, with the decisions of the earlier steps of the same AI step;
 - the state of its own entity at that point;
-- the bodies and the guidance states of the other entities at that point of the tick. An entity
-  that ticked before the mob in the same tick has the state after its own tick;
+- the bodies and the guidance states of the other entities at the start of tick `T`. The tick of
+  another entity in tick `T` does not change what the decision reads. AIT-DEV-007 records the
+  difference from the vanilla server;
 - the blocks of the copy of PHY-CMP-009, as the physics of the mob reads them (AIT-LAG-013);
 - the players of the dimension, in the state of AIT-CDN-002;
 - each fact that occurred before that point.
 
-A fact that occurs after that point is in the next AI step of the mob. An example is a hit from a
-mob that ticks later in the same tick. A decision is a function of this state and of its random
+A fact that occurs after that point is in the next AI step of the mob. An example is a hit that
+the apply step of PHY-CMP-015 applies after the entity pass of the same tick. A decision is a function of this state and of its random
 values (AIT-LAG-008). It reads nothing else, for example no wall time.
 
 **AIT-LAG-002** (`source_suggested`, semantic, confidence: medium). A decision applies in the AI
@@ -769,19 +772,21 @@ does these steps in this order:
    (section 2.1). They use the decisions of the earlier steps.
 
 Each step writes only the mob itself, except the writes and claims that AIT-SPL-002 permits and the
-proposals of section 4. A decision can read the state of a mob that ticked before it in the same
-tick. Thus the order of the mobs in the tick can change a decision, as in the vanilla server. For
-the same order of the tick list, the machine and the thread count do not change it (AIT-INV-002).
+proposals of section 4. A decision reads the other entities at the start of the tick
+(AIT-LAG-001). Thus the order of the mobs in the tick does not change a decision, and the AI steps
+of the mobs of one tick can run in parallel (AIT-INV-002). AIT-DEV-007 records the difference
+from the vanilla server.
 
 **AIT-LAG-013** Each block read of a decision uses the copy of PHY-CMP-009. The physics of the same
 mob reads the same copy. The path search (`pathfinding.md`, PATH-DET-001) and the block queries of
 the goals (`mob-goals.md`, section 0.5) are such reads. In the exact-parity mode of PHY-ORD-010, a
 decision reads the blocks as the physics reads them in that mode.
 
-A block write from the tick of an entity does not change the copy during the entity pass. A reflex
-or a decision can make such a write. The write applies after the entity pass of the tick. Each
-block read of the pass sees it from the next tick, also a read of the entity that made it.
-AIT-DEV-006 records the difference from the vanilla server.
+In the order-independent pass (`entity-physics.md`, section 11.4), a block write from the tick of
+an entity does not change the copy during the entity pass. A reflex or a decision can make such a
+write. The write applies after the entity pass of the tick. Each block read of the pass sees it
+from the next tick, also a read of the entity that made it. AIT-DEV-006 records the difference from
+the vanilla server. In the exact-parity mode, a block write applies at once, as PHY-ORD-010 states.
 
 Provenance: `design`. Kind: deviation (AIT-DEV-006). Confidence: medium.
 
@@ -911,19 +916,14 @@ depend on these values:
 - the machine that runs the server;
 - the thread count;
 - the load of the server;
-- wall time.
+- wall time;
+- the order of the mobs in the tick (AIT-LAG-012).
 
-The order of the mobs in the tick can change a decision, as in the vanilla server (AIT-LAG-012).
-
-**AIT-INV-002** (`design`, semantic, confidence: medium). Two runs from the same world, the same
-client input and the same order of the tick list are equal tick by tick. This is true on each
-machine.
-
-The order of the tick list is the order in which the entities join the tick list of the dimension
-(PHY-ORD-010, step 4). A load does not sort the entities. After a load, the order comes from the
-order in which the chunks start to tick entities. An asynchronous load can give a different order
-in two runs, as in the vanilla server. Then the two runs can differ where a decision reads an
-entity that ticked before it in the same tick (AIT-LAG-012).
+**AIT-INV-002** (`design`, semantic, confidence: medium). Two runs from the same world and the same
+client input are equal tick by tick. This is true on each machine, for each thread count and for
+each order of the tick list. An asynchronous load can give a different order of the tick list in
+two runs. The decisions of the two runs are still equal, because a decision reads the other
+entities at the start of the tick (AIT-LAG-001).
 
 **AIT-INV-003** (`design`, semantic, confidence: medium). A reflex is never late. It acts in the
 tick in which the vanilla server acts, from the state of AIT-SPL-002.
@@ -991,7 +991,8 @@ These entries record where this server differs from a vanilla server.
 
 ### AIT-DEV-006: Decisions read the blocks of the physics copy
 
-- **Rule:** AIT-LAG-001 and AIT-LAG-013, with PHY-CMP-009.
+- **Rule:** AIT-LAG-001 and AIT-LAG-013, with PHY-CMP-009, in the order-independent pass only. The
+  exact-parity mode of PHY-ORD-010 has no such difference.
 - **Reference:** a decision reads the live world. It sees each block change that occurred before
   the tick of its mob in the same server tick. A client packet, a block tick, a block event or an
   entity that ticked earlier can make such a change.
@@ -1005,6 +1006,24 @@ These entries record where this server differs from a vanilla server.
 - **Bug reference:** none.
 - **Test:** a block that a decision reads can change after the previous server tick. A differential
   test then accepts a delay of one tick for that decision. It compares the other decisions with no
+  delay.
+
+### AIT-DEV-007: Decisions read the other entities at the start of the tick
+
+- **Rule:** AIT-LAG-001, AIT-LAG-012 and AIT-INV-002.
+- **Reference:** the mobs do their AI steps one after the other, in the order of the tick list. A
+  decision reads each entity that ticked earlier in the same tick in its state after that tick.
+  Thus the order of the tick list can change a decision.
+- **Reason:** the AI steps of one tick run in parallel, as the entity pass does (`entity-physics.md`,
+  PHY-INV-015). A decision that reads the start of the tick does not depend on the order of the
+  entities or on the thread count.
+- **Visible to the client:** yes, rarely, as a delay of one tick. The delay occurs only when a
+  decision reads another entity that changed earlier in the same tick. An example is a breed
+  partner that started to panic in its own tick. The decision sees the change one tick later than
+  in the vanilla server.
+- **Bug reference:** none.
+- **Test:** a differential test accepts a delay of one tick for a decision that reads another
+  entity. It compares the decisions that read only the own mob, the blocks and the players with no
   delay.
 
 ## 8. Unresolved

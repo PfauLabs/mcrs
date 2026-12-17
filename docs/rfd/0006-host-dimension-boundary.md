@@ -256,8 +256,7 @@ One parcel type serves each case in which an entity leaves a cell:
 
 | Case | Where the parcel goes |
 |---|---|
-| A change of dimension (DIM-CHG-001 to DIM-CHG-009) | To the host, then to a cell of the destination |
-| A crossing between two cells of one dimension | To the neighbour cell |
+| A change of dimension (DIM-CHG-001 to DIM-CHG-009) | To the host, then to the cell of the destination |
 | A chunk that unloads | Into the entity part of the stored column |
 | A player that leaves | Into the player save |
 | A player in no dimension | It stays in the host |
@@ -472,8 +471,8 @@ discussion.
 5. Resolved: RFD 7, determination 5, sets the names and the places of the two shared crates.
    The name of the vanilla player crate stays open.
 6. Which crate owns the plugin point for the login gate after step 3?
-7. Does an entity keep its network id when it crosses between two cells of one dimension? The
-   specification of entity transfer must state it.
+7. Resolved: each dimension has one cell, so no entity crosses between two cells of one
+   dimension.
 
 ## References
 
