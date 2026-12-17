@@ -4,7 +4,7 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::resource::web_rule;
-use crate::{Directory, Entry, Files, JarError, Release, asset_name, is_web_resource, merge};
+use crate::{Directory, Entry, Files, JarError, Release, is_web_resource, merge};
 
 pub(crate) fn is_font_definition(name: &str) -> bool {
     name.split_once('/')
@@ -89,18 +89,16 @@ impl HintedAssets {
                 .collect()
         };
         let files = directory
-            .entries()
-            .iter()
-            .filter_map(|entry| {
-                let name = asset_name(&entry.name).filter(|name| is_web_resource(name))?;
-                Some(HintedFile(
+            .assets(is_web_resource)
+            .map(|(name, entry)| {
+                HintedFile(
                     name.to_owned(),
                     entry.offset,
                     entry.method,
                     entry.crc32,
                     entry.compressed,
                     entry.size,
-                ))
+                )
             })
             .collect();
         Self {

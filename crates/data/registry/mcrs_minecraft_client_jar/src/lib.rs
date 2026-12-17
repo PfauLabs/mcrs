@@ -186,8 +186,15 @@ impl Directory {
         self.entries.iter().find(|entry| entry.name == name)
     }
 
-    pub(crate) fn entries(&self) -> &[Entry] {
-        &self.entries
+    pub(crate) fn assets(
+        &self,
+        mut pick: impl FnMut(&str) -> bool,
+    ) -> impl Iterator<Item = (&str, &Entry)> {
+        self.entries.iter().filter_map(move |entry| {
+            asset_name(&entry.name)
+                .filter(|name| pick(name))
+                .map(|name| (name, entry))
+        })
     }
 
     pub(crate) fn extent(&self, entry: &Entry) -> Range<u64> {
