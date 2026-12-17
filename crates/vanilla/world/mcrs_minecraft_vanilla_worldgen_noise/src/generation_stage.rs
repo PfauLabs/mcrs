@@ -275,43 +275,49 @@ impl GenerationStage {
     }
 
     fn evict_outside_halo(&mut self) {
-        let reach = self.halo_reach();
-        let fill_reach = self.fill_reach();
-        self.finish_started_work(reach, fill_reach);
-        let views = &self.views;
-        let pinned = &self.pinned;
-        let finishing = &self.finishing;
-        self.store.retain(|col, stage| {
-            stage.in_flight()
-                || views.iter().any(|view| view.reaches(col, reach))
-                || within_reach_of(pinned, col, fill_reach)
-                || within_reach_of(finishing, col, fill_reach)
-        });
-    }
-
-    fn finish_started_work(&mut self, reach: i32, fill_reach: i32) {
         let done = top_of_ladder(self.rungs());
-        let store = &self.store;
-        let views = &self.views;
         self.finishing
-            .retain(|&col| store.stage(col).is_some_and(|at| at < done));
-        let started: Vec<ColumnPos> = store
+            .retain(|&col| self.store.stage(col).is_some_and(|at| at < done));
+        let started: Vec<ColumnPos> = self
+            .store
             .stages()
-            .filter(|&(col, stage)| {
-                stage >= Stage::Ran(0)
-                    && stage < done
-                    && !views.iter().any(|view| view.reaches(col, reach))
-                    && col.square(1).any(|near| {
-                        near != col && store.stage(near).is_some_and(|at| at >= Stage::Merging(0))
-                    })
-            })
+            .filter(|&(col, stage)| self.started(col, stage))
             .map(|(col, _)| col)
             .collect();
+        let reach = self.fill_reach();
         for col in started {
             if self.finishing.insert(col) {
-                self.forgotten.extend(col.square(fill_reach));
+                self.forgotten.extend(col.square(reach));
             }
         }
+        let released: Vec<ColumnPos> = self
+            .store
+            .stages()
+            .filter(|&(col, stage)| !stage.in_flight() && self.releases(col, stage))
+            .map(|(col, _)| col)
+            .collect();
+        for col in released {
+            self.store.forget(col);
+        }
+    }
+
+    fn releases(&self, col: ColumnPos, stage: Stage) -> bool {
+        let done = top_of_ladder(self.rungs());
+        let owes_answer = stage >= done && stage != Stage::Delivered;
+        self.outside_halo(col) && !owes_answer && !self.feeds_a_wanted_column(col)
+    }
+
+    fn started(&self, col: ColumnPos, stage: Stage) -> bool {
+        stage >= Stage::Ran(0)
+            && stage < top_of_ladder(self.rungs())
+            && self.outside_halo(col)
+            && col.square(1).any(|near| {
+                near != col
+                    && self
+                        .store
+                        .stage(near)
+                        .is_some_and(|at| at >= Stage::Merging(0))
+            })
     }
 
     fn reprioritize(&mut self) {
@@ -387,7 +393,10 @@ impl GenerationStage {
             self.fail(col);
             return;
         };
-        if self.outside_halo(col) && !self.feeds_a_wanted_column(col) {
+        if let Some(stage) = self.store.stage(col)
+            && self.releases(col, stage)
+            && !self.started(col, stage)
+        {
             self.store.forget(col);
             self.forgotten.push(col);
             return;
@@ -453,13 +462,9 @@ impl GenerationStage {
         if self.attempts.is_empty() {
             return;
         }
-        let reach = self.fill_reach();
-        let wanted = &self.priority_index;
-        let finishing = &self.finishing;
-        self.attempts.retain(|col, _| {
-            col.square(reach)
-                .any(|u| wanted.contains_key(&u) || finishing.contains(&u))
-        });
+        let mut attempts = mem::take(&mut self.attempts);
+        attempts.retain(|&col, _| self.feeds_a_wanted_column(col));
+        self.attempts = attempts;
     }
 
     pub(crate) fn wake_parked(&mut self) {
@@ -499,17 +504,25 @@ impl GenerationStage {
     }
 
     pub(crate) fn retain_plans(&mut self) {
-        if !self.planner.wants_retain() {
-            return;
+        if self.planner.wants_retain() {
+            self.release_plans();
         }
+    }
+
+    pub(crate) fn release_plans(&mut self) {
         let reach = self.fill_reach();
         if let Some(inputs) = self
             .ctx
             .as_ref()
             .map(|ctx| ctx.terrain.plan_inputs(&ctx.structures))
         {
-            self.planner
-                .retain(&inputs, self.priority_index.keys().copied(), reach);
+            let undelivered = self
+                .store
+                .stages()
+                .filter(|&(_, stage)| stage != Stage::Delivered)
+                .map(|(col, _)| col);
+            let held = self.priority_index.keys().copied().chain(undelivered);
+            self.planner.retain(&inputs, held, reach);
         }
         self.wake_parked();
     }
@@ -671,20 +684,6 @@ fn structures_for(
         }
     }
     structures
-}
-
-fn within_reach_of(anchors: &FxHashSet<ColumnPos>, col: ColumnPos, reach: i32) -> bool {
-    if anchors.is_empty() {
-        return false;
-    }
-    let side = usize::try_from(reach.saturating_mul(2).saturating_add(1)).unwrap_or(0);
-    if side.saturating_mul(side) < anchors.len() {
-        col.square(reach).any(|near| anchors.contains(&near))
-    } else {
-        anchors
-            .iter()
-            .any(|&anchor| anchor.chebyshev_distance(col) <= reach)
-    }
 }
 
 struct KeyChange {

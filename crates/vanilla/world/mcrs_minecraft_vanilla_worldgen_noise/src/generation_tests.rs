@@ -1468,7 +1468,38 @@ fn assert_each_top_column_answered_once(
 
 #[test]
 fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_it() {
-    let dim = fill_context(Consumer::ModernOre);
+    let settled = 10_000;
+    let walk: Vec<(i32, usize)> = (0..12)
+        .chain((1..12).rev())
+        .map(|x| (x, 10))
+        .chain([(0, settled)])
+        .collect();
+    let jump: Vec<(i32, usize)> = [(0, 10), (1, 10), (2, 10), (3, 10), (64, settled)]
+        .into_iter()
+        .chain([(3, 10), (2, 10)].into_iter().cycle().take(40))
+        .chain([(1, 10), (0, settled)])
+        .collect();
+    for (consumer, path) in [(Consumer::ModernOre, walk), (MINESHAFT, jump)] {
+        leave_and_return(consumer, &path);
+    }
+}
+
+fn expected_references(dim: &Dimension, col: ColumnPos) -> BTreeMap<String, BTreeSet<ColumnPos>> {
+    let index = &dim.ctx.structures;
+    let mut references: BTreeMap<String, BTreeSet<ColumnPos>> = BTreeMap::new();
+    for (start_column, start) in index.starts_reaching(col) {
+        if let Some(structure) = index.structure(start.structure) {
+            references
+                .entry(structure.id.to_string())
+                .or_default()
+                .insert(start_column);
+        }
+    }
+    references
+}
+
+fn leave_and_return(consumer: Consumer, path: &[(i32, usize)]) {
+    let dim = fill_context(consumer);
     let ctx = &dim.ctx;
     assert!(
         ctx.decoration.rung_count() > 0,
@@ -1486,38 +1517,53 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
     let mut end = InlineEnd::new();
     stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
     let distance = 2;
+    let origin = dim.centre;
     let view = |x: i32| ChunkTrackingView {
-        center: mcrs_voxel::SectionPos::new(x, 0, 0),
+        center: mcrs_voxel::SectionPos::new(origin.x + x, 0, origin.z),
         distance: distance as u8,
         vert_distance: 8,
         min_section_y: i32::MIN,
         max_section_y: i32::MAX,
     };
     let in_view = |x: i32| {
-        (x - distance..=x + distance)
-            .flat_map(move |cx| (-distance..=distance).map(move |cz| ColumnPos::new(cx, cz)))
+        (x - distance..=x + distance).flat_map(move |cx| {
+            (-distance..=distance).map(move |cz| ColumnPos::new(origin.x + cx, origin.z + cz))
+        })
     };
     let mut generated: BTreeMap<ColumnPos, BTreeMap<i32, ChunkBlocks>> = BTreeMap::new();
     let mut failed = Vec::new();
     let mut answers: BTreeMap<ColumnPos, usize> = BTreeMap::new();
-    let path: Vec<i32> = (0..12).chain((0..12).rev()).collect();
-    for (at, &x) in path.iter().enumerate() {
+    let mut unlike_references = Vec::new();
+    for (at, &(x, iterations)) in path.iter().enumerate() {
         stage.receive(GenerationInput::Views(vec![view(x)]));
         for col in in_view(x) {
             if !generated.contains_key(&col) {
                 stage.receive(view_want(col));
             }
         }
-        let last = at + 1 == path.len();
-        for _ in 0..if last { 10_000 } else { 10 } {
+        for iteration in 0..iterations {
+            if iteration % 16 == 0 {
+                stage.release_plans();
+            }
             for answer in end.step(&mut stage) {
                 let column = answer.column;
                 match answer.outcome {
                     GenerationOutcome::Failed => failed.push((at, column)),
                     GenerationOutcome::Missing => {}
-                    GenerationOutcome::Generated(_) => {
+                    GenerationOutcome::Generated(stored) => {
                         *answers.entry(column).or_default() += 1;
-                        let rows = generated_blocks(answer).unwrap();
+                        let references: BTreeMap<String, BTreeSet<ColumnPos>> = stored
+                            .structures
+                            .references
+                            .iter()
+                            .map(|(id, starts)| (id.to_string(), starts.clone()))
+                            .collect();
+                        if references != expected_references(&dim, column) {
+                            unlike_references.push((at, column));
+                        }
+                        let rows = (stored.min_section_y..)
+                            .zip(stored.sections)
+                            .map(|(y, section)| (y, section.blocks));
                         generated.entry(column).or_default().extend(rows);
                     }
                 }
@@ -1527,35 +1573,54 @@ fn a_view_that_leaves_and_returns_gets_each_column_as_the_area_generator_makes_i
             }
         }
     }
-    assert!(failed.is_empty(), "failed (move, column): {failed:?}");
+    assert!(
+        failed.is_empty(),
+        "{consumer:?}: failed (move, column): {failed:?}"
+    );
+    assert!(
+        unlike_references.is_empty(),
+        "{consumer:?}: structure references unlike the index (move, column): {unlike_references:?}"
+    );
     let done = top_of_ladder(ctx.decoration.rung_count());
     assert!(
         stage
             .finishing
             .iter()
             .all(|col| stage.store.stage(*col).is_some_and(|at| at >= done)),
-        "a column kept beside a merged neighbour climbs to the top of the ladder"
+        "{consumer:?}: a column kept beside a merged neighbour climbs to the top of the ladder"
     );
     assert_each_top_column_answered_once(&stage, &answers, done);
-    let back = path.last().copied().unwrap();
+    let (back, _) = path.last().copied().unwrap();
     assert!(
         in_view(back).all(|col| generated.contains_key(&col)),
-        "every column of the last view is generated"
+        "{consumer:?}: every column of the last view is generated"
     );
+    assert_agrees_with_the_area_generator(&dim, &generated, consumer);
+}
+
+fn assert_agrees_with_the_area_generator(
+    dim: &Dimension,
+    generated: &BTreeMap<ColumnPos, BTreeMap<i32, ChunkBlocks>>,
+    consumer: Consumer,
+) {
+    let y_sections = &dim.ctx.terrain.y_sections;
     let delivered: Vec<ColumnPos> = generated.keys().copied().collect();
-    let got = region_of(y_sections, &delivered, &generated);
-    let mut oracle = run_oracle(&dim, &delivered);
+    let got = region_of(y_sections, &delivered, generated);
+    let mut oracle = Region::new();
+    for cluster in delivered.chunk_by(|a, b| b.x - a.x <= 1) {
+        oracle.extend(run_oracle(dim, cluster));
+    }
     oracle.retain(|col, _| generated.contains_key(col));
     assert_eq!(
         oracle.len(),
         delivered.len(),
-        "the oracle covers each delivered column"
+        "{consumer:?}: the oracle covers each delivered column"
     );
     let mut census = Census::default();
     census.take(&oracle, &got, "leave and return");
     assert!(
         census.differ.is_empty(),
-        "{} of {} blocks differ: {:?}\nfirst {:?}",
+        "{consumer:?}: {} of {} blocks differ: {:?}\nfirst {:?}",
         census.total(),
         census.compared,
         census.differ,
