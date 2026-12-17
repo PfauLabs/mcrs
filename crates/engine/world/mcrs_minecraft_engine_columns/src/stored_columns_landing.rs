@@ -473,7 +473,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn sections_from_a_generated_answer_land_as_generated_and_the_column_is_put_once() {
+    fn sections_from_a_generated_answer_land_as_generated_and_the_cell_puts_no_column() {
         let column = ColumnPos::new(1, 2);
         let mut world = World::new();
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
@@ -533,7 +533,10 @@ pub(crate) mod tests {
             .iter()
             .filter(|input| matches!(input, StoreInput::Put { key, .. } if *key == column))
             .count();
-        assert_eq!(puts, 1, "the answer of the world generator is written once");
+        assert_eq!(
+            puts, 0,
+            "the dimension stores the answer of the world generator, not the cell"
+        );
         for section in sections {
             assert_eq!(
                 world.get::<SectionStage>(section),

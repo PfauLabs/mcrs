@@ -198,16 +198,6 @@ impl ColumnStoreLink {
     }
 
     pub fn receive_generated(&mut self, answers: Vec<ColumnStoreOutput>) {
-        for answer in &answers {
-            if let StoreOutput::Found { key, chunk } = answer
-                && !self.written_columns.contains_key(key)
-            {
-                self.sent.push(StoreInput::Put {
-                    key: *key,
-                    chunk: chunk.clone(),
-                });
-            }
-        }
         self.answers.extend(answers);
     }
 

@@ -15,7 +15,7 @@ use bevy_tasks::futures::check_ready;
 use mcrs_engine_cell::{CellId, Cells, Tick};
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
-    BatchRecord, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
+    BatchRecord, ChunkVersion, DiskRead, DiskStore, EncodeEnd, Encoding, ForceOutcome, MemoryDisk,
     RecordDecision, RecordSize, VersionedChunk,
 };
 use mcrs_engine_store::{SharedStore, StoreInput};
@@ -36,7 +36,8 @@ use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView};
 use mcrs_minecraft_engine_channel::{DimClosed, DimDelivered, DimOpened, RosterRow, RoutedInput};
 use mcrs_minecraft_engine_columns::{
-    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, SaveRequest,
+    ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
+    SaveRequest,
 };
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
@@ -541,8 +542,36 @@ impl DimCells {
         })
     }
 
-    pub fn deliver_generated(&mut self, cell: CellId, answer: GenerationAnswer) {
-        if let Some(cell) = self.cells.get_mut(&cell) {
+    pub fn deliver_generated(
+        &mut self,
+        label: Entity,
+        answer: GenerationAnswer,
+        askers: &[CellId],
+    ) {
+        if let GenerationOutcome::Generated(stored) = &answer.outcome
+            && let Some(dim) = dim_mut(&mut self.dims, &mut self.retiring, label)
+            && let Some(owner) = dim.owner()
+        {
+            dim.send(
+                owner,
+                StoreInput::Put {
+                    key: answer.column,
+                    chunk: VersionedChunk {
+                        version: ChunkVersion::default(),
+                        chunk: (**stored).clone(),
+                    },
+                },
+            );
+        }
+        let Some((last, rest)) = askers.split_last() else {
+            return;
+        };
+        for asker in rest {
+            if let Some(cell) = self.cells.get_mut(asker) {
+                cell.generated.push(answer.clone().into());
+            }
+        }
+        if let Some(cell) = self.cells.get_mut(last) {
             cell.generated.push(answer.into());
         }
     }
@@ -1062,6 +1091,67 @@ mod tests {
             answered, asked,
             "the held inputs were not replayed in order to the new store"
         );
+    }
+
+    #[test]
+    fn a_generated_answer_is_stored_once_and_reaches_each_asker() {
+        use mcrs_minecraft_engine_columns::ColumnStoreLink;
+
+        let generated = || GenerationOutcome::Generated(Box::new(column(7)));
+        let cases = [
+            ("generated with no asker", generated(), 0, 1),
+            ("generated for one asker", generated(), 1, 1),
+            ("generated for two askers", generated(), 2, 1),
+            ("missing", GenerationOutcome::Missing, 1, 0),
+            ("failed", GenerationOutcome::Failed, 0, 0),
+        ];
+        for (name, outcome, asked, stored) in cases {
+            let mut labels = World::new();
+            let label = labels.spawn_empty().id();
+            let mut cells = DimCells::default();
+            let mut askers: Vec<CellId> = (0..2)
+                .map(|_| cells.add(label, SubApp::new(), Placement::Inline))
+                .collect();
+            askers.truncate(asked);
+            let Some(dim) = cells.dims.get_mut(&label) else {
+                panic!("{name}: the dimension has no entry");
+            };
+            dim.pending = Some(PendingDisk {
+                disk: ColumnDisk::Memory(MemoryDisk::new()),
+                held: Vec::new(),
+            });
+            let key = ColumnPos::new(3, 4);
+            cells.deliver_generated(
+                label,
+                GenerationAnswer {
+                    column: key,
+                    outcome,
+                },
+                &askers,
+            );
+
+            let mut puts = cells.dims[&label]
+                .pending
+                .iter()
+                .flat_map(|pending| &pending.held)
+                .filter(|held| matches!(held.input, StoreInput::Put { key: put, .. } if put == key))
+                .count();
+            for asker in &askers {
+                let answers =
+                    mem::take(&mut cells.cells.get_mut(asker).expect("an asker").generated);
+                assert_eq!(answers.len(), 1, "{name}: an asker got no answer");
+                let mut link = ColumnStoreLink::default();
+                link.generate_through_world();
+                link.receive_generated(answers);
+                let mut sent = Vec::new();
+                link.take_sent(&mut sent);
+                puts += sent
+                    .iter()
+                    .filter(|input| matches!(input, StoreInput::Put { .. }))
+                    .count();
+            }
+            assert_eq!(puts, stored, "{name}");
+        }
     }
 
     fn column(inhabited_time: i64) -> StoredColumn {
