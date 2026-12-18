@@ -171,6 +171,7 @@ pub fn process_movement(
                 }
             }
             if let Some(destination) = state.resend_due(*time) {
+                let destination = destination.with_rotation(transform.rotation);
                 let id = state.sent(destination, *time);
                 packets.write(resend(owner, id, destination, transform.rotation));
             }
@@ -379,36 +380,39 @@ mod tests {
     }
 
     #[test]
-    fn a_move_while_a_teleport_is_pending_turns_the_player_without_a_teleport() {
-        let mut world = movement_world();
-        let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
-        let mut state = TeleportState::default();
-        state.sent(destination, GameTime(0));
-        let player = world
-            .spawn((
-                Owner(PlayerSession(1)),
-                destination,
-                state,
-                ClientOnGround::default(),
-            ))
-            .id();
-        let look = Rotation::new(90.0, -30.0);
-        world.write_message(PlayerMovement {
-            entity: player,
-            position: Some(DVec3::new(9.0, 64.0, 0.0)),
-            look: Some(look),
-            on_ground: None,
-        });
+    fn a_move_while_a_teleport_is_pending_turns_the_player_without_a_new_teleport() {
+        for (now, sent) in [(GameTime(0), vec![]), (GameTime(21), vec![2])] {
+            let mut world = movement_world();
+            world.insert_resource(now);
+            let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
+            let mut state = TeleportState::default();
+            state.sent(destination, GameTime(0));
+            let player = world
+                .spawn((
+                    Owner(PlayerSession(1)),
+                    destination,
+                    state,
+                    ClientOnGround::default(),
+                ))
+                .id();
+            let look = Rotation::new(90.0, -30.0);
+            world.write_message(PlayerMovement {
+                entity: player,
+                position: Some(DVec3::new(9.0, 64.0, 0.0)),
+                look: Some(look),
+                on_ground: None,
+            });
 
-        world.run_system_once(process_movement).unwrap();
-        world.run_system_once(teleport).unwrap();
+            world.run_system_once(process_movement).unwrap();
+            world.run_system_once(teleport).unwrap();
 
-        assert_eq!(
-            *world.get::<Transform>(player).unwrap(),
-            destination.with_rotation(look),
-            "TP-CONFIRM-MOV-001"
-        );
-        assert_eq!(sent_ids(&mut world), [] as [i32; 0]);
+            assert_eq!(
+                *world.get::<Transform>(player).unwrap(),
+                destination.with_rotation(look),
+                "TP-CONFIRM-MOV-001 at {now:?}"
+            );
+            assert_eq!(sent_ids(&mut world), sent, "TP-CONFIRM-RES-002 at {now:?}");
+        }
     }
 
     #[test]
