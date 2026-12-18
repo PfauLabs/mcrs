@@ -178,7 +178,7 @@ pub fn process_movement(
         if let Some(reported) = movement.on_ground {
             on_ground.set_if_neq(reported);
         }
-        state.sync(*transform);
+        state.client_moved_to(*transform);
     }
 }
 
@@ -223,10 +223,9 @@ fn teleport(
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
 ) {
     for (owner, mut state, transform) in &mut clients {
-        let known = state.synced_transform();
-        if *transform == known {
+        let Some(known) = state.diverged_from(*transform) else {
             continue;
-        }
+        };
         let teleport = teleport_to(known, *transform);
         let destination = landing(known, &teleport);
         let teleport_id = state.sent(destination, *time);
@@ -269,8 +268,8 @@ fn handle_accept_teleportation(
         packets.write(invalid_movement(owner));
         return;
     }
-    let pending_destination = state.pending().map(|pending| pending.destination);
-    match state.accept(accept.teleport_id.0, position) {
+    let look = Rotation::new(accept.look.yaw, accept.look.pitch);
+    match state.accept(accept.teleport_id.0, position, look) {
         AcceptOutcome::Mismatch { destination } => {
             let id = state.sent(destination, *time);
             packets.write(correction(owner, id, destination));
@@ -279,12 +278,7 @@ fn handle_accept_teleportation(
             packets.write(invalid_movement(owner));
         }
         AcceptOutcome::Confirmed => {
-            let Some(destination) = pending_destination else {
-                return;
-            };
-            let look = Rotation::new(accept.look.yaw, accept.look.pitch);
             transform.set_if_neq(transform.with_rotation(look));
-            state.sync(destination.with_rotation(look));
         }
         AcceptOutcome::Ignored => {}
     }
@@ -420,6 +414,7 @@ mod tests {
         ConfirmedThenCorrected,
         Corrected,
         Disconnected,
+        Unexpected,
     }
 
     struct AcceptCase {
@@ -431,10 +426,71 @@ mod tests {
         result: AcceptResult,
     }
 
-    #[test]
-    fn an_accept_is_confirmed_corrected_or_disconnected() {
+    fn run_accept(case: &AcceptCase, at: DVec3) -> AcceptResult {
         use mcrs_minecraft_protocol::Encode;
 
+        let destination = Transform::default()
+            .with_translation(at)
+            .with_rotation(case.server_rotation);
+        let mut world = movement_world();
+        world.add_observer(handle_accept_teleportation);
+        let mut state = TeleportState::default();
+        let id = state.sent(destination, GameTime(0));
+        let start = case
+            .moved_to
+            .map_or(destination, |to| destination.with_translation(to));
+        let player = world.spawn((Owner(PlayerSession(1)), start, state)).id();
+        let mut body = Vec::new();
+        ServerboundAcceptTeleportation {
+            teleport_id: id.into(),
+            position: case.position.into(),
+            look: case.look,
+        }
+        .encode(&mut body)
+        .unwrap();
+        world.trigger(Received::<ServerboundAcceptTeleportation>::new(
+            player,
+            body.into(),
+        ));
+
+        let sent: Vec<_> = world
+            .resource_mut::<Messages<OutboundPlayerPacket>>()
+            .drain()
+            .collect();
+        let transform = *world.get::<Transform>(player).unwrap();
+        let state = world.get::<TeleportState>(player).unwrap();
+        let look = Rotation::new(case.look.yaw, case.look.pitch);
+        if sent.is_empty() {
+            let confirmed = transform == start.with_rotation(look)
+                && state.pending().is_none()
+                && state
+                    .diverged_from(destination.with_rotation(look))
+                    .is_none();
+            if !confirmed {
+                return AcceptResult::Unexpected;
+            }
+            world.run_system_once(teleport).unwrap();
+            return match sent_ids(&mut world).len() {
+                0 => AcceptResult::Confirmed,
+                1 => AcceptResult::ConfirmedThenCorrected,
+                _ => AcceptResult::Unexpected,
+            };
+        }
+        if transform != start || state.pending().is_none() {
+            return AcceptResult::Unexpected;
+        }
+        match sent.as_slice() {
+            [packet] => match packet.data {
+                PacketPayload::PlayerPosition(_) => AcceptResult::Corrected,
+                PacketPayload::Disconnect(_) => AcceptResult::Disconnected,
+                _ => AcceptResult::Unexpected,
+            },
+            _ => AcceptResult::Unexpected,
+        }
+    }
+
+    #[test]
+    fn an_accept_is_confirmed_corrected_or_disconnected() {
         let at = DVec3::new(3.0, 64.0, 0.0);
         let look = |yaw, pitch| Look { yaw, pitch };
         let table = [
@@ -504,71 +560,7 @@ mod tests {
             },
         ];
         for case in table {
-            let destination = Transform::default()
-                .with_translation(at)
-                .with_rotation(case.server_rotation);
-            let mut world = movement_world();
-            world.add_observer(handle_accept_teleportation);
-            let mut state = TeleportState::default();
-            let id = state.sent(destination, GameTime(0));
-            let start = case
-                .moved_to
-                .map_or(destination, |to| destination.with_translation(to));
-            let player = world.spawn((Owner(PlayerSession(1)), start, state)).id();
-            let mut body = Vec::new();
-            ServerboundAcceptTeleportation {
-                teleport_id: id.into(),
-                position: case.position.into(),
-                look: case.look,
-            }
-            .encode(&mut body)
-            .unwrap();
-
-            world.trigger(Received::<ServerboundAcceptTeleportation>::new(
-                player,
-                body.into(),
-            ));
-
-            let sent: Vec<_> = world
-                .resource_mut::<Messages<OutboundPlayerPacket>>()
-                .drain()
-                .collect();
-            let transform = *world.get::<Transform>(player).unwrap();
-            let state = world.get::<TeleportState>(player).unwrap();
-            let rule = case.rule;
-            match case.result {
-                AcceptResult::Confirmed | AcceptResult::ConfirmedThenCorrected => {
-                    let look = Rotation::new(case.look.yaw, case.look.pitch);
-                    assert!(sent.is_empty(), "{rule}");
-                    assert_eq!(transform, start.with_rotation(look), "{rule}");
-                    assert!(state.pending().is_none(), "{rule}");
-                    assert_eq!(
-                        state.synced_transform(),
-                        destination.with_rotation(look),
-                        "{rule}"
-                    );
-                    world.run_system_once(teleport).unwrap();
-                    let corrections = sent_ids(&mut world).len();
-                    let expected = usize::from(case.result == AcceptResult::ConfirmedThenCorrected);
-                    assert_eq!(corrections, expected, "{rule}");
-                }
-                AcceptResult::Corrected => {
-                    assert!(
-                        matches!(sent.as_slice(), [packet] if matches!(packet.data, PacketPayload::PlayerPosition(_))),
-                        "{rule}"
-                    );
-                    assert_eq!(transform, start, "{rule}");
-                    assert!(state.pending().is_some(), "{rule}");
-                }
-                AcceptResult::Disconnected => {
-                    assert!(
-                        matches!(sent.as_slice(), [packet] if matches!(packet.data, PacketPayload::Disconnect(_))),
-                        "{rule}"
-                    );
-                    assert_eq!(transform, start, "{rule}");
-                    assert!(state.pending().is_some(), "{rule}");
-                }
-            }
+            assert_eq!(run_accept(&case, at), case.result, "{}", case.rule);
         }
     }
 

@@ -75,7 +75,7 @@ impl TeleportState {
             .map(|pending| pending.destination)
     }
 
-    pub fn accept(&mut self, id: i32, position: DVec3) -> AcceptOutcome {
+    pub fn accept(&mut self, id: i32, position: DVec3, look: Rotation) -> AcceptOutcome {
         let Some(pending) = self.pending else {
             return if self.last_id == Some(id) {
                 AcceptOutcome::Invalid
@@ -88,6 +88,7 @@ impl TeleportState {
         }
         if position.distance(pending.destination.translation) < OFFSET_THRESHOLD {
             self.pending = None;
+            self.synced_transform = pending.destination.with_rotation(look);
             AcceptOutcome::Confirmed
         } else {
             AcceptOutcome::Mismatch {
@@ -96,11 +97,11 @@ impl TeleportState {
         }
     }
 
-    pub fn synced_transform(&self) -> Transform {
-        self.synced_transform
+    pub fn diverged_from(&self, transform: Transform) -> Option<Transform> {
+        (self.synced_transform != transform).then_some(self.synced_transform)
     }
 
-    pub fn sync(&mut self, transform: Transform) {
+    pub fn client_moved_to(&mut self, transform: Transform) {
         self.synced_transform = transform;
     }
 }
@@ -221,11 +222,15 @@ mod tests {
         let older = state.sent(at(0.0), GameTime(0));
         let newest = state.sent(at(10.0), GameTime(0));
         let destination = DVec3::new(10.0, 64.0, 0.0);
+        let look = Rotation::new(0.0, 0.0);
 
-        assert_eq!(state.accept(older, destination), AcceptOutcome::Ignored);
-        assert_eq!(state.accept(99, destination), AcceptOutcome::Ignored);
         assert_eq!(
-            state.accept(newest, destination + DVec3::X * 5.0),
+            state.accept(older, destination, look),
+            AcceptOutcome::Ignored
+        );
+        assert_eq!(state.accept(99, destination, look), AcceptOutcome::Ignored);
+        assert_eq!(
+            state.accept(newest, destination + DVec3::X * 5.0, look),
             AcceptOutcome::Mismatch {
                 destination: at(10.0)
             },
@@ -233,17 +238,17 @@ mod tests {
         );
         assert!(state.pending().is_some(), "TP-CONFIRM-ACC-002");
         assert_eq!(
-            state.accept(newest, destination + DVec3::X * 0.0005),
+            state.accept(newest, destination + DVec3::X * 0.0005, look),
             AcceptOutcome::Confirmed
         );
         assert!(state.pending().is_none());
         assert_eq!(
-            state.accept(newest, destination),
+            state.accept(newest, destination, look),
             AcceptOutcome::Invalid,
             "TP-CONFIRM-ACC-005"
         );
         assert_eq!(
-            state.accept(newest + 1000, destination),
+            state.accept(newest + 1000, destination, look),
             AcceptOutcome::Ignored,
             "TP-CONFIRM-ACC-006"
         );
