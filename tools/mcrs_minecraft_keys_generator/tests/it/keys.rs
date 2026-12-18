@@ -274,17 +274,23 @@ fn an_owned_static_registry_is_an_enum_of_its_entries() {
 
     assert_eq!(
         files["crates/mcrs_minecraft_food/src/fruit_keys.rs"],
-        "mcrs_minecraft_registries::static_registry! {\n\
+        "use mcrs_minecraft_resource::{Registered, RegistryKey, rl};\n\
+         \n\
+         mcrs_minecraft_registries::static_registry! {\n\
          \x20   pub enum Fruit;\n\
          \x20   Zebra = \"minecraft:zebra\",\n\
          \x20   Apple = \"minecraft:apple\",\n\
          \x20   MusicDisc5 = \"minecraft:music_disc_5\",\n\
+         }\n\
+         \n\
+         impl Registered for Fruit {\n\
+         \x20   const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"minecraft:fruit\"));\n\
          }\n"
     );
     let module = &files["crates/mcrs_minecraft_food/src/registry_keys.rs"];
     assert!(!module.contains("pub mod "), "{module}");
     assert!(!module.contains("pub use "), "{module}");
-    assert!(module.contains("impl Registered for crate::fruit_keys::Fruit {"));
+    assert!(!module.contains("impl Registered"), "{module}");
     assert!(files[CATALOG_LIB].contains(
         "&[(\n    mcrs_minecraft_food::registry_keys::FRUIT.location(),\n    Names::Listed(mcrs_minecraft_food::fruit_keys::Fruit::ENTRIES),\n)];\n"
     ));
@@ -397,7 +403,7 @@ fn a_key_crate_gets_its_lib_and_the_static_registry_macro_of_its_own_crate() {
     );
     assert!(
         files["crates/mcrs_minecraft_food/src/fruit_keys.rs"]
-            .starts_with("mcrs_minecraft_static_registry::static_registry! {\n"),
+            .contains("mcrs_minecraft_static_registry::static_registry! {\n"),
     );
 }
 
