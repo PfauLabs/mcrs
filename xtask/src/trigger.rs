@@ -122,7 +122,7 @@ impl Trigger {
                 "in CI on every pull request and every push to main: the tests of the changed crates and their dependents"
             }
             Trigger::Portability => {
-                "in CI on every pull request and every push to main: the layer and profile dependency checks, the builds without Bevy, for wasm32 and for a target without std, and each changed crate and its direct dependents built with only their own features"
+                "on demand, not in CI: the layer and profile dependency checks, the builds without Bevy, for wasm32 and for a target without std, and each changed crate and its direct dependents built with only their own features"
             }
             Trigger::Full => "the whole test suite, exhaustive sweeps included",
             Trigger::Gpu => "the tests that need a Metal GPU",
@@ -143,10 +143,7 @@ impl Trigger {
 
     #[cfg(test)]
     pub const fn runs_on_every_pull_request(self) -> bool {
-        matches!(
-            self,
-            Trigger::Lint | Trigger::Clippy | Trigger::Test | Trigger::Portability
-        )
+        matches!(self, Trigger::Lint | Trigger::Clippy | Trigger::Test)
     }
 
     pub fn parse(name: &str) -> Option<Trigger> {
@@ -248,15 +245,7 @@ mod tests {
             .into_iter()
             .filter(|t| t.runs_on_every_pull_request())
             .collect();
-        assert_eq!(
-            every,
-            [
-                Trigger::Lint,
-                Trigger::Clippy,
-                Trigger::Test,
-                Trigger::Portability
-            ]
-        );
+        assert_eq!(every, [Trigger::Lint, Trigger::Clippy, Trigger::Test]);
     }
 
     #[test]

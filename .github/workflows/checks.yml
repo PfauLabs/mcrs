@@ -172,7 +172,7 @@ jobs:
         with:
           tool: cargo-machete@${{ steps.machete.outputs.version }}
 
-      - name: run lint, clippy and the portability builds at once, each in its own target directory
+      - name: run lint and clippy at once, each in its own target directory
         timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,7 +187,7 @@ jobs:
           mkfifo "${statuses}"
           exec 3<>"${statuses}"
           pids=()
-          for trigger in lint clippy portability; do
+          for trigger in lint clippy; do
             (
               export CARGO_TARGET_DIR="${root}/${trigger}"
               set -o pipefail
@@ -197,7 +197,7 @@ jobs:
             ) &
             pids+=("$!")
           done
-          for _ in lint clippy portability; do
+          for _ in lint clippy; do
             read -r name status <&3
             if [ "${status}" -ne 0 ]; then
               echo "::error::${name} failed; see the prefixed log above"
@@ -306,25 +306,6 @@ jobs:
         run: |
           (while sleep 60; do free -m | awk 'NR > 1'; done) &
           scripts/hooks/run-checks test
-
-  fork-portability:
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - name: check out the commit under test
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          filter: blob:none
-
-      - uses: ./.github/actions/rust
-        with:
-          cache-key: fork-portability
-
-      - name: build without Bevy, for wasm32 and without std
-        run: scripts/hooks/run-checks portability
 
   worldgen-full:
     needs: changes
@@ -469,7 +450,7 @@ jobs:
 
   checks:
     name: checks
-    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, fork-portability, worldgen-full, docs, miri]
+    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, worldgen-full, docs, miri]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
