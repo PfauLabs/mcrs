@@ -1,6 +1,7 @@
 use crate::metadata::Workspace;
 use crate::scope::Head;
 use crate::source;
+use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -9,9 +10,9 @@ use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Meta, Token};
 
-pub const DESLOP_PLEASE_VERSION: &str = "0.2.0";
-const DESLOP_PLEASE_TARGET: &str = "x86_64-unknown-linux-gnu";
-const WASM_TARGET: &str = "wasm32-unknown-unknown";
+pub const KORSAI_VERSION: &str = "0.9.7";
+const KORSAI_SHA256: &str = "16442c9216d0da8e6b3df1d47df84087d75a79b12ab8cbb40cf406bd0b66ba5e";
+const KORSAI_BASELINE_PATH: &str = ".korsai-baseline.json";
 const EXPECTATIONS_PATH: &str = ".lint-expectations";
 const COMMAND: &str = "cargo run -p xtask -- lint-baseline";
 const GROWTH_VARIABLE: &str = "CHECKS_DEBT_GROWTH";
@@ -43,11 +44,29 @@ impl Debt {
             .collect()
     }
 
-    fn summary(&self) -> String {
+    fn summary(&self, findings: &Findings) -> String {
         format!(
-            "{} lint expectations, 0 deslop-please findings",
-            self.expectations.values().sum::<usize>()
+            "{} lint expectations, {} korsai findings in {KORSAI_BASELINE_PATH}",
+            self.expectations.values().sum::<usize>(),
+            findings.findings.len()
         )
+    }
+}
+
+#[derive(Deserialize, Default, PartialEq, Eq, Debug)]
+struct Findings {
+    findings: BTreeSet<Finding>,
+}
+
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
+struct Finding {
+    rule: String,
+    key: String,
+}
+
+impl Findings {
+    fn parse(path: &str, text: &str) -> Result<Findings, String> {
+        serde_json::from_str(text).map_err(|e| format!("{path} is not a korsai baseline: {e}"))
     }
 }
 
@@ -58,20 +77,35 @@ fn lines(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn write(root: &Path) -> Result<String, String> {
-    require_no_findings(root, &[])?;
+    let findings = korsai(root, &root.join(KORSAI_BASELINE_PATH))?;
     let debt = measure(root, &Head::Worktree)?;
     fs::write(root.join(EXPECTATIONS_PATH), debt.render_expectations())
         .map_err(|e| format!("{EXPECTATIONS_PATH}: {e}"))?;
-    Ok(debt.summary())
+    Ok(debt.summary(&findings))
 }
 
-pub fn check(
-    root: &Path,
-    head: &Head,
-    base: &str,
-    wasm_packages: &[&str],
-) -> Result<String, String> {
-    require_no_findings(root, wasm_packages)?;
+pub fn check(root: &Path, head: &Head, base: &str) -> Result<String, String> {
+    let output = std::env::temp_dir().join(format!("korsai-{}.json", std::process::id()));
+    let found = korsai(root, &output);
+    let _ = fs::remove_file(&output);
+    let found = found?;
+    let listed = match committed(root, head, KORSAI_BASELINE_PATH)? {
+        Some(text) => Findings::parse(KORSAI_BASELINE_PATH, &text)?,
+        None => {
+            return Err(format!(
+                "{KORSAI_BASELINE_PATH} is missing; run {COMMAND} and commit it"
+            ));
+        }
+    };
+    let changed = changed_findings(&listed, &found);
+    if !changed.is_empty() {
+        let shown: Vec<&str> = changed.iter().take(LISTED).map(String::as_str).collect();
+        return Err(format!(
+            "korsai findings differ from {KORSAI_BASELINE_PATH} in {} entries: {}; fix each new finding, and when an entry is gone run {COMMAND} and commit {KORSAI_BASELINE_PATH}; a regenerated file must not add entries",
+            changed.len(),
+            shown.join("; ")
+        ));
+    }
     let measured = measure(root, head)?;
     let committed = read(root, head)?.unwrap_or_default();
     let drift = drift(&committed, &measured);
@@ -81,9 +115,10 @@ pub fn check(
             drift.join("; ")
         ));
     }
-    if let Some(before) = read(root, &Head::Commit(base.to_owned()))? {
+    let allowed = std::env::var(GROWTH_VARIABLE).is_ok_and(|value| value == "allowed");
+    let base_head = Head::Commit(base.to_owned());
+    if let Some(before) = read(root, &base_head)? {
         let growth = growth(&before, &committed);
-        let allowed = std::env::var(GROWTH_VARIABLE).is_ok_and(|value| value == "allowed");
         if !growth.is_empty() && !allowed {
             return Err(format!(
                 "the lint baseline grows against {base}: {}; remove the new debt, or set the label {GROWTH_LABEL} on the pull request and run the failed jobs again",
@@ -91,22 +126,39 @@ pub fn check(
             ));
         }
     }
-    Ok(measured.summary())
+    if let Some(text) = self::committed(root, &base_head, KORSAI_BASELINE_PATH)? {
+        let before = Findings::parse(KORSAI_BASELINE_PATH, &text)?;
+        let added = added_findings(&before, &listed);
+        if !added.is_empty() && !allowed {
+            return Err(format!(
+                "{KORSAI_BASELINE_PATH} grows against {base}: {}; remove the new findings, or set the label {GROWTH_LABEL} on the pull request and run the failed jobs again",
+                added
+                    .iter()
+                    .take(LISTED)
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ));
+        }
+    }
+    Ok(measured.summary(&found))
 }
 
 fn read(root: &Path, head: &Head) -> Result<Option<Debt>, String> {
+    committed(root, head, EXPECTATIONS_PATH)?
+        .map(|text| Debt::parse(&text))
+        .transpose()
+}
+
+fn committed(root: &Path, head: &Head, path: &str) -> Result<Option<String>, String> {
     let present = source::files(root, head)?
         .into_iter()
-        .any(|path| path == EXPECTATIONS_PATH);
+        .any(|listed| listed == path);
     if !present {
         return Ok(None);
     }
-    let files = source::read_files(root, head, &[EXPECTATIONS_PATH.to_owned()])?;
-    let text = files
-        .get(EXPECTATIONS_PATH)
-        .map(String::as_str)
-        .unwrap_or_default();
-    Debt::parse(text).map(Some)
+    let mut files = source::read_files(root, head, &[path.to_owned()])?;
+    Ok(Some(files.remove(path).unwrap_or_default()))
 }
 
 fn measure(root: &Path, head: &Head) -> Result<Debt, String> {
@@ -178,81 +230,57 @@ impl<'ast> Visit<'ast> for Expectations {
     }
 }
 
-fn require_no_findings(root: &Path, wasm_packages: &[&str]) -> Result<(), String> {
-    let version = Command::new("deslop-please")
+fn korsai(root: &Path, baseline: &Path) -> Result<Findings, String> {
+    let install = format!(
+        "download https://github.com/PfauLabs/korsai/releases/download/v{KORSAI_VERSION}/korsai-{KORSAI_VERSION}-<host target>.tar.gz, check that its sha256 is {KORSAI_SHA256}, unpack it, put its bin directory on PATH and run `korsai setup`"
+    );
+    let version = Command::new("korsai")
         .arg("--version")
         .output()
-        .map_err(|e| {
-            format!(
-                "could not run deslop-please: {e}; run cargo install deslop-please --locked --version {DESLOP_PLEASE_VERSION}"
-            )
-        })?;
+        .map_err(|e| format!("could not run korsai: {e}; install it with {install}"))?;
     let version = String::from_utf8_lossy(&version.stdout);
     if !version
         .split_whitespace()
-        .any(|word| word == DESLOP_PLEASE_VERSION)
+        .any(|word| word == KORSAI_VERSION)
     {
         return Err(format!(
-            "deslop-please reports {:?}, the check needs {DESLOP_PLEASE_VERSION}; run cargo install deslop-please --locked --version {DESLOP_PLEASE_VERSION}",
+            "korsai reports {:?}, the check needs {KORSAI_VERSION}; install it with {install}",
             version.trim()
         ));
     }
-    let text = findings(
-        root,
-        &["--target", DESLOP_PLEASE_TARGET, "--all-features"],
-        None,
-    )?;
-    reject_findings(&text)?;
-    report_wasm(root, wasm_packages)
-}
-
-fn report_wasm(root: &Path, packages: &[&str]) -> Result<(), String> {
-    for &package in packages {
-        let text = findings(root, &["--target", WASM_TARGET], Some(package))?;
-        let found: Vec<&str> = lines(&text).collect();
-        if !found.is_empty() {
-            eprintln!(
-                "deslop-please ({WASM_TARGET}) reports {} findings in {package}, not a failure: {}",
-                found.len(),
-                found.join("; ")
-            );
-        }
-    }
-    Ok(())
-}
-
-fn findings(root: &Path, flags: &[&str], package: Option<&str>) -> Result<String, String> {
-    let output = std::env::temp_dir().join(format!("deslop-please-{}.allow", std::process::id()));
-    let mut command = Command::new("deslop-please");
-    command.args(["--lang", "rust"]).args(flags);
-    if let Some(package) = package {
-        command.arg(package);
-    }
-    let status = command
-        .arg("--update-allow")
-        .arg(&output)
+    let status = Command::new("korsai")
+        .args(["check", ".", "--all-features", "--color", "never"])
+        .arg("--write-baseline")
+        .arg(baseline)
         .current_dir(root)
         .status()
-        .map_err(|e| format!("could not run deslop-please: {e}"))?;
-    let text = fs::read_to_string(&output);
-    let _ = fs::remove_file(&output);
+        .map_err(|e| format!("could not run korsai: {e}"))?;
     if !status.success() {
-        return Err(format!("deslop-please failed: {status}"));
+        return Err(format!("korsai failed: {status}"));
     }
-    text.map_err(|e| format!("deslop-please wrote no findings: {e}"))
+    let text =
+        fs::read_to_string(baseline).map_err(|e| format!("korsai wrote no baseline: {e}"))?;
+    Findings::parse(&baseline.display().to_string(), &text)
 }
 
-fn reject_findings(text: &str) -> Result<(), String> {
-    let found: Vec<&str> = lines(text).collect();
-    if found.is_empty() {
-        return Ok(());
-    }
-    let listed: Vec<&str> = found.iter().take(LISTED).copied().collect();
-    Err(format!(
-        "deslop-please reports {} findings and none is allowed: {}",
-        found.len(),
-        listed.join("; ")
-    ))
+fn changed_findings(listed: &Findings, found: &Findings) -> Vec<String> {
+    let new = found
+        .findings
+        .difference(&listed.findings)
+        .map(|finding| format!("new {} {}", finding.rule, finding.key));
+    let gone = listed
+        .findings
+        .difference(&found.findings)
+        .map(|finding| format!("gone {} {}", finding.rule, finding.key));
+    new.chain(gone).collect()
+}
+
+fn added_findings(before: &Findings, after: &Findings) -> Vec<String> {
+    after
+        .findings
+        .difference(&before.findings)
+        .map(|finding| format!("{} {}", finding.rule, finding.key))
+        .collect()
 }
 
 fn drift(committed: &Debt, measured: &Debt) -> Vec<String> {
@@ -333,18 +361,26 @@ mod tests {
     }
 
     #[test]
-    fn any_finding_is_rejected_and_the_list_is_capped() {
-        assert_eq!(reject_findings("# header\n\n"), Ok(()));
-        let one = reject_findings("field-leak x::A::f\n").expect_err("one finding fails");
-        assert!(one.contains("1 findings") && one.contains("field-leak x::A::f"));
-        let many: String = (0..LISTED + 5)
-            .map(|n| format!("long-file f{n}\n"))
-            .collect();
-        let capped = reject_findings(&many).expect_err("many findings fail");
-        assert!(capped.contains(&format!("{} findings", LISTED + 5)));
-        assert!(
-            capped.contains(&format!("f{}", LISTED - 1))
-                && !capped.contains(&format!("f{LISTED};"))
+    fn a_new_finding_and_a_gone_entry_both_differ_from_the_baseline() {
+        let findings = |json: &str| Findings::parse("test", json).expect("test baselines parse");
+        let listed = findings(
+            r#"{"version": 1, "findings": [
+                {"rule": "long-file", "key": "a::b", "fingerprint": "1"},
+                {"rule": "field-leak", "key": "a::C::d", "fingerprint": "2"}
+            ]}"#,
         );
+        assert!(changed_findings(&listed, &listed).is_empty());
+        let found = findings(
+            r#"{"version": 1, "findings": [
+                {"rule": "field-leak", "key": "a::C::d", "fingerprint": "2"},
+                {"rule": "long-file", "key": "a::e", "fingerprint": "3"}
+            ]}"#,
+        );
+        assert_eq!(
+            changed_findings(&listed, &found),
+            ["new long-file a::e", "gone long-file a::b"]
+        );
+        assert_eq!(added_findings(&listed, &found), ["long-file a::e"]);
+        assert!(added_findings(&found, &found).is_empty());
     }
 }

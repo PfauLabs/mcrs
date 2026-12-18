@@ -85,17 +85,17 @@ jobs:
 
       - uses: ./.github/actions/rust
 
-      - name: read the deslop-please version of the lint baseline
-        id: deslop
+      - name: install the korsai version of the lint baseline
         run: |
-          version=$(sed -n 's/^pub const DESLOP_PLEASE_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
-          test -n "${version}"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-
-      - name: install deslop-please
-        uses: taiki-e/install-action@f7e5d7c961414b23f5b25b2da9294395d08513ad
-        with:
-          tool: deslop-please@${{ steps.deslop.outputs.version }}
+          version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          sha=$(sed -n 's/^pub const KORSAI_SHA256: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          test -n "${version}" && test -n "${sha}"
+          name="korsai-${version}-x86_64-unknown-linux-gnu"
+          curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
+          echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/${name}/bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/${name}/bin/korsai" setup
 
       - name: read the cargo-machete version of the dependency check
         id: machete
@@ -143,6 +143,18 @@ jobs:
         run: |
           CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER='' cargo build --locked --quiet -p xtask --target-dir "${CARGO_TARGET_DIR:-target}/xtask"
           "${CARGO_TARGET_DIR:-target}/xtask/debug/xtask" lint-driver
+
+      - name: install the korsai version of the lint baseline
+        run: |
+          version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          sha=$(sed -n 's/^pub const KORSAI_SHA256: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          test -n "${version}" && test -n "${sha}"
+          name="korsai-${version}-x86_64-unknown-linux-gnu"
+          curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
+          echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/${name}/bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/${name}/bin/korsai" setup
 
       - name: read the cargo-machete version of the dependency check
         id: machete
