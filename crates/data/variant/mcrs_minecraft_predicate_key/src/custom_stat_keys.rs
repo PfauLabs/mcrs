@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum CustomStat;
     LeaveGame = "minecraft:leave_game",
@@ -78,4 +80,8 @@ mcrs_minecraft_static_registry::static_registry! {
     InteractWithGrindstone = "minecraft:interact_with_grindstone",
     TargetHit = "minecraft:target_hit",
     InteractWithSmithingTable = "minecraft:interact_with_smithing_table",
+}
+
+impl Registered for CustomStat {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:custom_stat"));
 }

@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum MobEffect;
     Speed = "minecraft:speed",
@@ -41,6 +43,10 @@ mcrs_minecraft_static_registry::static_registry! {
     Infested = "minecraft:infested",
     BreathOfTheNautilus = "minecraft:breath_of_the_nautilus",
     Freezing = "minecraft:freezing",
+}
+
+impl Registered for MobEffect {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:mob_effect"));
 }
 
 impl MobEffect {

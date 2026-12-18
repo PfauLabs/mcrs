@@ -212,7 +212,14 @@ pub fn generate(
             .or_insert_with(|| Target::new(krate, kind));
         let key = module.to_ascii_uppercase();
         if owner.is_some() || report.is_some() {
-            definition_text(&mut target.definitions, registry, &key, value, marker);
+            definition_text(
+                &mut target.definitions,
+                registry,
+                &key,
+                value,
+                marker,
+                enumerated.is_none(),
+            );
         }
 
         let text = match (report, entries, value) {
@@ -357,6 +364,7 @@ fn definition_text(
     key: &str,
     value: Option<&str>,
     marker: Option<&str>,
+    with_impl: bool,
 ) {
     if let Some(value) = value {
         if !out.is_empty() {
@@ -366,11 +374,15 @@ fn definition_text(
             out.push_str(&format!("pub enum {marker} {{}}\n\n"));
         }
         out.push_str(&format!(
-            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
-             impl Registered for {value} {{\n    \
-                 const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
-             }}\n"
+            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n"
         ));
+        if with_impl {
+            out.push_str(&format!(
+                "impl Registered for {value} {{\n    \
+                     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
+                 }}\n"
+            ));
+        }
     } else {
         out.push_str(&format!(
             "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");\n"

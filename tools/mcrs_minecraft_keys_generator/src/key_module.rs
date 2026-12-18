@@ -82,7 +82,10 @@ pub(crate) fn enum_module(
     marker: &str,
     report: &registries::Registry,
 ) -> Result<String, KeysError> {
-    let mut out = format!("{invocation} {{\n    pub enum {marker};\n");
+    let mut out = format!(
+        "use mcrs_minecraft_resource::{{Registered, RegistryKey, rl}};\n\n\
+         {invocation} {{\n    pub enum {marker};\n"
+    );
     let names = by_protocol_id(registry, report)?;
     let mut seen: BTreeMap<String, &str> = BTreeMap::new();
     for (constant, name) in constant_name::constants(registry, names.into_iter(), &[])? {
@@ -97,7 +100,11 @@ pub(crate) fn enum_module(
         }
         out.push_str(&format!("    {variant} = \"{name}\",\n"));
     }
-    out.push_str("}\n");
+    out.push_str(&format!(
+        "}}\n\nimpl Registered for {marker} {{\n    \
+             const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
+         }}\n"
+    ));
     Ok(out)
 }
 

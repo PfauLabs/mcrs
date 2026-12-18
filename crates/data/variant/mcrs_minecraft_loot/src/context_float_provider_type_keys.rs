@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum ContextFloatProviderType;
     Abs = "minecraft:abs",
@@ -28,4 +30,9 @@ mcrs_minecraft_static_registry::static_registry! {
     Truncate = "minecraft:truncate",
     Uniform = "minecraft:uniform",
     WeightedList = "minecraft:weighted_list",
+}
+
+impl Registered for ContextFloatProviderType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:context_float_provider_type"));
 }

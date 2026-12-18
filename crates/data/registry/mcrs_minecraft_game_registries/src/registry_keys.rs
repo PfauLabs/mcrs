@@ -41,10 +41,6 @@ impl Registered for crate::registry_keys::TestEnvironment {
 }
 
 pub const TEST_ENVIRONMENT_DEFINITION_TYPE: RegistryKey<crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType> = <crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType as Registered>::REGISTRY;
-impl Registered for crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType {
-    const REGISTRY: RegistryKey<Self> =
-        RegistryKey::new(rl!("minecraft:test_environment_definition_type"));
-}
 
 pub enum TestInstance {}
 
@@ -56,9 +52,6 @@ impl Registered for crate::registry_keys::TestInstance {
 
 pub const TEST_INSTANCE_TYPE: RegistryKey<crate::test_instance_type_keys::TestInstanceType> =
     <crate::test_instance_type_keys::TestInstanceType as Registered>::REGISTRY;
-impl Registered for crate::test_instance_type_keys::TestInstanceType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_instance_type"));
-}
 
 pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[
     (

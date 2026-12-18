@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum EnchantmentEffectComponentType;
     DamageProtection = "minecraft:damage_protection",
@@ -31,4 +33,9 @@ mcrs_minecraft_static_registry::static_registry! {
     PreventEquipmentDrop = "minecraft:prevent_equipment_drop",
     PreventArmorChange = "minecraft:prevent_armor_change",
     TridentSpinAttackStrength = "minecraft:trident_spin_attack_strength",
+}
+
+impl Registered for EnchantmentEffectComponentType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:enchantment_effect_component_type"));
 }

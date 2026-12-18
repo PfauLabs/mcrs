@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum ContextKeySet;
     Empty = "minecraft:empty",
@@ -32,4 +34,8 @@ mcrs_minecraft_static_registry::static_registry! {
     EnchantedLocation = "minecraft:enchanted_location",
     EnchantedEntity = "minecraft:enchanted_entity",
     HitBlock = "minecraft:hit_block",
+}
+
+impl Registered for ContextKeySet {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:context_key_set"));
 }

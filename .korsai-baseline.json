@@ -323,123 +323,8 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_attribute_key::registry_keys::<Attribute as Registered>",
-      "fingerprint": "884f2698ee21140c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_block_key::registry_keys::<Block as Registered>",
-      "fingerprint": "7dec00863b62ca7a"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_block_key::registry_keys::<BlockEntityType as Registered>",
-      "fingerprint": "4e3f34ee1f465cdb"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_block_key::registry_keys::<BlockPredicateType as Registered>",
-      "fingerprint": "071a1d3c141728fd"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_block_key::registry_keys::<BlockStateProviderType as Registered>",
-      "fingerprint": "c12a018a42c795de"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_block_key::registry_keys::<Fluid as Registered>",
-      "fingerprint": "c521be0fcb3555e1"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_chunk_key::registry_keys::<ChunkStatus as Registered>",
-      "fingerprint": "3cf90f3d6fddb17c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_dimension_key::registry_keys::<ChunkGeneratorType as Registered>",
-      "fingerprint": "588ba7c179a058ba"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentEffectComponentType as Registered>",
-      "fingerprint": "a22a0d6029a70abe"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentEntityEffectType as Registered>",
-      "fingerprint": "8d0ae12fdf82820c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentLevelBasedValueType as Registered>",
-      "fingerprint": "496fee07cb3773e0"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentLocationBasedEffectType as Registered>",
-      "fingerprint": "61d2967ec0638a67"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentProviderType as Registered>",
-      "fingerprint": "365ad6f88c092659"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_enchantment_key::registry_keys::<EnchantmentValueEffectType as Registered>",
-      "fingerprint": "97c93fffe4e54cda"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_entity_data_key::registry_keys::<SpawnConditionType as Registered>",
-      "fingerprint": "bf540740cd97cb74"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_entity_data_key::registry_keys::<VillagerProfession as Registered>",
-      "fingerprint": "6571837624ddd730"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_entity_data_key::registry_keys::<VillagerType as Registered>",
-      "fingerprint": "bc7a72fda4778ac2"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_entity_type_key::registry_keys::<EntityType as Registered>",
-      "fingerprint": "57db23966e193cc9"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_environment_key::registry_keys::<Activity as Registered>",
-      "fingerprint": "cfbc68cd65232bac"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_environment_key::registry_keys::<EnvironmentAttribute as Registered>",
-      "fingerprint": "42f77395e89952f2"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_game_registries::registry_keys::<TestEnvironmentDefinitionType as Registered>",
-      "fingerprint": "1cee19a5dde28bfc"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_game_registries::registry_keys::<TestInstanceType as Registered>",
-      "fingerprint": "4b3390ad1882324d"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_game_rule::game_rule_table::impl GameRuleDefinition",
       "fingerprint": "d80ddc8f0be11702"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_game_rule_key::registry_keys::<GameRule as Registered>",
-      "fingerprint": "b16d9d389ad0f287"
     },
     {
       "rule": "impl-away-from-type",
@@ -458,103 +343,8 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<ConsumeEffectType as Registered>",
-      "fingerprint": "6a52b09d2fdce43a"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<DataComponentPredicateType as Registered>",
-      "fingerprint": "d41120f818e17c8d"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<DataComponentType as Registered>",
-      "fingerprint": "0807f670af4071c2"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<DialogActionType as Registered>",
-      "fingerprint": "8c4506d70b05594b"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<DialogBodyType as Registered>",
-      "fingerprint": "bf340b597fea40d5"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<DialogType as Registered>",
-      "fingerprint": "fe740f84cd606605"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::registry_keys::<InputControlType as Registered>",
-      "fingerprint": "477c575bbb2381ee"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_key::registry_keys::<Item as Registered>",
-      "fingerprint": "0c4a7f92ffd8905c"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_light_engine::epoch::impl LightWorld",
       "fingerprint": "36d34727e3f62594"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<ContextFloatProviderType as Registered>",
-      "fingerprint": "68e98e248af7c254"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<ContextIntProviderType as Registered>",
-      "fingerprint": "c2619a7626e5dda5"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<ContextKeySet as Registered>",
-      "fingerprint": "23dafd9f9c419f48"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<LootConditionType as Registered>",
-      "fingerprint": "e6a0183e8f6a2eef"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<LootFunctionType as Registered>",
-      "fingerprint": "f40db2b2d2910e4c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<LootNbtProviderType as Registered>",
-      "fingerprint": "9e6e3f3c50714d07"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<LootPoolEntryType as Registered>",
-      "fingerprint": "455f0f33a9caa15e"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<LootScoreProviderType as Registered>",
-      "fingerprint": "7a10fb5a1afa62e9"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_loot::registry_keys::<SlotSourceType as Registered>",
-      "fingerprint": "51e2f77dca8491b5"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_map_decoration::registry_keys::<MapDecorationType as Registered>",
-      "fingerprint": "a6ad53676f84724d"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_menu_key::registry_keys::<MenuType as Registered>",
-      "fingerprint": "da2c6d648fb47f44"
     },
     {
       "rule": "impl-away-from-type",
@@ -583,61 +373,6 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_mob_effect_key::registry_keys::<MobEffect as Registered>",
-      "fingerprint": "baa0c3777e751e53"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_particle_key::registry_keys::<ParticleType as Registered>",
-      "fingerprint": "f0c999b106ea848c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_particle_key::registry_keys::<PositionSourceType as Registered>",
-      "fingerprint": "61d98ea03d9348a8"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_potion::registry_keys::<Potion as Registered>",
-      "fingerprint": "67ff77f76d7bad04"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_predicate_key::registry_keys::<CustomStat as Registered>",
-      "fingerprint": "f8bc635dfca4eeb4"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_predicate_key::registry_keys::<EntitySubPredicateType as Registered>",
-      "fingerprint": "e31e5b2008b023ff"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_predicate_key::registry_keys::<StatType as Registered>",
-      "fingerprint": "42d1f1a4ebac29d9"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_recipe_key::registry_keys::<RecipeBookCategory as Registered>",
-      "fingerprint": "99b8d318147f2c57"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_recipe_key::registry_keys::<RecipeDisplayType as Registered>",
-      "fingerprint": "149b7e8591acbf16"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_recipe_key::registry_keys::<RecipeSerializer as Registered>",
-      "fingerprint": "c42e73d7cb830690"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_recipe_key::registry_keys::<SlotDisplayType as Registered>",
-      "fingerprint": "5a060d6cbec3a9a8"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_region_file::record_write::impl RegionFile",
       "fingerprint": "dae073d663dccc00"
     },
@@ -658,43 +393,13 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_structure_piece::registry_keys::<StructurePieceType as Registered>",
-      "fingerprint": "1e955c2e1f71faef"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_value_provider_key::registry_keys::<FloatProviderType as Registered>",
-      "fingerprint": "2880616a2ffca166"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_value_provider_key::registry_keys::<HeightProviderType as Registered>",
-      "fingerprint": "1d009260d3785f67"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_value_provider_key::registry_keys::<IntProviderType as Registered>",
-      "fingerprint": "7bb2cd0a43c11573"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_worldgen_blueprint::parts::impl Canvas",
       "fingerprint": "cd6c7da133554424"
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_carver::registry_keys::<CarverType as Registered>",
-      "fingerprint": "1ba9b3ec8608b0ed"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_worldgen_density_function::build::impl DensityFunctionHolder",
       "fingerprint": "993a2369173638ec"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_density_function::registry_keys::<DensityFunctionType as Registered>",
-      "fingerprint": "49117f2b91069026"
     },
     {
       "rule": "impl-away-from-type",
@@ -715,96 +420,6 @@
       "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_worldgen_feature::placer::modifier::impl PlacementModifier<Predicate>",
       "fingerprint": "e428eb1ed17a8928"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<FeatureSizeType as Registered>",
-      "fingerprint": "2c87ba5a72e384f6"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<FeatureType as Registered>",
-      "fingerprint": "2216f56c0798a849"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<FoliagePlacerType as Registered>",
-      "fingerprint": "d6bb88d4cb9ed5db"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<PlacementModifierType as Registered>",
-      "fingerprint": "23a27cc69b8fa795"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<PosRuleTestType as Registered>",
-      "fingerprint": "419428005fcd1d2b"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<RootPlacerType as Registered>",
-      "fingerprint": "c451be8fad70dd58"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<RuleBlockEntityModifierType as Registered>",
-      "fingerprint": "e96a4405b560a4bc"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<RuleTestType as Registered>",
-      "fingerprint": "187ebd600e45ba67"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<StructurePoolElementType as Registered>",
-      "fingerprint": "9f6257b2553e2356"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<StructureProcessorType as Registered>",
-      "fingerprint": "3e934e9cf2463118"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<TreeDecoratorType as Registered>",
-      "fingerprint": "9f20fb31f6f36c8c"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_feature::registry_keys::<TrunkPlacerType as Registered>",
-      "fingerprint": "55083b61be5e6800"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_key::registry_keys::<BiomeSourceType as Registered>",
-      "fingerprint": "7b8604afeed63d99"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_key::registry_keys::<PoolAliasBindingType as Registered>",
-      "fingerprint": "fc5b30017e5a6323"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_key::registry_keys::<StructurePlacementType as Registered>",
-      "fingerprint": "a834703ec4983536"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_key::registry_keys::<StructureType as Registered>",
-      "fingerprint": "fd683a6405157abd"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_surface::registry_keys::<MaterialConditionType as Registered>",
-      "fingerprint": "b8b74b3c775b44dc"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_worldgen_surface::registry_keys::<MaterialRuleType as Registered>",
-      "fingerprint": "388f1ca4e42e9dc3"
     },
     {
       "rule": "inert-config-field",

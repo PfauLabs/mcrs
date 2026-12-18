@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum LootFunctionType;
     SetCount = "minecraft:set_count",
@@ -42,4 +44,8 @@ mcrs_minecraft_static_registry::static_registry! {
     SetOminousBottleAmplifier = "minecraft:set_ominous_bottle_amplifier",
     SetCustomModelData = "minecraft:set_custom_model_data",
     Discard = "minecraft:discard",
+}
+
+impl Registered for LootFunctionType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:loot_function_type"));
 }

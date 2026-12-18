@@ -82,21 +82,12 @@ impl Registered for crate::registry_keys::PigVariant {
 
 pub const SPAWN_CONDITION_TYPE: RegistryKey<crate::spawn_condition_type_keys::SpawnConditionType> =
     <crate::spawn_condition_type_keys::SpawnConditionType as Registered>::REGISTRY;
-impl Registered for crate::spawn_condition_type_keys::SpawnConditionType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:spawn_condition_type"));
-}
 
 pub const VILLAGER_PROFESSION: RegistryKey<crate::villager_profession_keys::VillagerProfession> =
     <crate::villager_profession_keys::VillagerProfession as Registered>::REGISTRY;
-impl Registered for crate::villager_profession_keys::VillagerProfession {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:villager_profession"));
-}
 
 pub const VILLAGER_TYPE: RegistryKey<crate::villager_type_keys::VillagerType> =
     <crate::villager_type_keys::VillagerType as Registered>::REGISTRY;
-impl Registered for crate::villager_type_keys::VillagerType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:villager_type"));
-}
 
 pub enum WolfSoundVariant {}
 

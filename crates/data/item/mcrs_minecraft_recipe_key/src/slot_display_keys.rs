@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum SlotDisplayType;
     Empty = "minecraft:empty",
@@ -11,4 +13,8 @@ mcrs_minecraft_static_registry::static_registry! {
     SmithingTrim = "minecraft:smithing_trim",
     WithRemainder = "minecraft:with_remainder",
     Composite = "minecraft:composite",
+}
+
+impl Registered for SlotDisplayType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:slot_display"));
 }

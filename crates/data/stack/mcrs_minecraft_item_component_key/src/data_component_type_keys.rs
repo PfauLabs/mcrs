@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum DataComponentType;
     CustomData = "minecraft:custom_data",
@@ -123,4 +125,8 @@ mcrs_minecraft_static_registry::static_registry! {
     SignTextBack = "minecraft:sign_text_back",
     Waxed = "minecraft:waxed",
     CushionColor = "minecraft:cushion/color",
+}
+
+impl Registered for DataComponentType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:data_component_type"));
 }

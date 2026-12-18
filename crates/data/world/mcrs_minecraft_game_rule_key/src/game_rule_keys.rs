@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum GameRule;
     AdvanceTime = "minecraft:advance_time",
@@ -59,4 +61,8 @@ mcrs_minecraft_static_registry::static_registry! {
     TntExplosionDropDecay = "minecraft:tnt_explosion_drop_decay",
     UniversalAnger = "minecraft:universal_anger",
     WaterSourceConversion = "minecraft:water_source_conversion",
+}
+
+impl Registered for GameRule {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:game_rule"));
 }

@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum ParticleType;
     AngryVillager = "minecraft:angry_villager",
@@ -128,4 +130,8 @@ mcrs_minecraft_static_registry::static_registry! {
     BlockCrumble = "minecraft:block_crumble",
     Firefly = "minecraft:firefly",
     SulfurCubeGoo = "minecraft:sulfur_cube_goo",
+}
+
+impl Registered for ParticleType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:particle_type"));
 }

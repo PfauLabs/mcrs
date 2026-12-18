@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum DataComponentPredicateType;
     Damage = "minecraft:damage",
@@ -15,4 +17,9 @@ mcrs_minecraft_static_registry::static_registry! {
     Trim = "minecraft:trim",
     JukeboxPlayable = "minecraft:jukebox_playable",
     VillagerVariant = "minecraft:villager/variant",
+}
+
+impl Registered for DataComponentPredicateType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:data_component_predicate_type"));
 }

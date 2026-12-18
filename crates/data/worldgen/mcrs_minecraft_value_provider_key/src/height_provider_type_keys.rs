@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum HeightProviderType;
     Constant = "minecraft:constant",
@@ -6,4 +8,8 @@ mcrs_minecraft_static_registry::static_registry! {
     VeryBiasedToBottom = "minecraft:very_biased_to_bottom",
     Trapezoid = "minecraft:trapezoid",
     WeightedList = "minecraft:weighted_list",
+}
+
+impl Registered for HeightProviderType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:height_provider_type"));
 }

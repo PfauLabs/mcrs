@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum DensityFunctionType;
     Constant = "minecraft:constant",
@@ -45,4 +47,9 @@ mcrs_minecraft_registries::static_registry! {
     FindTopSurface = "minecraft:find_top_surface",
     DomainWarp = "minecraft:domain_warp",
     OldBlendedNoise = "minecraft:old_blended_noise",
+}
+
+impl Registered for DensityFunctionType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/density_function_type"));
 }

@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum Block;
     Air = "minecraft:air",
@@ -1311,4 +1313,8 @@ mcrs_minecraft_static_registry::static_registry! {
     PottedOpenEyeblossom = "minecraft:potted_open_eyeblossom",
     PottedClosedEyeblossom = "minecraft:potted_closed_eyeblossom",
     FireflyBush = "minecraft:firefly_bush",
+}
+
+impl Registered for Block {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:block"));
 }

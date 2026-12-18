@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum MapDecorationType;
     Player = "minecraft:player",
@@ -40,4 +42,8 @@ mcrs_minecraft_static_registry::static_registry! {
     DesertPyramid = "minecraft:desert_pyramid",
     Mineshaft = "minecraft:mineshaft",
     OceanRuinWarm = "minecraft:ocean_ruin_warm",
+}
+
+impl Registered for MapDecorationType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:map_decoration_type"));
 }

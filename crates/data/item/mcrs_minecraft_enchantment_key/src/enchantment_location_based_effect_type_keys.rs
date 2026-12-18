@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum EnchantmentLocationBasedEffectType;
     AllOf = "minecraft:all_of",
@@ -16,4 +18,9 @@ mcrs_minecraft_static_registry::static_registry! {
     SetBlockProperties = "minecraft:set_block_properties",
     SpawnParticles = "minecraft:spawn_particles",
     SummonEntity = "minecraft:summon_entity",
+}
+
+impl Registered for EnchantmentLocationBasedEffectType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:enchantment_location_based_effect_type"));
 }

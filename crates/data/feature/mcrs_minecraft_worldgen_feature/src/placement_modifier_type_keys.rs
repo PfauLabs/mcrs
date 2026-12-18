@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum PlacementModifierType;
     BlockPredicateFilter = "minecraft:block_predicate_filter",
@@ -18,4 +20,9 @@ mcrs_minecraft_registries::static_registry! {
     Offset = "minecraft:offset",
     RandomlySelected = "minecraft:randomly_selected",
     FixedPlacement = "minecraft:fixed_placement",
+}
+
+impl Registered for PlacementModifierType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/placement_modifier_type"));
 }

@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum StructurePieceType;
     Mscorridor = "minecraft:mscorridor",
@@ -56,4 +58,8 @@ mcrs_minecraft_registries::static_registry! {
     Shipwreck = "minecraft:shipwreck",
     Nefos = "minecraft:nefos",
     Jigsaw = "minecraft:jigsaw",
+}
+
+impl Registered for StructurePieceType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/structure_piece"));
 }

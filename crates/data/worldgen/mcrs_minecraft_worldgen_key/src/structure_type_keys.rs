@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum StructureType;
     BuriedTreasure = "minecraft:buried_treasure",
@@ -16,4 +18,8 @@ mcrs_minecraft_static_registry::static_registry! {
     Stronghold = "minecraft:stronghold",
     SwampHut = "minecraft:swamp_hut",
     WoodlandMansion = "minecraft:woodland_mansion",
+}
+
+impl Registered for StructureType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/structure_type"));
 }

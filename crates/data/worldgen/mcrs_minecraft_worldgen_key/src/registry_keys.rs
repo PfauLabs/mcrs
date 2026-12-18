@@ -10,9 +10,6 @@ impl Registered for crate::registry_keys::Biome {
 
 pub const BIOME_SOURCE: RegistryKey<crate::biome_source_keys::BiomeSourceType> =
     <crate::biome_source_keys::BiomeSourceType as Registered>::REGISTRY;
-impl Registered for crate::biome_source_keys::BiomeSourceType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/biome_source"));
-}
 
 pub enum ConfiguredCarver {}
 
@@ -51,10 +48,6 @@ impl Registered for crate::registry_keys::PlacedFeature {
 
 pub const POOL_ALIAS_BINDING: RegistryKey<crate::pool_alias_binding_keys::PoolAliasBindingType> =
     <crate::pool_alias_binding_keys::PoolAliasBindingType as Registered>::REGISTRY;
-impl Registered for crate::pool_alias_binding_keys::PoolAliasBindingType {
-    const REGISTRY: RegistryKey<Self> =
-        RegistryKey::new(rl!("minecraft:worldgen/pool_alias_binding"));
-}
 
 pub enum Structure {}
 
@@ -67,10 +60,6 @@ impl Registered for crate::registry_keys::Structure {
 pub const STRUCTURE_PLACEMENT: RegistryKey<
     crate::structure_placement_keys::StructurePlacementType,
 > = <crate::structure_placement_keys::StructurePlacementType as Registered>::REGISTRY;
-impl Registered for crate::structure_placement_keys::StructurePlacementType {
-    const REGISTRY: RegistryKey<Self> =
-        RegistryKey::new(rl!("minecraft:worldgen/structure_placement"));
-}
 
 pub enum StructureSet {}
 
@@ -82,6 +71,3 @@ impl Registered for crate::registry_keys::StructureSet {
 
 pub const STRUCTURE_TYPE: RegistryKey<crate::structure_type_keys::StructureType> =
     <crate::structure_type_keys::StructureType as Registered>::REGISTRY;
-impl Registered for crate::structure_type_keys::StructureType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/structure_type"));
-}

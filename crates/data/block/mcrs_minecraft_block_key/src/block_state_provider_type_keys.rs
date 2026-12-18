@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum BlockStateProviderType;
     CopyProperties = "minecraft:copy_properties",
@@ -10,4 +12,9 @@ mcrs_minecraft_static_registry::static_registry! {
     RuleBased = "minecraft:rule_based",
     Simple = "minecraft:simple",
     Weighted = "minecraft:weighted",
+}
+
+impl Registered for BlockStateProviderType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/block_state_provider_type"));
 }

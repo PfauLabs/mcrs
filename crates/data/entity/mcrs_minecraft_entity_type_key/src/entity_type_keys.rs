@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum EntityType;
     AcaciaBoat = "minecraft:acacia_boat",
@@ -163,4 +165,8 @@ mcrs_minecraft_static_registry::static_registry! {
     ZombifiedPiglin = "minecraft:zombified_piglin",
     Player = "minecraft:player",
     FishingBobber = "minecraft:fishing_bobber",
+}
+
+impl Registered for EntityType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:entity_type"));
 }

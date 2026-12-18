@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum Potion;
     Water = "minecraft:water",
@@ -48,6 +50,10 @@ mcrs_minecraft_registries::static_registry! {
     Infested = "minecraft:infested",
     Freezing = "minecraft:freezing",
     LongFreezing = "minecraft:long_freezing",
+}
+
+impl Registered for Potion {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:potion"));
 }
 
 use crate::PotionEffect;

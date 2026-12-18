@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum ChunkStatus;
     Empty = "minecraft:empty",
@@ -11,4 +13,8 @@ mcrs_minecraft_static_registry::static_registry! {
     Light = "minecraft:light",
     Spawn = "minecraft:spawn",
     Full = "minecraft:full",
+}
+
+impl Registered for ChunkStatus {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:chunk_status"));
 }

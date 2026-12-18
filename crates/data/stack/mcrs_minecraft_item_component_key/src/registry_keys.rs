@@ -2,23 +2,13 @@ use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
 pub const CONSUME_EFFECT_TYPE: RegistryKey<crate::consume_effect_type_keys::ConsumeEffectType> =
     <crate::consume_effect_type_keys::ConsumeEffectType as Registered>::REGISTRY;
-impl Registered for crate::consume_effect_type_keys::ConsumeEffectType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:consume_effect_type"));
-}
 
 pub const DATA_COMPONENT_PREDICATE_TYPE: RegistryKey<
     crate::data_component_predicate_type_keys::DataComponentPredicateType,
 > = <crate::data_component_predicate_type_keys::DataComponentPredicateType as Registered>::REGISTRY;
-impl Registered for crate::data_component_predicate_type_keys::DataComponentPredicateType {
-    const REGISTRY: RegistryKey<Self> =
-        RegistryKey::new(rl!("minecraft:data_component_predicate_type"));
-}
 
 pub const DATA_COMPONENT_TYPE: RegistryKey<crate::data_component_type_keys::DataComponentType> =
     <crate::data_component_type_keys::DataComponentType as Registered>::REGISTRY;
-impl Registered for crate::data_component_type_keys::DataComponentType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:data_component_type"));
-}
 
 pub enum Dialog {}
 
@@ -30,21 +20,12 @@ impl Registered for crate::registry_keys::Dialog {
 
 pub const DIALOG_ACTION_TYPE: RegistryKey<crate::dialog_action_type_keys::DialogActionType> =
     <crate::dialog_action_type_keys::DialogActionType as Registered>::REGISTRY;
-impl Registered for crate::dialog_action_type_keys::DialogActionType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog_action_type"));
-}
 
 pub const DIALOG_BODY_TYPE: RegistryKey<crate::dialog_body_type_keys::DialogBodyType> =
     <crate::dialog_body_type_keys::DialogBodyType as Registered>::REGISTRY;
-impl Registered for crate::dialog_body_type_keys::DialogBodyType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog_body_type"));
-}
 
 pub const DIALOG_TYPE: RegistryKey<crate::dialog_type_keys::DialogType> =
     <crate::dialog_type_keys::DialogType as Registered>::REGISTRY;
-impl Registered for crate::dialog_type_keys::DialogType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog_type"));
-}
 
 pub enum DispenseBehaviorValue {}
 
@@ -56,9 +37,6 @@ impl Registered for crate::registry_keys::DispenseBehaviorValue {
 
 pub const INPUT_CONTROL_TYPE: RegistryKey<crate::input_control_type_keys::InputControlType> =
     <crate::input_control_type_keys::InputControlType as Registered>::REGISTRY;
-impl Registered for crate::input_control_type_keys::InputControlType {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:input_control_type"));
-}
 
 pub enum InstrumentValue {}
 

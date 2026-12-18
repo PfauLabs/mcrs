@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum TrunkPlacerType;
     StraightTrunkPlacer = "minecraft:straight_trunk_placer",
@@ -10,4 +12,9 @@ mcrs_minecraft_registries::static_registry! {
     UpwardsBranchingTrunkPlacer = "minecraft:upwards_branching_trunk_placer",
     CherryTrunkPlacer = "minecraft:cherry_trunk_placer",
     PoplarTrunkPlacer = "minecraft:poplar_trunk_placer",
+}
+
+impl Registered for TrunkPlacerType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/trunk_placer_type"));
 }

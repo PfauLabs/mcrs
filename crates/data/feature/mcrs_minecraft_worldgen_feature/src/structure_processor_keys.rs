@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum StructureProcessorType;
     BlackstoneReplace = "minecraft:blackstone_replace",
@@ -11,4 +13,9 @@ mcrs_minecraft_registries::static_registry! {
     Nop = "minecraft:nop",
     ProtectedBlocks = "minecraft:protected_blocks",
     Rule = "minecraft:rule",
+}
+
+impl Registered for StructureProcessorType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/structure_processor"));
 }

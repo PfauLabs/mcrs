@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum TreeDecoratorType;
     TrunkVine = "minecraft:trunk_vine",
@@ -11,4 +13,9 @@ mcrs_minecraft_registries::static_registry! {
     AttachedToLeaves = "minecraft:attached_to_leaves",
     PlaceOnGround = "minecraft:place_on_ground",
     AttachedToLogs = "minecraft:attached_to_logs",
+}
+
+impl Registered for TreeDecoratorType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:worldgen/tree_decorator_type"));
 }

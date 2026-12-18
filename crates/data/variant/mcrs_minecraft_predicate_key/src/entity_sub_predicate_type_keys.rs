@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum EntitySubPredicateType;
     EntityType = "minecraft:entity_type",
@@ -25,4 +27,9 @@ mcrs_minecraft_static_registry::static_registry! {
     TypeSpecificCubeMob = "minecraft:type_specific/cube_mob",
     TypeSpecificRaider = "minecraft:type_specific/raider",
     TypeSpecificSheep = "minecraft:type_specific/sheep",
+}
+
+impl Registered for EntitySubPredicateType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:entity_sub_predicate_type"));
 }

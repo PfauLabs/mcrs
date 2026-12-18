@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum Activity;
     Core = "minecraft:core",
@@ -26,4 +28,8 @@ mcrs_minecraft_static_registry::static_registry! {
     Roar = "minecraft:roar",
     Emerge = "minecraft:emerge",
     Dig = "minecraft:dig",
+}
+
+impl Registered for Activity {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:activity"));
 }

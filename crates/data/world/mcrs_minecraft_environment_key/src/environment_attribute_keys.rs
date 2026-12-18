@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum EnvironmentAttribute;
     VisualFogColor = "minecraft:visual/fog_color",
@@ -52,4 +54,8 @@ mcrs_minecraft_static_registry::static_registry! {
     GameplayCreatureWorldGenSpawnProbability = "minecraft:gameplay/creature_world_gen_spawn_probability",
     GameplayVillagerActivity = "minecraft:gameplay/villager_activity",
     GameplayBabyVillagerActivity = "minecraft:gameplay/baby_villager_activity",
+}
+
+impl Registered for EnvironmentAttribute {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:environment_attribute"));
 }

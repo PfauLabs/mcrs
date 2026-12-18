@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum BlockEntityType;
     Furnace = "minecraft:furnace",
@@ -49,4 +51,8 @@ mcrs_minecraft_static_registry::static_registry! {
     TestInstanceBlock = "minecraft:test_instance_block",
     CopperGolemStatue = "minecraft:copper_golem_statue",
     PotentSulfur = "minecraft:potent_sulfur",
+}
+
+impl Registered for BlockEntityType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:block_entity_type"));
 }

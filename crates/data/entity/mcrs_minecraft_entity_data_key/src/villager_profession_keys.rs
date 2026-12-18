@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum VillagerProfession;
     None = "minecraft:none",
@@ -15,4 +17,8 @@ mcrs_minecraft_static_registry::static_registry! {
     Shepherd = "minecraft:shepherd",
     Toolsmith = "minecraft:toolsmith",
     Weaponsmith = "minecraft:weaponsmith",
+}
+
+impl Registered for VillagerProfession {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:villager_profession"));
 }

@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum ContextIntProviderType;
     Abs = "minecraft:abs",
@@ -23,4 +25,9 @@ mcrs_minecraft_static_registry::static_registry! {
     Add = "minecraft:add",
     Uniform = "minecraft:uniform",
     WeightedList = "minecraft:weighted_list",
+}
+
+impl Registered for ContextIntProviderType {
+    const REGISTRY: RegistryKey<Self> =
+        RegistryKey::new(rl!("minecraft:context_int_provider_type"));
 }

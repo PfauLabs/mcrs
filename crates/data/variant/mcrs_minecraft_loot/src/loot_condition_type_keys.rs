@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum LootConditionType;
     Inverted = "minecraft:inverted",
@@ -20,4 +22,8 @@ mcrs_minecraft_static_registry::static_registry! {
     FloatValueCheck = "minecraft:float_value_check",
     EnchantmentActiveCheck = "minecraft:enchantment_active_check",
     EnvironmentAttributeCheck = "minecraft:environment_attribute_check",
+}
+
+impl Registered for LootConditionType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:loot_condition_type"));
 }

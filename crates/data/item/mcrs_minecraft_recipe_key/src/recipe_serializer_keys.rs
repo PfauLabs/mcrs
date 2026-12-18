@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum RecipeSerializer;
     CraftingShaped = "minecraft:crafting_shaped",
@@ -22,4 +24,8 @@ mcrs_minecraft_static_registry::static_registry! {
     SmithingTransform = "minecraft:smithing_transform",
     Brewing = "minecraft:brewing",
     SmithingTrim = "minecraft:smithing_trim",
+}
+
+impl Registered for RecipeSerializer {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:recipe_serializer"));
 }

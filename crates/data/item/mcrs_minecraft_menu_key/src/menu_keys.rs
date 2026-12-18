@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum MenuType;
     Generic9x1 = "minecraft:generic_9x1",
@@ -26,4 +28,8 @@ mcrs_minecraft_static_registry::static_registry! {
     Smoker = "minecraft:smoker",
     CartographyTable = "minecraft:cartography_table",
     Stonecutter = "minecraft:stonecutter",
+}
+
+impl Registered for MenuType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:menu"));
 }

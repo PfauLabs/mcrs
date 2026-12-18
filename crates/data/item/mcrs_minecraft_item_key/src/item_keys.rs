@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum Item;
     Air = "minecraft:air",
@@ -1686,4 +1688,8 @@ mcrs_minecraft_static_registry::static_registry! {
     OminousTrialKey = "minecraft:ominous_trial_key",
     Vault = "minecraft:vault",
     OminousBottle = "minecraft:ominous_bottle",
+}
+
+impl Registered for Item {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:item"));
 }

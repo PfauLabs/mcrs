@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum RuleTestType;
     AllOf = "minecraft:all_of",
@@ -10,4 +12,8 @@ mcrs_minecraft_registries::static_registry! {
     RandomBlockMatch = "minecraft:random_block_match",
     RandomBlockstateMatch = "minecraft:random_blockstate_match",
     TagMatch = "minecraft:tag_match",
+}
+
+impl Registered for RuleTestType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:rule_test_type"));
 }

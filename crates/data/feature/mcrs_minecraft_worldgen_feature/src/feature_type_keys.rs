@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_registries::static_registry! {
     pub enum FeatureType;
     Bamboo = "minecraft:bamboo",
@@ -59,4 +61,8 @@ mcrs_minecraft_registries::static_registry! {
     VoidStartPlatform = "minecraft:void_start_platform",
     WaterloggedVegetationPatch = "minecraft:waterlogged_vegetation_patch",
     WeightedRandomSelector = "minecraft:weighted_random_selector",
+}
+
+impl Registered for FeatureType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/feature_type"));
 }

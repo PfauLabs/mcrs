@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 mcrs_minecraft_static_registry::static_registry! {
     pub enum BlockPredicateType;
     MatchingBlocks = "minecraft:matching_blocks",
@@ -17,4 +19,8 @@ mcrs_minecraft_static_registry::static_registry! {
     HeightRange = "minecraft:height_range",
     VolumeMatch = "minecraft:volume_match",
     BelowHeightmap = "minecraft:below_heightmap",
+}
+
+impl Registered for BlockPredicateType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:block_predicate_type"));
 }

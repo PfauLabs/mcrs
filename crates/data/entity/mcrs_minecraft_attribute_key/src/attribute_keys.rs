@@ -1,3 +1,5 @@
+use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
+
 #[cfg(feature = "std")]
 use mcrs_minecraft_static_registry::static_registry;
 #[cfg(not(feature = "std"))]
@@ -45,4 +47,8 @@ static_registry! {
     WaterMovementEfficiency = "minecraft:water_movement_efficiency",
     WaypointTransmitRange = "minecraft:waypoint_transmit_range",
     WaypointReceiveRange = "minecraft:waypoint_receive_range",
+}
+
+impl Registered for Attribute {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:attribute"));
 }

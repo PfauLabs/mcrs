@@ -74,11 +74,18 @@ pub(crate) fn registry_keys_file(target: &Target) -> String {
     let mut out = String::new();
     let mut statics = target.statics.clone();
     statics.sort_by_key(|&(protocol_id, _)| protocol_id);
-    let imports = if statics.is_empty() {
-        "Registered, RegistryKey, rl"
-    } else {
-        "Registered, RegistryKey, ResourceLocation, rl"
-    };
+    let mut imports = Vec::new();
+    if target.definitions.contains("Registered") {
+        imports.extend(["Registered", "RegistryKey"]);
+    }
+    if target.definitions.contains("rl!(") {
+        imports.push("rl");
+    }
+    if !statics.is_empty() {
+        imports.push("ResourceLocation");
+    }
+    imports.sort_unstable_by_key(|name| (name.starts_with(char::is_lowercase), *name));
+    let imports = imports.join(", ");
     out.push_str(&format!(
         "use mcrs_minecraft_resource::{{{imports}}};\n\
          \n\
