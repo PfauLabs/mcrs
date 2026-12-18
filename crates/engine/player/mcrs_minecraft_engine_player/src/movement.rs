@@ -239,16 +239,17 @@ fn teleport(
 
 fn handle_accept_teleportation(
     event: On<Received<ServerboundAcceptTeleportation>>,
-    mut players: Query<(&Owner, &mut TeleportState)>,
+    mut players: Query<(&Owner, &mut TeleportState, Mut<Transform>)>,
     time: Res<GameTime>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {
     let Some(accept) = event.packet() else {
         return;
     };
-    let Ok((owner, mut state)) = players.get_mut(event.entity) else {
+    let Ok((owner, mut state, mut transform)) = players.get_mut(event.entity) else {
         return;
     };
+    let pending_destination = state.pending().map(|pending| pending.destination);
     match state.accept(accept.teleport_id.0, accept.position.into()) {
         AcceptOutcome::Mismatch { destination } => {
             let id = state.sent(destination, *time);
@@ -263,7 +264,15 @@ fn handle_accept_teleportation(
                 )),
             ));
         }
-        AcceptOutcome::Confirmed | AcceptOutcome::Ignored => {}
+        AcceptOutcome::Confirmed => {
+            let Some(destination) = pending_destination else {
+                return;
+            };
+            let look = Rotation::new(accept.look.yaw, accept.look.pitch);
+            transform.set_if_neq(transform.with_rotation(look));
+            state.sync(destination.with_rotation(look));
+        }
+        AcceptOutcome::Ignored => {}
     }
 }
 
@@ -429,6 +438,67 @@ mod tests {
         let pending = world.get::<TeleportState>(player).unwrap().pending();
         assert!(pending.is_some());
         assert_eq!(sent_ids(&mut world).len(), 1);
+    }
+
+    #[test]
+    fn a_confirmed_accept_sets_the_rotation_it_carries() {
+        use mcrs_minecraft_protocol::Encode;
+
+        let table = [
+            (
+                Rotation::new(10.0, 5.0),
+                Look {
+                    yaw: 90.0,
+                    pitch: -20.0,
+                },
+            ),
+            (
+                Rotation::new(0.0, 0.0),
+                Look {
+                    yaw: 720.0,
+                    pitch: 45.0,
+                },
+            ),
+        ];
+        for (server_rotation, accepted) in table {
+            let destination = Transform::default()
+                .with_translation(DVec3::new(3.0, 64.0, 0.0))
+                .with_rotation(server_rotation);
+            let mut world = movement_world();
+            world.add_observer(handle_accept_teleportation);
+            let mut state = TeleportState::default();
+            let id = state.sent(destination, GameTime(0));
+            let player = world
+                .spawn((Owner(PlayerSession(1)), destination, state))
+                .id();
+            let mut body = Vec::new();
+            ServerboundAcceptTeleportation {
+                teleport_id: id.into(),
+                position: destination.translation.into(),
+                look: accepted,
+            }
+            .encode(&mut body)
+            .unwrap();
+
+            world.trigger(Received::<ServerboundAcceptTeleportation>::new(
+                player,
+                body.into(),
+            ));
+
+            let transform = *world.get::<Transform>(player).unwrap();
+            assert_eq!(
+                (transform.translation, transform.rotation),
+                (
+                    destination.translation,
+                    Rotation::new(accepted.yaw, accepted.pitch)
+                ),
+                "TP-CONFIRM-ACC-009"
+            );
+            let state = world.get::<TeleportState>(player).unwrap();
+            assert!(state.pending().is_none());
+            assert_eq!(state.synced_transform(), transform);
+            assert_eq!(sent_ids(&mut world).len(), 0);
+        }
     }
 
     #[test]
