@@ -1,0 +1,31 @@
+{
+ "values": [
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"minecraft:enderman\", \"carriedBlockState\": {\"id\": \"minecraft:poplar_stairs\", \"properties\": {\"facing\": \"east\", \"half\": \"bottom\", \"shape\": \"straight\", \"waterlogged\": \"false\"}}}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"minecraft:enderman\", \"carriedBlockState\": {\"Name\": \"minecraft:oak_stairs\", \"Properties\": {\"facing\": \"east\", \"half\": \"bottom\", \"shape\": \"straight\", \"waterlogged\": \"false\"}}}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"minecraft:falling_block\", \"BlockState\": \"minecraft:straw_bed\"}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"minecraft:cushion\", \"color\": \"red\"}"
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\": \"minecraft:interaction\", \"width\": 1.0}"
+  },
+  {
+   "kind": "bucket_entity_data",
+   "input": "\"{Health:3.0f,Age:-200,x:\\\"minecraft:poplar_boat\\\"}\""
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}

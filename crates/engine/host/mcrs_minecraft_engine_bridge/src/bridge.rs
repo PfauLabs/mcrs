@@ -53,7 +53,9 @@ use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
 use mcrs_minecraft_engine_connection::{InboundPacketRate, InboundRateLimit};
 use mcrs_minecraft_engine_connection::{NetworkRuntime, ServerSideConnection};
 use mcrs_minecraft_engine_packet_events::{Malformed, PacketDispatcher};
-use mcrs_minecraft_network::{Instant, RawConnection, SharedAppend, SharedFrames, WriterWakes};
+use mcrs_minecraft_network::{
+    EndReason, Instant, RawConnection, SendError, SharedAppend, SharedFrames, WriterWakes,
+};
 use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
@@ -177,6 +179,10 @@ fn resolve_recipients(
     recipients: &mut Vec<Entity>,
     telemetry: &mut BridgeTelemetry,
 ) {
+    let in_play = |connection: Option<&SessionConnection>| {
+        connection
+            .is_none_or(|connection| states.get(connection.entity()) == Ok(&ConnectionState::Game))
+    };
     let mut add = |connection: Option<&SessionConnection>| match connection {
         Some(connection) => recipients.push(connection.entity()),
         None => telemetry.outbound_no_queue_total += 1,
@@ -195,16 +201,14 @@ fn resolve_recipients(
         }
         PacketTarget::AllInDim(dim_entity) => {
             for (_, placement, connection) in sessions {
-                if placement.place().dim() == Some(*dim_entity) {
+                if placement.place().dim() == Some(*dim_entity) && in_play(connection) {
                     add(connection);
                 }
             }
         }
         PacketTarget::AllPlayers => {
             for (_, _, connection) in sessions {
-                if connection.is_none_or(|connection| {
-                    states.get(connection.entity()) == Ok(&ConnectionState::Game)
-                }) {
+                if in_play(connection) {
                     add(connection);
                 }
             }
@@ -213,6 +217,7 @@ fn resolve_recipients(
             for &target in set {
                 if let Some(anchor) = anchors.get(target)
                     && let Ok((_, _, connection)) = sessions.get(anchor)
+                    && in_play(connection)
                 {
                     add(connection);
                 }
@@ -453,16 +458,19 @@ fn ready_to_write(
     telemetry: &mut BridgeTelemetry,
     wakes: &mut WriterWakes,
 ) -> bool {
-    if conn.raw.disconnected() {
-        if let Err(error) = conn.raw.append(&ClientboundDisconnect {
-            reason: Text::from("Connection lost"),
-        }) {
-            warn!(conn = ?entity, "cannot queue the disconnect packet: {error}");
-        }
+    if let Some(end) = conn.raw.end() {
         conn.raw.send_written();
-        warn!(conn = ?entity, "kick: the writer reported the socket dead");
+        match end {
+            EndReason::PeerClosed | EndReason::Io(_) | EndReason::Internal => {
+                warn!(conn = ?entity, "the writer lost the socket: {end}");
+                telemetry.socket_lost_total = telemetry.socket_lost_total.saturating_add(1);
+            }
+            _ => {
+                warn!(conn = ?entity, "the writer ended the session: {end}");
+                telemetry.session_ended_total = telemetry.session_ended_total.saturating_add(1);
+            }
+        }
         commands.entity(entity).remove::<ServerSideConnection>();
-        telemetry.kick_overflow_total += 1;
         return false;
     }
 
@@ -555,7 +563,9 @@ fn write_queue(
                         telemetry.replication_bytes_total = telemetry
                             .replication_bytes_total
                             .saturating_add(records.len() as u64);
-                        let packets = raw.append_deferred(records);
+                        let Ok(packets) = raw.append_deferred(records) else {
+                            break;
+                        };
                         telemetry
                             .packets
                             .add(PacketKind::Replication, packets as u64);
@@ -593,10 +603,19 @@ fn append_encoded(
     frames: &mut SharedFrames,
 ) {
     let bytes = packet.len() as u64;
-    let append = match raw.append_shared(packet, frames) {
+    let append = match raw.append_shared(packet.clone(), frames) {
         Ok(append) => append,
+        Err(SendError::Encode(_)) => {
+            telemetry.shared_frame_failures_total =
+                telemetry.shared_frame_failures_total.saturating_add(1);
+            if let Err(error) = raw.append_unframed(packet) {
+                warn!(conn = ?entity, "a shared packet could not be queued: {error}");
+                return;
+            }
+            SharedAppend::Unframed
+        }
         Err(error) => {
-            warn!(conn = ?entity, "a shared packet could not be framed: {error:#}");
+            warn!(conn = ?entity, "a shared packet could not be queued: {error}");
             return;
         }
     };
@@ -1054,25 +1073,25 @@ mod tests {
     }
 
     #[test]
-    fn a_packet_to_all_players_reaches_only_connections_in_play() {
+    fn a_broadcast_reaches_only_connections_in_play() {
         let mut world = world();
         MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
         world.init_resource::<BridgeTelemetry>();
         world.init_resource::<PendingConnections>();
         let dim = spawn_dim(&mut world);
         let states = [
-            (ConnectionState::Login, Place::Unplaced),
-            (ConnectionState::Configuration, Place::Unplaced),
-            (ConnectionState::Game, Place::InDim(dim)),
+            ConnectionState::Login,
+            ConnectionState::Configuration,
+            ConnectionState::Game,
         ];
         let connections: Vec<Entity> = states
             .iter()
             .zip(1..)
-            .map(|(&(state, place), session)| {
+            .map(|(&state, session)| {
                 let anchor = world
                     .spawn(SessionBundle::placed(
                         PlayerSession(session),
-                        SessionPlacement::new(place, 0),
+                        SessionPlacement::new(Place::InDim(dim), 0),
                     ))
                     .id();
                 world
@@ -1081,21 +1100,28 @@ mod tests {
             })
             .collect();
 
-        world
-            .resource_mut::<Messages<OutboundPlayerPacket>>()
-            .write(to_target(
-                PacketTarget::AllPlayers,
-                PacketPayload::SetTime(ClientboundSetTime {
-                    game_time: 0,
-                    clocks: Vec::new(),
-                }),
-            ));
+        let targets = [
+            PacketTarget::AllPlayers,
+            PacketTarget::AllInDim(dim),
+            PacketTarget::PlayerSet((1..=3).map(PlayerSession).collect()),
+        ];
+        for target in targets {
+            world
+                .resource_mut::<Messages<OutboundPlayerPacket>>()
+                .write(to_target(
+                    target,
+                    PacketPayload::SetTime(ClientboundSetTime {
+                        game_time: 0,
+                        clocks: Vec::new(),
+                    }),
+                ));
+        }
         run(&mut world, bridge_outbound);
 
         let delivered: Vec<(ConnectionState, usize)> = states
             .iter()
             .zip(&connections)
-            .map(|(&(state, _), &connection)| {
+            .map(|(&state, &connection)| {
                 let queued = world.get::<OutboundQueue>(connection).unwrap().total_len();
                 (state, queued)
             })
@@ -1105,7 +1131,7 @@ mod tests {
             vec![
                 (ConnectionState::Login, 0),
                 (ConnectionState::Configuration, 0),
-                (ConnectionState::Game, 1),
+                (ConnectionState::Game, 3),
             ]
         );
     }

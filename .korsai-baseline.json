@@ -1197,11 +1197,6 @@
       "fingerprint": "57cdcb2318b78463"
     },
     {
-      "rule": "single-instantiation-generic",
-      "key": "mcrs_minecraft_network_server::lan::start<T>",
-      "fingerprint": "b78c729448e25b0e"
-    },
-    {
       "rule": "synonym-function",
       "key": "mcrs_minecraft_worldgen_structure::site::Context::lowest_corner_site::mcrs_minecraft_worldgen_structure::hardcoded::end_city::site,mcrs_minecraft_worldgen_structure::hardcoded::woodland_mansion::site",
       "fingerprint": "e6bafa272efa295c"

@@ -1,0 +1,7 @@
+auto 300
+0 none 0 20
+chat 40 texts
+chat 100 marker-after-texts
+chat 160 bad
+chat 220 marker-after-bad
+260 leave

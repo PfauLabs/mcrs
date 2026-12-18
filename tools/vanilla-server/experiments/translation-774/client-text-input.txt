@@ -1,0 +1,11 @@
+auto 300
+0 none 0 20
+chat 40 a
+60 inventory
+80 click:9
+100 close
+chat 120 b
+140 inventory
+160 click:10
+180 close
+200 leave

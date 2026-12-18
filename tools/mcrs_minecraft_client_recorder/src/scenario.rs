@@ -126,6 +126,10 @@ impl Scenario {
                     .ok()
                     .context("start needs x y z yaw pitch")?;
             }
+            "chat" | "type" => {
+                check_text(keyword, rest)?;
+                step.inputs.push(format!("{keyword} {rest}"));
+            }
             "go" => step.go = rest.parse()?,
             "ticks" => step.ticks = rest.parse()?,
             "at" => {
@@ -150,7 +154,7 @@ impl Step {
 }
 
 fn check_input(text: &str) -> anyhow::Result<()> {
-    const KEYS: [&str; 14] = [
+    const KEYS: [&str; 22] = [
         "forward",
         "backward",
         "left",
@@ -159,12 +163,20 @@ fn check_input(text: &str) -> anyhow::Result<()> {
         "shift",
         "sprint",
         "use",
+        "attack",
+        "pick",
         "leave_bed",
         "drop",
         "swap_hands",
         "inventory",
         "perspective",
         "close",
+        "open_chat",
+        "debug",
+        "debug_fps",
+        "debug_network",
+        "debug_profiler",
+        "particles",
     ];
     let words: Vec<&str> = text.split_whitespace().collect();
     let [tick, keys, rotation @ ..] = &words[..] else {
@@ -188,6 +200,17 @@ fn check_input(text: &str) -> anyhow::Result<()> {
             pitch.parse::<f32>()?;
         }
         _ => bail!("the rotation is a yaw and a pitch"),
+    }
+    Ok(())
+}
+
+fn check_text(keyword: &str, text: &str) -> anyhow::Result<()> {
+    let (tick, message) = text
+        .split_once(' ')
+        .with_context(|| format!("{keyword} needs a tick and a message"))?;
+    tick.parse::<u32>()?;
+    if message.trim().is_empty() {
+        bail!("{keyword} needs a message");
     }
     Ok(())
 }

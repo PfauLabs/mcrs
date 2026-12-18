@@ -1,0 +1,9 @@
+6 interact @70 01 00
+9 player_action 07 0000000000000000 00 01
+12.5 interact @70 01 00
+15.5 player_action 07 0000000000000000 00 02
+18 interact @70 01 00
+18.05 player_action 07 0000000000000000 00 03
+21 player_input 20
+21.5 interact @19 00 00 01
+23 player_input 00

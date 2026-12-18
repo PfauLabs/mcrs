@@ -8,7 +8,9 @@ use mcrs_minecraft_engine_login::login::{
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_key_exchange::StreamKeyPair;
 use mcrs_minecraft_login_rsa::EncryptedKeyExchange;
-use mcrs_minecraft_network::join::{AccessToken, Join, Joined, LoginRefused, OnlineLogin, join};
+use mcrs_minecraft_network::join::{
+    AccessToken, Join, Joined, LoginRefused, OnlineLogin, ServerProfile, join, log_in,
+};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
@@ -79,32 +81,54 @@ fn online_server() -> ServerNetworkPlugin {
     }
 }
 
+fn request(
+    address: SocketAddr,
+    protocol_version: i32,
+    join_call: fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>,
+) -> Join {
+    Join {
+        server_address: address.ip().to_string(),
+        server_port: address.port(),
+        remote_addr: address,
+        username: NAME.to_owned(),
+        profile_id: Uuid::nil(),
+        protocol_version,
+        view_distance: 2,
+        holds_vanilla_pack: false,
+        online: OnlineLogin {
+            access_token: Some(AccessToken::new(TOKEN)),
+            join_call,
+            ..OnlineLogin::default()
+        },
+    }
+}
+
 async fn join_as(
     address: SocketAddr,
     protocol_version: i32,
     join_call: fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>,
 ) -> Result<Joined, String> {
     let io = PacketIo::connect(address).await.unwrap();
-    join(
-        io,
-        Join {
-            server_address: address.ip().to_string(),
-            server_port: address.port(),
-            remote_addr: address,
-            username: NAME.to_owned(),
-            profile_id: Uuid::nil(),
-            protocol_version,
-            view_distance: 2,
-            holds_vanilla_pack: false,
-            online: OnlineLogin {
-                access_token: Some(AccessToken::new(TOKEN)),
-                join_call,
-                ..OnlineLogin::default()
-            },
-        },
-    )
-    .await
-    .map_err(|error| format!("{error:#}"))
+    join(io, request(address, protocol_version, join_call))
+        .await
+        .map_err(|error| format!("{error:#}"))
+}
+
+async fn profile_after_login(
+    address: SocketAddr,
+    protocol_version: i32,
+    join_call: fn(&SessionCall, &JoinRequest<'_>) -> Result<(), JoinFailure>,
+) -> Result<ServerProfile, String> {
+    let mut io = PacketIo::connect(address).await.unwrap();
+    let request = request(address, protocol_version, join_call);
+    let profile = if protocol_version == VERSION.protocol_version {
+        join(io, request).await.map(|joined| joined.profile)
+    } else {
+        log_in(&mut io, &request)
+            .await
+            .map(|logged_in| logged_in.profile)
+    };
+    profile.map_err(|error| format!("{error:#}"))
 }
 
 const BOTH_VERSIONS: [i32; 2] = [PROTOCOL_26_3, VERSION.protocol_version];
@@ -113,11 +137,11 @@ const BOTH_VERSIONS: [i32; 2] = [PROTOCOL_26_3, VERSION.protocol_version];
 fn login_seq_002_an_online_login_ends_with_the_profile_of_the_session_server() {
     for protocol_version in BOTH_VERSIONS {
         with_server(online_server(), async |address| {
-            let joined = join_as(address, protocol_version, record_join)
+            let profile = profile_after_login(address, protocol_version, record_join)
                 .await
                 .unwrap_or_else(|reason| panic!("{protocol_version}: {reason}"));
-            assert_eq!(joined.profile.id, ACCOUNT_ID, "{protocol_version}");
-            assert_eq!(joined.profile.username, NAME, "{protocol_version}");
+            assert_eq!(profile.id, ACCOUNT_ID, "{protocol_version}");
+            assert_eq!(profile.username, NAME, "{protocol_version}");
         });
         let asked = ASKED.lock().unwrap();
         let last = asked.last().expect("the server asked the session server");

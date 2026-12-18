@@ -6,7 +6,6 @@ use tokio::sync::Notify;
 pub(crate) struct WriterSignal {
     wake: Notify,
     closed: AtomicBool,
-    disconnected: AtomicBool,
 }
 
 impl WriterSignal {
@@ -25,13 +24,5 @@ impl WriterSignal {
 
     pub(crate) fn is_closed(&self) -> bool {
         self.closed.load(Ordering::Acquire)
-    }
-
-    pub(crate) fn mark_disconnected(&self) {
-        self.disconnected.store(true, Ordering::Relaxed);
-    }
-
-    pub(crate) fn disconnected(&self) -> bool {
-        self.disconnected.load(Ordering::Relaxed)
     }
 }

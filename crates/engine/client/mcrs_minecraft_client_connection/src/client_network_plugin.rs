@@ -139,9 +139,11 @@ mod tests {
             .unwrap()
     }
 
-    fn client_app(runtime: &Runtime) -> (App, mpsc::Sender<ReceivedPacket>, Entity) {
+    fn client_app(
+        runtime: &Runtime,
+    ) -> (App, mpsc::Sender<ReceivedPacket>, Entity, OutboundReceiver) {
         let _guard = runtime.enter();
-        let (raw, _outgoing, inbound) = RawConnection::new_for_test_full(8);
+        let (raw, outgoing, inbound) = RawConnection::new_for_test_full(8);
         let mut app = App::new();
         app.add_message::<ConnectionEnded>();
         app.add_systems(Update, (receive_packets, flush).chain());
@@ -154,7 +156,7 @@ mod tests {
                 Configuration::default(),
             ))
             .id();
-        (app, inbound, entity)
+        (app, inbound, entity, outgoing)
     }
 
     fn ended(app: &mut App) -> Vec<ConnectionEnd> {
@@ -195,7 +197,7 @@ mod tests {
     #[test]
     fn a_closed_connection_ends_the_session() {
         let runtime = runtime();
-        let (mut app, inbound, _) = client_app(&runtime);
+        let (mut app, inbound, _, _outgoing) = client_app(&runtime);
         app.update();
         assert!(ended(&mut app).is_empty());
         drop(inbound);
@@ -206,7 +208,7 @@ mod tests {
     #[test]
     fn a_disconnect_packet_ends_the_session() {
         let runtime = runtime();
-        let (mut app, inbound, entity) = client_app(&runtime);
+        let (mut app, inbound, entity, _outgoing) = client_app(&runtime);
         deliver(
             &runtime,
             &inbound,
@@ -222,7 +224,7 @@ mod tests {
     #[test]
     fn a_configuration_disconnect_packet_kicks_the_client() {
         let runtime = runtime();
-        let (mut app, inbound, _) = client_app(&runtime);
+        let (mut app, inbound, _, _outgoing) = client_app(&runtime);
         let mut state = app.world_mut().query::<&mut ConnectionState>();
         *state.single_mut(app.world_mut()).unwrap() = ConnectionState::Configuration;
         deliver(
@@ -254,6 +256,7 @@ mod tests {
                 id,
                 payload,
                 verdict: None,
+                sources: 1,
             }))
             .unwrap();
     }
@@ -364,7 +367,7 @@ mod tests {
             deliver(runtime, &self.inbound, packet);
         }
 
-        fn sent(&mut self) -> Vec<mcrs_minecraft_protocol::decode::PacketFrame> {
+        fn sent(&mut self) -> Vec<mcrs_minecraft_protocol::frame::PacketFrame> {
             let mut decoder = PacketDecoder::new();
             while let Ok(blob) = self.outgoing.try_recv() {
                 decoder.queue_bytes(BytesMut::from(&blob[..]));

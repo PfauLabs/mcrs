@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::configuration::ClientboundFinishConfiguration;
 use mcrs_minecraft_protocol::configuration::ServerboundClientInformation;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
-use mcrs_minecraft_protocol::decode::PacketFrame;
+use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::login::ClientboundLoginFinished;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::OptionFlags;

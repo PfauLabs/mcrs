@@ -55,6 +55,47 @@ the scenarios `pose_*` (the experiments of `docs/spec/player-pose.md`, section 9
 `recordings/inventory` in this directory, and the others go to
 `crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance`.
 
+## Capture raw frames of any release
+
+`tee` is a second mode of the tool. It sits between a vanilla client and a vanilla server of any
+release 772 to 778 and records every frame of both directions. It decodes no packet of the
+play state, so it does not depend on the version of the client.
+
+```sh
+MINECRAFT_EULA=true tools/mcrs_minecraft_client_recorder/capture.sh RELEASE OUT_FILE
+cargo run -p mcrs_minecraft_client_recorder -- tee dump OUT_FILE
+```
+
+`capture.sh` starts the vanilla server of `RELEASE` in offline mode with compression threshold
+256, the tee on port 25565 and the vanilla client of `RELEASE` with the input agent. The agent
+looks around, opens the inventory, clicks slot 36, closes the screen and leaves. The tee
+exits when the connection closes. `tee dump` prints the frame and byte counts for each protocol,
+direction and state.
+
+The tee tracks the state with the packets that have the same id in every release 772 to 778:
+the handshake, `setup_compression`, `login_acknowledged` and the serverbound
+`finish_configuration`. It does not follow a return from play to configuration, because the ids
+of those packets change from release to release. A frame after such a return keeps the state
+`play`. The tee stops with an error when the server asks for encryption.
+
+### The capture format
+
+All integers are big-endian. The file is the 8 bytes `MCRSCAP\x01`, then records until the end
+of the file. A record is:
+
+| Field | Size | Meaning |
+|-------|------|---------|
+| time | 8 | microseconds since the connection opened, at the moment the tee read the frame |
+| direction | 1 | 0 serverbound, 1 clientbound |
+| state | 1 | 0 handshake, 1 status, 2 login, 3 configuration, 4 play; the state the frame belongs to |
+| protocol | 4 | the protocol version of the handshake; 0 before the handshake |
+| length | 4 | the length of the packet |
+| packet | length | the packet after decompression: a var-int id, then the body |
+
+The records of one direction are in wire order. The order between the two directions is the order
+in which the tee read the frames, which is exact to about 2 ms. The tee forwards each frame
+unchanged.
+
 ## Record without a human
 
 Set `AUTOPLAY=true`. The script then starts the vanilla client of `tools/vanilla-client` with an
@@ -202,6 +243,7 @@ each line. The first line is `client-ticks 2`. The header lines follow in this o
 | `experiment <name>` | the experiment, for example `E9` |
 | `step <name>` | the step of the experiment |
 | `instruction <text>` | the text that the human read |
+| `chat <tick> <text>` | at this client tick of the step, the input agent sends the text as a chat message, or as a command when the text starts with `/` |
 | `fill <x0> <y0> <z0> <x1> <y1> <z1> <state>` | blocks of the step; all other blocks are air |
 
 The line `events` ends the header. Each event line after it starts with the time of the event at
@@ -285,18 +327,25 @@ conformance tests; C2 is C1 at other frame rates. A line that starts with `#` is
 | `fill <x0> <y0> <z0> <x1> <y1> <z1> <state>` | a console `fill`; it also goes into the header |
 | `run <command>` | a console command before the teleport |
 | `start <x> <y> <z> <yaw> <pitch>` | the teleport that starts the step |
+| `chat <tick> <text>` | at this client tick of the step, the input agent sends the text as a chat message, or as a command when the text starts with `/` |
+| `type <tick> <text>` | at this client tick of the step, the input agent types the text into the focused field of the open screen |
 | `go <tick>` | the client tick of the title `Go`; 60 by default |
 | `ticks <count>` | the client ticks of the step; 200 by default |
 | `at <tick> <command>` | a console command at a client tick of the step |
 
 The arena must have at most 32768 blocks, the limit of `fill`. The keys of `input` are `none`
 or a comma list of `forward`, `backward`, `left`, `right`, `jump`, `shift`, `sprint`, `use`,
-`leave_bed`, `drop`, `swap_hands`, `inventory`, `perspective`, `close` and `click:<slot>`. `leave_bed` is not a
+`attack`, `pick`, `leave_bed`, `drop`, `swap_hands`, `inventory`, `perspective`, `close`, `open_chat`, `debug`,
+`debug_fps`, `debug_network`, `debug_profiler`, `particles` and `click:<slot>`. `leave_bed` is not a
 key: at the tick of its line, the input agent presses Escape on the bed screen, which sends what
-the leave button sends. The input agent presses `drop`, `swap_hands`, `inventory` and `perspective` once at
+the leave button sends. The input agent presses `drop`, `swap_hands`, `inventory`, `perspective` and `pick` once at
 the tick of their line. At that tick, `close` closes the open screen, and `click:<slot>` clicks
 with the primary button on the slot of that index in the open container screen.
 The input agent takes the client tick after it sees the title `Go` as the tick after `go`.
+The keys `use` and `attack` hold the use key and the attack key. A `chat` or `type` line has no keys and no rotation; its text is the rest of the line, without the spaces at its start and its end.
+The input agent presses `open_chat` once, at the tick of its line; the chat screen is open one tick later, so a `type` line for it needs a later tick.
+`debug` toggles the debug overlay. `debug_fps`, `debug_network` and `debug_profiler` toggle one chart each, once, at the tick of their line.
+`particles` holds a report: in each tick of the lines that hold it, the input agent logs each particle of the client. The section "Reports" of `tools/vanilla-client/README.md` gives the format.
 With a delay, the title comes later, and so do the inputs.
 
 ## Limits

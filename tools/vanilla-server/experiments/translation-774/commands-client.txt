@@ -1,0 +1,13 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:stone
+fill -10 101 -10 10 110 10 minecraft:air
+summon minecraft:armor_stand 0.5 101 -1.5 {NoGravity:1b}
+summon minecraft:villager 2.5 101 0.5 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:1}}]}}
+summon minecraft:oak_boat -1.5 101 0.5
+summon minecraft:horse 0.5 101 2.5 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}}
+summon minecraft:pig 6.5 101 0.5 {NoAI:1b,Invulnerable:1b}
+summon minecraft:cow -6.5 101 0.5 {NoAI:1b,Age:-24000}
+JOIN
+op spec774
+gamemode creative spec774
+tp spec774 0.5 101 0.5 180 19

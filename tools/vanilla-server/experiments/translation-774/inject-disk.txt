@@ -1,0 +1,2 @@
+disk low_disk_space_warning
+bad low_disk_space_warning 00

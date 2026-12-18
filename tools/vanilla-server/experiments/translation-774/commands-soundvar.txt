@@ -1,0 +1,11 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:stone
+fill -10 101 -10 10 110 10 minecraft:air
+JOIN
+tp Bot 0 101 0
+WAIT 2
+summon minecraft:pig 2 101 2 {NoAI:1b,sound_variant:"minecraft:big"}
+summon minecraft:cat -2 101 2 {NoAI:1b,sound_variant:"minecraft:royal"}
+summon minecraft:chicken 2 101 -2 {NoAI:1b,sound_variant:"minecraft:picky"}
+summon minecraft:cow -2 101 -2 {NoAI:1b,sound_variant:"minecraft:moody"}
+WAIT 3

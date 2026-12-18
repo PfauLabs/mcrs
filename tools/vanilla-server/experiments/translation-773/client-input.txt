@@ -1,0 +1,4 @@
+auto 400
+0 none 0 30
+chat 160 /say client alive
+380 leave

@@ -33,7 +33,11 @@ use crate::play::Play;
 use crate::play::decode_clientbound;
 use crate::proxy::Connection;
 use crate::proxy::Observed;
+use crate::proxy::State;
 use crate::scenario::Scenario;
+use crate::tee::Direction;
+use crate::tee::Tee;
+use crate::tee::read_capture;
 
 struct Peer {
     stream: TcpStream,
@@ -55,8 +59,23 @@ impl Peer {
         self.stream.write_all(&encoder.take()).unwrap();
     }
 
+    fn send_id(&mut self, id: i32, body: &[u8]) {
+        let mut packet = Vec::new();
+        VarInt(id).encode(&mut packet).unwrap();
+        packet.extend_from_slice(body);
+        let mut encoder = PacketEncoder::new();
+        encoder
+            .append_encoded(&packet, CompressionThreshold(self.threshold))
+            .unwrap();
+        self.stream.write_all(&encoder.take()).unwrap();
+    }
+
     fn compress(&mut self) {
         self.threshold = 0;
+    }
+
+    fn compress_at(&mut self, threshold: i32) {
+        self.threshold = threshold;
     }
 
     fn received(&mut self) -> Vec<(i32, Vec<u8>)> {
@@ -265,6 +284,32 @@ fn every_scenario_parses() {
 }
 
 #[test]
+fn chat_and_attack_lines_reach_the_input_script() {
+    let head = "experiment x\nstep s\n";
+    let scenario: Scenario =
+        format!("{head}input 3 attack,pick\nchat 5 /say  hi there\ntype 7 /gi\n")
+            .parse()
+            .unwrap();
+    assert_eq!(
+        scenario.steps[0].input_script(),
+        "go 60\n3 attack,pick\nchat 5 /say  hi there\ntype 7 /gi\n"
+    );
+    for bad in [
+        "chat 5",
+        "chat x hi",
+        "chat 5   ",
+        "type 5",
+        "type 5   ",
+        "input 1 hit",
+    ] {
+        assert!(
+            format!("{head}{bad}\n").parse::<Scenario>().is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
 fn a_delayed_item_waits_half_its_round_trip_and_never_passes_an_earlier_one() {
     let samples = parse_trace("# a stall\n400\n\n20 # then a short trip\n").unwrap();
     let mut delay = Delay::new(samples);
@@ -309,4 +354,113 @@ fn each_entity_data_entry_is_one_event_until_a_value_without_a_known_length() {
             "< data self 10 serializer:17",
         ]
     );
+}
+
+fn tee_session(delayed: bool) {
+    let (mut client, proxy_client) = pair();
+    let (mut server, proxy_server) = pair();
+    let mut tee = Tee::new(proxy_client, proxy_server, Vec::new()).unwrap();
+    let advance = |tee: &mut Tee<Vec<u8>>| {
+        for _ in 0..5 {
+            assert!(tee.poll().unwrap(), "both peers stay open");
+        }
+    };
+
+    let mut handshake = Vec::new();
+    ServerboundHandshake {
+        protocol_version: VarInt(772),
+        server_address: Bounded("localhost"),
+        server_port: 25565,
+        intent: Intent::Login,
+    }
+    .encode(&mut handshake)
+    .unwrap();
+    client.send_id(0, &handshake);
+    client.send_id(0, b"hello");
+    advance(&mut tee);
+    server.send_id(3, &[64]);
+    advance(&mut tee);
+    let mut to_server = 0;
+    let mut to_client = 0;
+    if !delayed {
+        to_server += server.received().len();
+        to_client += client.received().len();
+        server.compress_at(64);
+        client.compress_at(64);
+    }
+    server.send_id(2, b"finished");
+    advance(&mut tee);
+    client.send_id(3, &[]);
+    advance(&mut tee);
+    if delayed {
+        to_server += server.received().len();
+        to_client += client.received().len();
+        server.compress_at(64);
+        client.compress_at(64);
+    }
+    client.send_id(3, &[]);
+    advance(&mut tee);
+    let big = vec![7; 300];
+    server.send_id(0x2b, &big);
+    advance(&mut tee);
+    client.send_id(0x2b, b"small");
+    advance(&mut tee);
+
+    to_server += server.received().len();
+    to_client += client.received().len();
+    assert_eq!(to_server, 5, "the server gets what the client sent");
+    assert_eq!(to_client, 3, "the client gets what the server sent");
+
+    let capture = read_capture(&mut tee.into_output().as_slice()).unwrap();
+    let rows: Vec<_> = capture
+        .iter()
+        .map(|record| {
+            (
+                record.direction,
+                record.state,
+                record.protocol,
+                record.packet.first().copied(),
+                record.packet.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            (
+                Direction::Serverbound,
+                State::Handshake,
+                772,
+                Some(0),
+                1 + handshake.len()
+            ),
+            (Direction::Serverbound, State::Login, 772, Some(0), 6),
+            (Direction::Clientbound, State::Login, 772, Some(3), 2),
+            (Direction::Clientbound, State::Login, 772, Some(2), 9),
+            (Direction::Serverbound, State::Login, 772, Some(3), 1),
+            (
+                Direction::Serverbound,
+                State::Configuration,
+                772,
+                Some(3),
+                1
+            ),
+            (Direction::Clientbound, State::Play, 772, Some(0x2b), 301),
+            (Direction::Serverbound, State::Play, 772, Some(0x2b), 6),
+        ]
+    );
+    assert_eq!(
+        capture.get(6).map(|record| &record.packet[1..]),
+        Some(&big[..])
+    );
+}
+
+#[test]
+fn the_tee_records_uncompressed_frames_when_compression_starts_after_login_finished() {
+    tee_session(true);
+}
+
+#[test]
+fn the_tee_records_uncompressed_frames_when_compression_starts_at_setup_compression() {
+    tee_session(false);
 }

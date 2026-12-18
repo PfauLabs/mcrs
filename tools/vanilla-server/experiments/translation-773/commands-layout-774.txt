@@ -1,0 +1,8 @@
+gamerule doDaylightCycle false
+JOIN
+summon zombie_nautilus 2 -60 2 {NoAI:1b,variant:"minecraft:warm"}
+summon nautilus -2 -60 2 {NoAI:1b,Age:-24000,Owner:[I;1,2,3,4]}
+summon camel_husk 2 -60 -2 {NoAI:1b,Tame:1b,Age:-24000}
+WAIT 3
+data get entity @e[type=zombie_nautilus,limit=1] variant
+data get entity @e[type=nautilus,limit=1]

@@ -54,12 +54,7 @@ pub fn run_event_loop(
                         telemetry.kick_flood_total += 1;
                         break;
                     }
-                    match dispatcher.dispatch_for(
-                        conn.raw.login_version(),
-                        state,
-                        pkt.id,
-                        &pkt.payload,
-                    ) {
+                    match dispatcher.dispatch_for(conn.raw.profile(), state, pkt.id, &pkt.payload) {
                         Ok(Some(trigger)) => trigger.raise_arrived(
                             commands.reborrow(),
                             entity,

@@ -1,0 +1,2 @@
+4 interact @70 01 00
+7 interact @70 01 00

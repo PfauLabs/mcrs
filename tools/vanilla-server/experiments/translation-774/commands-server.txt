@@ -1,0 +1,71 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 4 101 4 minecraft:dandelion
+setblock 5 101 4 minecraft:potted_dandelion
+setblock 6 101 4 minecraft:golden_dandelion
+setblock 7 101 4 minecraft:potted_golden_dandelion
+setblock -4 100 4 minecraft:copper_block
+setblock -4 101 4 minecraft:note_block
+setblock -5 101 4 minecraft:note_block
+summon minecraft:cat 3 101 -3 {NoAI:1b,Age:-24000}
+summon minecraft:chicken 3 101 -4 {NoAI:1b}
+summon minecraft:cow 3 101 -5 {NoAI:1b}
+summon minecraft:pig 3 101 -6 {NoAI:1b,Age:-24000}
+summon minecraft:villager 4 101 -3 {NoAI:1b}
+summon minecraft:zombie_villager 4 101 -4 {NoAI:1b,PersistenceRequired:1b}
+summon minecraft:tadpole 4 101 -5 {NoAI:1b}
+summon minecraft:wolf 4 101 -6 {NoAI:1b}
+summon minecraft:frog 5 101 -3 {NoAI:1b}
+summon minecraft:villager -3 101 -3 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bundle",count:1,components:{"minecraft:bundle_contents":[{id:"minecraft:stone",count:1}]}}}]}}
+JOIN
+op Bot
+time set 1000
+WAIT 3
+time add 500
+gamerule advance_time false
+gamerule doDaylightCycle false
+WAIT 3
+gamerule advance_time true
+gamerule doDaylightCycle true
+time of minecraft:overworld pause
+WAIT 2
+time of minecraft:overworld resume
+time of minecraft:overworld rate 2
+WAIT 3
+time of minecraft:overworld rate 1
+time of minecraft:the_end set 300
+WAIT 2
+item replace entity Bot hotbar.0 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",count:1}]]
+item replace entity Bot hotbar.1 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",count:2}]]
+item replace entity Bot hotbar.2 with minecraft:stick[minecraft:jukebox_playable="minecraft:13"]
+item replace entity Bot hotbar.3 with minecraft:goat_horn[minecraft:instrument="minecraft:ponder_goat_horn"]
+item replace entity Bot hotbar.4 with minecraft:stick[minecraft:provides_trim_material="minecraft:gold"]
+item replace entity Bot hotbar.5 with minecraft:stick[minecraft:damage_resistant={types:"#minecraft:is_fire"}]
+item replace entity Bot hotbar.6 with minecraft:shield[minecraft:blocks_attacks={bypassed_by:"#minecraft:bypasses_shield"}]
+item replace entity Bot hotbar.7 with minecraft:shulker_box[minecraft:container=[{slot:0,item:{id:"minecraft:stone",count:1}},{slot:2,item:{id:"minecraft:dirt",count:3}}]]
+item replace entity Bot hotbar.8 with minecraft:crossbow[minecraft:charged_projectiles=[{id:"minecraft:arrow",count:1}]]
+item replace entity Bot inventory.0 with minecraft:stick[minecraft:use_remainder={id:"minecraft:bowl",count:1}]
+item replace entity Bot inventory.1 with minecraft:white_dye
+item replace entity Bot inventory.2 with minecraft:stick[minecraft:custom_name={text:"x",hover_event:{action:"show_item",id:"minecraft:stone",count:1}}]
+item replace entity Bot inventory.3 with minecraft:stick[minecraft:damage_resistant={types:["minecraft:fall","minecraft:lava"]}]
+item replace entity Bot inventory.4 with minecraft:golden_dandelion
+item replace entity Bot inventory.5 with minecraft:iron_spear
+item replace entity Bot inventory.6 with minecraft:stick[minecraft:can_break={predicates:[{blocks:"minecraft:stone"}]}]
+WAIT 1
+data get entity Bot Inventory
+particle minecraft:item{item:{id:"minecraft:stone",count:2}} 0 102 0 0 0 0 0 1 force
+particle minecraft:block{block_state:"minecraft:stone"} 0 102 0 0 0 0 0 1 force
+particle minecraft:pause_mob_growth 0 102 0 0 0 0 0 1 force
+particle minecraft:reset_mob_growth 0 102 0 0 0 0 0 1 force
+playsound minecraft:entity.pig.ambient master Bot 0 101 0
+playsound minecraft:entity.baby_pig.ambient master Bot 0 101 0
+setblock 2 101 2 minecraft:stone
+WAIT 1
+setblock 2 101 2 minecraft:air destroy
+summon minecraft:falling_block 2 106 -2 {BlockState:{Name:"minecraft:sand"},Time:1}
+advancement grant Bot only minecraft:story/root
+recipe give Bot *
+WAIT 3
+tellraw Bot {"nbt":"Pos","entity":"@s","plain":true}
+WAIT 3

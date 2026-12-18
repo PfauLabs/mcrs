@@ -1,0 +1,8 @@
+auto 400
+0 none 0 45
+20 pick
+21 use
+22 none
+30 attack
+32 none
+chat 40 hello

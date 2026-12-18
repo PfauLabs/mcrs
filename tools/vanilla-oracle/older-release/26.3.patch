@@ -1,0 +1,120 @@
+--- a/src/data/java/mcrs/data/CodecGoldens.java
++++ b/src/data/java/mcrs/data/CodecGoldens.java
+@@ -60,32 +60,28 @@
+     private static final Map<String, Golden> GOLDENS = new LinkedHashMap<>();
+ 
+     static {
+-        GOLDENS.put("snbt", NbtGoldens::snbt);
+-        GOLDENS.put("hash_ops", NbtGoldens::hashOps);
+-        GOLDENS.put("nbt_depth", NbtDepthGoldens::depth);
+-        GOLDENS.put("text_vanilla", TextGoldens::vanilla);
+-        GOLDENS.put("text_probe", TextGoldens::probe);
+-        GOLDENS.put("text_nbt", TextGoldens::nbt);
+-        GOLDENS.put("text_wire", TextGoldens::wire);
+         GOLDENS.put("item_plain", ItemGoldens::plain);
+-        GOLDENS.put("item_nested", ItemGoldens::nested);
+-        GOLDENS.put("item_predicate", ItemGoldens::predicate);
+-        GOLDENS.put("item_kinds", ItemGoldens::kinds);
+-        GOLDENS.put("item_holders", ItemGoldens::holders);
+-        GOLDENS.put("item_registry_refs", ItemGoldens::registryRefs);
+-        GOLDENS.put("item_records", ItemGoldens::records);
+-        GOLDENS.put("recipe_packets", PacketGoldens::recipePackets);
+-        GOLDENS.put("particles", PacketGoldens::particles);
+-        GOLDENS.put("inventory_packets", PacketGoldens::inventoryPackets);
+-        GOLDENS.put("join_packets", PacketGoldens::joinPackets);
+-        GOLDENS.put("serverbound_game_packets", PacketGoldens::serverboundGamePackets);
+-        GOLDENS.put("frames", FrameGoldens::frames);
+-        GOLDENS.put("vanilla_player", PlayerGoldens::vanillaPlayer);
+-        GOLDENS.put("registry_values", RegistryGoldens::registryValues);
++        GOLDENS.put("registry_bodies", CodecGoldens::registryBodies);
++        GOLDENS.put("block_facts", BlockFacts::write);
+     }
+ 
+     private CodecGoldens() {}
+ 
++    static RegistryAccess.Frozen loadWorldRegistries(
++        final MultiPackResourceManager resources, final LayeredRegistryAccess<RegistryLayer> initialLayers
++    ) {
++        java.util.List<Registry.PendingTags<?>> staticLayerTags = net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(
++            resources, initialLayers.getLayer(RegistryLayer.STATIC)
++        );
++        RegistryAccess.Frozen worldLoadContext = initialLayers.getAccessForLoading(RegistryLayer.WORLD);
++        java.util.List<net.minecraft.core.HolderLookup.RegistryLookup<?>> worldContextRegistries = net.minecraft.tags.TagLoader.buildUpdatedLookups(worldLoadContext, staticLayerTags);
++        RegistryAccess.Frozen loaded = net.minecraft.resources.RegistryDataLoader.load(
++            resources, worldContextRegistries, net.minecraft.resources.RegistryDataLoader.WORLD_REGISTRIES, net.minecraft.util.Util.backgroundExecutor()
++        ).join();
++        staticLayerTags.forEach(Registry.PendingTags::apply);
++        return loaded;
++    }
++
+     public static void main(final String[] args) {
+         int status;
+         try {
+@@ -112,12 +108,44 @@
+         System.out.println("wrote " + output);
+     }
+ 
++    @SuppressWarnings({"unchecked", "rawtypes"})
++    static void registryBodies(final Path current, final Path output) throws Exception {
++        Map<String, com.mojang.serialization.Codec> codecs = new LinkedHashMap<>();
++        for (net.minecraft.resources.RegistryDataLoader.RegistryData<?> data : net.minecraft.resources.RegistryDataLoader.SYNCHRONIZED_REGISTRIES) {
++            codecs.put(data.key().identifier().toString(), data.elementCodec());
++        }
++        StringBuilder out = new StringBuilder();
++        withSession(session -> {
++            for (String line : Files.readAllLines(current, StandardCharsets.UTF_8)) {
++                String[] parts = line.split(" ");
++                if (parts.length != 3) {
++                    continue;
++                }
++                com.mojang.serialization.Codec codec = codecs.get(parts[0]);
++                String result;
++                if (codec == null) {
++                    result = "no synchronized registry";
++                } else {
++                    Tag tag = net.minecraft.nbt.NbtIo.readAnyTag(
++                        new java.io.DataInputStream(new java.io.ByteArrayInputStream(HEX.parseHex(parts[2]))),
++                        net.minecraft.nbt.NbtAccounter.unlimitedHeap()
++                    );
++                    result = ((com.mojang.serialization.DataResult<?>) codec.parse(session.nbt(), tag))
++                        .error().map(error -> "error " + ((com.mojang.serialization.DataResult.Error<?>) error).message())
++                        .orElse("ok");
++                }
++                out.append(parts[0]).append(' ').append(parts[1]).append(' ').append(result.replace('\n', ' ')).append('\n');
++            }
++        });
++        Files.writeString(output, out.toString(), StandardCharsets.UTF_8);
++    }
++
+     static void withSession(final Body body) throws Exception {
+         try (MultiPackResourceManager resources = new MultiPackResourceManager(
+                 PackType.SERVER_DATA, List.of(ServerPacksSource.createVanillaPackSource().fullResources())
+             )) {
+             LayeredRegistryAccess<RegistryLayer> layers = RegistryLayer.createRegistryAccess();
+-            RegistryAccess.Frozen loaded = BlockDefinitionDumper.loadWorldRegistries(resources, layers);
++            RegistryAccess.Frozen loaded = loadWorldRegistries(resources, layers);
+             RegistryAccess.Frozen access = layers.replaceFrom(RegistryLayer.WORLD, loaded).compositeAccess();
+             BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(access).forEach(pending -> pending.apply());
+             body.write(new Session(
+--- a/src/data/java/mcrs/data/ItemGoldens.java
++++ b/src/data/java/mcrs/data/ItemGoldens.java
+@@ -415,7 +415,18 @@
+         JsonArray out = new JsonArray();
+         JsonArray rows = in.getAsJsonArray(section);
+         for (int index = 0; index < rows.size(); index++) {
+-            out.add(attempt(session, section + " row " + index, rows.get(index).getAsJsonObject(), row));
++            JsonObject source = rows.get(index).getAsJsonObject();
++            try {
++                out.add(attempt(session, section + " row " + index, source, row));
++            } catch (Throwable failure) {
++                JsonObject failed = source.deepCopy();
++                Throwable root = failure;
++                while (root.getCause() != null) {
++                    root = root.getCause();
++                }
++                failed.addProperty("failure", String.valueOf(root.getMessage()));
++                out.add(failed);
++            }
+         }
+         return out;
+     }

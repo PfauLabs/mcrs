@@ -1,6 +1,6 @@
 use crate::received::{Trigger, Triggers};
 use mcrs_minecraft_protocol::table::{Decoded, Table};
-use mcrs_minecraft_protocol::{ConnectionState, LoginVersion, PacketSide};
+use mcrs_minecraft_protocol::{ConnectionState, EndpointProfile, PacketSide};
 use mcrs_minecraft_text::Text;
 use tracing::trace;
 
@@ -11,7 +11,7 @@ pub(crate) type Check =
 pub struct TableCounts {
     table: &'static Table,
     check: Check,
-    login_version: Option<LoginVersion>,
+    login_profile: Option<&'static EndpointProfile>,
     failures: Box<[u64]>,
     unknown: u64,
 }
@@ -21,21 +21,25 @@ impl TableCounts {
         Self {
             table,
             check,
-            login_version: None,
+            login_profile: None,
             failures: vec![0; table.names.len()].into_boxed_slice(),
             unknown: 0,
         }
     }
 
-    pub(crate) fn of_login(version: LoginVersion, table: &'static Table, check: Check) -> Self {
+    pub(crate) fn of_login(
+        profile: &'static EndpointProfile,
+        table: &'static Table,
+        check: Check,
+    ) -> Self {
         Self {
-            login_version: Some(version),
+            login_profile: Some(profile),
             ..Self::new(table, check)
         }
     }
 
-    pub(crate) fn serves(&self, version: LoginVersion, state: ConnectionState) -> bool {
-        self.table.state == state && self.login_version.is_none_or(|own| own == version)
+    pub(crate) fn serves(&self, profile: &EndpointProfile, state: ConnectionState) -> bool {
+        self.table.state == state && self.login_profile.is_none_or(|own| own == profile)
     }
 
     pub fn failures(&self, row: usize) -> u64 {

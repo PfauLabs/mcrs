@@ -1,0 +1,6 @@
+auto 400
+0 none 0 60
+chat 10 /tp @s 0.5 101 0.5 0 60
+40 use 0 60
+300 none 0 60
+330 leave

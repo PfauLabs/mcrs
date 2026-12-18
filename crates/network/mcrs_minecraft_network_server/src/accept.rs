@@ -1,6 +1,7 @@
 use crate::intent::{IntentSettings, handle_intent};
 use crate::proxy_header::read_proxy_header;
 use mcrs_minecraft_network::packet_io::PacketIo;
+use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::SockRef;
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -108,9 +109,9 @@ impl AcceptGate {
     }
 }
 
-pub(crate) async fn start_accept_loop(
+pub(crate) async fn start_accept_loop<X: TransformSelector>(
     accept: AcceptSettings,
-    intent: IntentSettings,
+    intent: IntentSettings<X>,
     listener: TcpListener,
 ) {
     match listener.local_addr() {
@@ -176,8 +177,8 @@ async fn client_behind_proxy<R: AsyncRead + Unpin>(
     }
 }
 
-async fn handle_connection(
-    intent: IntentSettings,
+async fn handle_connection<X: TransformSelector>(
+    intent: IntentSettings<X>,
     stream: tokio::net::TcpStream,
     remote_addr: std::net::SocketAddr,
 ) {

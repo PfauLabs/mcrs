@@ -1,0 +1,6 @@
+6 interact @69 01 00
+12.5 interact @69 01 00
+18 interact @69 01 00
+21 player_input 20
+21.5 interact @19 00 00 01
+23 player_input 00

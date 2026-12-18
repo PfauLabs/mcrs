@@ -1,0 +1,9 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:stone
+fill -10 101 -10 10 110 10 minecraft:air
+fill -1 99 -1 1 99 2 minecraft:stone
+setblock 0 100 1 minecraft:suspicious_sand
+JOIN
+op spec774
+gamemode survival spec774
+item replace entity spec774 hotbar.0 with minecraft:brush

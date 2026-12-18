@@ -1,0 +1,90 @@
+auto 200
+0 none 180 19
+chat 10 /tp @s 0.5 101 0.5 180 19
+30 use 180 19
+32 none
+chat 50 /tp @s 0.5 101 0.5 -90 16
+70 use -90 16
+72 none
+90 close
+chat 110 /tp @s 0.5 101 0.5 90 34
+130 use 90 34
+132 none
+150 shift
+160 none
+chat 180 /tp @s 0.5 101 0.5 0 22
+200 use 0 22
+202 none
+220 shift
+230 none
+chat 250 /gamemode survival
+chat 260 /tp @s 4.5 101 0.5 -90 30
+280 attack -90 30
+282 none
+chat 300 /gamemode spectator
+chat 310 /tp @s 4.5 101 0.5 -90 30
+330 attack -90 30
+332 none
+350 shift
+360 none
+chat 380 /gamemode creative
+chat 390 /item replace entity @s weapon.mainhand with minecraft:golden_dandelion
+chat 400 /tp @s -4.5 101 0.5 90 35
+420 use 90 35
+422 none
+chat 440 /gamemode survival
+chat 445 /clear @s
+chat 450 /item replace entity @s inventory.0 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",count:1}]]
+chat 452 /item replace entity @s inventory.1 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",count:2}]]
+chat 454 /item replace entity @s inventory.2 with minecraft:stick[minecraft:jukebox_playable="minecraft:13"]
+chat 456 /item replace entity @s inventory.3 with minecraft:stick[minecraft:damage_resistant={types:"#minecraft:is_fire"}]
+chat 458 /item replace entity @s inventory.4 with minecraft:stick[minecraft:custom_name={text:"x",hover_event:{action:"show_item",id:"minecraft:stone",count:1}}]
+chat 460 /item replace entity @s inventory.5 with minecraft:stick[minecraft:custom_name={text:"x",hover_event:{action:"show_item",id:"minecraft:stone",count:2}}]
+chat 462 /item replace entity @s inventory.6 with minecraft:shulker_box[minecraft:container=[{slot:0,item:{id:"minecraft:stone",count:1}}]]
+chat 464 /item replace entity @s inventory.7 with minecraft:stick[minecraft:use_remainder={id:"minecraft:bowl",count:1}]
+chat 466 /item replace entity @s inventory.8 with minecraft:goat_horn[minecraft:instrument="minecraft:sing_goat_horn"]
+chat 468 /item replace entity @s inventory.9 with minecraft:stick[minecraft:provides_trim_material="minecraft:gold"]
+chat 470 /item replace entity @s inventory.10 with minecraft:white_dye
+chat 472 /item replace entity @s inventory.11 with minecraft:iron_spear
+chat 474 /item replace entity @s inventory.12 with minecraft:crossbow[minecraft:charged_projectiles=[{id:"minecraft:arrow",count:1}]]
+chat 476 /item replace entity @s inventory.13 with minecraft:shield[minecraft:blocks_attacks={bypassed_by:"#minecraft:bypasses_shield"}]
+chat 478 /item replace entity @s inventory.14 with minecraft:stick[minecraft:custom_name={nbt:"Pos",entity:"@s"}]
+chat 480 /item replace entity @s inventory.15 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:stone",count:1,components:{"minecraft:custom_name":"y"}}]]
+500 inventory
+520 click:9
+530 click:9
+540 click:10
+550 click:10
+560 click:11
+570 click:11
+580 click:12
+590 click:12
+600 click:13
+610 click:13
+620 click:14
+630 click:14
+640 click:15
+650 click:15
+660 click:16
+670 click:16
+680 click:17
+690 click:17
+700 click:18
+710 click:18
+720 click:19
+730 click:19
+740 click:20
+750 click:20
+760 click:21
+770 click:21
+780 click:22
+790 click:22
+800 click:23
+810 click:23
+820 click:24
+830 click:24
+850 close
+chat 860 /data get entity @s Inventory
+chat 870 /execute in minecraft:the_nether run tp @s 0.5 128 0.5
+chat 900 /execute in minecraft:overworld run tp @s 0.5 101 0.5
+940 leave

@@ -1,0 +1,14 @@
+auto 200
+0 none 180 19
+chat 10 /tp @s 0.5 101 0.5 180 19
+30 none 180 19
+40 use 180 19
+42 none 180 19
+60 use 180 19
+62 none 180 19
+chat 80 /tp @s 0.5 101 0.5 -90 16
+90 none -90 16
+100 use -90 16
+102 none -90 16
+120 close
+140 leave

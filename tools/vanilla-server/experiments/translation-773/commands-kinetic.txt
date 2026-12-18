@@ -1,0 +1,10 @@
+gamerule doDaylightCycle false
+difficulty normal
+JOIN
+gamemode survival Bot
+tp Bot 0.5 -60 0.5 0 0
+effect give Bot resistance 60 4 true
+summon husk 0.5 -60 12 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:iron_spear",count:1}}}
+summon husk 6.5 -60 12 {PersistenceRequired:1b,equipment:{mainhand:{id:"minecraft:iron_spear",count:1}}}
+WAIT 25
+data get entity Bot Health

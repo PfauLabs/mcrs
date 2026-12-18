@@ -24,7 +24,7 @@ use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::Decode;
-use mcrs_minecraft_protocol::LoginVersion;
+use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
@@ -266,6 +266,7 @@ fn frame(id: i32, payload: &[u8]) -> ReceivedPacket {
         id,
         payload: bytes::Bytes::copy_from_slice(payload),
         verdict: None,
+        sources: 1,
     }
 }
 
@@ -346,7 +347,7 @@ fn each_loop_counts_only_its_own_connections() {
     let login = |world: &World| {
         world
             .resource::<PacketDispatcher>()
-            .counts_for(LoginVersion::OWN, ConnectionState::Login)
+            .counts_for(EndpointProfile::NATIVE, ConnectionState::Login)
             .unwrap()
             .unknown()
     };

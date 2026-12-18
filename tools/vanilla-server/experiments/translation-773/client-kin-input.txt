@@ -1,0 +1,5 @@
+auto 300
+0 none 0 30
+chat 60 kin
+chat 160 alive
+280 leave

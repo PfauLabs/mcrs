@@ -3,6 +3,7 @@ use crate::mock_connection;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound};
 use mcrs_minecraft_engine_bus::PacketTarget;
+use mcrs_minecraft_protocol::ConnectionState;
 use smallvec::SmallVec;
 
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -202,4 +203,24 @@ fn broadcast_delivered_to_post_transfer_session() {
         2,
         "AllInDim + AllPlayers broadcasts must both reach a session at epoch 2 (broadcasts are not epoch-filtered)"
     );
+}
+
+#[test]
+fn a_broadcast_skips_a_connection_outside_play() {
+    let mut world = build_bridge_world();
+    let dim = Entity::from_raw_u32(9997).expect("nonzero");
+    let playing = spawn_connection(&mut world);
+    let configuring = spawn_connection(&mut world);
+    world
+        .entity_mut(configuring)
+        .insert(ConnectionState::Configuration);
+    register_player(&mut world, playing, dim);
+    register_player(&mut world, configuring, dim);
+
+    write_packet_broadcast(&mut world, PacketTarget::AllPlayers, 1);
+    run_system(&mut world, bridge_outbound);
+
+    let delivered = [playing, configuring]
+        .map(|socket| world.get::<OutboundQueue>(socket).unwrap().total_len());
+    assert_eq!(delivered, [1, 0]);
 }

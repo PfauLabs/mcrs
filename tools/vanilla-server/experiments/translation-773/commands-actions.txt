@@ -1,0 +1,25 @@
+JOIN
+tp Bot 0.5 -60 0.5 0 0
+item replace entity Bot hotbar.0 with iron_spear
+summon iron_golem 0.5 -60 3.2 {NoAI:1b,Silent:1b}
+summon camel -3 -60 0.5 {NoAI:1b}
+summon squid 8 -60 6 {Age:-24000,NoAI:1b}
+summon skeleton 10 -60 6 {NoAI:1b}
+summon nautilus 12 -60 6 {Age:-24000,NoAI:1b}
+give Bot stone[can_break=[{blocks:"minecraft:chest",predicates:{"minecraft:custom_name":{}}}]]
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+item replace entity Bot hotbar.0 with iron_sword
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+item replace entity Bot hotbar.0 with iron_spear
+WAIT 3
+data get entity @e[type=iron_golem,limit=1] Health
+WAIT 4
+data get entity @e[type=iron_golem,limit=1] Health

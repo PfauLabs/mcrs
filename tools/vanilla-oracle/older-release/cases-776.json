@@ -1,0 +1,75 @@
+{
+ "values": [
+  {
+   "kind": "trim",
+   "input": "{\"material\":{\"asset_name\":\"iron\",\"override_armor_assets\":{\"minecraft:iron\":\"iron_darker\"},\"description\":\"Iron\"},\"pattern\":\"minecraft:coast\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":{\"palette_id\":\"minecraft:trim/iron\",\"description\":\"Iron\"},\"pattern\":\"minecraft:coast\"}"
+  },
+  {
+   "kind": "provides_trim_material",
+   "input": "{\"asset_name\":\"quartz\",\"description\":\"Quartz\"}"
+  },
+  {
+   "kind": "pot_decorations",
+   "input": "[\"minecraft:brick\",\"minecraft:angler_pottery_sherd\",\"minecraft:brick\",\"minecraft:arms_up_pottery_sherd\"]"
+  },
+  {
+   "kind": "pot_decorations",
+   "input": "{\"left\":\"minecraft:angler_pottery_sherd\",\"front\":\"minecraft:arms_up_pottery_sherd\"}"
+  },
+  {
+   "kind": "swing_animation",
+   "input": "{\"type\":\"stab\",\"duration\":10}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{\"type\":\"stab\",\"duration\":10}"
+  },
+  {
+   "kind": "map_color",
+   "input": "4603950"
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}"
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":0,\"description\":\"Horn\"}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"on_consume_effects\":[{\"type\":\"minecraft:teleport_randomly\",\"diameter\":8.0}]}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"on_consume_effects\":[{\"type\":\"minecraft:teleport_randomly\",\"diameter\":8.0,\"directional_particles\":true}]}"
+  },
+  {
+   "kind": "death_protection",
+   "input": "{\"death_effects\":[{\"type\":\"minecraft:teleport_randomly\"}]}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":[\"minecraft:swiftness\",\"minecraft:long_swiftness\"]}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":\"minecraft:swiftness\"}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":[\"minecraft:swiftness\",\"minecraft:long_swiftness\"]}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"effects\":{\"contains\":[{\"minecraft:speed\":{}}]}}}}"
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}

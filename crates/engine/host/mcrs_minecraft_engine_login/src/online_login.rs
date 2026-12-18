@@ -169,11 +169,11 @@ impl OnlineStart<'_> {
         let Some(keys) = self.keys.as_deref_mut() else {
             return Err(internal_exception("the server has no login keys"));
         };
-        let version = con.raw.login_version();
+        let version = con.raw.profile();
         let mut rng = rand::rng();
         let exchange = match version.key_form() {
             KeyForm::X25519 => {
-                let protocol = u32::try_from(version.protocol_version())
+                let protocol = u32::try_from(version.protocol())
                     .map_err(|_| internal_exception("the protocol version is negative"))?;
                 let exchange = X25519Exchange::begin(
                     &mut keys.rotating,
@@ -362,7 +362,7 @@ pub(crate) fn complete_key_exchange(
             return;
         }
     };
-    let deferred_keys = match con.raw.login_version().switch_mode() {
+    let deferred_keys = match con.raw.profile().switch_mode() {
         SwitchMode::Immediate => {
             con.raw.switch_cipher_inbound(established.keys.inbound);
             con.raw.switch_cipher_outbound(established.keys.outbound);

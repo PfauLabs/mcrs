@@ -2,6 +2,7 @@ use crate::accept::{AcceptGate, HANDLE_CONNECTION_TIMEOUT};
 use crate::intent::{IntentSettings, handle_intent};
 use mcrs_minecraft_network::certificate_hash_to_hex;
 use mcrs_minecraft_network::packet_io::{ByteStream, PacketIo};
+use mcrs_minecraft_protocol::frame::TransformSelector;
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -84,7 +85,10 @@ pub(crate) fn bind(
     Ok((endpoint, bound, certificate_hash))
 }
 
-pub(crate) async fn start_accept_loop(intent: IntentSettings, endpoint: Endpoint<Server>) {
+pub(crate) async fn start_accept_loop<X: TransformSelector>(
+    intent: IntentSettings<X>,
+    endpoint: Endpoint<Server>,
+) {
     let gate = AcceptGate::new();
 
     loop {
@@ -114,8 +118,8 @@ pub(crate) async fn start_accept_loop(intent: IntentSettings, endpoint: Endpoint
     }
 }
 
-async fn handle_session(
-    intent: IntentSettings,
+async fn handle_session<X: TransformSelector>(
+    intent: IntentSettings<X>,
     incoming: IncomingSession,
     remote_addr: SocketAddr,
 ) -> anyhow::Result<()> {

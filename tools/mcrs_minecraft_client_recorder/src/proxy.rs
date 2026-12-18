@@ -47,8 +47,8 @@ pub(crate) enum Observed {
     Rewritten,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq)]
-enum State {
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(crate) enum State {
     Handshake,
     Status,
     Login,
@@ -56,13 +56,26 @@ enum State {
     Play,
 }
 
-struct Inbound {
-    stream: TcpStream,
-    buffer: BytesMut,
-    outgoing: Vec<u8>,
-    threshold: CompressionThreshold,
-    inflater: Option<Decompress>,
+pub(crate) struct Inbound {
+    pub(crate) stream: TcpStream,
+    pub(crate) buffer: BytesMut,
+    pub(crate) outgoing: Vec<u8>,
+    pub(crate) threshold: CompressionThreshold,
+    pub(crate) inflater: Option<Decompress>,
     state: State,
+}
+
+impl Inbound {
+    pub(crate) fn new(stream: TcpStream) -> Self {
+        Self {
+            stream,
+            buffer: BytesMut::new(),
+            outgoing: Vec::new(),
+            threshold: CompressionThreshold::default(),
+            inflater: None,
+            state: State::Handshake,
+        }
+    }
 }
 
 struct Probe {
@@ -98,17 +111,9 @@ impl Connection {
             stream.set_read_timeout(Some(POLL))?;
             stream.set_nodelay(true)?;
         }
-        let inbound = |stream| Inbound {
-            stream,
-            buffer: BytesMut::new(),
-            outgoing: Vec::new(),
-            threshold: CompressionThreshold::default(),
-            inflater: None,
-            state: State::Handshake,
-        };
         Ok(Self {
-            client: inbound(client),
-            server: inbound(server),
+            client: Inbound::new(client),
+            server: Inbound::new(server),
             stored: CompressionThreshold::default(),
             encoder: PacketEncoder::new(),
             in_bundle: false,
@@ -342,7 +347,7 @@ impl Connection {
     }
 }
 
-fn receive(inbound: &mut Inbound) -> anyhow::Result<bool> {
+pub(crate) fn receive(inbound: &mut Inbound) -> anyhow::Result<bool> {
     let mut chunk = [0; 64 * 1024];
     loop {
         match inbound.stream.read(&mut chunk) {
@@ -368,13 +373,13 @@ fn receive(inbound: &mut Inbound) -> anyhow::Result<bool> {
     }
 }
 
-fn flush(inbound: &mut Inbound) -> anyhow::Result<()> {
+pub(crate) fn flush(inbound: &mut Inbound) -> anyhow::Result<()> {
     inbound.stream.write_all(&inbound.outgoing)?;
     inbound.outgoing.clear();
     Ok(())
 }
 
-fn next_frame(inbound: &mut Inbound) -> anyhow::Result<Option<Bytes>> {
+pub(crate) fn next_frame(inbound: &mut Inbound) -> anyhow::Result<Option<Bytes>> {
     match split_frame(&mut inbound.buffer) {
         Ok(frame) => Ok(Some(frame)),
         Err(error) if error.is_incomplete() => Ok(None),
@@ -391,7 +396,7 @@ fn reframe(
     Ok(split_frame(&mut encoder.take())?)
 }
 
-fn send_frame(outgoing: &mut Vec<u8>, frame: &[u8]) -> anyhow::Result<()> {
+pub(crate) fn send_frame(outgoing: &mut Vec<u8>, frame: &[u8]) -> anyhow::Result<()> {
     VarInt(i32::try_from(frame.len())?).encode(&mut *outgoing)?;
     outgoing.extend_from_slice(frame);
     Ok(())

@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_connection::InboundRateLimit;
 use mcrs_minecraft_engine_connection::NetworkPlugin;
 use mcrs_minecraft_engine_player_state::ClientInfoPlugin;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_network_server::{ForwardingSecret, default_favicon};
+use mcrs_minecraft_network_server::{DisconnectTexts, ForwardingSecret, default_favicon};
 
 use mcrs_minecraft_engine_login::configuration::{ConfigurationStatePlugin, KnownPackOffer};
 use mcrs_minecraft_engine_login::login::{
@@ -35,6 +35,7 @@ pub struct ServerNetworkPlugin {
     pub login: LoginSettings,
     pub forwarding: Option<ForwardingSecret>,
     pub proxy_upstreams: Vec<IpAddr>,
+    pub disconnect: DisconnectTexts,
 }
 
 impl ServerNetworkPlugin {
@@ -71,6 +72,7 @@ impl Default for ServerNetworkPlugin {
             login: LoginSettings::default(),
             forwarding: None,
             proxy_upstreams: Vec::new(),
+            disconnect: DisconnectTexts::default(),
         }
     }
 }
@@ -100,6 +102,7 @@ impl Plugin for ServerNetworkPlugin {
             nbt_budget: self.nbt_budget,
             per_ip_accept_limit: self.forwarding.is_none(),
             proxy_upstreams: self.proxy_upstreams.clone(),
+            disconnect: self.disconnect.clone(),
         });
         app.insert_resource(self.compression_threshold);
         app.add_plugins(LoginPlugin {

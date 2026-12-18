@@ -5,6 +5,7 @@ mod inbound;
 pub mod join;
 mod outbound;
 pub mod packet_io;
+mod session_end;
 mod shared_frames;
 mod writer_signal;
 #[cfg(not(target_family = "wasm"))]
@@ -19,6 +20,7 @@ pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
 #[cfg(not(target_family = "wasm"))]
 pub use crate::outbound::OutboundReceiver;
 pub use crate::packet_io::{Inbound, RawConnection};
+pub use crate::session_end::{DisconnectBodies, EndReason, SendError, WriterReport};
 pub use crate::shared_frames::{SharedAppend, SharedFrames};
 #[cfg(not(target_family = "wasm"))]
 pub use crate::writer_wakes::WriterWakes;
@@ -33,6 +35,7 @@ pub struct ReceivedPacket {
     pub id: i32,
     pub payload: Bytes,
     pub verdict: Option<Verdict>,
+    pub sources: u32,
 }
 
 pub fn certificate_hash_from_hex(hex: &str) -> anyhow::Result<[u8; 32]> {

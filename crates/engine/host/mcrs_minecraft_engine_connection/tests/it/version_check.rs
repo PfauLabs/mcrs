@@ -2,9 +2,10 @@ use crate::support::{handshake, server};
 use bevy_app::FixedPreUpdate;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_connection::{NetworkPlugin, ServerSideConnection};
-use mcrs_minecraft_protocol::PROTOCOL_26_3;
+use mcrs_minecraft_protocol::frame::{TransformSelector, Untranslated};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
+use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -25,23 +26,42 @@ fn refusal(address: SocketAddr, protocol_version: i32, intent: Intent) -> Text {
     })
 }
 
+fn supported_range(selector: &Untranslated) -> String {
+    let first = selector.oldest().first_release();
+    let last = EndpointProfile::NATIVE.last_release();
+    if first == last {
+        first.to_owned()
+    } else {
+        format!("{first} to {last}")
+    }
+}
+
 #[test]
 fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age() {
     let (_app, address) = server(NetworkPlugin {
         accepts_transfers: true,
         ..Default::default()
     });
+    let selector = Untranslated;
     for intent in [Intent::Login, Intent::Transfer] {
-        for (protocol_version, key) in [
+        let mut cases = vec![
             (753, "multiplayer.disconnect.outdated_client"),
+            (771, "multiplayer.disconnect.incompatible"),
             (
                 VERSION.protocol_version + 1,
                 "multiplayer.disconnect.incompatible",
             ),
-        ] {
+        ];
+        if selector
+            .select(EndpointProfile::of(PROTOCOL_26_3).unwrap())
+            .is_none()
+        {
+            cases.push((PROTOCOL_26_3, "multiplayer.disconnect.outdated_client"));
+        }
+        for (protocol_version, key) in cases {
             assert_eq!(
                 refusal(address, protocol_version, intent),
-                Text::translate(key, vec![Text::from(VERSION.name)]),
+                Text::translate(key, vec![Text::text(supported_range(&selector))]),
                 "{intent:?} {protocol_version}"
             );
         }
@@ -49,17 +69,23 @@ fn a_login_under_another_protocol_version_is_refused_with_the_reason_of_its_age(
 }
 
 #[test]
-fn a_login_under_26_3_or_the_own_version_reaches_the_server() {
+fn a_login_under_an_admitted_version_reaches_the_server() {
     let (mut app, address) = server(NetworkPlugin {
         accepts_transfers: true,
         ..Default::default()
     });
+    let selector = Untranslated;
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let handshakes: Vec<_> = [Intent::Login, Intent::Transfer]
         .into_iter()
         .flat_map(|intent| {
-            [PROTOCOL_26_3, VERSION.protocol_version]
-                .map(|protocol_version| (protocol_version, intent))
+            let admitted = selector
+                .select(EndpointProfile::of(PROTOCOL_26_3).unwrap())
+                .map(|_| PROTOCOL_26_3);
+            admitted
+                .into_iter()
+                .chain([VERSION.protocol_version])
+                .map(move |protocol_version| (protocol_version, intent))
         })
         .collect();
     let _peers: Vec<_> = handshakes

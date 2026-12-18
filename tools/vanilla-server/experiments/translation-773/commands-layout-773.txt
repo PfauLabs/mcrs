@@ -1,0 +1,5 @@
+gamerule doDaylightCycle false
+JOIN
+summon camel 2 -60 -2 {NoAI:1b,Tame:1b,Age:-24000}
+summon squid 2 -60 2 {NoAI:1b,Age:-24000}
+WAIT 3

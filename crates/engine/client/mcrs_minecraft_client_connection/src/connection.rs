@@ -126,7 +126,7 @@ pub(crate) fn receive_packets(
                 }
             };
             let trigger = match connection.dispatcher.dispatch_for(
-                connection.raw.login_version(),
+                connection.raw.profile(),
                 state,
                 packet.id,
                 &packet.payload,
@@ -219,7 +219,7 @@ pub(crate) fn flush(
         if let Err(e) = connection.raw.flush() {
             warn!("failed to send to the server: {e}");
         }
-        if connection.raw.disconnected() {
+        if connection.raw.end().is_some() {
             close_connection_later(
                 commands.reborrow(),
                 entity,

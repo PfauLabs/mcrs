@@ -102,6 +102,7 @@ mod tests {
             id,
             payload: Bytes::from(vec![0; size]),
             verdict: None,
+            sources: 1,
         }
     }
 

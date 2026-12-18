@@ -2,15 +2,16 @@
 
 Version: see `assets/minecraft/version.json`.
 
-| Field | 26.3 | 26.4 |
-|-------|------|------|
+| Field | 1.21.7 to 26.3 | 26.4 |
+|-------|----------------|------|
 | Switch mode | immediate switch | acknowledged switch |
 | Key form | RSA form | X25519 form |
 
-This document states the LOGIN state of the game protocol for two versions, 26.3
-and 26.4. mcrs supports both versions on one server and on one client. The
-protocol version in the handshake selects the packet table, the switch mode and
-the key form (LOGIN-VER-002, LOGIN-VER-003).
+This document states the LOGIN state of the game protocol for two forms, the form
+of 26.3 and the form of 26.4. The protocol versions from 772 (1.21.7) to 777 (26.3)
+use the form of 26.3, with the differences of LOGIN-VER-004. The protocol version
+in the handshake selects the packet table, the switch mode and the key form
+(LOGIN-VER-002, LOGIN-VER-003).
 
 This document also states the handshake that leads to LOGIN. The frame format,
 compression and the cipher layer are in `compression.md`. This document states
@@ -156,6 +157,7 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 | `LOGIN-ERR` | errors and edge cases |
 | `LOGIN-SES` | the HTTP calls to the session server, and the account of the client |
 | `LOGIN-SES-DEV` | intentional deviations from the rules of the session calls |
+| `LOGIN-HS-DEV` | intentional deviations from the rules of the handshake |
 
 ### 0.6 Scope
 
@@ -166,7 +168,8 @@ In scope:
 - the login sequences and the switch points;
 - the server inputs that change them;
 - the key exchange of both key forms, with the keys, the digests and the failures;
-- the join request and the has-joined request, and the source of the access token.
+- the join request and the has-joined request, and the source of the access token;
+- the texts of a close by the server, in each state (LOGIN-OTH-005).
 
 Out of scope:
 
@@ -200,14 +203,21 @@ The document names data, never code. It uses these names of the game:
 
 | Version | Protocol version | Hexadecimal |
 |---------|------------------|-------------|
+| 1.21.7, 1.21.8 | `772` | `0x00000304` |
+| 1.21.9, 1.21.10 | `773` | `0x00000305` |
+| 1.21.11 | `774` | `0x00000306` |
+| 26.1, 26.1.1, 26.1.2 | `775` | `0x00000307` |
+| 26.2 | `776` | `0x00000308` |
 | 26.3 | `777` | `0x00000309` |
 | 26.4 | `778` | `0x0000030A` |
 
 - **Behavior:** the client writes its protocol version in the handshake
   (LOGIN-HS-001).
 - **Behavior:** the value of 26.4 is the field `protocol_version` of
-  `assets/minecraft/version.json`. The table gives the value of 26.3, which that
-  file does not hold.
+  `assets/minecraft/version.json`. The table gives the values of the older versions,
+  which that file does not hold.
+- **Behavior:** the name of a protocol version is the first version name of its row.
+  The name of the protocol version `778` is `26.4`.
 
 Provenance: `source_suggested`. Confidence: high.
 
@@ -215,8 +225,8 @@ Provenance: `source_suggested`. Confidence: high.
 
 - **Inputs:** the protocol version in the handshake.
 - **Behavior:**
-  - For `777`, the connection uses the 26.3 packet table, the immediate switch and
-    the RSA form.
+  - For each value from `772` to `777`, the connection uses the 26.3 packet table,
+    the immediate switch and the RSA form, with the differences of LOGIN-VER-004.
   - For the protocol version of 26.4, the connection uses the 26.4 packet table, the
     acknowledged switch and the X25519 form.
   - For another value, the server rejects the login (LOGIN-HS-003).
@@ -224,7 +234,9 @@ Provenance: `source_suggested`. Confidence: high.
   The mode does not change for the life of the connection.
 - **Behavior:** a client uses the mode of the protocol version that it sent.
 - **Invariants:** a vanilla server accepts only its own protocol version. A server
-  that accepts both versions selects the mode per connection.
+  that accepts more than one version selects the mode per connection.
+- **Translated session:** after LOGIN, a session of a version below `778` uses the
+  translation hops of `translation-777.md` and the documents of the lower hops.
 
 Provenance: `source_suggested`. Confidence: high.
 
@@ -236,7 +248,7 @@ Provenance: `source_suggested`. Confidence: high.
 
 | Protocol version | Key form | Rules of the key exchange |
 |------------------|----------|---------------------------|
-| `777` | RSA form | LOGIN-PKT-003, LOGIN-SEQ-005, LOGIN-SW-001 |
+| `772` to `777` | RSA form | LOGIN-PKT-003, LOGIN-SEQ-005, LOGIN-SW-001 |
 | the version of 26.4 | X25519 form | LOGIN-PKT-006, LOGIN-KEY-001 to LOGIN-KEY-007, LOGIN-SW-003 |
 
 - **Behavior:** the server finds the row for the protocol version of the handshake. It
@@ -249,10 +261,39 @@ Provenance: `source_suggested`. Confidence: high.
   (LOGIN-PKT-001, LOGIN-PKT-002). The layouts differ (LOGIN-PKT-003). A key packet that
   has the layout of the other form is a decode error.
 - **Invariants:** a vanilla server accepts only its own protocol version, and so it has
-  only its own key form. A server that accepts both versions has both forms at the
+  only its own key form. A server that accepts both forms has both forms at the
   same time. The two forms share no key and no state.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium.
+
+### LOGIN-VER-004: The protocol versions from 772 to 777
+
+- **Observer:** a client of each version from 1.21.7 to 26.3.
+- **Behavior:** each rule of this document that names 26.3 applies to each protocol
+  version from `772` to `777`. The differences are in this list.
+- **Equal in each version from `772` to `777`:** the packet names and ids of
+  LOGIN-PKT-001 and LOGIN-PKT-002, and the layouts of LOGIN-PKT-003 except
+  `login_finished`. This includes the cookie packets, the RSA form, the profile layout
+  and the host limit of 255 in the handshake.
+- **Layout of `login_finished`:**
+
+| Protocol version | Fields |
+|------------------|--------|
+| `772` to `775` | profile |
+| `776`, `777` | profile; session id: UUID |
+| `778` | profile; session id: UUID; options: Byte (LOGIN-PKT-004) |
+
+- **Behavior:** the client receives `login_finished` in the layout of its protocol
+  version. For `772` to `775`, the client receives no session id.
+- **Switch order:** each version from `772` to `777` uses the immediate switch. The
+  order of the packets is that of LOGIN-SEQ-004, LOGIN-SEQ-005, LOGIN-SW-001 and
+  LOGIN-SW-002.
+- **Text of `login_disconnect`:** the reason is a JSON text in each version. Its
+  content follows the text rules of the hop of each version, for example
+  `translation-772.md`, TR772-TXT-001.
+
+Provenance: `source_suggested`. Reason: the packet tables of these versions have the
+same LOGIN packets, and only `login_finished` changes. Kind: wire. Confidence: medium.
 
 ## 2. Handshake
 
@@ -261,8 +302,8 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 The handshake is the serverbound packet `intention`, id `0x00`, in the HANDSHAKE
 state.
 
-| Field | Type | 26.3 | 26.4 |
-|-------|------|------|------|
+| Field | Type | 772 to 777 | 26.4 |
+|-------|------|------------|------|
 | protocol version | VarInt | | |
 | host | String | at most 255 on read | at most 1024 |
 | port | Unsigned Short | | |
@@ -278,8 +319,8 @@ state.
 
 - **Edge cases:**
   - Another intent value is a decode error. The server closes the connection.
-  - A 26.3 server rejects a host of more than 255 characters. A 26.4 server
-    accepts up to 1024 characters.
+  - A server of a version from 1.21.7 to 26.3 rejects a host of more than 255
+    characters. A 26.4 server accepts up to 1024 characters.
 
 Provenance: `source_suggested`. Confidence: high.
 
@@ -305,12 +346,20 @@ Provenance: `source_suggested`. Confidence: high.
   `login_disconnect` and closes the connection. The reason is:
   - `multiplayer.disconnect.outdated_client` when the version is less than `754`;
   - `multiplayer.disconnect.incompatible` in all other cases.
-- **Behavior:** both reasons have one argument, the name of the server's game
-  version.
+- **Behavior:** both reasons have one argument, a text that names the versions that
+  the server accepts. The text is the name of the lowest version, the word `to`, and
+  the name of the highest version. When the server accepts one version, the text is
+  its name.
+- **Example:** a server that accepts the versions of LOGIN-VER-001 sends
+  `1.21.7 to 26.4`. The name of each version is that of LOGIN-VER-001.
+- **Example:** such a server rejects a client of the protocol version `771`. The reason is
+  `multiplayer.disconnect.incompatible` with the argument `1.21.7 to 26.4`.
 - **Behavior:** when the server accepts the version, the serverbound direction
   also enters the LOGIN state.
 
-Provenance: `source_suggested`. Confidence: high.
+Provenance: `source_suggested` for the keys, `design` for the argument. Reason: an
+owner decision names the range, because the server accepts more than one version.
+Kind: deviation (LOGIN-HS-DEV-001). Confidence: high.
 
 ### LOGIN-HS-004: Connection id filter (26.4 only)
 
@@ -337,8 +386,8 @@ Provenance: `source_suggested`. Confidence: medium.
 
 ### LOGIN-PKT-001: Clientbound packet ids
 
-| Id | 26.3 | 26.4 |
-|----|------|------|
+| Id | 772 to 777 | 26.4 |
+|----|------------|------|
 | `0x00` | `login_disconnect` | `login_disconnect` |
 | `0x01` | `hello` | `key` |
 | `0x02` | `login_finished` | `login_finished` (with `options`) |
@@ -359,8 +408,8 @@ Provenance: 26.4 ids `source_suggested_black_box_confirmed`
 
 ### LOGIN-PKT-002: Serverbound packet ids
 
-| Id | 26.3 | 26.4 |
-|----|------|------|
+| Id | 772 to 777 | 26.4 |
+|----|------------|------|
 | `0x00` | `hello` | `hello` |
 | `0x01` | `key` | `key` |
 | `0x02` | `custom_query_answer` | `custom_query_answer` |
@@ -379,7 +428,8 @@ The layouts are the same in both versions, except where a row names a version.
 | `login_disconnect` | clientbound | reason: String (262144) that holds a JSON text component |
 | `hello` (26.3) | clientbound | server id: String (20); public key: Byte Array; challenge: Byte Array; authenticate: Boolean |
 | `key` (26.4) | clientbound | salt: Long; server id: String (20); server key: Byte Array (384); authenticate: Boolean |
-| `login_finished` 26.3 | clientbound | profile; session id: UUID |
+| `login_finished` 772 to 775 | clientbound | profile |
+| `login_finished` 776, 777 | clientbound | profile; session id: UUID |
 | `login_finished` 26.4 | clientbound | profile; session id: UUID; options: Byte (LOGIN-PKT-004) |
 | `login_compression` (26.3), `setup_compression` (26.4) | clientbound | threshold: VarInt |
 | `custom_query` | clientbound | transaction id: VarInt; channel: Identifier; data: Rest, at most 1048576 bytes |
@@ -838,6 +888,29 @@ Provenance: `source_suggested`. Confidence: high.
 - **Note:** 600 ticks is 30 seconds when the server is not overloaded.
 
 Provenance: `source_suggested`. Confidence: high.
+
+### LOGIN-OTH-005: Close texts
+
+- **Observer:** a player, through the text of the disconnect screen.
+- **Behavior:** when the server closes a session, it sends one disconnect packet with
+  a text, and then closes the connection. In LOGIN, the packet is `login_disconnect`.
+  In CONFIGURATION and PLAY, it is the `disconnect` packet of the state.
+- **Protocol close:** the client sends a frame or a packet that does not decode, or a
+  packet that the state does not have. Other rules give the text: LOGIN-ERR-001,
+  `compression.md` FRAME-009 and `nbt-quota.md` NBQ-REF-002.
+- **Overload close:** the client does not read the bytes of the server fast enough. The
+  text is the literal text `The connection could not keep up with the server.`
+- **Internal close:** the server cannot make a packet for the client. An example is a
+  value that the translation for the version of the client cannot map. The text is the
+  literal text `An internal error of the server closed the connection.`
+- **Configuration:** a user of the library can replace the text of the overload close
+  and of the internal close.
+- **Other closes:** the texts of the other closes are in the rules that state them. For
+  example, see LOGIN-HS-003, LOGIN-OTH-004 and `connection-limits.md` LIM-PKT-002.
+
+Provenance: `design`. Reason: the game has no translation key for these two causes. A
+short literal text tells the player the cause and shows no details of the server. Kind:
+semantic. Confidence: medium.
 
 ## 8. Errors and edge cases
 
@@ -1439,6 +1512,18 @@ log, a packet or a disconnect reason can reach other people. Kind: semantic. Con
   shorter than 5 seconds.
 - **Test:** a stalled connection and a closed connection end as not completed, and no request
   repeats. A test of a slow body is not written.
+
+### LOGIN-HS-DEV-001: Supported range in the version check
+
+- **Rule:** LOGIN-HS-003.
+- **Reference:** the argument of the reason is the name of the one game version of the
+  server.
+- **Reason:** the server accepts more than one version. The name of one version does not
+  tell the player which versions work.
+- **Visible to the client:** yes. The disconnect screen names a range, for example
+  `Incompatible client! Please use 1.21.7 to 26.4`.
+- **Bug reference:** none.
+- **Test:** a differential test ignores the argument of the reason.
 
 ---
 

@@ -13,10 +13,10 @@ use mcrs_minecraft_engine_connection::BridgeTelemetry;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
-use mcrs_minecraft_protocol::LoginVersion;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::login::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
+use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_voxel::ColumnPos;
@@ -220,7 +220,7 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     let mut sockets = Vec::new();
     for threshold in thresholds {
         let (mut raw, rx) = mock_connection::make_mock_raw_connection();
-        raw = raw.with_login_version(LoginVersion::V26_3);
+        raw = raw.with_profile(EndpointProfile::of(PROTOCOL_26_3).unwrap());
         if let Some(threshold) = threshold {
             raw.announce_compression(CompressionThreshold(threshold));
         }

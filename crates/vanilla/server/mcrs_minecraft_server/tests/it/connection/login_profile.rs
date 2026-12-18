@@ -31,7 +31,8 @@ use mcrs_minecraft_protocol::configuration;
 use mcrs_minecraft_protocol::configuration::{
     ServerboundClientInformation, ServerboundFinishConfiguration,
 };
-use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
+use mcrs_minecraft_protocol::decode::PacketDecoder;
+use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::login::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, CustomQuery, LoginCompression,
@@ -44,7 +45,7 @@ use mcrs_minecraft_protocol::uuid::{Uuid, uuid};
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, RawBytes, VarInt, WritePacket,
 };
-use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
+use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_3, SwitchMode};
 use mcrs_minecraft_text::{ItemHover, Text};
 use mcrs_minecraft_vanilla_access::AccessPlugin;
 
@@ -103,12 +104,12 @@ impl Client {
 }
 
 fn connect(app: &mut App) -> Client {
-    connect_with(app, LoginVersion::V26_3)
+    connect_with(app, EndpointProfile::of(PROTOCOL_26_3).unwrap())
 }
 
-fn connect_with(app: &mut App, login_version: LoginVersion) -> Client {
+fn connect_with(app: &mut App, profile: &'static EndpointProfile) -> Client {
     let (raw, outgoing, _inbound) = mock_connection::make_mock_raw_connection_full();
-    let raw = raw.with_login_version(login_version);
+    let raw = raw.with_profile(profile);
     let connection = app
         .world_mut()
         .spawn((
@@ -121,7 +122,7 @@ fn connect_with(app: &mut App, login_version: LoginVersion) -> Client {
         outgoing,
         decoder: PacketDecoder::new(),
         compression: CompressionThreshold::default(),
-        switch_mode: login_version.switch_mode(),
+        switch_mode: profile.switch_mode(),
     }
 }
 
@@ -150,7 +151,7 @@ fn send<P: Encode + Packet>(app: &mut App, client: &Client, packet: &P) {
     packet.encode(&mut data).unwrap();
     let trigger = PacketDispatcher::serverbound()
         .with_play(mcrs_minecraft_engine_edge::GAME_SERVERBOUND)
-        .dispatch_for(LoginVersion::OWN, P::STATE, P::ID, &data)
+        .dispatch_for(EndpointProfile::NATIVE, P::STATE, P::ID, &data)
         .unwrap()
         .unwrap();
     trigger.raise(app.world_mut().commands(), client.connection, data.into());
@@ -238,7 +239,7 @@ fn a_hello_plays_under_the_offline_id_of_its_name_whatever_id_it_carries() {
 #[test]
 fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, LoginVersion::OWN);
+    let mut client = connect_with(&mut app, EndpointProfile::NATIVE);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     let frames = client.received(&mut app);
     assert_eq!(
@@ -272,7 +273,7 @@ fn an_acknowledged_switch_login_compresses_only_after_the_acknowledgement() {
 #[test]
 fn switch_login_timeout_after_login_finished_closes_without_packet() {
     let mut app = server(None);
-    let mut client = connect_with(&mut app, LoginVersion::OWN);
+    let mut client = connect_with(&mut app, EndpointProfile::NATIVE);
     send_hello(&mut app, &client, "Steve", Uuid::new_v4());
     client.received(&mut app);
 
@@ -609,6 +610,7 @@ fn frame<P: Encode + Packet>(packet: &P) -> ReceivedPacket {
         id: P::ID,
         payload: body.into(),
         verdict: None,
+        sources: 1,
     }
 }
 
@@ -675,7 +677,7 @@ fn configuration_frames_sent_with_the_login_acknowledgement_count_no_decode_faul
     assert!(matches!(socket.raw.try_recv(), Ok(None)));
     let counts = app.world().resource::<PacketDispatcher>();
     for state in [ConnectionState::Login, ConnectionState::Configuration] {
-        let counts = counts.counts_for(LoginVersion::OWN, state).unwrap();
+        let counts = counts.counts_for(EndpointProfile::NATIVE, state).unwrap();
         assert_eq!(
             (counts.failures_total(), counts.unknown()),
             (0, 0),

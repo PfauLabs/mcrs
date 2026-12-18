@@ -1,0 +1,7 @@
+JOIN
+WAIT 6
+give spec773 iron_sword[enchantments={"minecraft:lunge":1,"minecraft:sharpness":2}]
+item replace entity spec773 weapon.offhand with iron_sword[enchantments={"minecraft:lunge":3}]
+tellraw @a [{"type":"object","atlas":"minecraft:items","sprite":"item/apple"},{"type":"object","atlas":"minecraft:celestials","sprite":"sun"},{"type":"object","atlas":"minecraft:blocks","sprite":"item/apple"},"x"]
+WAIT 4
+say still here

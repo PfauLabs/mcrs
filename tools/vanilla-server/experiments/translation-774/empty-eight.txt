@@ -1,0 +1,8 @@
+minecraft:wolf_variant - -
+minecraft:pig_variant - -
+minecraft:frog_variant - -
+minecraft:cat_variant - -
+minecraft:cow_variant - -
+minecraft:chicken_variant - -
+minecraft:zombie_nautilus_variant - -
+minecraft:painting_variant - -

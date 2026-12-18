@@ -1,0 +1,10 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:grass_block
+fill -10 101 -10 10 110 10 minecraft:air
+JOIN
+tp Bot 0.5 101 0.5
+WAIT 2
+fill 2 101 2 4 101 2 minecraft:golden_dandelion
+WAIT 1
+setblock 2 101 2 minecraft:air destroy
+WAIT 2

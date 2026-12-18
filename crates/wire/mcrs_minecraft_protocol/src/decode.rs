@@ -1,11 +1,10 @@
-use anyhow::Context;
-use bytes::{Bytes, BytesMut};
+use bytes::BytesMut;
 use flate2::Decompress;
 
 use crate::CompressionThreshold;
 use crate::Decode;
 use crate::VarInt;
-use crate::frame::{decompress, split_frame};
+use crate::frame::{FrameError, PacketFrame, decompress, split_frame};
 
 #[derive(Default)]
 pub struct PacketDecoder {
@@ -31,7 +30,7 @@ impl PacketDecoder {
 
         let mut rest = &packet[..];
         let id = VarInt::decode(&mut rest)
-            .context("failed to decode packet ID")?
+            .map_err(|_| FrameError::MalformedId)?
             .0;
         let body = packet.slice(packet.len() - rest.len()..);
 
@@ -49,12 +48,6 @@ impl PacketDecoder {
     pub fn reserve(&mut self, additional: usize) {
         self.buf.reserve(additional);
     }
-}
-
-#[derive(Clone, Debug)]
-pub struct PacketFrame {
-    pub id: i32,
-    pub body: Bytes,
 }
 
 #[cfg(test)]

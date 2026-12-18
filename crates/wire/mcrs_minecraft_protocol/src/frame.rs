@@ -3,8 +3,7 @@ use derive_more::{From, Into};
 use flate2::{Compress, Compression, Decompress, FlushCompress, FlushDecompress, Status};
 use thiserror::Error;
 
-use crate::Decode;
-use crate::VarInt;
+use crate::{ConnectionState, Decode, EndpointProfile, VarInt};
 
 pub const MAX_FRAME_BODY: usize = 2_097_151;
 
@@ -59,6 +58,8 @@ pub enum FrameError {
     FrameTooLarge { len: usize },
     #[error("the compressor refused the packet")]
     CompressionFailed,
+    #[error("malformed packet id")]
+    MalformedId,
 }
 
 impl FrameError {
@@ -360,6 +361,136 @@ fn check_stream_end(unread: &[u8], inflater: &mut Decompress) -> Result<(), Fram
         Status::StreamEnd if !produced && read == unread.len() => Ok(()),
         _ if produced || read < unread.len() => Err(FrameError::TrailingData),
         _ => Err(FrameError::CorruptStream),
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct PacketFrame {
+    pub id: i32,
+    pub body: Bytes,
+}
+
+pub const MAX_SOURCES_WITHOUT_OUTPUT: u32 = 64;
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum Translated {
+    Unchanged,
+    Written,
+}
+
+#[non_exhaustive]
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub enum CloseClass {
+    Protocol,
+    Internal,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
+#[error("the frame transform failed on packet {id}")]
+pub struct TransformFault {
+    pub id: i32,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
+pub enum Budget {
+    #[error("an output packet does not fit in a frame: {0}")]
+    Output(FrameError),
+    #[error("{count} source frames in a row gave no output")]
+    Sources { count: u32 },
+}
+
+pub trait FrameTransform: Clone + 'static {
+    fn inbound(
+        &mut self,
+        frame: &PacketFrame,
+        out: &mut Vec<PacketFrame>,
+    ) -> Result<Translated, TransformFault>;
+
+    fn outbound(
+        &mut self,
+        packet: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault>;
+
+    fn frame(
+        &mut self,
+        packet: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault>;
+
+    fn disconnect<'a>(
+        &'a mut self,
+        state: ConnectionState,
+        class: CloseClass,
+        native: &'a [u8],
+    ) -> &'a [u8];
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub struct Identity;
+
+impl FrameTransform for Identity {
+    #[inline]
+    fn inbound(
+        &mut self,
+        _frame: &PacketFrame,
+        _out: &mut Vec<PacketFrame>,
+    ) -> Result<Translated, TransformFault> {
+        Ok(Translated::Unchanged)
+    }
+
+    #[inline]
+    fn outbound(
+        &mut self,
+        _packet: &[u8],
+        _records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault> {
+        Ok(Translated::Unchanged)
+    }
+
+    #[inline]
+    fn frame(
+        &mut self,
+        _packet: &[u8],
+        _records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault> {
+        Ok(Translated::Unchanged)
+    }
+
+    #[inline]
+    fn disconnect<'a>(
+        &'a mut self,
+        _state: ConnectionState,
+        _class: CloseClass,
+        native: &'a [u8],
+    ) -> &'a [u8] {
+        native
+    }
+}
+
+pub trait TransformSelector: Clone + Send + Sync + 'static {
+    type Transform: FrameTransform + Send;
+
+    fn select(&self, profile: &'static EndpointProfile) -> Option<Self::Transform>;
+
+    fn oldest(&self) -> &'static EndpointProfile;
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub struct Untranslated;
+
+impl TransformSelector for Untranslated {
+    type Transform = Identity;
+
+    fn select(&self, profile: &'static EndpointProfile) -> Option<Identity> {
+        [EndpointProfile::NATIVE, EndpointProfile::V26_3]
+            .into_iter()
+            .any(|admitted| core::ptr::eq(profile, admitted))
+            .then_some(Identity)
+    }
+
+    fn oldest(&self) -> &'static EndpointProfile {
+        EndpointProfile::V26_3
     }
 }
 

@@ -16,6 +16,7 @@ pub use crate::forwarding_secret::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
     ForwardingSecret, forwarding_query,
 };
+pub use crate::intent::DisconnectTexts;
 pub use crate::listen::{ListenSettings, Listening, PendingAccept, listen};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;

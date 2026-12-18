@@ -1,0 +1,7 @@
+gamerule doDaylightCycle false
+JOIN
+tp Bot 0.5 -60 0.5 0 0
+item replace entity Bot hotbar.0 with iron_spear
+summon iron_golem 0.5 -60 1.6 {NoAI:1b,Silent:1b}
+WAIT 10
+data get entity @e[type=iron_golem,limit=1] Health

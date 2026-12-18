@@ -1,0 +1,15 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:stone
+fill -10 101 -10 10 110 10 minecraft:air
+setblock 2 101 2 minecraft:oak_planks
+JOIN
+tp Bot 0.5 101 0.5
+WAIT 2
+particle minecraft:item{item:{id:"minecraft:diamond"}} 1 102 1 0 0 0 0 1 force
+particle minecraft:block{block_state:"minecraft:oak_planks"} 1 102 1 0 0 0 0 1 force
+particle minecraft:pause_mob_growth 1 102 1 0 0 0 0 1 force
+particle minecraft:reset_mob_growth 1 102 1 0 0 0 0 1 force
+setblock 2 101 2 minecraft:air destroy
+summon minecraft:falling_block 3 105 3 {BlockState:{Name:"minecraft:oak_planks"},NoGravity:1b,Time:1}
+playsound minecraft:entity.pig.ambient master Bot 0.5 101 0.5
+WAIT 3

@@ -1,0 +1,11 @@
+auto 300
+0 none 0 20
+chat 40 slots
+60 inventory
+80 click:10
+90 click:9
+100 click:10
+110 click:10
+130 close
+chat 150 marker-after
+170 leave

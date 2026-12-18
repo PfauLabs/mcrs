@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_network::{Instant, RawConnection, ReceivedPacket};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::LoginVersion;
+use mcrs_minecraft_protocol::EndpointProfile;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
     ChatMode, DisplayedSkinParts, MainArm, ParticleStatus,
@@ -59,6 +59,7 @@ fn frame_at<P: Encode + Packet>(packet: &P, timestamp: Instant) -> ReceivedPacke
         id: P::ID,
         payload: body.into(),
         verdict: None,
+        sources: 1,
     }
 }
 
@@ -90,6 +91,7 @@ fn raw_frame(id: i32) -> ReceivedPacket {
         id,
         payload: Bytes::new(),
         verdict: None,
+        sources: 1,
     }
 }
 
@@ -103,7 +105,7 @@ fn counted_faults(world: &World) -> Vec<String> {
             configuration_serverbound::NAMES,
         ),
     ] {
-        let table = counts.counts_for(LoginVersion::OWN, state).unwrap();
+        let table = counts.counts_for(EndpointProfile::NATIVE, state).unwrap();
         for (row, name) in names.iter().enumerate() {
             if table.failures(row) > 0 {
                 faults.push(format!("{state:?} {name}: {}", table.failures(row)));
@@ -231,6 +233,7 @@ fn a_login_and_configuration_sent_in_one_burst_reaches_the_game_state() {
         id: ServerboundHello::ID,
         payload: Bytes::from(hello),
         verdict: None,
+        sources: 1,
     })
     .unwrap();
     tx.try_send(frame(&ServerboundLoginAcknowledged)).unwrap();

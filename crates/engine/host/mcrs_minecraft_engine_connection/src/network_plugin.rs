@@ -8,8 +8,9 @@ use bevy_ecs::world::{Mut, World};
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::{RawConnection, certificate_hash_to_hex};
-use mcrs_minecraft_network_server::{ListenSettings, default_favicon, listen};
+use mcrs_minecraft_network_server::{DisconnectTexts, ListenSettings, default_favicon, listen};
 use mcrs_minecraft_protocol::ConnectionState;
+use mcrs_minecraft_protocol::frame::Untranslated;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
@@ -33,6 +34,7 @@ pub struct NetworkPlugin {
     pub nbt_budget: NbtBudget,
     pub per_ip_accept_limit: bool,
     pub proxy_upstreams: Vec<IpAddr>,
+    pub disconnect: DisconnectTexts,
 }
 
 impl Default for NetworkPlugin {
@@ -50,6 +52,7 @@ impl Default for NetworkPlugin {
             nbt_budget: NbtBudget::default(),
             per_ip_accept_limit: true,
             proxy_upstreams: Vec::new(),
+            disconnect: DisconnectTexts::default(),
         }
     }
 }
@@ -102,6 +105,8 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
             enable_status: plugin.enable_status,
             per_ip_accept_limit: plugin.per_ip_accept_limit,
             proxy_upstreams: plugin.proxy_upstreams.clone(),
+            disconnect: plugin.disconnect.clone(),
+            selector: Untranslated,
         },
         runtime.handle(),
     )?;

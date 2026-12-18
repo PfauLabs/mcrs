@@ -1,0 +1,38 @@
+gamerule doDaylightCycle false
+JOIN
+WAIT 3
+summon wolf 3 -60 3
+summon bee 5 -60 3
+summon zombie 4 -60 5 {NoAI:1b,Silent:1b}
+WAIT 1
+damage @e[type=wolf,limit=1] 1 minecraft:mob_attack by @e[type=zombie,limit=1]
+damage @e[type=bee,limit=1] 1 minecraft:mob_attack by @e[type=zombie,limit=1]
+WAIT 1
+data get entity @e[type=wolf,limit=1]
+data get entity @e[type=bee,limit=1]
+time query gametime
+worldborder warning time 20
+WAIT 1
+worldborder warning time 20s
+WAIT 1
+worldborder set 100 10
+WAIT 1
+worldborder set 200 10s
+WAIT 1
+give Bot apple[consumable={animation:"spear"}]
+WAIT 1
+give Bot apple[consumable={animation:"trident"}]
+WAIT 1
+give Bot stone[can_place_on={blocks:"minecraft:stone"},can_break=[{blocks:"minecraft:chest",nbt:"{a:1b}",state:{facing:"north"},components:{"minecraft:custom_name":"x"},predicates:{"minecraft:damage":{durability:1}}}]]
+WAIT 1
+summon block_display 6 -60 0 {transformation:{translation:[1f,0f,0f],left_rotation:[0f,0f,0.7071f,0.7071f],scale:[1f,1f,1f],right_rotation:[0f,0f,0f,1f]},block_state:{Name:"minecraft:stone"}}
+summon camel_husk 8 -60 0 {Age:-24000}
+summon parched 9 -60 2
+summon nautilus 10 -60 4 {Age:-24000}
+summon zombie_nautilus 12 -60 4
+WAIT 20
+data get entity @e[type=wolf,limit=1]
+time query gametime
+WAIT 15
+data get entity @e[type=wolf,limit=1]
+time query gametime

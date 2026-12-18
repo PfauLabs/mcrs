@@ -1,9 +1,10 @@
 use crate::accept::{self, AcceptSettings};
-use crate::intent::IntentSettings;
+use crate::intent::{DisconnectTexts, IntentSettings};
 use crate::status::{StatusFrames, StatusPlayers, StatusSettings};
 use crate::{lan, webtransport};
 use bytes::Bytes;
 use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_protocol::frame::TransformSelector;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::net::{IpAddr, SocketAddr};
 use tokio::net::TcpListener;
@@ -14,7 +15,7 @@ use tracing::{info, warn};
 use wtransport::Endpoint;
 use wtransport::endpoint::endpoint_side::Server;
 
-pub struct ListenSettings {
+pub struct ListenSettings<S: TransformSelector> {
     pub address: SocketAddr,
     pub announce_on_lan: bool,
     pub max_players: u32,
@@ -25,30 +26,32 @@ pub struct ListenSettings {
     pub enable_status: bool,
     pub per_ip_accept_limit: bool,
     pub proxy_upstreams: Vec<IpAddr>,
+    pub disconnect: DisconnectTexts,
+    pub selector: S,
 }
 
-pub struct Listening {
+pub struct Listening<S: TransformSelector> {
     pub address: SocketAddr,
     pub webtransport_address: SocketAddr,
     pub certificate_hash: [u8; 32],
-    pub connections: Receiver<Box<RawConnection>>,
+    pub connections: Receiver<Box<RawConnection<S::Transform>>>,
     pub status: StatusFrames,
-    pub accept: PendingAccept,
+    pub accept: PendingAccept<S>,
 }
 
-pub struct PendingAccept {
+pub struct PendingAccept<S: TransformSelector> {
     runtime: Handle,
     listener: TcpListener,
     endpoint: Endpoint<Server>,
     accept: AcceptSettings,
-    intent: IntentSettings,
+    intent: IntentSettings<S>,
     bound: SocketAddr,
     announce_on_lan: bool,
     motd: String,
-    connections: Sender<Box<RawConnection>>,
+    connections: Sender<Box<RawConnection<S::Transform>>>,
 }
 
-impl PendingAccept {
+impl<S: TransformSelector> PendingAccept<S> {
     pub fn start(self) {
         let _guard = self.runtime.enter();
         tokio::spawn(webtransport::start_accept_loop(
@@ -98,7 +101,10 @@ fn bind_listener(address: SocketAddr) -> std::io::Result<std::net::TcpListener> 
     Ok(socket.into())
 }
 
-pub fn listen(settings: ListenSettings, runtime: &Handle) -> anyhow::Result<Listening> {
+pub fn listen<S: TransformSelector>(
+    settings: ListenSettings<S>,
+    runtime: &Handle,
+) -> anyhow::Result<Listening<S>> {
     let std_listener = bind_listener(settings.address)?;
     let bound = std_listener.local_addr()?;
     let listener = {
@@ -123,6 +129,8 @@ pub fn listen(settings: ListenSettings, runtime: &Handle) -> anyhow::Result<List
         accepts_transfers: settings.accepts_transfers,
         status: status_recv,
         connections: connections_send.clone(),
+        disconnect: settings.disconnect.bodies()?,
+        selector: settings.selector,
     };
     let accept = AcceptSettings {
         per_ip_limit: settings.per_ip_accept_limit,

@@ -7,6 +7,7 @@ mod proxy;
 mod scenario;
 mod session;
 mod stack_text;
+mod tee;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,11 @@ const SERVER_PORT: u16 = 25568;
 )]
 fn main() -> anyhow::Result<()> {
     let arguments: Vec<String> = env::args().skip(1).collect();
+    if let [tee, rest @ ..] = arguments.as_slice()
+        && tee == "tee"
+    {
+        return tee::run(rest);
+    }
     let usage =
         "usage: mcrs_minecraft_client_recorder SCENARIO SERVER_DIRECTORY OUT_DIRECTORY [TRACE]";
     let [scenario, server, out, rest @ ..] = arguments.as_slice() else {

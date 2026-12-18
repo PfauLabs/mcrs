@@ -1,0 +1,18 @@
+forceload add -16 -16 16 16
+fill -10 100 -10 10 100 10 minecraft:stone
+fill -10 101 -10 10 110 10 minecraft:air
+summon minecraft:armor_stand 0.5 101 -1.5 {NoGravity:1b}
+summon minecraft:villager -1.5 101 0.5 {NoAI:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:1},sell:{id:"minecraft:bread",count:1},maxUses:9}]}}
+summon minecraft:oak_boat 0.5 101 2.5
+summon minecraft:pig 2.5 101 0.5 {NoAI:1b}
+summon minecraft:cow 2.5 101 2.5 {NoAI:1b}
+JOIN
+op Bot
+tp Bot 0.5 101 0.5
+item replace entity Bot weapon.mainhand with minecraft:diamond_helmet
+WAIT 6
+gamemode survival Bot
+item replace entity Bot weapon.mainhand with minecraft:bucket 2
+WAIT 6
+gamemode spectator Bot
+WAIT 8

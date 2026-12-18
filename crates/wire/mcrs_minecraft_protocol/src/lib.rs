@@ -22,20 +22,22 @@ pub mod common;
 pub mod configuration;
 pub mod decode;
 pub mod encode;
+mod endpoint_profile;
 pub mod frame;
 pub mod game;
 pub mod handshake;
 pub mod login;
 pub mod login_26_3;
-mod login_version;
 mod packet;
 pub mod status;
 pub mod table;
 
 pub use decode::PacketDecoder;
 pub use encode::{PacketEncoder, RECORD_LENGTH_BYTES, WritePacket, write_record};
+pub use endpoint_profile::{
+    EndpointProfile, KeyForm, PROTOCOL_26_1, PROTOCOL_26_2, PROTOCOL_26_3, SwitchMode,
+};
 pub use frame::CompressionThreshold;
-pub use login_version::{KeyForm, LoginVersion, PROTOCOL_26_3, SwitchMode};
 pub use mcrs_minecraft_wire::{
     Bounded, Context, Decode, Encode, Error, ErrorKind, RawBytes, Result, VarInt, VarLong,
 };

@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol::login::{
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Encode, Packet, VarInt, WritePacket};
-use mcrs_minecraft_protocol::{LoginVersion, SwitchMode};
+use mcrs_minecraft_protocol::{EndpointProfile, SwitchMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundCommandSuggestions, ClientboundCommands,
@@ -173,7 +173,7 @@ pub(crate) enum Signal {
 
 pub(crate) async fn log_in(address: SocketAddr, name: &str) -> anyhow::Result<Login> {
     let mut io = PacketIo::connect(address).await?;
-    let switch_mode = LoginVersion::OWN.switch_mode();
+    let switch_mode = EndpointProfile::NATIVE.switch_mode();
     io.send_packet(&ServerboundHandshake {
         protocol_version: VarInt(VERSION.protocol_version),
         server_address: Bounded(address.ip().to_string().as_str()),

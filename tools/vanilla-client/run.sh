@@ -10,18 +10,21 @@ if [ "${MINECRAFT_EULA:-}" != true ]; then
     echo "Read https://aka.ms/MinecraftEULA; setting MINECRAFT_EULA=true states the acceptance." >&2
     exit 3
 fi
-[ $# -ge 2 ] || { echo "usage: $0 SERVER INPUT_FILE [MAX_FPS]" >&2; exit 2; }
+[ $# -ge 2 ] || { echo "usage: [VANILLA_RELEASE=ID] $0 SERVER INPUT_FILE [MAX_FPS]" >&2; exit 2; }
 server=$1 input=$2 max_fps=${3:-260} minimize=$([ $# -ge 3 ] && echo false || echo true)
+name=${VANILLA_CLIENT_NAME:-Recorder}
+[[ $name =~ ^[A-Za-z0-9_]{3,16}$ ]] || { echo "VANILLA_CLIENT_NAME must be 3 to 16 letters, digits or _" >&2; exit 2; }
 
-release="$root/crates/data/registry/mcrs_minecraft_client_jar/src/release.json"
-id=$(jq -r '.id' "$release")
+resolve_release || exit 2
+id=$release_id
 work="$root/target/vanilla-client/$id"
 libraries="$root/target/vanilla-client/libraries"
 assets="$root/target/vanilla-client/assets"
-mkdir -p "$work" "$libraries" "$assets/indexes" "$assets/objects"
+mkdir -p "$work" "$libraries" "$assets/indexes" "$assets/objects" \
+    "$work/natives/lwjgl" "$work/natives/jna" "$work/natives/netty"
 
 package="$work/$id.json"
-fetch_verified "$package" "$(jq -r '.json.url' "$release")" "$(jq -r '.json.sha1' "$release")" || exit 2
+fetch_verified "$package" "$package_url" "$package_sha1" || exit 2
 fetch_verified "$work/client.jar" \
     "$(jq -r '.downloads.client.url' "$package")" \
     "$(jq -r '.downloads.client.sha1' "$package")" \
@@ -51,18 +54,33 @@ done | xargs -P 16 -n 1 sh -c '
         { rm -f "$dir/$hash"; echo "bad asset $hash" >&2; exit 255; }
 ' "$assets"
 
-agent="$root/target/vanilla-client/input-agent.jar"
-classes="$root/target/vanilla-client/agent-classes"
+mappings=
+if jq -e '.downloads.client_mappings' "$package" >/dev/null; then
+    mappings="$work/client_mappings.txt"
+    fetch_verified "$mappings" \
+        "$(jq -r '.downloads.client_mappings.url' "$package")" \
+        "$(jq -r '.downloads.client_mappings.sha1' "$package")" \
+        "$(jq -r '.downloads.client_mappings.size' "$package")" || exit 2
+    agent_source="$here/agent-mapped"
+    agent_classpath=
+else
+    agent_source="$here/agent"
+    agent_classpath=$classpath
+fi
+game="$work/game"
+[ "$name" = Recorder ] || game="$work/game-$name"
+agent="$game/input-agent.jar"
+classes="$game/agent-classes"
 rm -rf "$classes"
 mkdir -p "$classes"
-javac --release 25 -cp "$classpath" -d "$classes" "$here"/agent/mcrs/input/*.java
+javac --release 25 ${agent_classpath:+-cp "$agent_classpath"} -d "$classes" "$agent_source"/mcrs/input/*.java
 printf 'Premain-Class: mcrs.input.Agent\n' >"$classes/manifest.txt"
 jar --create --file "$agent" --manifest "$classes/manifest.txt" -C "$classes" mcrs
+data_version=$(unzip -p "$work/client.jar" version.json | jq -r '.world_version')
 
-game="$work/game"
 mkdir -p "$game"
 cat >"$game/options.txt" <<EOF
-version:5127
+version:$data_version
 onboardAccessibility:false
 skipMultiplayerWarning:true
 joinedFirstServer:true
@@ -82,11 +100,11 @@ cd "$game"
 SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 exec java \
     -XstartOnFirstThread -Xmx2G -XX:+UseZGC \
     --enable-native-access=ALL-UNNAMED --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
-    -Dorg.lwjgl.system.SharedLibraryExtractPath="$work/natives/lwjgl" \
-    -Djna.tmpdir="$work/natives/jna" -Dio.netty.native.workdir="$work/natives/netty" \
-    -Dmcrs.minimize="$minimize" -javaagent:"$agent"="$input" \
+    -Dorg.lwjgl.system.SharedLibraryExtractPath="$game/natives/lwjgl" \
+    -Djna.tmpdir="$game/natives/jna" -Dio.netty.native.workdir="$game/natives/netty" \
+    -Dmcrs.minimize="$minimize" -Dmcrs.mappings="$mappings" -javaagent:"$agent"="$input" \
     -cp "$classpath" "$(jq -r '.mainClass' "$package")" \
-    --username Recorder --version "$id" --gameDir "$game" --assetsDir "$assets" \
+    --username "$name" --version "$id" --gameDir "$game" --assetsDir "$assets" \
     --assetIndex "$index_id" --uuid 00000000-0000-3000-8000-000000000000 --accessToken 0 \
     --clientId 0 --xuid 0 --versionType snapshot --width 427 --height 240 \
     --quickPlayMultiplayer "$server"

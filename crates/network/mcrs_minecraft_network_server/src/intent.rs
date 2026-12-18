@@ -1,14 +1,14 @@
 use bytes::Bytes;
-use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_network::packet_io::{ByteStream, Inbound, PacketIo};
+use mcrs_minecraft_network::{DisconnectBodies, RawConnection};
 use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::LoginVersion;
+use mcrs_minecraft_protocol::frame::{CloseClass, TransformSelector};
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::status::PingRequest;
 use mcrs_minecraft_protocol::status::PongResponse;
+use mcrs_minecraft_protocol::{EndpointProfile, configuration, game};
 use mcrs_minecraft_text::Text;
 use std::time::Duration;
 use tokio::sync::mpsc::Sender;
@@ -17,20 +17,84 @@ use tokio::time::timeout;
 use tracing::debug;
 
 #[derive(Clone)]
-pub(crate) struct IntentSettings {
+pub(crate) struct IntentSettings<S: TransformSelector> {
     pub(crate) enable_status: bool,
     pub(crate) accepts_transfers: bool,
     pub(crate) status: watch::Receiver<Bytes>,
-    pub(crate) connections: Sender<Box<RawConnection>>,
+    pub(crate) connections: Sender<Box<RawConnection<S::Transform>>>,
+    pub(crate) disconnect: DisconnectBodies,
+    pub(crate) selector: S,
 }
 
-fn unsupported_version_reason(protocol_version: i32) -> Text {
-    let key = if protocol_version < 754 {
+#[derive(Clone, Debug)]
+pub struct DisconnectTexts {
+    pub protocol: Text,
+    pub internal: Text,
+}
+
+impl Default for DisconnectTexts {
+    fn default() -> Self {
+        Self {
+            protocol: Text::translate(
+                "disconnect.genericReason",
+                vec![Text::text("Malformed packet")],
+            ),
+            internal: Text::translate(
+                "disconnect.genericReason",
+                vec![Text::text("Internal server error")],
+            ),
+        }
+    }
+}
+
+impl DisconnectTexts {
+    pub(crate) fn bodies(&self) -> anyhow::Result<DisconnectBodies> {
+        let mut bodies = DisconnectBodies::default();
+        for (class, text) in [
+            (CloseClass::Protocol, &self.protocol),
+            (CloseClass::Internal, &self.internal),
+        ] {
+            let json = serde_json::to_string(text)?;
+            bodies = bodies
+                .with(
+                    class,
+                    &ClientboundLoginDisconnect {
+                        reason: Bounded(&json),
+                    },
+                )?
+                .with(
+                    class,
+                    &configuration::ClientboundDisconnect {
+                        reason: text.clone(),
+                    },
+                )?
+                .with(
+                    class,
+                    &game::ClientboundDisconnect {
+                        reason: text.clone(),
+                    },
+                )?;
+        }
+        Ok(bodies)
+    }
+}
+
+const OUTDATED_BELOW: i32 = 754;
+
+fn unsupported_version_reason(selector: &impl TransformSelector, protocol_version: i32) -> Text {
+    let oldest = selector.oldest();
+    let native = EndpointProfile::NATIVE;
+    let key = if protocol_version < OUTDATED_BELOW {
         "multiplayer.disconnect.outdated_client"
     } else {
         "multiplayer.disconnect.incompatible"
     };
-    Text::translate(key, vec![Text::from(VERSION.name)])
+    let range = if oldest.first_release() == native.last_release() {
+        native.last_release().to_owned()
+    } else {
+        format!("{} to {}", oldest.first_release(), native.last_release())
+    };
+    Text::translate(key, vec![Text::text(range)])
 }
 
 const REFUSAL_CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
@@ -53,8 +117,8 @@ async fn close_gracefully<S: ByteStream>(io: PacketIo<S>) {
     }
 }
 
-pub(crate) async fn handle_intent<S: ByteStream>(
-    settings: IntentSettings,
+pub(crate) async fn handle_intent<S: ByteStream, X: TransformSelector>(
+    settings: IntentSettings<X>,
     mut io: PacketIo<S>,
     remote_addr: std::net::SocketAddr,
 ) -> anyhow::Result<()> {
@@ -89,12 +153,24 @@ pub(crate) async fn handle_intent<S: ByteStream>(
             refuse_login(io, &reason).await?;
         }
         Intent::Login | Intent::Transfer => {
-            let Some(login_version) = LoginVersion::of(protocol_version) else {
-                return refuse_login(io, &unsupported_version_reason(protocol_version)).await;
+            let Some((profile, transform)) = EndpointProfile::of(protocol_version)
+                .and_then(|profile| Some((profile, settings.selector.select(profile)?)))
+            else {
+                let reason = unsupported_version_reason(&settings.selector, protocol_version);
+                return refuse_login(io, &reason).await;
             };
-            let raw_connection =
-                io.into_raw_connection(remote_addr, login_version, Inbound::FromClient);
-            settings.connections.send(Box::new(raw_connection)).await?;
+            let raw_connection = io.into_raw_connection(
+                remote_addr,
+                profile,
+                Inbound::FromClient,
+                transform,
+                Some(settings.disconnect),
+            );
+            settings
+                .connections
+                .send(Box::new(raw_connection))
+                .await
+                .map_err(|_| anyhow::anyhow!("the connection receiver is closed"))?;
         }
     }
     Ok(())

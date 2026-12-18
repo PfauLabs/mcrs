@@ -4,6 +4,7 @@ assets/mcrs/block_definition/** linguist-generated
 assets/mcrs/item_definition/** linguist-generated
 assets/mcrs/registry_definition/** linguist-generated
 assets/mcrs/protocol_translation/** linguist-generated
+crates/wire/mcrs_minecraft_protocol/generated/** linguist-generated
 crates/**/src/*_keys.rs linguist-generated
 crates/**/mcrs_minecraft_keys/src/** linguist-generated
 crates/**/mcrs_minecraft_registry_catalog/src/** linguist-generated

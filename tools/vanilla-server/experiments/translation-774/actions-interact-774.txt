@@ -1,0 +1,16 @@
+3.0 interact @5 02 000000003f8240b83e800000 00 00
+3.01 interact @5 00 00 00
+4.0 interact @139 02 be998c7e3f90f90900000000 00 00
+4.01 interact @139 00 00 00
+5.0 container_close 01
+6.0 interact @89 02 3edd2f1b3f10000000000000 00 00
+6.01 interact @89 00 00 00
+7.0 player_input 20
+7.3 player_input 00
+9.0 interact @30 02 3e6666663ec12d7700000000 00 00
+9.01 interact @30 00 00 00
+10.5 interact @100 01 00
+15.0 interact @100 01 00
+16.0 player_input 20
+16.3 player_input 00
+17.0 client_command 02
