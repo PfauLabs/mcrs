@@ -37,6 +37,11 @@ also states the entities that a selector finds when a command runs.
 - **Bounds**: a pair of an optional minimum and an optional maximum (ARG-ENT-007).
 - **Selector permission**: the atom `minecraft:commands/entity_selectors`
   (`command-permissions.md`, PERM-CHECK-003).
+- **Loaded chunk**, **ticking chunk**: as `command-execute.md`, section 0.1, defines them, for
+  each dimension of the server.
+- **Living entity**: an entity that has health, for example a mob, a player or an armor stand.
+- **Candidate**: an entity that a search for entities can test (ARG-ENT-022).
+- **Alive**: the state that the alive test of `@e` and `@n` requires (ARG-ENT-023).
 
 ### 0.2 Provenance and confidence
 
@@ -445,12 +450,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   1. If the selector does not include entities, find players (ARG-ENT-014).
   2. A name selector: the online player whose name equals the name without regard to case, or
      nothing.
-  3. A UUID selector: the entity with that UUID in any dimension, if its type is enabled.
+  3. A UUID selector: the candidate (ARG-ENT-022) with that UUID in any dimension, if its type
+     is enabled.
   4. `@s`: the entity of the source, if it passes every test of the options, the box test and
      the distance test. Otherwise nothing.
-  5. Otherwise: find each entity that passes all tests, in the dimension of the source when the
-     selector is world limited, or in every dimension in the dimension order (ARG-ENT-019). Put
-     the entities in the order of the selector, and keep the first maximum results.
+  5. Otherwise: find each candidate (ARG-ENT-022) that passes all tests, in the dimension of the
+     source when the selector is world limited, or in every dimension in the dimension order
+     (ARG-ENT-019). Put the entities in the order of the selector, and keep the first maximum
+     results.
 - **Tests:**
   - the alive test and the tests of the options (ARG-ENT-015);
   - the type limit, and the type is enabled;
@@ -502,7 +509,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 | `scores` | each objective exists, the entity has a score in it, and the score is in the bounds |
 | `advancements` | it is a player, and each advancement exists and its progress matches |
 | `predicate` | the loot predicate passes, with the entity as `this` and its position as `origin`; the inverse when `!`. When the loot predicate does not exist, the search fails (ARG-ENT-017) |
-| alive, for `@e` and `@n` | the entity is alive |
+| alive, for `@e` and `@n` | the entity is alive (ARG-ENT-023) |
 
 The saved data for `nbt` is the data of the entity without its id. For a player, it also has
 `SelectedItem` with the selected item when that item is not empty.
@@ -628,6 +635,62 @@ in the Overworld at `800 64 -160`, run
 `execute in minecraft:the_end if entity @s[distance=..1]`. The reply is
 `commands.execute.conditional.pass`.
 
+### ARG-ENT-022: The candidates of a search for entities
+
+- **Behavior:**
+  - The candidates of a dimension are the entities that the server has loaded in a loaded chunk
+    of that dimension. A loaded chunk that is not a ticking chunk also holds candidates.
+  - An entity of each type is a candidate. Examples are a mob, a player, an item entity, an
+    experience orb, a falling block, a projectile, a display entity and a marker. No type and no
+    group of types is excluded.
+  - An entity in a chunk that is not a loaded chunk is not a candidate. The search does not load
+    a chunk.
+  - An entity that the server removed is not a candidate.
+  - An ender dragon is one candidate. Its parts are not candidates (ARG-ENT-DEV-009).
+  - A search for players (ARG-ENT-014) tests only the online players, not the candidates.
+- **Postconditions:**
+  - The option `type` only removes candidates. It never adds a candidate, and it never changes a
+    search for players into a search for entities. Thus `@a[type=minecraft:item]` and
+    `@r[type=minecraft:item]` find nothing.
+  - `@e[type=minecraft:item]` finds each item entity that passes the other tests.
+  - The type of a candidate does not change the order or the distance. ARG-ENT-013, ARG-ENT-019
+    and ARG-ENT-020 apply to every candidate. The distance is measured to the position of the entity.
+  - The box test uses the bounding box of the entity. A marker and a display entity have an
+    empty bounding box (ARG-ENT-013, box test).
+  - The commands that read the argument act on a candidate of each type. `kill` removes a
+    candidate that is not a living entity at once (`command-kill.md`, CMD-KILL-004).
+    `data get entity` reads the entity data of a candidate of each type (`command-data.md`,
+    CMD-DATA-002).
+- **Edge cases:**
+  - `summon minecraft:item` with no `Item` field makes no item entity (`item-entity.md`,
+    IEN-DAT-004). Thus a later `execute if entity @e[type=minecraft:item]` does not find one.
+  - The column next to a forced column is a loaded chunk, but not a ticking chunk
+    (`command-forceload.md`, CMD-FL-004). An entity in that column is a candidate.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment ARG-ENT-E2.
+
+### ARG-ENT-023: The alive test
+
+- **Behavior:**
+  - A living entity is alive when the server has not removed it and its health is more than 0.
+  - Each other entity is alive when the server has not removed it.
+- **Postconditions:**
+  - A removed entity is not a candidate (ARG-ENT-022). Thus each candidate that is not a living
+    entity passes the alive test of `@e` and `@n`.
+  - A living entity in the dying state (`entity-damage.md`, DMG-DTH-004) fails the alive test.
+    It stays a candidate. Thus a UUID selector finds it.
+  - Only `@e` and `@n` have the alive test (ARG-ENT-002). `@a`, `@p`, `@r`, `@s`, a name
+    selector and a UUID selector do not test it.
+- **Edge cases:** a player with health 0 stays online until the respawn. `@a` finds that player.
+  `@e[type=minecraft:player]` does not find that player, because `@e` has the alive test.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment ARG-ENT-E2. The edge case of the player: `source_suggested`, confidence medium.
+Experiment: put the players `A` and `B` online, and kill `B` with `kill B`. Before `B` respawns,
+run `execute if entity @a` as `A`: the count is 2. Run
+`execute if entity @e[type=minecraft:player]`: the count is 1.
+
 ---
 
 ## 4. Examples
@@ -742,6 +805,20 @@ type.
   name.
 - **Test:** a differential test skips a name with a character outside ASCII.
 
+### ARG-ENT-DEV-009: The parts of an ender dragon
+
+- **Rule:** ARG-ENT-022.
+- **Reference:** a search with a box also tests the parts of each ender dragon that the box
+  finds. Each part has the type `minecraft:ender_dragon` and passes the alive test. A `distance`
+  option with a maximum makes such a box (ARG-ENT-DEV-004), and so do `dx`, `dy` and `dz`. Thus
+  `@e[type=minecraft:ender_dragon,distance=..100000]` finds the dragon and its eight parts, but
+  `@e[type=minecraft:ender_dragon]` and `@e[type=minecraft:ender_dragon,distance=0..]` find
+  only the dragon.
+- **Visible to the client:** no. Only the result of the command differs, for example a count of
+  `execute if entity`.
+- **Test:** a differential test with an ender dragon uses no box. Otherwise it records the
+  difference in the count as expected.
+
 ---
 
 ## 7. Experiments
@@ -754,3 +831,4 @@ CMD-ERR-003).
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
 | ARG-ENT-E1 | Send `kill` with each of `@e[type=cow,]`, `@e[ type=cow]`, `@e[ ]` and `@e[type=cow ,]`. Send `execute if entity` with each of `@e[type=cow, ]`, `@e[ , ]`, `@e[ ]`, `@e[ type=cow]`, `@e[ type = cow ]` and `@e[type=cow x]`. | Each `kill` line replies `argument.entity.notfound.entity`, and each accepted `execute` line replies `commands.execute.conditional.fail`. `@e[type=cow x]` replies `argument.entity.options.unterminated`, and the context text ends before the `x`. `@e[type=cow, ]` replies `argument.entity.options.unknown` with the empty key, and the context text ends before the `]`. `@e[ , ]` replies the same error, and the context text ends before the `,`. | ARG-ENT-004 |
+| ARG-ENT-E2 | Run `tools/vanilla-server/experiments/selector-candidates/send.sh`. It makes a flat world with the seed 42 and no player. It sends the lines of `queries.commands` in that folder to the console. The columns `[0, 0]`, `[100, 0]` and `[101, 0]` are forced columns at the start. | After `summon minecraft:item 8 64 8` with no `Item` field, `@e[type=minecraft:item]` replies `commands.execute.conditional.fail`. After the summon of a stone item entity, it replies `commands.execute.conditional.pass_count` with 1. Seven entities have the tag `k`: an item entity, an experience orb, a falling block, an arrow, a block display, a marker and a pig. `@e[tag=k]` replies `commands.execute.conditional.pass_count` with 7. `@n[tag=k,type=minecraft:marker]` replies the count 1. `@r[type=minecraft:item]` and `@a[type=minecraft:item]` reply `commands.execute.conditional.fail`. `data get entity` of the item entity at the path `Item.id` replies `commands.data.entity.query` with `"minecraft:stone"`. At the path `Tags` of the marker, it replies `["k"]`. `kill @e[type=minecraft:item]` replies `commands.kill.success.single`, and then `@e[type=minecraft:item]` fails. `kill @e[tag=k]` replies `commands.kill.success.multiple` with 6. 0.3 seconds later, the pig is in the dying state. `@e[tag=k]` then fails, and the UUID selector of the pig gives the count 1. An item entity with the tag `far` in the column `[101, 0]` gives the count 1. After `forceload remove 1616 0`, `execute if loaded 1624 64 8` fails, and `@e[tag=far]` still gives the count 1. After `forceload remove 1600 0` and 20 seconds, `@e[tag=far]` and the UUID selector of the item entity fail. After `forceload add 1616 0` and 10 seconds, `execute if loaded` passes. `@e[tag=far]` and the UUID selector then give the count 1. With one ender dragon, `@e[type=minecraft:ender_dragon]` and `@e[type=minecraft:ender_dragon,distance=0..]` give the count 1. `@e[type=minecraft:ender_dragon,distance=..100000]` gives the count 9. | ARG-ENT-013, ARG-ENT-022, ARG-ENT-023, ARG-ENT-DEV-009 |

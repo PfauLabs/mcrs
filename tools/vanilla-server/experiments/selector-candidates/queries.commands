@@ -1,0 +1,44 @@
+forceload add 0 0 15 15
+forceload add 1600 0 1631 15
+wait 10
+summon minecraft:item 8 64 8
+execute if entity @e[type=minecraft:item]
+summon minecraft:item 8 64 8 {Item:{id:"minecraft:stone",count:1},NoGravity:1b,PickupDelay:32767,Tags:["k"]}
+execute if entity @e[type=minecraft:item]
+summon minecraft:experience_orb 8 64 8 {NoGravity:1b,Tags:["k"]}
+summon minecraft:falling_block 8 64 8 {NoGravity:1b,Tags:["k"]}
+summon minecraft:arrow 8 64 8 {NoGravity:1b,Tags:["k"]}
+summon minecraft:block_display 8 64 8 {Tags:["k"]}
+summon minecraft:marker 8 64 8 {Tags:["k"]}
+summon minecraft:pig 8 64 8 {NoAI:1b,NoGravity:1b,Tags:["k"],UUID:[I;0,0,0,10]}
+execute if entity @e[tag=k]
+execute if entity @n[tag=k,type=minecraft:marker]
+execute if entity @r[type=minecraft:item]
+execute if entity @a[type=minecraft:item]
+data get entity @e[type=minecraft:item,limit=1] Item.id
+data get entity @n[type=minecraft:marker] Tags
+kill @e[type=minecraft:item]
+execute if entity @e[type=minecraft:item]
+kill @e[tag=k]
+execute if entity @e[tag=k]
+execute if entity 00000000-0000-0000-0000-00000000000a
+summon minecraft:item 1624 64 8 {Item:{id:"minecraft:stone",count:1},NoGravity:1b,Tags:["far"],UUID:[I;0,0,0,11]}
+execute if entity @e[tag=far]
+forceload remove 1616 0
+wait 5
+execute if loaded 1624 64 8
+execute if entity @e[tag=far]
+forceload remove 1600 0
+wait 20
+execute if entity @e[tag=far]
+execute if entity 00000000-0000-0000-0000-00000000000b
+forceload add 1616 0
+wait 10
+execute if loaded 1624 64 8
+execute if entity @e[tag=far]
+execute if entity 00000000-0000-0000-0000-00000000000b
+summon minecraft:ender_dragon 8 80 8 {NoAI:1b,Tags:["d"]}
+wait 2
+execute if entity @e[type=minecraft:ender_dragon]
+execute if entity @e[type=minecraft:ender_dragon,distance=0..]
+execute if entity @e[type=minecraft:ender_dragon,distance=..100000]
