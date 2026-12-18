@@ -6716,13 +6716,10 @@ dependencies = [
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_environment",
- "mcrs_minecraft_environment_key",
  "mcrs_minecraft_game_rule_key",
- "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
- "mcrs_minecraft_resource_id",
  "mcrs_minecraft_save",
  "tracing",
 ]
