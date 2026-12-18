@@ -163,6 +163,13 @@ pub fn process_movement(
             continue;
         };
         if state.pending().is_some() {
+            if let Some(look) = movement.look {
+                let in_sync = state.diverged_from(*transform).is_none();
+                transform.set_if_neq(transform.with_rotation(look));
+                if in_sync {
+                    state.client_moved_to(*transform);
+                }
+            }
             if let Some(destination) = state.resend_due(*time) {
                 let id = state.sent(destination, *time);
                 packets.write(resend(owner, id, destination, transform.rotation));
@@ -369,6 +376,39 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_move_while_a_teleport_is_pending_turns_the_player_without_a_teleport() {
+        let mut world = movement_world();
+        let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
+        let mut state = TeleportState::default();
+        state.sent(destination, GameTime(0));
+        let player = world
+            .spawn((
+                Owner(PlayerSession(1)),
+                destination,
+                state,
+                ClientOnGround::default(),
+            ))
+            .id();
+        let look = Rotation::new(90.0, -30.0);
+        world.write_message(PlayerMovement {
+            entity: player,
+            position: Some(DVec3::new(9.0, 64.0, 0.0)),
+            look: Some(look),
+            on_ground: None,
+        });
+
+        world.run_system_once(process_movement).unwrap();
+        world.run_system_once(teleport).unwrap();
+
+        assert_eq!(
+            *world.get::<Transform>(player).unwrap(),
+            destination.with_rotation(look),
+            "TP-CONFIRM-MOV-001"
+        );
+        assert_eq!(sent_ids(&mut world), [] as [i32; 0]);
     }
 
     #[test]
