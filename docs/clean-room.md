@@ -93,7 +93,7 @@ name of the game's code.
 
 ## A new behaviour
 
-1. An issue asks for a specification. The author writes it under `docs/spec/`.
-2. A second issue asks for the implementation and cites the rule IDs of the specification.
+1. When a behaviour needs the reference, a specification author writes it under `docs/spec/`.
+2. The implementation cites the rule IDs of the specification.
 3. The implementer works from the specification. A question goes back to the specification
    author, and the answer goes into the specification.

@@ -77,7 +77,10 @@ the first `update()`; a schedule that is already built is not rebuilt. Filter
 the conflicts inside Bevy's own crates.
 
 ```rust
-use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings, Schedules};
+use bevy_ecs::{
+    schedule::{LogLevel, ScheduleBuildSettings, Schedules},
+    world::World,
+};
 
 fn ambiguous_schedules(world: &mut World) -> Vec<String> {
     let labels: Vec<_> = world.resource::<Schedules>().iter().map(|(_, s)| s.label()).collect();
