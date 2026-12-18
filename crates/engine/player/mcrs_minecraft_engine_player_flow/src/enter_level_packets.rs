@@ -21,14 +21,14 @@ pub fn enter_level_packets(
     push(to(session, PacketPayload::PlayerPosition(position)));
     push(to(session, PacketPayload::PlayerAbilities(abilities)));
     push(to(session, time));
-    if let Some(pace) = pace {
-        push(to(session, ticking_state(pace)));
-        push(to(session, ticking_step(pace.steps())));
-    }
     push(to(
         session,
         PacketPayload::GameEvent(ClientboundGameEvent {
             game_event: GameEventKind::LevelChunksLoadStart,
         }),
     ));
+    if let Some(pace) = pace {
+        push(to(session, ticking_state(pace)));
+        push(to(session, ticking_step(pace.steps())));
+    }
 }

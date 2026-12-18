@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundTickingState, ClientboundTickingStep,
 };
@@ -124,6 +125,17 @@ fn a_frozen_game_stops_time_and_mobs_until_a_step_runs_them() {
         )
     );
     let (_, joined) = server.join(VIEWER, "viewer");
+    let loading = joined.iter().position(|packet| {
+        matches!(packet, PacketPayload::GameEvent(event)
+            if matches!(event.game_event, GameEventKind::LevelChunksLoadStart))
+    });
+    let state = joined
+        .iter()
+        .position(|packet| matches!(packet, PacketPayload::TickingState(_)));
+    assert!(
+        loading.is_some() && loading < state,
+        "the ticking state follows the chunk load start: {joined:?}"
+    );
     assert_eq!(
         ticking(joined),
         [
