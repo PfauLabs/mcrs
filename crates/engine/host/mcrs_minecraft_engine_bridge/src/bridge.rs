@@ -118,6 +118,7 @@ pub fn bridge_outbound(
     mut messages: ResMut<Messages<OutboundPlayerPacket>>,
     anchors: Res<SessionAnchors>,
     sessions: Query<(&Session, &SessionPlacement, Option<&SessionConnection>)>,
+    states: Query<&ConnectionState>,
     mut queues: Query<&mut OutboundQueue>,
     mut telemetry: ResMut<BridgeTelemetry>,
     mut pending: ResMut<PendingConnections>,
@@ -127,7 +128,14 @@ pub fn bridge_outbound(
     for msg in messages.drain() {
         telemetry.outbound_messages_consumed_total += 1;
         recipients.clear();
-        resolve_recipients(&msg, &anchors, &sessions, recipients, &mut telemetry);
+        resolve_recipients(
+            &msg,
+            &anchors,
+            &sessions,
+            &states,
+            recipients,
+            &mut telemetry,
+        );
         let Some((&last, rest)) = recipients.split_last() else {
             continue;
         };
@@ -165,6 +173,7 @@ fn resolve_recipients(
     msg: &OutboundPlayerPacket,
     anchors: &SessionAnchors,
     sessions: &Query<(&Session, &SessionPlacement, Option<&SessionConnection>)>,
+    states: &Query<&ConnectionState>,
     recipients: &mut Vec<Entity>,
     telemetry: &mut BridgeTelemetry,
 ) {
@@ -193,7 +202,11 @@ fn resolve_recipients(
         }
         PacketTarget::AllPlayers => {
             for (_, _, connection) in sessions {
-                add(connection);
+                if connection.is_none_or(|connection| {
+                    states.get(connection.entity()) == Ok(&ConnectionState::Game)
+                }) {
+                    add(connection);
+                }
             }
         }
         PacketTarget::PlayerSet(set) => {
@@ -921,6 +934,8 @@ mod tests {
     use bevy_ecs::world::World;
 
     use crate::session::SessionBundle;
+    use mcrs_minecraft_engine_bus::to_target;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 
     use bytes::Bytes;
     use mcrs_minecraft_engine_session::PlayerSession;
@@ -1036,6 +1051,63 @@ mod tests {
 
         run(&mut world, forward_pending_inbound);
         assert_eq!(ids(&world, dim), vec![0, 1]);
+    }
+
+    #[test]
+    fn a_packet_to_all_players_reaches_only_connections_in_play() {
+        let mut world = world();
+        MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
+        world.init_resource::<BridgeTelemetry>();
+        world.init_resource::<PendingConnections>();
+        let dim = spawn_dim(&mut world);
+        let states = [
+            (ConnectionState::Login, Place::Unplaced),
+            (ConnectionState::Configuration, Place::Unplaced),
+            (ConnectionState::Game, Place::InDim(dim)),
+        ];
+        let connections: Vec<Entity> = states
+            .iter()
+            .zip(1..)
+            .map(|(&(state, place), session)| {
+                let anchor = world
+                    .spawn(SessionBundle::placed(
+                        PlayerSession(session),
+                        SessionPlacement::new(place, 0),
+                    ))
+                    .id();
+                world
+                    .spawn((OutboundQueue::default(), state, HostAnchorRef(anchor)))
+                    .id()
+            })
+            .collect();
+
+        world
+            .resource_mut::<Messages<OutboundPlayerPacket>>()
+            .write(to_target(
+                PacketTarget::AllPlayers,
+                PacketPayload::SetTime(ClientboundSetTime {
+                    game_time: 0,
+                    clocks: Vec::new(),
+                }),
+            ));
+        run(&mut world, bridge_outbound);
+
+        let delivered: Vec<(ConnectionState, usize)> = states
+            .iter()
+            .zip(&connections)
+            .map(|(&(state, _), &connection)| {
+                let queued = world.get::<OutboundQueue>(connection).unwrap().total_len();
+                (state, queued)
+            })
+            .collect();
+        assert_eq!(
+            delivered,
+            vec![
+                (ConnectionState::Login, 0),
+                (ConnectionState::Configuration, 0),
+                (ConnectionState::Game, 1),
+            ]
+        );
     }
 
     #[test]

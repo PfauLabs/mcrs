@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
+use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_voxel::BlockPos;
@@ -26,7 +27,9 @@ pub fn build_bridge_world() -> World {
 }
 
 pub fn spawn_connection(world: &mut World) -> Entity {
-    world.spawn(OutboundQueue::default()).id()
+    world
+        .spawn((OutboundQueue::default(), ConnectionState::Game))
+        .id()
 }
 
 pub fn register_player(world: &mut World, socket: Entity, dim: Entity) -> (Entity, PlayerSession) {
