@@ -1,0 +1,128 @@
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+
+use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::frame::{
+    CloseClass, FrameTransform, PacketFrame, TransformFault, Translated,
+};
+use mcrs_minecraft_protocol::{ConnectionState, Decode, VarInt};
+use mcrs_minecraft_protocol_translation_core::{Counters, SessionState};
+
+use crate::chain;
+use crate::hop::Hop;
+
+#[derive(Clone, Debug, Default)]
+pub enum Transform {
+    #[default]
+    Native,
+    Translated(Hop, Box<SessionState>),
+}
+
+impl Transform {
+    #[must_use]
+    pub fn counters(&self) -> Option<Counters> {
+        match self {
+            Self::Native => None,
+            Self::Translated(_, session) => Some(session.counters),
+        }
+    }
+}
+
+impl Drop for Transform {
+    fn drop(&mut self) {
+        let Self::Translated(hop, session) = self else {
+            return;
+        };
+        let Counters {
+            translated,
+            dropped,
+            degraded,
+            pruned,
+            emulated,
+            entity_cap_reached,
+            resynced,
+        } = session.counters;
+        if translated | dropped | degraded | pruned | emulated | entity_cap_reached | resynced != 0
+        {
+            tracing::info!(
+                hop = ?hop,
+                translated,
+                dropped,
+                degraded,
+                pruned,
+                emulated,
+                entity_cap_reached,
+                resynced,
+                "translated session ended"
+            );
+        }
+    }
+}
+
+fn fault_of(packet: &[u8]) -> TransformFault {
+    let mut body = packet;
+    let id = VarInt::decode(&mut body).map_or(-1, |id| id.0);
+    TransformFault { id }
+}
+
+impl FrameTransform for Transform {
+    #[inline]
+    fn inbound(
+        &mut self,
+        frame: &PacketFrame,
+        out: &mut Vec<PacketFrame>,
+    ) -> Result<Translated, TransformFault> {
+        match self {
+            Self::Native => Ok(Translated::Unchanged),
+            Self::Translated(hop, session) => chain::up(hop.route(), session, frame, out)
+                .map_err(|_| TransformFault { id: frame.id }),
+        }
+    }
+
+    #[inline]
+    fn outbound(
+        &mut self,
+        packet: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault> {
+        match self {
+            Self::Native => Ok(Translated::Unchanged),
+            Self::Translated(hop, session) => {
+                chain::down(hop.route(), session, packet, records).map_err(|_| fault_of(packet))
+            }
+        }
+    }
+
+    #[inline]
+    fn frame(
+        &mut self,
+        packet: &[u8],
+        records: &mut BytesMut,
+    ) -> Result<Translated, TransformFault> {
+        match self {
+            Self::Native => Ok(Translated::Unchanged),
+            Self::Translated(hop, session) => {
+                { chain::session_down(hop.route(), session, packet, records) }
+                    .map_err(|_| fault_of(packet))
+            }
+        }
+    }
+
+    #[inline]
+    fn frames_unchanged(&self) -> bool {
+        matches!(self, Self::Native)
+    }
+
+    #[inline]
+    fn disconnect<'a>(
+        &'a mut self,
+        state: ConnectionState,
+        _class: CloseClass,
+        native: &'a [u8],
+    ) -> &'a [u8] {
+        match self {
+            Self::Native => native,
+            Self::Translated(_, session) => chain::disconnect(session, state, native),
+        }
+    }
+}

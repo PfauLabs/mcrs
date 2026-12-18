@@ -43,6 +43,7 @@ vanilla server. Section 7 lists the experiments.
 | VarInt | `compression.md`, section 0.1 |
 | String | a VarInt byte count, then UTF-8 bytes |
 | Long | 8 bytes, big-endian |
+| Boolean, Byte Array, Optional X | as `login.md`, section 0.2, states them |
 
 ### 0.3 Provenance and confidence
 
@@ -65,6 +66,7 @@ shows it.
 | `STATUS-SEQ` | the order of packets and the end of the connection |
 | `STATUS-JSON` | the fields of the response document |
 | `STATUS-CFG` | server inputs |
+| `STATUS-PLAY` | the PLAY packet `server_data` that carries the same description and icon |
 | `STATUS-DEV` | intentional deviations from the reference |
 
 ### 0.6 Scope
@@ -73,7 +75,8 @@ In scope:
 
 - the STATUS packets in both directions, after a handshake with intent `1`;
 - the response document;
-- the server properties that change the response document or the exchange.
+- the server properties that change the response document or the exchange;
+- the PLAY packet `server_data`, which gives a joined client the description and the icon.
 
 Out of scope:
 
@@ -365,6 +368,31 @@ Provenance: `black_box_confirmed` (E17). Kind: semantic. Confidence: high. E17
 sends its first packet directly after the handshake. It does not show if the
 close comes after the handshake or after that packet (section 6).
 
+## 5. The PLAY packet
+
+### STATUS-PLAY-001: `server_data`
+
+- **Observer:** the vanilla client in the PLAY state.
+- **Behavior:** the clientbound packet `server_data` has these fields, in this order:
+  1. the description: a text in its wire form (`text-component.md`, TXT-NBT-003);
+  2. the icon: an Optional Byte Array.
+- **Values:** the description is the value of `description` of the response document
+  (STATUS-JSON-002). The icon is the bytes of the PNG file of STATUS-JSON-007, with no Base64. A
+  server with no icon writes the Boolean `00` and no Byte Array.
+- **Time:** the vanilla server sends the packet to a player when the player joins.
+- **Versions:** the fields are the same from protocol 772 to protocol 778. The hops of
+  `translation-<v>.md` change only the text, by their section on text.
+- **Example:** the description `A Minecraft Server` with no icon is
+  `08 0012 41204d696e65637261667420536572766572 00`.
+
+Provenance: `source_suggested_black_box_confirmed`
+(`crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap` and `778.cap`,
+recorded sessions of 772 and 778, each with the body of the example) for the layout in 772 and
+778. `black_box_confirmed` (`translation-775.md`, the experiments "Text layouts" and "Layout
+injection") for the layout in 775 to 778, with the Optional Byte Array of the icon.
+`source_suggested` for the value of the icon, the time and the versions 773 and 774. Kind: wire.
+Confidence: high for the layout, medium for the rest.
+
 ## 6. Unresolved
 
 - **Server icon.** A file `server-icon.png` in the server directory can add a
@@ -378,6 +406,9 @@ close comes after the handshake or after that packet (section 6).
   then repeat E11.
 - **Unknown packet.** No experiment sent a packet id other than `0x00` or
   `0x01`, or a packet with extra bytes.
+- **Icon of `server_data`** (STATUS-PLAY-001). The form of the field is confirmed, its value is
+  not. Proposed experiment: add a PNG file of 64 × 64 pixels, join a vanilla client, and record
+  `server_data`. Confirm that the Byte Array holds the bytes of the file.
 - **Long text.** No experiment measured a limit on the length of `motd` or of
   the response document. Proposed experiment: set a `motd` of 40000 characters
   and repeat E1.

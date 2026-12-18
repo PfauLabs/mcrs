@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_core"
+description = "The engine of the translation between the protocol schemas of Minecraft: Java Edition: schema identity, id remaps, translation plans, the sink and its budget, the session state and the item stack view"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_nbt_serde.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_text.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_protocol_layout.workspace = true
+mcrs_test_alloc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

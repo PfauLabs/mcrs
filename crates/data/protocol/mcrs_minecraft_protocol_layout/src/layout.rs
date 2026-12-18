@@ -1,0 +1,529 @@
+use core::fmt;
+
+use mcrs_minecraft_item_shape::ShapeTable;
+use mcrs_minecraft_item_stack_wire::WireError;
+use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::VarLong;
+use mcrs_minecraft_protocol::nbt;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Layout {
+    Bool,
+    Fixed(u16),
+    VarInt,
+    VarLong,
+    String(u32),
+    Bytes,
+    Nbt,
+    NbtOrEnd,
+    Stack,
+    Template,
+    Optional(&'static Layout),
+    List(&'static Layout),
+    Repeat(u16, &'static Layout),
+    Record(&'static [Layout]),
+    Holder(&'static Layout),
+    HolderSet,
+    Switch(&'static [Layout]),
+    Flags {
+        width: FlagWidth,
+        fields: &'static [When],
+    },
+    Masked {
+        bits: u8,
+        head: &'static Layout,
+        fields: &'static [Layout],
+    },
+    Terminated {
+        end: u8,
+        item: &'static Layout,
+    },
+    Continued(&'static Layout),
+    Counted {
+        shift: u8,
+        none: &'static Layout,
+        head: &'static Layout,
+        item: &'static Layout,
+    },
+    Sized(&'static Layout),
+    UntilEnd(&'static Layout),
+    Paletted(Palette),
+    PackedVector,
+    Rest,
+    Undescribed(&'static str),
+}
+
+pub const UUID: Layout = Layout::Fixed(16);
+pub const I8: Layout = Layout::Fixed(1);
+pub const I16: Layout = Layout::Fixed(2);
+pub const I32: Layout = Layout::Fixed(4);
+pub const I64: Layout = Layout::Fixed(8);
+pub const F32: Layout = I32;
+pub const F64: Layout = I64;
+pub const POSITION: Layout = I64;
+pub const IDENTIFIER: Layout = Layout::String(32767);
+pub const STRING: Layout = Layout::String(32767);
+pub const TEXT: Layout = Layout::Nbt;
+pub const EMPTY: Layout = Layout::Record(&[]);
+pub const ANGLE: Layout = I8;
+pub const BYTE: Layout = I8;
+
+#[derive(Clone, Copy, Debug)]
+pub struct PacketLayout {
+    pub name: &'static str,
+    pub layout: Layout,
+}
+
+impl PacketLayout {
+    #[must_use]
+    pub const fn new(name: &'static str, layout: Layout) -> Self {
+        Self { name, layout }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PacketTable {
+    pub key: &'static str,
+    pub packets: &'static [PacketLayout],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Layouts {
+    pub stacks: ShapeTable<'static>,
+    pub tables: &'static [PacketTable],
+}
+
+impl Layouts {
+    #[must_use]
+    pub fn find(&self, table: &str, name: &str) -> Option<&'static Layout> {
+        self.tables
+            .iter()
+            .find(|candidate| candidate.key == table)?
+            .packets
+            .iter()
+            .find(|packet| packet.name == name)
+            .map(|packet| &packet.layout)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlagWidth {
+    Byte,
+    Int,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct When {
+    pub mask: u32,
+    pub value: u32,
+    pub layout: Layout,
+}
+
+impl When {
+    #[must_use]
+    pub const fn always(layout: Layout) -> Self {
+        Self {
+            mask: 0,
+            value: 0,
+            layout,
+        }
+    }
+
+    #[must_use]
+    pub const fn set(mask: u32, layout: Layout) -> Self {
+        Self {
+            mask,
+            value: mask,
+            layout,
+        }
+    }
+
+    #[must_use]
+    pub const fn equal(mask: u32, value: u32, layout: Layout) -> Self {
+        Self {
+            mask,
+            value,
+            layout,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Palette {
+    pub entries: u32,
+    pub min_indirect: u8,
+    pub max_indirect: u8,
+    pub direct: DirectBits,
+    pub longs: LongCount,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum DirectBits {
+    Fixed(u8),
+    Declared,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LongCount {
+    Prefixed,
+    Computed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LayoutError {
+    UnexpectedEnd,
+    BadBool(u8),
+    BadTag(i32),
+    BadLength(i32),
+    BadLongCount { declared: i32, expected: u32 },
+    Nbt,
+    Stack(WireError),
+    Undescribed(&'static str),
+    SizedLeftover(usize),
+    Leftover(usize),
+}
+
+impl fmt::Display for LayoutError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnexpectedEnd => f.write_str("the body ends inside a field"),
+            Self::BadBool(byte) => write!(f, "a bool is {byte}"),
+            Self::BadTag(tag) => write!(f, "no case for the tag {tag}"),
+            Self::BadLength(length) => write!(f, "the length {length} is out of range"),
+            Self::BadLongCount { declared, expected } => {
+                write!(f, "a container has {declared} longs, not {expected}")
+            }
+            Self::Nbt => f.write_str("an NBT tag does not decode"),
+            Self::Stack(error) => write!(f, "an item stack does not decode: {error:?}"),
+            Self::Undescribed(what) => write!(f, "no layout describes {what}"),
+            Self::SizedLeftover(count) => write!(f, "{count} bytes are left in a sized field"),
+            Self::Leftover(count) => write!(f, "{count} bytes are left after the body"),
+        }
+    }
+}
+
+impl core::error::Error for LayoutError {}
+
+pub struct Walker<'t, F> {
+    stacks: ShapeTable<'t>,
+    component: F,
+}
+
+impl<'t, F: FnMut(u16)> Walker<'t, F> {
+    pub fn new(stacks: ShapeTable<'t>, component: F) -> Self {
+        Self { stacks, component }
+    }
+
+    pub fn body(&mut self, layout: &Layout, mut input: &[u8]) -> Result<(), LayoutError> {
+        self.walk(layout, &mut input)?;
+        if input.is_empty() {
+            Ok(())
+        } else {
+            Err(LayoutError::Leftover(input.len()))
+        }
+    }
+
+    pub fn walk(&mut self, layout: &Layout, input: &mut &[u8]) -> Result<(), LayoutError> {
+        match layout {
+            Layout::Bool => match take(input, 1)? {
+                [0 | 1] => Ok(()),
+                [byte, ..] => Err(LayoutError::BadBool(*byte)),
+                [] => Err(LayoutError::UnexpectedEnd),
+            },
+            Layout::Fixed(count) => take(input, usize::from(*count)).map(drop),
+            Layout::VarInt => var_int(input).map(drop),
+            Layout::VarLong => VarLong::decode(input)
+                .map(drop)
+                .map_err(|_| LayoutError::UnexpectedEnd),
+            Layout::String(max) => string(input, *max),
+            Layout::Bytes => {
+                let count = length(input)?;
+                take(input, count).map(drop)
+            }
+            Layout::Nbt => nbt::split_wire(input)
+                .map(drop)
+                .map_err(|_| LayoutError::Nbt),
+            Layout::NbtOrEnd => match input.split_first() {
+                Some((0, rest)) => {
+                    *input = rest;
+                    Ok(())
+                }
+                _ => self.walk(&Layout::Nbt, input),
+            },
+            Layout::Stack => self.stack(input),
+            Layout::Template => self.template(input),
+            Layout::Optional(item) => {
+                if boolean(input)? {
+                    self.walk(item, input)?;
+                }
+                Ok(())
+            }
+            Layout::List(item) => {
+                let count = length(input)?;
+                self.repeat(item, count, input)
+            }
+            Layout::Repeat(count, item) => self.repeat(item, usize::from(*count), input),
+            Layout::Record(fields) => fields.iter().try_for_each(|field| self.walk(field, input)),
+            Layout::Holder(inline) => match var_int(input)? {
+                0 => self.walk(inline, input),
+                id if id > 0 => Ok(()),
+                id => Err(LayoutError::BadTag(id)),
+            },
+            Layout::HolderSet => match var_int(input)? {
+                0 => string(input, 32767),
+                size if size > 0 => (1..size).try_for_each(|_| var_int(input).map(drop)),
+                size => Err(LayoutError::BadLength(size)),
+            },
+            Layout::Switch(cases) => {
+                let tag = var_int(input)?;
+                let case = usize::try_from(tag)
+                    .ok()
+                    .and_then(|index| cases.get(index))
+                    .ok_or(LayoutError::BadTag(tag))?;
+                self.walk(case, input)
+            }
+            Layout::Flags { width, fields } => self.flags(*width, fields, input),
+            Layout::Masked { bits, head, fields } => self.masked(*bits, head, fields, input),
+            Layout::Terminated { end, item } => loop {
+                if byte(input)? == *end {
+                    return Ok(());
+                }
+                self.walk(item, input)?;
+            },
+            Layout::Continued(item) => loop {
+                let head = byte(input)?;
+                self.walk(item, input)?;
+                if head & 0x80 == 0 {
+                    return Ok(());
+                }
+            },
+            Layout::Counted {
+                shift,
+                none,
+                head,
+                item,
+            } => self.counted(*shift, [none, head, item], input),
+            Layout::Sized(inner) => self.sized(inner, input),
+            Layout::UntilEnd(item) => {
+                while !input.is_empty() {
+                    self.walk(item, input)?;
+                }
+                Ok(())
+            }
+            Layout::Paletted(palette) => paletted(palette, input),
+            Layout::PackedVector => packed_vector(input),
+            Layout::Rest => {
+                *input = &[];
+                Ok(())
+            }
+            Layout::Undescribed(what) => Err(LayoutError::Undescribed(what)),
+        }
+    }
+
+    fn flags(
+        &mut self,
+        width: FlagWidth,
+        fields: &[When],
+        input: &mut &[u8],
+    ) -> Result<(), LayoutError> {
+        let flags = match width {
+            FlagWidth::Byte => u32::from(byte(input)?),
+            FlagWidth::Int => u32::from_be_bytes(array(input)?),
+        };
+        fields
+            .iter()
+            .filter(|field| flags & field.mask == field.value)
+            .try_for_each(|field| self.walk(&field.layout, input))
+    }
+
+    fn counted(
+        &mut self,
+        shift: u8,
+        [none, head, item]: [&Layout; 3],
+        input: &mut &[u8],
+    ) -> Result<(), LayoutError> {
+        let packed = var_int(input)?;
+        let count = u32::from_ne_bytes(packed.to_ne_bytes())
+            .checked_shr(u32::from(shift))
+            .unwrap_or(0);
+        if count == 0 {
+            return self.walk(none, input);
+        }
+        self.walk(head, input)?;
+        let count = usize::try_from(count).map_err(|_| LayoutError::BadLength(packed))?;
+        self.repeat(item, count, input)
+    }
+
+    fn sized(&mut self, inner: &Layout, input: &mut &[u8]) -> Result<(), LayoutError> {
+        let count = length(input)?;
+        let mut region = take(input, count)?;
+        self.walk(inner, &mut region)?;
+        if region.is_empty() {
+            Ok(())
+        } else {
+            Err(LayoutError::SizedLeftover(region.len()))
+        }
+    }
+
+    fn repeat(
+        &mut self,
+        item: &Layout,
+        count: usize,
+        input: &mut &[u8],
+    ) -> Result<(), LayoutError> {
+        (0..count).try_for_each(|_| self.walk(item, input))
+    }
+
+    fn masked(
+        &mut self,
+        bits: u8,
+        head: &Layout,
+        fields: &[Layout],
+        input: &mut &[u8],
+    ) -> Result<(), LayoutError> {
+        let mask_bytes = take(input, usize::from((u16::from(bits) + 7) >> 3))?;
+        let selected = |index: usize| {
+            mask_bytes
+                .get(index / 8)
+                .is_some_and(|byte| byte & (1 << (index % 8)) != 0)
+        };
+        let count = length(input)?;
+        for _ in 0..count {
+            self.walk(head, input)?;
+            for (index, field) in fields.iter().enumerate() {
+                if selected(index) {
+                    self.walk(field, input)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn template(&mut self, input: &mut &[u8]) -> Result<(), LayoutError> {
+        let mut peek = *input;
+        match var_int(&mut peek)? {
+            item if item > 0 => self.stack(input),
+            item => Err(LayoutError::BadTag(item)),
+        }
+    }
+
+    fn stack(&mut self, input: &mut &[u8]) -> Result<(), LayoutError> {
+        let component = &mut self.component;
+        scan_wire(
+            &self.stacks,
+            input,
+            &mut |kind, _| component(kind.0),
+            &mut |_| {},
+        )
+        .map(drop)
+        .map_err(LayoutError::Stack)
+    }
+}
+
+fn take<'a>(input: &mut &'a [u8], count: usize) -> Result<&'a [u8], LayoutError> {
+    let (head, rest) = input
+        .split_at_checked(count)
+        .ok_or(LayoutError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(head)
+}
+
+fn array<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], LayoutError> {
+    let (head, rest) = input
+        .split_first_chunk::<N>()
+        .ok_or(LayoutError::UnexpectedEnd)?;
+    *input = rest;
+    Ok(*head)
+}
+
+fn byte(input: &mut &[u8]) -> Result<u8, LayoutError> {
+    array::<1>(input).map(|[byte]| byte)
+}
+
+fn boolean(input: &mut &[u8]) -> Result<bool, LayoutError> {
+    match byte(input)? {
+        0 => Ok(false),
+        1 => Ok(true),
+        other => Err(LayoutError::BadBool(other)),
+    }
+}
+
+fn var_int(input: &mut &[u8]) -> Result<i32, LayoutError> {
+    VarInt::decode(input)
+        .map(|VarInt(value)| value)
+        .map_err(|_| LayoutError::UnexpectedEnd)
+}
+
+fn length(input: &mut &[u8]) -> Result<usize, LayoutError> {
+    let value = var_int(input)?;
+    usize::try_from(value)
+        .ok()
+        .filter(|count| *count <= input.len())
+        .ok_or(LayoutError::BadLength(value))
+}
+
+fn string(input: &mut &[u8], max: u32) -> Result<(), LayoutError> {
+    let count = length(input)?;
+    let text = take(input, count)?;
+    let text = core::str::from_utf8(text).map_err(|_| LayoutError::BadLength(-1))?;
+    let max = usize::try_from(max).map_err(|_| LayoutError::BadLength(-1))?;
+    if text.encode_utf16().nth(max).is_some() {
+        return Err(LayoutError::BadLength(-1));
+    }
+    Ok(())
+}
+
+fn paletted(palette: &Palette, input: &mut &[u8]) -> Result<(), LayoutError> {
+    let declared = byte(input)?;
+    let bits = match declared {
+        0 => {
+            var_int(input)?;
+            0
+        }
+        bits if bits <= palette.max_indirect => {
+            let count = length(input)?;
+            (0..count).try_for_each(|_| var_int(input).map(drop))?;
+            bits.max(palette.min_indirect)
+        }
+        _ => match palette.direct {
+            DirectBits::Fixed(bits) => bits,
+            DirectBits::Declared => declared,
+        },
+    };
+    let expected = match bits {
+        0 => 0,
+        bits => {
+            let per_long = 64 / u32::from(bits);
+            (palette.entries + per_long - 1)
+                .checked_div(per_long)
+                .ok_or(LayoutError::BadLength(i32::from(bits)))?
+        }
+    };
+    let longs = match palette.longs {
+        LongCount::Computed => expected,
+        LongCount::Prefixed => {
+            let declared = var_int(input)?;
+            if u32::try_from(declared).ok() != Some(expected) {
+                return Err(LayoutError::BadLongCount { declared, expected });
+            }
+            expected
+        }
+    };
+    let longs = usize::try_from(longs).map_err(|_| LayoutError::BadLength(-1))?;
+    take(input, longs.saturating_mul(8)).map(drop)
+}
+
+fn packed_vector(input: &mut &[u8]) -> Result<(), LayoutError> {
+    const CONTINUATION: u8 = 4;
+    let lowest = byte(input)?;
+    if lowest == 0 {
+        return Ok(());
+    }
+    take(input, 5)?;
+    if lowest & CONTINUATION != 0 {
+        var_int(input)?;
+    }
+    Ok(())
+}

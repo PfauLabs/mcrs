@@ -212,16 +212,16 @@ impl NbtTag {
         run: &mut F,
     ) -> Result<(), Error>
     where
-        F: FnMut(&mut NbtReadHelper<R>, FixedRun) -> Result<(), Error>,
+        F: FnMut(&mut NbtReadHelper<R>, Step) -> Result<(), Error>,
     {
         if let Some(size) = fixed_size(tag_id) {
             return run(
                 reader,
-                FixedRun {
+                Step::Run(FixedRun {
                     kind: tag_id,
                     size,
                     count: 1,
-                },
+                }),
             );
         }
         match tag_id {
@@ -232,7 +232,7 @@ impl NbtTag {
             }
             STRING_ID => {
                 let len = reader.read_string_length()?;
-                reader.skip_bytes(len as i64)
+                run(reader, Step::String(len))
             }
             LIST_ID => {
                 let ListHeader {
@@ -243,11 +243,11 @@ impl NbtTag {
                 if let Some(size) = fixed_size(tag_type_id) {
                     run(
                         reader,
-                        FixedRun {
+                        Step::Run(FixedRun {
                             kind: tag_type_id,
                             size,
                             count: len,
-                        },
+                        }),
                     )?;
                 } else {
                     for _ in 0..len {
@@ -267,22 +267,22 @@ impl NbtTag {
                 let len = reader.read_array_length(INT_ID)?;
                 run(
                     reader,
-                    FixedRun {
+                    Step::Run(FixedRun {
                         kind: INT_ID,
                         size: 4,
                         count: len,
-                    },
+                    }),
                 )
             }
             LONG_ARRAY_ID => {
                 let len = reader.read_array_length(LONG_ID)?;
                 run(
                     reader,
-                    FixedRun {
+                    Step::Run(FixedRun {
                         kind: LONG_ID,
                         size: 8,
                         count: len,
-                    },
+                    }),
                 )
             }
             _ => Err(Error::UnknownTagId(tag_id)),
@@ -545,8 +545,21 @@ pub(crate) struct FixedRun {
     pub(crate) count: usize,
 }
 
-fn skip_run<R: Read + Seek>(reader: &mut NbtReadHelper<R>, run: FixedRun) -> Result<(), Error> {
-    reader.skip_bytes(run.count as i64 * run.size)
+#[derive(Clone, Copy)]
+pub(crate) enum Step {
+    Run(FixedRun),
+    Key(usize),
+    String(usize),
+}
+
+pub(crate) fn skip_run<R: Read + Seek>(
+    reader: &mut NbtReadHelper<R>,
+    step: Step,
+) -> Result<(), Error> {
+    match step {
+        Step::Run(run) => reader.skip_bytes(run.count as i64 * run.size),
+        Step::Key(len) | Step::String(len) => reader.skip_bytes(len as i64),
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -825,7 +838,7 @@ impl NbtCompound {
         run: &mut F,
     ) -> Result<(), Error>
     where
-        F: FnMut(&mut NbtReadHelper<R>, FixedRun) -> Result<(), Error>,
+        F: FnMut(&mut NbtReadHelper<R>, Step) -> Result<(), Error>,
     {
         loop {
             let tag_id = reader.read_entry_kind()?;
@@ -834,7 +847,7 @@ impl NbtCompound {
             }
 
             let len = reader.read_string_length()?;
-            reader.skip_bytes(len as i64)?;
+            run(reader, Step::Key(len))?;
 
             NbtTag::walk_data(reader, tag_id, run)?;
         }

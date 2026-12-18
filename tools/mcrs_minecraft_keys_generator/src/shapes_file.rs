@@ -138,7 +138,7 @@ fn render(
              use crate::shape_table::ShapeTable;\n\n",
         ),
         Table::Historical { .. } => String::from(
-            "use mcrs_minecraft_item_shape::{ArrayForm, CharRange, Equality, Field, FieldDefault, \
+            "use crate::{ArrayForm, CharRange, Equality, Field, FieldDefault, \
              FloatRange, InlineForm, IntForm, NameTable, NbtForm, NodeId, Number, OutOfRange, Root, \
              Roots, Shape, ShapeTable, Single, Tag, Wire, WireRead, Word};\n\n",
         ),

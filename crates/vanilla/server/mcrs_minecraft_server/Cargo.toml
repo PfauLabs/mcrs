@@ -228,6 +228,7 @@ mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 mcrs_minecraft_engine_connection.workspace = true
+mcrs_minecraft_protocol_translation.workspace = true
 
 [features]
 default = ["client-jar"]

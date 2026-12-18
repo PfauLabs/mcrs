@@ -1,0 +1,1 @@
+include!("../generated/tables.rs");

@@ -121,7 +121,7 @@ pub fn add_historical_file(
     let file = crate::parse(&historical_text(root, native, protocol)?)?;
     let report = read_report(root, protocol)?;
     let text = shapes_file(&file, &report, Table::Historical { protocol })?;
-    let path = dirs.file(&format!("{HOP_CRATE}_{protocol}"), "generated/shapes.rs")?;
+    let path = dirs.file(SHAPE_CRATE, &format!("generated/shapes_{protocol}.rs"))?;
     files.insert(path, text);
     Ok(())
 }

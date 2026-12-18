@@ -77,8 +77,6 @@ static ROWS: [EndpointProfile; 4] = [
 impl EndpointProfile {
     pub const NATIVE: &'static Self = &ROWS[3];
 
-    pub(crate) const V26_3: &'static Self = &ROWS[2];
-
     #[must_use]
     pub fn of(protocol: i32) -> Option<&'static Self> {
         ROWS.iter().find(|row| row.protocol == protocol)

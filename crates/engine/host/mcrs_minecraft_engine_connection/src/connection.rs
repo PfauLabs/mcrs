@@ -6,6 +6,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::login::ClientboundLoginDisconnect;
 use mcrs_minecraft_protocol::{Bounded, Encode, Packet, WritePacket};
 use mcrs_minecraft_protocol::{configuration, game};
+use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::net::SocketAddr;
 use tracing::warn;
@@ -13,7 +14,7 @@ use tracing::warn;
 #[derive(Component)]
 #[require(InboundPacketRate)]
 pub struct ServerSideConnection {
-    pub raw: Box<RawConnection>,
+    pub raw: Box<RawConnection<Transform>>,
 }
 
 impl ServerSideConnection {

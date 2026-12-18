@@ -27,6 +27,7 @@ mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network_server = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_translation.workspace = true
 mcrs_minecraft_text.workspace = true
 rustc-hash.workspace = true
 smallvec.workspace = true

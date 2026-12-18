@@ -64,6 +64,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPing, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
+use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::mem;
@@ -78,7 +79,7 @@ use crate::session::{HostAnchorRef, PendingInbound, SessionConnection};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::{Place, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerAttached};
-use mcrs_minecraft_move_validate::{Action, MoveGuard, Report, Verdict};
+use mcrs_minecraft_move_validate::{Action, Report, Verdict};
 use std::time::Duration;
 
 pub const MAX_HELD_SERVERBOUND: usize = 256;
@@ -88,7 +89,9 @@ pub fn attach_outbound_queue(
     limits: Option<Res<PingLimits>>,
     mut commands: Commands,
 ) {
-    let probes = Probes::new(limits.as_deref().copied().unwrap_or_default());
+    let probes = Probes::new(PlayPings::new(
+        limits.as_deref().copied().unwrap_or_default(),
+    ));
     commands
         .entity(add.entity)
         .insert((OutboundQueue::default(), probes));
@@ -409,17 +412,13 @@ fn dispatch_listed(
         };
         let layer_one = probes
             .filter(|_| state == Some(&ConnectionState::Game))
-            .map(|probes| {
-                let probes = probes.into_inner();
-                LayerOne {
-                    now: probes.since_origin(Instant::now()),
-                    guard: &mut probes.guard,
-                    pings: &mut probes.pings,
-                    flush,
-                }
+            .map(|probes| LayerOne {
+                probes: probes.into_inner(),
+                at: Instant::now(),
+                flush,
             });
         if let Some(layer_one) = &layer_one
-            && layer_one.pings.overdue(layer_one.now)
+            && layer_one.probes.overdue(layer_one.at)
         {
             let reason = Text::translate("disconnect.timeout", []);
             conn.kick(ConnectionState::Game, reason);
@@ -493,24 +492,23 @@ fn ready_to_write(
 }
 
 struct LayerOne<'a> {
-    guard: &'a mut MoveGuard,
-    pings: &'a mut PlayPings,
-    now: Duration,
+    probes: &'a mut Probes,
+    at: Instant,
     flush: Flush,
 }
 
 fn write_queue(
     entity: Entity,
     queue: &mut OutboundQueue,
-    raw: &mut RawConnection,
+    raw: &mut RawConnection<Transform>,
     telemetry: &mut BridgeTelemetry,
     frames: &mut SharedFrames,
     mut layer_one: Option<LayerOne<'_>>,
 ) {
-    if let Some(LayerOne { pings, now, .. }) = layer_one.as_mut()
+    if let Some(LayerOne { probes, at, .. }) = layer_one.as_mut()
         && queue.total_len() > 0
     {
-        write_ping(raw, pings.ping(*now));
+        write_ping(raw, probes.ping_before_writes(*at));
     }
     for queued in queue.drain() {
         trace!(
@@ -518,18 +516,8 @@ fn write_queue(
             kind = ?queued.kind(),
             "dispatch_encode"
         );
-        if let Some(LayerOne { guard, pings, .. }) = layer_one.as_mut() {
-            if queued.changes_prediction() {
-                guard.change(pings.tick());
-            } else {
-                match &queued {
-                    QueuedPacket::Payload(PacketPayload::PlayerPosition(teleport)) => {
-                        guard.teleport_sent(teleport.teleport_id.0);
-                    }
-                    QueuedPacket::Payload(PacketPayload::Respawn(_)) => guard.respawned(),
-                    _ => {}
-                }
-            }
+        if let Some(LayerOne { probes, .. }) = layer_one.as_mut() {
+            probes.sent(&queued);
         }
         {
             match queued {
@@ -574,20 +562,14 @@ fn write_queue(
             }
         }
     }
-    if let Some(LayerOne {
-        guard,
-        pings,
-        now,
-        flush,
-    }) = layer_one
+    if let Some(LayerOne { probes, at, flush }) = layer_one
         && flush == Flush::EndOfTick
     {
-        guard.end_server_tick(now);
-        write_ping(raw, pings.end_tick(now));
+        write_ping(raw, probes.end_tick(at));
     }
 }
 
-fn write_ping(raw: &mut RawConnection, ping: Option<i32>) {
+fn write_ping(raw: &mut RawConnection<Transform>, ping: Option<i32>) {
     if let Some(id) = ping
         && let Err(error) = raw.append(&ClientboundPing { id })
     {
@@ -597,7 +579,7 @@ fn write_ping(raw: &mut RawConnection, ping: Option<i32>) {
 
 fn append_encoded(
     entity: Entity,
-    raw: &mut RawConnection,
+    raw: &mut RawConnection<Transform>,
     packet: Bytes,
     telemetry: &mut BridgeTelemetry,
     frames: &mut SharedFrames,
@@ -909,7 +891,7 @@ pub fn bridge_inbound(
                                 trigger,
                                 acknowledged_tick: probes
                                     .as_deref()
-                                    .map_or(0, |probes| probes.pings.acknowledged_tick()),
+                                    .map_or(0, Probes::acknowledged_tick),
                                 arrival: pkt.timestamp,
                             },
                         )

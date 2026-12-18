@@ -418,6 +418,10 @@ pub trait FrameTransform: Clone + 'static {
         records: &mut BytesMut,
     ) -> Result<Translated, TransformFault>;
 
+    fn frames_unchanged(&self) -> bool {
+        false
+    }
+
     fn disconnect<'a>(
         &'a mut self,
         state: ConnectionState,
@@ -458,6 +462,11 @@ impl FrameTransform for Identity {
     }
 
     #[inline]
+    fn frames_unchanged(&self) -> bool {
+        true
+    }
+
+    #[inline]
     fn disconnect<'a>(
         &'a mut self,
         _state: ConnectionState,
@@ -474,24 +483,6 @@ pub trait TransformSelector: Clone + Send + Sync + 'static {
     fn select(&self, profile: &'static EndpointProfile) -> Option<Self::Transform>;
 
     fn oldest(&self) -> &'static EndpointProfile;
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
-pub struct Untranslated;
-
-impl TransformSelector for Untranslated {
-    type Transform = Identity;
-
-    fn select(&self, profile: &'static EndpointProfile) -> Option<Identity> {
-        [EndpointProfile::NATIVE, EndpointProfile::V26_3]
-            .into_iter()
-            .any(|admitted| core::ptr::eq(profile, admitted))
-            .then_some(Identity)
-    }
-
-    fn oldest(&self) -> &'static EndpointProfile {
-        EndpointProfile::V26_3
-    }
 }
 
 #[cfg(test)]

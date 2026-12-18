@@ -130,6 +130,7 @@ const TABLE: &str = "crates/profiles.json";
 #[serde(rename_all = "kebab-case")]
 enum Profile {
     Proxy,
+    TranslatingProxy,
     Bot,
     MinigameServer,
     OnlineWorldMap,

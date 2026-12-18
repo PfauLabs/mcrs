@@ -10,7 +10,7 @@ use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::{RawConnection, certificate_hash_to_hex};
 use mcrs_minecraft_network_server::{DisconnectTexts, ListenSettings, default_favicon, listen};
 use mcrs_minecraft_protocol::ConnectionState;
-use mcrs_minecraft_protocol::frame::Untranslated;
+use mcrs_minecraft_protocol_translation::{Selector, Transform};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 use tokio::runtime::{Handle, Runtime};
 use tokio::sync::mpsc::Receiver;
@@ -35,6 +35,7 @@ pub struct NetworkPlugin {
     pub per_ip_accept_limit: bool,
     pub proxy_upstreams: Vec<IpAddr>,
     pub disconnect: DisconnectTexts,
+    pub selector: Selector,
 }
 
 impl Default for NetworkPlugin {
@@ -53,6 +54,7 @@ impl Default for NetworkPlugin {
             per_ip_accept_limit: true,
             proxy_upstreams: Vec::new(),
             disconnect: DisconnectTexts::default(),
+            selector: Selector::default(),
         }
     }
 }
@@ -106,7 +108,7 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
             per_ip_accept_limit: plugin.per_ip_accept_limit,
             proxy_upstreams: plugin.proxy_upstreams.clone(),
             disconnect: plugin.disconnect.clone(),
-            selector: Untranslated,
+            selector: plugin.selector,
         },
         runtime.handle(),
     )?;
@@ -144,9 +146,12 @@ fn build_plugin(app: &mut App, plugin: &NetworkPlugin) -> anyhow::Result<()> {
 }
 
 #[derive(Resource)]
-struct NewConnections(Receiver<Box<RawConnection>>);
+struct NewConnections(Receiver<Box<RawConnection<Transform>>>);
 
-fn add_connection_spawner(app: &mut App, new_sessions_recv: Receiver<Box<RawConnection>>) {
+fn add_connection_spawner(
+    app: &mut App,
+    new_sessions_recv: Receiver<Box<RawConnection<Transform>>>,
+) {
     app.insert_resource(NewConnections(new_sessions_recv));
     app.configure_sets(FixedPreUpdate, NetworkSet::SpawnConnections);
     app.add_systems(

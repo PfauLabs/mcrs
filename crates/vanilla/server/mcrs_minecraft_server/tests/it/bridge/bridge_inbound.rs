@@ -647,18 +647,19 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
 #[test]
 fn a_packet_carries_the_tick_acknowledged_at_its_arrival_and_no_pong_reaches_the_game() {
     use mcrs_minecraft_engine_bridge::{PendingInbound, Probes};
+    use mcrs_minecraft_network_server::{PingLimits, PlayPings};
 
     let mut world = build_inbound_world();
     let dim = Entity::from_raw_u32(10).expect("nonzero");
     let (socket, tx) = spawn_ingame_connection(&mut world);
     let player = register_player(&mut world, dim, None);
     attach_anchor(&mut world, socket, player);
-    let mut probes = Probes::default();
+    let mut pings = PlayPings::new(PingLimits::default());
     for _ in 0..3 {
-        probes.pings.ping(Duration::ZERO);
-        probes.pings.end_tick(Duration::ZERO);
+        pings.ping(Duration::ZERO);
+        pings.end_tick(Duration::ZERO);
     }
-    world.entity_mut(socket).insert(probes);
+    world.entity_mut(socket).insert(Probes::new(pings));
 
     let pong_row = row_of(game_serverbound::NAMES, "pong").unwrap();
     let pong = |id: i32| {

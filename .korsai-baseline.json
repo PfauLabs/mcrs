@@ -278,16 +278,6 @@
     },
     {
       "rule": "field-leak",
-      "key": "mcrs_minecraft_engine_bridge::probes::Probes::guard",
-      "fingerprint": "c41750a2814843fa"
-    },
-    {
-      "rule": "field-leak",
-      "key": "mcrs_minecraft_engine_bridge::probes::Probes::pings",
-      "fingerprint": "cef3f3de26dee0f2"
-    },
-    {
-      "rule": "field-leak",
       "key": "mcrs_minecraft_engine_columns::scheduled_ticks::ScheduledTicks::block_ticks",
       "fingerprint": "215b52d0fb56e65c"
     },

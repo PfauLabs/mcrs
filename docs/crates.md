@@ -162,7 +162,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_protocol_clientbound`: The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat
 - `mcrs_minecraft_protocol_field`: The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data
+- `mcrs_minecraft_protocol_layout`: The byte layout of each packet of a protocol schema of Minecraft: Java Edition as constant tables, and a walker that checks a packet body against its layout
 - `mcrs_minecraft_protocol_serverbound`: The serverbound play-state packets of Minecraft: Java Edition and their packet table
+- `mcrs_minecraft_protocol_translation`: Hop selection for Minecraft: Java Edition protocol translation: one variant per compiled hop and the frame transform that dispatches to it
+- `mcrs_minecraft_protocol_translation_777`: The translation hop between protocol 778 and protocol 777 of Minecraft: Java Edition: the rules of each changed packet in both directions, chunks, configuration, item stacks and the data of the hop
+- `mcrs_minecraft_protocol_translation_core`: The engine of the translation between the protocol schemas of Minecraft: Java Edition: schema identity, id remaps, translation plans, the sink and its budget, the session state and the item stack view
 
 ### recipe
 
