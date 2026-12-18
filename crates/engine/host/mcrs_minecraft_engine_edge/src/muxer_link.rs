@@ -69,12 +69,6 @@ impl MuxerLink {
         self.link.inline_stage()
     }
 
-    #[cfg(feature = "world-access")]
-    #[must_use]
-    pub fn published_tiles(&self) -> u64 {
-        self.entities.published_tiles
-    }
-
     pub fn acknowledge_batch(&mut self, session: PlayerSession, desired_columns_per_tick: f32) {
         self.link.send(MuxerCall::Acknowledge {
             session,

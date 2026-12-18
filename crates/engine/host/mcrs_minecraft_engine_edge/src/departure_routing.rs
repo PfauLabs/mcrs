@@ -3,7 +3,7 @@ use crate::packet_delivery;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundFlush};
-use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, set_time_payload};
 use mcrs_minecraft_engine_channel::{Destination, RoutedDeparture, ToDim};
 use mcrs_minecraft_engine_player_flow::enter_level_packets;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_player_state::abilities;
 use mcrs_minecraft_engine_player_state::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 
 fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option<Entity> {
     host.get_resource::<SessionAnchors>()
@@ -62,6 +63,15 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
     }
     let session = departure.session;
     let pace = host.get_resource::<TickPace>().cloned();
+    let time = set_time_payload(
+        host.get_resource::<GameTime>().copied().unwrap_or_default(),
+        host.get_resource::<WorldClocks>()
+            .unwrap_or(&WorldClocks::default()),
+        host.get_resource::<AdvanceTime>()
+            .copied()
+            .unwrap_or_default()
+            .0,
+    );
     let carried = &mut departure.carried;
     let teleport_id = carried.send_teleport(departure.arrival.transform);
     packet_delivery::deliver(
@@ -81,6 +91,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         carried.op_level(),
         departure.arrival.position_packet(teleport_id),
         abilities(carried.game_mode(), carried.flying()),
+        time,
         pace.as_ref(),
         |packet| packet_delivery::deliver(host, packet),
     );

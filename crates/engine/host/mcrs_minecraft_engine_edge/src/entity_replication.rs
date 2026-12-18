@@ -19,8 +19,6 @@ pub(crate) struct EntityReplication {
     viewers: BTreeMap<ViewerId, WorldPlayer>,
     players: BTreeMap<WorldPlayer, ViewerId>,
     inputs: Vec<MuxerInput<EntityCodec>>,
-    #[cfg(feature = "world-access")]
-    pub(crate) published_tiles: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -47,12 +45,6 @@ impl EntityReplication {
             for SubjectEvent { subject, event } in &delta.events {
                 self.follow(world, delta.tile, *subject, event);
             }
-        }
-        #[cfg(feature = "world-access")]
-        {
-            self.published_tiles = self
-                .published_tiles
-                .saturating_add(deltas.tiles.len() as u64);
         }
         link.send(MuxerCall::Entities(MuxerInput::Publish { world, deltas }));
         for input in self.inputs.drain(..) {

@@ -13,12 +13,14 @@ pub fn enter_level_packets(
     op_level: PlayerOpLevel,
     position: ClientboundPlayerPosition,
     abilities: ClientboundPlayerAbilities,
+    time: PacketPayload,
     pace: Option<&TickPace>,
     mut push: impl FnMut(OutboundPlayerPacket),
 ) {
     push(op_level_packet(session, op_level));
     push(to(session, PacketPayload::PlayerPosition(position)));
     push(to(session, PacketPayload::PlayerAbilities(abilities)));
+    push(to(session, time));
     if let Some(pace) = pace {
         push(to(session, ticking_state(pace)));
         push(to(session, ticking_step(pace.steps())));

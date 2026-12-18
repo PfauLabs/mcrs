@@ -2,14 +2,12 @@ use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_registries::WorldClockSystems;
 use mcrs_minecraft_engine_tick::{GameTickSystems, pause_ends, tick_runs_normally};
-use mcrs_minecraft_environment::{AdvanceTime, ClockTime, WorldClocks};
-use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_protocol::{VarInt, VarLong};
-use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundSetTime, ClockUpdate};
-use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 
 use mcrs_minecraft_engine_bus::{
-    EditClock, GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget, to_target,
+    EditClock, GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget, clock_update,
+    set_time_payload, to_target,
 };
 
 pub struct WorldClockHostPlugin;
@@ -58,19 +56,6 @@ fn advance_game_time(mut time: ResMut<GameTime>) {
     time.0 = time.0.saturating_add(1);
 }
 
-fn clock_update(clock: Id<WorldClock>, state: &ClockTime, advance_time: bool) -> ClockUpdate {
-    ClockUpdate {
-        clock: VarInt(i32::from(clock.number())),
-        total_ticks: VarLong(state.total_ticks),
-        partial_tick: state.partial_tick,
-        rate: if state.paused || !advance_time {
-            0.0
-        } else {
-            state.rate
-        },
-    }
-}
-
 fn send_every_clock(
     clocks: Res<WorldClocks>,
     advance_time: Res<AdvanceTime>,
@@ -82,14 +67,13 @@ fn send_every_clock(
     if before.is_none_or(|before| before == advance_time.0) {
         return;
     }
-    let updates: Vec<ClockUpdate> = clocks
-        .iter()
-        .map(|(clock, state)| clock_update(clock, state, advance_time.0))
-        .collect();
-    if updates.is_empty() {
+    if clocks.is_empty() {
         return;
     }
-    writer.write(set_time(*game_time, updates));
+    writer.write(to_target(
+        PacketTarget::AllPlayers,
+        set_time_payload(*game_time, &clocks, advance_time.0),
+    ));
 }
 
 fn send_time_after_pause(
@@ -98,21 +82,10 @@ fn send_time_after_pause(
     game_time: Res<GameTime>,
     mut writer: MessageWriter<OutboundPlayerPacket>,
 ) {
-    let updates = clocks
-        .iter()
-        .map(|(clock, state)| clock_update(clock, state, advance_time.0))
-        .collect();
-    writer.write(set_time(*game_time, updates));
-}
-
-fn set_time(game_time: GameTime, clocks: Vec<ClockUpdate>) -> OutboundPlayerPacket {
-    to_target(
+    writer.write(to_target(
         PacketTarget::AllPlayers,
-        PacketPayload::SetTime(ClientboundSetTime {
-            game_time: game_time.0,
-            clocks,
-        }),
-    )
+        set_time_payload(*game_time, &clocks, advance_time.0),
+    ));
 }
 
 fn apply_clock_edit(
@@ -134,34 +107,4 @@ fn apply_clock_edit(
             clocks: vec![clock_update(edit.clock, state, advance_time.0)],
         }),
     ));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_clock_that_does_not_advance_goes_out_with_rate_zero() {
-        let clock = Id::<WorldClock>::checked(1, 3).unwrap();
-        let state = |paused| ClockTime {
-            total_ticks: 5,
-            partial_tick: 0.25,
-            rate: 2.0,
-            paused,
-        };
-        for (paused, advance_time, rate) in
-            [(false, true, 2.0), (true, true, 0.0), (false, false, 0.0)]
-        {
-            assert_eq!(
-                clock_update(clock, &state(paused), advance_time),
-                ClockUpdate {
-                    clock: VarInt(1),
-                    total_ticks: VarLong(5),
-                    partial_tick: 0.25,
-                    rate,
-                },
-                "paused {paused}, advance_time {advance_time}"
-            );
-        }
-    }
 }

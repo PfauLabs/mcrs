@@ -32,7 +32,6 @@ use bevy_math::DVec3;
 use mcrs_engine_link::Placement;
 use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_connection::{BridgeTelemetry, PacketKind};
-use mcrs_minecraft_engine_edge::MuxerLink;
 use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, runner};
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket, anyhow};
@@ -80,7 +79,6 @@ struct TickTimes {
     /// What the bridge handed to the connections up to the end of the tick.
     telemetry: BridgeTelemetry,
     /// The tile deltas handed to the muxer up to the end of the tick.
-    tile_encodes: u64,
     /// The bytes of packet ids and bodies that each joined bot received during the tick.
     session_bytes: Vec<u64>,
 }
@@ -196,16 +194,11 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
         let drain = drained.elapsed();
         runner::drain_until(&mut app, start + TICK);
         let telemetry = *app.world().resource::<BridgeTelemetry>();
-        let tile_encodes = app
-            .world()
-            .get_resource::<MuxerLink>()
-            .map_or(0, MuxerLink::published_tiles);
         times.push(TickTimes {
             tick,
             between_ticks,
             drain,
             telemetry,
-            tile_encodes,
             session_bytes: counts.session_bytes(&mut received),
         });
         if times.len() % COLUMN_SAMPLE_TICKS == 0 {
@@ -250,10 +243,6 @@ fn report_traffic(measured: &[TickTimes]) {
         since(total.encode_calls_total, earlier.encode_calls_total),
         since(total.shared_appends_total, earlier.shared_appends_total),
         since(total.shared_bytes_total, earlier.shared_bytes_total) / 1e3,
-    );
-    println!(
-        "muxer tile encodes: {:.1} a tick",
-        since(last.tile_encodes, first.tile_encodes)
     );
     println!(
         "shared frames made: {:.1} a tick, appends of a made frame: {:.1} a tick",

@@ -1773,11 +1773,6 @@
     },
     {
       "rule": "test-only-api",
-      "key": "mcrs_minecraft_engine_edge::entity_replication::EntityReplication::published_tiles",
-      "fingerprint": "a953a3df35f9ab98"
-    },
-    {
-      "rule": "test-only-api",
       "key": "mcrs_minecraft_engine_edge::muxer_link::LoggedDeltas",
       "fingerprint": "dab16daeae674068"
     },
@@ -1785,11 +1780,6 @@
       "rule": "test-only-api",
       "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::inline_stage",
       "fingerprint": "c8561b94c755f8ae"
-    },
-    {
-      "rule": "test-only-api",
-      "key": "mcrs_minecraft_engine_edge::muxer_link::MuxerLink::published_tiles",
-      "fingerprint": "3d55faaf759904e6"
     },
     {
       "rule": "test-only-api",

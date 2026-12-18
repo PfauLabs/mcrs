@@ -7,9 +7,11 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Rotation, Transform};
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, PlayerFlying};
+use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -22,6 +24,7 @@ use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_text::TextContent;
@@ -45,6 +48,7 @@ fn walker_in_the_overworld() -> (PlayServer, Entity, Entity, Entity) {
 fn walker_and_its_join() -> (PlayServer, Entity, Entity, Entity, Vec<PacketPayload>) {
     let mut app = host_app::make_host_app();
     app.add_dimension_plugin(ChatPlugin);
+    app.add_plugins(WorldClockPlugin);
     let mut server = PlayServer::start_in(
         app,
         &[
@@ -582,4 +586,44 @@ fn a_move_of_a_player_that_changed_dimension_is_applied() {
 
     let (_, at) = player_in(&mut server, end, anchor).unwrap();
     assert_eq!(at.translation, to);
+}
+
+#[test]
+fn the_clocks_are_sent_after_the_abilities_on_login_and_on_a_dimension_change() {
+    let (mut server, anchor, overworld, _, joined) = walker_and_its_join();
+    request_the_end(&mut server, overworld, anchor);
+    let changed = server.ticks(anchor, 3);
+    let registered = server
+        .app
+        .world()
+        .resource::<CurrentRegistries>()
+        .registry::<WorldClock>()
+        .unwrap()
+        .len();
+    assert!(registered > 0);
+
+    let is_abilities = |packet: &PacketPayload| matches!(packet, PacketPayload::PlayerAbilities(_));
+    let is_time = |packet: &PacketPayload| matches!(packet, PacketPayload::SetTime(_));
+    let is_loading = |packet: &PacketPayload| {
+        matches!(packet, PacketPayload::GameEvent(event)
+            if matches!(event.game_event, GameEventKind::LevelChunksLoadStart))
+    };
+    for (when, packets) in [("login", &joined), ("change", &changed)] {
+        assert_eq!(count(packets, is_time), 1, "{when}: {packets:?}");
+        let sent = packets
+            .iter()
+            .find_map(|packet| match packet {
+                PacketPayload::SetTime(time) => Some(time.clocks.len()),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(sent, registered, "{when}: every registered clock is sent");
+        let abilities = position_of(packets, is_abilities);
+        let time = position_of(packets, is_time);
+        let loading = position_of(packets, is_loading);
+        assert!(
+            abilities < time && time < loading,
+            "{when}: abilities {abilities}, time {time}, chunk load start {loading}"
+        );
+    }
 }
