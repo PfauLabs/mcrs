@@ -29,6 +29,10 @@ cd "$root"
 cargo build --release -p mcrs_minecraft_client_recorder
 tee_bin="$root/target/release/mcrs_minecraft_client_recorder"
 
+if nc -z 127.0.0.1 "$server_port" 2>/dev/null; then
+    echo "port $server_port is already in use" >&2
+    exit 2
+fi
 VANILLA_RELEASE=$release VANILLA_PORT=$server_port VANILLA_COMPRESSION=${VANILLA_COMPRESSION:-256} \
     tools/vanilla-server/run.sh serve >"$work/server.out" 2>&1 &
 server=$!
@@ -55,6 +59,8 @@ client=$!
 
 ( sleep "${CAPTURE_SECONDS:-240}"; kill $tee_pid 2>/dev/null ) &
 watchdog=$!
-wait $tee_pid || true
+tee_status=0
+wait $tee_pid || tee_status=$?
 kill $watchdog 2>/dev/null || true
 "$tee_bin" tee dump "$out"
+exit $tee_status

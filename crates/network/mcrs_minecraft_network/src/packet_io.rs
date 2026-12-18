@@ -628,7 +628,14 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
             Ok(batch) => {
                 let stop = frames.frame_into(batch, &mut chunks);
                 let held = chunks.iter().map(Bytes::len).sum();
-                report.send_replace(frames.report(held));
+                let ended = match &stop {
+                    Some(Stop::Ended(reason)) => Some(*reason),
+                    _ => None,
+                };
+                report.send_replace(WriterReport {
+                    end: ended,
+                    ..frames.report(held)
+                });
                 let written = write_chunks(&mut writer, &mut chunks).await;
                 match (stop, written) {
                     (Some(Stop::Ended(reason)), _) => break Some(reason),
@@ -650,24 +657,21 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
             Err(TryRecvError::Disconnected) => break None,
         }
     };
+    drop(rx);
+    let last = frames.report(0);
+    let publish = |end: Option<EndReason>| {
+        report.send_replace(WriterReport { end, ..last });
+    };
     if end.is_some() {
-        report.send_replace(WriterReport {
-            end,
-            ..frames.report(0)
-        });
+        publish(end);
     }
     let flushed = writer.flush().await;
+    let end = end.or_else(|| flushed.err().map(|error| EndReason::Io(error.kind())));
+    if end.is_some() {
+        publish(end);
+    }
     let shut = writer.shutdown().await;
-    let end = end.or_else(|| {
-        flushed
-            .and(shut)
-            .err()
-            .map(|error| EndReason::Io(error.kind()))
-    });
-    report.send_replace(WriterReport {
-        end,
-        ..frames.report(0)
-    });
+    publish(end.or_else(|| shut.err().map(|error| EndReason::Io(error.kind()))));
 }
 
 async fn write_chunks<W: AsyncWrite + Unpin>(
@@ -988,7 +992,8 @@ impl<T: FrameTransform> RawConnection<T> {
         SendError::Ended(reason)
     }
 
-    fn open(&self) -> Result<(), SendError> {
+    fn open(&mut self) -> Result<(), SendError> {
+        self.observe_writer();
         self.end
             .map_or(Ok(()), |reason| Err(SendError::Ended(reason)))
     }
@@ -1041,7 +1046,7 @@ impl<T: FrameTransform> RawConnection<T> {
             self.queue.append_shared(packet);
             return Ok(SharedAppend::Unframed);
         };
-        self.queue.append_framed(found.frame);
+        self.queue.append_framed(found.frame, packet);
         Ok(found.append)
     }
 

@@ -101,8 +101,9 @@ public final class Input {
             minimized = minimize(client);
         }
         if (!started && client.player != null) {
-            if (auto == Integer.MIN_VALUE) {
-                String[] first = readScript().getFirst().split(" +");
+            List<String> script = auto == Integer.MIN_VALUE ? readScript() : List.of();
+            if (!script.isEmpty()) {
+                String[] first = script.getFirst().split(" +");
                 auto = first[0].equals("auto") ? Integer.parseInt(first[1]) : -1;
             }
             if (auto >= 0 && ++waited >= auto) {

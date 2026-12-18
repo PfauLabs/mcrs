@@ -99,8 +99,9 @@ main() {
         exit 2
     fi
 
-    local work
-    work=$(dirname "$(fetch_server)") || exit 2
+    local jar work
+    jar=$(fetch_server) || exit 2
+    work=$(dirname "$jar")
 
     echo "eula=true" >"$work/eula.txt"
     cat >"$work/server.properties" <<EOF

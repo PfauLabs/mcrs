@@ -208,7 +208,9 @@ fn check_text(keyword: &str, text: &str) -> anyhow::Result<()> {
     let (tick, message) = text
         .split_once(' ')
         .with_context(|| format!("{keyword} needs a tick and a message"))?;
-    tick.parse::<u32>()?;
+    if tick.parse::<i32>()? < 0 {
+        bail!("{keyword} needs a tick from 0");
+    }
     if message.trim().is_empty() {
         bail!("{keyword} needs a message");
     }

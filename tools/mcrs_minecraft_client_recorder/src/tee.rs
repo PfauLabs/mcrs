@@ -15,6 +15,7 @@ use bytes::Bytes;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::frame::MAX_UNCOMPRESSED_PACKET;
 use mcrs_minecraft_protocol::frame::decompress;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
@@ -131,8 +132,11 @@ impl Record {
             l2,
             l3,
         ] = head;
-        let length = u32::from_be_bytes([l0, l1, l2, l3]);
-        let mut packet = vec![0; usize::try_from(length)?];
+        let length = usize::try_from(u32::from_be_bytes([l0, l1, l2, l3]))?;
+        if length > MAX_UNCOMPRESSED_PACKET {
+            bail!("a packet of {length} bytes is longer than {MAX_UNCOMPRESSED_PACKET}");
+        }
+        let mut packet = vec![0; length];
         input
             .read_exact(&mut packet)
             .context("the capture ends inside a packet")?;

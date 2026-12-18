@@ -7,9 +7,11 @@ names = reg["minecraft:entity_type"]
 if isinstance(names, dict): names = names.get("entries", names)
 if isinstance(names, dict): names = sorted(names, key=lambda k: names[k]["protocol_id"] if isinstance(names[k], dict) else names[k])
 vec, quat = (34, 35) if protocol == 773 else (35, 36)
+ogp = vec - 1 if protocol == 773 else 29
 FIXED = {0: 1, 3: 4, 8: 1, 9: 12, 10: 8, vec: 12, quat: 16}
-VARINT = {1, 12, 14, 15, 19, 20} | set(range(21, vec)) | ({38} if protocol == 774 else set())
+VARINT = ({1, 12, 14, 15, 19, 20} | set(range(21, vec)) | ({38} if protocol == 774 else set())) - {ogp}
 def value(kind, body, pos):
+    if kind == ogp: return d.string(body, pos + 1)[1] + 8 if body[pos] else pos + 1
     if kind in FIXED: return pos + FIXED[kind]
     if kind in VARINT: return d.varint(body, pos)[1]
     if kind == 2:

@@ -20,7 +20,7 @@ pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 enum OutboundPart {
     Packets(Bytes),
     Shared(Bytes),
-    Framed(Bytes),
+    Framed { frame: Bytes, packet: Bytes },
     Compression(CompressionThreshold),
     Cipher(StreamKey),
     End(CloseClass),
@@ -29,7 +29,9 @@ enum OutboundPart {
 impl OutboundPart {
     fn len(&self) -> usize {
         match self {
-            Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed(bytes) => bytes.len(),
+            Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed { frame: bytes, .. } => {
+                bytes.len()
+            }
             Self::Compression(_) | Self::Cipher(_) | Self::End(_) => 0,
         }
     }
@@ -138,19 +140,25 @@ impl<T: FrameTransform> WriterQueue<T> {
     }
 
     pub(crate) fn append_translated(&mut self, records: Bytes) -> usize {
+        if records.is_empty() {
+            return 0;
+        }
         let count = packets(&records).count();
         self.close_records();
         self.push(OutboundPart::Packets(records));
         count
     }
 
-    pub(crate) fn append_framed(&mut self, frame: Bytes) {
+    pub(crate) fn append_framed(&mut self, frame: Bytes, packet: Bytes) {
         self.close_records();
-        self.push(OutboundPart::Framed(frame));
+        self.push(OutboundPart::Framed { frame, packet });
     }
 
     pub(crate) fn append_deferred(&mut self, records: Bytes) -> Result<usize, TransformFault> {
         let records = self.translate(records)?;
+        if records.is_empty() {
+            return Ok(0);
+        }
         let count = packets(&records).count();
         self.deferred_bytes = self.deferred_bytes.saturating_add(records.len());
         self.deferred.push_back(OutboundPart::Packets(records));
@@ -405,9 +413,11 @@ impl<T: FrameTransform> FrameWriter<T> {
                     packets(&records).find_map(|packet| self.append(packet))
                 }
                 OutboundPart::Shared(packet) => self.append(&packet),
-                OutboundPart::Framed(frame) => {
+                OutboundPart::Framed { frame, packet } => {
                     self.take_into(chunks);
                     self.push_chunk(frame, chunks);
+                    self.report.unchanged = self.report.unchanged.saturating_add(1);
+                    self.observe(&packet);
                     None
                 }
                 OutboundPart::Compression(threshold) => {
@@ -665,7 +675,10 @@ mod tests {
         queue.append(&keep_alive(1)).unwrap();
         queue.switch_cipher(key.clone());
         queue.append(&keep_alive(2)).unwrap();
-        queue.append_framed(Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]));
+        queue.append_framed(
+            Bytes::from_static(&[3, 0xAA, 0xBB, 0xCC]),
+            Bytes::from_static(&[0xAA, 0xBB, 0xCC]),
+        );
         queue.close();
 
         let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Identity);
