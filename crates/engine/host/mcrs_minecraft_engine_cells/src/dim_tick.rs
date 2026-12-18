@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, TraceEvent};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_section::ColumnPosComponent;
-use mcrs_minecraft_environment::WorldClocks;
+use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_voxel::SectionPos;
 
 use crate::own_players::OwnPlayers;
@@ -53,6 +53,7 @@ pub struct DimInput {
     pub(crate) pause: GamePause,
     pub(crate) birth_clock: BirthClock,
     pub(crate) clocks: Option<WorldClocks>,
+    pub(crate) advance_time: AdvanceTime,
     pub(crate) weather: Option<Weather>,
     pub(crate) ops: Option<OpList>,
     pub(crate) whitelist: Option<Whitelist>,
@@ -172,6 +173,12 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     world.insert_resource(input.birth_clock);
     if let Some(clocks) = input.clocks {
         world.insert_resource(clocks);
+    }
+    match world.get_resource_mut::<AdvanceTime>() {
+        Some(mut advance_time) => {
+            advance_time.set_if_neq(input.advance_time);
+        }
+        None => world.insert_resource(input.advance_time),
     }
     if let Some(weather) = input.weather {
         world.insert_resource(weather);
@@ -340,6 +347,7 @@ mod tests {
             pause: GamePause::Running,
             birth_clock: BirthClock(0),
             clocks: None,
+            advance_time: AdvanceTime(true),
             weather: None,
             ops: None,
             whitelist: None,

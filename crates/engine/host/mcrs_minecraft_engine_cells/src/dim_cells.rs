@@ -22,7 +22,7 @@ use mcrs_engine_store::{SharedStore, StoreInput};
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
-use mcrs_minecraft_environment::WorldClocks;
+use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
 use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
@@ -742,6 +742,7 @@ struct Globals {
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
+    advance_time: AdvanceTime,
     weather: Option<Weather>,
     ops: Option<OpList>,
     whitelist: Option<Whitelist>,
@@ -765,6 +766,10 @@ impl Globals {
                 .copied()
                 .unwrap_or_default(),
             clocks: changed(host),
+            advance_time: host
+                .get_resource::<AdvanceTime>()
+                .copied()
+                .unwrap_or_default(),
             weather: changed(host),
             ops: changed(host),
             whitelist: changed(host),
@@ -798,6 +803,7 @@ impl Globals {
             pause: self.pause,
             birth_clock: self.birth_clock,
             clocks: self.clocks.clone(),
+            advance_time: self.advance_time,
             weather: self.weather,
             ops: self.ops.clone(),
             whitelist: self.whitelist.clone(),

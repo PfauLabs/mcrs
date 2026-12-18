@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, PlayerFlying};
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::client_information::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -46,8 +46,15 @@ fn walker_in_the_overworld() -> (PlayServer, Entity, Entity, Entity) {
 }
 
 fn walker_and_its_join() -> (PlayServer, Entity, Entity, Entity, Vec<PacketPayload>) {
+    walker_and_its_join_with(AdvanceTime::default())
+}
+
+fn walker_and_its_join_with(
+    advance_time: AdvanceTime,
+) -> (PlayServer, Entity, Entity, Entity, Vec<PacketPayload>) {
     let mut app = host_app::make_host_app();
     app.add_dimension_plugin(ChatPlugin);
+    app.insert_resource(advance_time);
     app.add_plugins(WorldClockPlugin);
     let mut server = PlayServer::start_in(
         app,
@@ -624,6 +631,29 @@ fn the_clocks_are_sent_after_the_abilities_on_login_and_on_a_dimension_change() 
         assert!(
             abilities < time && time < loading,
             "{when}: abilities {abilities}, time {time}, chunk load start {loading}"
+        );
+    }
+}
+
+#[test]
+fn a_clock_that_does_not_advance_is_sent_with_rate_zero_on_login_and_on_a_dimension_change() {
+    let (mut server, anchor, overworld, _, joined) = walker_and_its_join_with(AdvanceTime(false));
+    request_the_end(&mut server, overworld, anchor);
+    let changed = server.ticks(anchor, 3);
+
+    for (when, packets) in [("login", &joined), ("change", &changed)] {
+        let rates: Vec<f32> = packets
+            .iter()
+            .filter_map(|packet| match packet {
+                PacketPayload::SetTime(time) => Some(time.clocks.iter().map(|clock| clock.rate)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert!(!rates.is_empty(), "{when}: {packets:?}");
+        assert!(
+            rates.iter().all(|&rate| rate == 0.0),
+            "{when}: CMD-TIME-009, {rates:?}"
         );
     }
 }
