@@ -21,4 +21,4 @@ pub mod web;
 pub mod window_options;
 
 pub use client_plugins::ClientPlugins;
-pub use client_terrain_plugin::ClientTerrainPlugin;
+pub use client_terrain_plugin::{ClientTerrainPlugin, CullKeys};

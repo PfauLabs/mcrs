@@ -34,7 +34,7 @@ use mcrs_minecraft_assets::packs::PackRoots;
 use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
 use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client::{
-    ClientPlugins, ClientTerrainPlugin, config,
+    ClientPlugins, ClientTerrainPlugin, CullKeys, config,
     game_directory::{GameDirectory, Platform},
     vanilla, window_options,
 };
@@ -379,7 +379,10 @@ pub fn run() -> AppExit {
     app.insert_resource(AdvanceTime(frozen_at.is_none()))
         .insert_resource(WeatherLevel::default());
 
-    app.add_plugins(ClientTerrainPlugin(terrain_limits(MAX_VIEW_DISTANCE)));
+    app.add_plugins(ClientTerrainPlugin {
+        limits: terrain_limits(MAX_VIEW_DISTANCE),
+        cull_keys: CullKeys::Bound,
+    });
     #[cfg(feature = "dev")]
     {
         app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {

@@ -13,7 +13,7 @@ use mcrs_minecraft_network::browser::target_from_query;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::config::{Knobs, TerrainLimits};
-use crate::{ClientPlugins, ClientTerrainPlugin, vanilla};
+use crate::{ClientPlugins, ClientTerrainPlugin, CullKeys, vanilla};
 use mcrs_minecraft_client_local_player::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_player::{
@@ -137,7 +137,10 @@ pub fn run() {
         );
     }
 
-    app.add_plugins(ClientTerrainPlugin(TERRAIN_LIMITS));
+    app.add_plugins(ClientTerrainPlugin {
+        limits: TERRAIN_LIMITS,
+        cull_keys: CullKeys::Bound,
+    });
     #[cfg(feature = "dev")]
     app.add_plugins(mcrs_minecraft_client_dev::DevPlugin {
         preselected_world: None,

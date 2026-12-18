@@ -11,12 +11,22 @@ use mcrs_minecraft_client_entity_view::{
 };
 use mcrs_minecraft_gui_hud::HudVisibility;
 
-pub struct ClientTerrainPlugin(pub config::TerrainLimits);
+pub struct ClientTerrainPlugin {
+    pub limits: config::TerrainLimits,
+    pub cull_keys: CullKeys,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CullKeys {
+    #[default]
+    Bound,
+    Unbound,
+}
 
 impl Plugin for ClientTerrainPlugin {
     fn build(&self, app: &mut App) {
         let knobs = config::Knobs::of(app);
-        let (budget, uploads, cave) = knobs.terrain(self.0);
+        let (budget, uploads, cave) = knobs.terrain(self.limits);
         app.add_plugins(mcrs_minecraft_render::TerrainPlugin {
             budget: budget.clone(),
             uploads: uploads.clone(),
@@ -48,13 +58,16 @@ impl Plugin for ClientTerrainPlugin {
         .add_plugins(TerrainDebugEntryPlugin)
         .add_systems(
             Update,
-            (
+            step_debug_view.run_if(input_just_pressed(KeyCode::F10)),
+        );
+        if self.cull_keys == CullKeys::Bound {
+            app.add_systems(
+                Update,
                 toggle_culls.run_if(
                     input_just_pressed(KeyCode::KeyO).or_else(input_just_pressed(KeyCode::F8)),
                 ),
-                step_debug_view.run_if(input_just_pressed(KeyCode::F10)),
-            ),
-        );
+            );
+        }
         #[cfg(not(target_family = "wasm"))]
         app.add_plugins(mcrs_minecraft_client_terrain::title::TitlePanoramaPlugin);
         if let Some(tick) = knobs.frozen_time() {
