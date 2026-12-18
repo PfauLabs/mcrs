@@ -4,7 +4,7 @@ use mcrs_minecraft_command::ErrorText;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Target};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_vanilla_command_set::MobView;
+use mcrs_minecraft_vanilla_command_set::BodyView;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;
 
 fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
@@ -59,14 +59,14 @@ impl<'c> Selection<'c> {
     pub(crate) fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(player) => Some(*player),
-            EntityView::Mob { .. } => None,
+            EntityView::Body { .. } => None,
         })
     }
 
-    pub(crate) fn mobs(&self) -> impl Iterator<Item = MobView<'c>> + '_ {
+    pub(crate) fn bodies(&self) -> impl Iterator<Item = BodyView<'c>> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(_) => None,
-            EntityView::Mob { view, .. } => Some(*view),
+            EntityView::Body { view, .. } => Some(*view),
         })
     }
 }
@@ -120,8 +120,8 @@ fn select_if_present<'c>(
         (Some(session), _) => targets.players.get(session).map(EntityView::Player),
         (None, Some(mob)) => context
             .lookup()
-            .mob(mob)
-            .map(|view| EntityView::Mob { view, dimension }),
+            .body(mob)
+            .map(|view| EntityView::Body { view, dimension }),
         (None, None) => None,
     }
     .filter(|me| dead.admits(me));
@@ -134,8 +134,8 @@ fn select_if_present<'c>(
             candidates.extend(
                 context
                     .lookup()
-                    .mob_by_uuid(uuid.as_u128())
-                    .map(|view| EntityView::Mob { view, dimension }),
+                    .body_by_uuid(uuid.as_u128())
+                    .map(|view| EntityView::Body { view, dimension }),
             );
         }
         Target::Name(_) => {
@@ -147,8 +147,8 @@ fn select_if_present<'c>(
                 candidates.extend(
                     context
                         .lookup()
-                        .mobs()
-                        .map(|view| EntityView::Mob { view, dimension }),
+                        .bodies()
+                        .map(|view| EntityView::Body { view, dimension }),
                 );
             }
         }
@@ -209,13 +209,13 @@ pub(crate) fn targets_or_self<'c>(
         let session = call.source.player;
         let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = call.source.mob.and_then(|mob| context.lookup().mob(mob)) {
+        if let Some(view) = call.source.mob.and_then(|mob| context.lookup().body(mob)) {
             let dimension = context
                 .targets()
                 .dimensions
                 .index_of(call.source.dimension)
                 .unwrap_or_default();
-            out.found.push(EntityView::Mob { view, dimension });
+            out.found.push(EntityView::Body { view, dimension });
             return Ok(());
         }
         needs.require(session, player)?;

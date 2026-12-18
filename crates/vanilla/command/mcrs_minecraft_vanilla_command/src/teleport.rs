@@ -292,7 +292,7 @@ pub(crate) fn run(
             DeadPlayers::Skip,
             victims,
         )?;
-        if victims.mobs().next().is_some() {
+        if victims.bodies().next().is_some() {
             return Err(mob_not_supported());
         }
         let destination = destination(&command, &context, &call, &mut found_entity)?;

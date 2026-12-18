@@ -1,4 +1,5 @@
 use crate::damage::HitMob;
+use crate::entity_view::EntityView;
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -6,7 +7,7 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_context::CommandResult;
 use mcrs_minecraft_command_effects::{
-    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
+    Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_resource::rl;
@@ -14,6 +15,17 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use crate::damage::damage_type_id;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RemoveEntity {
+    target: Entity,
+}
+
+pub(crate) fn apply(worlds: &mut Worlds, RemoveEntity { target }: RemoveEntity) {
+    if !worlds.world_mut().despawn(target) {
+        tracing::debug!(?target, "a killed entity is already gone");
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) struct KillCommand {
@@ -40,6 +52,7 @@ pub(crate) fn run(
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
+    mut removals: ResMut<EffectQueue<RemoveEntity>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let damage_type = damage_type_id(&context, rl!("minecraft:generic_kill"))?;
@@ -57,6 +70,12 @@ pub(crate) fn run(
             let Some(target) = victim.entity() else {
                 continue;
             };
+            if let EntityView::Body { view, .. } = victim
+                && !view.is_living()
+            {
+                output.effect(&mut removals, RemoveEntity { target });
+                continue;
+            }
             output.effect(
                 &mut hits,
                 HitMob {

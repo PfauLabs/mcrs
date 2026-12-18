@@ -16,6 +16,7 @@ impl Plugin for VanillaCommandsPlugin {
             .add_command_effect(summon::apply)
             .add_command_effect(summon::apply_item)
             .add_command_effect(damage::apply)
+            .add_command_effect(kill::apply)
             .add_command_effect(attribute::apply);
         report_registration(
             "execute",

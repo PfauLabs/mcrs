@@ -195,7 +195,7 @@ fn holder<'a>(
                 set: instances.set(),
             })
         }
-        EntityView::Mob { view, .. } => Some(Holder {
+        EntityView::Body { view, .. } => Some(Holder {
             entity: view.entity,
             bases: mcrs_minecraft_entity::attribute_bases(view.entity_type())?,
             set: mobs

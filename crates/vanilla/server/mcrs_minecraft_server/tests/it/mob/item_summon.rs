@@ -95,3 +95,43 @@ fn a_summoned_item_without_its_stack_or_with_an_unknown_key_fails() {
     server.ticks(operator, 2);
     assert!(items(&mut server).is_empty());
 }
+
+#[test]
+fn an_entity_selector_finds_a_summoned_item_and_kill_removes_it() {
+    let mut server = start();
+    load_stone_column(&mut server);
+    let (operator, _) = server.join(OPERATOR, "op");
+    server.ticks(operator, 2);
+    let summoned = run(
+        &mut server,
+        operator,
+        r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:1}}"#,
+    );
+    assert_eq!(summoned, "commands.summon.success");
+    server.ticks(operator, 2);
+
+    for (line, expected) in [
+        (
+            "execute if entity @e[type=minecraft:item]",
+            "commands.execute.conditional.pass_count",
+        ),
+        (
+            "execute if entity @a[type=minecraft:item]",
+            "commands.execute.conditional.fail",
+        ),
+        (
+            "kill @e[type=minecraft:item]",
+            "commands.kill.success.single",
+        ),
+        (
+            "execute if entity @e[type=minecraft:item]",
+            "commands.execute.conditional.fail",
+        ),
+    ] {
+        assert_eq!(run(&mut server, operator, line), expected, "{line}");
+    }
+    assert!(
+        items(&mut server).is_empty(),
+        "kill removes the item entity"
+    );
+}

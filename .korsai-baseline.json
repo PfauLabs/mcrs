@@ -603,11 +603,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_command_argument_vanilla::entity::selector::Selector::select",
-      "fingerprint": "a594bebed52aba75"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_edit_box::edit_box::EditBox::set_max_length",
       "fingerprint": "bd72f264278e3e92"
     },

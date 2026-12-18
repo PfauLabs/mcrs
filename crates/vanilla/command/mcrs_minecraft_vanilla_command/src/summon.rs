@@ -233,7 +233,7 @@ pub(crate) fn run(
 }
 
 fn taken(order: &mut SummonOrder, context: &VanillaContext, uuid: u128) -> bool {
-    if context.lookup().mob_by_uuid(uuid).is_some() {
+    if context.lookup().body_by_uuid(uuid).is_some() {
         order.uuids.remove(&uuid);
         return true;
     }

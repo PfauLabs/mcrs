@@ -153,8 +153,14 @@ impl<'a> Selector<'a> {
             Order::Nearest => out.sort_by(|a, b| distance(a).total_cmp(&distance(b))),
             Order::Furthest => out.sort_by(|a, b| distance(b).total_cmp(&distance(a))),
             Order::Random => {
-                for index in (1..out.len()).rev() {
-                    out.swap(index, random(index + 1).min(index));
+                let mut rest = out.as_mut_slice();
+                while let Some((last, head)) = core::mem::take(&mut rest).split_last_mut()
+                    && !head.is_empty()
+                {
+                    if let Some(other) = head.get_mut(random(head.len() + 1)) {
+                        core::mem::swap(last, other);
+                    }
+                    rest = head;
                 }
             }
         }

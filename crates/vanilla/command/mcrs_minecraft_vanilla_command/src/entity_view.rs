@@ -8,40 +8,43 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
-use mcrs_minecraft_vanilla_command_set::MobView;
+use mcrs_minecraft_vanilla_command_set::BodyView;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum EntityView<'c> {
     Player(&'c PlayerEntry),
-    Mob { view: MobView<'c>, dimension: usize },
+    Body {
+        view: BodyView<'c>,
+        dimension: usize,
+    },
 }
 
 impl EntityView<'_> {
     pub(crate) fn entity(&self) -> Option<Entity> {
         match self {
             Self::Player(player) => player.entity,
-            Self::Mob { view, .. } => Some(view.entity),
+            Self::Body { view, .. } => Some(view.entity),
         }
     }
 
     pub(crate) fn position(&self) -> DVec3 {
         match self {
             Self::Player(player) => player.transform.translation,
-            Self::Mob { view, .. } => view.position(),
+            Self::Body { view, .. } => view.position(),
         }
     }
 
     pub(crate) fn eye_height(&self) -> f64 {
         match self {
             Self::Player(player) => f64::from(player.dimensions.eye_height),
-            Self::Mob { view, .. } => f64::from(view.mob.kind.eye_height),
+            Self::Body { view, .. } => f64::from(view.kind.eye_height),
         }
     }
 
     pub(crate) fn look(&self) -> Look {
         match self {
             Self::Player(player) => player.transform.rotation.into(),
-            Self::Mob { view, .. } => view.look(),
+            Self::Body { view, .. } => view.look(),
         }
     }
 
@@ -51,14 +54,14 @@ impl EntityView<'_> {
                 .dimensions
                 .get(player.dimension)
                 .map_or(here, |entry| entry.label),
-            Self::Mob { .. } => here,
+            Self::Body { .. } => here,
         }
     }
 
     pub(crate) fn run_as(&self, state: &SourceState) -> SourceState {
         let (player, mob) = match self {
             Self::Player(player) => (Some(player.session), None),
-            Self::Mob { view, .. } => (None, Some(view.source())),
+            Self::Body { view, .. } => (None, Some(view.source())),
         };
         SourceState {
             player,
@@ -70,7 +73,7 @@ impl EntityView<'_> {
     pub(crate) fn display_name(&self) -> Text {
         match self {
             Self::Player(player) => player.name.clone().into_text(),
-            Self::Mob { view, .. } => view.display_name(),
+            Self::Body { view, .. } => view.display_name(),
         }
     }
 }
@@ -79,21 +82,21 @@ impl Candidate for EntityView<'_> {
     fn uuid(&self) -> Uuid {
         match self {
             Self::Player(player) => player.uuid,
-            Self::Mob { view, .. } => view.uuid(),
+            Self::Body { view, .. } => view.uuid(),
         }
     }
 
     fn name(&self) -> &str {
         match self {
             Self::Player(player) => &player.name,
-            Self::Mob { view, .. } => view.mob.custom_name.as_deref().unwrap_or_default(),
+            Self::Body { view, .. } => view.custom_name().unwrap_or_default(),
         }
     }
 
     fn entity_type(&self) -> EntityType {
         match self {
             Self::Player(_) => EntityType::Player,
-            Self::Mob { view, .. } => view.entity_type(),
+            Self::Body { view, .. } => view.entity_type(),
         }
     }
 
@@ -107,10 +110,7 @@ impl Candidate for EntityView<'_> {
                 f64::from(player.dimensions.width),
                 f64::from(player.dimensions.height),
             ),
-            Self::Mob { view, .. } => (
-                f64::from(view.mob.kind.width),
-                f64::from(view.mob.kind.height),
-            ),
+            Self::Body { view, .. } => (f64::from(view.kind.width), f64::from(view.kind.height)),
         };
         let position = EntityView::position(self);
         let half = DVec3::new(width / 2.0, 0.0, width / 2.0);
@@ -131,35 +131,35 @@ impl Candidate for EntityView<'_> {
     fn game_mode(&self) -> Option<GameMode> {
         match self {
             Self::Player(player) => Some(player.mode),
-            Self::Mob { .. } => None,
+            Self::Body { .. } => None,
         }
     }
 
     fn experience_level(&self) -> Option<i32> {
         match self {
             Self::Player(_) => Some(0),
-            Self::Mob { .. } => None,
+            Self::Body { .. } => None,
         }
     }
 
     fn alive(&self) -> bool {
         match self {
             Self::Player(player) => player.has_health,
-            Self::Mob { view, .. } => view.alive(),
+            Self::Body { view, .. } => view.alive(),
         }
     }
 
     fn has_tag(&self, tag: &str) -> bool {
         match self {
             Self::Player(_) => false,
-            Self::Mob { view, .. } => view.mob.tags.iter().any(|held| held == tag),
+            Self::Body { view, .. } => view.tags().iter().any(|held| held == tag),
         }
     }
 
     fn has_any_tag(&self) -> bool {
         match self {
             Self::Player(_) => false,
-            Self::Mob { view, .. } => !view.mob.tags.is_empty(),
+            Self::Body { view, .. } => !view.tags().is_empty(),
         }
     }
 
@@ -170,7 +170,7 @@ impl Candidate for EntityView<'_> {
     fn dimension(&self) -> usize {
         match self {
             Self::Player(player) => player.dimension,
-            Self::Mob { dimension, .. } => *dimension,
+            Self::Body { dimension, .. } => *dimension,
         }
     }
 }

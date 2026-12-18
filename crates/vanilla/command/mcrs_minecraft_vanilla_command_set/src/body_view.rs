@@ -4,6 +4,7 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -12,15 +13,16 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
 
 #[derive(Clone, Copy, Debug)]
-pub struct MobView<'a> {
+pub struct BodyView<'a> {
     pub entity: Entity,
     pub id: EntityId,
     pub state: &'a EntityState,
     pub vitals: Option<&'a Vitals>,
-    pub mob: &'a Mob,
+    pub kind: &'static EntityTypeData,
+    pub mob: Option<&'a Mob>,
 }
 
-impl MobView<'_> {
+impl<'a> BodyView<'a> {
     pub fn position(&self) -> DVec3 {
         self.state.body.position
     }
@@ -40,24 +42,32 @@ impl MobView<'_> {
         }
     }
 
+    pub fn is_living(&self) -> bool {
+        self.state.living.is_some()
+    }
+
     pub fn alive(&self) -> bool {
-        self.state.living.is_some() && self.vitals.is_none_or(Vitals::is_alive)
+        self.vitals.is_none_or(Vitals::is_alive)
     }
 
     pub fn uuid(&self) -> Uuid {
-        Uuid::from_u128(self.mob.uuid)
+        self.state.key.0
     }
 
     pub fn entity_type(&self) -> EntityType {
-        self.mob.kind.entity_type
+        self.kind.entity_type
+    }
+
+    pub fn custom_name(&self) -> Option<&'a str> {
+        self.mob.and_then(|mob| mob.custom_name.as_deref())
+    }
+
+    pub fn tags(&self) -> &'a [String] {
+        self.mob.map_or(&[], |mob| mob.tags.as_slice())
     }
 
     pub fn display_name(&self) -> Text {
-        display_name(
-            self.entity_type(),
-            self.uuid(),
-            self.mob.custom_name.as_deref(),
-        )
+        display_name(self.entity_type(), self.uuid(), self.custom_name())
     }
 }
 

@@ -18,8 +18,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::BodyView;
 use mcrs_minecraft_vanilla_command_set::DimensionView;
-use mcrs_minecraft_vanilla_command_set::MobView;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,7 +154,7 @@ fn find_entity(
             EntityView::Player(player) => {
                 player_data(world, player.entity.ok_or_else(CommandFailure::failed)?)?
             }
-            EntityView::Mob { view, .. } => mob_data(view),
+            EntityView::Body { view, .. } => body_data(view),
         };
         Ok(Found {
             holder: Holder::Entity(target.display_name()),
@@ -258,7 +258,7 @@ fn selected_item(data: &NbtCompound) -> Option<NbtCompound> {
     Some(item)
 }
 
-fn mob_data(view: MobView<'_>) -> NbtCompound {
+fn body_data(view: BodyView<'_>) -> NbtCompound {
     let position = view.position();
     let look = view.look();
     let mut data = NbtCompound::new();

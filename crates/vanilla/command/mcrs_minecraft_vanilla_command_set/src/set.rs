@@ -1,5 +1,5 @@
+use crate::body_view::BodyView;
 use crate::loot_check::LootChecker;
-use crate::mob_view::MobView;
 use bevy_ecs::{
     entity::Entity,
     prelude::{Query, Res},
@@ -16,6 +16,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
+use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionState};
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
@@ -71,37 +72,43 @@ pub struct VanillaWorld<'w, 's> {
     blocks: Option<Res<'w, Blocks>>,
     loot: Option<Res<'w, BakedLoot>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
-    mobs: Query<'w, 's, MobItem>,
+    bodies: Query<'w, 's, BodyItem>,
     index: Option<Res<'w, MobIndex>>,
     grounded: Query<'w, 's, &'static ClientOnGround>,
     weather: Option<Res<'w, Weather>>,
     clocks: Option<Res<'w, WorldClocks>>,
 }
 
-type MobItem = (
+type BodyItem = (
     Entity,
     &'static MotionId,
     &'static MotionState,
     Option<&'static Vitals>,
-    &'static Mob,
+    Option<&'static Mob>,
+    Option<&'static Appearance>,
 );
 
-fn mob_view<'a>(
-    (entity, id, state, vitals, mob): (
+fn body_view<'a>(
+    (entity, id, state, vitals, mob, appearance): (
         Entity,
         &MotionId,
         &'a MotionState,
         Option<&'a Vitals>,
-        &'a Mob,
+        Option<&'a Mob>,
+        Option<&'a Appearance>,
     ),
-) -> MobView<'a> {
-    MobView {
+) -> Option<BodyView<'a>> {
+    let kind = mob
+        .map(|mob| mob.kind)
+        .or(appearance.map(|appearance| appearance.kind))?;
+    Some(BodyView {
         entity,
         id: id.0,
         state: &state.0,
         vitals,
+        kind,
         mob,
-    }
+    })
 }
 
 impl VanillaWorld<'_, '_> {
@@ -113,24 +120,19 @@ impl VanillaWorld<'_, '_> {
         }
     }
 
-    pub fn mobs(&self) -> impl Iterator<Item = MobView<'_>> {
-        let mut views: Vec<MobView<'_>> = self
-            .mobs
-            .iter()
-            .map(mob_view)
-            .filter(|view| view.state.living.is_some())
-            .collect();
+    pub fn bodies(&self) -> impl Iterator<Item = BodyView<'_>> {
+        let mut views: Vec<BodyView<'_>> = self.bodies.iter().filter_map(body_view).collect();
         views.sort_unstable_by_key(|view| (TileKey::at(view.position()), view.id));
         views.into_iter()
     }
 
-    pub fn mob(&self, source: SourceMob) -> Option<MobView<'_>> {
-        let view = self.mobs.get(source.entity).ok().map(mob_view)?;
+    pub fn body(&self, source: SourceMob) -> Option<BodyView<'_>> {
+        let view = self.body_of(source.entity)?;
         (view.id == source.id).then_some(view)
     }
 
-    pub(crate) fn mob_of(&self, entity: Entity) -> Option<MobView<'_>> {
-        self.mobs.get(entity).ok().map(mob_view)
+    pub(crate) fn body_of(&self, entity: Entity) -> Option<BodyView<'_>> {
+        self.bodies.get(entity).ok().and_then(body_view)
     }
 
     pub(crate) fn player_of(&self, entity: Entity) -> Option<PlayerView> {
@@ -145,9 +147,15 @@ impl VanillaWorld<'_, '_> {
         })
     }
 
-    pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
-        let entity = self.index.as_deref()?.get(EntityUuid::from_u128(uuid))?;
-        self.mobs.get(entity).ok().map(mob_view)
+    pub fn body_by_uuid(&self, uuid: u128) -> Option<BodyView<'_>> {
+        let key = EntityUuid::from_u128(uuid);
+        if let Some(entity) = self.index.as_deref().and_then(|index| index.get(key)) {
+            return self.body_of(entity);
+        }
+        self.bodies
+            .iter()
+            .find(|(_, _, state, ..)| state.0.key == key)
+            .and_then(body_view)
     }
 
     pub(crate) fn weather(&self) -> Option<&Weather> {
