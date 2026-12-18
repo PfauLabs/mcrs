@@ -629,13 +629,12 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
                 let stop = frames.frame_into(batch, &mut chunks);
                 let held = chunks.iter().map(Bytes::len).sum();
                 report.send_replace(frames.report(held));
-                if let Err(error) = write_chunks(&mut writer, &mut chunks).await {
-                    break Some(EndReason::Io(error.kind()));
-                }
-                match stop {
-                    Some(Stop::Ended(reason)) => break Some(reason),
-                    Some(Stop::Closed) => break None,
-                    None => {}
+                let written = write_chunks(&mut writer, &mut chunks).await;
+                match (stop, written) {
+                    (Some(Stop::Ended(reason)), _) => break Some(reason),
+                    (_, Err(error)) => break Some(EndReason::Io(error.kind())),
+                    (Some(Stop::Closed), Ok(())) => break None,
+                    (None, Ok(())) => {}
                 }
                 report.send_replace(frames.report(0));
             }
@@ -651,6 +650,12 @@ async fn writer_loop<W: AsyncWrite + Unpin, T: FrameTransform>(
             Err(TryRecvError::Disconnected) => break None,
         }
     };
+    if end.is_some() {
+        report.send_replace(WriterReport {
+            end,
+            ..frames.report(0)
+        });
+    }
     let flushed = writer.flush().await;
     let shut = writer.shutdown().await;
     let end = end.or_else(|| {
@@ -945,13 +950,9 @@ impl<T: FrameTransform> RawConnection<T> {
         if self.end.is_some() {
             return;
         }
+        let gone = self.report.has_changed().is_err();
         let ended = self.report.borrow().end;
-        self.end = ended.or_else(|| {
-            self.report
-                .has_changed()
-                .is_err()
-                .then_some(EndReason::Internal)
-        });
+        self.end = ended.or_else(|| gone.then_some(EndReason::Internal));
     }
 
     fn observe_reader(&mut self) {
@@ -975,13 +976,16 @@ impl<T: FrameTransform> RawConnection<T> {
         }
     }
 
-    fn end_by_transform(&mut self, fault: mcrs_minecraft_protocol::frame::TransformFault) {
-        warn!("stage one of the frame transform failed: {fault}");
-        self.end.get_or_insert(EndReason::Transform(fault));
+    fn end_by_transform(
+        &mut self,
+        fault: mcrs_minecraft_protocol::frame::TransformFault,
+    ) -> SendError {
+        let reason = *self.end.get_or_insert(EndReason::Transform(fault));
         self.queue.end(CloseClass::Internal);
         if self.hand_over().sent {
             self.signal.wake();
         }
+        SendError::Ended(reason)
     }
 
     fn open(&self) -> Result<(), SendError> {
@@ -994,27 +998,22 @@ impl<T: FrameTransform> RawConnection<T> {
         match self.queue.append(pkt) {
             Ok(()) => Ok(()),
             Err(AppendError::Encode(error)) => Err(SendError::Encode(error)),
-            Err(AppendError::Transform(fault)) => {
-                self.end_by_transform(fault);
-                Ok(())
-            }
+            Err(AppendError::Transform(fault)) => Err(self.end_by_transform(fault)),
         }
     }
 
     pub fn append_records(&mut self, records: Bytes) -> Result<usize, SendError> {
         self.open()?;
-        Ok(self.queue.append_records(records).unwrap_or_else(|fault| {
-            self.end_by_transform(fault);
-            0
-        }))
+        self.queue
+            .append_records(records)
+            .map_err(|fault| self.end_by_transform(fault))
     }
 
     pub fn append_deferred(&mut self, records: Bytes) -> Result<usize, SendError> {
         self.open()?;
-        Ok(self.queue.append_deferred(records).unwrap_or_else(|fault| {
-            self.end_by_transform(fault);
-            0
-        }))
+        self.queue
+            .append_deferred(records)
+            .map_err(|fault| self.end_by_transform(fault))
     }
 
     pub fn fence(&mut self) {
@@ -1033,10 +1032,7 @@ impl<T: FrameTransform> RawConnection<T> {
                 self.queue.append_translated(records);
                 return Ok(SharedAppend::Unframed);
             }
-            Err(fault) => {
-                self.end_by_transform(fault);
-                return Ok(SharedAppend::Unframed);
-            }
+            Err(fault) => return Err(self.end_by_transform(fault)),
         }
         let found = frames
             .frame(&packet, self.queue.compression())

@@ -38,12 +38,27 @@ valid_compression() {
     [[ $1 =~ ^0*([0-9]{1,10})$ ]] && ((10#${BASH_REMATCH[1]} <= 2147483647))
 }
 
-fetch_server() {
-    local id package_url package_sha1
-    id=$(jq -r '.id' "$release")
-    package_url=$(jq -r '.json.url' "$release")
-    package_sha1=$(jq -r '.json.sha1' "$release")
+manifest_url=https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
 
+resolve_release() {
+    if [ -n "${VANILLA_RELEASE:-}" ]; then
+        local manifest
+        release_id=$VANILLA_RELEASE
+        manifest=$(curl -fsSL --retry 3 "$manifest_url") || { echo "could not fetch $manifest_url" >&2; return 1; }
+        package_url=$(jq -r --arg id "$release_id" '.versions[] | select(.id == $id) | .url' <<<"$manifest")
+        package_sha1=$(jq -r --arg id "$release_id" '.versions[] | select(.id == $id) | .sha1' <<<"$manifest")
+        [ -n "$package_url" ] || { echo "release $release_id is not in the manifest" >&2; return 1; }
+    else
+        release_id=$(jq -r '.id' "$release")
+        package_url=$(jq -r '.json.url' "$release")
+        package_sha1=$(jq -r '.json.sha1' "$release")
+    fi
+}
+
+fetch_server() {
+    local release_id package_url package_sha1
+    resolve_release || exit 2
+    local id=$release_id
     local work="$root/target/vanilla-server/$id"
     mkdir -p "$work"
 
@@ -90,6 +105,7 @@ main() {
     echo "eula=true" >"$work/eula.txt"
     cat >"$work/server.properties" <<EOF
 online-mode=false
+white-list=false
 network-compression-threshold=$compression
 server-ip=127.0.0.1
 server-port=$port

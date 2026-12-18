@@ -25,6 +25,7 @@ use mcrs_minecraft_protocol::configuration::{
 use mcrs_minecraft_protocol::frame::Identity;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::handshake::ServerboundHandshake;
+use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::{
     ClientboundApplyOptions, ClientboundKey, ClientboundLoginDisconnect, ClientboundLoginFinished,
     LoginCompression, OptionFlags,
@@ -34,7 +35,9 @@ use mcrs_minecraft_protocol::login::{
 };
 use mcrs_minecraft_protocol::login_26_3;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Packet, VarInt, WritePacket};
+use mcrs_minecraft_protocol::{
+    Bounded, CompressionThreshold, Decode, PROTOCOL_26_2, Packet, VarInt, WritePacket,
+};
 use mcrs_minecraft_protocol::{EndpointProfile, KeyForm, SwitchMode};
 use mcrs_minecraft_session::JoinFailure;
 #[cfg(not(target_family = "wasm"))]
@@ -246,6 +249,16 @@ pub async fn log_in<S: ByteStream>(io: &mut PacketIo<S>, join: &Join) -> anyhow:
             io.compression_announced(threshold, switch_mode);
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
+                SwitchMode::Immediate if endpoint.protocol() < PROTOCOL_26_2 => {
+                    let mut rest = body.as_ref();
+                    let profile = GameProfile::decode(&mut rest)?;
+                    ensure!(
+                        rest.is_empty(),
+                        "{} bytes left over in login_finished",
+                        rest.len()
+                    );
+                    (profile, OptionFlags::new())
+                }
                 SwitchMode::Immediate => (
                     decode_body::<login_26_3::ClientboundLoginFinished>(&body)?.profile,
                     OptionFlags::new(),

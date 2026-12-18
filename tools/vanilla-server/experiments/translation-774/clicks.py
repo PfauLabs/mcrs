@@ -20,7 +20,7 @@ for _, _, direction, name, body in d.packets(protocol, f"{root}/assets/mcrs/prot
     if direction or name != "container_click":
         continue
     _, pos = d.varint(body, 0); _, pos = d.varint(body, pos)
-    slot = int.from_bytes(body[pos:pos + 2], "big"); pos += 3
+    slot = int.from_bytes(body[pos:pos + 2], "big", signed=True); pos += 3
     _, pos = d.varint(body, pos); n, pos = d.varint(body, pos)
     changed = []
     for _ in range(n):

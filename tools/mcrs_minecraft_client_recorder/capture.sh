@@ -42,7 +42,12 @@ done
 
 "$tee_bin" tee 127.0.0.1:$tee_port 127.0.0.1:$server_port "$out" >"$work/tee.out" 2>&1 &
 tee_pid=$!
-until grep -q "^connect the client" "$work/tee.out"; do sleep 1; done
+ready_by=$((SECONDS + 60))
+until grep -q "^connect the client" "$work/tee.out"; do
+    kill -0 $tee_pid 2>/dev/null || { echo "tee exited early, see $work/tee.out" >&2; exit 2; }
+    ((SECONDS < ready_by)) || { echo "tee is not ready after 60 s, see $work/tee.out" >&2; exit 2; }
+    sleep 1
+done
 
 VANILLA_RELEASE=$release tools/vanilla-client/run.sh localhost:$tee_port "$work/input.txt" \
     ${MAX_FPS:+"$MAX_FPS"} >"$work/client.out" 2>&1 &

@@ -33,7 +33,7 @@ for t, _, direction, name, body in d.packets(protocol, f"{root}/assets/mcrs/prot
     elif name == "set_entity_data":
         e, pos = d.varint(body, 0)
         ty = types.get(e, "player" if e == 1 else "?")
-        if ty not in want and not (e == 1 and "player" in want): continue
+        if ty not in want and e != 1: continue
         out = []
         while pos < len(body) and body[pos] != 0xFF:
             idx = body[pos]; kind, pos = d.varint(body, pos + 1); end = value(kind, body, pos)

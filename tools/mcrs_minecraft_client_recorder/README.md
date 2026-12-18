@@ -243,7 +243,6 @@ each line. The first line is `client-ticks 2`. The header lines follow in this o
 | `experiment <name>` | the experiment, for example `E9` |
 | `step <name>` | the step of the experiment |
 | `instruction <text>` | the text that the human read |
-| `chat <tick> <text>` | at this client tick of the step, the input agent sends the text as a chat message, or as a command when the text starts with `/` |
 | `fill <x0> <y0> <z0> <x1> <y1> <z1> <state>` | blocks of the step; all other blocks are air |
 
 The line `events` ends the header. Each event line after it starts with the time of the event at
