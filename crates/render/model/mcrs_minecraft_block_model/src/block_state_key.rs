@@ -1,4 +1,3 @@
-use mcrs_minecraft_block::block_schema::PropertyValue;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_voxel::BlockStateId;
 
@@ -37,19 +36,11 @@ pub fn state_key(definitions: &BlockDefinitions, state: BlockStateId) -> Option<
         .iter()
         .filter_map(|property| {
             let value = block.value_of(state, &property.name)?;
-            Some((property.name.to_string(), render(value)))
+            Some((property.name.to_string(), value.to_text()))
         })
         .collect();
     Some(BlockStateKey {
         name: block.identifier.as_str().to_owned(),
         props,
     })
-}
-
-fn render(value: &PropertyValue) -> String {
-    match value {
-        PropertyValue::Str(text) => text.to_string(),
-        PropertyValue::Int(number) => number.to_string(),
-        PropertyValue::Bool(flag) => flag.to_string(),
-    }
 }

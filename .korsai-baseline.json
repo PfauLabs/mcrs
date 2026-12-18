@@ -163,11 +163,6 @@
     },
     {
       "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_item_registries -> mcrs_minecraft_item_stack_saved",
-      "fingerprint": "5d748bfb51962577"
-    },
-    {
-      "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_item_stack_wire -> mcrs_minecraft_item_stack_saved",
       "fingerprint": "efee61b910184216"
     },
@@ -318,16 +313,6 @@
     },
     {
       "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_attribute_key::attribute_definition::impl Attribute",
-      "fingerprint": "297f602e3df86bd8"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_game_rule::game_rule_table::impl GameRuleDefinition",
-      "fingerprint": "d80ddc8f0be11702"
-    },
-    {
-      "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_item::dialog::<ItemValue<M> as TextTypes>",
       "fingerprint": "47ea5788761d059e"
     },
@@ -335,11 +320,6 @@
       "rule": "impl-away-from-type",
       "key": "mcrs_minecraft_item::dialog::<ItemValue<Named> as TextSerde>",
       "fingerprint": "fc2e49350e8efeec"
-    },
-    {
-      "rule": "impl-away-from-type",
-      "key": "mcrs_minecraft_item_component_key::data_component_type_flags::impl DataComponentType",
-      "fingerprint": "7c8d2215af19f32b"
     },
     {
       "rule": "impl-away-from-type",
@@ -1770,11 +1750,6 @@
       "rule": "unwired-code",
       "key": "mcrs_minecraft_registry_fixtures::test_registries::test_registries_with",
       "fingerprint": "8b0a05a7d7718bb2"
-    },
-    {
-      "rule": "wide-directory",
-      "key": "crates/data/feature/mcrs_minecraft_worldgen_feature/src/",
-      "fingerprint": "9e39ae3f5fb26f1a"
     }
   ]
 }

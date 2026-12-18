@@ -45,20 +45,31 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 use rustc_hash::FxHashMap;
 
 use crate::adventure_rules::{AdventureRules, Clicked};
+use crate::pick_block::pick_blocks;
 use crate::{Click, Spot, placed_state, replaceable};
+use mcrs_minecraft_player_holders::{PickBlockRequest, PlayerInventoryAction};
 
 #[derive(Clone)]
 pub struct BlockPlacePlugin;
 
 impl Plugin for BlockPlacePlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<SwingPlayer>().add_systems(
-            FixedUpdate,
-            place_blocks
-                .run_if(on_message::<UseItemOnRequest>)
-                .in_set(TickSet::ClientInput)
-                .after(BlockBreakSet),
-        );
+        app.add_message::<SwingPlayer>()
+            .add_message::<PickBlockRequest>()
+            .add_message::<PlayerInventoryAction>()
+            .add_systems(
+                FixedUpdate,
+                (
+                    place_blocks
+                        .run_if(on_message::<UseItemOnRequest>)
+                        .in_set(TickSet::ClientInput)
+                        .after(BlockBreakSet),
+                    pick_blocks
+                        .run_if(on_message::<PickBlockRequest>)
+                        .in_set(TickSet::ClientInput)
+                        .after(BlockBreakSet),
+                ),
+            );
     }
 }
 

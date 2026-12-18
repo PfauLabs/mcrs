@@ -62,7 +62,11 @@ fn writing_replaces_changed_files_and_deletes_stale_sources() {
     key_writer::format(&mut files).unwrap();
     let tabs = "crates/data/registry/mcrs_minecraft_keys/src/creative_mode_tab.rs";
     let unformatted = files[tabs].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
-    let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
+    let unformatted = unformatted.replacen(
+        key_writer::GENERATED_HEADER,
+        &format!("{}#[rustfmt::skip]\n", key_writer::GENERATED_HEADER),
+        1,
+    );
     fs::write(root.join(tabs), &unformatted).unwrap();
 
     key_writer::write(&root, &files, &dirs()).unwrap();

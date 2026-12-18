@@ -20,7 +20,7 @@ use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
-    ServerboundAttack, ServerboundPlayerAction, ServerboundPunch,
+    ServerboundAttack, ServerboundPlayerAction, ServerboundPunch, ServerboundSpectatorAction,
 };
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -77,6 +77,7 @@ pub enum Outgoing {
         sequence: i32,
     },
     Attack(Entity),
+    Spectate(Option<Entity>),
     Punch,
     Stab,
 }
@@ -135,7 +136,14 @@ impl Attack {
         mode: GameMode,
         world: &mut W,
     ) -> bool {
-        if self.miss_cooldown > 0 || mode == GameMode::Spectator || world.uses_item() {
+        if self.miss_cooldown > 0 || world.uses_item() {
+            return false;
+        }
+        if mode == GameMode::Spectator {
+            world.send(Outgoing::Spectate(match target {
+                Some(Target::Entity(hit)) => Some(hit.entity),
+                _ => None,
+            }));
             return false;
         }
         if world.holds_piercing_weapon() {
@@ -290,6 +298,18 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 {
                     knock_back_attacker(&mut attacker.0, self.attack_knockback);
                 }
+            }
+            Outgoing::Spectate(entity) => {
+                let target = match entity {
+                    None => 0,
+                    Some(entity) => match self.targets.get(entity) {
+                        Ok((_, target, ..)) => target.network_id.saturating_add(1),
+                        Err(_) => return,
+                    },
+                };
+                self.connection.write_packet(&ServerboundSpectatorAction {
+                    target: VarInt(target),
+                });
             }
             Outgoing::Punch => {
                 self.connection.write_packet(&ServerboundPunch);
@@ -583,6 +603,28 @@ mod tests {
         assert_eq!(
             world.take(),
             [start(STONE, 1), Outgoing::Punch, Outgoing::Punch]
+        );
+    }
+
+    #[test]
+    fn cbk_inp_008_a_spectator_press_sends_only_the_spectator_action() {
+        let mut world = Fake::with(&[STONE], false);
+        let mut attack = Attack::default();
+        let pig = Some(Target::Entity(EntityHit {
+            entity: Entity::PLACEHOLDER,
+            point: DVec3::ZERO,
+        }));
+        attack.tick(press(), pig, GameMode::Spectator, &mut world);
+        attack.tick(press(), hit(STONE), GameMode::Spectator, &mut world);
+        attack.tick(press(), None, GameMode::Spectator, &mut world);
+        attack.tick(hold(), pig, GameMode::Spectator, &mut world);
+        assert_eq!(
+            world.take(),
+            [
+                Outgoing::Spectate(Some(Entity::PLACEHOLDER)),
+                Outgoing::Spectate(None),
+                Outgoing::Spectate(None),
+            ]
         );
     }
 

@@ -22,4 +22,5 @@ pub enum InventoryActionKind {
         stack: Option<ItemStack>,
     },
     CreativeDrop(ItemStack),
+    PickItem(ItemStack),
 }

@@ -1,0 +1,41 @@
+# Console lines for ../translation-776/run.sh 26.4 with DATAPACK=pack and actions.txt.
+gamerule spawn_mobs false
+forceload add -16 -16 16 16
+execute in minecraft:the_nether run forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+WAIT 5
+function spect:setup
+execute in minecraft:the_nether positioned 0.5 102 3.5 run data get entity @e[type=minecraft:pig,distance=..1,limit=1] Pos
+JOIN
+summon minecraft:llama 8.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+tp Bot 0.5 101 0.5 0 0
+WAIT 5
+gamemode spectator Bot
+WAIT 10
+worldborder set 8
+WAIT 4
+worldborder set 59999968
+WAIT 4
+tp Bot 0.5 101 0.5 0 0
+WAIT 5
+tp Bot 0.5 101 0.5 0 0
+WAIT 4
+tp Bot 0.5 101 0.5 0 0
+WAIT 4
+tp Bot 0.5 101 0.5 0 0
+WAIT 1
+attribute Bot minecraft:entity_interaction_range base set 4
+WAIT 2
+attribute Bot minecraft:entity_interaction_range base set 3
+tp Bot 0.5 101 0.5 0 0
+WAIT 6.5
+tp Bot 0.5 101 0.5 0 0
+WAIT 3
+tp Bot 0.5 101 0.5 0 0
+WAIT 3
+tp Bot 0.5 101 0.5 0 0
+WAIT 3
+tp Bot 0.5 101 0.5 0 0
+WAIT 4
+tp Bot 0.5 101 0.5 0 0

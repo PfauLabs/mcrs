@@ -58,8 +58,9 @@ and refers to its rules by their IDs.
 
 The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of `README.md`,
 section "Semantics, not accidents". Each rule states its label and its kind. All rules in this
-document have the label `source_suggested`, except those of section 10.5, which have the label
-`design`.
+document have the label `source_suggested`, except CBK-INP-008 and those of section 10.5.
+CBK-INP-008 has the label `source_suggested_black_box_confirmed`. The rules of section 10.5 have the
+label `design`.
 
 ### 0.3 ID prefixes
 
@@ -259,11 +260,18 @@ input has no effect until the player releases it.
 
 ### 2.4 Adventure mode and spectator mode
 
-**CBK-INP-008** (`source_suggested`, wire). In spectator mode, a press sends `spectator_action`. The
-packet has one field: an optional VarInt, a Boolean and then the VarInt when the Boolean is true.
-On an entity target, the field holds the id of the entity. On another target, the field is empty. A
-press in spectator mode sends no `player_action` and no `punch`, and the client does not swing the
-arm. The hold sends nothing.
+**CBK-INP-008** (`source_suggested_black_box_confirmed`, and `design` for a target with no network id; wire). In spectator mode, a press sends
+one `spectator_action`. The packet has one field, a VarInt. On an entity target, the value is the
+entity id plus 1. On a block target and on a miss, the value is 0. Thus the server gets the entity
+id when it subtracts 1 from a value that is not 0. A press in spectator mode sends no
+`player_action` and no `punch`, and the client does not swing the arm. The hold sends nothing.
+Experiment X20 confirms the packets. The swing of the arm has no packet, so X20 does not show it.
+Each entity in the world of the vanilla client comes from the server with a network id. Thus each
+entity target of the vanilla client has a network id, and the reference has no other case. A client
+can have an entity target that has no network id. On a press at such a target, the client sends
+nothing. This part has the label `design`. Reason: the server has no id to name, and
+the value 0 would reset the idle time as for a press on a miss. `spectator-camera.md` states what
+the server does with the packet.
 
 **CBK-INP-009** (`source_suggested`, semantic). In adventure mode, the client does not start a break
 and sends no `player_action`. A press on a block still swings the arm and sends `punch`. One
@@ -823,7 +831,7 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X8 | In creative mode, let the proxy drop `update_attributes`. Find the largest distance at which a press sends `player_action`. Repeat crouched. | CBK-TGT-002, CBK-TGT-004, CBK-TGT-010 |
 | X9 | In survival mode, break stone with a wooden pickaxe. Change the face once. Then release before the end on a second block. | CBK-SRV-001 to CBK-SRV-006 |
 | X10 | Let the proxy send `block_destruction` with the progress 3, then 3 at another position, then 10 and 255, for one entity id. | CBK-DST-002 |
-| X11 | In adventure mode and in spectator mode, press the attack input on stone. | CBK-INP-008, CBK-INP-009 |
+| X11 | In adventure mode, press the attack input on stone. | CBK-INP-009 |
 | X12 | Hold a spear and press the attack input on stone. | CBK-INP-005 |
 | X13 | Break a waterlogged slab in creative mode, and hold the attack input. | CBK-PRD-002, CBK-CRE-004 |
 | X14 | In a closed cave, break one block of the roof below the open sky. Let the proxy drop each `light_update`. Look at the light of the hole and of the floor. | CBK-LGT-001, CBK-LGT-003, CBK-LGT-005 |
@@ -832,3 +840,4 @@ and the server. The proxy logs each packet with the time, and it can hold or cha
 | X17 | Break a block that a torch lights. Let the proxy hold the `light_update` for 2 s, and then send it with the light of before the break. | CBK-LGT-008, CBK-LGT-009 |
 | X18 | Let the proxy send 50 `light_update` packets in one burst. Count the frames until the last one shows. | CBK-LGT-007 |
 | X19 | Record the screen at a high frame rate while you break a block next to a torch, with each value of `options.prioritizeChunkUpdates`. Compare the frame of the block with the frame of the light. | CBK-LGT-011, CBK-LGT-012 |
+| X20 | In spectator mode, press the attack input on stone, on the sky and on a pig with the entity id 1. Hold each press for 3 ticks. The input is `tools/vanilla-server/experiments/client-block-breaking/spectator-input.txt`. Each press sends one `spectator_action`. Its value is 0 on stone, 0 on the sky and 2 on the pig. The client sends no `player_action` and no `punch`. | CBK-INP-008 |

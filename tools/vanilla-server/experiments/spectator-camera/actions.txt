@@ -1,0 +1,28 @@
+# Bot actions for protocol 778. @<type> is the network id of the carrier, which is the id of its target plus 1.
+5 spectator_action @30      # creative mode: the pig in range
+6 spectator_action 00       # creative mode: no entity
+10 spectator_action 00      # spectator mode from here
+11 spectator_action c0843d  # 1000000: no entity with the id 999999
+12 spectator_action @81     # the llama after the join: the bot itself
+13 spectator_action @99     # the pig in the Nether
+14 spectator_action @143    # the marker armor stand
+15 spectator_action @11     # the item entity
+16 spectator_action @55     # the goat at 6.1 blocks
+20 spectator_action @56     # the wolf outside the world border
+24 spectator_action @56     # the wolf inside the world border
+28 spectator_action @30     # the pig in range
+29 spectator_action @30     # the pig again
+30 spectator_action @101    # the minecart, while the camera is the pig
+33 spectator_action @113    # the sheep at 5.9 blocks
+37 spectator_action @101    # the minecart
+41 spectator_action @55     # the goat at 6.1 blocks, with the entity range 4
+44 spectator_action @90     # an interaction entity at exactly 6.0 blocks
+45 spectator_action @19     # a block display
+46 spectator_action @4      # an arrow in the air
+47 spectator_action @89     # the cat at 8.2 blocks
+48 spectator_action @68     # an oak boat
+51 spectator_action @37     # an end crystal
+54 spectator_action @94     # an interaction entity in range
+57 spectator_action @124    # a fireball
+60 spectator_action @30     # the pig
+61 spectator_action @89     # the cat, now 5.3 blocks from the eye

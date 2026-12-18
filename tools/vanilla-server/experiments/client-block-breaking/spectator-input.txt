@@ -1,0 +1,15 @@
+auto 200
+0 none 0 30
+chat 20 /gamemode spectator
+chat 40 /tp @s 0.5 101 0.5 0 80
+60 attack 0 80
+63 none
+chat 80 /tp @s 0.5 101 0.5 0 -60
+100 attack 0 -60
+103 none
+chat 120 /tp @s 0.5 101 0.5 180 30
+140 attack 180 30
+143 none
+160 shift
+165 none
+180 leave

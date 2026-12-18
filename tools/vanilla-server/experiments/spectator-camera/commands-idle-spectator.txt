@@ -1,0 +1,4 @@
+# As commands-idle.txt, and the bot is a spectator.
+gamemode spectator Obs
+JOIN
+gamemode spectator Bot

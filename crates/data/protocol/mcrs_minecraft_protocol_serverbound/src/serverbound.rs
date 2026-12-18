@@ -359,6 +359,11 @@ pub struct ServerboundSeenAdvancements {
     pub action: SeenAdvancementsAction,
 }
 
+#[derive(Clone, Debug, PartialEq, Encode, Decode)]
+pub struct ServerboundSpectatorAction {
+    pub target: VarInt,
+}
+
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ServerboundSetCarriedItem {
     pub slot: u16,

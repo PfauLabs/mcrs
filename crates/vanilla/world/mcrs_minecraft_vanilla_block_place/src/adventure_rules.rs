@@ -54,15 +54,23 @@ impl AdventureRules<'_, '_> {
         if !clicked.entity_current {
             return None;
         }
+        self.saved_block_entity(clicked.dimension, clicked.pos)
+    }
+
+    pub(crate) fn saved_block_entity(
+        &self,
+        dimension: Entity,
+        pos: BlockPos,
+    ) -> Option<NbtCompound> {
         let section = self
             .sections
-            .get(clicked.dimension)
+            .get(dimension)
             .ok()?
-            .get(SectionPos::from(clicked.pos))?;
+            .get(SectionPos::from(pos))?;
         let held = self.held.get(section).ok()?;
         let entity = held.iter().find_map(|&entity| {
             let (at, block_entity) = self.entities.get(entity).ok()?;
-            (at.0 == clicked.pos).then_some(block_entity)
+            (at.0 == pos).then_some(block_entity)
         })?;
         let mut data = mcrs_minecraft_nbt_serde::to_nbt_compound(&entity.0).ok()?;
         if data.get("components").is_none() {

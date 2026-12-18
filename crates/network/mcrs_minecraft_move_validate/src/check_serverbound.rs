@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_protocol::table::game_serverbound::NAMES;
 use mcrs_minecraft_protocol::table::row_of;
-use mcrs_minecraft_protocol::{Decode, VarInt};
+use mcrs_minecraft_wire::{Decode, VarInt};
 
 use mcrs_minecraft_move_report::{Accept, Look, Move, Serverbound, VehicleMove};
 

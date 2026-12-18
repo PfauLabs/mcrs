@@ -453,13 +453,27 @@ The server holds a stack that matches a client view when one of these conditions
 
 A client view that is not known matches no stack.
 
-**INV-SYN-003** (`source_suggested`, client agreement). The server compares one time in each tick
-of the player. It also compares after each `container_click` packet that passes the checks of
+**INV-SYN-003** (`source_suggested_black_box_confirmed`, client agreement; unspecified for the
+number of comparisons in one tick). The server compares at least one time in each tick of the
+player. It also compares after each `container_click` packet that passes the checks of
 ITX-JAV-001 and has the state id of the server. Row 1 of ITX-JAV-004 states the other case.
 For each entry of the open menu that does not match its client view, the server sends the stack
 in a `container_set_slot` packet. When the cursor stack does not match its client view, the server
 sends it in a `set_cursor_item` packet. The client view of each slot that the server sends becomes
-the sent stack. ITX-JAV-004 states the same comparison after a click.
+the sent stack. ITX-JAV-004 states the same comparison after a click. The server can compare more
+than one time in a tick, and then sends more than one packet for one slot. The client view after
+the last packet of the tick is the same in each case.
+
+Experiment: run the probe scenario `tools/mcrs_minecraft_probe/scenarios/give_shared_rules.json`.
+From the console, run `execute as @a run give A minecraft:stone 1` with three players online. `A`
+gets three `container_set_slot` packets for slot 36, with the counts 1, 2 and 3. Then `A` sends a
+pickup click on slot 36 with the result that the server computes: no packet comes. `A` sends a
+pickup click on the empty slot 37 with the stone on the cursor and no changed slot: `A` gets
+`container_set_slot` for slot 37 with the stone, and `set_cursor_item` with the empty stack. At the end
+of the scenario, one command summons two item entities of one cobblestone each at `A`. `A` picks
+them up and gets two `container_set_slot` packets for slot 40, with the counts 1 and 2. The
+number of packets in the steps `sync-one-tick` and `sync-tick-pickup` is unspecified. A parity
+test compares only the last stack of each slot in these steps.
 
 **INV-SYN-004** (`design`, client agreement). Outside the cases of INV-SYN-005, a change of an
 entry of the open menu or of the cursor reaches the client by the comparison of INV-SYN-003. This
@@ -467,7 +481,7 @@ does not depend on the cause of the change: a request, a pickup, a command, the 
 another plugin. Reason: one path gives the
 same result for each writer of a slot, and issue 409 decides it for a refused click.
 
-**INV-SYN-005** (`source_suggested`, wire). A `container_set_content` packet has the container id,
+**INV-SYN-005** (`source_suggested_black_box_confirmed`, wire). A `container_set_content` packet has the container id,
 the state id, the stack of each entry of the menu and the cursor stack. The entries are in the
 order of the menu index. The server sends it for the inventory menu in each of these cases:
 
@@ -478,6 +492,15 @@ order of the menu index. The server sends it for the inventory menu in each of t
 
 After the packet, the client view of each entry and of the cursor is the sent stack. The first
 packet after the join has the state id 1 and 46 stacks.
+
+Experiment: in the probe scenario `tools/mcrs_minecraft_probe/scenarios/give_shared_rules.json`,
+each of the three players gets `container_set_content` with the state id 1 and 46 stacks at the
+join. A pickup click with the state id of the server plus 1, and a click of a spectator, each give
+one `container_set_content` with the cursor stack. A teleport to the Nether gives one
+`container_set_content`. In the experiment `tools/vanilla-server/experiments/chat-command-checks`,
+a respawn after `kill @s` gives `respawn` and then `container_set_content` with the state id 1 and
+46 stacks. A teleport to the Nether and back to the Overworld each give `respawn` and then one
+`container_set_content`.
 
 **INV-SYN-006** (`source_suggested_black_box_confirmed`, client agreement). The server compares
 only the open menu. While another menu is open, a change of an entry of the inventory menu that
@@ -497,10 +520,35 @@ stack. Thus the comparison sends no `set_cursor_item` for the cursor that step 1
 empties. At the close of the inventory menu, the client view of the cursor does not change.
 
 **INV-SYN-008** (`design`, unspecified). The server can also send a `set_player_inventory` packet
-for a slot of the player inventory. The packet has a VarInt, the index of INV-SLT-001, and a wire
-stack. It carries no state id. A parity test must not compare if a change arrives in this packet
+for a slot of the player inventory. INV-SYN-010 states its fields. It carries no state id. A parity test must not compare if a change arrives in this packet
 or in a `container_set_slot` packet. Reason: the vanilla client shows the same stack for each of
 the two.
+
+**INV-SYN-010** (`source_suggested_black_box_confirmed`, wire). The three clientbound slot
+packets have these fields, in this order. Each protocol version from 772 to 778 has the same
+fields. Only the form of the wire stack changes between the versions.
+
+| Packet | Fields |
+|--------|--------|
+| `container_set_slot` | the container id, a VarInt; the state id, a VarInt; the slot, a signed 16-bit big-endian integer; a wire stack |
+| `set_player_inventory` | the slot, a VarInt, the index of INV-SLT-001; a wire stack |
+| `set_cursor_item` | a wire stack |
+
+- **Wire stack:** each field "a wire stack" is the optional wire stack of the version. The empty
+  stack is allowed and is the single byte `00` (STK-NET-001).
+- **Container id:** the container id 0 names the inventory menu. The vanilla client applies a
+  `container_set_slot` packet to the inventory menu when the container id is 0. It applies the
+  packet to the open menu when the container id is the id of the open menu. It ignores each other
+  packet.
+- **Example:** the bytes `00 02 00 24 00` are a `container_set_slot` packet body for the
+  inventory menu, the state id 2 and the slot 36, with the empty stack.
+
+Provenance: `source_suggested_black_box_confirmed` for the field order of `container_set_slot`
+at 772 and 778, and of `set_player_inventory` and `set_cursor_item` at 772. The fixtures
+`crates/data/protocol/mcrs_minecraft_protocol_layout/tests/fixtures/772-items.cap` and
+`778-items.cap` in the same directory hold these packets. `source_suggested` for the other
+versions, for `set_player_inventory` and `set_cursor_item` at 778, and for the use of the
+container id. Confidence: high. See U5.
 
 ## 7. The close of a menu, the leave and the dimension change
 
@@ -673,3 +721,7 @@ selected slot that the file holds. The server sends them as INV-SEL-003 and INV-
   helmet to go to the hotbar by row 5. Is this result a quirk that mcrs keeps, or a deviation? Until
   the owner decides, the rule
   states the vanilla result.
+
+- **U5**: INV-SYN-010. No capture of the protocol version 778 holds a `set_player_inventory` or a
+  `set_cursor_item` packet. A capture of the vanilla server of 778 with the actions of the 772
+  fixture of INV-SYN-010 can confirm the two rows.

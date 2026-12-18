@@ -219,7 +219,8 @@ See the skill `rust-style`.
   is an evasion.
 - `lib.rs` and every module with submodules hold only `mod` lines and
   re-exports.
-- No comments outside `examples/`, except `// SAFETY:`. The check
+- No comments outside `examples/`, except `// SAFETY:` and the `// @generated`
+  first line of a generated file. The check
   `cargo run -p xtask -- commit` rejects a comment;
   `cargo run -p xtask -- strip-comments` removes them.
 

@@ -13,3 +13,8 @@ reviews:
     - "!crates/**/mcrs_minecraft_registry_catalog/src/**"
     - "!assets/mcrs/block_definition/*.json"
     - "!assets/mcrs/item_definition/*.json"
+    - "!assets/mcrs/protocol_translation/7*/**"
+    - "!assets/mcrs/protocol_translation/remap.bin"
+    - "!crates/**/generated/**"
+    - "!tools/vanilla-server/experiments/**/*.txt"
+    - "!**/*.cap"

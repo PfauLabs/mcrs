@@ -64,7 +64,7 @@ pub(crate) fn fits(stack: Option<&ItemStack>, table: &ItemTable) -> bool {
     stack.is_none_or(|stack| stack.count().get() <= max_stack_size(stack, table))
 }
 
-fn despawn_if_rejected(world: &mut World, player: Entity, stack: Entity, id: RequestId) {
+pub(crate) fn despawn_if_rejected(world: &mut World, player: Entity, stack: Entity, id: RequestId) {
     let rejected = (world.get_resource::<Messages<RequestResult>>())
         .and_then(|results| results.iter_current_update_messages().last())
         .is_some_and(|result| {

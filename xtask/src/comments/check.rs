@@ -40,7 +40,7 @@ pub fn check(repo: &Path, head: &Head) -> Result<String, String> {
         return Ok(String::new());
     }
     let mut message = format!(
-        "{} comments outside examples/ other than // SAFETY: notes; remove them, or run cargo run -p xtask -- strip-comments:",
+        "{} comments outside examples/ other than // SAFETY: notes and a first-line // @generated header; remove them, or run cargo run -p xtask -- strip-comments:",
         found.len()
     );
     for at in found.iter().take(SHOWN) {

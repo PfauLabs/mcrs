@@ -1,0 +1,2 @@
+# One spectator_action with the value 0 at 40 seconds.
+40 spectator_action 00

@@ -47,6 +47,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "select_trade" => ServerboundSelectTrade,
         "set_carried_item" => ServerboundSetCarriedItem,
         "set_creative_mode_slot" => ServerboundSetCreativeModeSlot,
+        "spectator_action" => ServerboundSpectatorAction,
         "use_item_on" => ServerboundUseItemOn,
         "use_item" => ServerboundUseItem,
         "custom_click_action" => ServerboundCustomClickAction<'a>,

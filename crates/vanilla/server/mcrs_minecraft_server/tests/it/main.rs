@@ -21,6 +21,7 @@ mod block {
     mod block_place;
     mod block_support;
     mod falling_block;
+    mod pick_block;
 }
 mod bridge {
     mod bridge_dispatch;

@@ -134,6 +134,15 @@ pub fn food_owns(data: Data, constants: Constants) -> Vec<Owner> {
         .collect()
 }
 
+pub fn without_header(mut files: Files) -> Files {
+    for text in files.values_mut() {
+        if let Some(body) = text.strip_prefix(key_writer::GENERATED_HEADER) {
+            *text = body.to_owned();
+        }
+    }
+    files
+}
+
 pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, KeysError> {
     let (registries, datapack, names) = reports(statics, data);
     generate(
@@ -144,7 +153,7 @@ pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, Ke
         &Crates::default(),
         &dirs(),
     )
-    .and_then(|mut files| key_writer::format(&mut files).map(|()| files))
+    .and_then(|mut files| key_writer::format(&mut files).map(|()| without_header(files)))
     .map(in_keys_crate)
 }
 

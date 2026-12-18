@@ -40,10 +40,10 @@ use crate::support::{Captured, Out, capture, chats, stone_items, ticks};
 const PLACER: Uuid = Uuid::from_u128(1);
 const STONE: Kind = Kind(1);
 
-struct Placer {
-    anchor: Entity,
-    player: Entity,
-    session: PlayerSession,
+pub(super) struct Placer {
+    pub(super) anchor: Entity,
+    pub(super) player: Entity,
+    pub(super) session: PlayerSession,
 }
 
 fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
@@ -73,7 +73,7 @@ fn add_section(server: &mut PlayServer, dimension: Entity, pos: BlockPos) {
     }
 }
 
-fn stone(server: &mut PlayServer) -> BlockStateId {
+pub(super) fn stone(server: &mut PlayServer) -> BlockStateId {
     server
         .world()
         .resource::<Blocks>()
@@ -92,13 +92,13 @@ fn placing_app() -> App {
     app
 }
 
-fn placer_beside(
+pub(super) fn placer_beside(
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos) {
     placer_in(placing_app(), ground)
 }
 
-fn placer_in(
+pub(super) fn placer_in(
     app: App,
     ground: impl Fn(&DimensionTypeConfig) -> BlockPos,
 ) -> (PlayServer, Placer, BlockPos) {
@@ -231,7 +231,7 @@ fn send(server: &mut PlayServer, placer: &Placer, packet: &ServerboundUseItemOn)
     }
 }
 
-fn on_the_ground(_: &DimensionTypeConfig) -> BlockPos {
+pub(super) fn on_the_ground(_: &DimensionTypeConfig) -> BlockPos {
     BlockPos::new(10, 64, 8)
 }
 

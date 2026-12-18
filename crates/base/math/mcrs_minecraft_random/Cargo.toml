@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
 rand_xoshiro.workspace = true
-glam.workspace = true
+glam = { workspace = true, features = ["nostd-libm"] }
 md-5.workspace = true
 libm.workspace = true
 

@@ -36,6 +36,7 @@ use mcrs_minecraft_pose::Pose;
 use crate::apply_creative_set::apply_creative_set;
 use crate::apply_creative_set::fits;
 use crate::apply_creative_set::is_creative;
+use crate::apply_pick_item::apply_pick_item;
 use crate::launch_drops::eye_height_of;
 use crate::launch_drops::launch_from_player;
 
@@ -47,6 +48,8 @@ pub trait PlayerInventoryCommandsExt {
     fn creative_set(&mut self, slot: SlotRef, stack: Option<ItemStack>) -> &mut Self;
 
     fn creative_drop(&mut self, stack: ItemStack) -> &mut Self;
+
+    fn pick_item(&mut self, stack: ItemStack) -> &mut Self;
 
     fn clear_items(&mut self) -> &mut Self;
 
@@ -70,6 +73,10 @@ impl PlayerInventoryCommandsExt for EntityCommands<'_> {
 
     fn creative_drop(&mut self, stack: ItemStack) -> &mut Self {
         queue_system(self, apply_creative_drop, move |player| (player, stack))
+    }
+
+    fn pick_item(&mut self, stack: ItemStack) -> &mut Self {
+        queue_system(self, apply_pick_item, move |player| (player, stack))
     }
 
     fn clear_items(&mut self) -> &mut Self {

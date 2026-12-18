@@ -5,7 +5,7 @@ use mcrs_minecraft_keys_generator::keys::{Files, generate};
 
 use crate::fixture::{
     BLOCK, CATALOG_LIB, CATALOG_MANIFEST, Data, Statics, assert_refused, constants, dirs,
-    food_owns, generated, in_food_crate, in_keys_crate, reports,
+    food_owns, generated, in_food_crate, in_keys_crate, reports, without_header,
 };
 
 #[test]
@@ -129,7 +129,7 @@ fn generated_with_tags(
         &Crates::default(),
         &dirs(),
     )
-    .and_then(|mut files| key_writer::format(&mut files).map(|()| files))
+    .and_then(|mut files| key_writer::format(&mut files).map(|()| without_header(files)))
     .map(in_keys_crate)
     .map(in_food_crate)
 }

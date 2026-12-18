@@ -475,7 +475,58 @@ impl Context {
                 "keep it #![no_std] and its dependencies free of std",
             ),
             Check::Wasm32 => self.wasm32(),
+            Check::OwnFeatures => self.own_features(),
         }
+    }
+
+    fn selection(&self) -> Result<Scope, String> {
+        Ok(self
+            .changes()?
+            .scope
+            .clone()
+            .with_dependents(self.workspace()?))
+    }
+
+    fn own_features(&self) -> Outcome {
+        let workspace = self.workspace()?;
+        let names: Vec<&str> = match self.selection()? {
+            Scope::Workspace => workspace.packages.iter().map(|p| p.name.as_str()).collect(),
+            Scope::Packages(names) => {
+                if names.is_empty() {
+                    println!(
+                        "no crate changed since {}; nothing to check",
+                        self.changes()?.base_ref
+                    );
+                    return Ok(String::new());
+                }
+                workspace
+                    .packages
+                    .iter()
+                    .filter(|p| names.contains(&p.name))
+                    .map(|p| p.name.as_str())
+                    .collect()
+            }
+        };
+        let mut failed = Vec::new();
+        for name in names {
+            let mut args = vec!["check", "--locked"];
+            args.extend(OWN_FEATURES);
+            args.extend(["-p", name]);
+            let passed = self.exec_in(&self.root, "cargo", &args, |command| {
+                command.env("CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER", "");
+            })?;
+            if !passed {
+                failed.push(name);
+            }
+        }
+        verdict(
+            failed.is_empty(),
+            &format!(
+                "{} do not build with only their own features",
+                failed.join(", ")
+            ),
+            "declare in its manifest each feature of a dependency that the crate uses",
+        )
     }
 
     fn unused_dependencies(&self) -> Outcome {
@@ -895,7 +946,7 @@ impl Context {
             Trigger::Gpu => ("gpu", Scope::Packages(gpu_packages(self.workspace()?)?)),
             _ => {
                 let changes = self.changes()?;
-                let selection = changes.scope.clone().with_dependents(self.workspace()?);
+                let selection = self.selection()?;
                 if selection == Scope::Packages(Vec::new()) {
                     println!(
                         "no crate changed since {}; nothing to test",

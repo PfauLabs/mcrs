@@ -20,6 +20,9 @@ pub(crate) fn apply_inventory_action(action: On<PlayerInventoryAction>, mut comm
         InventoryActionKind::CreativeDrop(stack) => {
             player.creative_drop(stack.clone());
         }
+        InventoryActionKind::PickItem(stack) => {
+            player.pick_item(stack.clone());
+        }
         _ => {}
     }
 }

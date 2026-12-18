@@ -16,9 +16,11 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_player_holders::HandAction;
+use mcrs_minecraft_player_holders::PickBlockRequest;
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPickItemFromBlock;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
@@ -30,6 +32,8 @@ pub struct InventoryDecodePlugin;
 impl Plugin for InventoryDecodePlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<InventoryInput>()
+            .add_message::<PickBlockRequest>()
+            .add_observer(pick_item_from_block)
             .add_observer(set_carried_item)
             .add_observer(decode_click)
             .add_observer(decode_hand_action)
@@ -149,5 +153,28 @@ fn set_creative_mode_slot(
         player: received.entity,
         slot,
         stack,
+    });
+}
+
+fn pick_item_from_block(
+    received: On<Received<ServerboundPickItemFromBlock>>,
+    unloaded: Query<(), With<UnloadedClient>>,
+    vitals: Query<&Vitals>,
+    mut requests: MessageWriter<PickBlockRequest>,
+) {
+    if unloaded.contains(received.entity)
+        || vitals
+            .get(received.entity)
+            .is_ok_and(|vitals| !vitals.has_health())
+    {
+        return;
+    }
+    let Some(packet) = received.packet() else {
+        return;
+    };
+    requests.write(PickBlockRequest {
+        player: received.entity,
+        pos: packet.pos,
+        include_data: packet.include_data,
     });
 }

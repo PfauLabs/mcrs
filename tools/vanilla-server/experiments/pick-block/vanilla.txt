@@ -1,0 +1,14 @@
+auto 200
+0 none 0 45
+chat 2 /gamemode creative
+chat 4 /clear
+20 pick
+chat 40 /gamemode survival
+chat 42 /clear
+chat 44 /item replace entity @s inventory.5 with minecraft:grass_block 3
+60 pick
+chat 70 /gamemode spectator
+chat 72 /clear
+chat 74 /item replace entity @s inventory.5 with minecraft:grass_block 3
+90 pick
+140 leave

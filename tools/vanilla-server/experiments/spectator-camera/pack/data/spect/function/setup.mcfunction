@@ -1,0 +1,34 @@
+# Each target comes just before its carrier, so the network id of the carrier is the id of the target plus 1.
+summon minecraft:pig 0.5 102 3.5 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:cow -7.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:sheep 0.5 102 -5.85 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:rabbit -5.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:goat -6.05 102 0.5 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:fox -3.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:wolf 5.5 102 0.5 {Rotation:[90f,30f],NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:frog -1.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:polar_bear -7.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+execute in minecraft:the_nether run summon minecraft:pig 0.5 102 3.5 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:panda 0.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:armor_stand 0.5 102 -2.5 {Marker:1b,NoGravity:1b}
+summon minecraft:turtle 2.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:item 2.5 102 0.5 {Item:{id:"minecraft:stone",count:1},NoGravity:1b,PickupDelay:32767s,Age:-32768s}
+summon minecraft:bee 4.5 101 7.5 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:minecart -2.5 102 0.5 {NoGravity:1b}
+summon minecraft:parrot 6.5 101 7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:oak_boat 3.0 102 -3.0 {NoGravity:1b}
+summon minecraft:horse -5.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:end_crystal -3.0 102 -3.0 {ShowBottom:0b}
+summon minecraft:donkey -3.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:interaction 7.0 102 0.5 {width:1.0f,height:1.0f}
+summon minecraft:mule -1.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:interaction -3.0 102 3.0 {width:1.0f,height:1.0f}
+summon minecraft:ocelot 0.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:block_display 3.0 102 3.0 {block_state:{Name:"minecraft:stone"}}
+summon minecraft:camel 2.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:arrow -1.5 102 -1.5 {NoGravity:1b,Motion:[0.0,0.0,0.0]}
+summon minecraft:armadillo 4.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:fireball 2.0 102 2.0 {Motion:[0.0,0.0,0.0],acceleration_power:0.0d}
+summon minecraft:sniffer 6.5 101 -7.5 {NoAI:1b,Invulnerable:1b,Silent:1b}
+summon minecraft:cat 0.5 102 9.0 {NoAI:1b,Invulnerable:1b,NoGravity:1b,Silent:1b}
+summon minecraft:mooshroom -7.5 101 4.5 {NoAI:1b,Invulnerable:1b,Silent:1b}

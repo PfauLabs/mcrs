@@ -22,7 +22,7 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
-mcrs_voxel.workspace = true
+mcrs_voxel = { workspace = true, features = ["bevy"] }
 rustc-hash.workspace = true
 tracing.workspace = true
 
