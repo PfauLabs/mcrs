@@ -11,12 +11,15 @@ use mcrs_minecraft_client_options::ClientOptions;
 struct OptionsFile {
     path: PathBuf,
     write: Option<Task<io::Result<()>>>,
+    stored: ClientOptions,
+    seen: ClientOptions,
     owed: bool,
     failed: bool,
 }
 
 pub struct OptionsFilePlugin {
     pub path: PathBuf,
+    pub stored: ClientOptions,
 }
 
 impl Plugin for OptionsFilePlugin {
@@ -24,16 +27,15 @@ impl Plugin for OptionsFilePlugin {
         app.insert_resource(OptionsFile {
             path: self.path.clone(),
             write: None,
+            stored: self.stored,
+            seen: self.stored,
             owed: false,
             failed: false,
         })
         .add_systems(
             Last,
             (
-                owe_save.run_if(
-                    resource_changed::<ClientOptions>
-                        .and_then(not(resource_added::<ClientOptions>)),
-                ),
+                take_changes.run_if(resource_changed::<ClientOptions>),
                 collect_write.run_if(|file: Res<OptionsFile>| file.write.is_some()),
                 save_options.run_if(save_pending),
                 save_options_at_exit.run_if(on_message::<AppExit>),
@@ -43,8 +45,12 @@ impl Plugin for OptionsFilePlugin {
     }
 }
 
-fn owe_save(file: ResMut<OptionsFile>) {
-    file.map_unchanged(|file| &mut file.owed).set_if_neq(true);
+fn take_changes(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
+    let file = file.bypass_change_detection();
+    if !options.is_added() && file.stored.take_changes(&file.seen, &options) {
+        file.owed = true;
+    }
+    file.seen = *options;
 }
 
 fn collect_write(mut file: ResMut<OptionsFile>) {
@@ -63,10 +69,10 @@ fn save_pending(file: Res<OptionsFile>, buttons: Option<Res<ButtonInput<MouseBut
         && !buttons.is_some_and(|buttons| buttons.pressed(MouseButton::Left))
 }
 
-fn save_options(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
+fn save_options(mut file: ResMut<OptionsFile>) {
     let file = file.bypass_change_detection();
     file.owed = false;
-    let Some(text) = options_text(&options) else {
+    let Some(text) = options_text(&file.stored) else {
         return;
     };
     let path = file.path.clone();
@@ -80,13 +86,13 @@ fn save_options(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
         reason = "the app exits after this frame, so the options must reach the disk before the process ends"
     )
 )]
-fn save_options_at_exit(options: Res<ClientOptions>, mut file: ResMut<OptionsFile>) {
+fn save_options_at_exit(mut file: ResMut<OptionsFile>) {
     let file = file.bypass_change_detection();
     if let Some(write) = file.write.take() {
         file.failed = block_on(write).is_err();
     }
     if (file.owed || file.failed)
-        && let Some(text) = options_text(&options)
+        && let Some(text) = options_text(&file.stored)
     {
         file.owed = false;
         file.failed = write_options(&file.path, &text).is_err();
@@ -122,7 +128,10 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(ClientOptions::default()).add_plugins((
             TaskPoolPlugin::default(),
-            OptionsFilePlugin { path: path.clone() },
+            OptionsFilePlugin {
+                path: path.clone(),
+                stored: ClientOptions::default(),
+            },
         ));
         app.update();
         app.update();
@@ -155,7 +164,10 @@ mod tests {
         app.insert_resource(ClientOptions::default())
             .add_plugins((
                 TaskPoolPlugin::default(),
-                OptionsFilePlugin { path: path.clone() },
+                OptionsFilePlugin {
+                    path: path.clone(),
+                    stored: ClientOptions::default(),
+                },
             ))
             .init_resource::<ButtonInput<MouseButton>>();
         app.update();
@@ -187,7 +199,10 @@ mod tests {
         app.insert_resource(ClientOptions::default())
             .add_plugins((
                 TaskPoolPlugin::default(),
-                OptionsFilePlugin { path: path.clone() },
+                OptionsFilePlugin {
+                    path: path.clone(),
+                    stored: ClientOptions::default(),
+                },
             ))
             .init_resource::<ButtonInput<MouseButton>>();
         app.update();
@@ -215,7 +230,10 @@ mod tests {
         app.insert_resource(ClientOptions::default())
             .add_plugins((
                 TaskPoolPlugin::default(),
-                OptionsFilePlugin { path: path.clone() },
+                OptionsFilePlugin {
+                    path: path.clone(),
+                    stored: ClientOptions::default(),
+                },
             ))
             .init_resource::<ButtonInput<MouseButton>>();
         app.update();
@@ -245,5 +263,76 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved.fov, 90);
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    fn saved_after(
+        app: &mut App,
+        path: &Path,
+        edit: impl FnOnce(&mut ClientOptions),
+    ) -> ClientOptions {
+        edit(&mut app.world_mut().resource_mut::<ClientOptions>());
+        app.update();
+        while app.world().resource::<OptionsFile>().write.is_some() {
+            app.update();
+        }
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn an_override_stays_out_of_the_file_until_the_session_changes_its_field() {
+        type Edit = fn(&mut ClientOptions);
+        let cases: [(&str, Edit, Edit, Edit); 3] = [
+            (
+                "view_distance",
+                |options| options.view_distance = Some(8),
+                |options| options.view_distance = Some(16),
+                |options| options.view_distance = Some(20),
+            ),
+            (
+                "vsync",
+                |options| options.vsync = false,
+                |options| options.vsync = true,
+                |options| options.vsync = false,
+            ),
+            (
+                "fullscreen",
+                |options| options.fullscreen = true,
+                |options| options.fullscreen = false,
+                |options| options.fullscreen = true,
+            ),
+        ];
+        for (index, (field, file_value, override_value, other_value)) in
+            cases.into_iter().enumerate()
+        {
+            let path = std::env::temp_dir().join(format!(
+                "mcrs-options-override-{index}-{}.json",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_file(&path);
+            let mut stored = ClientOptions::default();
+            file_value(&mut stored);
+            let mut start = stored;
+            override_value(&mut start);
+            let mut app = App::new();
+            app.insert_resource(start).add_plugins((
+                TaskPoolPlugin::default(),
+                OptionsFilePlugin {
+                    path: path.clone(),
+                    stored,
+                },
+            ));
+            app.update();
+
+            let mut expected = stored;
+            expected.fov = 90;
+            let saved = saved_after(&mut app, &path, |options| options.fov = 90);
+            assert_eq!(saved, expected, "{field}: the file keeps its value");
+
+            saved_after(&mut app, &path, other_value);
+            let saved = saved_after(&mut app, &path, override_value);
+            override_value(&mut expected);
+            assert_eq!(saved, expected, "{field}: a session choice is saved");
+            std::fs::remove_file(&path).unwrap();
+        }
     }
 }

@@ -92,6 +92,71 @@ impl ClientOptions {
         }
         Ok(())
     }
+
+    pub fn take_changes(&mut self, before: &Self, after: &Self) -> bool {
+        let Self {
+            fov,
+            fov_effect_scale,
+            smooth_light,
+            clouds,
+            brightness,
+            view_distance,
+            gui_scale,
+            sensitivity,
+            vsync,
+            fullscreen,
+            max_framerate,
+            improved_transparency,
+            improved_fog,
+            simulation_distance,
+            menu_background_blur,
+            operator_items_tab,
+        } = *after;
+        let kept = *self;
+        take_change(&mut self.fov, before.fov, fov);
+        take_change(
+            &mut self.fov_effect_scale,
+            before.fov_effect_scale,
+            fov_effect_scale,
+        );
+        take_change(&mut self.smooth_light, before.smooth_light, smooth_light);
+        take_change(&mut self.clouds, before.clouds, clouds);
+        take_change(&mut self.brightness, before.brightness, brightness);
+        take_change(&mut self.view_distance, before.view_distance, view_distance);
+        take_change(&mut self.gui_scale, before.gui_scale, gui_scale);
+        take_change(&mut self.sensitivity, before.sensitivity, sensitivity);
+        take_change(&mut self.vsync, before.vsync, vsync);
+        take_change(&mut self.fullscreen, before.fullscreen, fullscreen);
+        take_change(&mut self.max_framerate, before.max_framerate, max_framerate);
+        take_change(
+            &mut self.improved_transparency,
+            before.improved_transparency,
+            improved_transparency,
+        );
+        take_change(&mut self.improved_fog, before.improved_fog, improved_fog);
+        take_change(
+            &mut self.simulation_distance,
+            before.simulation_distance,
+            simulation_distance,
+        );
+        take_change(
+            &mut self.menu_background_blur,
+            before.menu_background_blur,
+            menu_background_blur,
+        );
+        take_change(
+            &mut self.operator_items_tab,
+            before.operator_items_tab,
+            operator_items_tab,
+        );
+        *self != kept
+    }
+}
+
+fn take_change<T: PartialEq>(kept: &mut T, before: T, after: T) {
+    if before != after {
+        *kept = after;
+    }
 }
 
 #[cfg(test)]

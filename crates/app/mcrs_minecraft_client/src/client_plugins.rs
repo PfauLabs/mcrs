@@ -13,6 +13,7 @@ impl PluginGroup for ClientPlugins {
             .add(hand_keys_plugin::HandKeysPlugin)
             .add(options::ClientOptionsPlugin {
                 options: self.0.options(),
+                stored: self.0.stored_options(),
                 file: self.0.options_file(),
                 gui_scale: self.0.gui_scale(),
             })

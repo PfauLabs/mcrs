@@ -90,6 +90,7 @@ pub const MAX_VIEW_DISTANCE: u8 = *VIEW_DISTANCE_RANGE.end();
 pub struct Knobs {
     values: Arc<HashMap<String, String>>,
     options: ClientOptions,
+    stored_options: ClientOptions,
     options_file: Option<PathBuf>,
     overlay_times_encoders: bool,
 }
@@ -116,6 +117,7 @@ impl std::fmt::Debug for Knobs {
             .debug_struct("Knobs")
             .field("values", &RedactedValues(&self.values))
             .field("options", &self.options)
+            .field("stored_options", &self.stored_options)
             .field("options_file", &self.options_file)
             .field("overlay_times_encoders", &self.overlay_times_encoders)
             .finish()
@@ -139,15 +141,16 @@ impl Knobs {
         let mut knobs = Self {
             values: Arc::new(map),
             options: ClientOptions::default(),
+            stored_options: ClientOptions::default(),
             options_file,
             overlay_times_encoders,
         };
-        knobs.options = knobs.start_options();
+        knobs.stored_options = knobs.file_options();
+        knobs.options = knobs.start_options(knobs.stored_options);
         knobs
     }
 
-    fn start_options(&self) -> ClientOptions {
-        let mut options = self.file_options();
+    fn start_options(&self, mut options: ClientOptions) -> ClientOptions {
         options.view_distance = self
             .parsed(
                 "VIEW",
@@ -375,6 +378,10 @@ impl Knobs {
 
     pub fn options(&self) -> ClientOptions {
         self.options
+    }
+
+    pub(crate) fn stored_options(&self) -> ClientOptions {
+        self.stored_options
     }
 
     pub fn options_file(&self) -> Option<PathBuf> {
@@ -752,11 +759,19 @@ mod tests {
         assert_eq!(missing.options(), ClientOptions::default());
         assert_eq!(missing.options_file(), Some(path.clone()));
 
-        std::fs::write(&path, r#"{"fov": 80, "vsync": false}"#).unwrap();
-        let knobs = [("VSYNC".to_owned(), "1".to_owned())];
+        std::fs::write(&path, r#"{"fov": 80, "vsync": false, "view_distance": 8}"#).unwrap();
+        let knobs = [("VSYNC", "1"), ("VIEW", "16")]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()));
         let written = Knobs::new(knobs, false, Some(path.clone()));
         std::fs::remove_file(&path).unwrap();
         assert_eq!(written.options().fov, 80);
         assert!(written.vsync());
+        assert_eq!(written.view_distance(), 16);
+        let stored = written.stored_options();
+        assert_eq!(
+            (stored.vsync, stored.view_distance),
+            (false, Some(8)),
+            "the knobs stay out of the stored options"
+        );
     }
 }
