@@ -308,11 +308,6 @@
     },
     {
       "rule": "field-leak",
-      "key": "mcrs_minecraft_engine_player_state::teleport::TeleportState::synced_transform",
-      "fingerprint": "7fac5050525d24fd"
-    },
-    {
-      "rule": "field-leak",
       "key": "mcrs_minecraft_inventory_bot_click::click_script::ClickScript::button",
       "fingerprint": "9617b7fe93f4eb1f"
     },
