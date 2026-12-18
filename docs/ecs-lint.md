@@ -1,7 +1,7 @@
 # ECS lint: architecture
 
 Design note for `mcrs_lint`, a rustc driver that checks the ECS rules of `AGENTS.md` and of
-the `bevy-developer` and `bevy-ecs` skills at compile time. Clippy and `xtask` cannot check
+the `bevy-ecs` skill at compile time. Clippy and `xtask` cannot check
 these rules: the rules need the types of system parameters and the schedule of each system.
 
 ## 0. Decisions

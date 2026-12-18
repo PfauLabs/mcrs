@@ -59,7 +59,7 @@ fn main() -> ExitCode {
     }
     let early = EarlyDiagCtxt::new(ErrorOutputType::default());
     rustc_driver::init_rustc_env_logger(&early);
-    rustc_driver::install_ice_hook("https://github.com/andreypfau/mcrs/issues", |_| ());
+    rustc_driver::install_ice_hook("https://github.com/PfauLabs/mcrs/issues", |_| ());
     rustc_driver::catch_with_exit_code(move || {
         let mut args = rustc_driver::args::raw_args(&early);
         if is_wrapper_call(&args) {

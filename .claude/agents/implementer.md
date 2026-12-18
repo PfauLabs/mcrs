@@ -5,12 +5,11 @@ model: opus
 effort: medium
 skills:
   - rust-style
-  - efficient-testing
 autoCompactWindow: 250000
 ---
 
-You implement one change in mcrs. `CLAUDE.md` and the skills `rust-style` and
-`efficient-testing` are loaded; obey them.
+You implement one change in mcrs. `CLAUDE.md` and the skill `rust-style` are loaded; obey
+them.
 
 ## Sources
 

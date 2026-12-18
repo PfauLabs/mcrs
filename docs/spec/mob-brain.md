@@ -695,8 +695,8 @@ U3 leaves the camel grazing length without a capture.
 
 **BRAIN-DES-001** (`design`, semantic, confidence: medium, fidelity: envelope).
 Sensor world queries must use the entity and spatial-query facilities of
-[issue #98](https://github.com/andreypfau/mcrs/issues/98) and
-[issue #99](https://github.com/andreypfau/mcrs/issues/99).
+[issue #98](https://github.com/PfauLabs/mcrs/issues/98) and
+[issue #99](https://github.com/PfauLabs/mcrs/issues/99).
 The facility must return results within the query contracts in BRAIN-VAN-011 through BRAIN-VAN-020.
 This rule must not prescribe an index layout. Batch execution can share read-only world data.
 The own memory changes that result must still appear at the specified point in each brain update.

@@ -1,62 +1,46 @@
 ---
 name: review-pr
-description: The one review pass of a branch in mcrs before its pull request - simplicity, tests, style and correctness in one new agent, then verify each finding and apply the valid ones. Load when the owner asks for a review of a branch, a diff or a pull request, and before you open a pull request. Triggers - review, code review, review the PR, simplify, check for bloat, over-engineering, review before merge.
+description: The review pass of a branch in mcrs - correctness, less code, tests, style and clean room in one new reviewer agent, then verify each finding and apply the valid ones. Load when the owner asks for a review of a branch, a diff or a pull request. Triggers - review, code review, review the PR, simplify, check for bloat, over-engineering.
 ---
 
 # Review of a branch
 
-One pass for each pull request, after the last commit of the change. Do not review an
-intermediate step. A second round needs the owner's word.
-
-The pass includes the simplify lens and the verbosity lens. Do not run another review skill
-(`simplify`, `code-review`, `chisle-review`, `chisle-audit`) or a second reviewer beside it.
+One pass after the last commit of the change. Do not run a second review skill
+or a second reviewer beside it.
 
 ## Who reviews
 
-A new agent that did not write the code. Give it the diff range, not your conclusions:
+A new agent with `subagent_type: reviewer`, which did not write the code. Give it
+the diff range, not your conclusions:
 
 ```text
-Review `git diff origin/main...HEAD` in <worktree>. Load the skills rust-style and
-efficient-testing; load bevy-ecs when the diff adds or changes a component, a resource, a
-message or a system. Read CLAUDE.md. Read issue <N> and the specification rules <ids> that
-the change implements, and work out the expected result before you read the diff. Apply every lens of the section "What the reviewer looks
-for" of the skill review-pr, the simplify and verbosity lenses included. You are the only
-reviewer. Do not edit files.
-Do not run the workspace test suite. Report findings only, most severe first: file, line, the
-defect in one sentence, the input or state that shows it, the smallest fix. No praise and no
-summary of the change.
+Review `git diff origin/main...HEAD` in <worktree>. Read the issue <N> and the
+specification rules <ids> that the change implements, and work out the expected
+result before you read the diff.
 ```
 
 ## What the reviewer looks for
 
-1. **Correctness.** A wrong result, a panic in library code, an allocation or a wait on a hot
-   path, state that two owners write, a difference from the specification rule the code cites.
-2. **Less code (simplify).** A type, a parameter, a trait or an option that no caller or test
-   needs. An abstraction with one implementation. Code that the standard library, Bevy or an
-   existing crate of the workspace already gives (reuse). A compatibility path beside the new
-   one. Code at the wrong altitude: a special case that a general rule one level up removes,
-   or a general mechanism for one case. A trait, a wrapper, a file or a crate whose only reason
-   is a rule or a lint, and a change that lowers a finding and keeps the problem (RFD 2,
-   "Architecture before metrics"). A new crate or a cut without a reason of RFD 51.
-3. **Tests.** The criteria of `efficient-testing`. A test that can not fail because of our
-   code, that repeats another test, or that builds a copy of the system it tests. A changed
-   behaviour with no test that fails without the change. Fixtures larger than the cases need:
-   flag each added fixture file of more than 200 lines, and name the smaller case.
-4. **Style and layout.** The rules of `rust-style` and `AGENTS.md`, in this order: comments
-   outside `examples/`, `Arc` or `dyn`, layering; an abstraction, a file or a crate whose only
-   reason is a rule or a lint, or a change that lowers a finding and keeps the problem; a new
-   crate or a cut without a reason of RFD 51, a subdirectory in `src/`; a trait without a
-   reason of RFD 51, an extension trait for a type of the same crate; code in non-leaf
-   modules, a file that holds unrelated concepts, two public paths for one item.
-5. **Verbosity.** A comment outside `examples/`, or a document paragraph that restates the
-   code or its name, or tells the story of the task.
-6. **Clean room.** A name of the reference code in code, comments, tests, notes or the commit
-   message (`docs/clean-room.md`).
+1. **Correctness.** A wrong result, a panic in library code, an allocation or a
+   wait on a hot path, state that two owners write, a difference from the
+   specification rule the code cites.
+2. **Less code.** A type, a parameter, a trait or an option that no caller
+   needs; code that the standard library, Bevy or the workspace already gives;
+   a compatibility path beside the new one; a trait, a wrapper, a file or a
+   crate whose only reason is a rule or a lint; a new crate without a reason
+   of RFD 51.
+3. **Tests.** A test that cannot fail because of our code or repeats another
+   test. Flag each added fixture file of more than 200 lines.
+4. **Style.** `rust-style` and `AGENTS.md`: comments, `Arc`, `dyn` or a lock,
+   layering, two public paths for one item, a paragraph that restates the code.
+5. **Clean room.** A name of the reference code in code, comments, tests, notes
+   or the commit message (`docs/clean-room.md`).
 
 ## What you do with the findings
 
-- Check each finding against the code before you act on it. A reviewer is often wrong.
+- Check each finding against the code before you act on it. A reviewer is
+  often wrong.
 - Apply each valid finding. Fold the fix into the commit it belongs to
   (`git commit --fixup=<commit>`, then `git rebase --autosquash <base>`).
-- Give each rejected finding one line with the reason, in your report to the owner.
+- Give each rejected finding one line with the reason, in your report.
 - Run the scoped tests of the crates the fixes touch.

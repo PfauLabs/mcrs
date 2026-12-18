@@ -107,8 +107,6 @@ Read the diff before you commit it. If a blessed file changed and you cannot say
 
 The workflow `.github/workflows/checks.yml` runs on every pull request to `main` and on every push to `main`. Its first job, `changes`, reads the file list of the pull request. If every file is documentation, agent instructions or a GitHub form, the Rust jobs do not run. Such files are under `docs/`, `docs-site/`, `.agents/` or `.claude/`, or they are the issue forms, the pull request template, `CODEOWNERS`, `.coderabbit.yaml`, a Markdown file in the repository root or a `LICENSE-*` file.
 
-The job `issue-link` runs on every pull request. It fails when the description of the pull request has no line `Closes #N`, `Fixes #N`, `Resolves #N` or `Refs #N`, unless the pull request has the label `no-issue`. A line inside an HTML comment does not count, because GitHub closes nothing from it. After you fix the description, rerun the failed jobs.
-
 Which Rust jobs run depends on where the pull request comes from.
 
 | Source | Jobs |

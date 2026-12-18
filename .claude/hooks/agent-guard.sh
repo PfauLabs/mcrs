@@ -5,7 +5,7 @@ exec $py -c '
 import json, sys
 tool_input = json.load(sys.stdin).get("tool_input", {})
 kind = tool_input.get("subagent_type")
-roles = "implementer for a code edit, reviewer for a review, Explore for a search, fork to keep this context"
+roles = "implementer for a code edit, reviewer for a review, Explore for a search, log-reader for a log, spec-author for a specification, fork to keep this context"
 
 def decide(decision, reason, updated=None):
     out = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}

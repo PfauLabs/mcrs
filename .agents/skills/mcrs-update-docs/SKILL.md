@@ -55,9 +55,9 @@ node docs-site/scripts/check-sources.mjs $(git diff --name-only $BASE..origin/ma
 node docs-site/scripts/check-sources.mjs --stale                     # pages whose sources changed since their own verified.commit
 node docs-site/scripts/check-issues.mjs                              # registry states that GitHub disagrees with
 DATE=$(git show -s --format=%cs $BASE)
-gh pr list -R andreypfau/mcrs --state merged --search "merged:>=$DATE" --limit 300 --json number,title,labels,closingIssuesReferences
-gh issue list -R andreypfau/mcrs --state closed --search "closed:>=$DATE" --limit 300 --json number,title,labels,stateReason
-gh issue list -R andreypfau/mcrs --state open --search "created:>=$DATE" --limit 300 --json number,title,labels
+gh pr list -R PfauLabs/mcrs --state merged --search "merged:>=$DATE" --limit 300 --json number,title,labels,closingIssuesReferences
+gh issue list -R PfauLabs/mcrs --state closed --search "closed:>=$DATE" --limit 300 --json number,title,labels,stateReason
+gh issue list -R PfauLabs/mcrs --state open --search "created:>=$DATE" --limit 300 --json number,title,labels
 git tag --sort=-creatordate | head -5
 ```
 
@@ -71,7 +71,7 @@ Make a work list from this. It holds:
 6. A new frozen entry in `docs-site/src/data/news.yml` and its heading in `project/news`, by the section "News entry" below.
 7. A changed `assets/minecraft/version.json`: go through `contributing/new-snapshot.mdx`, section "Docs checklist".
 
-For each item read the diff (`git diff $BASE..origin/main -- <file>`) or the description of the pull request (`gh pr view N -R andreypfau/mcrs`). The commit title is not enough.
+For each item read the diff (`git diff $BASE..origin/main -- <file>`) or the description of the pull request (`gh pr view N -R PfauLabs/mcrs`). The commit title is not enough.
 
 ## News entry
 
@@ -174,7 +174,7 @@ The badge stands next to the statement it belongs to. In one paragraph an issue 
 
 ### How to find the state
 
-Run `gh issue view N -R andreypfau/mcrs --json state,stateReason,labels,title,closedByPullRequestsReferences` and apply the table. Memory and the text of the old page are not sources.
+Run `gh issue view N -R PfauLabs/mcrs --json state,stateReason,labels,title,closedByPullRequestsReferences` and apply the table. Memory and the text of the old page are not sources.
 
 | State | Condition |
 |---|---|

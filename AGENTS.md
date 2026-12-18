@@ -1,50 +1,21 @@
 # mcrs
 
 A Minecraft **library**, server **and client** in Rust on Bevy ECS. Not a demo.
-The server and the client are two consumers of crates that a proxy, a bot, a
-minigame server, an online world map or a model and structure viewer must be
-able to take on their own. Assume every subsystem you touch will be read by both
-processes, by code outside this repository, and by systems that do not exist
-yet.
+The server and the client are two consumers of crates that a proxy, a bot or a
+world viewer must be able to take on their own. Assume every subsystem you
+touch will be read by both processes and by code outside this repository.
 
-This file holds what applies everywhere. It is the instruction file for every
-coding agent; `CLAUDE.md` is a link to it.
-
-- **Skills** live in `.agents/skills/<name>/SKILL.md`. "Load `<name>`" in this
-  file means: invoke that skill, or read its `SKILL.md` if your tool has no
-  skills. `.claude/skills/` links to the same folders.
-- **Domain rules** live in `.agents/rules/`. Claude Code loads them by the
-  `paths` in their header. Other tools: read the rule before you edit a crate of
-  its domain.
-
-| Rule | Crates |
-| - | - |
-| `.agents/rules/rendering.md` | `mcrs_minecraft_{render,render_controller,render_probe,entity_gpu,entity_render,light_render,mesh,block_model,client,gui_menu,gui_menu_draw,gui_slots,gui_hud,gui_container,gui_creative,gui_in_world,gui_options,gui_session,gui_worlds}`, `mcrs_molang_gpu` |
-| `.agents/rules/codec.md` | registries, NBT/SNBT, data pack and pack files, text, loot, environment, dimension, predicates, worldgen, protocol, wire, save, Anvil |
-| `.agents/rules/simulation.md` | `mcrs_engine_*`, `*_engine*`, simulation, physics, mob AI, goals, replication, light engine, movement, server |
-| `.agents/rules/memory.md` | chunk, volume, voxel, block, entity motion, light engine, heightmap, Anvil, engine store and world |
-
-## Who you work for
-
-Before you open a pull request, get the login of your user with
-`gh api user --jq .login`.
-
-- **A code owner** is a login in `.github/CODEOWNERS`. `CONTRIBUTING.md` does
-  not apply to a code owner. A code owner can override any rule of this file
-  for a task.
-- **Any other user** is an outside contributor. Follow `CONTRIBUTING.md` before
-  you write code. If the task breaks one of its rules, tell the user which rule
-  and do not open the pull request. Typical cases: no issue, an issue that is
-  taken, more than 1000 added lines, or a new crate or dependency without a
-  published RFD.
-  In the section "Models" of the pull request body, list your model and what
-  you did, and each other model that took part.
+- **Skills** live in `.agents/skills/<name>/SKILL.md`. `.claude/skills/` links
+  to the same folders.
+- **Domain rules** live in `.agents/rules/`. Claude Code loads
+  `.agents/rules/*.md` by their `paths`; other tools read the rule whose
+  `paths` match the crate.
 
 ## Layers
 
 Each layer lives in `crates/<layer>/`. Each layer depends only on the layers
-below it, with one exception: Rendering and Engine are siblings. A user takes
-any prefix and pays for nothing above it.
+below it, with one exception: Rendering and Engine are siblings.
+A user takes any prefix and pays for nothing above it.
 
 1. **Base** (`base`): crates with no `mcrs` dependency. Math: numeric, random,
    Molang. Vocabulary: voxel positions, resource locations. No Bevy, no tokio,
@@ -80,26 +51,20 @@ any prefix and pays for nothing above it.
 
 Fixtures and developer tools live in `tools/`, outside the layers.
 
-- Logic lives in crates without Bevy; Bevy crates schedule it. Such a crate
-  owns functions and formulas over borrowed data: `&T`, slices, iterators, or a
-  small read trait. A Bevy system passes its query (for example `query.iter()`)
-  straight in. A crate without Bevy holds no copy of ECS data: no table, roster,
-  snapshot or row runner that exists so that a kernel avoids a query. This rule
-  does not ask for one crate for each operation. A `bevy`
-  feature on a crate below layer 5 adds derives, at most one resource and one
-  message, is off by default and adds no system.
+- Logic lives in crates without Bevy; Bevy crates schedule it and pass a query
+  (`query.iter()`) straight in. A crate without Bevy holds no copy of ECS data:
+  no table, roster or snapshot that exists so that a kernel avoids a query. A
+  `bevy` feature on a crate below layer 5 adds derives, at most one resource
+  and one message, is off by default and adds no system.
 - Bevy is a feature below layer 5, never a requirement; tokio likewise below
   layer 3.
 - Headless is first-class. The client is network, world state and input;
   rendering is a plugin it adds. A bot is the client with rendering off.
 - What the server does with a player, a chunk, a command or a packet goes
   through a public message or plugin point a user can replace or cancel.
-  Configuration comes through the plugin, never from environment variables or
-  files in the working directory.
-- **Library code never panics.** No `unwrap`, `expect`, `panic!`,
-  `unreachable!`, `todo!` or out-of-bounds indexing outside tests: input a
-  caller can get wrong returns `Option` or `Result`, and an internal invariant
-  is expressed so that no panicking operation is needed.
+  Configuration comes through the plugin.
+- Library code never panics (clippy denies the panicking calls); input a caller
+  can get wrong returns `Option` or `Result`.
 - A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
   match on.
@@ -124,12 +89,9 @@ pushes values into somebody else's state, that shape has leaked in.
 `docs/clean-room.md` is the rule; read it before you write a specification or
 implement one.
 
-- A domain's behaviour is written down before it is built, as a specification in
-  `docs/spec/` in the style of `docs/spec/README.md`. A domain without a
-  specification gets one before its code.
-- The author of a specification can read the reference; the implementer reads
-  the specification, its RFD and the fixtures, never the reference. A
-  gap in a specification is a question to its author.
+- The author of a specification can read the reference. An implementer never
+  reads the reference; when a behaviour needs the reference, a specification
+  author writes or fixes the specification in `docs/spec/`.
 - No class, method or field name of the game's code, and no path into it,
   appears in code, comments, tests, specifications, notes, commit messages or
   issues. Never decompile.
@@ -154,40 +116,30 @@ from the repository; generated reports and definitions are written by
 If it ships as JSON, read it from the asset. Derive sets from the registry and
 the loaded assets instead of hand-writing lists: a data pack that adds a track,
 a biome or a clock is picked up without a code change. A shape is a `Serialize`
-/ `Deserialize` implementation, never a function over `serde_json::Value`, and
-it is validated at load.
+/ `Deserialize` implementation, validated at load.
 
 ## ECS
 
-**Load `bevy-ecs` and `bevy-developer` before designing anything.** Classify
-every value you are about to store: authoritative truth, derived state,
-materialized derived state, or temporal fact. Store the truth, derive the rest,
-and give any materialization exactly one owner and a stated cost model.
+Classify each stored value as authoritative truth, derived, materialized
+derived or temporal fact; store the truth, derive the rest, and give a
+materialization one owner. See the skill `bevy-ecs`.
 
-- **A system is one transformation applied to every entity that has the
-  components it names, never "tick this entity".**
 - **A block is not an entity and its behaviour is not an object.** Block state
   properties live in dense tables indexed by numeric id; tags are bitsets. No
   `HashMap`, string or `dyn` lookup inside a tick loop.
-- **Work is proportional to change, not to population.** `Changed<T>` still
-  visits every candidate, so sparse changes over a large population take an
-  explicit work queue.
+- **Work is proportional to change, not to population.**
+  `Changed<T>` still visits every candidate, so sparse changes over a large
+  population take an explicit work queue.
 - **The tick runs in phases with few sync points:** ingest packets; simulate in
   parallel, each entity writing only itself and emitting messages; resolve
   cross-entity effects and world writes serially in sorted order; project
   derived state; encode packets in parallel per connection.
-- **No system takes `&mut World`.** `&mut World` belongs to the seams only:
-  extraction between worlds, a queued command, driving a sub-app, a test fixture.
-- **No structural change on a hot path.** State that flips often is a value, not
-  a marker.
-- **No allocation in a steady-state tick.** Buffers live in a `Local` or a
-  resource; a broadcast packet is encoded once and shared.
-- **The tick never waits.** It does not sleep, block on I/O or on a receive,
-  take a lock, or join a task that is not finished. A kernel does not read the
-  wall clock. Disk, generation and decompression run on the task pool, and the
-  tick takes the work that is ready. A barrier between the phases of one tick
-  is not a wait.
-- **The empty tick has a budget.** Systems are gated by run conditions.
+- `mcrs_lint` (`docs/ecs-lint.md`) checks these rules:
+  - No system takes `&mut World`.
+  - The tick never waits.
+  - No allocation in a steady-state tick.
+  - Systems are gated by run conditions.
+  - State that flips often is a value, not a marker.
 - Global mutable state has one writer in the main app and reaches dimension
   sub-apps as a read-only snapshot.
 - A fact that the server and the client both hold is one component in the shared
@@ -198,11 +150,8 @@ and give any materialization exactly one owner and a stated cost model.
 - A dimension is one world. Gameplay state lives on the entities and chunks of
   that world, never in global shared mutable state, so that a later split into
   shards stays possible. What crosses between the main app
-  and a dimension world goes through `DimInput`/`DimOutput`. Do not build a shard, a cell or a halo before an RFD.
-
-Only the maintainer grants an exception to any of these. A measurement is the
-evidence for the request. Put the measurement in the pull request body. Do not
-add a tracked file for it.
+  and a dimension world goes through `DimInput`/`DimOutput`. Do not build a
+  shard, a cell or a halo.
 
 ## Crossing a boundary
 
@@ -222,9 +171,8 @@ Each boundary has one mechanism. Do not add another.
 
 ## Ownership, locks, dispatch and allocation
 
-The direction is #566. New library code in layers 1 to 5 follows it from the
-first commit; existing code moves when it is touched for another reason. Never
-add a new use of what is listed here.
+New library code in layers 1 to 5 follows these rules; existing code moves when
+it is touched for another reason.
 
 - **No shared ownership.** No `Arc` or `Rc`. Data has one owner, and the owner
   lends it. Data that crosses a world or a thread is moved, or copied when its
@@ -249,71 +197,37 @@ add a new use of what is listed here.
   starts as `#![no_std]` unless a dependency forbids it, and its commit message
   says which one.
 
-Out of scope: code written against Bevy's or tokio's own API. When a rule cannot
-be met, follow "Architecture before metrics". Do not work around the rule with
-an equivalent in disguise. Add an `#[expect(..., reason = "...")]` only where a
-published rule allows it, such as the cross-thread seam above.
+Out of scope: code written against Bevy's or tokio's own API. Do not work
+around a rule with an equivalent in disguise.
 
 ## Architecture before metrics
-
-RFD 2 (`docs/rfd/0002-mission-principles-values.md`) states this principle and
-its procedure. These rules are mandatory.
 
 - Do not add a trait, a wrapper, a module, a crate, a callback or an
   intermediate representation only to satisfy a rule or a lint.
 - A change that removes a finding and keeps the problem is not a fix.
-- Zero findings shows compliance with the checks. It does not show a good design.
 - Never disable a check. Never add an exception or an `#[allow]` on your own.
-- When a rule and a correct design conflict, follow the procedure of RFD 2.
-  The conflict ends with the maintainer, never with a workaround.
+- When a rule and a correct design conflict, say so to the owner; do not work
+  around the rule.
 
 ## Rust style and comments
 
-**Load `rust-style` before writing, cutting or reviewing Rust.** On a conflict
-this file wins.
+See the skill `rust-style`.
 
-- **Crate boundaries follow RFD 51** (`docs/rfd/0051-crate-boundaries.md`).
-  A new crate or a cut names a reason of
-  RFD 51 with its evidence. The count of files or crates is not a reason.
-- **`src/` is flat, and `wide-directory` is a check.** A 16th entry gets the
-  redesign of RFD 51, or goes to the maintainer. A subdirectory, a module
-  behind `cfg`, a merge of files or a cut of a crate only for the count is an
-  evasion.
+- Crate boundaries follow RFD 51 (`docs/rfd/0051-crate-boundaries.md`).
+- `src/` is flat; `wide-directory` of `xtask` checks it. A subdirectory, a
+  module behind `cfg`, a merge of files or a cut of a crate only for the count
+  is an evasion.
 - `lib.rs` and every module with submodules hold only `mod` lines and
   re-exports.
-- A bool parameter that reads as a bare `true` at the call site is an enum. A
-  returned tuple that is not a pair by nature is a struct.
-- **No comments outside `examples/`**, except `// SAFETY:`. The commit check of
-  `xtask` (`cargo run -p xtask -- commit`) rejects a comment;
-  `cargo run -p xtask -- strip-comments` removes them all.
+- No comments outside `examples/`, except `// SAFETY:`. The check
+  `cargo run -p xtask -- commit` rejects a comment;
+  `cargo run -p xtask -- strip-comments` removes them.
 
 ## Working discipline
 
-- The rules in this file outrank any generic "shortest diff" guidance. Minimal
-  means no speculative code, never less than the data and the reference
-  behaviour require.
-- Do the item you were asked for. No rename and no cleanup outside it.
-- One issue is one pull request, and its body closes the issue with
-  `Closes #N`. A pull request into another branch closes nothing; it names the
-  issue with `Refs #N`. An umbrella issue lists its steps as issues.
-- No code before the issue's Decision is settled and its specification has no
-  open question.
-- A published RFD (`docs/rfd/0001-requests-for-discussion.md`) with the crate
-  names, the layers and the migration path comes before the first code pull
-  request of a new crate, dependency or subsystem.
-- Split a pull request above about 3k added lines, generated data excluded, or
-  across more than one crate group (crates of one domain prefix, such as
-  `mcrs_minecraft_worldgen_*`). A draft never merges.
 - A `refactor` pull request changes no behaviour.
-- Never delete or weaken a test to go green. Test when the change is done; if
-  something fails, check that single test at `HEAD` to see whether you broke it.
-- Report outcomes with the actual output. If something did not work, say so.
-- Verify what a command or a test can decide yourself; do not ask the owner to.
 - One way to do one thing. A migration ends with the old path deleted, in the PR
   that moves its last caller. A re-export of the old path is not a deletion.
-  At most three migrations are open at once.
-- An RFD that adds a second model beside a first one names the pull request
-  that deletes the first.
 - Before you write a helper, a value type or a test fixture, read `docs/crates.md`
   and search the workspace for it. Use the one that exists. When the canonical
   crate lacks it, add it there, never a local copy. Delete a duplicate that you
@@ -323,10 +237,12 @@ this file wins.
 
 ## Testing
 
-**Load `efficient-testing` before you add, change or review a test.** Do not write tests by default.
+Do not write tests by default.
 
-- Run `cargo nextest run -p <crate>` for the crates you touched. Never use `cargo test`.
+- Run `cargo nextest run -p <crate>` for the crates you touched.
 - Before a push, run `cargo run -p xtask -- test`. It tests the changed crates and their dependents. CI skips the crates that depend on wgpu, so only this local run covers them.
+- Never delete or weaken a test to go green. If a test fails, check that single
+  test at `HEAD` to see whether you broke it.
 - Sweeps live in a `mod exhaustive`; the default profile skips `exhaustive::` and `--profile full` runs it.
 - One integration-test binary per crate: `tests/it/main.rs` plus modules.
 - Every sweep keeps a small case in the default tier.
@@ -339,14 +255,10 @@ this file wins.
 
 ## Agents and context
 
-Load `orchestrate` before you start a second agent.
+The skill `orchestrate` lists the agent roles and the brief.
 
 ## Shipping
 
-- Merge only with `scripts/agent/pr-land <pr> [<reviewed head sha>]`. It waits for the checks
-  and the review bot, requires zero open review threads and squash merges. For a pull request
-  from a fork whose workflows wait for approval, give the head SHA after you reviewed that
-  head; the script approves the runs only for that head.
 - A pull request that changes a crate `*client*`, `*render*`, `mesh` or `model` needs a run of
   the skill `run-client` before you report it as done.
 - A release, a tag and a version commit belong to the owner.

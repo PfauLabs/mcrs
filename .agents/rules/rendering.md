@@ -40,8 +40,6 @@ paths:
 
 # Rendering: what the CPU does, what the GPU does
 
-Minimise GPU commands and per-frame CPU work, in that order, but measure before believing.
-
 - **Evaluate environment attributes on the CPU.** It is on the order of a hundred scalar
   operations once per frame. On the GPU the same work runs per fragment, millions of times, for
   values constant across the whole draw.

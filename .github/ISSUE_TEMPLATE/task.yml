@@ -4,8 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Write each field before the work starts. No code starts while the decision or the specification is open.
-        One task is one pull request. An umbrella issue lists its steps as issues.
+        Write each field before the work starts. An umbrella issue lists its steps as issues.
   - type: input
     id: goal
     attributes:
@@ -19,7 +18,7 @@ body:
       label: Decision
       description: The settled design - the crates, the layer and the public names. Write "none needed" if the change makes no design choice.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: observable-result
     attributes:
@@ -48,4 +47,4 @@ body:
       label: Specification
       description: The path under `docs/spec/`, or "needed first", or "none needed" for a change without game behaviour.
     validations:
-      required: true
+      required: false

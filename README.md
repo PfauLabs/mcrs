@@ -49,7 +49,7 @@ this repository. mcrs starts with the engine.
   not overlap, and a system can split its entities across threads. Nobody
   writes a lock for that. The goal is mcrs code with no `Arc`, no `Mutex` and no
   trait object on the hot path; this is WIP, see
-  [#566](https://github.com/andreypfau/mcrs/issues/566).
+  [#566](https://github.com/PfauLabs/mcrs/issues/566).
 - **Parallel by what the work touches.** Java server forks move one job at a
   time off the main thread and sell it as a feature: async pathfinding, async
   entity tracking, parallel world ticking, sometimes as a paid jar. Folia goes
@@ -101,9 +101,9 @@ See [AGENTS.md](AGENTS.md#layers).
 | Anvil saves | Loading and saving; changed chunks go back to the region files, and a clean shutdown saves the world |
 | Protocol | Status, login, configuration and play; about half the packets typed |
 | Gameplay | Joining, chat, game modes and a plain flight stub; the rest returns from specifications |
-| Online mode, encryption, proxy forwarding | Working in the server, both login forms; the proxy library is planned ([#296](https://github.com/andreypfau/mcrs/issues/296)) |
+| Online mode, encryption, proxy forwarding | Working in the server, both login forms; the proxy library is planned ([#296](https://github.com/PfauLabs/mcrs/issues/296)) |
 | Crates usable without Bevy | Layers 1 to 3 with default features off, except `assets` |
-| Library examples (proxy, bot, lobby server, map renderer) | Planned ([#287](https://github.com/andreypfau/mcrs/issues/287)) |
+| Library examples (proxy, bot, lobby server, map renderer) | Planned ([#287](https://github.com/PfauLabs/mcrs/issues/287)) |
 
 ## Quick start
 

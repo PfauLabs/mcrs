@@ -19,7 +19,7 @@ members = ["crates/app/client/*", "crates/app/gui/*", "crates/app/mcrs_*", "crat
 version = "0.5.8"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/andreypfau/mcrs"
+repository = "https://github.com/PfauLabs/mcrs"
 
 [workspace.dependencies]
 equivalent = "1.0.2"

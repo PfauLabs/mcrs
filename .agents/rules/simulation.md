@@ -20,7 +20,7 @@ paths:
   - "crates/vanilla/server/mcrs_minecraft_server/**"
 ---
 
-# Simulation: determinism, shards, dimensions
+# Simulation: determinism and dimensions
 
 ## Dimension sub-apps
 

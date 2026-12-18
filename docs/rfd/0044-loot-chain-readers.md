@@ -424,7 +424,7 @@ behaviour and leaves no re-export of a moved item. Each step that adds or moves 
      the saved data of PRED-BLK-003 (PLC-INV-014). A position that this request has changed has
      no block entity for the test.
    - Entries: no change. `vanilla_block_place` takes the whole `predicate` in this step.
-   - Tests: load `efficient-testing`. One table over PLC-INV-003 and PLC-INV-010 to
+   - Tests: only where a test can fail because of our code. One table over PLC-INV-003 and PLC-INV-010 to
      PLC-INV-014, in `vanilla_block_place`.
    - Conflicts: step 7 of RFD 30, which moves each reader of a component to a typed view. Each
      open change of `block_place_plugin.rs`.

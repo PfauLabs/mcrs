@@ -6,7 +6,6 @@ effort: medium
 tools: Read, Grep, Glob, Bash, Skill
 skills:
   - rust-style
-  - efficient-testing
   - review-pr
 ---
 
@@ -19,6 +18,5 @@ for" of the skill `review-pr`.
   only to confirm a finding.
 - Do not read decompiled or mapped game code.
 
-Report findings only, most severe first. For each: the file and line, the defect in one
-sentence, the input or state that shows it, and the smallest fix. No praise, no summary of the
-change, no finding about taste. If you found nothing, say so in one line.
+Report findings only, most severe first: the file and line, the defect in one sentence, the
+input or state that shows it, and the smallest fix. If you found nothing, say so in one line.

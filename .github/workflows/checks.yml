@@ -67,31 +67,6 @@ jobs:
             echo "worldgen=${worldgen}"
           } >> "${GITHUB_OUTPUT}"
 
-  issue-link:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    permissions:
-      pull-requests: read
-    timeout-minutes: 5
-    steps:
-      - name: require a line that names the issue, or the label no-issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" > "${RUNNER_TEMP}/pr.json"
-          if jq -e '.labels | any(.name == "no-issue")' "${RUNNER_TEMP}/pr.json" > /dev/null; then
-            echo "the label no-issue is set"
-            exit 0
-          fi
-          # GitHub closes nothing from a line inside an HTML comment.
-          if jq -r '.body // ""' "${RUNNER_TEMP}/pr.json" | perl -0pe 's/<!--.*?-->//gs' \
-            | grep -iE '^[[:space:]]*(close[sd]?|fix(e[sd])?|resolve[sd]?|refs)[[:space:]]+([^[:space:]]+/[^[:space:]]+)?#[0-9]+'; then
-            exit 0
-          fi
-          echo "::error::the body has no line 'Closes #N', 'Fixes #N', 'Resolves #N' or 'Refs #N', and the label no-issue is not set. Add one, then rerun the failed jobs."
-          exit 1
-
   fork-lint:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
@@ -478,7 +453,7 @@ jobs:
 
   checks:
     name: checks
-    needs: [changes, issue-link, fork-lint, static, test, fork-clippy, fork-test, fork-portability, worldgen-full, docs, miri]
+    needs: [changes, fork-lint, static, test, fork-clippy, fork-test, fork-portability, worldgen-full, docs, miri]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

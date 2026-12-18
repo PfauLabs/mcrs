@@ -79,8 +79,6 @@ MCRS_BLESS=1 cargo nextest run -p <crate>
 
 Workflow `.github/workflows/checks.yml` запускается на каждом pull request в `main` и на каждом push в `main`. Его первый job, `changes`, читает список файлов pull request. Если все файлы относятся к документации, инструкциям для агентов или формам GitHub, job на Rust не запускаются. Это файлы в `docs/`, `docs-site/`, `.agents/` и `.claude/`, а также формы issue, шаблон pull request, `CODEOWNERS`, `.coderabbit.yaml`, Markdown-файлы в корне репозитория и файлы `LICENSE-*`.
 
-Job `issue-link` запускается на каждом pull request. Он падает, если в описании pull request нет строки `Closes #N`, `Fixes #N`, `Resolves #N` или `Refs #N`, а метки `no-issue` у pull request нет. Строка внутри HTML-комментария не считается, потому что по ней GitHub ничего не закрывает. Исправив описание, перезапустите упавшие job.
-
 Какие job на Rust запустятся, зависит от того, откуда пришел pull request.
 
 | Источник | Job |

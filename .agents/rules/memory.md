@@ -30,9 +30,6 @@ per section is megabytes per player.
   and queues do the same, so growth is visible and attributable.
 - **The size of a multiplied type is pinned by a test.** A component carried by every section or
   every entity has an `assert!(size_of::<T>() <= N)`.
-- **Everything retained has an owner and a release condition.** A collection with no stated
-  bound is a leak: a memo table, a send queue for a slow client, a cache kept just in case.
-- **One copy of one fact.** Do not hold the parsed and the encoded form together.
 - **The peak is bounded by back-pressure.** The allocator rarely returns memory, so the process
   costs its peak, not its average. Work in flight and per-thread scratch buffers have explicit
   limits.

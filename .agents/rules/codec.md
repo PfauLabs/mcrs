@@ -43,9 +43,6 @@ crosses the wire without a second parser.
 - **A value that is either a bare scalar or a full object** is a hand-written `Deserialize` plus
   a symmetric `Serialize`, so the two shapes round-trip unchanged. `TimeMarker` in
   `crates/data/world/mcrs_minecraft_environment/src/time_marker.rs` is the model in this repository.
-- **Validate at load, not at use.** Parsing deferred to the moment a value is consumed means a
-  malformed data pack surfaces late, with worse context, and only if something touches that
-  entry. A malformed asset fails at load.
 - **A value whose type depends on a sibling is still typed.** When a map key chooses the type of
   its value (a timeline keyframe is parsed into the type of the attribute that is its key), use
   `DeserializeSeed`: a `MapAccess` visitor reads the key, resolves what it selects, and calls
