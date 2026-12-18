@@ -232,7 +232,7 @@ impl<'ast> Visit<'ast> for Expectations {
 
 fn korsai(root: &Path, baseline: &Path) -> Result<Findings, String> {
     let install = format!(
-        "download https://github.com/PfauLabs/korsai/releases/download/v{KORSAI_VERSION}/korsai-{KORSAI_VERSION}-<host target>.tar.gz, check that its sha256 is {KORSAI_SHA256}, unpack it, put its bin directory on PATH and run `korsai setup`"
+        "download https://github.com/PfauLabs/korsai/releases/download/v{KORSAI_VERSION}/korsai-{KORSAI_VERSION}-<host target>.tar.gz, check that its sha256 is {KORSAI_SHA256}, unpack it, link its bin/korsai into a directory of its own on PATH (its bin directory also holds cargo and rustc, which must not shadow yours) and run `korsai setup`"
     );
     let version = Command::new("korsai")
         .arg("--version")

@@ -88,14 +88,16 @@ jobs:
       - name: install the korsai version of the lint baseline
         run: |
           version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
-          sha=$(sed -n 's/^pub const KORSAI_SHA256: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          sha=$(sed -n 's/^\(pub \)\{0,1\}const KORSAI_SHA256: &str = "\(.*\)";/\2/p' xtask/src/debt.rs)
           test -n "${version}" && test -n "${sha}"
           name="korsai-${version}-x86_64-unknown-linux-gnu"
           curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
           echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/${name}/bin" >> "$GITHUB_PATH"
-          "${RUNNER_TEMP}/${name}/bin/korsai" setup
+          mkdir "${RUNNER_TEMP}/korsai-bin"
+          ln -s "${RUNNER_TEMP}/${name}/bin/korsai" "${RUNNER_TEMP}/korsai-bin/korsai"
+          echo "${RUNNER_TEMP}/korsai-bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/korsai-bin/korsai" setup
 
       - name: read the cargo-machete version of the dependency check
         id: machete
@@ -147,14 +149,16 @@ jobs:
       - name: install the korsai version of the lint baseline
         run: |
           version=$(sed -n 's/^pub const KORSAI_VERSION: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
-          sha=$(sed -n 's/^pub const KORSAI_SHA256: &str = "\(.*\)";/\1/p' xtask/src/debt.rs)
+          sha=$(sed -n 's/^\(pub \)\{0,1\}const KORSAI_SHA256: &str = "\(.*\)";/\2/p' xtask/src/debt.rs)
           test -n "${version}" && test -n "${sha}"
           name="korsai-${version}-x86_64-unknown-linux-gnu"
           curl -LsSf -o "${RUNNER_TEMP}/${name}.tar.gz" "https://github.com/PfauLabs/korsai/releases/download/v${version}/${name}.tar.gz"
           echo "${sha}  ${RUNNER_TEMP}/${name}.tar.gz" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${name}.tar.gz" -C "${RUNNER_TEMP}"
-          echo "${RUNNER_TEMP}/${name}/bin" >> "$GITHUB_PATH"
-          "${RUNNER_TEMP}/${name}/bin/korsai" setup
+          mkdir "${RUNNER_TEMP}/korsai-bin"
+          ln -s "${RUNNER_TEMP}/${name}/bin/korsai" "${RUNNER_TEMP}/korsai-bin/korsai"
+          echo "${RUNNER_TEMP}/korsai-bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/korsai-bin/korsai" setup
 
       - name: read the cargo-machete version of the dependency check
         id: machete
