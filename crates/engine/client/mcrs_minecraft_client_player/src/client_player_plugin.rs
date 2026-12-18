@@ -1,5 +1,6 @@
 use bevy::prelude::*;
 
+use crate::experience_packets;
 use crate::health_packets;
 use crate::joined_game_packets;
 use crate::local_motion;
@@ -18,6 +19,8 @@ impl Plugin for ClientPlayerPlugin {
             .add_observer(health_packets::on_set_health)
             .add_observer(health_packets::on_set_entity_data)
             .add_observer(health_packets::on_respawn)
+            .add_observer(experience_packets::on_set_experience)
+            .add_observer(experience_packets::on_respawn)
             .add_observer(respawn_screen::on_game_event)
             .add_observer(local_motion::on_login)
             .add_observer(local_motion::on_respawn)

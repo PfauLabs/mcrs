@@ -43,6 +43,15 @@ use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::gui_clock;
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChatKeyBind(pub Option<KeyCode>);
+
+impl Default for ChatKeyBind {
+    fn default() -> Self {
+        Self(Some(CHAT_KEY))
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct ChatLines {
     pub lines: mcrs_minecraft_chat_client::ChatLines<Vec<Span>>,
@@ -67,6 +76,7 @@ impl Plugin for ChatScreenPlugin {
             error!("the chat does not require its screen entry: {error}");
         }
         app.init_resource::<ChatLines>()
+            .init_resource::<ChatKeyBind>()
             .add_observer(despawn_without_entry::<ChatScreen>)
             .add_systems(PreUpdate, chat_keys.after(InputSystems))
             .add_systems(
@@ -156,6 +166,7 @@ fn capture_keys(keys: &mut ButtonInput<KeyCode>) {
 #[derive(SystemParam)]
 struct ChatKeys<'w, 's> {
     keys: ResMut<'w, ButtonInput<KeyCode>>,
+    chat_key: Option<Res<'w, ChatKeyBind>>,
     keyboard: MessageReader<'w, 's, KeyboardInput>,
     buttons: Res<'w, ButtonInput<MouseButton>>,
     scroll: Res<'w, AccumulatedMouseScroll>,
@@ -179,6 +190,7 @@ struct ChatState<'w, 's> {
 
 fn opening(
     keys: &ButtonInput<KeyCode>,
+    chat_key: Option<KeyCode>,
     stack: &ScreenStack,
     joined: bool,
     chat: &mut Chat,
@@ -186,7 +198,7 @@ fn opening(
     if !stack.is_empty() || !joined {
         return None;
     }
-    if keys.just_pressed(CHAT_KEY) {
+    if chat_key.is_some_and(|key| keys.just_pressed(key)) {
         return Some(
             chat.draft
                 .take()
@@ -226,9 +238,15 @@ fn chat_keys(
 ) {
     let chat = &mut *state.chat;
     let open = state.screens.single_mut().ok();
+    let chat_key = keys
+        .chat_key
+        .as_deref()
+        .map_or(Some(CHAT_KEY), |bind| bind.0);
     let opened = if open.is_some() {
         None
-    } else if let opened @ Some(_) = opening(&keys.keys, &state.stack, world.has_joined(), chat) {
+    } else if let opened @ Some(_) =
+        opening(&keys.keys, chat_key, &state.stack, world.has_joined(), chat)
+    {
         opened
     } else {
         return;

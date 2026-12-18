@@ -11,6 +11,10 @@ pub(crate) struct AttackKnockback {
     pub(crate) yaw: f32,
     pub(crate) position: DVec3,
     pub(crate) sprint_changed: Tick,
+    pub(crate) critical: bool,
+    pub(crate) sweep: bool,
+    pub(crate) target_midpoint: DVec3,
+    pub(crate) attacker_height: f64,
 }
 
 #[derive(Resource, Clone, Debug, Default)]

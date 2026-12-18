@@ -6,6 +6,15 @@ use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_pose::Dimensions;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MoverKind {
+    Own,
+    Player,
+    Piston,
+    Shulker,
+    ShulkerBox,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Physics {
     #[default]

@@ -316,3 +316,86 @@ fn a_bone_relative_to_the_entity_keeps_its_rotation_and_follows_its_parent_pivot
         "the parent moves the pivot of the child"
     );
 }
+
+#[test]
+fn player_swing_animation_evaluates_arm_rotation_over_attack_time() {
+    struct SwingInputs {
+        attack_time: f32,
+        swing_offhand: bool,
+    }
+
+    impl QuerySource for SwingInputs {
+        fn query(&self, query: EntityQuery) -> Option<Value> {
+            match query {
+                EntityQuery::AttackTime => Some(Value::Number(self.attack_time)),
+                EntityQuery::SwingOffhand => {
+                    Some(Value::Number(if self.swing_offhand { 1.0 } else { 0.0 }))
+                }
+                EntityQuery::IsAlive => Some(Value::Number(1.0)),
+                EntityQuery::ModelScale => Some(Value::Number(1.0)),
+                _ => Some(Value::Number(0.0)),
+            }
+        }
+    }
+
+    let rig = crate::pack::rig("player");
+    let geometry = crate::pack::geometries("player")
+        .into_iter()
+        .next()
+        .unwrap();
+    let binding = PoseBinding::new(&rig, &geometry);
+    let right_arm = rig.bone("right_arm").unwrap();
+    let left_arm = rig.bone("left_arm").unwrap();
+
+    let eval = |attack_time: f32, swing_offhand: bool| -> (Vec3, Vec3) {
+        let mut entity = EntityAnimation::new(&rig);
+        let mut vm = ScalarVm::new();
+        let inputs = SwingInputs {
+            attack_time,
+            swing_offhand,
+        };
+        entity.update(&rig, &mut vm, 1.0, &inputs);
+        let mut pose = Pose::new(&rig);
+        entity.pose(&rig, &mut vm, &binding, &mut pose);
+        (
+            pose.bones[right_arm].rotation,
+            pose.bones[left_arm].rotation,
+        )
+    };
+
+    let (r0, l0) = eval(0.0, false);
+    assert!(r0.length() < 1e-3, "right_arm at 0.0: {r0}");
+    assert!(l0.length() < 1e-3, "left_arm at 0.0: {l0}");
+
+    let (r_mid, l_mid) = eval(0.35, false);
+    assert!(
+        r_mid.x < -30.0,
+        "right_arm should swing forward at 0.35: {r_mid}"
+    );
+    assert!(
+        r_mid.y.abs() > 5.0,
+        "right_arm should sweep across at 0.35: {r_mid}"
+    );
+    assert!(
+        l_mid.length() < 1e-3,
+        "left_arm should stay still on main-hand swing: {l_mid}"
+    );
+
+    let (r1, l1) = eval(1.0, false);
+    assert!(r1.length() < 1e-2, "right_arm at 1.0: {r1}");
+    assert!(l1.length() < 1e-2, "left_arm at 1.0: {l1}");
+
+    let (r_off, l_off) = eval(0.35, true);
+    assert!(
+        l_off.x < -30.0,
+        "left_arm should swing forward on offhand swing: {l_off}"
+    );
+    assert!(
+        (l_off.y + r_mid.y).abs() < 1e-2,
+        "offhand yaw should mirror main hand: left={l_off}, right={r_mid}"
+    );
+    assert!(
+        r_off.length() < 1e-3,
+        "right_arm should stay still on offhand swing: {r_off}"
+    );
+}

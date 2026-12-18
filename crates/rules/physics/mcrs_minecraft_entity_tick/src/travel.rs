@@ -5,6 +5,7 @@ use mcrs_minecraft_trig::Sine;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
+use crate::fluid;
 use crate::move_body;
 use crate::move_body::friction_below;
 use mcrs_minecraft_collision_query::BodyView;
@@ -37,9 +38,123 @@ pub struct TravelInput<'a> {
     pub omnidirectional: bool,
     pub climbs_powder_snow: bool,
     pub player: bool,
+    pub flying: bool,
+    pub sprinting: bool,
+    pub eye_height: f32,
 }
 
 pub fn travel<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    input: &TravelInput<'_>,
+    body: &mut Body,
+    scratch: &mut Scratch,
+) -> MoveOutcome {
+    if !input.flying && body.in_water {
+        return travel_in_water(view, input, body, scratch);
+    }
+    if !input.flying && body.in_lava {
+        return travel_in_lava(view, input, body, scratch);
+    }
+    travel_in_air(view, input, body, scratch)
+}
+
+fn travel_in_water<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    input: &TravelInput<'_>,
+    body: &mut Body,
+    scratch: &mut Scratch,
+) -> MoveOutcome {
+    let start_y = body.position.y;
+    let mut drag = if input.sprinting {
+        fluid::WATER_DRAG_SPRINT
+    } else {
+        fluid::WATER_DRAG_BASE
+    };
+    let mut speed = fluid::WATER_BASE_SPEED;
+    let mut efficiency = (input.attributes.water_movement_efficiency as f32).clamp(0.0, 1.0);
+    if !body.flags.on_ground {
+        efficiency *= 0.5;
+    }
+    if efficiency > 0.0 {
+        drag += (fluid::LAND_WATER_DRAG_TARGET - drag) * efficiency;
+        speed += (input.speed - speed) * efficiency;
+    }
+    if input.effects.dolphins_grace {
+        drag = fluid::WATER_DRAG_DOLPHINS_GRACE;
+    }
+    accelerate(body, input.input, speed, input.yaw);
+    let pre_move = body.velocity;
+    let outcome = move_body::move_body(view, input.mover, body, MoverKind::Own, pre_move, scratch);
+    if body.flags.horizontal_collision && climbable(view, body.position).is_some() {
+        body.velocity.y = CLIMB_UP;
+    }
+    let is_falling = body.velocity.y <= 0.0;
+    body.velocity.x *= f64::from(drag);
+    body.velocity.y *= f64::from(fluid::WATER_DRAG_BASE);
+    body.velocity.z *= f64::from(drag);
+    let gravity = effective_gravity(
+        input.mover.gravity,
+        input.effects.slow_falling,
+        body.velocity.y,
+    );
+    body.velocity.y =
+        fluid::fluid_falling_adjusted_y(gravity, is_falling, input.sprinting, body.velocity.y);
+    if body.flags.horizontal_collision {
+        let offset = DVec3::new(
+            pre_move.x,
+            pre_move.y + 0.6 - body.position.y + start_y,
+            pre_move.z,
+        );
+        if fluid::is_free_for_shore_step_out(view, input.mover, body, offset, scratch) {
+            body.velocity.y = fluid::SHORE_STEP_OUT_Y;
+        }
+    }
+    outcome
+}
+
+fn travel_in_lava<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    input: &TravelInput<'_>,
+    body: &mut Body,
+    scratch: &mut Scratch,
+) -> MoveOutcome {
+    let start_y = body.position.y;
+    accelerate(body, input.input, fluid::WATER_BASE_SPEED, input.yaw);
+    let pre_move = body.velocity;
+    let outcome = move_body::move_body(view, input.mover, body, MoverKind::Own, pre_move, scratch);
+    let threshold = fluid::fluid_jump_threshold(input.eye_height);
+    let gravity = effective_gravity(
+        input.mover.gravity,
+        input.effects.slow_falling,
+        body.velocity.y,
+    );
+    if body.lava_height <= threshold {
+        let is_falling = body.velocity.y <= 0.0;
+        body.velocity.x *= fluid::LAVA_DRAG;
+        body.velocity.y *= f64::from(fluid::WATER_DRAG_BASE);
+        body.velocity.z *= fluid::LAVA_DRAG;
+        body.velocity.y =
+            fluid::fluid_falling_adjusted_y(gravity, is_falling, input.sprinting, body.velocity.y);
+    } else {
+        body.velocity *= fluid::LAVA_DRAG;
+    }
+    if gravity != 0.0 {
+        body.velocity.y -= gravity / 4.0;
+    }
+    if body.flags.horizontal_collision {
+        let offset = DVec3::new(
+            pre_move.x,
+            pre_move.y + 0.6 - body.position.y + start_y,
+            pre_move.z,
+        );
+        if fluid::is_free_for_shore_step_out(view, input.mover, body, offset, scratch) {
+            body.velocity.y = fluid::SHORE_STEP_OUT_Y;
+        }
+    }
+    outcome
+}
+
+fn travel_in_air<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     input: &TravelInput<'_>,
     body: &mut Body,

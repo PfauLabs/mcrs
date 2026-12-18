@@ -11,6 +11,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Namer, Registries};
 
+use crate::experience_packets::PlayerExperience;
 use crate::game_mode::PermissionLevel;
 use crate::hardcore_mode::HardcoreMode;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
@@ -99,6 +100,7 @@ fn on_login(
                     hardcore_mode,
                     NEW_PLAYER_VITALS,
                     NEW_PLAYER_FOOD,
+                    PlayerExperience::default(),
                     InSession(event.entity),
                     PlayerLoad::Loading(LoadProgress::default()),
                 ));

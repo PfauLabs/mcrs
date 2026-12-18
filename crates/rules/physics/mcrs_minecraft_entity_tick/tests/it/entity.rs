@@ -9,6 +9,7 @@ use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::StateFluid;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
@@ -253,6 +254,7 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
                 path: PathType::Open,
+                fluid: StateFluid::EMPTY,
             })
             .unwrap()
     };

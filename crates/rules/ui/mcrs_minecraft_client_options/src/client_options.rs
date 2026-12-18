@@ -2,7 +2,7 @@ use core::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
 
-use crate::OptionsError;
+use crate::{KeyBinds, LanguageCode, OptionsError, SoundVolumes};
 
 pub const FOV_RANGE: RangeInclusive<u8> = 30..=110;
 pub const VIEW_DISTANCE_RANGE: RangeInclusive<u8> = 2..=96;
@@ -13,6 +13,70 @@ pub const SIMULATION_DISTANCE_RANGE: RangeInclusive<u8> = 5..=96;
 pub const SIMULATION_DISTANCE_DEFAULT: u8 = 12;
 pub const MENU_BACKGROUND_BLUR_RANGE: RangeInclusive<u8> = 0..=10;
 pub const MENU_BACKGROUND_BLUR_DEFAULT: u8 = 5;
+pub const CLOUD_DISTANCE_RANGE: RangeInclusive<u8> = 2..=128;
+pub const CLOUD_DISTANCE_DEFAULT: u8 = 128;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParticleLevel {
+    #[default]
+    All,
+    Decreased,
+    Minimal,
+}
+
+impl ParticleLevel {
+    pub const ALL: [Self; 3] = [Self::All, Self::Decreased, Self::Minimal];
+
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::All => 0,
+            Self::Decreased => 1,
+            Self::Minimal => 2,
+        }
+    }
+
+    #[must_use]
+    pub const fn from_index(index: usize) -> Self {
+        match index {
+            1 => Self::Decreased,
+            2 => Self::Minimal,
+            _ => Self::All,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AttackIndicatorMode {
+    Off,
+    #[default]
+    Crosshair,
+    Hotbar,
+}
+
+impl AttackIndicatorMode {
+    pub const ALL: [Self; 3] = [Self::Off, Self::Crosshair, Self::Hotbar];
+
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Off => 0,
+            Self::Crosshair => 1,
+            Self::Hotbar => 2,
+        }
+    }
+
+    #[must_use]
+    pub const fn from_index(index: usize) -> Self {
+        match index {
+            0 => Self::Off,
+            2 => Self::Hotbar,
+            _ => Self::Crosshair,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
@@ -35,6 +99,17 @@ pub struct ClientOptions {
     pub simulation_distance: u8,
     pub menu_background_blur: u8,
     pub operator_items_tab: bool,
+    pub view_bobbing: bool,
+    pub entity_shadows: bool,
+    pub particles: ParticleLevel,
+    pub cloud_distance: u8,
+    pub damage_tilt: f32,
+    pub attack_indicator: AttackIndicatorMode,
+    pub language: LanguageCode,
+    pub sound_volumes: SoundVolumes,
+    pub toggle_sneak: bool,
+    pub toggle_sprint: bool,
+    pub key_binds: KeyBinds,
 }
 
 impl Default for ClientOptions {
@@ -56,6 +131,17 @@ impl Default for ClientOptions {
             simulation_distance: SIMULATION_DISTANCE_DEFAULT,
             menu_background_blur: MENU_BACKGROUND_BLUR_DEFAULT,
             operator_items_tab: false,
+            view_bobbing: true,
+            entity_shadows: true,
+            particles: ParticleLevel::All,
+            cloud_distance: CLOUD_DISTANCE_DEFAULT,
+            damage_tilt: 1.0,
+            attack_indicator: AttackIndicatorMode::Crosshair,
+            language: LanguageCode::EN_US,
+            sound_volumes: SoundVolumes::default(),
+            toggle_sneak: false,
+            toggle_sprint: false,
+            key_binds: KeyBinds::default(),
         }
     }
 }
@@ -90,6 +176,20 @@ impl ClientOptions {
         if !MENU_BACKGROUND_BLUR_RANGE.contains(&self.menu_background_blur) {
             return Err(OptionsError::MenuBackgroundBlur(self.menu_background_blur));
         }
+        if !CLOUD_DISTANCE_RANGE.contains(&self.cloud_distance) {
+            return Err(OptionsError::CloudDistance(self.cloud_distance));
+        }
+        if !(0.0..=1.0).contains(&self.damage_tilt) {
+            return Err(OptionsError::DamageTilt(self.damage_tilt));
+        }
+        if !self.language.is_valid() {
+            return Err(OptionsError::Language(self.language));
+        }
+        for (category, volume) in self.sound_volumes.entries() {
+            if !(0.0..=1.0).contains(&volume) {
+                return Err(OptionsError::SoundVolume(category, volume));
+            }
+        }
         Ok(())
     }
 
@@ -111,6 +211,17 @@ impl ClientOptions {
             simulation_distance,
             menu_background_blur,
             operator_items_tab,
+            view_bobbing,
+            entity_shadows,
+            particles,
+            cloud_distance,
+            damage_tilt,
+            attack_indicator,
+            language,
+            sound_volumes,
+            toggle_sneak,
+            toggle_sprint,
+            key_binds,
         } = *after;
         let kept = *self;
         take_change(&mut self.fov, before.fov, fov);
@@ -149,6 +260,29 @@ impl ClientOptions {
             before.operator_items_tab,
             operator_items_tab,
         );
+        take_change(&mut self.view_bobbing, before.view_bobbing, view_bobbing);
+        take_change(
+            &mut self.entity_shadows,
+            before.entity_shadows,
+            entity_shadows,
+        );
+        take_change(&mut self.particles, before.particles, particles);
+        take_change(
+            &mut self.cloud_distance,
+            before.cloud_distance,
+            cloud_distance,
+        );
+        take_change(&mut self.damage_tilt, before.damage_tilt, damage_tilt);
+        take_change(
+            &mut self.attack_indicator,
+            before.attack_indicator,
+            attack_indicator,
+        );
+        take_change(&mut self.language, before.language, language);
+        take_change(&mut self.sound_volumes, before.sound_volumes, sound_volumes);
+        take_change(&mut self.toggle_sneak, before.toggle_sneak, toggle_sneak);
+        take_change(&mut self.toggle_sprint, before.toggle_sprint, toggle_sprint);
+        take_change(&mut self.key_binds, before.key_binds, key_binds);
         *self != kept
     }
 }
@@ -162,6 +296,9 @@ fn take_change<T: PartialEq>(kept: &mut T, before: T, after: T) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{BindKey, SoundCategory};
+
+    fn assert_copy<T: Copy>() {}
 
     #[test]
     fn a_partial_file_keeps_the_defaults_and_a_range_error_names_its_field() {
@@ -218,5 +355,92 @@ mod tests {
             assert_eq!(options.validate(), Err(error));
         }
         assert!(serde_json::from_str::<ClientOptions>(r#"{"fog": 1}"#).is_err());
+    }
+
+    #[test]
+    fn client_options_deserializes_legacy_json_and_validates_new_ranges() {
+        assert_copy::<ClientOptions>();
+
+        let legacy = r#"{
+            "fov": 85,
+            "smooth_light": false,
+            "clouds": true,
+            "brightness": 0.75,
+            "gui_scale": 2,
+            "sensitivity": 0.4,
+            "vsync": true,
+            "fullscreen": false,
+            "max_framerate": 140
+        }"#;
+        let options: ClientOptions = serde_json::from_str(legacy).unwrap();
+        assert_eq!(options.validate(), Ok(()));
+        assert!(options.view_bobbing);
+        assert!(options.entity_shadows);
+        assert_eq!(options.particles, ParticleLevel::All);
+        assert_eq!(options.cloud_distance, 128);
+        assert_eq!(options.damage_tilt, 1.0);
+        assert_eq!(options.attack_indicator, AttackIndicatorMode::Crosshair);
+        assert_eq!(options.language.as_str(), "en_us");
+        assert_eq!(options.sound_volumes, SoundVolumes::default());
+        assert!(!options.toggle_sneak);
+        assert!(!options.toggle_sprint);
+        assert_eq!(options.key_binds.forward, BindKey::KeyW);
+        assert_eq!(options.key_binds.toggle_hud, BindKey::F1);
+
+        let ru = LanguageCode::parse("ru_ru").unwrap();
+        let mut edited = options;
+        edited.language = ru;
+        edited.sound_volumes.master = 0.5;
+        edited.key_binds.jump = BindKey::KeyG;
+        let json = serde_json::to_string(&edited).unwrap();
+        assert!(json.contains("\"ru_ru\""));
+        let round_tripped: ClientOptions = serde_json::from_str(&json).unwrap();
+        assert_eq!(round_tripped, edited);
+
+        let bad_cloud_low = ClientOptions {
+            cloud_distance: 1,
+            ..options
+        };
+        assert_eq!(
+            bad_cloud_low.validate(),
+            Err(OptionsError::CloudDistance(1))
+        );
+
+        let bad_cloud_high = ClientOptions {
+            cloud_distance: 129,
+            ..options
+        };
+        assert_eq!(
+            bad_cloud_high.validate(),
+            Err(OptionsError::CloudDistance(129))
+        );
+
+        let bad_tilt = ClientOptions {
+            damage_tilt: 1.5,
+            ..options
+        };
+        assert_eq!(bad_tilt.validate(), Err(OptionsError::DamageTilt(1.5)));
+
+        let bad_lang: ClientOptions = serde_json::from_str(r#"{"language": "EN-US"}"#).unwrap();
+        assert!(matches!(
+            bad_lang.validate(),
+            Err(OptionsError::Language(_))
+        ));
+
+        let empty_lang: ClientOptions = serde_json::from_str(r#"{"language": ""}"#).unwrap();
+        assert!(matches!(
+            empty_lang.validate(),
+            Err(OptionsError::Language(_))
+        ));
+        assert!(
+            serde_json::from_str::<ClientOptions>(r#"{"language": "aaaaaaaaaaaaaaaaa"}"#).is_err()
+        );
+
+        let mut bad_sound = options;
+        bad_sound.sound_volumes.hostile = -0.1;
+        assert_eq!(
+            bad_sound.validate(),
+            Err(OptionsError::SoundVolume(SoundCategory::Hostile, -0.1))
+        );
     }
 }

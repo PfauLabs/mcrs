@@ -15,7 +15,9 @@ use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::PersistedAppExt;
 use mcrs_minecraft_engine_world::DimensionBuilders;
-use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
+use mcrs_minecraft_vanilla_attributes::{
+    CreativeRangePlugin, EquipmentAttributesPlugin, SprintAttributePlugin,
+};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_chat::ChatPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -27,7 +29,9 @@ use mcrs_minecraft_vanilla_mob_ai::VanillaMobAiPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
+use mcrs_minecraft_vanilla_sound::VanillaSoundPlugin;
 use mcrs_minecraft_vanilla_swing::SwingPlugin;
+use mcrs_minecraft_vanilla_weather::VanillaWeatherPlugin;
 use mcrs_minecraft_vanilla_worldgen::{WorldGenPlugin, WorldgenRegistriesPlugin};
 use mcrs_minecraft_vanilla_worldgen_flat::FlatWorldgenPlugin;
 use mcrs_minecraft_vanilla_worldgen_noise::LocateCommandPlugin;
@@ -102,6 +106,8 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaCommandsPlugin)
             .add(ServerStatePlugin)
             .add(ServerStateCommandsPlugin)
+            .add(VanillaWeatherPlugin)
+            .add(VanillaSoundPlugin)
             .add(LocateCommandPlugin)
             .add(self.worlds)
             .add(VanillaChatPlugin)
@@ -113,6 +119,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaDeathMessagesPlugin)
             .add(VanillaSprintAttributePlugin)
             .add(VanillaCreativeRangePlugin)
+            .add(VanillaEquipmentAttributesPlugin)
             .add(VanillaItemEntityPlugin)
             .add(VanillaFallingBlockPlugin)
             .add(VanillaBlocksPlugin::default())
@@ -154,6 +161,7 @@ impl Plugin for VanillaEntityAttributesPlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(PlayerAttributesPlugin);
         app.add_dimension_plugin(PlayerVitalsPlugin);
+        app.add_dimension_plugin(crate::ExperienceAwardsPlugin);
         app.add_dimension_plugin(MobAttributesPlugin);
     }
 }
@@ -179,6 +187,14 @@ pub struct VanillaCreativeRangePlugin;
 impl Plugin for VanillaCreativeRangePlugin {
     fn build(&self, app: &mut App) {
         app.add_dimension_plugin(CreativeRangePlugin);
+    }
+}
+
+pub struct VanillaEquipmentAttributesPlugin;
+
+impl Plugin for VanillaEquipmentAttributesPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_dimension_plugin(EquipmentAttributesPlugin);
     }
 }
 

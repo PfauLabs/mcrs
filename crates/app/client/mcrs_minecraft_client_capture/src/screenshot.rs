@@ -5,7 +5,6 @@ use std::time::Duration;
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::RenderTarget;
 use bevy::clipboard::Clipboard;
-use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
@@ -37,6 +36,15 @@ impl ScreenshotDir {
     }
 }
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenshotKeyBind(pub Option<KeyCode>);
+
+impl Default for ScreenshotKeyBind {
+    fn default() -> Self {
+        Self(Some(KeyCode::F2))
+    }
+}
+
 pub struct ScreenshotPlugin {
     pub dir: PathBuf,
     pub capture: Option<PathBuf>,
@@ -45,12 +53,13 @@ pub struct ScreenshotPlugin {
 impl Plugin for ScreenshotPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ScreenshotDir(self.dir.clone()))
+            .init_resource::<ScreenshotKeyBind>()
             .add_systems(Startup, prepare_dir)
             .add_systems(
                 Update,
                 capture.run_if(
                     on_timer(Duration::from_millis(TRIGGER_POLL_MILLIS))
-                        .or_else(input_just_pressed(KeyCode::F2)),
+                        .or_else(screenshot_key_just_pressed),
                 ),
             );
         if let Some(path) = self.capture.clone() {
@@ -72,9 +81,18 @@ fn prepare_dir(dir: Res<ScreenshotDir>) {
 
 const TRIGGER_POLL_MILLIS: u64 = 250;
 
+fn screenshot_key_just_pressed(
+    keys: Res<ButtonInput<KeyCode>>,
+    bind: Option<Res<ScreenshotKeyBind>>,
+) -> bool {
+    bind.map_or(Some(KeyCode::F2), |bind| bind.0)
+        .is_some_and(|code| keys.just_pressed(code))
+}
+
 fn capture(
     mut commands: Commands,
     keys: Res<ButtonInput<KeyCode>>,
+    bind: Option<Res<ScreenshotKeyBind>>,
     dir: Res<ScreenshotDir>,
     gui: Query<&RenderTarget, With<GuiCamera>>,
     mut polling: Local<Option<Task<TriggerPoll>>>,
@@ -92,7 +110,10 @@ fn capture(
         let dir = idle.take().unwrap_or_else(|| dir.clone());
         *polling = Some(IoTaskPool::get().spawn(async move { take_trigger(dir) }));
     }
-    if keys.just_pressed(KeyCode::F2) {
+    if bind
+        .map_or(Some(KeyCode::F2), |bind| bind.0)
+        .is_some_and(|code| keys.just_pressed(code))
+    {
         info!("capturing screenshot to the clipboard");
         commands.spawn(screenshot(&gui)).observe(copy_to_clipboard);
     }

@@ -26,6 +26,8 @@ pub enum EntityQuery {
     IsAlive,
     HurtTime,
     DeathTicks,
+    AttackTime,
+    SwingOffhand,
     Variant,
     VariantIdentifier,
     VariantAsset,
@@ -97,7 +99,7 @@ const fn later(row: Row, milestone: Milestone) -> Row {
 use EntityQuery as Q;
 use Rate::{AnimationFrame, EntityFrame, EntityTick, Frame};
 
-const ROWS: [Row; 48] = [
+const ROWS: [Row; 50] = [
     row("life_time", Q::LifeTime, EntityFrame),
     any("delta_time", Q::DeltaTime, EntityFrame),
     any("frame_alpha", Q::FrameAlpha, Frame),
@@ -131,6 +133,8 @@ const ROWS: [Row; 48] = [
     row("is_alive", Q::IsAlive, EntityTick),
     row("hurt_time", Q::HurtTime, EntityTick),
     row("death_ticks", Q::DeathTicks, EntityFrame),
+    row("attack_time", Q::AttackTime, EntityFrame),
+    row("swing_offhand", Q::SwingOffhand, EntityTick),
     row("variant", Q::Variant, EntityTick),
     text("variant_identifier", Q::VariantIdentifier),
     text("variant_asset", Q::VariantAsset),

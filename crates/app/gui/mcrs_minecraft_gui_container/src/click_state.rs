@@ -39,6 +39,25 @@ use mcrs_minecraft_gui_slots::ShownDragPreview;
 
 pub const INVENTORY: KeyCode = KeyCode::KeyE;
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContainerKeyBinds {
+    pub inventory: Option<KeyCode>,
+    pub drop: Option<KeyCode>,
+    pub swap_hands: Option<KeyCode>,
+    pub chat: Option<KeyCode>,
+}
+
+impl Default for ContainerKeyBinds {
+    fn default() -> Self {
+        Self {
+            inventory: Some(INVENTORY),
+            drop: Some(item_key_codes::DROP),
+            swap_hands: Some(item_key_codes::SWAP_OFFHAND),
+            chat: Some(KeyCode::KeyT),
+        }
+    }
+}
+
 const NOTCHES_PER_LOGICAL_PIXEL: f64 = 0.1;
 
 #[derive(Clone, Copy, Debug)]
@@ -267,11 +286,15 @@ pub struct ClickOutputs<'w, 's> {
     input: ResMut<'w, PendingInput>,
 }
 
-pub fn key_event(key: KeyCode) -> Option<ScreenEvent> {
-    match key {
-        INVENTORY | KeyCode::Escape => Some(ScreenEvent::Close),
-        _ => item_key_codes::key_gesture(key).map(ScreenEvent::Key),
+pub fn key_event_with(key: KeyCode, binds: ContainerKeyBinds) -> Option<ScreenEvent> {
+    if key == KeyCode::Escape || binds.inventory == Some(key) {
+        return Some(ScreenEvent::Close);
     }
+    item_key_codes::key_gesture_with(key, binds.drop, binds.swap_hands).map(ScreenEvent::Key)
+}
+
+pub fn key_event(key: KeyCode) -> Option<ScreenEvent> {
+    key_event_with(key, ContainerKeyBinds::default())
 }
 
 impl<E: ScreenInput> ClickState<E> {

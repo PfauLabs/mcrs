@@ -20,12 +20,24 @@ use mcrs_minecraft_environment_attribute::MoonPhase;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
+use mcrs_minecraft_biome_file::BiomeFile;
+use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_camera::PlayerCamera;
-use mcrs_minecraft_fog::FogInputs;
+use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
+use mcrs_minecraft_client_options::{CLOUD_DISTANCE_DEFAULT, CLOUD_DISTANCE_RANGE};
+use mcrs_minecraft_fog::{CameraMedium, FogInputs, step_rain_fog_factor};
 use mcrs_minecraft_render::sky::{ExtractedSky, SkyDrawsOnly, SkyEffects, SkyRenderPlugin};
+use mcrs_minecraft_render_frame::{
+    ActiveCameraMedium, CameraOrigin, CameraWorldPosition, UnderwaterOverlayActive,
+};
 use mcrs_minecraft_render_layout::SkyUniform;
 use mcrs_minecraft_render_terrain::{RenderDistance, WorldFog};
+use mcrs_minecraft_render_weather::{LightningState, Roofs, load_weather_textures};
 use mcrs_minecraft_resource_set::vanilla_source;
+use mcrs_minecraft_volume::{BiomeVolume, LightVolume};
+use mcrs_voxel::{BlockPos, ColumnPos};
+
+use crate::camera_medium::update_camera_medium;
 
 const SUN: &str = "minecraft/textures/environment/celestial/sun.png";
 
@@ -62,6 +74,9 @@ pub struct SkyPlugin<S> {
     pub ready: S,
 }
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+pub struct RainFogFactor(pub f32);
+
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Clouds {
     Off,
@@ -75,13 +90,34 @@ impl From<bool> for Clouds {
     }
 }
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CloudDistance(pub u8);
+
+impl Default for CloudDistance {
+    fn default() -> Self {
+        Self(CLOUD_DISTANCE_DEFAULT)
+    }
+}
+
+impl CloudDistance {
+    #[must_use]
+    pub fn clamped(self) -> u8 {
+        self.0
+            .clamp(*CLOUD_DISTANCE_RANGE.start(), *CLOUD_DISTANCE_RANGE.end())
+    }
+}
+
 impl<S: States> Plugin for SkyPlugin<S> {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkyFrame>()
             .init_resource::<PreviousClockTicks>()
             .init_resource::<Clouds>()
+            .init_resource::<CloudDistance>()
             .init_resource::<WorldFog>()
             .init_resource::<RenderDistance>()
+            .init_resource::<ActiveCameraMedium>()
+            .init_resource::<UnderwaterOverlayActive>()
+            .init_resource::<RainFogFactor>()
             .add_plugins(SkyRenderPlugin)
             .add_systems(OnEnter(self.ready.clone()), request_sources)
             .add_systems(
@@ -97,6 +133,9 @@ impl<S: States> Plugin for SkyPlugin<S> {
                     build_sky_environment
                         .after(SessionSet::Derive)
                         .run_if(resource_exists::<CurrentRegistries>),
+                    sync_weather_roofs
+                        .after(SessionSet::Derive)
+                        .run_if(resource_exists::<Roofs>),
                 ),
             )
             .add_systems(
@@ -106,6 +145,7 @@ impl<S: States> Plugin for SkyPlugin<S> {
             .add_systems(
                 PostUpdate,
                 (
+                    update_camera_medium,
                     clear_world_fog.run_if(resource_removed::<SkyEnvironment>),
                     evaluate_sky.run_if(resource_exists::<SkyEnvironment>),
                 )
@@ -117,8 +157,6 @@ impl<S: States> Plugin for SkyPlugin<S> {
         }
     }
 }
-
-const CLOUD_DISTANCE: u8 = 128;
 
 const OCCLUDER_ANGLES: [f32; 2] = [-1.0, -8.0];
 const OCCLUDER_ANGLES_BELOW_MIN_Y: [f32; 2] = [15.0, 10.0];
@@ -224,7 +262,14 @@ impl SkyEnvironment {
         }
     }
 
-    fn fog_inputs(&self, frame: &SkyFrame, render_distance: u8, view_east: f32) -> FogInputs {
+    fn fog_inputs(
+        &self,
+        frame: &SkyFrame,
+        render_distance: u8,
+        cloud_distance: u8,
+        view_east: f32,
+        rain_fog_factor: f32,
+    ) -> FogInputs {
         let color = |attribute| self.value(frame, attribute).color();
         let sunrise = color(EnvironmentAttribute::VisualSunriseSunsetColor);
         FogInputs {
@@ -239,16 +284,112 @@ impl SkyEnvironment {
             cloud_fog_end_distance: self
                 .scalar(frame, EnvironmentAttribute::VisualCloudFogEndDistance),
             render_distance,
-            cloud_distance: CLOUD_DISTANCE,
+            cloud_distance,
             view_east,
             rain_level: frame.rain,
             thunder_level: frame.thunder * frame.rain,
+            water_fog_color: rgb(color(EnvironmentAttribute::VisualWaterFogColor)).to_array(),
+            water_fog_start_distance: self
+                .scalar(frame, EnvironmentAttribute::VisualWaterFogStartDistance),
+            water_fog_end_distance: self
+                .scalar(frame, EnvironmentAttribute::VisualWaterFogEndDistance),
+            rain_fog_factor,
         }
     }
 }
 
-fn clear_sky(mut commands: Commands) {
+fn clear_sky(
+    mut commands: Commands,
+    mut medium: ResMut<ActiveCameraMedium>,
+    mut underwater_overlay: ResMut<UnderwaterOverlayActive>,
+    mut rain_fog: ResMut<RainFogFactor>,
+    mut roofs: Option<ResMut<Roofs>>,
+    mut lightning: Option<ResMut<LightningState>>,
+) {
     commands.remove_resource::<SkyEnvironment>();
+    medium.set_if_neq(ActiveCameraMedium(CameraMedium::Air));
+    underwater_overlay.set_if_neq(UnderwaterOverlayActive(false));
+    rain_fog.set_if_neq(RainFogFactor(0.0));
+    if let Some(roofs) = roofs.as_deref_mut() {
+        roofs.clear();
+    }
+    if let Some(lightning) = lightning.as_deref_mut() {
+        lightning.clear();
+    }
+}
+
+fn sync_weather_roofs(
+    mut changes: MessageReader<ColumnChange>,
+    columns: Option<Res<ColumnStore>>,
+    blocks: Option<Res<Blocks>>,
+    origin: Option<Res<CameraOrigin>>,
+    dimension: Query<&CurrentDimension>,
+    registries: Option<Res<CurrentRegistries>>,
+    mut roofs: ResMut<Roofs>,
+) {
+    let sky_light = dimension.single().ok().is_none_or(|current| {
+        registries
+            .as_deref()
+            .and_then(|reg| reg.registry::<DimensionTypeFile>())
+            .and_then(|types| {
+                let id = Id::checked(current.dimension_type.number(), types.len())?;
+                types
+                    .get(id)
+                    .map(|file| file.has_skylight && !file.has_ceiling)
+            })
+            .unwrap_or_else(|| {
+                let key = current.key.as_str();
+                key != "minecraft:the_nether" && key != "minecraft:the_end"
+            })
+    });
+    roofs.set_sky_light(sky_light);
+
+    let (Some(columns), Some(blocks)) = (columns, blocks) else {
+        changes.clear();
+        roofs.clear();
+        return;
+    };
+    if blocks.is_changed() {
+        roofs.clear();
+    }
+
+    for change in changes.read() {
+        match change {
+            ColumnChange::Arrived(pos, column) => {
+                roofs.scan_column(*pos, column, &blocks);
+            }
+            ColumnChange::Departed(pos, _) => {
+                roofs.remove_column(*pos);
+            }
+            ColumnChange::Reblocked(at, _) => {
+                let col_pos = ColumnPos::from(*at);
+                if let Some(column) = columns.get(col_pos) {
+                    roofs.update_block(*at, column, &blocks);
+                }
+            }
+            ColumnChange::Filled(section) => {
+                roofs.mark_filled_section(*section);
+                let col_pos = ColumnPos::new(section.x, section.z);
+                if let Some(column) = columns.get(col_pos) {
+                    roofs.scan_column(col_pos, column, &blocks);
+                }
+            }
+            ColumnChange::Relit(..) | ColumnChange::Signed(_) => {}
+        }
+    }
+
+    if let Some(origin) = origin {
+        for dz in -2..=2 {
+            for dx in -2..=2 {
+                let pos = ColumnPos::new(origin.section.x + dx, origin.section.z + dz);
+                if !roofs.has_column(pos)
+                    && let Some(column) = columns.get(pos)
+                {
+                    roofs.scan_column(pos, column, &blocks);
+                }
+            }
+        }
+    }
 }
 
 fn clear_world_fog(mut fog: ResMut<WorldFog>) {
@@ -331,6 +472,20 @@ struct FrameClocks<'w> {
     fixed: Option<Res<'w, Time<Fixed>>>,
 }
 
+#[derive(bevy::ecs::system::SystemParam)]
+struct SkyFogContext<'w> {
+    columns: Option<Res<'w, ColumnStore>>,
+    registries: Option<Res<'w, CurrentRegistries>>,
+    world_position: Option<Res<'w, CameraWorldPosition>>,
+    origin: Option<Res<'w, CameraOrigin>>,
+    time: Option<Res<'w, Time>>,
+    medium: Res<'w, ActiveCameraMedium>,
+    cloud_distance: Option<Res<'w, CloudDistance>>,
+    rain_fog: ResMut<'w, RainFogFactor>,
+}
+
+const TICKS_PER_SECOND: f32 = 20.0;
+
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -345,10 +500,12 @@ fn evaluate_sky(
     weather: Res<WeatherLevel>,
     render_distance: Res<RenderDistance>,
     camera: Single<&GlobalTransform, With<PlayerCamera>>,
+    mut fog_ctx: SkyFogContext,
     mut frame: ResMut<SkyFrame>,
     clear: ResMut<ClearColor>,
     mut world_fog: ResMut<WorldFog>,
     mut ticks: Local<Vec<i64>>,
+    mut water_vision_ticks: Local<f32>,
 ) {
     environment
         .attributes
@@ -375,8 +532,69 @@ fn evaluate_sky(
         *weather,
         &mut frame,
     );
-    let inputs = environment.fog_inputs(&frame, render_distance.0, camera.forward().x);
-    let fog = frame.derive_fog(&inputs);
+    let camera_world = match (fog_ctx.world_position.as_deref(), fog_ctx.origin.as_deref()) {
+        (Some(world), _) => world.0,
+        (None, Some(origin)) => origin.section.as_dvec3() * 16.0 + origin.offset.as_dvec3(),
+        (None, None) => camera.translation().as_dvec3(),
+    };
+    let cell = BlockPos::new(
+        camera_world.x.floor() as i32,
+        camera_world.y.floor() as i32,
+        camera_world.z.floor() as i32,
+    );
+    let sky_light = fog_ctx
+        .columns
+        .as_deref()
+        .and_then(|columns| columns.light(cell).ok())
+        .map_or(15, |packed| packed & 0x0f);
+    let has_precipitation = fog_ctx
+        .columns
+        .as_deref()
+        .and_then(|columns| columns.biome_at(cell).ok())
+        .and_then(|biome_id| {
+            let biomes = fog_ctx.registries.as_deref()?.registry::<BiomeFile>()?;
+            let id = Id::checked(biome_id, biomes.len())?;
+            biomes.get(id).map(|biome| biome.has_precipitation)
+        })
+        .unwrap_or(true);
+    let delta_ticks = fog_ctx
+        .time
+        .as_deref()
+        .map_or(0.0, |time| time.delta_secs() * TICKS_PER_SECOND);
+    let next_rain_fog = step_rain_fog_factor(
+        fog_ctx.rain_fog.0,
+        frame.rain,
+        sky_light,
+        has_precipitation,
+        delta_ticks,
+    );
+    fog_ctx.rain_fog.set_if_neq(RainFogFactor(next_rain_fog));
+
+    let cloud_distance = fog_ctx
+        .cloud_distance
+        .as_deref()
+        .copied()
+        .unwrap_or_default()
+        .clamped();
+    let mut inputs = environment.fog_inputs(
+        &frame,
+        render_distance.0,
+        cloud_distance,
+        camera.forward().x,
+        next_rain_fog,
+    );
+    if fog_ctx.medium.0 == CameraMedium::Water {
+        *water_vision_ticks = (*water_vision_ticks + delta_ticks).min(600.0);
+        let vision = if *water_vision_ticks < 100.0 {
+            (*water_vision_ticks / 100.0) * 0.6
+        } else {
+            0.6 + ((*water_vision_ticks - 100.0) / 500.0) * 0.4
+        };
+        inputs.water_fog_end_distance *= vision.max(0.25);
+    } else {
+        *water_vision_ticks = 0.0;
+    }
+    let fog = frame.derive_fog_for_medium(&inputs, fog_ctx.medium.0);
     let [red, green, blue] = fog.color;
     clear
         .map_unchanged(|clear| &mut clear.0)
@@ -465,6 +683,7 @@ fn request_sources(mut commands: Commands, asset_server: Res<AssetServer>) {
             .map(|path| load((*path).to_owned()))
             .collect(),
     });
+    commands.insert_resource(load_weather_textures(&asset_server));
 }
 
 fn assemble_arrays(
@@ -607,6 +826,14 @@ fn log_array(name: &str, image: &Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloud_distance_defaults_and_clamps_to_valid_range() {
+        assert_eq!(CloudDistance::default().0, CLOUD_DISTANCE_DEFAULT);
+        assert_eq!(CloudDistance(0).clamped(), *CLOUD_DISTANCE_RANGE.start());
+        assert_eq!(CloudDistance(32).clamped(), 32);
+        assert_eq!(CloudDistance(200).clamped(), *CLOUD_DISTANCE_RANGE.end());
+    }
 
     mod jar {
         use super::*;

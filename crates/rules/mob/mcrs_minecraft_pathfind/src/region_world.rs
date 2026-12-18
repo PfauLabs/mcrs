@@ -1,8 +1,8 @@
 use crate::{SearchRegion, SearchScratch};
 use mcrs_minecraft_collision_world::{
-    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
+    CollisionSection, CollisionWorld, FluidSample, SectionLookup, SectionMasks, WorldBorder,
 };
-use mcrs_voxel::{BlockStateId, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 pub(crate) struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) world: &'w W,
@@ -71,5 +71,11 @@ impl<'w, W: CollisionWorld> CollisionWorld for RegionWorld<'_, 'w, W> {
     }
     fn border(&self) -> Option<&WorldBorder> {
         self.world.border()
+    }
+    fn fluid_at(&self, pos: BlockPos) -> Option<FluidSample> {
+        if !self.region.contains(pos) {
+            return None;
+        }
+        self.world.fluid_at(pos)
     }
 }

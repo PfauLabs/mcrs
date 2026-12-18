@@ -8,6 +8,7 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_entity_tick::body_offset_block;
+use mcrs_minecraft_entity_tick::fluid;
 use mcrs_minecraft_entity_tick::speed_factor;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::modifier;
@@ -63,7 +64,30 @@ pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
     let friction_modifier = start.attributes.friction_modifier as f32;
     let ground = travel::ground_friction(view, &start.body, friction_modifier);
     let air_drag = start.attributes.air_drag_modifier as f32;
-    let horizontal = f64::from(ground * modifier(0.91, air_drag));
+    let in_water = !observation.flight && start.body.in_water;
+    let in_lava = !observation.flight && !in_water && start.body.in_lava;
+    let horizontal = if in_water {
+        let mut drag = if start.sprint0 {
+            fluid::WATER_DRAG_SPRINT
+        } else {
+            fluid::WATER_DRAG_BASE
+        };
+        let mut water_eff = (start.attributes.water_movement_efficiency as f32).clamp(0.0, 1.0);
+        if !start.body.flags.on_ground {
+            water_eff *= 0.5;
+        }
+        if water_eff > 0.0 {
+            drag += (fluid::LAND_WATER_DRAG_TARGET - drag) * water_eff;
+        }
+        if start.effects.dolphins_grace {
+            drag = fluid::WATER_DRAG_DOLPHINS_GRACE;
+        }
+        f64::from(drag)
+    } else if in_lava {
+        fluid::LAVA_DRAG
+    } else {
+        f64::from(ground * modifier(0.91, air_drag))
+    };
     let vertical_drag = f64::from(modifier(0.98, air_drag));
     let stuck = start.body.stuck.length_squared() > 1.0e-7;
     let delta = if stuck {
@@ -83,6 +107,32 @@ pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
     }
     let vy = if observation.flight {
         0.6 * vertical
+    } else if in_water {
+        let is_falling = vertical <= 0.0;
+        let damped = vertical * f64::from(fluid::WATER_DRAG_BASE);
+        let gravity =
+            travel::effective_gravity(start.attributes.gravity, start.effects.slow_falling, damped);
+        fluid::fluid_falling_adjusted_y(gravity, is_falling, start.sprint0, damped)
+    } else if in_lava {
+        let eye_height = start.attributes.player_dimensions(start.pose).eye_height;
+        let threshold = fluid::fluid_jump_threshold(eye_height);
+        let gravity = travel::effective_gravity(
+            start.attributes.gravity,
+            start.effects.slow_falling,
+            vertical,
+        );
+        let base_y = if start.body.lava_height <= threshold {
+            let is_falling = vertical <= 0.0;
+            let damped = vertical * f64::from(fluid::WATER_DRAG_BASE);
+            fluid::fluid_falling_adjusted_y(gravity, is_falling, start.sprint0, damped)
+        } else {
+            vertical * fluid::LAVA_DRAG
+        };
+        if gravity != 0.0 {
+            base_y - gravity / 4.0
+        } else {
+            base_y
+        }
     } else {
         let y = if let Some(level) = start.effects.levitation {
             vertical + (0.05 * (f64::from(level) + 1.0) - vertical) * 0.2

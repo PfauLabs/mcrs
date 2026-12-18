@@ -34,22 +34,36 @@ impl LastSentInput {
     }
 }
 
+const POSITION_REMINDER_TICKS: u8 = 20;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct SentMovement {
     position: DVec3,
     rotation: Rotation,
+    position_reminder: u8,
 }
 
 impl LastSentMovement {
     pub fn place(&mut self, position: DVec3, rotation: Rotation) {
-        self.0 = Some(SentMovement { position, rotation });
+        self.0 = Some(SentMovement {
+            position,
+            rotation,
+            position_reminder: 0,
+        });
     }
 
     pub fn tick(&mut self, position: DVec3, rotation: Rotation) -> Option<MovePacket> {
         let last = self.0.as_mut()?;
-        let moved = position != last.position;
+        last.position_reminder = last.position_reminder.saturating_add(1);
+        let moved = position != last.position || last.position_reminder >= POSITION_REMINDER_TICKS;
         let turned = rotation != last.rotation;
-        *last = SentMovement { position, rotation };
+        if moved {
+            last.position = position;
+            last.position_reminder = 0;
+        }
+        if turned {
+            last.rotation = rotation;
+        }
         match (moved, turned) {
             (true, true) => Some(MovePacket::PosRot),
             (true, false) => Some(MovePacket::Pos),

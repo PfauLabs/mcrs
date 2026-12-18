@@ -5,7 +5,6 @@ version.workspace = true
 edition.workspace = true
 
 [lib]
-test = false
 doctest = false
 
 [lints]
@@ -15,11 +14,17 @@ workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
+mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_inventory_player.workspace = true
+mcrs_minecraft_item_equipment.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 tracing.workspace = true

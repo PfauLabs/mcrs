@@ -2,6 +2,7 @@ use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_support::BlockSupport;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_context::{CommandContext, CommandFailure, CommandResult, Invocation};
@@ -100,6 +101,12 @@ impl Region {
             || pos.z == self.max.z
     }
 
+    fn contains(self, pos: BlockPos) -> bool {
+        (self.min.x..=self.max.x).contains(&pos.x)
+            && (self.min.y..=self.max.y).contains(&pos.y)
+            && (self.min.z..=self.max.z).contains(&pos.z)
+    }
+
     fn positions(self) -> impl Iterator<Item = BlockPos> {
         (self.min.z..=self.max.z).flat_map(move |z| {
             (self.min.y..=self.max.y)
@@ -127,6 +134,7 @@ pub(crate) struct FillWorld<'w, 's> {
     view: DimensionView<'w, 's>,
     rules: Option<Res<'w, GameRules>>,
     blocks: Option<Res<'w, Blocks>>,
+    support: Option<Res<'w, BlockSupport>>,
     forced: Res<'w, ForcedColumns>,
     label: Res<'w, DimensionLabel>,
 }
@@ -143,6 +151,7 @@ pub(crate) fn run(
         view,
         rules,
         blocks,
+        support,
         forced,
         label,
     } = world;
@@ -173,15 +182,31 @@ pub(crate) fn run(
     );
     region.check(limit)?;
     let block = context.arg(&call.invocation, command.block)?;
-    let state = blocks
-        .as_deref()
-        .and_then(|blocks| block.state(blocks))
-        .ok_or_else(CommandFailure::failed)?;
+    let blocks = blocks.as_deref().ok_or_else(CommandFailure::failed)?;
+    let state = block.state(blocks).ok_or_else(CommandFailure::failed)?;
     let dimension = view.dimension().ok_or_else(CommandFailure::failed)?;
     let mut changed: i32 = 0;
     for pos in region.positions() {
-        let Some(target) = region.target(call.branch, pos, state) else {
+        let Some(raw_target) = region.target(call.branch, pos, state) else {
             continue;
+        };
+        let target = if raw_target == state
+            && let Some(support) = support.as_deref()
+        {
+            let connected = support.connect_state(raw_target, pos, |neighbour| {
+                if region.contains(neighbour)
+                    && let Some(planned) = region.target(call.branch, neighbour, state)
+                {
+                    return planned;
+                }
+                view.block_state([neighbour.x, neighbour.y, neighbour.z])
+                    .unwrap_or(BlockStateId::AIR)
+            });
+            block
+                .overwrite_defined(blocks, connected)
+                .unwrap_or(connected)
+        } else {
+            raw_target
         };
         if view.block_state([pos.x, pos.y, pos.z]) == Some(target) {
             continue;

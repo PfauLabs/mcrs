@@ -96,6 +96,7 @@ wgpu = "30"
 wgpu-types = "30"
 wesl = "0.6"
 wgsl-parse = "0.6"
+kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis"] }
 
 mcrs_minecraft_wire = { path = "crates/wire/mcrs_minecraft_wire" }
 mcrs_minecraft_wire_macros = { path = "crates/wire/mcrs_minecraft_wire_macros" }
@@ -370,6 +371,7 @@ mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_cli
 mcrs_minecraft_gui_debug = { path = "crates/app/gui/mcrs_minecraft_gui_debug" }
 mcrs_minecraft_gui_figure = { path = "crates/app/gui/mcrs_minecraft_gui_figure" }
 mcrs_minecraft_client_headless = { path = "crates/app/client/mcrs_minecraft_client_headless" }
+mcrs_minecraft_client_audio = { path = "crates/app/client/mcrs_minecraft_client_audio" }
 mcrs_minecraft_client_camera = { path = "crates/app/client/mcrs_minecraft_client_camera" }
 mcrs_minecraft_client_light = { path = "crates/app/client/mcrs_minecraft_client_light" }
 mcrs_minecraft_client_sky = { path = "crates/app/client/mcrs_minecraft_client_sky" }
@@ -415,12 +417,17 @@ mcrs_minecraft_gui_menu = { path = "crates/render/gui/mcrs_minecraft_gui_menu" }
 mcrs_minecraft_gui_menu_draw = { path = "crates/render/gui/mcrs_minecraft_gui_menu_draw" }
 mcrs_minecraft_block_entity_oracle = { path = "tools/mcrs_minecraft_block_entity_oracle" }
 mcrs_minecraft_render = { path = "crates/render/world/mcrs_minecraft_render" }
+mcrs_minecraft_render_overlay = { path = "crates/render/world/mcrs_minecraft_render_overlay" }
+mcrs_minecraft_render_particles = { path = "crates/render/world/mcrs_minecraft_render_particles" }
+mcrs_minecraft_render_shadow = { path = "crates/render/world/mcrs_minecraft_render_shadow" }
 mcrs_minecraft_render_format = { path = "crates/render/world/mcrs_minecraft_render_format" }
 mcrs_minecraft_render_frame = { path = "crates/render/world/mcrs_minecraft_render_frame" }
 mcrs_minecraft_render_layout = { path = "crates/render/world/mcrs_minecraft_render_layout" }
 mcrs_minecraft_render_deferred = { path = "crates/render/world/mcrs_minecraft_render_deferred" }
 mcrs_minecraft_render_sprites = { path = "crates/render/world/mcrs_minecraft_render_sprites" }
 mcrs_minecraft_render_terrain = { path = "crates/render/world/mcrs_minecraft_render_terrain" }
+mcrs_minecraft_render_viewmodel = { path = "crates/render/world/mcrs_minecraft_render_viewmodel" }
+mcrs_minecraft_render_weather = { path = "crates/render/world/mcrs_minecraft_render_weather" }
 mcrs_minecraft_render_panorama = { path = "crates/render/gui/mcrs_minecraft_render_panorama" }
 mcrs_minecraft_render_fixtures = { path = "tools/fixtures/mcrs_minecraft_render_fixtures" }
 mcrs_minecraft_light_render = { path = "crates/render/shader/mcrs_minecraft_light_render" }
@@ -458,6 +465,8 @@ mcrs_minecraft_light_engine = { path = "crates/rules/world/mcrs_minecraft_light_
 mcrs_minecraft_light_color = { path = "crates/rules/world/mcrs_minecraft_light_color", default-features = false }
 mcrs_minecraft_vanilla_light = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_light" }
 mcrs_minecraft_vanilla_mob_ai = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_mob_ai" }
+mcrs_minecraft_vanilla_sound = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_sound" }
+mcrs_minecraft_vanilla_weather = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_weather" }
 mcrs_minecraft_vanilla_worldgen = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen" }
 mcrs_minecraft_vanilla_worldgen_flat = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_flat" }
 mcrs_minecraft_vanilla_worldgen_noise = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen_noise", default-features = false }

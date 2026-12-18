@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_client_jar.workspace = true
 mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_widget_kernel.workspace = true
@@ -22,6 +23,8 @@ mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_gui_menu_draw.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_window",

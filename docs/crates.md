@@ -491,7 +491,9 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_player_attack`: The melee attack of a player on an entity: the damage amount, the hit request from the attack packet and the knockback of the hit
 - `mcrs_minecraft_vanilla_respawn`: Vanilla respawn of a dead player on its request, at the respawn position of the vanilla rules
 - `mcrs_minecraft_vanilla_server_state`: The vanilla rules of the server-wide state: the rule advance_time, the count of the clear weather and the sprint report, and the commands time, gamerule, weather, tick and list
+- `mcrs_minecraft_vanilla_sound`: Vanilla server sound packet emitters for thunder, entity damage and death, and block placement
 - `mcrs_minecraft_vanilla_swing`: Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components
+- `mcrs_minecraft_vanilla_weather`: Vanilla server weather cycle, /weather command, client weather event sync, and thunder lightning spawning
 - `mcrs_minecraft_vanilla_worldgen`: The vanilla world generation plugins: the worldgen registries and template assets, the feature decoration of the noise generator and the rebuild of saved monuments
 - `mcrs_minecraft_vanilla_worldgen_flat`: The plugin that generates the columns of each flat dimension
 - `mcrs_minecraft_vanilla_worldgen_noise`: The noise chunk generator wired into the dimension worlds: the plans of each dimension, the column scheduler, the structure index and the locate command
@@ -542,10 +544,15 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_render_format`: What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts
 - `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read
 - `mcrs_minecraft_render_layout`: The generated GPU records of the world passes and the shader library that the world shaders import
+- `mcrs_minecraft_render_overlay`: Block selection outline wireframe and 3D block destroy cracks overlay renderer
 - `mcrs_minecraft_render_panorama`: The title screen panorama pass: the spinning cube map and its blur
+- `mcrs_minecraft_render_particles`: Vanilla billboard particle pool, block-chip sub-UV sprite sampling, and GPU instanced particle renderer
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
+- `mcrs_minecraft_render_shadow`: Entity blob shadow decal projection onto solid block tops in WorldPass::ForwardOverlay
 - `mcrs_minecraft_render_sprites`: The terrain sprite atlases, the tint map, the sprite animations, the GPU word array and the upload staging
 - `mcrs_minecraft_render_terrain`: The terrain store: the geometry arenas, the uploads, the section cull pass and the draw list
+- `mcrs_minecraft_render_viewmodel`: First-person viewmodel hands, held items, special models, animations, and third-person world held-item rendering
+- `mcrs_minecraft_render_weather`: Weather rendering for a Minecraft client: biome precipitation, roof cache, rain and snow curtains, lightning bolts, and underwater overlay
 
 ### Other
 
@@ -560,6 +567,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### client
 
 - `mcrs_minecraft_client`: Minecraft client: window, asset corpus, environment registries and the voxel renderer
+- `mcrs_minecraft_client_audio`: Spatial client sound system, sounds.json catalog resolution, ambient loops, and reactive player audio
 - `mcrs_minecraft_client_camera`: The player camera of a Minecraft client: perspective, zoom, eye height and the third person distance
 - `mcrs_minecraft_client_capture`: The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out

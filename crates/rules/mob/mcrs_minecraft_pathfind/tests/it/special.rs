@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::{
     Aabb, BlockFlags, BlockMotion, CollisionTable, CollisionTableBuilder, InsideBoxes,
-    InsideEffect, PathType, StateSpec,
+    InsideEffect, PathType, StateFluid, StateSpec,
 };
 use mcrs_minecraft_pathfind::{PathTypeTable, PathTypeTableError, StateFlags};
 use mcrs_voxel::BlockStateId;
@@ -78,6 +78,7 @@ impl Special {
                 inside_shape: InsideBoxes::FullCube,
                 motion: BlockMotion::DEFAULT,
                 path,
+                fluid: StateFluid::EMPTY,
             })?;
             Some((path, id))
         })

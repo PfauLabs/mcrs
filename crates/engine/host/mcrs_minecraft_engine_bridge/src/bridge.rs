@@ -621,6 +621,7 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         PacketPayload::SectionBlocksUpdate(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockEvent(p) => sink.write_packet_fallible(&p),
         PacketPayload::LevelEvent(p) => sink.write_packet_fallible(&p),
+        PacketPayload::LevelParticles(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockChangedAck(p) => sink.write_packet_fallible(&p),
         PacketPayload::BlockDestruction(p) => sink.write_packet_fallible(&p),
         PacketPayload::Disconnect(reason) => {
@@ -670,6 +671,7 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         PacketPayload::SetTime(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingState(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingStep(p) => sink.write_packet_fallible(&p),
+        PacketPayload::SetExperience(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetHealth(p) => sink.write_packet_fallible(&p),
         PacketPayload::HurtAnimation(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerCombatKill(p) => sink.write_packet_fallible(&p),

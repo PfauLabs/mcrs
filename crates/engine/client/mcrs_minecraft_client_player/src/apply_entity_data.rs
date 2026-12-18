@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_visual::{SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
 use mcrs_minecraft_protocol_field::entity_data_index::{
-    AGE_LOCKED, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
+    AGE_LOCKED, AIR_SUPPLY, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
     SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
 };
 use mcrs_minecraft_registries::Named;
@@ -26,6 +26,7 @@ fn apply_entry(synced: &mut SyncedData, data: Option<&EntityTypeData>, entry: &M
     let mob = data.is_some_and(|data| data.mob().is_some());
     match (entry.index, &entry.value) {
         (SHARED_FLAGS, MetaDataValue::Byte(flags)) => synced.shared_flags = *flags as u8,
+        (AIR_SUPPLY, MetaDataValue::VarInt(air)) => synced.air_supply = air.0,
         (CUSTOM_NAME, MetaDataValue::OptionalText(name)) => {
             synced.upside_down = name.as_ref().is_some_and(is_upside_down_name);
             synced.custom_name.clone_from(name);
@@ -98,6 +99,13 @@ mod tests {
         assert!(data.baby);
         assert!(data.is_fully_frozen());
         assert_eq!(data.variant, Some(VariantId::Pig(variant)));
+
+        apply_entity_data(
+            &mut data,
+            type_data,
+            &[entry(AIR_SUPPLY, MetaDataValue::VarInt(VarInt(120)))],
+        );
+        assert_eq!(data.air_supply, 120);
     }
 
     #[test]

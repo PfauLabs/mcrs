@@ -253,6 +253,32 @@
           ]
         }
       }
+    },
+    "animation.player.swing": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            0,
+            "(q.swing_offhand ? 1 : -1) * math.sin(math.sqrt(math.max(1 - (1 - q.attack_time) * (1 - q.attack_time) * (1 - q.attack_time), 0)) * 360) * 11.4592",
+            0
+          ]
+        },
+        "right_arm": {
+          "rotation": [
+            "q.swing_offhand ? 0 : -(math.sin((1 - (1 - q.attack_time) * (1 - q.attack_time) * (1 - q.attack_time)) * 180) * 68.7549 + math.sin(q.attack_time * 180) * 28.6479)",
+            "q.swing_offhand ? 0 : -math.sin(q.attack_time * 180) * 28.6479",
+            "q.swing_offhand ? 0 : -math.sin(q.attack_time * 180) * 14.3239"
+          ]
+        },
+        "left_arm": {
+          "rotation": [
+            "q.swing_offhand ? -(math.sin((1 - (1 - q.attack_time) * (1 - q.attack_time) * (1 - q.attack_time)) * 180) * 68.7549 + math.sin(q.attack_time * 180) * 28.6479) : 0",
+            "q.swing_offhand ? math.sin(q.attack_time * 180) * 28.6479 : 0",
+            "q.swing_offhand ? math.sin(q.attack_time * 180) * 14.3239 : 0"
+          ]
+        }
+      }
     }
   }
 }

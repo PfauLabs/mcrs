@@ -26,3 +26,18 @@ impl AttackInput {
         }
     }
 }
+
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UseInput {
+    pub presses: u32,
+    pub down: bool,
+    pub screen_open: bool,
+}
+
+impl UseInput {
+    pub fn take(&mut self) -> UseInput {
+        let taken = *self;
+        self.presses = 0;
+        taken
+    }
+}

@@ -10,13 +10,21 @@ use mcrs_minecraft_registries::Registries;
 use crate::case_links::{CaseLinks, PendingCase, PendingCondition};
 use crate::component_case::Link;
 use crate::item_model_asset::{
-    ClientItem, ComponentKind, ComponentMatches, ComponentSwitch, ConditionProperty, RangeProperty,
-    SelectSwitch, SpecialModel, TintSource, UnbakedItemModel,
+    ClientItem, ComponentKind, ComponentMatches, ComponentSwitch, ConditionProperty,
+    DisplayContext as AssetDisplayContext, RangeProperty, SelectSwitch, SpecialModel, TintSource,
+    UnbakedItemModel,
 };
+use crate::item_model_context::{ItemModelContext, is_left_hand_context, model_display_context};
 use crate::item_model_error::{ItemBakeError, ModelBakeError};
+use crate::item_model_eval::Evaluator;
 use crate::item_model_generator;
-use crate::item_model_transform::compose;
+use crate::item_model_transform::{compose, display_matrix};
 use crate::model_id::ModelId;
+use crate::model_stack_ext::ModelStackExt;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::{Leaf, ValueView, Values};
+use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
 use mcrs_minecraft_model_file::face_bake::{self, VariantTransform};
 use mcrs_minecraft_model_file::model_file::{
     DisplayContext, DisplayTransform, FaceEntry, GuiLight,
@@ -32,7 +40,75 @@ use crate::item_quad::{ItemQuad, element_quads, plain_element};
 pub struct BakedItemModel {
     pub quads: Vec<ItemQuad>,
     pub display: DisplayTransform,
+    pub displays: [Option<DisplayTransform>; 9],
     pub gui_light: GuiLight,
+}
+
+impl BakedItemModel {
+    #[must_use]
+    pub fn display_for(&self, context: DisplayContext) -> DisplayTransform {
+        if let Some(transform) = self.displays.get(context.index()).copied().flatten() {
+            return transform;
+        }
+        match context {
+            DisplayContext::FirstPersonLeftHand => self
+                .displays
+                .get(DisplayContext::FirstPersonRightHand.index())
+                .copied()
+                .flatten()
+                .unwrap_or(DisplayTransform::IDENTITY),
+            DisplayContext::ThirdPersonLeftHand => self
+                .displays
+                .get(DisplayContext::ThirdPersonRightHand.index())
+                .copied()
+                .flatten()
+                .unwrap_or(DisplayTransform::IDENTITY),
+            DisplayContext::Gui => self.display,
+            _ => DisplayTransform::IDENTITY,
+        }
+    }
+
+    #[must_use]
+    pub fn display_for_context(&self, context: AssetDisplayContext) -> DisplayTransform {
+        match model_display_context(context) {
+            Some(display) => self.display_for(display),
+            None => DisplayTransform::IDENTITY,
+        }
+    }
+
+    #[must_use]
+    pub fn context_matrix(&self, context: AssetDisplayContext) -> Mat4 {
+        display_matrix(
+            self.display_for_context(context),
+            is_left_hand_context(context),
+        )
+    }
+
+    #[must_use]
+    pub fn transformed_quads(&self, context: AssetDisplayContext) -> Vec<ItemQuad> {
+        let matrix = self.context_matrix(context);
+        transformed(self, matrix).quads
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedModelLayer {
+    pub model: ModelId,
+    pub tints: Vec<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedSpecialLayer {
+    pub model: SpecialModel,
+    pub properties: ModelId,
+    pub transform: Mat4,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ResolvedItemModel {
+    pub layers: Vec<ResolvedModelLayer>,
+    pub specials: Vec<ResolvedSpecialLayer>,
+    pub foil: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -110,6 +186,108 @@ impl ItemModels {
             .and_then(|id| self.by_id.get(&id))
             .unwrap_or(&self.missing)
     }
+
+    #[must_use]
+    pub fn resolve_stack(
+        &self,
+        stack: StackWithTable<'_, ItemTable>,
+        registries: Option<&Registries>,
+        links: Option<&CaseLinks>,
+        context: ItemModelContext,
+    ) -> ResolvedItemModel {
+        let root = stack_item_model(&stack)
+            .and_then(|id| self.by_id.get(&id))
+            .unwrap_or(&self.missing);
+        let evaluator = Evaluator {
+            stack,
+            registries,
+            links,
+            grass_colormap: self.grass_colormap.as_deref(),
+            context,
+        };
+        let mut resolved = ResolvedItemModel {
+            layers: Vec::new(),
+            specials: Vec::new(),
+            foil: stack.has_foil(),
+        };
+        resolve_node(root, &evaluator, &mut resolved);
+        resolved
+    }
+}
+
+fn stack_item_model<'a>(view: &'a StackWithTable<'_, ItemTable>) -> Option<ResourceLocation<'a>> {
+    let value = Values::value(
+        view,
+        ComponentType(DataComponentType::ItemModel.id().number()),
+    )?;
+    match ValueView::of(value) {
+        Ok(ValueView::Leaf(Leaf::Name(name))) => ResourceLocation::read(name).ok(),
+        _ => None,
+    }
+}
+
+fn resolve_node(node: &BakedNode, evaluator: &Evaluator<'_>, out: &mut ResolvedItemModel) {
+    match node {
+        BakedNode::Empty | BakedNode::BundleSelectedItem => {}
+        BakedNode::Model { model, tints } => {
+            let evaluated = tints.iter().map(|source| evaluator.tint(source)).collect();
+            out.layers.push(ResolvedModelLayer {
+                model: *model,
+                tints: evaluated,
+            });
+        }
+        BakedNode::Special {
+            model,
+            properties,
+            transform,
+        } => {
+            out.specials.push(ResolvedSpecialLayer {
+                model: model.clone(),
+                properties: *properties,
+                transform: *transform,
+            });
+        }
+        BakedNode::Composite(children) => {
+            for child in children {
+                resolve_node(child, evaluator, out);
+            }
+        }
+        BakedNode::Condition {
+            property,
+            on_true,
+            on_false,
+        } => {
+            if evaluator.condition(property) {
+                resolve_node(on_true, evaluator, out);
+            } else {
+                resolve_node(on_false, evaluator, out);
+            }
+        }
+        BakedNode::Select {
+            switch,
+            cases,
+            fallback,
+        } => {
+            let chosen = evaluator
+                .select(switch)
+                .and_then(|index| cases.get(index))
+                .unwrap_or(fallback);
+            resolve_node(chosen, evaluator, out);
+        }
+        BakedNode::RangeDispatch {
+            property,
+            scale,
+            thresholds,
+            models,
+            fallback,
+        } => {
+            let value = evaluator.range(property) * scale;
+            let chosen = BakedNode::range_index(thresholds, value)
+                .and_then(|index| models.get(index))
+                .unwrap_or(fallback);
+            resolve_node(chosen, evaluator, out);
+        }
+    }
 }
 
 struct Baker<'a> {
@@ -168,6 +346,140 @@ pub fn bake_all(
         pending: baker.pending,
         conditions: baker.conditions,
     })
+}
+
+const TRIDENT_TEXTURE: &str = "minecraft:entity/trident/trident";
+
+struct BoxSpec {
+    u: f32,
+    v: f32,
+    origin: [f32; 3],
+    size: [f32; 3],
+    mirror: bool,
+}
+
+const TRIDENT_BOXES: [BoxSpec; 5] = [
+    BoxSpec {
+        u: 0.0,
+        v: 6.0,
+        origin: [-0.5, 2.0, -0.5],
+        size: [1.0, 25.0, 1.0],
+        mirror: false,
+    },
+    BoxSpec {
+        u: 4.0,
+        v: 0.0,
+        origin: [-1.5, 0.0, -0.5],
+        size: [3.0, 2.0, 1.0],
+        mirror: false,
+    },
+    BoxSpec {
+        u: 4.0,
+        v: 3.0,
+        origin: [-2.5, -3.0, -0.5],
+        size: [1.0, 4.0, 1.0],
+        mirror: false,
+    },
+    BoxSpec {
+        u: 0.0,
+        v: 0.0,
+        origin: [-0.5, -4.0, -0.5],
+        size: [1.0, 4.0, 1.0],
+        mirror: false,
+    },
+    BoxSpec {
+        u: 4.0,
+        v: 3.0,
+        origin: [1.5, -3.0, -0.5],
+        size: [1.0, 4.0, 1.0],
+        mirror: true,
+    },
+];
+
+fn push_box_quads(
+    entry: &BoxSpec,
+    tex_w: f32,
+    tex_h: f32,
+    sprite: u16,
+    atlas: mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas,
+    out: &mut Vec<ItemQuad>,
+) {
+    let [x, y, z] = entry.origin;
+    let [dx, dy, dz] = entry.size;
+    let (x0, x1) = if entry.mirror {
+        (x + dx, x)
+    } else {
+        (x, x + dx)
+    };
+    let (y0, y1) = (y, y + dy);
+    let (z0, z1) = (z, z + dz);
+    let p = |px: f32, py: f32, pz: f32| Vec3::new(px, py, pz) / 16.0;
+    let v19 = p(x0, y0, z0);
+    let v20 = p(x1, y0, z0);
+    let v21 = p(x1, y1, z0);
+    let v22 = p(x0, y1, z0);
+    let v23 = p(x0, y0, z1);
+    let v24 = p(x1, y0, z1);
+    let v25 = p(x1, y1, z1);
+    let v26 = p(x0, y1, z1);
+
+    let u0 = entry.u;
+    let u1 = u0 + dz;
+    let u2 = u1 + dx;
+    let u3 = u2 + dx;
+    let u4 = u2 + dz;
+    let u5 = u4 + dx;
+    let vv0 = entry.v;
+    let vv1 = vv0 + dz;
+    let vv2 = vv1 + dy;
+
+    let faces = [
+        ([v24, v23, v19, v20], [u1, vv0, u2, vv1], Direction::Down),
+        ([v21, v22, v26, v25], [u2, vv1, u3, vv0], Direction::Up),
+        ([v19, v23, v26, v22], [u0, vv1, u1, vv2], Direction::West),
+        ([v20, v19, v22, v21], [u1, vv1, u2, vv2], Direction::North),
+        ([v24, v20, v21, v25], [u2, vv1, u4, vv2], Direction::East),
+        ([v23, v24, v25, v26], [u4, vv1, u5, vv2], Direction::South),
+    ];
+    for (mut positions, [ua, va, ub, vb], raw_dir) in faces {
+        let mut uvs = [
+            [ub / tex_w, va / tex_h],
+            [ua / tex_w, va / tex_h],
+            [ua / tex_w, vb / tex_h],
+            [ub / tex_w, vb / tex_h],
+        ];
+        let dir = if entry.mirror {
+            positions.reverse();
+            uvs.reverse();
+            match raw_dir {
+                Direction::West => Direction::East,
+                Direction::East => Direction::West,
+                other => other,
+            }
+        } else {
+            raw_dir
+        };
+        out.push(ItemQuad {
+            positions,
+            uvs,
+            dir,
+            normal: dir.normal().as_vec3(),
+            sprite,
+            atlas,
+            tint: None,
+        });
+    }
+}
+
+fn bake_trident_quads(
+    sprite: u16,
+    atlas: mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas,
+) -> Vec<ItemQuad> {
+    let mut quads = Vec::with_capacity(TRIDENT_BOXES.len() * 6);
+    for entry in &TRIDENT_BOXES {
+        push_box_quads(entry, 32.0, 32.0, sprite, atlas, &mut quads);
+    }
+    quads
 }
 
 impl Baker<'_> {
@@ -305,16 +617,36 @@ impl Baker<'_> {
         transform: Mat4,
     ) -> Result<BakedNode, ModelBakeError> {
         let base = self.model(base)?;
-        let (display, gui_light) = base
+        let (display, displays, gui_light) = base
             .index()
             .and_then(|index| self.models.get(index))
-            .map(|baked| (baked.display, baked.gui_light))
+            .map(|baked| (baked.display, baked.displays, baked.gui_light))
             .ok_or(ModelBakeError::NotBaked(base))?;
+        if matches!(model, SpecialModel::Trident)
+            && let Ok(sprite) = self.sprites.intern(self.pack, TRIDENT_TEXTURE)
+        {
+            let raw = BakedItemModel {
+                quads: bake_trident_quads(sprite, self.sprites.atlas(sprite)),
+                display,
+                displays,
+                gui_light,
+            };
+            let baked = if transform == Mat4::IDENTITY {
+                raw
+            } else {
+                transformed(&raw, transform)
+            };
+            return Ok(BakedNode::Model {
+                model: self.push(baked)?,
+                tints: Vec::new(),
+            });
+        }
         Ok(BakedNode::Special {
             model: model.clone(),
             properties: self.push(BakedItemModel {
                 quads: Vec::new(),
                 display,
+                displays,
                 gui_light,
             })?,
             transform,
@@ -408,6 +740,7 @@ fn transformed(model: &BakedItemModel, transform: Mat4) -> BakedItemModel {
             })
             .collect(),
         display: model.display,
+        displays: model.displays,
         gui_light: model.gui_light,
     }
 }
@@ -466,6 +799,7 @@ fn bake_model(
         display: model
             .display(DisplayContext::Gui)
             .unwrap_or(DisplayTransform::IDENTITY),
+        displays: model.display,
         gui_light: model.gui_light,
     })
 }
@@ -490,6 +824,7 @@ fn missing_model(
     Ok(BakedItemModel {
         quads: element_quads(element, sprite, sprites.atlas(sprite))?,
         display: DisplayTransform::IDENTITY,
+        displays: [None; 9],
         gui_light: GuiLight::Side,
     })
 }
@@ -526,6 +861,7 @@ mod tests {
                 tint: None,
             }],
             display: DisplayTransform::IDENTITY,
+            displays: [None; 9],
             gui_light: GuiLight::Side,
         };
         let cases = [
@@ -594,6 +930,7 @@ mod tests {
             range_entries_are_sorted_and_looked_up_by_last_threshold_at_or_below(&models);
             a_composite_of_one_collapses_and_a_special_keeps_only_its_display(&models);
             a_bed_foot_layer_carries_its_offset_in_the_vertices(&models);
+            hand_display_transforms_and_specials_bake_for_vanilla_items(&models);
         }
 
         #[test]
@@ -705,5 +1042,187 @@ mod tests {
             panic!("conduit is special");
         };
         assert!(models.model(*properties).unwrap().quads.is_empty());
+    }
+
+    fn hand_display_transforms_and_specials_bake_for_vanilla_items(models: &ItemModels) {
+        let BakedNode::Model { model: sword, .. } = models.get("minecraft:diamond_sword") else {
+            panic!("diamond_sword is a plain model");
+        };
+        let sword = models.model(*sword).unwrap();
+        assert_ne!(
+            sword.display_for(DisplayContext::FirstPersonRightHand),
+            DisplayTransform::IDENTITY
+        );
+        assert_ne!(
+            sword.display_for(DisplayContext::ThirdPersonRightHand),
+            DisplayTransform::IDENTITY
+        );
+        let BakedNode::Condition {
+            on_true, on_false, ..
+        } = models.get("minecraft:shield")
+        else {
+            panic!("shield switches on using_item");
+        };
+        let BakedNode::Special {
+            model: SpecialModel::Shield,
+            properties: blocking_props,
+            ..
+        } = on_true.as_ref()
+        else {
+            panic!("blocking shield is a special model");
+        };
+        let BakedNode::Special {
+            model: SpecialModel::Shield,
+            properties: idle_props,
+            ..
+        } = on_false.as_ref()
+        else {
+            panic!("idle shield is a special model");
+        };
+        assert_ne!(
+            models
+                .model(*blocking_props)
+                .unwrap()
+                .display_for(DisplayContext::FirstPersonRightHand),
+            models
+                .model(*idle_props)
+                .unwrap()
+                .display_for(DisplayContext::FirstPersonRightHand),
+            "blocking and idle shield keep distinct first-person display transforms"
+        );
+
+        let BakedNode::Select { fallback, .. } = models.get("minecraft:trident") else {
+            panic!("trident switches on display_context");
+        };
+        let BakedNode::Condition {
+            on_true: trident_throwing,
+            on_false: trident_held,
+            ..
+        } = fallback.as_ref()
+        else {
+            panic!("trident hand fallback switches on using_item");
+        };
+        for (label, node) in [("held", trident_held), ("throwing", trident_throwing)] {
+            let BakedNode::Model { model, .. } = node.as_ref() else {
+                panic!("trident {label} must bake into textured Model quads, got {node:?}");
+            };
+            let baked = models.model(*model).unwrap();
+            assert_eq!(
+                baked.quads.len(),
+                30,
+                "5 trident boxes * 6 faces = 30 quads"
+            );
+            let mut min_y = f32::INFINITY;
+            let mut max_y = f32::NEG_INFINITY;
+            for quad in &baked.quads {
+                for p in quad.positions {
+                    min_y = min_y.min(p.y);
+                    max_y = max_y.max(p.y);
+                }
+                for [u, v] in quad.uvs {
+                    assert!(
+                        (0.0..=1.0).contains(&u) && (0.0..=1.0).contains(&v),
+                        "uv [{u}, {v}]"
+                    );
+                }
+            }
+            assert!(
+                (min_y + 27.0 / 16.0).abs() < 1e-4,
+                "pole bottom min_y={min_y}"
+            );
+            assert!(
+                (max_y - 4.0 / 16.0).abs() < 1e-4,
+                "middle spike tip max_y={max_y}"
+            );
+        }
+    }
+
+    #[test]
+    fn display_context_transforms_apply_firstperson_thirdperson_and_lefthand_mirroring() {
+        let fp_right = DisplayTransform {
+            rotation_deg: Vec3::new(10.0, -90.0, 25.0),
+            translation: Vec3::new(0.125, 0.2, 0.0625),
+            scale: Vec3::splat(0.68),
+        };
+        let tp_right = DisplayTransform {
+            rotation_deg: Vec3::new(75.0, 45.0, 0.0),
+            translation: Vec3::new(0.0625, 0.15625, 0.0),
+            scale: Vec3::splat(0.375),
+        };
+        let gui = DisplayTransform {
+            rotation_deg: Vec3::new(30.0, 225.0, 0.0),
+            translation: Vec3::ZERO,
+            scale: Vec3::splat(0.625),
+        };
+        let mut displays = [None; 9];
+        displays[DisplayContext::FirstPersonRightHand.index()] = Some(fp_right);
+        displays[DisplayContext::ThirdPersonRightHand.index()] = Some(tp_right);
+        displays[DisplayContext::Gui.index()] = Some(gui);
+        let model = BakedItemModel {
+            quads: vec![ItemQuad {
+                positions: [Vec3::ZERO, Vec3::Y, Vec3::new(1.0, 1.0, 0.0), Vec3::X],
+                uvs: [[0.0; 2]; 4],
+                dir: Direction::North,
+                normal: Direction::North.normal().as_vec3(),
+                sprite: 0,
+                atlas: SpriteAtlas::Item,
+                tint: None,
+            }],
+            display: gui,
+            displays,
+            gui_light: GuiLight::Front,
+        };
+        assert_eq!(model.display_for(DisplayContext::Gui), gui);
+        assert_eq!(
+            model.display_for(DisplayContext::FirstPersonRightHand),
+            fp_right
+        );
+        assert_eq!(
+            model.display_for(DisplayContext::FirstPersonLeftHand),
+            fp_right
+        );
+        assert_eq!(
+            model.display_for(DisplayContext::ThirdPersonLeftHand),
+            tp_right
+        );
+        assert_eq!(
+            model.display_for(DisplayContext::Head),
+            DisplayTransform::IDENTITY
+        );
+
+        let right_fp = model
+            .context_matrix(crate::item_model_asset::DisplayContext::FirstpersonRighthand)
+            .transform_point3(Vec3::new(0.5, 0.5, 0.5));
+        let left_fp = model
+            .context_matrix(crate::item_model_asset::DisplayContext::FirstpersonLefthand)
+            .transform_point3(Vec3::new(0.5, 0.5, 0.5));
+        assert!(
+            (right_fp.x + left_fp.x).abs() < 1e-5
+                && (right_fp.y - left_fp.y).abs() < 1e-5
+                && (right_fp.z - left_fp.z).abs() < 1e-5,
+            "left-hand first-person mirrors X translation: {right_fp} vs {left_fp}"
+        );
+
+        let right_tp = model
+            .context_matrix(crate::item_model_asset::DisplayContext::ThirdpersonRighthand)
+            .transform_point3(Vec3::new(0.8, 0.6, 0.5));
+        let left_tp = model
+            .context_matrix(crate::item_model_asset::DisplayContext::ThirdpersonLefthand)
+            .transform_point3(Vec3::new(0.2, 0.6, 0.5));
+        assert!(
+            (right_tp.x + left_tp.x).abs() < 1e-5
+                && (right_tp.y - left_tp.y).abs() < 1e-5
+                && (right_tp.z - left_tp.z).abs() < 1e-5,
+            "left-hand third-person mirrors rotation and translation across X: {right_tp} vs {left_tp}"
+        );
+
+        let quads =
+            model.transformed_quads(crate::item_model_asset::DisplayContext::FirstpersonRighthand);
+        assert_eq!(quads.len(), 1);
+        assert!(
+            (quads[0].normal.length() - 1.0).abs() < 1e-5,
+            "transformed normal stays unit length: {}",
+            quads[0].normal
+        );
     }
 }

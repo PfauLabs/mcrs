@@ -1,4 +1,4 @@
-use mcrs_minecraft_fog::{FogInputs, FogParameters, FogRamp};
+use mcrs_minecraft_fog::{CameraMedium, FogInputs, FogParameters, FogRamp, step_rain_fog_factor};
 
 const COLOR_TOLERANCE: f32 = 2.5e-5;
 const DISTANCE_TOLERANCE: f32 = 1e-4;
@@ -41,6 +41,10 @@ fn parity_scene(render_distance: u8) -> FogInputs {
         view_east: 0.0,
         rain_level: 0.0,
         thunder_level: 0.0,
+        water_fog_color: [5.0 / 255.0, 5.0 / 255.0, 51.0 / 255.0],
+        water_fog_start_distance: -8.0,
+        water_fog_end_distance: 96.0,
+        rain_fog_factor: 0.0,
     }
 }
 
@@ -245,4 +249,96 @@ fn sunrise_color_shows_toward_the_sun_from_four_chunks() {
             assert_near(case.name, "C", channel, case.gray, COLOR_TOLERANCE);
         }
     }
+}
+
+#[test]
+fn water_fog_uses_visual_water_fog_attributes_and_lava_uses_short_ramp() {
+    let inputs = FogInputs {
+        water_fog_color: [0.1, 0.25, 0.45],
+        water_fog_start_distance: -8.0,
+        water_fog_end_distance: 64.0,
+        ..parity_scene(12)
+    };
+
+    let water = FogParameters::from_inputs_for_medium(&inputs, CameraMedium::Water);
+    for (actual, expected) in water.color.into_iter().zip([0.1, 0.25, 0.45]) {
+        assert_near("water", "C", actual, expected, COLOR_TOLERANCE);
+    }
+    assert_ramp(
+        "water",
+        "es, ee",
+        water.environmental,
+        FogRamp {
+            start: -8.0,
+            end: 64.0,
+        },
+    );
+
+    let default_water =
+        FogParameters::from_inputs_for_medium(&FogInputs::default(), CameraMedium::Water);
+    assert_ramp(
+        "default water",
+        "es, ee",
+        default_water.environmental,
+        FogRamp {
+            start: -8.0,
+            end: 96.0,
+        },
+    );
+
+    let lava = FogParameters::from_inputs_for_medium(&inputs, CameraMedium::Lava);
+    for (actual, expected) in lava.color.into_iter().zip([0.6, 0.1, 0.0]) {
+        assert_near("lava", "C", actual, expected, COLOR_TOLERANCE);
+    }
+    assert_ramp(
+        "lava",
+        "es, ee",
+        lava.environmental,
+        FogRamp {
+            start: 0.25,
+            end: 1.0,
+        },
+    );
+
+    let snow = FogParameters::from_inputs_for_medium(&inputs, CameraMedium::PowderSnow);
+    for (actual, expected) in snow.color.into_iter().zip([0.623, 0.734, 0.785]) {
+        assert_near("powder snow", "C", actual, expected, COLOR_TOLERANCE);
+    }
+    assert_ramp(
+        "powder snow",
+        "es, ee",
+        snow.environmental,
+        FogRamp {
+            start: 0.0,
+            end: 2.0,
+        },
+    );
+
+    let rain_inputs = FogInputs {
+        rain_fog_factor: 1.0,
+        ..parity_scene(12)
+    };
+    let rain_air = FogParameters::from_inputs_for_medium(&rain_inputs, CameraMedium::Air);
+    assert_ramp(
+        "rain air",
+        "es, ee",
+        rain_air.environmental,
+        FogRamp {
+            start: -160.0,
+            end: 768.0,
+        },
+    );
+
+    let mut q = 0.0_f32;
+    for _ in 0..20 {
+        q = step_rain_fog_factor(q, 1.0, 15, true, 1.0);
+    }
+    assert!(
+        q > 0.98 && q <= 1.0,
+        "expected q near 1 after 20 ticks: {q}"
+    );
+    let desert_q = step_rain_fog_factor(0.0, 1.0, 15, false, 5.0);
+    assert_near("desert rain fog", "q", desert_q, 0.5, 1e-4);
+    let indoor_q = step_rain_fog_factor(0.5, 1.0, 8, true, 5.0);
+    assert_near("indoor rain fog", "q", indoor_q, 0.0, 1e-4);
 }

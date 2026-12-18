@@ -59,6 +59,27 @@ impl BiomeTint {
             self.water,
         ]
     }
+
+    #[must_use]
+    pub fn rgb_for(
+        &self,
+        tint: mcrs_minecraft_mesh_format::tint::Tint,
+        x: i32,
+        z: i32,
+    ) -> [f32; 3] {
+        let hex = match tint {
+            mcrs_minecraft_mesh_format::tint::Tint::Grass => self.grass_at(x, z),
+            mcrs_minecraft_mesh_format::tint::Tint::Foliage => self.foliage,
+            mcrs_minecraft_mesh_format::tint::Tint::DryFoliage => self.dry_foliage,
+            mcrs_minecraft_mesh_format::tint::Tint::Water => self.water,
+            _ => 0xff_ffff,
+        };
+        [
+            ((hex >> 16) & 0xff) as f32 / 255.0,
+            ((hex >> 8) & 0xff) as f32 / 255.0,
+            (hex & 0xff) as f32 / 255.0,
+        ]
+    }
 }
 
 #[derive(Resource, Clone, Debug)]

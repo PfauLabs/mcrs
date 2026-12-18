@@ -182,16 +182,39 @@ impl AiBody {
         };
         let out = self.control.before_travel(&input);
         self.travelled = Some(input);
-        let intent = MobIntent {
-            steering: out.steering.map(|steering| Steering {
+        let float_threshold = if f64::from(self.kind.eye_height) < 0.4 {
+            0.0
+        } else {
+            0.4
+        };
+        let submerged = (state.body.in_water && state.body.water_height > float_threshold)
+            || state.body.in_lava;
+        let float_jump = submerged
+            && (tick
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                .wrapping_add(u64::from(state.age))
+                ^ (state.key.as_u128() as u64))
+                % 5
+                != 0;
+        let steering = match (out.steering, float_jump) {
+            (Some(steering), _) => Some(Steering {
                 input: MoveInput {
                     sideways: steering.sideways,
                     vertical: steering.vertical,
                     forward: steering.forward,
                 },
-                jump: steering.jump,
+                jump: steering.jump || float_jump,
                 speed: steering.speed,
             }),
+            (None, true) => Some(Steering {
+                input: MoveInput::default(),
+                jump: true,
+                speed: living.attributes.movement_speed as f32,
+            }),
+            (None, false) => None,
+        };
+        let intent = MobIntent {
+            steering,
             yaw: out.yaw,
             pitch: out.pitch,
             head_yaw: out.head_yaw.or(turned.map(|turned| turned.head_yaw)),

@@ -9,24 +9,49 @@ use mcrs_minecraft_text_flatten::TextHost;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 #[derive(Debug, Default)]
-pub struct ClientLanguage(Language);
+pub struct ClientLanguage {
+    base: Language,
+    overlay: Option<Language>,
+}
 
 impl ClientLanguage {
     pub fn load(pack: &PackFiles) -> Result<Self, LanguageError> {
         Language::from_json(pack.read(EN_US).map_err(LanguageError::Pack)?)
-            .map(Self)
+            .map(|base| Self {
+                base,
+                overlay: None,
+            })
             .map_err(|error| LanguageError::Json {
                 file: EN_US.to_owned(),
                 reason: error.to_string(),
             })
     }
 
+    pub fn apply_overlay_json(&mut self, code: &str, bytes: &[u8]) -> Result<(), LanguageError> {
+        let overlay = Language::from_json(bytes).map_err(|error| LanguageError::Json {
+            file: format!("minecraft/lang/{code}.json"),
+            reason: error.to_string(),
+        })?;
+        self.overlay = Some(overlay);
+        Ok(())
+    }
+
+    pub fn reset_to_base(&mut self) {
+        self.overlay = None;
+    }
+
     pub fn contains(&self, key: &str) -> bool {
-        self.0.contains(key)
+        self.overlay
+            .as_ref()
+            .is_some_and(|overlay| overlay.contains(key))
+            || self.base.contains(key)
     }
 
     pub fn get<'a>(&'a self, key: &'a str) -> &'a str {
-        self.0.get(key)
+        self.overlay
+            .as_ref()
+            .and_then(|overlay| overlay.find(key))
+            .unwrap_or_else(|| self.base.get(key))
     }
 
     pub fn plain_text<I: TextTypes>(&self, text: &Text<I>) -> String {
@@ -63,7 +88,10 @@ impl ClientLanguage {
 
 impl TextHost for ClientLanguage {
     fn translation<'a>(&'a self, key: &'a str) -> Option<&'a str> {
-        self.0.translation(key)
+        self.overlay
+            .as_ref()
+            .and_then(|overlay| overlay.find(key))
+            .or_else(|| self.base.find(key))
     }
 
     fn translates_keybind_name(&self) -> bool {
@@ -92,7 +120,10 @@ impl Error for LanguageError {}
 #[cfg(test)]
 impl ClientLanguage {
     pub(crate) fn from_json(bytes: &[u8]) -> Self {
-        Self(Language::from_json(bytes).unwrap())
+        Self {
+            base: Language::from_json(bytes).unwrap(),
+            overlay: None,
+        }
     }
 
     pub(crate) fn corpus() -> &'static ClientLanguage {
@@ -127,9 +158,8 @@ mod tests {
 
     #[test]
     fn positional_and_escaped_placeholders() {
-        let language = ClientLanguage(
-            Language::from_json(br#"{"k":"%2$s then %1$s at 100%%"}"#).expect("valid JSON"),
-        );
+        let mut language =
+            ClientLanguage::from_json(br#"{"k":"%2$s then %1$s at 100%%","fallback":"English"}"#);
         assert_eq!(
             language.translate(
                 "k",
@@ -144,5 +174,12 @@ mod tests {
             ]
         );
         assert_eq!(language.get("missing.key"), "missing.key");
+        language
+            .apply_overlay_json("ru_ru", br#"{"k":"Overlay"}"#)
+            .unwrap();
+        assert_eq!(language.get("k"), "Overlay");
+        assert_eq!(language.get("fallback"), "English");
+        language.reset_to_base();
+        assert_eq!(language.get("k"), "%2$s then %1$s at 100%%");
     }
 }

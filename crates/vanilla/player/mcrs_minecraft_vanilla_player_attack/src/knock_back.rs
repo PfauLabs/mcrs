@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity::{Transform, Velocity};
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::{EntityWrite, EntityWrites, Mob};
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerSprinting, player_network_id};
-use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, WriterKey};
@@ -22,6 +22,7 @@ use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use crate::attack_knockback::{AttackKnockback, AttackKnockbacks};
+use crate::attack_particles::emit_attack_particles;
 use crate::birth_tick::birth_tick;
 
 const DEFAULT_STRENGTH: f64 = 0.4;
@@ -115,9 +116,14 @@ pub(crate) fn knock_back(
     mut writes: Option<ResMut<EntityWrites>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut composed: Local<Vec<Composed>>,
+    mut viewers: Local<Vec<(PlayerSession, DVec3)>>,
 ) {
     let tick = birth_tick(clock.as_deref());
     composed.clear();
+    viewers.clear();
+    for (_, owner, transform, ..) in &players {
+        viewers.push((owner.0, transform.translation));
+    }
     let mut sequence: u32 = 0;
     for hit in hits.read() {
         if hit.report.outcome == HitOutcome::Rejected {
@@ -126,6 +132,7 @@ pub(crate) fn knock_back(
         let Some(attack) = take(&mut knockbacks, hit) else {
             continue;
         };
+        emit_attack_particles(&attack, hit.report.health, &viewers, &mut packets);
         let full = hit.report.outcome == HitOutcome::Full
             && rules.as_deref().is_none_or(|rules| {
                 !rules
@@ -229,6 +236,10 @@ mod tests {
                 yaw,
                 position: DVec3::ZERO,
                 sprint_changed: Tick::new(0),
+                critical: false,
+                sweep: false,
+                target_midpoint: DVec3::ZERO,
+                attacker_height: 1.8,
             };
             let pushed = push(DVec3::ZERO, None, &attack, 0.0, Footing::Ground, &stream);
             assert!(

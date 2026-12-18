@@ -1,5 +1,5 @@
 use crate::break_session::{ActiveDig, BreakSession, Crack, DelayedBreak};
-use crate::dig_rate::{dig_rate, harvests};
+use crate::dig_rate::{block_tags, dig_rate, evaluate_held_tool, harvests};
 use crate::diggers::Diggers;
 use crate::use_item_on_request::UseItemOnRequest;
 use bevy_ecs::entity::Entity;
@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -29,6 +30,7 @@ use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -39,6 +41,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_field::player::PlayerAction;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
@@ -298,6 +301,7 @@ pub(crate) fn harvest(
     new_states: &[(BlockPos, BlockStateId)],
     block_at: impl Fn(BlockPos) -> Option<BlockStateId>,
     player: Entity,
+    tool_harvests: bool,
 ) -> Option<BlockBroken> {
     let &(_, left) = new_states.iter().find(|(at, _)| *at == hit.pos)?;
     let other = new_states
@@ -309,7 +313,7 @@ pub(crate) fn harvest(
         state: hit.state,
         left,
         other,
-        harvests: harvests(definitions, hit.state),
+        harvests: harvests(definitions, hit.state, tool_harvests),
         breaker: player,
     })
 }
@@ -328,7 +332,11 @@ pub(crate) fn break_blocks(
         &Transform,
         &ClientOnGround,
         &mut BreakSession,
+        Option<&Slots>,
+        Option<&Selected>,
     )>,
+    stacks: Option<Stacks>,
+    registries: Option<Res<CurrentRegistries>>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut changes: MessageWriter<ColumnChange>,
     world: WorldView,
@@ -342,10 +350,20 @@ pub(crate) fn break_blocks(
         requests.clear();
         return;
     };
+    let tags = block_tags(registries.as_deref());
     broken.clear();
     for request in requests.read() {
-        let Ok((&Owner(session), mode, body, dimension, transform, &on_ground, mut digging)) =
-            players.get_mut(request.entity)
+        let Ok((
+            &Owner(session),
+            mode,
+            body,
+            dimension,
+            transform,
+            &on_ground,
+            mut digging,
+            slots,
+            selected,
+        )) = players.get_mut(request.entity)
         else {
             continue;
         };
@@ -406,7 +424,23 @@ pub(crate) fn break_blocks(
                     .state(old_state)
                     .flags
                     .contains(BlockStateFlags::IS_AIR);
-                let rate = dig_rate(&definitions, &view, old_state, eye, on_ground);
+                let tool_stats = evaluate_held_tool(
+                    slots,
+                    selected,
+                    stacks.as_ref(),
+                    &definitions,
+                    old_state,
+                    tags.as_ref(),
+                );
+                let rate = dig_rate(
+                    &definitions,
+                    &view,
+                    old_state,
+                    eye,
+                    on_ground,
+                    tool_stats,
+                    body.attributes,
+                );
                 if request.action == PlayerAction::StartDestroyBlock {
                     if air || rate < 1.0 {
                         if let Some(replaced) = digging.dig
@@ -471,12 +505,21 @@ pub(crate) fn break_blocks(
             &mut blocks,
         );
         if mode.0 == GameMode::Survival {
+            let (_, tool_harvests) = evaluate_held_tool(
+                slots,
+                selected,
+                stacks.as_ref(),
+                &definitions,
+                old_state,
+                tags.as_ref(),
+            );
             broken_blocks.write_batch(harvest(
                 &definitions,
                 &hit,
                 &new_states,
                 |pos| block_at(pos).ok(),
                 request.entity,
+                tool_harvests,
             ));
         }
         broken.extend(new_states);

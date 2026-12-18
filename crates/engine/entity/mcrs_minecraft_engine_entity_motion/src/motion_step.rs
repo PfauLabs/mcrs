@@ -24,6 +24,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::FluidSample;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
@@ -50,6 +51,7 @@ use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -573,6 +575,10 @@ impl<'a, W: CollisionWorld> CollisionWorld for SectionCache<'a, W> {
 
     fn border(&self) -> Option<&WorldBorder> {
         self.base.border()
+    }
+
+    fn fluid_at(&self, pos: BlockPos) -> Option<FluidSample> {
+        self.base.fluid_at(pos)
     }
 }
 

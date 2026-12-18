@@ -17,14 +17,22 @@ pub const HOTBAR: [KeyCode; 9] = [
     KeyCode::Digit9,
 ];
 
-pub fn key_gesture(key: KeyCode) -> Option<Gesture> {
-    match key {
-        SWAP_OFFHAND => Some(Gesture::OffhandKey),
-        DROP => Some(Gesture::DropKey),
-        _ => {
-            let index = HOTBAR.iter().position(|&hotbar| hotbar == key)?;
-            let number = u8::try_from(index).ok()?.checked_add(1)?;
-            Some(Gesture::HotbarKey(number))
-        }
+pub fn key_gesture_with(
+    key: KeyCode,
+    drop: Option<KeyCode>,
+    swap_hands: Option<KeyCode>,
+) -> Option<Gesture> {
+    if swap_hands == Some(key) {
+        return Some(Gesture::OffhandKey);
     }
+    if drop == Some(key) {
+        return Some(Gesture::DropKey);
+    }
+    let index = HOTBAR.iter().position(|&hotbar| hotbar == key)?;
+    let number = u8::try_from(index).ok()?.checked_add(1)?;
+    Some(Gesture::HotbarKey(number))
+}
+
+pub fn key_gesture(key: KeyCode) -> Option<Gesture> {
+    key_gesture_with(key, Some(DROP), Some(SWAP_OFFHAND))
 }

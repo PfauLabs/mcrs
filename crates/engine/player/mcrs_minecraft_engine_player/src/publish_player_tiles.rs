@@ -6,7 +6,7 @@ use bevy_ecs::prelude::{
 };
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::{AirSupply, Vitals};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -20,7 +20,7 @@ use mcrs_minecraft_text::{Color, IntoText, RawText, Text};
 use crate::publish_pose::pose_entries;
 use mcrs_minecraft_engine_player_flow::AnnounceJoin;
 use mcrs_minecraft_engine_player_state::{
-    ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
+    ListedGameMode, PlayerSprinting, PlayerSwimming, ShiftKey, player_network_id,
 };
 use mcrs_minecraft_engine_shared::{GameProfile, Replicated, TileEvents, Visibility};
 
@@ -70,7 +70,9 @@ pub fn publish_player_tiles(
                 &mcrs_minecraft_pose::Pose,
                 &ShiftKey,
                 &PlayerSprinting,
+                Option<&PlayerSwimming>,
                 Option<&Vitals>,
+                Option<&AirSupply>,
             ),
             Has<HiddenPlayer>,
         ),
@@ -88,7 +90,7 @@ pub fn publish_player_tiles(
         game_mode,
         announce,
         attributes,
-        (&body_pose, &shift, &sprinting, vitals),
+        (&body_pose, &shift, &sprinting, swimming, vitals, air_supply),
         hidden,
     ) in &mut players
     {
@@ -116,7 +118,14 @@ pub fn publish_player_tiles(
                         pose: pose(&transform),
                         game_mode,
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: pose_entries(body_pose, shift, sprinting, vitals),
+                        entries: pose_entries(
+                            body_pose,
+                            shift,
+                            sprinting,
+                            swimming.copied().unwrap_or_default(),
+                            vitals,
+                            air_supply,
+                        ),
                     })
                     .into(),
                 ),

@@ -1,15 +1,24 @@
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
-use mcrs_minecraft_client_camera::FovOptions;
-use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
+use mcrs_minecraft_client_camera::{CameraFeelOptions, FovOptions, PerspectiveKeyBind};
+use mcrs_minecraft_client_options::{
+    CLOUD_DISTANCE_RANGE, ClientOptions, LanguageCode, VIEW_DISTANCE_DEFAULT,
+};
 use mcrs_minecraft_client_session::RequestedViewDistance;
-use mcrs_minecraft_gui_options::MenuOptionsSystems;
+use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_gui_container::click_state::ContainerKeyBinds;
+use mcrs_minecraft_gui_hud::{ChatKeyBind, ToggleHudKeyBind};
+use mcrs_minecraft_gui_options::{
+    LanguageCatalog, MenuOptionsSystems, apply_language, code_from_bind_key,
+};
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render_frame::{Brightness, ImprovedFog, ImprovedTransparency};
+use mcrs_minecraft_render_particles::ParticleSettings;
+use mcrs_minecraft_render_shadow::ShadowSettings;
 
-use mcrs_minecraft_client_sky::Clouds;
+use mcrs_minecraft_client_sky::{CloudDistance, Clouds};
 use mcrs_minecraft_client_terrain::stream::LightOptions;
 
 pub struct ClientOptionsPlugin {
@@ -29,9 +38,17 @@ impl Plugin for ClientOptionsPlugin {
             .insert_resource(GuiScaleOverride(self.gui_scale))
             .add_systems(
                 PreUpdate,
-                project_options
-                    .after(MenuOptionsSystems)
-                    .run_if(resource_changed::<ClientOptions>),
+                (
+                    project_options
+                        .after(MenuOptionsSystems)
+                        .run_if(resource_changed::<ClientOptions>),
+                    project_key_binds
+                        .after(MenuOptionsSystems)
+                        .run_if(resource_changed::<ClientOptions>),
+                    apply_saved_language
+                        .after(MenuOptionsSystems)
+                        .run_if(resource_added::<ClientLanguage>),
+                ),
             );
         #[cfg(not(target_family = "wasm"))]
         {
@@ -90,8 +107,12 @@ fn project_options(
     gui_scale: Res<GuiScaleOverride>,
     mut view_distance: ResMut<RequestedViewDistance>,
     fov: Option<ResMut<FovOptions>>,
+    feel: Option<ResMut<CameraFeelOptions>>,
+    particles: Option<ResMut<ParticleSettings>>,
+    shadows: Option<ResMut<ShadowSettings>>,
     light: Option<ResMut<LightOptions>>,
     clouds: Option<ResMut<Clouds>>,
+    cloud_distance: Option<ResMut<CloudDistance>>,
     brightness: Option<ResMut<Brightness>>,
     improved_transparency: Option<ResMut<ImprovedTransparency>>,
     improved_fog: Option<ResMut<ImprovedFog>>,
@@ -102,6 +123,22 @@ fn project_options(
         fov.set_if_neq(FovOptions {
             fov: options.fov,
             effect_scale: options.fov_effect_scale,
+        });
+    }
+    if let Some(mut feel) = feel {
+        feel.set_if_neq(CameraFeelOptions {
+            view_bobbing: options.view_bobbing,
+            damage_tilt: options.damage_tilt,
+        });
+    }
+    if let Some(mut particles) = particles {
+        particles.set_if_neq(ParticleSettings {
+            level: options.particles,
+        });
+    }
+    if let Some(mut shadows) = shadows {
+        shadows.set_if_neq(ShadowSettings {
+            enabled: options.entity_shadows,
         });
     }
     if let Some(mut light) = light {
@@ -115,6 +152,13 @@ fn project_options(
     }
     if let Some(mut clouds) = clouds {
         clouds.set_if_neq(options.clouds.into());
+    }
+    if let Some(mut cloud_distance) = cloud_distance {
+        cloud_distance.set_if_neq(CloudDistance(
+            options
+                .cloud_distance
+                .clamp(*CLOUD_DISTANCE_RANGE.start(), *CLOUD_DISTANCE_RANGE.end()),
+        ));
     }
     if let Some(brightness) = brightness {
         brightness
@@ -133,6 +177,54 @@ fn project_options(
     }
 }
 
+fn project_key_binds(
+    options: Res<ClientOptions>,
+    perspective: Option<ResMut<PerspectiveKeyBind>>,
+    toggle_hud: Option<ResMut<ToggleHudKeyBind>>,
+    chat: Option<ResMut<ChatKeyBind>>,
+    container: Option<ResMut<ContainerKeyBinds>>,
+) {
+    let binds = options.key_binds;
+    if let Some(mut perspective) = perspective {
+        perspective.set_if_neq(PerspectiveKeyBind(code_from_bind_key(
+            binds.toggle_perspective,
+        )));
+    }
+    if let Some(mut toggle_hud) = toggle_hud {
+        toggle_hud.set_if_neq(ToggleHudKeyBind(code_from_bind_key(binds.toggle_hud)));
+    }
+    if let Some(mut chat) = chat {
+        chat.set_if_neq(ChatKeyBind(code_from_bind_key(binds.chat)));
+    }
+    if let Some(mut container) = container {
+        container.set_if_neq(ContainerKeyBinds {
+            inventory: code_from_bind_key(binds.inventory),
+            drop: code_from_bind_key(binds.drop),
+            swap_hands: code_from_bind_key(binds.swap_hands),
+            chat: code_from_bind_key(binds.chat),
+        });
+    }
+}
+
+fn apply_saved_language(
+    options: Res<ClientOptions>,
+    mut catalog: Option<ResMut<LanguageCatalog>>,
+    mut language: ResMut<ClientLanguage>,
+) {
+    if options.language == LanguageCode::EN_US {
+        return;
+    }
+    if let Some(ref mut catalog) = catalog {
+        if catalog.index().is_none() {
+            **catalog = LanguageCatalog::discover();
+        }
+        apply_language(options.language, catalog.index(), &mut language);
+    } else {
+        let index = mcrs_minecraft_client_jar::LocalAssetIndex::discover();
+        apply_language(options.language, index.as_ref(), &mut language);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
@@ -141,6 +233,8 @@ mod tests {
     use bevy::winit::{UpdateMode, WinitSettings};
 
     use mcrs_minecraft_client_camera::{CameraPlugin, PlayerCamera};
+    use mcrs_minecraft_client_capture::ScreenshotKeyBind;
+    use mcrs_minecraft_client_options::BindKey;
     use mcrs_minecraft_client_session::ChunkCacheRadius;
     use mcrs_minecraft_render_terrain::RenderDistance;
 
@@ -167,6 +261,12 @@ mod tests {
         app.init_resource::<FovOptions>()
             .init_resource::<LightOptions>()
             .init_resource::<Clouds>()
+            .init_resource::<CloudDistance>()
+            .init_resource::<PerspectiveKeyBind>()
+            .init_resource::<ToggleHudKeyBind>()
+            .init_resource::<ChatKeyBind>()
+            .init_resource::<ContainerKeyBinds>()
+            .init_resource::<ScreenshotKeyBind>()
             .init_resource::<Brightness>()
             .init_resource::<ImprovedTransparency>()
             .init_resource::<ImprovedFog>()
@@ -289,7 +389,7 @@ mod tests {
             PresentMode::AutoNoVsync
         );
 
-        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 11] = [
+        let cases: [(fn(&mut ClientOptions), fn(&World) -> bool); 17] = [
             (
                 |options| options.fov = 90,
                 |world| world.resource::<FovOptions>().fov == 90,
@@ -309,6 +409,49 @@ mod tests {
             (
                 |options| options.clouds = false,
                 |world| *world.resource::<Clouds>() == Clouds::Off,
+            ),
+            (
+                |options| options.cloud_distance = 32,
+                |world| *world.resource::<CloudDistance>() == CloudDistance(32),
+            ),
+            (
+                |options| options.key_binds.toggle_perspective = BindKey::KeyV,
+                |world| {
+                    *world.resource::<PerspectiveKeyBind>()
+                        == PerspectiveKeyBind(Some(KeyCode::KeyV))
+                },
+            ),
+            (
+                |options| options.key_binds.toggle_hud = BindKey::F6,
+                |world| {
+                    *world.resource::<ToggleHudKeyBind>() == ToggleHudKeyBind(Some(KeyCode::F6))
+                },
+            ),
+            (
+                |options| options.key_binds.chat = BindKey::KeyY,
+                |world| {
+                    *world.resource::<ChatKeyBind>() == ChatKeyBind(Some(KeyCode::KeyY))
+                        && world.resource::<ContainerKeyBinds>().chat == Some(KeyCode::KeyY)
+                },
+            ),
+            (
+                |options| {
+                    options.key_binds.inventory = BindKey::KeyI;
+                    options.key_binds.drop = BindKey::KeyG;
+                    options.key_binds.swap_hands = BindKey::KeyH;
+                },
+                |world| {
+                    let binds = *world.resource::<ContainerKeyBinds>();
+                    binds.inventory == Some(KeyCode::KeyI)
+                        && binds.drop == Some(KeyCode::KeyG)
+                        && binds.swap_hands == Some(KeyCode::KeyH)
+                },
+            ),
+            (
+                |options| options.key_binds.screenshot = BindKey::F9,
+                |world| {
+                    *world.resource::<ScreenshotKeyBind>() == ScreenshotKeyBind(Some(KeyCode::F9))
+                },
             ),
             (
                 |options| options.improved_transparency = true,

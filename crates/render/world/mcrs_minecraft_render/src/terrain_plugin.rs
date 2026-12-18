@@ -94,12 +94,11 @@ impl Plugin for TerrainPlugin {
                         .in_set(WorldPass::Lighting)
                         .run_if(pipeline::frame_ready),
                     pass::draw_forward_deferred
-                        .in_set(WorldPass::Forward)
+                        .in_set(WorldPass::Translucent)
                         .run_if(pipeline::frame_ready)
                         .run_if(pass::draws_forward),
                     pass::present
                         .in_set(WorldPass::Forward)
-                        .after(pass::draw_forward_deferred)
                         .run_if(pipeline::frame_ready),
                 ),
             );

@@ -14,6 +14,7 @@ use crate::Rest;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
+use crate::fluid;
 use crate::move_body::body_offset_block;
 use crate::move_body::friction_below;
 use crate::move_body::move_body;
@@ -75,6 +76,8 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     if cycle {
         let quiet = actions.len() == first_action
             && entity.body.stuck == DVec3::ZERO
+            && !entity.body.in_water
+            && !entity.body.in_lava
             && entity.living.is_none_or(|living| is_idle(&living));
         let reference = match (row.category, entity.rest) {
             (Category::Item, Rest::Candidate(state) | Rest::Resting(state)) => Some(state),
@@ -113,7 +116,10 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
     let Some(mut living) = entity.living else {
         return TickOutcome::default();
     };
+    let attributes = living.attributes;
+    let dimensions = row.dimensions.scaled(attributes.scale as f32);
     let body = &mut entity.body;
+    fluid::update_fluid_contact(view, dimensions, body, true, false, false);
     living.jump_delay = living.jump_delay.saturating_sub(1);
     for component in [
         &mut body.velocity.x,
@@ -131,8 +137,6 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         living.jump = steering.jump;
         living.speed = steering.speed;
     }
-    let attributes = living.attributes;
-    let dimensions = row.dimensions.scaled(attributes.scale as f32);
     let omnidirectional = row.category == Category::Omnidirectional;
     let air_drag = attributes.air_drag_modifier as f32;
     let vertical_drag = if omnidirectional {
@@ -141,8 +145,13 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         travel::modifier(DRAG, air_drag)
     };
     let mut mover = living_mover(entity.key, side, row, &living, vertical_drag, dimensions);
+    let fluid_threshold = fluid::fluid_jump_threshold(dimensions.eye_height);
     if !living.jump {
         living.jump_delay = 0;
+    } else if (body.in_water && (!body.flags.on_ground || body.water_height > fluid_threshold))
+        || (body.in_lava && (!body.flags.on_ground || body.lava_height > fluid_threshold))
+    {
+        body.velocity.y += fluid::FLUID_JUMP_IMPULSE;
     } else if body.flags.on_ground && living.jump_delay == 0 {
         let attributes = &living.attributes;
         jump(
@@ -178,6 +187,9 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
             omnidirectional,
             climbs_powder_snow: living.in_powder_snow && living.walks_on_powder_snow,
             player: false,
+            flying: false,
+            sprinting: false,
+            eye_height: dimensions.eye_height,
         };
         let moved = travel::travel(view, &input, body, scratch);
         dy = applied_dy(&moved.resolved, start, body.position);
@@ -196,6 +208,7 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         weaving: living.effects.weaving,
     };
     block_effects::apply(view, &context, body, Some(&mut living), actions);
+    fluid::apply_bubble_columns(view, dimensions, body, false);
     entity.living = Some(living);
     TickOutcome::default()
 }
@@ -275,23 +288,35 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
     let mut outcome = TickOutcome::default();
     let moves = item_moves(entity);
     let body = &mut entity.body;
+    fluid::update_fluid_contact(view, row.dimensions, body, true, false, false);
     let start = body.position;
     let category = row.category;
+    let floating_item = category == Category::Item && body.in_water && body.water_height > 0.1;
     let resting_item = category == Category::Item
+        && !floating_item
         && body.flags.on_ground
         && body.velocity.x * body.velocity.x + body.velocity.z * body.velocity.z <= CLIP
         && !moves;
-    let falls = match category {
-        Category::ExperienceOrb => {
-            let bounds = Aabb::of_body(body.position, mover.width, mover.height);
-            !intersects(
-                view,
-                &mover.query_entity(body),
-                bounds,
-                &mut scratch.entities,
-            )
+    let falls = if floating_item {
+        body.velocity.x *= f64::from(0.99_f32);
+        body.velocity.z *= f64::from(0.99_f32);
+        if body.velocity.y < 0.06 {
+            body.velocity.y += 5.0e-4;
         }
-        _ => true,
+        false
+    } else {
+        match category {
+            Category::ExperienceOrb => {
+                let bounds = Aabb::of_body(body.position, mover.width, mover.height);
+                !intersects(
+                    view,
+                    &mover.query_entity(body),
+                    bounds,
+                    &mut scratch.entities,
+                )
+            }
+            _ => true,
+        }
     };
     if falls {
         body.velocity.y -= gravity;
@@ -331,6 +356,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
         weaving: false,
     };
     block_effects::apply(view, &context, body, None, actions);
+    fluid::apply_bubble_columns(view, row.dimensions, body, false);
     if resting_item {
         return outcome;
     }

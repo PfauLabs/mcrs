@@ -1,7 +1,6 @@
 use core::convert::Infallible;
 use mcrs_minecraft_gui_menu::{CursorGrab, grab};
 
-use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_connection::ClientNetworkSystems;
@@ -14,8 +13,8 @@ use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_table::ItemTable;
 
 use crate::click_state::{
-    ClickOutputs, ClickState, FrameEnd, Gestures, INVENTORY, LocalStacks, OpenMenu, PendingInput,
-    ScreenEvent, ScreenPointer, key_event, play_screen_event,
+    ClickOutputs, ClickState, ContainerKeyBinds, FrameEnd, Gestures, INVENTORY, LocalStacks,
+    OpenMenu, PendingInput, ScreenEvent, ScreenPointer, key_event_with, play_screen_event,
 };
 use crate::container_draw::{ContainerLayer, container_draw};
 use crate::container_screen::{close_menu_screen, follow_open_menu, place_container_figure};
@@ -48,10 +47,11 @@ impl Plugin for InventoryClicksPlugin {
             .extend(container_backgrounds());
         app.init_resource::<ShownDragPreview>()
             .init_resource::<PendingInput>()
+            .init_resource::<ContainerKeyBinds>()
             .add_systems(
                 Update,
                 (
-                    open_inventory.run_if(input_just_pressed(INVENTORY)),
+                    open_inventory.run_if(inventory_key_just_pressed),
                     follow_open_menu,
                     follow_game_mode,
                     click_in_menu.run_if(menu_screen_kind::any_menu_screen),
@@ -137,6 +137,15 @@ fn restart_when_covered(
     }
 }
 
+fn inventory_key_just_pressed(
+    keys: Res<ButtonInput<KeyCode>>,
+    binds: Option<Res<ContainerKeyBinds>>,
+) -> bool {
+    binds
+        .map_or(Some(INVENTORY), |binds| binds.inventory)
+        .is_some_and(|code| keys.just_pressed(code))
+}
+
 fn open_inventory(
     stack: Res<ScreenStack>,
     joined: Query<(), With<JoinedGame>>,
@@ -177,6 +186,7 @@ fn click_in_menu(
     mut gestures: Gestures,
     pointer: ScreenPointer,
     stacks: LocalStacks,
+    binds: Option<Res<ContainerKeyBinds>>,
     mut items: Option<Stacks>,
     mut world_and_outputs: ParamSet<(Option<MenuTargets>, ClickOutputs)>,
     mut state: Local<ClickState<ScreenEvent>>,
@@ -201,7 +211,10 @@ fn click_in_menu(
     }
     let open = stacks.open_menu();
     let hover = pointer.hover(open.and_then(OpenMenu::geometry));
-    state.collect(&mut gestures, hover, |input| key_event(input.key_code));
+    let key_binds = binds.as_deref().copied().unwrap_or_default();
+    state.collect(&mut gestures, hover, |input| {
+        key_event_with(input.key_code, key_binds)
+    });
     gestures.skip_wheel();
     let motion = state.move_pointer(&pointer);
     let end: FrameEnd<Infallible> = match open {

@@ -23,6 +23,7 @@ mod world {
     mod block_event_wire;
     mod chunk_wire;
     mod light_update_fixtures;
+    mod sound_wire;
 }
 mod common;
 

@@ -55,15 +55,42 @@ pub fn candidates() -> Vec<PathBuf> {
     paths
 }
 
+fn prism_launcher_jar(base: &Path, id: &str) -> PathBuf {
+    base.join(format!(
+        "PrismLauncher/libraries/com/mojang/minecraft/{id}/minecraft-{id}-client.jar"
+    ))
+}
+
+#[cfg(target_os = "macos")]
+fn prism_launcher_base() -> Option<PathBuf> {
+    home().map(|home| home.join("Library/Application Support"))
+}
+
+#[cfg(windows)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the launcher directory is an operating-system location, not configuration"
+)]
+fn prism_launcher_base() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(PathBuf::from)
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn prism_launcher_base() -> Option<PathBuf> {
+    home().map(|home| home.join(".local/share"))
+}
+
+pub(crate) fn prism_launcher_dir() -> Option<PathBuf> {
+    prism_launcher_base().map(|base| base.join("PrismLauncher"))
+}
+
 #[cfg(target_os = "macos")]
 fn third_party_launcher_jars(id: &str, installed: &str) -> Vec<PathBuf> {
     let Some(home) = home() else {
         return Vec::new();
     };
     let support = home.join("Library/Application Support");
-    let mut paths = vec![support.join(format!(
-        "PrismLauncher/libraries/com/mojang/minecraft/{id}/minecraft-{id}-client.jar"
-    ))];
+    let mut paths = vec![prism_launcher_jar(&support, id)];
     for settings in ["tlauncher-2.0.properties", "legacy.properties"] {
         let Ok(text) = fs::read_to_string(support.join("tlauncher").join(settings)) else {
             continue;
@@ -78,8 +105,11 @@ fn third_party_launcher_jars(id: &str, installed: &str) -> Vec<PathBuf> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn third_party_launcher_jars(_id: &str, _installed: &str) -> Vec<PathBuf> {
-    Vec::new()
+fn third_party_launcher_jars(id: &str, _installed: &str) -> Vec<PathBuf> {
+    prism_launcher_base()
+        .map(|base| prism_launcher_jar(&base, id))
+        .into_iter()
+        .collect()
 }
 
 pub fn locate(paths: &[PathBuf], artifact: &Artifact, progress: &Progress) -> Option<Vec<u8>> {
@@ -1285,6 +1315,24 @@ mod tests {
 
     mod jar {
         use super::*;
+
+        #[test]
+        fn prism_launcher_jar_path_matches_layout() {
+            let base = Path::new("/launcher-root");
+            let id = RELEASE.id;
+            assert_eq!(
+                prism_launcher_jar(base, id),
+                base.join(format!(
+                    "PrismLauncher/libraries/com/mojang/minecraft/{id}/minecraft-{id}-client.jar"
+                ))
+            );
+            #[cfg(windows)]
+            if let Some(appdata) = std::env::var_os("APPDATA") {
+                assert!(
+                    candidates().contains(&prism_launcher_jar(Path::new(&appdata), RELEASE.id))
+                );
+            }
+        }
 
         #[test]
         fn the_font_hint_matches_the_pinned_jar() {

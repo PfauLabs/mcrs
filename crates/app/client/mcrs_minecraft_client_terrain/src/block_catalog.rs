@@ -13,7 +13,7 @@ use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_render_layout::SpriteEntry;
 use mcrs_minecraft_render_sprites::{Animation, AtlasUpdate, STILL, SpriteUpload};
 use mcrs_minecraft_render_terrain::{Upload, Uploads};
-use mcrs_minecraft_resource_set::atlas::SpriteMark;
+use mcrs_minecraft_resource_set::atlas::{SpriteMark, SpriteRegistry};
 use mcrs_minecraft_resource_set::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
 
 #[derive(Resource)]
@@ -98,6 +98,13 @@ impl BlockCatalog {
             PackLoad::Ready(pack) => Some(pack),
             _ => None,
         }
+    }
+
+    #[must_use]
+    pub fn lookup_block_sprite(&self, state: u16) -> Option<(&BlockInfo, &SpriteRegistry)> {
+        let catalog = self.catalog.as_ref()?;
+        let info = self.blocks.get(usize::from(state))?;
+        Some((info, &catalog.sprites))
     }
 
     pub(crate) fn new() -> Self {

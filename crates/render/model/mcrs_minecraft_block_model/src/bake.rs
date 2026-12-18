@@ -130,6 +130,10 @@ impl<'a> BlockModels<'a> {
         self.resolver.resolve(model).ambient_occlusion
     }
 
+    pub fn particle(&mut self, model: &str) -> String {
+        self.resolver.resolve(model).particle().sprite
+    }
+
     #[must_use]
     pub fn finish(self) -> Vec<ContentError> {
         let mut errors = self.errors;

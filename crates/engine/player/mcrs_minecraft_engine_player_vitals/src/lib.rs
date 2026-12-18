@@ -8,6 +8,7 @@ mod player_death_set;
 mod player_invulnerability;
 mod player_vitals_plugin;
 mod respawn_players;
+mod send_experience;
 mod send_health;
 mod send_kill;
 mod signal_hits;

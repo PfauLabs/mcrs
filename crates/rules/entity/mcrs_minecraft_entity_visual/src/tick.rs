@@ -39,6 +39,7 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
         return;
     };
     living.hurt_time = living.hurt_time.saturating_sub(1);
+    living.advance_swing();
     if data.is_dying() {
         living.death_time = living.death_time.saturating_add(1);
     }

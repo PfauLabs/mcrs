@@ -5,6 +5,7 @@ use crate::chunk::ChunkBlockUpdateEntry;
 use crate::game_event::GameEventKind;
 use crate::player_list::{PlayerListActions, PlayerListEntry};
 use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, SelectableRecipe};
+pub use crate::sound::{ClientboundSound, ClientboundSoundEntity, SoundHolder, SoundSource};
 use crate::trade::MerchantOffer;
 use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
@@ -661,6 +662,13 @@ impl mcrs_minecraft_protocol::Decode<'_> for ClientboundSetEquipment {
             }
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Encode, Decode)]
+pub struct ClientboundSetExperience {
+    pub experience_progress: f32,
+    pub experience_level: VarInt,
+    pub total_experience: VarInt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Encode, Decode)]

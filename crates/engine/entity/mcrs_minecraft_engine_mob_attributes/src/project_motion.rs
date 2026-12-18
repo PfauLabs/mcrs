@@ -45,6 +45,9 @@ pub(crate) fn motion_field(attribute: Attribute) -> Option<fn(&mut MotionAttribu
         Attribute::Scale => |attributes| &mut attributes.scale,
         Attribute::SneakingSpeed => |attributes| &mut attributes.sneaking_speed,
         Attribute::MovementEfficiency => |attributes| &mut attributes.movement_efficiency,
+        Attribute::WaterMovementEfficiency => {
+            |attributes| &mut attributes.water_movement_efficiency
+        }
         Attribute::Bounciness => |attributes| &mut attributes.bounciness,
         Attribute::FrictionModifier => |attributes| &mut attributes.friction_modifier,
         Attribute::AirDragModifier => |attributes| &mut attributes.air_drag_modifier,

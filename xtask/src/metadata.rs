@@ -94,7 +94,7 @@ impl Workspace {
                             package.name
                         )
                     })?
-                    .to_owned();
+                    .replace('\\', "/");
                 let dependencies = package
                     .dependencies
                     .into_iter()
@@ -158,5 +158,11 @@ mod tests {
             .collect();
         assert!(offending.is_empty(), "{offending:?}");
         assert_eq!(xtask.dir, "xtask");
+        assert!(
+            workspace
+                .packages
+                .iter()
+                .all(|package| !package.dir.contains('\\'))
+        );
     }
 }

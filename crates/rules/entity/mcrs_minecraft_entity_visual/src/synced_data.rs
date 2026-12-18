@@ -19,6 +19,7 @@ const SITTING: u8 = 1 << 0;
 
 pub const UPSIDE_DOWN_NAMES: [&str; 2] = ["Dinnerbone", "Grumm"];
 
+pub const DEFAULT_AIR_SUPPLY: i32 = 300;
 pub const FULLY_FROZEN_TICKS: i32 = 140;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +42,7 @@ impl VariantId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SyncedData {
     pub shared_flags: u8,
+    pub air_supply: i32,
     pub upside_down: bool,
     pub custom_name: Option<NameText>,
     pub name_visible: bool,
@@ -61,6 +63,7 @@ impl Default for SyncedData {
     fn default() -> Self {
         Self {
             shared_flags: 0,
+            air_supply: DEFAULT_AIR_SUPPLY,
             upside_down: false,
             custom_name: None,
             name_visible: false,
@@ -100,9 +103,25 @@ impl SyncedData {
         self.shared_flags & SPRINTING != 0
     }
 
+    pub fn set_sprinting(&mut self, sprinting: bool) {
+        if sprinting {
+            self.shared_flags |= SPRINTING;
+        } else {
+            self.shared_flags &= !SPRINTING;
+        }
+    }
+
     #[must_use]
     pub fn is_swimming(&self) -> bool {
         self.shared_flags & SWIMMING != 0
+    }
+
+    pub fn set_swimming(&mut self, swimming: bool) {
+        if swimming {
+            self.shared_flags |= SWIMMING;
+        } else {
+            self.shared_flags &= !SWIMMING;
+        }
     }
 
     #[must_use]

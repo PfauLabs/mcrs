@@ -137,7 +137,7 @@ impl Candidate for EntityView<'_> {
 
     fn experience_level(&self) -> Option<i32> {
         match self {
-            Self::Player(_) => Some(0),
+            Self::Player(player) => Some(player.experience_level),
             Self::Body { .. } => None,
         }
     }

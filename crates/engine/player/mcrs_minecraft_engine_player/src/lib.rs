@@ -13,6 +13,7 @@ mod send_own_attributes;
 pub use despawn_inbound_player::despawn_inbound_player;
 pub use dim_player_plugin::{DimPlayerPlugin, InboundDispatch};
 pub use drain_player_despawn::drain_inbound_player_despawn;
+pub use mcrs_minecraft_engine_player_flow::PlayerAutosaveSet;
 pub use movement::process_movement;
 pub use player_attributes_plugin::PlayerAttributesPlugin;
 pub use player_signal::PlayerSignal;

@@ -32,10 +32,10 @@ use mcrs_minecraft_server::{
     VanillaItemEntityPlugin,
 };
 use mcrs_minecraft_text::TextContent;
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::{Captured, Out, capture, chats, stone_items, ticks};
+use crate::support::{Captured, Out, capture, chats, replies, stone_items, ticks};
 
 const PLACER: Uuid = Uuid::from_u128(1);
 const STONE: Kind = Kind(1);
@@ -429,4 +429,193 @@ fn plc_sup_001_a_poppy_is_placed_only_where_it_can_stay() {
     ticks(&mut server, 2);
     let placed = send(&mut server, &placer, &use_on(ground, Direction::Up, 4));
     assert_eq!(placed.watcher, [format!("block_update 65 {poppy}")]);
+}
+
+#[test]
+fn fences_connect_on_placement_neighbor_updates_and_fill_setblock_commands() {
+    use crate::command::commands::load_stone_column;
+    use mcrs_minecraft_command_engine::CommandPlugin;
+    use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+    use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+
+    let mut app = host_app::make_host_app();
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins((
+        CommandPlugin::<VanillaCommands>::new(),
+        VanillaCommandsPlugin,
+        VanillaBlocksPlugin::default(),
+        VanillaEntityPhysicsPlugin,
+        VanillaItemEntityPlugin,
+        VanillaBlockPlacePlugin,
+    ));
+    let mut server = PlayServer::start(app, &[(PLACER, 4)], 0);
+    let sub_app = host_app::sub_app(&mut server.app, server.dim);
+    sub_app.init_resource::<Captured>();
+    sub_app.add_systems(Last, capture);
+    load_stone_column(&mut server);
+    let (anchor, _) = server.join(PLACER, "Placer");
+    server.load(anchor);
+    let session = server.session_of(anchor).unwrap();
+    let player = server.player(anchor);
+    let dimension = server.world().get::<InDimension>(player).unwrap().0;
+    let ground = BlockPos::new(10, 63, 8);
+    {
+        let world = server.world();
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Creative;
+        world
+            .entity_mut(dimension)
+            .insert(ColumnStreams::subscribed_to([ColumnPos::from(ground)]));
+        let mut inventory = vec![None; 41];
+        inventory[0] = Some(ItemStack::new(
+            Kind(Item::OakFence.id().number()),
+            Count::new(64).unwrap(),
+        ));
+        world.commands().entity(player).load_inventory(inventory);
+        world.flush();
+    }
+    let placer = Placer {
+        anchor,
+        player,
+        session,
+    };
+    move_to(
+        &mut server,
+        &placer,
+        ground.as_dvec3() + DVec3::new(0.5, 1.0, -2.5),
+    );
+
+    let state_of = |server: &mut PlayServer, block: &str, props: &[(&str, &str)]| {
+        let blocks = server.world().resource::<Blocks>();
+        let entry = blocks.block(block).unwrap();
+        props.iter().fold(entry.default_state_id, |state, (k, v)| {
+            entry.with_text(state, k, v).unwrap()
+        })
+    };
+    let read_at = |server: &mut PlayServer, pos: BlockPos| {
+        let world = server.world();
+        let index = world.get::<SectionIndex>(dimension).unwrap();
+        index
+            .blocks(SectionPos::from(pos))
+            .map_or(BlockStateId::AIR, |section| {
+                section.0.get(LocalPos::from(pos))
+            })
+    };
+
+    let _ = replies(
+        &mut server,
+        placer.anchor,
+        "fill 8 65 6 14 66 13 minecraft:air",
+    );
+    ticks(&mut server, 2);
+
+    let f1 = ground + IVec3::Y;
+    let f2 = f1 + IVec3::X;
+    let _ = send(&mut server, &placer, &use_on(ground, Direction::Up, 1));
+    assert_eq!(
+        read_at(&mut server, f1),
+        state_of(&mut server, "minecraft:oak_fence", &[]),
+        "single fence starts unconnected"
+    );
+
+    let _ = send(
+        &mut server,
+        &placer,
+        &use_on(ground + IVec3::X, Direction::Up, 2),
+    );
+    assert_eq!(
+        read_at(&mut server, f1),
+        state_of(&mut server, "minecraft:oak_fence", &[("east", "true")]),
+        "first fence must update to connect east when second fence is placed"
+    );
+    assert_eq!(
+        read_at(&mut server, f2),
+        state_of(&mut server, "minecraft:oak_fence", &[("west", "true")]),
+        "second fence must connect west on placement"
+    );
+
+    server
+        .world()
+        .resource_mut::<Messages<BlockSetRequest>>()
+        .write(BlockSetRequest::set(dimension, f2, BlockStateId::AIR));
+    ticks(&mut server, 3);
+    assert_eq!(
+        read_at(&mut server, f1),
+        state_of(&mut server, "minecraft:oak_fence", &[]),
+        "removing neighbor fence must disconnect f1"
+    );
+
+    let row_y = ground.y + 1;
+    let fill_cmd = format!(
+        "fill {} {} {} {} {} {} minecraft:oak_fence",
+        ground.x,
+        row_y,
+        ground.z + 2,
+        ground.x + 2,
+        row_y,
+        ground.z + 2
+    );
+    let _ = replies(&mut server, placer.anchor, &fill_cmd);
+    ticks(&mut server, 2);
+    assert_eq!(
+        read_at(&mut server, BlockPos::new(ground.x, row_y, ground.z + 2)),
+        state_of(&mut server, "minecraft:oak_fence", &[("east", "true")]),
+        "/fill west end fence must connect east"
+    );
+    assert_eq!(
+        read_at(
+            &mut server,
+            BlockPos::new(ground.x + 1, row_y, ground.z + 2)
+        ),
+        state_of(
+            &mut server,
+            "minecraft:oak_fence",
+            &[("east", "true"), ("west", "true")]
+        ),
+        "/fill middle fence must connect both east and west"
+    );
+    assert_eq!(
+        read_at(
+            &mut server,
+            BlockPos::new(ground.x + 2, row_y, ground.z + 2)
+        ),
+        state_of(&mut server, "minecraft:oak_fence", &[("west", "true")]),
+        "/fill east end fence must connect west"
+    );
+
+    let extra = BlockPos::new(ground.x + 3, row_y, ground.z + 2);
+    let set_cmd = format!(
+        "setblock {} {} {} minecraft:oak_fence",
+        extra.x, extra.y, extra.z
+    );
+    let _ = replies(&mut server, placer.anchor, &set_cmd);
+    ticks(&mut server, 2);
+    assert_eq!(
+        read_at(&mut server, extra),
+        state_of(&mut server, "minecraft:oak_fence", &[("west", "true")]),
+        "/setblock fence must connect to existing neighbor"
+    );
+    assert_eq!(
+        read_at(
+            &mut server,
+            BlockPos::new(ground.x + 2, row_y, ground.z + 2)
+        ),
+        state_of(
+            &mut server,
+            "minecraft:oak_fence",
+            &[("east", "true"), ("west", "true")]
+        ),
+        "existing neighbor must connect east to /setblock fence"
+    );
+
+    let explicit_cmd = format!(
+        "setblock {} {} {} minecraft:oak_fence[west=false]",
+        extra.x, extra.y, extra.z
+    );
+    let _ = replies(&mut server, placer.anchor, &explicit_cmd);
+    ticks(&mut server, 2);
+    assert_eq!(
+        read_at(&mut server, extra),
+        state_of(&mut server, "minecraft:oak_fence", &[]),
+        "/setblock explicit property must override auto-connection"
+    );
 }

@@ -311,7 +311,7 @@ impl DeferredParams<'_> {
         let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
             label: Some("forward"),
             color_attachments: &color_attachments,
-            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Discard)),
+            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
             timestamp_writes: self.render_timestamps(PassSlot::Forward),
             occlusion_query_set: None,
             multiview_mask: None,

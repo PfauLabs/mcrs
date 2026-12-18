@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use mcrs_voxel::BlockStateId;
 
-use crate::{Aabb, BlockFlags, BlockMotion, InsideEffect, PathType, Shape};
+use crate::{Aabb, BlockFlags, BlockMotion, InsideEffect, PathType, Shape, StateFluid};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ShapeId(pub(crate) u32);
@@ -25,6 +25,7 @@ pub struct StateCollision {
     pub inside_shape: InsideShape,
     pub motion: BlockMotion,
     pub path: PathType,
+    pub fluid: StateFluid,
 }
 
 const _: () = assert!(size_of::<StateCollision>() == 44);
@@ -37,6 +38,7 @@ impl StateCollision {
         inside_shape: InsideShape::FullCube,
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
+        fluid: StateFluid::EMPTY,
     };
 
     #[must_use]

@@ -10,6 +10,12 @@ pub struct Body {
     pub support_missed: bool,
     pub fall_distance: f64,
     pub stuck: DVec3,
+    pub in_water: bool,
+    pub in_lava: bool,
+    pub eyes_in_water: bool,
+    pub eyes_in_lava: bool,
+    pub water_height: f64,
+    pub lava_height: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

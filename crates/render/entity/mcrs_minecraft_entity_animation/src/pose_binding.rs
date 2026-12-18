@@ -47,12 +47,18 @@ impl PoseBinding {
         }
     }
 
-    #[must_use]
-    pub fn model_transforms(&self, geometry: &BakedGeometry, pose: &Pose) -> Vec<Affine3A> {
-        let mut poses = Vec::with_capacity(geometry.bones.len());
-        self.bone_poses(geometry, pose, &mut poses);
-        let mut transforms: Vec<Affine3A> = Vec::with_capacity(geometry.bones.len());
-        for ((bone, bone_pose), rig_bone) in geometry.bones.iter().zip(&poses).zip(&self.rig_bones)
+    pub fn model_transforms_into(
+        &self,
+        geometry: &BakedGeometry,
+        pose: &Pose,
+        poses: &mut Vec<BonePose>,
+        transforms: &mut Vec<Affine3A>,
+    ) {
+        self.bone_poses(geometry, pose, poses);
+        transforms.clear();
+        transforms.reserve(geometry.bones.len());
+        for ((bone, bone_pose), rig_bone) in
+            geometry.bones.iter().zip(poses.iter()).zip(&self.rig_bones)
         {
             let parent = bone
                 .parent
@@ -72,6 +78,13 @@ impl PoseBinding {
             };
             transforms.push(transform);
         }
+    }
+
+    #[must_use]
+    pub fn model_transforms(&self, geometry: &BakedGeometry, pose: &Pose) -> Vec<Affine3A> {
+        let mut poses = Vec::with_capacity(geometry.bones.len());
+        let mut transforms = Vec::with_capacity(geometry.bones.len());
+        self.model_transforms_into(geometry, pose, &mut poses, &mut transforms);
         transforms
     }
 }

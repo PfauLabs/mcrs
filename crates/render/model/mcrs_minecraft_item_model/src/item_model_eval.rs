@@ -204,8 +204,8 @@ impl Evaluator<'_> {
                 data.and_then(|data| data.flag(*index)).unwrap_or(false)
             }
             ConditionProperty::Component(matches) => self.component_matches(matches),
-            ConditionProperty::UsingItem
-            | ConditionProperty::Selected
+            ConditionProperty::UsingItem => self.context.using_item,
+            ConditionProperty::Selected
             | ConditionProperty::Carried
             | ConditionProperty::ExtendedView
             | ConditionProperty::KeybindDown { .. }
@@ -256,8 +256,8 @@ impl Evaluator<'_> {
                         .any(|when| self.case_matches(when, component, wire))
                 })
             }
-            SelectSwitch::MainHand { .. }
-            | SelectSwitch::LocalTime { .. }
+            SelectSwitch::MainHand { cases } => position(cases, &self.context.main_hand),
+            SelectSwitch::LocalTime { .. }
             | SelectSwitch::ContextEntityType { .. }
             | SelectSwitch::ContextDimension { .. } => None,
         }
@@ -301,9 +301,26 @@ impl Evaluator<'_> {
                 data.and_then(|data| data.float(*index)).unwrap_or(0.0)
             }
             RangeProperty::BundleFullness => self.stack.bundle_weight(),
+            RangeProperty::CrossbowPull => {
+                if !self.context.using_item || self.context.use_duration == 0 {
+                    0.0
+                } else {
+                    (self.context.use_ticks as f32 / self.context.use_duration as f32)
+                        .clamp(0.0, 1.0)
+                }
+            }
+            RangeProperty::UseDuration { remaining } => {
+                if !self.context.using_item {
+                    0.0
+                } else if *remaining {
+                    self.context
+                        .use_duration
+                        .saturating_sub(self.context.use_ticks) as f32
+                } else {
+                    self.context.use_ticks as f32
+                }
+            }
             RangeProperty::Cooldown
-            | RangeProperty::CrossbowPull
-            | RangeProperty::UseDuration { .. }
             | RangeProperty::UseCycle { .. }
             | RangeProperty::Time { .. }
             | RangeProperty::Compass { .. } => 0.0,

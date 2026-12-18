@@ -16,6 +16,7 @@ use mcrs_minecraft_mesh_format::pack::MODEL_STEPS;
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
 use mcrs_minecraft_model_file::block_state_file::Variant;
+use mcrs_minecraft_model_file::model_resolver::MISSING_TEXTURE;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_resource_set::atlas::{Opacity, SpriteRegistry};
 use mcrs_minecraft_resource_set::bake_error::BakeError;
@@ -117,6 +118,14 @@ pub(crate) fn build_one(
         Some(variant) => models.ambient_occlusion(&variant.model),
         None => false,
     };
+    let particle = first.first().and_then(|variant| {
+        let sprite = models.particle(&variant.model);
+        if sprite == MISSING_TEXTURE {
+            return None;
+        }
+        let interned = sprites.intern(set, &sprite).ok()?;
+        Some((interned, particle_tint_of(block, state)))
+    });
 
     let fixed: Vec<&Variant> = match (varies, parts.source) {
         (true, PartSource::Multipart) => parts
@@ -190,6 +199,7 @@ pub(crate) fn build_one(
         light,
         ambient_occlusion: model_ambient_occlusion && emission == 0 && !shapes_only,
         variants,
+        particle,
     })
 }
 
@@ -487,6 +497,14 @@ fn face_group(positions: &[Vec3; 4]) -> Option<u8> {
         .iter()
         .position(|&[x, z]| normal.dot(Vec3::new(x, 0.0, z).normalize()) >= 1.0 - 1e-4)?;
     Some(Direction::ALL.len() as u8 + diagonal as u8)
+}
+
+fn particle_tint_of(block: Block, state: &BlockStateKey) -> Tint {
+    match block {
+        Block::GrassBlock | Block::WaterCauldron | Block::PottedFern => Tint::None,
+        Block::Water => Tint::Water,
+        _ => tint_of(state, Some(0)),
+    }
 }
 
 fn tint_of(state: &BlockStateKey, layer: Option<u32>) -> Tint {
@@ -969,6 +987,46 @@ mod tests {
         assert!(
             shapes.iter().all(|shape| shape.cube.is_some()),
             "each turn of the grass block is still a cube"
+        );
+    }
+
+    #[test]
+    fn block_particle_uses_model_particle_texture_and_untints_grass_block() {
+        let corpus = crate::block_catalog::corpus();
+        let pack = ResourceSet::corpus().unwrap();
+        let mut models = BlockModels::new(pack);
+        let mut sprites = SpriteRegistry::default();
+        let dirt_sprite = sprites.intern(pack, "minecraft:block/dirt").unwrap();
+        let oak_log_sprite = sprites.intern(pack, "minecraft:block/oak_log").unwrap();
+        let mut bake_with = |name: &str| {
+            let id = corpus.default_state(name).unwrap();
+            let state = crate::block_state_key::state_key(corpus, id).unwrap();
+            let block = corpus
+                .block_index(id)
+                .and_then(Block::from_id)
+                .expect("known block");
+            super::build_one(
+                &mut models,
+                block,
+                &state,
+                &PropertyTable::of_block(&corpus.owner(id).unwrap().properties),
+                corpus.state(id),
+                corpus.shape(corpus.state(id).occlusion_shape),
+                &mut sprites,
+            )
+            .unwrap()
+        };
+
+        let grass = bake_with("minecraft:grass_block");
+        assert_eq!(grass.particle, Some((dirt_sprite, super::Tint::None)));
+
+        let oak_log = bake_with("minecraft:oak_log");
+        assert_eq!(oak_log.particle, Some((oak_log_sprite, super::Tint::None)));
+
+        let oak_leaves = bake_with("minecraft:oak_leaves");
+        assert_eq!(
+            oak_leaves.particle.map(|(_, tint)| tint),
+            Some(super::Tint::Foliage)
         );
     }
 }

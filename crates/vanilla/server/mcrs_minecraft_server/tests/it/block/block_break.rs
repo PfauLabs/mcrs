@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_item::{Dropped, HolderCommandsExt};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::{RegistrySnapshot, install_item_table};
@@ -24,13 +24,14 @@ use mcrs_minecraft_engine_section::{
     BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::{Count, Kind};
+use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -1735,4 +1736,138 @@ fn loot_out_003_no_item_entity_appears_while_block_drops_is_off() {
     break_at(&mut server, GameMode::Survival, dandelion, NEAR);
 
     assert_eq!(item_entities(&mut server), []);
+}
+
+fn world_block_at(server: &mut PlayServer, breaker: &Breaker, pos: BlockPos) -> BlockStateId {
+    let world = server.world();
+    let index = world.get::<SectionIndex>(breaker.dimension).unwrap();
+    index
+        .blocks(SectionPos::from(pos))
+        .map_or(BlockStateId::AIR, |section| {
+            section.0.get(LocalPos::from(pos))
+        })
+}
+
+fn give_held_tool(server: &mut PlayServer, breaker: &Breaker, item: Item) {
+    let player = server.player(breaker.anchor);
+    let stack = ItemStack::new(Kind(item.id().number()), Count::new(1).unwrap());
+    let world = server.world();
+    let mut inventory = vec![None; 41];
+    inventory[0] = Some(stack);
+    world.commands().entity(player).load_inventory(inventory);
+    world.entity_mut(player).insert(Selected(0));
+    world.flush();
+}
+
+#[test]
+fn held_tools_break_blocks_at_tool_speed_drop_items_and_player_picks_them_up() {
+    let cases = [
+        (
+            "minecraft:cobblestone",
+            Item::DiamondPickaxe,
+            8,
+            Item::Cobblestone,
+        ),
+        (
+            "minecraft:diamond_ore",
+            Item::DiamondPickaxe,
+            12,
+            Item::Diamond,
+        ),
+        ("minecraft:oak_log", Item::DiamondAxe, 8, Item::OakLog),
+    ];
+    for (block_name, tool, dig_ticks, expected_drop) in cases {
+        let mut server = looting_server();
+        let state = default_state(&mut server, block_name);
+        let breaker = digger_at(&mut server, state, NEAR);
+        let stone = default_state(&mut server, STONE);
+        for dx in -2..=2 {
+            for dz in -2..=2 {
+                place(
+                    &mut server,
+                    &breaker,
+                    BlockPos::new(NEAR.x + dx, NEAR.y - 1, NEAR.z + dz),
+                    stone,
+                );
+            }
+        }
+        give_held_tool(&mut server, &breaker, tool);
+        let player = server.player(breaker.anchor);
+        server
+            .world()
+            .get_mut::<Transform>(player)
+            .unwrap()
+            .translation = DVec3::new(
+            f64::from(NEAR.x) + 0.5,
+            f64::from(NEAR.y),
+            f64::from(NEAR.z) - 2.6,
+        );
+
+        server.queue(breaker.anchor, &start_action(NEAR, 1));
+        ticks(&mut server, dig_ticks);
+        server.queue(
+            breaker.anchor,
+            &action(PlayerAction::StopDestroyBlock, NEAR, 2),
+        );
+        ticks(&mut server, 2);
+
+        assert_eq!(
+            world_block_at(&mut server, &breaker, NEAR),
+            BlockStateId::AIR,
+            "{block_name} with {tool:?} should break on StopDestroyBlock"
+        );
+        let dropped = item_entities(&mut server);
+        assert_eq!(
+            dropped,
+            one(expected_drop),
+            "{block_name} with {tool:?} should drop {expected_drop:?}"
+        );
+
+        ticks(&mut server, 12);
+        let player = server.player(breaker.anchor);
+        server
+            .world()
+            .get_mut::<Transform>(player)
+            .unwrap()
+            .translation = DVec3::new(
+            f64::from(NEAR.x) + 0.5,
+            f64::from(NEAR.y),
+            f64::from(NEAR.z) + 0.5,
+        );
+        ticks(&mut server, 4);
+
+        assert_eq!(
+            item_entities(&mut server),
+            [],
+            "{expected_drop:?} should be picked up"
+        );
+        let world = server.world();
+        let slots = world.get::<Slots>(player).unwrap();
+        let picked = (0..41).any(|index| {
+            slots.get(index).is_some_and(|entity| {
+                world.get::<Kind>(entity).copied() == Some(Kind(expected_drop.id().number()))
+            })
+        });
+        assert!(
+            picked,
+            "{expected_drop:?} should now be in player inventory"
+        );
+    }
+
+    let mut bare = looting_server();
+    let cobble = default_state(&mut bare, "minecraft:cobblestone");
+    let breaker = digger_at(&mut bare, cobble, NEAR);
+    bare.queue(breaker.anchor, &start_action(NEAR, 1));
+    ticks(&mut bare, 8);
+    bare.queue(
+        breaker.anchor,
+        &action(PlayerAction::StopDestroyBlock, NEAR, 2),
+    );
+    ticks(&mut bare, 2);
+    assert_eq!(
+        world_block_at(&mut bare, &breaker, NEAR),
+        cobble,
+        "bare hand must not break cobblestone in 8 ticks"
+    );
+    assert_eq!(item_entities(&mut bare), []);
 }

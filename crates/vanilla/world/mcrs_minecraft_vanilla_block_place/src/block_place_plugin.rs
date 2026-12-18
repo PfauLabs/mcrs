@@ -223,6 +223,12 @@ fn place_blocks(
                 .filter(|(_, mode, ..)| mode.0 != GameMode::Spectator)
                 .map(|(transform, _, body)| body_of(transform, body.dimensions()));
             let spots = ((clicked, clicked_state), (adjacent, adjacent_state));
+            let connect = |pos, state| {
+                support.as_deref().map_or(state, |support| {
+                    let read = |at| block_at(&placed, at).unwrap_or(void_air);
+                    support.connect_state(state, pos, read)
+                })
+            };
             let can_stay = |pos, state| {
                 support.as_deref().is_none_or(|support| {
                     let read = |at| block_at(&placed, at).unwrap_or(void_air);
@@ -234,6 +240,7 @@ fn place_blocks(
                 &placer,
                 &click,
                 spots,
+                connect,
                 can_stay,
                 others,
                 heights,
@@ -279,6 +286,7 @@ fn place(
     placer: &Placer,
     click: &Click,
     (clicked, adjacent): ((BlockPos, BlockStateId), (BlockPos, Option<BlockStateId>)),
+    connect: impl FnOnce(BlockPos, BlockStateId) -> BlockStateId,
     can_stay: impl FnOnce(BlockPos, BlockStateId) -> bool,
     mut others: impl Iterator<Item = Aabb>,
     (lowest, highest): (i32, i32),
@@ -303,6 +311,7 @@ fn place(
         return None;
     }
     let state = placed_state(definitions, placer.held, click, replaced)?;
+    let state = connect(target, state);
     if !can_stay(target, state) {
         return None;
     }
@@ -438,6 +447,7 @@ mod tests {
             &placer,
             &click,
             spots,
+            |_, state| state,
             |_, _| true,
             std::iter::empty(),
             (-64, 320),

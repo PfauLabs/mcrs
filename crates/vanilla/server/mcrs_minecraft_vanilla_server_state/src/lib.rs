@@ -5,6 +5,5 @@ mod list;
 mod plugin;
 mod tick;
 mod time;
-mod weather;
 
 pub use plugin::{ServerStateCommandsPlugin, ServerStatePlugin};

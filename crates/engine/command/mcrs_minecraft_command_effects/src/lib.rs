@@ -16,6 +16,7 @@ pub use command_output::{CommandOutput, Feedback};
 pub use command_tree_builder::CommandTreeBuilder;
 pub use effect_queue::{ApplyNext, EffectQueue};
 pub use handlers::{CommandHandlers, Handlers, ModifierHandlers};
+pub use mcrs_minecraft_engine_player_flow::ExperienceOrder;
 pub use operator_broadcast::OperatorBroadcast;
 pub use registrar::{
     ArgumentNode, CommandRegistrar, LiteralNode, NodeRef, Placement, RegistrationError,

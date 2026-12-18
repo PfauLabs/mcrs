@@ -18,4 +18,10 @@ pub fn same_bits(a: &Body, b: &Body) -> bool {
         && a.flags == b.flags
         && a.support == b.support
         && a.support_missed == b.support_missed
+        && a.in_water == b.in_water
+        && a.in_lava == b.in_lava
+        && a.eyes_in_water == b.eyes_in_water
+        && a.eyes_in_lava == b.eyes_in_lava
+        && a.water_height.to_bits() == b.water_height.to_bits()
+        && a.lava_height.to_bits() == b.lava_height.to_bits()
 }

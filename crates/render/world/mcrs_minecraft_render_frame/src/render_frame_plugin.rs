@@ -7,6 +7,7 @@ use bevy::shader::{Shader, load_shader_library};
 
 use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 
+use crate::camera_medium::{ActiveCameraMedium, CameraWorldPosition, UnderwaterOverlayActive};
 use crate::camera_origin::CameraOrigin;
 use crate::render_path::RenderPath;
 use crate::terrain_shade::TerrainShade;
@@ -37,11 +38,16 @@ impl Plugin for RenderFramePlugin {
             }
         }
 
-        app.init_resource::<CameraOrigin>()
+        app.init_resource::<ActiveCameraMedium>()
+            .init_resource::<CameraWorldPosition>()
+            .init_resource::<UnderwaterOverlayActive>()
+            .init_resource::<CameraOrigin>()
             .init_resource::<TerrainShade>()
             .init_resource::<Brightness>()
             .init_resource::<ImprovedTransparency>()
             .init_resource::<ImprovedFog>()
+            .add_plugins(ExtractResourcePlugin::<ActiveCameraMedium>::default())
+            .add_plugins(ExtractResourcePlugin::<UnderwaterOverlayActive>::default())
             .add_plugins(ExtractResourcePlugin::<CameraOrigin>::default())
             .add_plugins(ExtractResourcePlugin::<TerrainShade>::default())
             .add_plugins(ExtractResourcePlugin::<Brightness>::default())

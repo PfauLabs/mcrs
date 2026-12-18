@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player_flow::DepartureRequests;
-use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerFileState};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_game_mode::PlayerGameMode;
@@ -48,6 +48,7 @@ type PlayerRow = (
     &'static PlayerGameMode,
     PlayerBody,
     Option<&'static Vitals>,
+    Option<&'static PlayerFileState>,
 );
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -306,7 +307,9 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
         .get_or_insert_with(|| world.query_filtered::<PlayerRow, With<Player>>());
     let requests = world.get_resource::<DepartureRequests>();
     buffers.player_entries.clear();
-    for (entity, &Owner(session), profile, transform, mode, body, vitals) in players.iter(world) {
+    for (entity, &Owner(session), profile, transform, mode, body, vitals, file_state) in
+        players.iter(world)
+    {
         let dimension = requests
             .and_then(|requests| requests.destination(entity))
             .and_then(|key| dimensions.iter().position(|entry| entry.key == *key))
@@ -324,6 +327,8 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
             mode: mode.0,
             dimensions: body.dimensions(),
             has_health: vitals.is_none_or(Vitals::has_health),
+            experience_level: file_state.map_or(0, |s| s.xp_level),
+            experience_points: file_state.map_or(0, PlayerFileState::xp_points_in_level),
         });
     }
     if let Some(foreign) = world.get_resource::<ForeignPlayers>() {
@@ -341,6 +346,8 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
                 mode: row.mode,
                 dimensions: row.dimensions,
                 has_health: row.has_health,
+                experience_level: row.experience_level,
+                experience_points: row.experience_points,
             });
         }
     }

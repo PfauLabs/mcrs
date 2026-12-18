@@ -512,3 +512,138 @@ impl Default for PlayerFileState {
         }
     }
 }
+
+#[must_use]
+pub fn xp_needed_for_next_level(level: i32) -> i32 {
+    if level >= 30 {
+        112_i32.saturating_add(level.saturating_sub(30).saturating_mul(9))
+    } else if level >= 15 {
+        37_i32.saturating_add(level.saturating_sub(15).saturating_mul(5))
+    } else {
+        7_i32.saturating_add(level.max(0).saturating_mul(2))
+    }
+}
+
+impl PlayerFileState {
+    #[must_use]
+    pub fn xp_needed_for_next_level(&self) -> i32 {
+        xp_needed_for_next_level(self.xp_level)
+    }
+
+    #[must_use]
+    pub fn xp_points_in_level(&self) -> i32 {
+        let needed = self.xp_needed_for_next_level();
+        (self.xp_progress.clamp(0.0, 1.0) * needed as f32) as i32
+    }
+
+    pub fn give_experience_points(&mut self, points: i32) {
+        if points == 0 {
+            return;
+        }
+        self.xp_progress += points as f32 / self.xp_needed_for_next_level() as f32;
+        self.xp_total = self.xp_total.saturating_add(points).max(0);
+        while self.xp_progress < 0.0 {
+            let remainder = self.xp_progress * self.xp_needed_for_next_level() as f32;
+            if self.xp_level > 0 {
+                self.give_experience_levels(-1);
+                self.xp_progress = 1.0 + remainder / self.xp_needed_for_next_level() as f32;
+            } else {
+                self.give_experience_levels(-1);
+                self.xp_progress = 0.0;
+            }
+        }
+        while self.xp_progress >= 1.0 {
+            self.xp_progress = (self.xp_progress - 1.0) * self.xp_needed_for_next_level() as f32;
+            self.give_experience_levels(1);
+            self.xp_progress /= self.xp_needed_for_next_level() as f32;
+        }
+        if !self.xp_progress.is_finite() || self.xp_progress < 0.0 {
+            self.xp_progress = 0.0;
+        } else if self.xp_progress >= 1.0 {
+            self.xp_progress = 1.0 - f32::EPSILON;
+        }
+    }
+
+    pub fn give_experience_levels(&mut self, levels: i32) {
+        self.xp_level = self.xp_level.saturating_add(levels);
+        if self.xp_level < 0 {
+            self.xp_level = 0;
+            self.xp_progress = 0.0;
+            self.xp_total = 0;
+        }
+    }
+
+    pub fn set_experience_points(&mut self, points: i32) -> bool {
+        let needed = self.xp_needed_for_next_level();
+        if points < 0 || points > needed {
+            return false;
+        }
+        self.xp_progress = (points as f32 / needed as f32).clamp(0.0, 1.0);
+        self.xp_total = total_xp_for(self.xp_level, points);
+        true
+    }
+
+    pub fn set_experience_levels(&mut self, level: i32) {
+        self.xp_level = level.max(0);
+        let points = self.xp_points_in_level();
+        self.xp_total = total_xp_for(self.xp_level, points);
+    }
+}
+
+fn total_xp_for(level: i32, points: i32) -> i32 {
+    let mut total = 0_i32;
+    for l in 0..level.max(0) {
+        total = total.saturating_add(xp_needed_for_next_level(l));
+    }
+    total.saturating_add(points.max(0))
+}
+
+#[cfg(test)]
+mod xp_tests {
+    use super::*;
+
+    #[test]
+    fn xp_curve_matches_vanilla_breakpoints() {
+        assert_eq!(xp_needed_for_next_level(0), 7);
+        assert_eq!(xp_needed_for_next_level(1), 9);
+        assert_eq!(xp_needed_for_next_level(14), 35);
+        assert_eq!(xp_needed_for_next_level(15), 37);
+        assert_eq!(xp_needed_for_next_level(29), 107);
+        assert_eq!(xp_needed_for_next_level(30), 112);
+        assert_eq!(xp_needed_for_next_level(31), 121);
+    }
+
+    #[test]
+    fn give_points_crosses_levels_up_and_down_cleanly() {
+        let mut state = PlayerFileState::default();
+        state.give_experience_points(4);
+        assert_eq!(state.xp_level, 0);
+        assert!((state.xp_progress - 4.0 / 7.0).abs() < 1e-5);
+        assert_eq!(state.xp_total, 4);
+
+        state.give_experience_points(3);
+        assert_eq!(state.xp_level, 1);
+        assert!(state.xp_progress.abs() < 1e-5);
+        assert_eq!(state.xp_total, 7);
+
+        state.give_experience_points(14);
+        assert_eq!(state.xp_level, 2);
+        assert!((state.xp_progress - 5.0 / 11.0).abs() < 1e-5);
+        assert_eq!(state.xp_total, 21);
+
+        state.give_experience_points(-100);
+        assert_eq!(state.xp_level, 0);
+        assert_eq!(state.xp_progress, 0.0);
+        assert_eq!(state.xp_total, 0);
+    }
+
+    #[test]
+    fn set_points_rejects_above_level_capacity() {
+        let mut state = PlayerFileState::default();
+        assert!(!state.set_experience_points(8));
+        assert!(state.set_experience_points(5));
+        assert!((state.xp_progress - 5.0 / 7.0).abs() < 1e-5);
+        state.set_experience_levels(3);
+        assert_eq!(state.xp_level, 3);
+    }
+}

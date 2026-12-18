@@ -224,6 +224,10 @@ fn motion_attributes(
         scale: value(Attribute::Scale, current.scale),
         sneaking_speed: value(Attribute::SneakingSpeed, current.sneaking_speed),
         movement_efficiency: value(Attribute::MovementEfficiency, current.movement_efficiency),
+        water_movement_efficiency: value(
+            Attribute::WaterMovementEfficiency,
+            current.water_movement_efficiency,
+        ),
         bounciness: value(Attribute::Bounciness, current.bounciness),
         friction_modifier: value(Attribute::FrictionModifier, current.friction_modifier),
         air_drag_modifier: value(Attribute::AirDragModifier, current.air_drag_modifier),

@@ -23,6 +23,7 @@ use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
+use mcrs_minecraft_collision_world::fluid_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::MovePath;
@@ -32,6 +33,7 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::applied_dy;
 use mcrs_minecraft_entity_tick::block_effects;
 use mcrs_minecraft_entity_tick::block_effects::EffectContext;
+use mcrs_minecraft_entity_tick::fluid;
 use mcrs_minecraft_entity_tick::jump;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::TravelInput;
@@ -45,6 +47,7 @@ const JUMP_DELAY: u8 = 10;
 const FLIGHT_WINDOW: u8 = 7;
 const WORLD_EDGE: f64 = 2.999_999_9e7;
 const FLIGHT_IMPULSE: f32 = 3.0;
+const SWIM_AMOUNT_STEP: f32 = 0.09;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerInput {
@@ -68,6 +71,15 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     let keys = input.keys;
     let facts = input.facts;
     let yaw = input.rotation.yaw;
+    let dimensions = out.attributes.player_dimensions(out.pose);
+    fluid::update_fluid_contact(
+        view,
+        dimensions,
+        &mut out.body,
+        !(start.flight0 || facts.spectator),
+        true,
+        facts.ultrawarm,
+    );
     if facts.spectator || facts.passenger {
         out.body.flags.on_ground = false;
     }
@@ -79,11 +91,35 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     }
     let sprint = sprint_state(start, out, &keys, &facts, move_input.forward);
     let flight = flight_steps(view, side, start, out, input, sprint);
+    let feet_in_water = fluid::is_water_at(
+        view.world,
+        &view.tables.collision,
+        block_at(out.body.position),
+    );
+    out.swimming = if flight || facts.passenger {
+        false
+    } else if out.swimming {
+        sprint && out.body.in_water
+    } else {
+        sprint && out.body.eyes_in_water && feet_in_water
+    };
     out.jump_delay = out.jump_delay.saturating_sub(1);
     zero_small_speeds(&mut out.body.velocity);
     let attributes = out.attributes;
     let mut body = out.body;
-    player_jump(view, out, &mut body, &keys, flight, sprint, yaw);
+    player_jump(
+        view,
+        out,
+        &mut body,
+        &keys,
+        flight,
+        sprint,
+        yaw,
+        dimensions.eye_height,
+    );
+    if out.swimming && !flight && !facts.passenger {
+        apply_swim_pitch(view, &mut body, input.rotation.pitch, keys.jump);
+    }
     if out.effects.slow_falling || out.effects.levitation.is_some() {
         body.fall_distance = 0.0;
     }
@@ -108,6 +144,9 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
         omnidirectional: false,
         climbs_powder_snow: false,
         player: true,
+        flying: flight,
+        sprinting: sprint,
+        eye_height: dimensions.eye_height,
     };
     let kept_y = body.velocity.y;
     let moved = travel::travel(view, &travel_input, &mut body, scratch);
@@ -129,6 +168,7 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
         weaving: out.effects.weaving,
     };
     block_effects::apply(view, &context, &mut body, None, actions);
+    fluid::apply_bubble_columns(view, dimensions, &mut body, flight);
     let flight_end = flight && !(body.flags.on_ground && !facts.spectator);
     body.position.x = body.position.x.clamp(-WORLD_EDGE, WORLD_EDGE);
     body.position.z = body.position.z.clamp(-WORLD_EDGE, WORLD_EDGE);
@@ -147,6 +187,12 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
         passenger: facts.passenger,
     };
     out.pose = select_pose(view, &pose_inputs, scratch);
+    out.prev_swim_amount = start.swim_amount;
+    out.swim_amount = if out.pose == Pose::Swimming {
+        (start.swim_amount + SWIM_AMOUNT_STEP).min(1.0)
+    } else {
+        (start.swim_amount - SWIM_AMOUNT_STEP).max(0.0)
+    };
     out.shift0 = keys.shift;
     out.jump0 = keys.jump;
     out.forward0 = move_input.forward;
@@ -221,6 +267,10 @@ pub fn zero_small_speeds(velocity: &mut DVec3) {
     }
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "jump needs the view, player state, body, keys, flight, sprint, yaw and eye height"
+)]
 fn player_jump<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     out: &mut PlayerState,
@@ -229,9 +279,18 @@ fn player_jump<W: CollisionWorld, B: BodyView>(
     flight: bool,
     sprint: bool,
     yaw: f32,
+    eye_height: f32,
 ) {
     if !keys.jump || flight {
         out.jump_delay = 0;
+        return;
+    }
+    let threshold = fluid::fluid_jump_threshold(eye_height);
+    let swim_water = body.in_water && (!body.flags.on_ground || body.water_height > threshold);
+    let swim_lava =
+        !swim_water && body.in_lava && (!body.flags.on_ground || body.lava_height > threshold);
+    if swim_water || swim_lava {
+        body.velocity.y += fluid::FLUID_JUMP_IMPULSE;
         return;
     }
     if !body.flags.on_ground || out.jump_delay != 0 {
@@ -246,6 +305,26 @@ fn player_jump<W: CollisionWorld, B: BodyView>(
         sprint.then_some(yaw),
     );
     out.jump_delay = JUMP_DELAY;
+}
+
+fn apply_swim_pitch<W: CollisionWorld, B: BodyView>(
+    view: View<'_, W, B>,
+    body: &mut mcrs_minecraft_motion_state::Body,
+    pitch: f32,
+    jump_held: bool,
+) {
+    let angle = trig::radians_from_degrees(pitch);
+    let look_y = -f64::from(Sine::Nearest.sin(angle));
+    let rate = if look_y < -0.2 { 0.085 } else { 0.06 };
+    let above = block_at(DVec3::new(
+        body.position.x,
+        body.position.y + 1.0 - 0.1,
+        body.position.z,
+    ));
+    let has_fluid_above = fluid_at(view.world, &view.tables.collision, above).is_some();
+    if look_y <= 0.0 || jump_held || has_fluid_above {
+        body.velocity.y += (look_y - body.velocity.y) * rate;
+    }
 }
 
 fn air_speed(flight: bool, sprint: bool, flight_speed: f32) -> f32 {
@@ -289,7 +368,7 @@ fn input_vector(keys: &Keys, state: &PlayerState, facts: &PlayerFacts) -> MoveIn
         left *= state.item_use.speed_multiplier;
         forward *= state.item_use.speed_multiplier;
     }
-    let crawling = state.pose == Pose::Swimming && !state.swimming;
+    let crawling = state.pose == Pose::Swimming && !state.body.in_water;
     if state.crouching || crawling {
         let factor = state.attributes.sneaking_speed as f32;
         left *= factor;
@@ -351,12 +430,18 @@ fn sprint_state(
     if start.shift0 || keys.back || out.item_use.slows() {
         out.sprint_timer = 0;
     }
-    let crawling = out.pose == Pose::Swimming && !out.swimming;
+    let crawling = out.pose == Pose::Swimming && !out.body.in_water;
     let allowed = !out.effects.blindness && (facts.fed || out.may_fly);
     let moving = forward > CLIP as f32;
+    let wading = out.body.in_water && !out.body.eyes_in_water;
     let mut sprint = start.sprint0;
-    let may_start =
-        !sprint && moving && allowed && !out.item_use.slows() && !out.crouching && !crawling;
+    let may_start = !sprint
+        && moving
+        && allowed
+        && !out.item_use.slows()
+        && !out.crouching
+        && !crawling
+        && !wading;
     if may_start {
         if !forward_before {
             if out.sprint_timer > 0 {
@@ -369,10 +454,17 @@ fn sprint_state(
             sprint = true;
         }
     }
-    if sprint && !out.swimming {
-        let blocked = start.body.flags.horizontal_collision && !start.body.flags.minor_collision;
-        if !allowed || !moving || blocked {
-            sprint = false;
+    if sprint {
+        if out.swimming {
+            if !allowed || !moving || out.item_use.slows() {
+                sprint = false;
+            }
+        } else {
+            let blocked =
+                start.body.flags.horizontal_collision && !start.body.flags.minor_collision;
+            if !allowed || !moving || blocked || wading {
+                sprint = false;
+            }
         }
     }
     sprint
@@ -433,6 +525,7 @@ pub struct PlayerFacts {
     pub spin_attack: bool,
     pub fed: bool,
     pub sprint_window: u8,
+    pub ultrawarm: bool,
 }
 
 impl Default for PlayerFacts {
@@ -446,6 +539,7 @@ impl Default for PlayerFacts {
             spin_attack: false,
             fed: true,
             sprint_window: 7,
+            ultrawarm: false,
         }
     }
 }

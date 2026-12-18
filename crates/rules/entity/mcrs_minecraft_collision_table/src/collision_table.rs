@@ -8,9 +8,12 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::BlockMotion;
+use mcrs_minecraft_collision_shape::BubbleColumnKind;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::FluidKind;
+use mcrs_minecraft_collision_shape::StateFluid;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::TagKey;
@@ -86,10 +89,27 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
         if flags.contains(BlockFlags::FALL_DAMAGE_RESETTING) {
             flags |= BlockFlags::INSIDE_ACTION;
         }
+        let mut state_fluid = StateFluid::EMPTY;
         if let Some(fluid) = state.fluid {
             flags |= BlockFlags::FLUID | BlockFlags::COARSE_NEAR;
-            if fluid.fluid == Fluid::Water.id() {
+            let kind = if fluid.fluid == Fluid::Water.id() {
                 flags |= BlockFlags::WATER;
+                Some(FluidKind::Water)
+            } else if fluid.fluid == Fluid::Lava.id() {
+                Some(FluidKind::Lava)
+            } else {
+                None
+            };
+            if let Some(kind) = kind {
+                let bubble_column = if path == "bubble_column" {
+                    Some(match value_of("drag") {
+                        Some(PropertyValue::Bool(true)) => BubbleColumnKind::DragDown,
+                        _ => BubbleColumnKind::Up,
+                    })
+                } else {
+                    None
+                };
+                state_fluid = StateFluid::new(kind, fluid.level, fluid.source, bubble_column);
             }
         }
         if state.flags.contains(BlockStateFlags::IS_SOLID_RENDER) {
@@ -138,6 +158,7 @@ pub fn collision_table(definitions: &BlockDefinitions, tags: &Tags<Block>) -> Co
             inside_shape: inside_shape(path, value_of, &cauldron, &mut inside_boxes),
             motion,
             path: path_types.of(definitions, id, &boxes),
+            fluid: state_fluid,
         });
     }
     builder.build()

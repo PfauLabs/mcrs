@@ -5,7 +5,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_entity_visual::SyncedData;
+use mcrs_minecraft_entity_visual::{Motion as VisualMotion, PlayerPoseTicks, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_tick::Keys;
@@ -37,14 +37,25 @@ pub(crate) fn walk(
             &mut Velocity,
             &mut Sprint,
             Option<&PlayerGameMode>,
-            &SyncedData,
+            &mut SyncedData,
             Option<&Vitals>,
+            Option<&mut VisualMotion>,
+            Option<&mut PlayerPoseTicks>,
         ),
         With<Player>,
     >,
 ) {
-    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, vitals) =
-        player.into_inner();
+    let (
+        mut motion,
+        mut transform,
+        mut velocity,
+        mut sprint,
+        game_mode,
+        mut synced,
+        vitals,
+        visual_motion,
+        pose_ticks,
+    ) = player.into_inner();
     let tables = tables.tables();
     let world = ClientBlocks::new(&*columns, tables);
     let player_input = PlayerInput {
@@ -82,6 +93,26 @@ pub(crate) fn walk(
     sprint.set_if_neq(Sprint {
         active: next.sprint0,
     });
+    if synced.pose != next.pose
+        || synced.is_swimming() != next.swimming
+        || synced.is_sprinting() != next.sprint0
+    {
+        synced.pose = next.pose;
+        synced.set_swimming(next.swimming);
+        synced.set_sprinting(next.sprint0);
+    }
+    if let Some(mut visual_motion) = visual_motion
+        && visual_motion.in_water != next.body.in_water
+    {
+        visual_motion.in_water = next.body.in_water;
+    }
+    if let Some(mut pose_ticks) = pose_ticks
+        && (pose_ticks.swim_amount.to_bits() != next.swim_amount.to_bits()
+            || pose_ticks.previous_swim_amount.to_bits() != next.prev_swim_amount.to_bits())
+    {
+        pose_ticks.swim_amount = next.swim_amount;
+        pose_ticks.previous_swim_amount = next.prev_swim_amount;
+    }
 }
 
 fn held(input: MovementInput, vitals: Option<&Vitals>) -> MovementInput {

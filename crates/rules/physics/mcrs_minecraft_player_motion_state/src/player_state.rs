@@ -19,6 +19,8 @@ pub struct PlayerState {
     pub flight0: bool,
     pub crouching: bool,
     pub swimming: bool,
+    pub swim_amount: f32,
+    pub prev_swim_amount: f32,
     pub item_use: ItemUse,
     pub attributes: MotionAttributes,
     pub sprint_speed: SprintSpeed,

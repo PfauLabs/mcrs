@@ -23,8 +23,10 @@ pub use loaded_client::{LoadedClientPlugin, LoadedClientTickSet, UnloadedClient}
 pub use network_id::player_network_id;
 pub use own_attributes_set::OwnAttributesSet;
 pub use player_dimensions::{PlayerBody, PlayerBodyItem, player_dimensions, player_scale};
-pub use player_sprinting::{PlayerSprinting, PlayerSprintingPlugin};
-pub use player_state::{Effect, Ints, PlayerFileState, player_state_keys};
+pub use player_sprinting::{PlayerSprinting, PlayerSprintingPlugin, PlayerSwimming};
+pub use player_state::{
+    Effect, Ints, PlayerFileState, player_state_keys, xp_needed_for_next_level,
+};
 pub use respawn_packet::{KeptPlayerData, respawn_packet};
 pub use saved_transform::SavedTransform;
 pub use shift_key::{ShiftKey, ShiftKeyPlugin};

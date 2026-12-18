@@ -52,6 +52,8 @@ impl QuerySource for FrameQueries<'_> {
             EntityQuery::IsAlive => Self::flag(frame.alive),
             EntityQuery::HurtTime => Value::Number(frame.hurt_time as f32),
             EntityQuery::DeathTicks => Value::Number(frame.death_ticks),
+            EntityQuery::AttackTime => Value::Number(frame.attack_time),
+            EntityQuery::SwingOffhand => Self::flag(frame.swing_offhand),
             EntityQuery::Variant => Value::Number(self.variant.map_or(0.0, |entry| entry.id)),
             EntityQuery::VariantIdentifier => self
                 .variant

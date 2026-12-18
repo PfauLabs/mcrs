@@ -758,3 +758,46 @@ fn rsp_004_the_buffer_decays_in_each_tick_without_a_violation() {
         "1000 ticks shrink the buffer of 0.99 by the factor 0.999^1000: {outcome:?}"
     );
 }
+
+#[test]
+fn an_honest_client_swimming_underwater_passes_each_tick() {
+    let mut session = Session::new();
+    let water = session.fixture.blocks.water;
+    session
+        .fixture
+        .world
+        .fill(BlockPos::new(-6, 0, -6), BlockPos::new(16, 4, 6), water);
+    session.client_world = session.fixture.world.clone();
+    session.client = PlayerState::new(DVec3::new(0.5, 1.0, 0.5));
+    session.prediction = Prediction::new(session.client, Limits::default());
+    session.input.rotation = Orientation::facing(-90.0, 20.0);
+    let swim_keys = Keys {
+        forward: true,
+        sprint: true,
+        ..Keys::default()
+    };
+    for tick in 0..25 {
+        let outcome = session.step(swim_keys);
+        assert!(
+            passes(outcome),
+            "underwater sprint-swim tick {tick} must pass prediction without setback: {outcome:?}"
+        );
+    }
+    assert!(
+        session.client.swimming,
+        "client should have entered swimming state underwater"
+    );
+    let ascend_keys = Keys {
+        forward: true,
+        jump: true,
+        ..Keys::default()
+    };
+    session.input.rotation = Orientation::facing(-90.0, -30.0);
+    for tick in 0..15 {
+        let outcome = session.step(ascend_keys);
+        assert!(
+            passes(outcome),
+            "underwater jump ascent tick {tick} must pass prediction without setback: {outcome:?}"
+        );
+    }
+}

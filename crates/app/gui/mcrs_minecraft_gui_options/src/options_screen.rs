@@ -13,7 +13,9 @@ use mcrs_minecraft_widget_kernel::{Slider, WidgetId};
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;
+use crate::language_screen::LanguageScreen;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
+use crate::sound_options_screen::SoundOptionsScreen;
 use crate::video_settings_screen::VideoSettingsScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_menu::Menu;
@@ -27,6 +29,8 @@ pub(crate) const VIDEO: WidgetId = WidgetId(2);
 pub(crate) const ACCESSIBILITY: WidgetId = WidgetId(3);
 pub(crate) const DONE: WidgetId = WidgetId(4);
 pub(crate) const CONTROLS: WidgetId = WidgetId(5);
+pub(crate) const SOUNDS: WidgetId = WidgetId(6);
+pub(crate) const LANGUAGE: WidgetId = WidgetId(7);
 
 const HEADER_HEIGHT: i32 = 61;
 const NORMAL_FOV: u8 = 70;
@@ -40,7 +44,7 @@ pub(crate) fn options_screen(
     language: &ClientLanguage,
     font: &Font,
     fov: u8,
-) -> Option<[Widget; 6]> {
+) -> Option<[Widget; 8]> {
     let slider = Slider::range(
         i32::from(*FOV_RANGE.start()),
         i32::from(*FOV_RANGE.end()),
@@ -73,6 +77,8 @@ pub(crate) fn options_screen(
     };
     let mut rows = RowFill::new(2);
     let grid_children = [
+        rows.add(Child::new(button, grid_cell), 1),
+        rows.add(Child::new(button, grid_cell), 1),
         rows.add(Child::new(button, grid_cell), 1),
         rows.add(Child::new(button, grid_cell), 1),
         rows.add(Child::new(button, grid_cell), 1),
@@ -124,6 +130,8 @@ pub(crate) fn options_screen(
         button(VIDEO, grid_rects.next()?, "options.video"),
         button(CONTROLS, grid_rects.next()?, "options.controls"),
         button(ACCESSIBILITY, grid_rects.next()?, "options.accessibility"),
+        button(SOUNDS, grid_rects.next()?, "options.sounds"),
+        button(LANGUAGE, grid_rects.next()?, "options.language"),
         button(DONE, done_at, "gui.done"),
     ])
 }
@@ -159,6 +167,8 @@ impl OptionScreen for OptionsScreen {
             VIDEO => commands.spawn(VideoSettingsScreen),
             ACCESSIBILITY => commands.spawn(AccessibilitySettingsScreen),
             CONTROLS => commands.spawn(ControlsScreen),
+            SOUNDS => commands.spawn(SoundOptionsScreen),
+            LANGUAGE => commands.spawn(LanguageScreen),
             _ => return false,
         };
         true

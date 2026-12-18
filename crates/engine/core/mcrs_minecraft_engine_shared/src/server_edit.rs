@@ -14,6 +14,8 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 pub enum ServerEdit {
     GameRule { rule: GameRule, value: i32 },
     ClearWeather { ticks: u32 },
+    RainWeather { ticks: u32 },
+    ThunderWeather { ticks: u32 },
     Pace(PaceEdit),
 }
 
@@ -35,10 +37,32 @@ pub fn apply_edit(world: &mut World, edit: ServerEdit) {
         }
         ServerEdit::ClearWeather { ticks } => {
             if let Some(mut weather) = world.get_resource_mut::<Weather>() {
-                weather.set_if_neq(Weather {
+                *weather = Weather {
                     clear_ticks: ticks,
                     ..Weather::default()
-                });
+                };
+            }
+        }
+        ServerEdit::RainWeather { ticks } => {
+            if let Some(mut weather) = world.get_resource_mut::<Weather>() {
+                *weather = Weather {
+                    clear_ticks: 0,
+                    rain_ticks: ticks,
+                    thunder_ticks: ticks,
+                    raining: true,
+                    thundering: false,
+                };
+            }
+        }
+        ServerEdit::ThunderWeather { ticks } => {
+            if let Some(mut weather) = world.get_resource_mut::<Weather>() {
+                *weather = Weather {
+                    clear_ticks: 0,
+                    rain_ticks: ticks,
+                    thunder_ticks: ticks,
+                    raining: true,
+                    thundering: true,
+                };
             }
         }
         ServerEdit::Pace(edit) => {

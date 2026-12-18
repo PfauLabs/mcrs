@@ -1,5 +1,7 @@
 use mcrs_minecraft_collision_shape::Axis;
 use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::BubbleColumnKind;
+use mcrs_minecraft_collision_shape::FluidKind;
 use mcrs_minecraft_collision_shape::InsideShape;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_voxel::BlockStateId;
@@ -295,4 +297,71 @@ fn contains(bounds: &[f64; 6], point: [f64; 3]) -> bool {
     let [x0, y0, z0, x1, y1, z1] = *bounds;
     let [x, y, z] = point;
     x0 < x && x < x1 && y0 < y && y < y1 && z0 < z && z < z1
+}
+
+#[test]
+fn corpus_fluid_states_cover_water_lava_waterlogged_and_bubble_columns() {
+    let definitions = definitions();
+    let table = table();
+
+    let water_block = definitions.block("minecraft:water").unwrap();
+    let water_src = table.state(water_block.state_at(0).unwrap()).fluid;
+    assert_eq!(water_src.kind(), Some(FluidKind::Water));
+    assert_eq!(water_src.level(), 8);
+    assert!(water_src.is_source());
+    assert_eq!(water_src.bubble_column(), None);
+
+    let water_flow_1 = table.state(water_block.state_at(1).unwrap()).fluid;
+    assert_eq!(water_flow_1.kind(), Some(FluidKind::Water));
+    assert_eq!(water_flow_1.level(), 7);
+    assert!(!water_flow_1.is_source());
+
+    let water_falling = table.state(water_block.state_at(8).unwrap()).fluid;
+    assert_eq!(water_falling.kind(), Some(FluidKind::Water));
+    assert_eq!(water_falling.level(), 8);
+    assert!(!water_falling.is_source());
+
+    let lava_src = table.state(state("minecraft:lava")).fluid;
+    assert_eq!(lava_src.kind(), Some(FluidKind::Lava));
+    assert_eq!(lava_src.level(), 8);
+    assert!(lava_src.is_source());
+
+    let slab_block = definitions.block("minecraft:oak_slab").unwrap();
+    let mut found_waterlogged_slab = false;
+    let mut found_dry_slab = false;
+    for offset in 0..slab_block.state_count {
+        let id = slab_block.state_at(offset).unwrap();
+        let waterlogged = slab_block.value_of(id, "waterlogged").unwrap().to_string() == "true";
+        let fluid = table.state(id).fluid;
+        if waterlogged {
+            found_waterlogged_slab = true;
+            assert_eq!(fluid.kind(), Some(FluidKind::Water));
+            assert_eq!(fluid.level(), 8);
+            assert!(fluid.is_source());
+        } else {
+            found_dry_slab = true;
+            assert!(fluid.is_empty());
+        }
+    }
+    assert!(found_waterlogged_slab && found_dry_slab);
+
+    let bubble_block = definitions.block("minecraft:bubble_column").unwrap();
+    let mut found_up = false;
+    let mut found_drag = false;
+    for offset in 0..bubble_block.state_count {
+        let id = bubble_block.state_at(offset).unwrap();
+        let drag = bubble_block.value_of(id, "drag").unwrap().to_string() == "true";
+        let fluid = table.state(id).fluid;
+        assert_eq!(fluid.kind(), Some(FluidKind::Water));
+        assert_eq!(fluid.level(), 8);
+        assert!(fluid.is_source());
+        if drag {
+            found_drag = true;
+            assert_eq!(fluid.bubble_column(), Some(BubbleColumnKind::DragDown));
+        } else {
+            found_up = true;
+            assert_eq!(fluid.bubble_column(), Some(BubbleColumnKind::Up));
+        }
+    }
+    assert!(found_up && found_drag);
 }

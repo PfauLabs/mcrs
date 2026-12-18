@@ -4,7 +4,9 @@ use bevy::ecs::system::NonSendMarker;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode, WindowResized};
 use bevy::winit::{UpdateMode, WINIT_WINDOWS, WinitSettings};
+use mcrs_minecraft_client_capture::ScreenshotKeyBind;
 use mcrs_minecraft_client_options::{ClientOptions, MAX_FRAMERATE_RANGE};
+use mcrs_minecraft_gui_options::code_from_bind_key;
 
 pub(crate) const FULLSCREEN_GRACE: Duration = Duration::from_secs(2);
 
@@ -59,6 +61,7 @@ pub(crate) fn project_window_options(
     options: Res<ClientOptions>,
     window: Option<Single<&mut Window, With<PrimaryWindow>>>,
     winit: Option<ResMut<WinitSettings>>,
+    screenshot: Option<ResMut<ScreenshotKeyBind>>,
 ) {
     if let Some(mut window) = window {
         let mode = window_mode(options.fullscreen);
@@ -78,6 +81,11 @@ pub(crate) fn project_window_options(
                 unfocused_mode: limit,
             };
         }
+    }
+    if let Some(mut screenshot) = screenshot {
+        screenshot.set_if_neq(ScreenshotKeyBind(code_from_bind_key(
+            options.key_binds.screenshot,
+        )));
     }
 }
 

@@ -26,6 +26,8 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     let body = &entity.body;
     if row.category.is_living()
         || body.flags.on_ground
+        || body.in_water
+        || body.in_lava
         || body.stuck != DVec3::ZERO
         || !matches!(entity.rest, Rest::Awake | Rest::Candidate(_))
     {

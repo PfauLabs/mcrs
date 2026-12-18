@@ -99,9 +99,14 @@ fn project_simulated_positions(
     for (MotionState(state), mut motion) in &mut entities {
         let position = state.body.position;
         let on_ground = state.body.flags.on_ground;
-        if motion.current.position != position || motion.on_ground != on_ground {
+        let in_water = state.body.in_water;
+        if motion.current.position != position
+            || motion.on_ground != on_ground
+            || motion.in_water != in_water
+        {
             motion.current.position = position;
             motion.on_ground = on_ground;
+            motion.in_water = in_water;
         }
     }
 }

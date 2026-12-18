@@ -17,6 +17,8 @@ pub struct PlayerEntry {
     pub mode: GameMode,
     pub dimensions: Dimensions,
     pub has_health: bool,
+    pub experience_level: i32,
+    pub experience_points: i32,
 }
 
 #[derive(Debug, Default)]
@@ -83,6 +85,8 @@ mod tests {
             mode: GameMode::Survival,
             dimensions: Dimensions::scalable(0.6, 1.8),
             has_health: true,
+            experience_level: 0,
+            experience_points: 0,
         }
     }
 

@@ -1,6 +1,8 @@
 use crate::abilities;
 use bevy::prelude::*;
-use mcrs_minecraft_client_session::{JoinedGame, Player};
+use mcrs_minecraft_client_connection::ConnectionEnded;
+use mcrs_minecraft_client_session::{JoinedGame, Player, SessionSet, session_boundary};
+use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -28,12 +30,20 @@ pub struct GameModePlugin;
 
 impl Plugin for GameModePlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_login);
-        app.add_observer(on_respawn);
-        app.add_observer(on_game_event);
-        app.add_observer(on_entity_event);
-        app.add_observer(abilities::on_game_event);
-        app.add_observer(abilities::on_player_abilities);
+        app.init_resource::<WeatherLevel>()
+            .add_message::<ConnectionEnded>()
+            .add_observer(on_login)
+            .add_observer(on_respawn)
+            .add_observer(on_game_event)
+            .add_observer(on_entity_event)
+            .add_observer(abilities::on_game_event)
+            .add_observer(abilities::on_player_abilities)
+            .add_systems(
+                Update,
+                reset_weather
+                    .in_set(SessionSet::Clear)
+                    .run_if(session_boundary),
+            );
     }
 }
 
@@ -50,9 +60,11 @@ fn on_login(
 fn on_respawn(
     event: On<Received<ClientboundRespawn>>,
     player: Query<Entity, With<Player>>,
+    mut weather: ResMut<WeatherLevel>,
     commands: Commands,
 ) {
     if let Some(respawn) = event.packet() {
+        weather.set_if_neq(WeatherLevel::default());
         spawned(&respawn.player_spawn_info, player, commands);
     }
 }
@@ -71,15 +83,44 @@ fn spawned(info: &PlayerSpawnInfo, player: Query<Entity, With<Player>>, mut comm
 fn on_game_event(
     event: On<Received<ClientboundGameEvent>>,
     mut player: Query<(&mut PlayerGameMode, &mut PreviousGameMode), With<Player>>,
+    mut weather: ResMut<WeatherLevel>,
 ) {
-    if let Some(packet) = event.packet()
-        && let GameEventKind::ChangeGameMode(changed) = packet.game_event
-        && let Ok((mut mode, mut previous)) = player.single_mut()
-        && mode.0 != changed
-    {
-        previous.set_if_neq(PreviousGameMode(Some(mode.0)));
-        mode.0 = changed;
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    match packet.game_event {
+        GameEventKind::ChangeGameMode(changed) => {
+            if let Ok((mut mode, mut previous)) = player.single_mut()
+                && mode.0 != changed
+            {
+                previous.set_if_neq(PreviousGameMode(Some(mode.0)));
+                mode.0 = changed;
+            }
+        }
+        GameEventKind::BeginRaining => {
+            let mut next = *weather;
+            next.rain = 1.0;
+            weather.set_if_neq(next);
+        }
+        GameEventKind::EndRaining => {
+            weather.set_if_neq(WeatherLevel::default());
+        }
+        GameEventKind::RainLevelChange(value) if value.is_finite() => {
+            let mut next = *weather;
+            next.rain = value.clamp(0.0, 1.0);
+            weather.set_if_neq(next);
+        }
+        GameEventKind::ThunderLevelChange(value) if value.is_finite() => {
+            let mut next = *weather;
+            next.thunder = value.clamp(0.0, 1.0);
+            weather.set_if_neq(next);
+        }
+        _ => {}
     }
+}
+
+fn reset_weather(mut weather: ResMut<WeatherLevel>) {
+    weather.set_if_neq(WeatherLevel::default());
 }
 
 fn on_entity_event(
@@ -284,5 +325,147 @@ mod tests {
             },
         );
         assert_eq!(state(&mut app).2, Some(PermissionLevel(0)));
+    }
+
+    #[test]
+    fn game_event_rain_and_thunder_update_weather_level_and_reset_on_disconnect() {
+        let (mut app, connection) = app();
+        let level = |app: &App| *app.world().resource::<WeatherLevel>();
+        assert_eq!(level(&app), WeatherLevel::default());
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::BeginRaining,
+            },
+        );
+        assert_eq!(
+            level(&app),
+            WeatherLevel {
+                rain: 1.0,
+                thunder: 0.0,
+            }
+        );
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::RainLevelChange(1.75),
+            },
+        );
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::ThunderLevelChange(0.6),
+            },
+        );
+        assert_eq!(
+            level(&app),
+            WeatherLevel {
+                rain: 1.0,
+                thunder: 0.6,
+            }
+        );
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::RainLevelChange(f32::NAN),
+            },
+        );
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::ThunderLevelChange(-0.25),
+            },
+        );
+        assert_eq!(
+            level(&app),
+            WeatherLevel {
+                rain: 1.0,
+                thunder: 0.0,
+            }
+        );
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::EndRaining,
+            },
+        );
+        assert_eq!(level(&app), WeatherLevel::default());
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::RainLevelChange(0.8),
+            },
+        );
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::ThunderLevelChange(0.4),
+            },
+        );
+        assert_eq!(
+            level(&app),
+            WeatherLevel {
+                rain: 0.8,
+                thunder: 0.4,
+            }
+        );
+
+        app.world_mut().write_message(ConnectionEnded {
+            reason: mcrs_minecraft_client_connection::ConnectionEnd::Left,
+        });
+        app.update();
+        assert_eq!(level(&app), WeatherLevel::default());
+    }
+
+    #[test]
+    fn respawn_resets_weather_level() {
+        let (mut app, connection) = app();
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::RainLevelChange(0.9),
+            },
+        );
+        receive(
+            &mut app,
+            connection,
+            ClientboundGameEvent {
+                game_event: GameEventKind::ThunderLevelChange(0.5),
+            },
+        );
+        assert_eq!(
+            *app.world().resource::<WeatherLevel>(),
+            WeatherLevel {
+                rain: 0.9,
+                thunder: 0.5,
+            }
+        );
+
+        receive(
+            &mut app,
+            connection,
+            ClientboundRespawn {
+                player_spawn_info: spawn_info(GameMode::Survival, None),
+                data_to_keep: 0,
+            },
+        );
+        assert_eq!(
+            *app.world().resource::<WeatherLevel>(),
+            WeatherLevel::default()
+        );
     }
 }

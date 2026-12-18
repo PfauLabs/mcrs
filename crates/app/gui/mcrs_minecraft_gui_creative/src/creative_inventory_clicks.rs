@@ -8,7 +8,6 @@ use mcrs_minecraft_container_gesture::{Modifiers, PointerMotion};
 use mcrs_minecraft_creative_geometry::{CreativeHit, CreativeTab};
 use mcrs_minecraft_engine_inventory_click::MenuTargets;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_gui_screen::CHAT_KEY;
 use mcrs_minecraft_gui_screen::InventoryClickSystems;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_widget_kernel::KeyModifiers;
@@ -21,8 +20,8 @@ use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_search_edit::SearchInput;
 use crate::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_gui_container::click_state::{
-    self, ClickOutputs, ClickState, FrameEnd, Gestures, LocalStacks, PendingInput, ScreenEvent,
-    ScreenInput, ScreenPointer,
+    self, ClickOutputs, ClickState, ContainerKeyBinds, FrameEnd, Gestures, LocalStacks,
+    PendingInput, ScreenEvent, ScreenInput, ScreenPointer,
 };
 use mcrs_minecraft_gui_container::gesture_input::{GestureInput, MenuStacksView};
 use mcrs_minecraft_gui_container::hover::Hover;
@@ -189,19 +188,22 @@ fn creative_key(
     input: &KeyboardInput,
     searches: &mut bool,
     modifiers: KeyModifiers,
+    binds: ContainerKeyBinds,
 ) -> Option<CreativeEvent> {
-    match input.key_code {
-        KeyCode::Escape => Some(CreativeEvent::Screen(ScreenEvent::Close)),
-        _ if *searches => Some(CreativeEvent::Search(SearchInput::Key {
+    if input.key_code == KeyCode::Escape {
+        return Some(CreativeEvent::Screen(ScreenEvent::Close));
+    }
+    if *searches {
+        return Some(CreativeEvent::Search(SearchInput::Key {
             input: input.clone(),
             modifiers,
-        })),
-        CHAT_KEY => {
-            *searches = true;
-            Some(CreativeEvent::SelectSearchTab)
-        }
-        code => click_state::key_event(code).map(CreativeEvent::Screen),
+        }));
     }
+    if binds.chat == Some(input.key_code) {
+        *searches = true;
+        return Some(CreativeEvent::SelectSearchTab);
+    }
+    click_state::key_event_with(input.key_code, binds).map(CreativeEvent::Screen)
 }
 
 #[cfg_attr(
@@ -216,6 +218,7 @@ fn click_in_creative_menu(
     mut gestures: Gestures,
     pointer: ScreenPointer,
     stacks: LocalStacks,
+    binds: Option<Res<ContainerKeyBinds>>,
     mut items: Option<Stacks>,
     mut world_and_outputs: ParamSet<(
         (Option<MenuTargets>, CreativeClicks),
@@ -251,8 +254,9 @@ fn click_in_creative_menu(
     };
     let mut searches = grid.is_some_and(CreativeGrid::searches);
     let key_modifiers = gestures.key_modifiers();
+    let key_binds = binds.as_deref().copied().unwrap_or_default();
     state.collect(&mut gestures, hover, |input| {
-        creative_key(input, &mut searches, key_modifiers)
+        creative_key(input, &mut searches, key_modifiers, key_binds)
     });
     let notches = gestures.wheel_notches(&pointer);
     let mut tabs = world_and_outputs.p1().1;

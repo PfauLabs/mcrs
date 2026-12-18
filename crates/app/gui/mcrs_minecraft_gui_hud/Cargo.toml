@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_client_connection.workspace = true
+mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
@@ -61,6 +62,7 @@ mcrs_minecraft_gui_menu.workspace = true
 mcrs_minecraft_gui_menu_draw.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
@@ -78,10 +80,10 @@ bevy = { version = "0.20.1", default-features = false, features = [
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_item_model.workspace = true
-mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_gui_debug.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 mcrs_test_alloc.workspace = true

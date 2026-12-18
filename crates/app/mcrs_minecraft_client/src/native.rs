@@ -209,6 +209,9 @@ pub fn run() -> AppExit {
             },
             ..default()
         });
+    if offscreen.is_some() || scene.is_some() {
+        app.insert_resource(mcrs_minecraft_client_audio::AudioEngine::noop());
+    }
     app.add_plugins(if scene.is_some() {
         defaults
             .disable::<WinitPlugin>()
@@ -341,6 +344,8 @@ pub fn run() -> AppExit {
     app.add_plugins(mcrs_minecraft_gui_hud::HudVisibilityPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::CrosshairPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HealthHudPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::AirHudPlugin);
+    app.add_plugins(mcrs_minecraft_gui_hud::ExperienceHudPlugin);
     app.add_plugins(mcrs_minecraft_gui_hud::HotbarPlugin);
     app.add_plugins(DeathScreenPlugin);
     app.add_plugins(mcrs_minecraft_gui_container::inventory_clicks::InventoryClicksPlugin);

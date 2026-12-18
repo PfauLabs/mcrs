@@ -3,7 +3,8 @@ use core::fmt;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_block::placement_filter::{
-    FaceShape, PlacementCondition, PlacementRule, StateMatch, SupportPredicate, ValueMatch,
+    FaceShape, FaceTest, PlacementCondition, PlacementRule, StateMatch, SupportPredicate,
+    ValueMatch,
 };
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, StepBlocks, StepSchedule};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -11,7 +12,7 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::direction::DirectionSet;
 use mcrs_minecraft_registries::{Registries, TagEntry, Tags};
-use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey, rl};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -24,6 +25,7 @@ pub struct BlockSupport {
     subjects: Box<[Option<Subject>]>,
     programs: Vec<Program>,
     sets: Vec<FixedBitSet>,
+    fences: FenceTable,
     air: BlockStateId,
     void_air: BlockStateId,
 }
@@ -36,7 +38,7 @@ impl<K: Kinds> BlockBehaviour<K> for BlockSupport {
         state: BlockStateId,
         from: Direction,
         _neighbour: BlockPos,
-        _neighbour_state: BlockStateId,
+        neighbour_state: BlockStateId,
     ) -> BlockStateId {
         let mut unavailable = None;
         let read = |pos| match world.state(pos) {
@@ -47,10 +49,217 @@ impl<K: Kinds> BlockBehaviour<K> for BlockSupport {
             }
         };
         if self.stays_after_update(state, at, from, read) || unavailable.is_some() {
-            state
+            self.fences.update_side(state, from, neighbour_state)
         } else {
             self.air
         }
+    }
+}
+
+const HORIZONTAL: [Direction; 4] = [
+    Direction::North,
+    Direction::East,
+    Direction::South,
+    Direction::West,
+];
+const HORIZONTAL_PROPS: [&str; 4] = ["north", "east", "south", "west"];
+
+const fn horizontal_index(direction: Direction) -> Option<usize> {
+    match direction {
+        Direction::North => Some(0),
+        Direction::East => Some(1),
+        Direction::South => Some(2),
+        Direction::West => Some(3),
+        Direction::Down | Direction::Up => None,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FenceGroup {
+    Wooden,
+    Other,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FenceState {
+    group: FenceGroup,
+    set_side: [[BlockStateId; 2]; 4],
+}
+
+#[derive(Clone, Debug)]
+struct FenceTable {
+    by_state: Box<[Option<u16>]>,
+    entries: Vec<FenceState>,
+    wooden: FixedBitSet,
+    other: FixedBitSet,
+    gate_connects_ns: FixedBitSet,
+    gate_connects_ew: FixedBitSet,
+    sturdy: [FixedBitSet; 4],
+}
+
+impl FenceTable {
+    fn bake(definitions: &BlockDefinitions, tags: Option<&Tags<Block>>) -> Self {
+        let count = definitions.state_count();
+        let mut by_state = vec![None; count].into_boxed_slice();
+        let mut entries = Vec::new();
+        let mut wooden = FixedBitSet::with_capacity(count);
+        let mut other = FixedBitSet::with_capacity(count);
+        let mut gate_connects_ns = FixedBitSet::with_capacity(count);
+        let mut gate_connects_ew = FixedBitSet::with_capacity(count);
+        let mut sturdy = core::array::from_fn(|_| FixedBitSet::with_capacity(count));
+
+        let in_tag = |tag: TagKey<'static, Block>, block: Id<Block>| {
+            tags.and_then(|tags| tags.id(tag).map(|id| tags.contains(id, block)))
+                .unwrap_or(false)
+        };
+        let fences_tag: TagKey<'static, Block> = TagKey::new(rl!("minecraft:fences"));
+        let wooden_fences_tag: TagKey<'static, Block> = TagKey::new(rl!("minecraft:wooden_fences"));
+        let fence_gates_tag: TagKey<'static, Block> = TagKey::new(rl!("minecraft:fence_gates"));
+        let leaves_tag: TagKey<'static, Block> = TagKey::new(rl!("minecraft:leaves"));
+        let shulkers_tag: TagKey<'static, Block> = TagKey::new(rl!("minecraft:shulker_boxes"));
+        let is_exception = |block: Id<Block>| {
+            in_tag(leaves_tag, block)
+                || in_tag(shulkers_tag, block)
+                || matches!(
+                    block,
+                    b if b == Block::Barrier.id()
+                        || b == Block::CarvedPumpkin.id()
+                        || b == Block::JackOLantern.id()
+                        || b == Block::Melon.id()
+                        || b == Block::Pumpkin.id()
+                )
+        };
+
+        for entry in definitions.blocks() {
+            let Some(block_id) = definitions.id_of(entry.identifier.as_str()) else {
+                continue;
+            };
+            let is_fence = in_tag(fences_tag, block_id);
+            let is_wooden_fence = is_fence && in_tag(wooden_fences_tag, block_id);
+            let is_gate = in_tag(fence_gates_tag, block_id);
+            let exception = is_exception(block_id);
+
+            for offset in 0..entry.state_count {
+                let Some(state) = entry.state_at(offset) else {
+                    continue;
+                };
+                let idx = state.index();
+                if is_fence {
+                    if is_wooden_fence {
+                        wooden.insert(idx);
+                    } else {
+                        other.insert(idx);
+                    }
+                    let mut set_side = [[state; 2]; 4];
+                    let mut all_sides = true;
+                    for (side_idx, prop) in HORIZONTAL_PROPS.iter().enumerate() {
+                        let (Some(off), Some(on)) = (
+                            entry.with_text(state, prop, "false"),
+                            entry.with_text(state, prop, "true"),
+                        ) else {
+                            all_sides = false;
+                            break;
+                        };
+                        set_side[side_idx] = [off, on];
+                    }
+                    if all_sides && let Ok(slot_idx) = u16::try_from(entries.len()) {
+                        entries.push(FenceState {
+                            group: if is_wooden_fence {
+                                FenceGroup::Wooden
+                            } else {
+                                FenceGroup::Other
+                            },
+                            set_side,
+                        });
+                        if let Some(slot) = by_state.get_mut(idx) {
+                            *slot = Some(slot_idx);
+                        }
+                    }
+                }
+                if is_gate && let Some(facing) = entry.value_of(state, "facing") {
+                    if facing.renders_to("east") || facing.renders_to("west") {
+                        gate_connects_ns.insert(idx);
+                    } else if facing.renders_to("north") || facing.renders_to("south") {
+                        gate_connects_ew.insert(idx);
+                    }
+                }
+                if !exception {
+                    let shape = definitions.shape(definitions.support_shape(state));
+                    for (dir_idx, direction) in HORIZONTAL.iter().enumerate() {
+                        if face_test::passes(shape, direction.opposite(), FaceTest::Full) {
+                            sturdy[dir_idx].insert(idx);
+                        }
+                    }
+                }
+            }
+        }
+
+        Self {
+            by_state,
+            entries,
+            wooden,
+            other,
+            gate_connects_ns,
+            gate_connects_ew,
+            sturdy,
+        }
+    }
+
+    fn connects_to(&self, group: FenceGroup, dir_idx: usize, neighbour: BlockStateId) -> bool {
+        let idx = neighbour.index();
+        let same_fence = match group {
+            FenceGroup::Wooden => self.wooden.contains(idx),
+            FenceGroup::Other => self.other.contains(idx),
+        };
+        let matching_gate = match dir_idx {
+            0 | 2 => self.gate_connects_ns.contains(idx),
+            _ => self.gate_connects_ew.contains(idx),
+        };
+        same_fence || matching_gate || self.sturdy[dir_idx].contains(idx)
+    }
+
+    fn update_side(
+        &self,
+        state: BlockStateId,
+        direction: Direction,
+        neighbour: BlockStateId,
+    ) -> BlockStateId {
+        let Some(dir_idx) = horizontal_index(direction) else {
+            return state;
+        };
+        let Some(entry) = self
+            .by_state
+            .get(state.index())
+            .copied()
+            .flatten()
+            .and_then(|idx| self.entries.get(usize::from(idx)))
+        else {
+            return state;
+        };
+        let connected = self.connects_to(entry.group, dir_idx, neighbour);
+        entry.set_side[dir_idx][usize::from(connected)]
+    }
+
+    fn connect_all(
+        &self,
+        mut state: BlockStateId,
+        at: BlockPos,
+        mut read: impl FnMut(BlockPos) -> BlockStateId,
+    ) -> BlockStateId {
+        if self
+            .by_state
+            .get(state.index())
+            .copied()
+            .flatten()
+            .is_none()
+        {
+            return state;
+        }
+        for direction in HORIZONTAL {
+            let neighbour = read(at + direction.normal());
+            state = self.update_side(state, direction, neighbour);
+        }
+        state
     }
 }
 
@@ -174,6 +383,7 @@ impl BlockSupport {
                 }
             }
         }
+        let fences = FenceTable::bake(definitions, tags.as_ref());
         let support = BlockSupport {
             subjects,
             programs: programs
@@ -181,10 +391,20 @@ impl BlockSupport {
                 .map(|(_, _, program)| program)
                 .collect(),
             sets: baker.sets,
+            fences,
             air: definitions.default_state_of(Block::Air.id()),
             void_air: definitions.default_state_of(Block::VoidAir.id()),
         };
         (support, baker.issues)
+    }
+
+    pub fn connect_state(
+        &self,
+        state: BlockStateId,
+        at: BlockPos,
+        read: impl FnMut(BlockPos) -> BlockStateId,
+    ) -> BlockStateId {
+        self.fences.connect_all(state, at, read)
     }
 
     pub fn can_stay(

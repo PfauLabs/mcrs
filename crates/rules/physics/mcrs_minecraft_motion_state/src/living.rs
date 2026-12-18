@@ -18,7 +18,7 @@ pub struct Living {
 }
 
 const _: () = assert!(
-    size_of::<Living>() == 144,
+    size_of::<Living>() == 160,
     "a mob row pays nothing for its attribute instances: they live in a side table"
 );
 
@@ -67,4 +67,5 @@ pub struct MotionEffects {
     pub jump_boost: Option<u8>,
     pub weaving: bool,
     pub blindness: bool,
+    pub dolphins_grace: bool,
 }

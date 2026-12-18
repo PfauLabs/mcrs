@@ -678,3 +678,174 @@ fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
         "the second knockback starts from the velocity after the first: {between} != {adjacent}"
     );
 }
+
+#[test]
+fn weapon_attributes_cooldown_and_damage_match_vanilla_for_sword_and_axe() {
+    use mcrs_minecraft_engine_item::HolderCommandsExt;
+    use mcrs_minecraft_engine_registries::install_item_table;
+    use mcrs_minecraft_engine_slots::Selected;
+    use mcrs_minecraft_item_key::item_keys::Item;
+    use mcrs_minecraft_item_stack::{Count, ItemStack, Kind};
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
+    use mcrs_minecraft_registry_fixtures::test_item_table;
+    use mcrs_minecraft_server::{VanillaEquipmentAttributesPlugin, VanillaItemEntityPlugin};
+
+    let mut app = host_app::make_host_app();
+    install_item_table(app.world_mut(), test_item_table()).unwrap();
+    app.add_plugins(BirthClockPlugin);
+    app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
+    app.add_plugins((
+        CommandPlugin::<VanillaCommands>::new(),
+        VanillaCommandsPlugin,
+        VanillaEntityPhysicsPlugin,
+        VanillaEntityAttributesPlugin,
+        VanillaEquipmentAttributesPlugin,
+        VanillaItemEntityPlugin,
+        VanillaPlayerAttackPlugin,
+    ));
+    let mut server = PlayServer::start(app, &[(ALICE, 4)], 0);
+    load_stone_column(&mut server);
+    let (alice, _) = server.join(ALICE, "Alice");
+    server.queue(alice, &ServerboundPlayerLoaded);
+    let _ = server.ticks_all(2);
+    let player = server.player(alice);
+    {
+        let world = server.world();
+        world.get_mut::<PlayerGameMode>(player).unwrap().0 = GameMode::Survival;
+        world.get_mut::<Transform>(player).unwrap().translation = DVec3::new(6.0, 64.0, 10.5);
+        let mut inv = vec![None; 41];
+        inv[0] = Some(ItemStack::new(
+            Kind(Item::DiamondSword.id().number()),
+            Count::ONE,
+        ));
+        inv[1] = Some(ItemStack::new(
+            Kind(Item::DiamondAxe.id().number()),
+            Count::ONE,
+        ));
+        world.commands().entity(player).load_inventory(inv);
+        world.entity_mut(player).insert(Selected(0));
+        world.flush();
+    }
+    let _ = server.ticks_all(3);
+
+    let attrs = server.world().get::<AttributeInstances>(player).unwrap();
+    assert!(
+        (attrs.value(Attribute::AttackDamage).unwrap() - 7.0).abs() < 1e-6,
+        "diamond sword AttackDamage should be 7.0, got {:?}",
+        attrs.value(Attribute::AttackDamage)
+    );
+    assert!(
+        (attrs.value(Attribute::AttackSpeed).unwrap() - 1.6).abs() < 1e-6,
+        "diamond sword AttackSpeed should be 1.6, got {:?}",
+        attrs.value(Attribute::AttackSpeed)
+    );
+
+    let summon = "summon minecraft:pig 7.5 64 10.5 {NoAI:1b,OnGround:1b}";
+    server.queue(
+        alice,
+        &ServerboundChatCommand {
+            command: Bounded(summon),
+        },
+    );
+    let _ = server.ticks_all(15);
+    let pig1 = mob_entities(&mut server).pop().expect("pig 1 spawned");
+    let pig1_id = wire_id(pig1.id).0;
+    assert_eq!(
+        server.world().get::<Vitals>(pig1.entity).unwrap().health,
+        10.0
+    );
+
+    server.queue(
+        alice,
+        &ServerboundAttack {
+            entity_id: VarInt(pig1_id),
+        },
+    );
+    let _ = server.ticks_all(2);
+    let hp_after_charged = server.world().get::<Vitals>(pig1.entity).unwrap().health;
+    assert!(
+        (hp_after_charged - 3.0).abs() < 1e-4,
+        "fully charged diamond sword hit should deal 7.0 dmg (10 -> 3), got {hp_after_charged}"
+    );
+
+    server.queue(
+        alice,
+        &ServerboundChatCommand {
+            command: Bounded("summon minecraft:pig 7.5 64 11.5 {NoAI:1b,OnGround:1b}"),
+        },
+    );
+    let _ = server.ticks_all(2);
+    let pig2 = mob_entities(&mut server)
+        .into_iter()
+        .find(|m| m.entity != pig1.entity)
+        .expect("pig 2 spawned");
+    let pig2_id = wire_id(pig2.id).0;
+    server.queue(
+        alice,
+        &ServerboundAttack {
+            entity_id: VarInt(pig2_id),
+        },
+    );
+    let _ = server.ticks_all(2);
+    let hp_after_spam = server.world().get::<Vitals>(pig2.entity).unwrap().health;
+    let spam_dmg = 10.0 - hp_after_spam;
+    assert!(
+        spam_dmg > 1.0 && spam_dmg < 4.0,
+        "un-charged sword spam hit should deal reduced damage (<4.0), dealt {spam_dmg}"
+    );
+
+    server.queue(alice, &ServerboundSetCarriedItem { slot: 1 });
+    let _ = server.ticks_all(2);
+    let attrs = server.world().get::<AttributeInstances>(player).unwrap();
+    assert!(
+        (attrs.value(Attribute::AttackDamage).unwrap() - 9.0).abs() < 1e-6,
+        "diamond axe AttackDamage should be 9.0, got {:?}",
+        attrs.value(Attribute::AttackDamage)
+    );
+    assert!(
+        (attrs.value(Attribute::AttackSpeed).unwrap() - 1.0).abs() < 1e-6,
+        "diamond axe AttackSpeed should be 1.0, got {:?}",
+        attrs.value(Attribute::AttackSpeed)
+    );
+    let reset_after_swap = server
+        .world()
+        .get::<AttackCounter>(player)
+        .unwrap()
+        .reset_at;
+    let now_tick = server.world().resource::<BirthClock>().0;
+    assert!(
+        now_tick.saturating_sub(reset_after_swap) <= 2,
+        "switching weapon must reset server AttackCounter"
+    );
+
+    server.queue(
+        alice,
+        &ServerboundChatCommand {
+            command: Bounded("summon minecraft:pig 7.5 64 9.5 {NoAI:1b,OnGround:1b}"),
+        },
+    );
+    let _ = server.ticks_all(21);
+    let pig3 = mob_entities(&mut server)
+        .into_iter()
+        .find(|m| m.entity != pig1.entity && m.entity != pig2.entity)
+        .expect("pig 3 spawned");
+    let pig3_id = wire_id(pig3.id).0;
+    server.queue(
+        alice,
+        &ServerboundAttack {
+            entity_id: VarInt(pig3_id),
+        },
+    );
+    let _ = server.ticks_all(2);
+    let hp_after_axe = server.world().get::<Vitals>(pig3.entity).unwrap().health;
+    assert!(
+        (hp_after_axe - 1.0).abs() < 1e-4,
+        "fully charged diamond axe hit should deal 9.0 dmg (10 -> 1), got {hp_after_axe}"
+    );
+
+    server.queue(alice, &ServerboundSetCarriedItem { slot: 2 });
+    let _ = server.ticks_all(2);
+    let attrs = server.world().get::<AttributeInstances>(player).unwrap();
+    assert!((attrs.value(Attribute::AttackDamage).unwrap() - 1.0).abs() < 1e-6);
+    assert!((attrs.value(Attribute::AttackSpeed).unwrap() - 4.0).abs() < 1e-6);
+}

@@ -26,8 +26,13 @@ mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_model_file.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_overlay.workspace = true
+mcrs_minecraft_render_particles.workspace = true
+mcrs_minecraft_render_shadow.workspace = true
 mcrs_minecraft_render_terrain.workspace = true
 mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_viewmodel.workspace = true
+mcrs_minecraft_render_weather.workspace = true
 mcrs_minecraft_fog.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -53,6 +58,7 @@ mcrs_minecraft_client_terrain.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_client_headless.workspace = true
 mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_audio.workspace = true
 mcrs_minecraft_client_sky.workspace = true
 mcrs_minecraft_client_entity_view.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
@@ -113,6 +119,9 @@ mcrs_minecraft_client_control = { workspace = true, optional = true }
 mcrs_minecraft_client_dev = { workspace = true, optional = true }
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_visual.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
+mcrs_minecraft_particle.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_minecraft_client_options_file.workspace = true
@@ -151,7 +160,6 @@ control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["mcrs_minecraft_client_local_server?/test-support"]
 
 [dev-dependencies]
-mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_item_stack_saved.workspace = true

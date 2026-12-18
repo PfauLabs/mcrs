@@ -287,3 +287,79 @@ fn the_upper_part_of_a_tall_plant_goes_when_only_its_lower_part_has_a_filter() {
     let held = support().stays_after_update(upper, P, Down, world(&[(Down, "lilac[half=lower]")]));
     assert_eq!([alone, held], [false, true]);
 }
+
+#[test]
+fn fence_connections_match_vanilla_rules_and_update_on_neighbor_change() {
+    use Direction::{East, North, South, West};
+    let cases: &[(&str, &[(Direction, &str)], &str)] = &[
+        ("oak_fence", &[(East, "oak_fence")], "oak_fence[east=true]"),
+        (
+            "oak_fence",
+            &[(East, "spruce_fence")],
+            "oak_fence[east=true]",
+        ),
+        ("oak_fence", &[(East, "nether_brick_fence")], "oak_fence"),
+        (
+            "nether_brick_fence",
+            &[(East, "nether_brick_fence")],
+            "nether_brick_fence[east=true]",
+        ),
+        (
+            "nether_brick_fence",
+            &[(East, "oak_fence")],
+            "nether_brick_fence",
+        ),
+        ("oak_fence", &[(East, "stone")], "oak_fence[east=true]"),
+        ("oak_fence", &[(East, "glass")], "oak_fence[east=true]"),
+        ("oak_fence", &[(East, "oak_leaves")], "oak_fence"),
+        ("oak_fence", &[(East, "pumpkin")], "oak_fence"),
+        ("oak_fence", &[(East, "carved_pumpkin")], "oak_fence"),
+        ("oak_fence", &[(East, "melon")], "oak_fence"),
+        ("oak_fence", &[(East, "barrier")], "oak_fence"),
+        ("oak_fence", &[(East, "shulker_box")], "oak_fence"),
+        (
+            "oak_fence",
+            &[(East, "oak_fence_gate[facing=north]")],
+            "oak_fence[east=true]",
+        ),
+        (
+            "oak_fence",
+            &[(East, "oak_fence_gate[facing=east]")],
+            "oak_fence",
+        ),
+        (
+            "oak_fence",
+            &[(North, "oak_fence_gate[facing=east]")],
+            "oak_fence[north=true]",
+        ),
+        (
+            "oak_fence",
+            &[(North, "oak_fence_gate[facing=north]")],
+            "oak_fence",
+        ),
+        (
+            "oak_fence[waterlogged=true]",
+            &[(East, "stone"), (South, "oak_fence")],
+            "oak_fence[east=true,south=true,waterlogged=true]",
+        ),
+        (
+            "oak_fence",
+            &[(North, "oak_fence"), (West, "stone")],
+            "oak_fence[north=true,west=true]",
+        ),
+    ];
+    for (subject, neighbors, expected) in cases {
+        let actual = support().connect_state(state(subject), P, world(neighbors));
+        assert_eq!(
+            actual,
+            state(expected),
+            "{subject} with neighbors {neighbors:?}"
+        );
+    }
+    let disconnected = support().connect_state(
+        state("oak_fence[east=true,north=true]"),
+        P,
+        world(&[(North, "stone")]),
+    );
+    assert_eq!(disconnected, state("oak_fence[north=true]"));
+}

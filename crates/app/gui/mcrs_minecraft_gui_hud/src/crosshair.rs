@@ -4,6 +4,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_options::{AttackIndicatorMode, ClientOptions};
 use mcrs_minecraft_client_player::{LocalMotion, eye_height};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
@@ -35,7 +36,7 @@ use mcrs_minecraft_gui_slots::redraws_on;
 
 use crate::attack_indicator::{
     Aim, AttackCharge, INDICATOR_BAR, INDICATOR_BELOW_CENTRE, INDICATOR_FULL,
-    INDICATOR_LEFT_OF_CENTRE, Indicator, attack_indicator, charging,
+    INDICATOR_LEFT_OF_CENTRE, Indicator, attack_indicator, charging, indicator_mode,
 };
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use crate::spectator_blocks::SpectatorBlocks;
@@ -73,6 +74,7 @@ impl Plugin for CrosshairPlugin {
                             .or_else(redraws_on::<(HidesHud,)>)
                             .or_else(resource_exists_and_changed::<DebugOverlay>)
                             .or_else(resource_exists_and_changed::<HudVisibility>)
+                            .or_else(resource_exists_and_changed::<ClientOptions>)
                             .or_else(resource_exists_and_changed::<CameraMode>)
                             .or_else(resource_changed::<CrosshairAim>)
                             .or_else(any_match_filter::<Added<Player>>)
@@ -286,6 +288,7 @@ fn draw_crosshair(
     hides_hud: Query<(), With<HidesHud>>,
     overlay: Option<Res<DebugOverlay>>,
     hud: Option<Res<HudVisibility>>,
+    options: Option<Res<ClientOptions>>,
     mode: Option<Res<CameraMode>>,
     size: Res<GuiSize>,
     mut layer: Single<&mut GuiLayer, With<CrosshairLayer>>,
@@ -305,8 +308,12 @@ fn draw_crosshair(
     if !crosshair_shows(view) {
         return;
     }
-    let attack = AttackCharge::of(counter, attributes, tick.as_deref());
-    let indicator = attack_indicator(attack, aim.aim);
+    let indicator = if indicator_mode(options.as_deref()) == AttackIndicatorMode::Crosshair {
+        let attack = AttackCharge::of(counter, attributes, tick.as_deref());
+        attack_indicator(attack, aim.aim)
+    } else {
+        Indicator::Hidden
+    };
     push_crosshair(*size, indicator, &mut out);
 }
 
@@ -761,5 +768,40 @@ mod tests {
                 "{width}x{height} {indicator:?}"
             );
         }
+    }
+
+    #[test]
+    fn attack_indicator_mode_gates_the_crosshair_indicator() {
+        let (mut app, _) = crosshair_app();
+        app.world_mut().resource_mut::<GuiTick>().0 = 6;
+        let mut options = ClientOptions::default();
+        options.attack_indicator = AttackIndicatorMode::Crosshair;
+        app.insert_resource(options);
+        app.update();
+        assert_eq!(
+            shown(&mut app),
+            drawn(480, 270, Indicator::Bar { progress: 8 })
+        );
+
+        for hidden_mode in [AttackIndicatorMode::Hotbar, AttackIndicatorMode::Off] {
+            app.world_mut()
+                .resource_mut::<ClientOptions>()
+                .attack_indicator = hidden_mode;
+            app.update();
+            assert_eq!(
+                shown(&mut app),
+                drawn(480, 270, Indicator::Hidden),
+                "{hidden_mode:?}"
+            );
+        }
+
+        app.world_mut()
+            .resource_mut::<ClientOptions>()
+            .attack_indicator = AttackIndicatorMode::Crosshair;
+        app.update();
+        assert_eq!(
+            shown(&mut app),
+            drawn(480, 270, Indicator::Bar { progress: 8 })
+        );
     }
 }

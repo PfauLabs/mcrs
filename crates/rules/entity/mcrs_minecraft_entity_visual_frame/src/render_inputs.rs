@@ -91,6 +91,8 @@ pub struct FrameValues {
     pub walk: WalkFrame,
     pub death_ticks: f32,
     pub hurt_time: u32,
+    pub attack_time: f32,
+    pub swing_offhand: bool,
     pub ground_speed: f64,
     pub vertical_speed: f64,
     pub moving: bool,
@@ -176,6 +178,12 @@ impl RenderInputs<'_> {
             ));
             (yaw, yaw, WalkFrame::default(), 0.0, 0)
         };
+        let (attack_time, swing_offhand) = self.living.map_or((0.0, false), |living| {
+            (
+                living.frame_swing_progress(partial_tick),
+                living.swing_offhand,
+            )
+        });
         let eye_height = self.entity.eye_height(data);
         let movement = motion.movement();
         let upside_down_sign = if data.upside_down { -1.0 } else { 1.0 };
@@ -195,11 +203,13 @@ impl RenderInputs<'_> {
             walk,
             death_ticks,
             hurt_time,
+            attack_time,
+            swing_offhand,
             ground_speed: movement.x.hypot(movement.z) * f64::from(TICKS_PER_SECOND),
             vertical_speed: movement.y * f64::from(TICKS_PER_SECOND),
             moving: movement.abs().max_element() > MOVING_DISTANCE,
             on_ground: motion.on_ground,
-            in_water: motion.in_water,
+            in_water: motion.in_water || data.is_swimming(),
             upside_down: data.upside_down,
             riding: false,
             has_rider: false,

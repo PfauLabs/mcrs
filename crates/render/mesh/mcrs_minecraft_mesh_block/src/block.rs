@@ -1,4 +1,5 @@
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_mesh_format::tint::Tint;
 
 use crate::cube_face::CubeFace;
 use crate::model_quad::ModelQuad;
@@ -48,6 +49,7 @@ pub struct BlockInfo {
     pub light: LightState,
     pub ambient_occlusion: bool,
     pub variants: Option<Box<StateVariants>>,
+    pub particle: Option<(u16, Tint)>,
 }
 
 pub static AIR: BlockInfo = BlockInfo {
@@ -62,6 +64,7 @@ pub static AIR: BlockInfo = BlockInfo {
     light: LightState::AIR,
     ambient_occlusion: false,
     variants: None,
+    particle: None,
 };
 
 impl BlockInfo {

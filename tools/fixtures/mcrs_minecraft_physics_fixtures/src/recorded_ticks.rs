@@ -39,6 +39,7 @@ pub fn set_attribute<'a, I>(
         "minecraft:scale" => &mut attributes.scale,
         "minecraft:sneaking_speed" => &mut attributes.sneaking_speed,
         "minecraft:movement_efficiency" => &mut attributes.movement_efficiency,
+        "minecraft:water_movement_efficiency" => &mut attributes.water_movement_efficiency,
         "minecraft:bounciness" => &mut attributes.bounciness,
         "minecraft:friction_modifier" => &mut attributes.friction_modifier,
         "minecraft:air_drag_modifier" => &mut attributes.air_drag_modifier,
@@ -54,6 +55,7 @@ pub fn set_effect(effects: &mut MotionEffects, name: &str, level: Option<u8>) {
         "minecraft:jump_boost" => effects.jump_boost = level,
         "minecraft:weaving" => effects.weaving = level.is_some(),
         "minecraft:blindness" => effects.blindness = level.is_some(),
+        "minecraft:dolphins_grace" => effects.dolphins_grace = level.is_some(),
         _ => {}
     }
 }

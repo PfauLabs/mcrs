@@ -23,8 +23,8 @@ pub use persistence::{
     apply_join_snapshot, load_player, queue_player_save, save_player, write_player,
 };
 pub use player_dimension_change::{check_departure, depart_players, is_own_dimension};
-pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerFlowPlugin};
+pub use player_flow_plugin::{InboundPlayerDespawnSet, PlayerAutosaveSet, PlayerFlowPlugin};
 pub use player_order::{
-    DepartureRequests, OrderedPlayer, PlayerOrder, SwingOrder, TeleportOrder, set_game_mode,
-    teleport,
+    DepartureRequests, ExperienceOrder, OrderedPlayer, PlayerOrder, SwingOrder, TeleportOrder,
+    set_game_mode, teleport, update_experience,
 };

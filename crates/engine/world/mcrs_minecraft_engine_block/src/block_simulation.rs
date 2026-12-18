@@ -49,11 +49,14 @@ use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::block_update::{BroadcastMarks, remove_replaced_block_entities};
 use crate::cell_volume::CellVolume;
+use crate::dig_rate::held_main_hand_stack;
 use crate::random_tick_speed::RandomTickSpeed;
 use crate::world_kinds::{WorldFacts, WorldKinds};
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks, StoredColumnLandSet};
+use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -485,6 +488,8 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
     mut harvests: MessageReader<BlockBroken>,
     world: WorldView,
     dims: Query<Entity, With<Dimension>>,
+    breakers: Query<(Option<&Slots>, Option<&Selected>)>,
+    mut stacks: Option<Stacks>,
     rules: Res<BlockDropRules<D>>,
     loot: Option<Res<D::Loot>>,
     time: Res<GameTime>,
@@ -536,10 +541,14 @@ fn drop_broken_blocks<D: BlockDrops + Send + Sync + 'static>(
         if !harvest.harvests {
             continue;
         }
+        let tool = breakers
+            .get(harvest.breaker)
+            .ok()
+            .and_then(|(slots, selected)| held_main_hand_stack(slots, selected, stacks.as_mut()));
         let broken = DroppingBlock {
             at: harvest.at,
             state: harvest.state,
-            tool: None,
+            tool,
             breaker: Some(harvest.breaker),
             tick,
             world_seed,

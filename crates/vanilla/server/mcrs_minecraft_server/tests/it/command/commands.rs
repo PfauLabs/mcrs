@@ -313,6 +313,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "echo",
             "environmentattribute",
             "execute",
+            "experience",
             "fill",
             "forceload",
             "gamemode",
@@ -320,12 +321,13 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "kill",
             "list",
             "locate",
+            "setblock",
             "shout",
             "summon",
             "teleport",
             "time",
             "tp",
-            "weather"
+            "xp"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
@@ -1873,6 +1875,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         app.add_plugins((
             VanillaCommandsPlugin,
             ServerStateCommandsPlugin,
+            mcrs_minecraft_vanilla_weather::VanillaWeatherPlugin,
             AccessCommandsPlugin,
             LocateCommandPlugin,
         ));
@@ -1881,6 +1884,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         app.add_plugins((
             LocateCommandPlugin,
             AccessCommandsPlugin,
+            mcrs_minecraft_vanilla_weather::VanillaWeatherPlugin,
             ServerStateCommandsPlugin,
             VanillaCommandsPlugin,
         ));
@@ -1913,7 +1917,10 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "gamerule",
             "weather",
             "tick",
-            "environmentattribute"
+            "environmentattribute",
+            "setblock",
+            "experience",
+            "xp"
         ]
     );
 }

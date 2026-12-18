@@ -15,14 +15,23 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::{Arrival, DimensionChangeError};
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
-use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::{PlayerFileState, TeleportState};
 use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExperienceOrder {
+    AddPoints(i32),
+    AddLevels(i32),
+    SetPoints(i32),
+    SetLevels(i32),
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerOrder {
     Teleport(TeleportOrder),
     SetGameMode(GameMode),
     Swing(SwingOrder),
+    Experience(ExperienceOrder),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +109,7 @@ pub fn obey(
         PlayerOrder::Teleport(order) => teleport(world, player, order),
         PlayerOrder::SetGameMode(mode) => set_game_mode(world, player, mode),
         PlayerOrder::Swing(order) => swing(world, player, order),
+        PlayerOrder::Experience(order) => update_experience(world, player, order),
     }
 }
 
@@ -167,6 +177,25 @@ pub fn set_game_mode(
         .get_mut::<PlayerGameMode>(player)
         .ok_or(DimensionChangeError::NoPlayer)?;
     current.set_if_neq(PlayerGameMode(mode));
+    Ok(())
+}
+
+pub fn update_experience(
+    world: &mut World,
+    player: Entity,
+    order: ExperienceOrder,
+) -> Result<(), DimensionChangeError> {
+    let mut state = world
+        .get_mut::<PlayerFileState>(player)
+        .ok_or(DimensionChangeError::NoPlayer)?;
+    match order {
+        ExperienceOrder::AddPoints(points) => state.give_experience_points(points),
+        ExperienceOrder::AddLevels(levels) => state.give_experience_levels(levels),
+        ExperienceOrder::SetPoints(points) => {
+            let _ = state.set_experience_points(points);
+        }
+        ExperienceOrder::SetLevels(level) => state.set_experience_levels(level),
+    }
     Ok(())
 }
 

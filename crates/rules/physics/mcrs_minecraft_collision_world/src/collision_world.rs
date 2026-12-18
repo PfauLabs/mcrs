@@ -1,7 +1,9 @@
+use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
+use crate::FluidSample;
 use crate::SectionMasks;
 use crate::WorldBorder;
 
@@ -13,6 +15,10 @@ pub trait CollisionWorld {
     fn section(&self, at: SectionPos) -> SectionLookup<Self::Section<'_>>;
 
     fn border(&self) -> Option<&WorldBorder>;
+
+    fn fluid_at(&self, _pos: BlockPos) -> Option<FluidSample> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

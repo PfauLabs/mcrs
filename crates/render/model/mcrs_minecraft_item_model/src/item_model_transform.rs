@@ -1,4 +1,5 @@
-use bevy::math::{Mat4, Quat, Vec3};
+use bevy::math::{EulerRot, Mat4, Quat, Vec3};
+use mcrs_minecraft_model_file::model_file::DisplayTransform;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -55,6 +56,30 @@ pub fn compose(parent: Mat4, child: Option<&Transformation>) -> Mat4 {
         Some(child) => parent * child.matrix(),
         None => parent,
     }
+}
+
+#[must_use]
+pub fn display_matrix(transform: DisplayTransform, left_hand: bool) -> Mat4 {
+    let sign = if left_hand { -1.0 } else { 1.0 };
+    let translation = Vec3::new(
+        sign * transform.translation.x,
+        transform.translation.y,
+        transform.translation.z,
+    );
+    let radians = Vec3::new(
+        transform.rotation_deg.x,
+        sign * transform.rotation_deg.y,
+        sign * transform.rotation_deg.z,
+    ) * (core::f32::consts::PI / 180.0);
+    Mat4::from_translation(translation)
+        * Mat4::from_quat(Quat::from_euler(
+            EulerRot::XYZ,
+            radians.x,
+            radians.y,
+            radians.z,
+        ))
+        * Mat4::from_scale(transform.scale)
+        * Mat4::from_translation(Vec3::splat(-0.5))
 }
 
 #[cfg(test)]

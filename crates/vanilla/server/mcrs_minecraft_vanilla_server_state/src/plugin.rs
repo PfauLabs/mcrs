@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_world::DimensionBuilders;
 use crate::advance_time_rule::apply_advance_time_rule;
 use crate::clear_weather_count::{advance_weather, clear_weather_counting};
 use crate::tick::{report_sprint, sprint_reported};
-use crate::{gamerule, list, tick, time, weather};
+use crate::{gamerule, list, tick, time};
 
 pub struct ServerStatePlugin;
 
@@ -39,7 +39,6 @@ impl Plugin for ServerStateCommandsPlugin {
             .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_server(edit));
         report_registration("time", app.add_command(time::build, time::run));
         report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));
-        report_registration("weather", app.add_command(weather::build, weather::run));
         report_registration("tick", app.add_command(tick::build, tick::run));
         report_registration("list", app.add_command(list::build, list::run));
         app.world_mut()

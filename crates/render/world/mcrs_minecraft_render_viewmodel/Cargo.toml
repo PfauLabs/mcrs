@@ -1,0 +1,41 @@
+[package]
+name = "mcrs_minecraft_render_viewmodel"
+description = "First-person viewmodel hands, held items, special models, animations, and third-person world held-item rendering"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_model.workspace = true
+mcrs_minecraft_render_deferred.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_layout.workspace = true
+mcrs_minecraft_render_sprites.workspace = true
+mcrs_minecraft_render_terrain.workspace = true
+mcrs_minecraft_resource_set.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_image",
+    "bevy_log",
+    "bevy_render",
+    "bevy_core_pipeline",
+] }
+bytemuck = { workspace = true, features = ["derive"] }
+glam.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_render_fixtures.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
+naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
+wesl.workspace = true

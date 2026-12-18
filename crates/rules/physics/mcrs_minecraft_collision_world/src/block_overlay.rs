@@ -6,6 +6,7 @@ use rustc_hash::FxHashMap;
 
 use crate::CollisionSection;
 use crate::CollisionWorld;
+use crate::FluidSample;
 use crate::SectionLookup;
 use crate::SectionMasks;
 use crate::WorldBorder;
@@ -47,6 +48,15 @@ impl<W: CollisionWorld> CollisionWorld for BlockOverlay<'_, W> {
 
     fn border(&self) -> Option<&WorldBorder> {
         self.base.border()
+    }
+
+    fn fluid_at(&self, pos: BlockPos) -> Option<FluidSample> {
+        let above = BlockPos::new(pos.x, pos.y.saturating_add(1), pos.z);
+        if self.blocks.contains_key(&pos) || self.blocks.contains_key(&above) {
+            None
+        } else {
+            self.base.fluid_at(pos)
+        }
     }
 }
 

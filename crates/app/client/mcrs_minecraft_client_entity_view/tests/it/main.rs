@@ -1,6 +1,7 @@
 #![cfg(test)]
 mod advance_tick_velocities;
 mod entity_light;
+mod held_items;
 mod sleeping_beds;
 
 use bevy::prelude::*;

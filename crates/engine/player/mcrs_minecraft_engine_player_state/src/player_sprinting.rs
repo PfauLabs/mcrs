@@ -12,12 +12,18 @@ use serde::{Deserialize, Serialize};
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PlayerSprinting(pub bool);
 
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PlayerSwimming(pub bool);
+
 pub struct PlayerSprintingPlugin;
 
 impl Plugin for PlayerSprintingPlugin {
     fn build(&self, app: &mut App) {
         if let Err(error) = app.try_register_required_components::<Player, PlayerSprinting>() {
             tracing::error!("a player does not require its sprint state: {error}");
+        }
+        if let Err(error) = app.try_register_required_components::<Player, PlayerSwimming>() {
+            tracing::error!("a player does not require its swim state: {error}");
         }
         app.add_observer(handle_player_command);
     }

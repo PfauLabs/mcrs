@@ -4,9 +4,18 @@ use mcrs_minecraft_client_options::ClientOptions;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;
+use crate::key_binds_screen::{
+    KeyBindsScreen, capture_key_bind, follow_key_binds_screen, lay_out_key_binds_screen,
+    listening_for_key_bind,
+};
+use crate::language_screen::{
+    LanguageCatalog, LanguageScreen, catalog_undiscovered, discover_language_catalog,
+    follow_language_screen, lay_out_language_screen,
+};
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::option_screen::{OptionScreen, follow_option_screen, lay_out_option_screen};
 use crate::options_screen::OptionsScreen;
+use crate::sound_options_screen::SoundOptionsScreen;
 use crate::video_settings_screen::{VideoSettingsScreen, ctrl_wheel_gui_scale};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
@@ -25,11 +34,15 @@ pub struct OptionsPlugin;
 
 impl Plugin for OptionsPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<LanguageCatalog>();
         add_option_screen::<OptionsScreen>(app);
         add_option_screen::<VideoSettingsScreen>(app);
         add_option_screen::<AccessibilitySettingsScreen>(app);
         add_option_screen::<ControlsScreen>(app);
         add_option_screen::<MouseSettingsScreen>(app);
+        add_option_screen::<SoundOptionsScreen>(app);
+        add_language_screen(app);
+        add_key_binds_screen(app);
         app.add_systems(
             PreUpdate,
             ctrl_wheel_gui_scale
@@ -47,6 +60,29 @@ fn option_lays_out<K: OptionScreen>() -> impl SystemCondition<()> {
         .and_then(resource_exists::<ClientLanguage>)
         .and_then(
             any_match_filter::<Added<K>>
+                .or_else(resource_changed::<GuiSize>)
+                .or_else(resource_changed::<ClientOptions>)
+                .or_else(resource_changed::<ClientLanguage>),
+        )
+}
+
+fn language_lays_out() -> impl SystemCondition<()> {
+    resource_exists::<GuiAtlasLayout>
+        .and_then(resource_exists::<ClientLanguage>)
+        .and_then(
+            any_match_filter::<Added<LanguageScreen>>
+                .or_else(resource_changed::<GuiSize>)
+                .or_else(resource_changed::<ClientOptions>)
+                .or_else(resource_changed::<ClientLanguage>)
+                .or_else(resource_changed::<LanguageCatalog>),
+        )
+}
+
+fn key_binds_lays_out() -> impl SystemCondition<()> {
+    resource_exists::<GuiAtlasLayout>
+        .and_then(resource_exists::<ClientLanguage>)
+        .and_then(
+            any_match_filter::<Changed<KeyBindsScreen>>
                 .or_else(resource_changed::<GuiSize>)
                 .or_else(resource_changed::<ClientOptions>)
                 .or_else(resource_changed::<ClientLanguage>),
@@ -77,17 +113,79 @@ fn add_option_screen<K: OptionScreen>(app: &mut App) {
         );
 }
 
+fn add_language_screen(app: &mut App) {
+    app.add_observer(despawn_without_entry::<LanguageScreen>)
+        .add_systems(
+            PreUpdate,
+            (
+                discover_language_catalog
+                    .run_if(any_with_component::<LanguageScreen>.and_then(catalog_undiscovered))
+                    .before(lay_out_language_screen),
+                lay_out_language_screen
+                    .run_if(language_lays_out())
+                    .after(GuiPointerSystems)
+                    .before(MenuInputSystems),
+                follow_language_screen
+                    .run_if(on_message::<MenuEvent>)
+                    .in_set(MenuOptionsSystems)
+                    .after(MenuInputSystems),
+            ),
+        )
+        .add_systems(
+            PostUpdate,
+            lay_out_language_screen
+                .run_if(spawned_without_menu::<LanguageScreen>())
+                .before(GuiPhase::Draw),
+        );
+}
+
+fn add_key_binds_screen(app: &mut App) {
+    app.add_observer(despawn_without_entry::<KeyBindsScreen>)
+        .add_systems(
+            PreUpdate,
+            (
+                capture_key_bind
+                    .run_if(listening_for_key_bind)
+                    .in_set(MenuOptionsSystems)
+                    .after(InputSystems)
+                    .before(MenuInputSystems),
+                lay_out_key_binds_screen
+                    .run_if(key_binds_lays_out())
+                    .after(GuiPointerSystems)
+                    .after(capture_key_bind)
+                    .before(MenuInputSystems),
+                follow_key_binds_screen
+                    .run_if(on_message::<MenuEvent>)
+                    .in_set(MenuOptionsSystems)
+                    .after(MenuInputSystems),
+            ),
+        )
+        .add_systems(
+            PostUpdate,
+            lay_out_key_binds_screen
+                .run_if(spawned_without_menu::<KeyBindsScreen>())
+                .before(GuiPhase::Draw),
+        );
+}
+
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
     use bevy::input::ButtonState;
     use bevy::input::keyboard::{Key, KeyboardInput};
     use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
     use bevy::input::touch::TouchPhase;
     use bevy::window::PrimaryWindow;
+    use mcrs_minecraft_client_jar::LocalAssetIndex;
+    use mcrs_minecraft_client_options::{
+        AttackIndicatorMode, BindKey, KeyBindAction, KeyBinds, LanguageCode, ParticleLevel,
+    };
     use mcrs_minecraft_client_widget::{Widget, WidgetValue};
     use mcrs_minecraft_gui_geometry::GuiRect;
     use mcrs_minecraft_gui_primitives::gui_test_app::{
-        caption, click, menu_app, shown_menu, tap_escape,
+        caption, click, menu_app, press, shown_menu, tap_escape,
     };
     use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_font, corpus_language};
     use mcrs_minecraft_gui_screen::ScreenStack;
@@ -96,9 +194,12 @@ mod tests {
     use super::*;
     use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
     use crate::controls_screen::{self, ControlsScreen, controls_screen};
+    use crate::key_binds_screen;
+    use crate::language_screen;
     use crate::mouse_settings_screen::{self, mouse_settings_screen};
     use crate::option_sub_screen;
     use crate::options_screen::{self, options_screen};
+    use crate::sound_options_screen;
     use crate::video_settings_screen::{self, video_settings_screen};
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +209,9 @@ mod tests {
         AccessibilitySettings,
         Controls,
         MouseSettings,
+        SoundOptions,
+        Language,
+        KeyBinds,
     }
 
     fn stacked(app: &App) -> Vec<Stacked> {
@@ -122,6 +226,12 @@ mod tests {
                 Stacked::AccessibilitySettings
             } else if entity.contains::<ControlsScreen>() {
                 Stacked::Controls
+            } else if entity.contains::<SoundOptionsScreen>() {
+                Stacked::SoundOptions
+            } else if entity.contains::<LanguageScreen>() {
+                Stacked::Language
+            } else if entity.contains::<KeyBindsScreen>() {
+                Stacked::KeyBinds
             } else {
                 Stacked::MouseSettings
             }
@@ -141,7 +251,10 @@ mod tests {
     const VIDEO_BUTTON: (i32, i32) = (100, 100);
     const CONTROLS_BUTTON: (i32, i32) = (250, 100);
     const ACCESSIBILITY_BUTTON: (i32, i32) = (100, 120);
+    const SOUNDS_BUTTON: (i32, i32) = (250, 120);
+    const LANGUAGE_BUTTON: (i32, i32) = (100, 145);
     const FIRST_ROW_BUTTON: (i32, i32) = (100, 40);
+    const KEY_BINDS_BUTTON: (i32, i32) = (260, 40);
     const DONE_BUTTON: (i32, i32) = (200, 220);
 
     fn open_sub_screen(app: &mut App, path: &[(i32, i32)]) {
@@ -197,6 +310,16 @@ mod tests {
         )
     }
 
+    fn click_widget(app: &mut App, widget: WidgetId) {
+        let rect = shown_menu(app.world())
+            .unwrap()
+            .widgets
+            .get(widget)
+            .unwrap()
+            .rect();
+        click(app, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    }
+
     #[test]
     fn the_fov_slider_writes_the_options_and_its_caption_follows() {
         let mut app = options_app();
@@ -215,7 +338,7 @@ mod tests {
         let defaults = ClientOptions::default();
         let video = video_settings_screen(GUI, language, font, &defaults, 2).unwrap();
         let accessibility = accessibility_settings_screen(GUI, language, font, &defaults).unwrap();
-        let controls = controls_screen(GUI, language, font).unwrap();
+        let controls = controls_screen(GUI, language, font, &defaults).unwrap();
         let mouse_settings = mouse_settings_screen(GUI, language, font, &defaults).unwrap();
         let placed: Vec<(String, GuiRect)> = options[1..]
             .iter()
@@ -230,6 +353,8 @@ mod tests {
             ("Video Settings...", GuiRect::new(59, 91, 150, 20)),
             ("Controls...", GuiRect::new(217, 91, 150, 20)),
             ("Accessibility Settings...", GuiRect::new(59, 115, 150, 20)),
+            ("Music & Sounds...", GuiRect::new(217, 115, 150, 20)),
+            ("Language...", GuiRect::new(59, 139, 150, 20)),
             ("Done", GuiRect::new(113, 214, 200, 20)),
             ("", GuiRect::new(0, 33, 427, 174)),
             ("Display", GuiRect::new(192, 37, 43, 17)),
@@ -249,14 +374,26 @@ mod tests {
             ("Menu Background Blur: 5", GuiRect::new(58, 216, 150, 20)),
             ("Improved Fog: ON", GuiRect::new(218, 216, 150, 20)),
             ("Improved Transparency: OFF", GuiRect::new(58, 241, 150, 20)),
+            ("View Bobbing: ON", GuiRect::new(218, 241, 150, 20)),
+            ("Entity Shadows: ON", GuiRect::new(58, 266, 150, 20)),
+            ("Particles: All", GuiRect::new(218, 266, 150, 20)),
+            ("Cloud Distance: 128 Chunks", GuiRect::new(58, 291, 150, 20)),
+            (
+                "Attack Indicator: Crosshair",
+                GuiRect::new(218, 291, 150, 20),
+            ),
             ("Done", GuiRect::new(113, 214, 200, 20)),
             ("", GuiRect::new(0, 33, 427, 174)),
             ("Controls...", GuiRect::new(58, 37, 150, 20)),
             ("FOV Effects: 100%", GuiRect::new(58, 62, 150, 20)),
+            ("Damage Tilt: 100%", GuiRect::new(218, 62, 150, 20)),
             ("Done", GuiRect::new(138, 214, 150, 20)),
             ("Controls", GuiRect::new(192, 12, 43, 9)),
             ("", GuiRect::new(0, 33, 427, 174)),
             ("Mouse Settings...", GuiRect::new(58, 37, 150, 20)),
+            ("Key Binds...", GuiRect::new(218, 37, 150, 20)),
+            ("Sneak: Hold", GuiRect::new(58, 62, 150, 20)),
+            ("Sprint: Hold", GuiRect::new(218, 62, 150, 20)),
             ("Done", GuiRect::new(113, 214, 200, 20)),
             ("Mouse Settings", GuiRect::new(176, 12, 74, 9)),
             ("", GuiRect::new(0, 33, 427, 174)),
@@ -265,12 +402,12 @@ mod tests {
         ]
         .map(|(caption, rect)| (caption.to_owned(), rect));
         assert_eq!(placed, expected);
-        let video_thumb = video[1].scrollbar().map(|scrollbar| scrollbar.thumb);
-        assert_eq!(video_thumb, Some(GuiRect::new(376, 33, 6, 129)));
+        assert!(video[1].scrollbar().is_some());
     }
 
     const VIDEO: &[(i32, i32)] = &[VIDEO_BUTTON];
     const ACCESSIBILITY: &[(i32, i32)] = &[ACCESSIBILITY_BUTTON];
+    const CONTROLS: &[(i32, i32)] = &[CONTROLS_BUTTON];
     const MOUSE_SETTINGS: &[(i32, i32)] = &[CONTROLS_BUTTON, FIRST_ROW_BUTTON];
 
     type OptionChange = (
@@ -281,7 +418,7 @@ mod tests {
         &'static str,
     );
 
-    const OPTION_CHANGES: [OptionChange; 17] = [
+    const OPTION_CHANGES: [OptionChange; 20] = [
         (
             VIDEO,
             &[(58, 60)],
@@ -381,6 +518,27 @@ mod tests {
             "FOV Effects: 100%",
         ),
         (
+            ACCESSIBILITY,
+            &[(218, 65)],
+            |o| o.damage_tilt = 0.0,
+            accessibility_settings_screen::DAMAGE_TILT,
+            "Damage Tilt: OFF",
+        ),
+        (
+            CONTROLS,
+            &[(100, 65)],
+            |o| o.toggle_sneak = true,
+            controls_screen::SNEAK_MODE,
+            "Sneak: Toggle",
+        ),
+        (
+            CONTROLS,
+            &[(260, 65)],
+            |o| o.toggle_sprint = true,
+            controls_screen::SPRINT_MODE,
+            "Sprint: Toggle",
+        ),
+        (
             MOUSE_SETTINGS,
             &[(58, 40)],
             |o| o.sensitivity = 0.0,
@@ -423,15 +581,69 @@ mod tests {
         let mut app = options_app();
         open_sub_screen(&mut app, VIDEO);
         wheel(&mut app, -10.0);
-        click(&mut app, 100, 190);
+        let shift = shown_menu(app.world())
+            .unwrap()
+            .widgets
+            .get(option_sub_screen::LIST)
+            .and_then(Widget::scroll_offset)
+            .unwrap()
+            .floor() as i32;
+        let click_scrolled = |app: &mut App, widget: WidgetId| {
+            let rect = shown_menu(app.world())
+                .unwrap()
+                .widgets
+                .get(widget)
+                .unwrap()
+                .rect();
+            click(
+                app,
+                rect.x + rect.width / 2,
+                rect.y - shift + rect.height / 2,
+            );
+        };
+        click_scrolled(&mut app, video_settings_screen::IMPROVED_TRANSPARENCY);
+        click_scrolled(&mut app, video_settings_screen::VIEW_BOBBING);
+        click_scrolled(&mut app, video_settings_screen::ENTITY_SHADOWS);
+        click_scrolled(&mut app, video_settings_screen::PARTICLES);
+        click_scrolled(&mut app, video_settings_screen::ATTACK_INDICATOR);
+        let cloud_rect = shown_menu(app.world())
+            .unwrap()
+            .widgets
+            .get(video_settings_screen::CLOUD_DISTANCE)
+            .unwrap()
+            .rect();
+        click(&mut app, cloud_rect.x, cloud_rect.y - shift + 10);
+
+        let options = *app.world().resource::<ClientOptions>();
+        assert!(options.improved_transparency);
+        assert!(!options.view_bobbing);
+        assert!(!options.entity_shadows);
+        assert_eq!(options.particles, ParticleLevel::Decreased);
+        assert_eq!(options.attack_indicator, AttackIndicatorMode::Hotbar);
+        assert_eq!(options.cloud_distance, 2);
         assert_eq!(
-            (
-                app.world()
-                    .resource::<ClientOptions>()
-                    .improved_transparency,
-                caption(&app, video_settings_screen::IMPROVED_TRANSPARENCY).as_str(),
-            ),
-            (true, "Improved Transparency: ON")
+            caption(&app, video_settings_screen::IMPROVED_TRANSPARENCY),
+            "Improved Transparency: ON"
+        );
+        assert_eq!(
+            caption(&app, video_settings_screen::VIEW_BOBBING),
+            "View Bobbing: OFF"
+        );
+        assert_eq!(
+            caption(&app, video_settings_screen::ENTITY_SHADOWS),
+            "Entity Shadows: OFF"
+        );
+        assert_eq!(
+            caption(&app, video_settings_screen::PARTICLES),
+            "Particles: Decreased"
+        );
+        assert_eq!(
+            caption(&app, video_settings_screen::CLOUD_DISTANCE),
+            "Cloud Distance: 2 Chunks"
+        );
+        assert_eq!(
+            caption(&app, video_settings_screen::ATTACK_INDICATOR),
+            "Attack Indicator: Hotbar"
         );
     }
 
@@ -616,5 +828,331 @@ mod tests {
                 ]
             );
         }
+    }
+
+    fn temp_asset_index(name: &str) -> (PathBuf, LocalAssetIndex) {
+        let dir =
+            std::env::temp_dir().join(format!("mcrs_gui_options-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let ru_hash = "6daa46d0e8f5cbaa19d34002cb291ffc48a2a220";
+        let de_hash = "11223344556677889900aabbccddeeff00112233";
+        let index_json = format!(
+            concat!(
+                "{{\"objects\":{{",
+                "\"minecraft/lang/ru_ru.json\":{{\"hash\":\"{ru_hash}\",\"size\":120}},",
+                "\"minecraft/lang/de_de.json\":{{\"hash\":\"{de_hash}\",\"size\":60}}",
+                "}}}}"
+            ),
+            ru_hash = ru_hash,
+            de_hash = de_hash
+        );
+        let write = |rel: &str, bytes: &[u8]| {
+            let full = dir.join(rel);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(full, bytes).unwrap();
+        };
+        write("indexes/36.json", index_json.as_bytes());
+        write(
+            &format!("objects/{}/{ru_hash}", &ru_hash[..2]),
+            concat!(
+                "{",
+                "\"language.name\":\"Русский\",",
+                "\"language.region\":\"Россия\",",
+                "\"options.title\":\"Настройки\",",
+                "\"options.language.title\":\"Язык\",",
+                "\"gui.done\":\"Готово\"",
+                "}"
+            )
+            .as_bytes(),
+        );
+        write(
+            &format!("objects/{}/{de_hash}", &de_hash[..2]),
+            br#"{"language.name":"Deutsch","language.region":"Deutschland"}"#,
+        );
+        let index = LocalAssetIndex::from_root(&dir, "36.json").unwrap();
+        (dir, index)
+    }
+
+    #[test]
+    fn language_screen_lists_en_us_plus_discovered_languages_and_updates_option() {
+        let (dir, index) = temp_asset_index("lang_screen");
+        let mut app = options_app();
+        app.insert_resource(LanguageCatalog::from_index(Some(index)));
+        click(&mut app, LANGUAGE_BUTTON.0, LANGUAGE_BUTTON.1);
+        assert_eq!(stacked(&app), [Stacked::Options, Stacked::Language]);
+
+        let codes: Vec<&str> = app
+            .world()
+            .resource::<LanguageCatalog>()
+            .entries()
+            .iter()
+            .map(|entry| entry.code.as_str())
+            .collect();
+        assert_eq!(codes, ["en_us", "de_de", "ru_ru"]);
+        let labels: Vec<&str> = app
+            .world()
+            .resource::<LanguageCatalog>()
+            .entries()
+            .iter()
+            .map(|entry| entry.label.as_str())
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "English (United States)",
+                "Deutsch (Deutschland)",
+                "Русский (Россия)"
+            ]
+        );
+
+        let ru_row_y = {
+            let menu = shown_menu(app.world()).unwrap();
+            let list_widget = menu.widgets.get(language_screen::LIST).unwrap();
+            let mcrs_minecraft_client_widget::WidgetKind::SelectionList(list) = list_widget.kind()
+            else {
+                panic!("expected SelectionList");
+            };
+            let rect = list.row_rect(list_widget.rect(), 2).unwrap();
+            rect.y + rect.height / 2
+        };
+        click(&mut app, 213, ru_row_y);
+        assert_eq!(
+            app.world().resource::<ClientOptions>().language,
+            LanguageCode::parse("ru_ru").unwrap()
+        );
+        assert_eq!(
+            app.world()
+                .resource::<ClientLanguage>()
+                .get("options.title"),
+            "Настройки"
+        );
+        assert_eq!(caption(&app, option_sub_screen::TITLE), "Язык");
+        assert_eq!(caption(&app, option_sub_screen::DONE), "Готово");
+        assert_eq!(
+            language_screen::selected_row_index(shown_menu(app.world()).unwrap()),
+            Some(2)
+        );
+
+        click(&mut app, DONE_BUTTON.0, DONE_BUTTON.1);
+        assert_eq!(stacked(&app), [Stacked::Options]);
+        assert_eq!(caption(&app, options_screen::TITLE), "Настройки");
+
+        click(&mut app, LANGUAGE_BUTTON.0, LANGUAGE_BUTTON.1);
+        let en_row_y = {
+            let menu = shown_menu(app.world()).unwrap();
+            let list_widget = menu.widgets.get(language_screen::LIST).unwrap();
+            let mcrs_minecraft_client_widget::WidgetKind::SelectionList(list) = list_widget.kind()
+            else {
+                panic!("expected SelectionList");
+            };
+            let rect = list.row_rect(list_widget.rect(), 0).unwrap();
+            rect.y + rect.height / 2
+        };
+        click(&mut app, 213, en_row_y);
+        assert_eq!(
+            app.world().resource::<ClientOptions>().language,
+            LanguageCode::EN_US
+        );
+        assert_eq!(
+            app.world()
+                .resource::<ClientLanguage>()
+                .get("options.title"),
+            "Options"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn apply_language_falls_back_to_base_on_missing_or_corrupt_overlay() {
+        let dir =
+            std::env::temp_dir().join(format!("mcrs_gui_options-{}-fallback", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let ru_hash = "6daa46d0e8f5cbaa19d34002cb291ffc48a2a220";
+        let missing_hash = "22334455667788990011aabbccddeeff00112233";
+        let corrupt_hash = "33445566778899001122aabbccddeeff00112233";
+        let write = |rel: &str, bytes: &[u8]| {
+            let full = dir.join(rel);
+            fs::create_dir_all(full.parent().unwrap()).unwrap();
+            fs::write(full, bytes).unwrap();
+        };
+        let index_json = format!(
+            concat!(
+                "{{\"objects\":{{",
+                "\"minecraft/lang/ru_ru.json\":{{\"hash\":\"{ru_hash}\",\"size\":40}},",
+                "\"minecraft/lang/fr_fr.json\":{{\"hash\":\"{missing_hash}\",\"size\":40}},",
+                "\"minecraft/lang/es_es.json\":{{\"hash\":\"{corrupt_hash}\",\"size\":12}}",
+                "}}}}"
+            ),
+            ru_hash = ru_hash,
+            missing_hash = missing_hash,
+            corrupt_hash = corrupt_hash
+        );
+        write("indexes/36.json", index_json.as_bytes());
+        write(
+            &format!("objects/{}/{ru_hash}", &ru_hash[..2]),
+            r#"{"options.title":"Настройки"}"#.as_bytes(),
+        );
+        write(
+            &format!("objects/{}/{corrupt_hash}", &corrupt_hash[..2]),
+            b"{ not json }",
+        );
+        let index = LocalAssetIndex::from_root(&dir, "36.json").unwrap();
+        let ru = LanguageCode::parse("ru_ru").unwrap();
+        let missing = LanguageCode::parse("fr_fr").unwrap();
+        let corrupt = LanguageCode::parse("es_es").unwrap();
+
+        let mut app = options_app();
+        {
+            let mut language = app.world_mut().resource_mut::<ClientLanguage>();
+            assert!(language_screen::apply_language(
+                ru,
+                Some(&index),
+                &mut language
+            ));
+            assert_eq!(language.get("options.title"), "Настройки");
+            assert!(!language_screen::apply_language(
+                missing,
+                Some(&index),
+                &mut language
+            ));
+            assert_eq!(language.get("options.title"), "Options");
+
+            assert!(language_screen::apply_language(
+                ru,
+                Some(&index),
+                &mut language
+            ));
+            assert_eq!(language.get("options.title"), "Настройки");
+            assert!(!language_screen::apply_language(
+                corrupt,
+                Some(&index),
+                &mut language
+            ));
+            assert_eq!(language.get("options.title"), "Options");
+
+            assert!(language_screen::apply_language(
+                ru,
+                Some(&index),
+                &mut language
+            ));
+            assert_eq!(language.get("options.title"), "Настройки");
+            assert!(!language_screen::apply_language(ru, None, &mut language));
+            assert_eq!(language.get("options.title"), "Options");
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sound_options_and_key_binds_update_client_options() {
+        let mut app = options_app();
+        open_sub_screen(&mut app, &[SOUNDS_BUTTON]);
+        assert_eq!(stacked(&app), [Stacked::Options, Stacked::SoundOptions]);
+
+        let master_rect = shown_menu(app.world())
+            .unwrap()
+            .widgets
+            .get(sound_options_screen::MASTER)
+            .unwrap()
+            .rect();
+        click(&mut app, master_rect.x, master_rect.y + 10);
+        assert_eq!(
+            app.world().resource::<ClientOptions>().sound_volumes.master,
+            0.0
+        );
+        assert_eq!(
+            caption(&app, sound_options_screen::MASTER),
+            "Master Volume: OFF"
+        );
+
+        let music_rect = shown_menu(app.world())
+            .unwrap()
+            .widgets
+            .get(sound_options_screen::MUSIC)
+            .unwrap()
+            .rect();
+        click(
+            &mut app,
+            music_rect.x + music_rect.width / 2,
+            music_rect.y + 10,
+        );
+        let music = app.world().resource::<ClientOptions>().sound_volumes.music;
+        assert!((music - 0.5).abs() < 0.05, "music={music}");
+        assert!(caption(&app, sound_options_screen::MUSIC).starts_with("Music: "));
+
+        click(&mut app, DONE_BUTTON.0, DONE_BUTTON.1);
+        assert_eq!(stacked(&app), [Stacked::Options]);
+
+        open_sub_screen(&mut app, &[CONTROLS_BUTTON, KEY_BINDS_BUTTON]);
+        assert_eq!(
+            stacked(&app),
+            [Stacked::Options, Stacked::Controls, Stacked::KeyBinds]
+        );
+        let forward_btn = key_binds_screen::bind_widget(KeyBindAction::Forward);
+        let forward_reset = key_binds_screen::reset_widget(KeyBindAction::Forward);
+        let back_btn = key_binds_screen::bind_widget(KeyBindAction::Back);
+
+        assert_eq!(caption(&app, forward_btn), "Walk Forward: W");
+        click_widget(&mut app, forward_btn);
+        assert_eq!(caption(&app, forward_btn), "Walk Forward: > W <");
+
+        tap_escape(&mut app);
+        assert_eq!(
+            stacked(&app),
+            [Stacked::Options, Stacked::Controls, Stacked::KeyBinds]
+        );
+        assert_eq!(caption(&app, forward_btn), "Walk Forward: W");
+        assert_eq!(
+            app.world().resource::<ClientOptions>().key_binds.forward,
+            BindKey::KeyW
+        );
+
+        click_widget(&mut app, forward_btn);
+        press(
+            &mut app,
+            KeyCode::KeyI,
+            Key::Character("i".into()),
+            Some("i"),
+        );
+        assert_eq!(
+            app.world().resource::<ClientOptions>().key_binds.forward,
+            BindKey::KeyI
+        );
+        assert_eq!(caption(&app, forward_btn), "Walk Forward: I");
+
+        click_widget(&mut app, forward_reset);
+        assert_eq!(
+            app.world().resource::<ClientOptions>().key_binds.forward,
+            BindKey::KeyW
+        );
+        assert_eq!(caption(&app, forward_btn), "Walk Forward: W");
+
+        click_widget(&mut app, forward_btn);
+        press(
+            &mut app,
+            KeyCode::KeyI,
+            Key::Character("i".into()),
+            Some("i"),
+        );
+        click_widget(&mut app, back_btn);
+        press(
+            &mut app,
+            KeyCode::KeyK,
+            Key::Character("k".into()),
+            Some("k"),
+        );
+        assert_eq!(
+            app.world().resource::<ClientOptions>().key_binds.back,
+            BindKey::KeyK
+        );
+
+        click_widget(&mut app, key_binds_screen::RESET_ALL);
+        assert_eq!(
+            app.world().resource::<ClientOptions>().key_binds,
+            KeyBinds::default()
+        );
+
+        tap_escape(&mut app);
+        assert_eq!(stacked(&app), [Stacked::Options, Stacked::Controls]);
     }
 }

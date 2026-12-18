@@ -1,6 +1,6 @@
 use crate::{
-    FOV_RANGE, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
-    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_RANGE,
+    CLOUD_DISTANCE_RANGE, FOV_RANGE, LanguageCode, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP,
+    MENU_BACKGROUND_BLUR_RANGE, SIMULATION_DISTANCE_RANGE, SoundCategory, VIEW_DISTANCE_RANGE,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
@@ -43,4 +43,16 @@ pub enum OptionsError {
         end = MENU_BACKGROUND_BLUR_RANGE.end()
     )]
     MenuBackgroundBlur(u8),
+    #[error(
+        "cloud_distance is {0}, expected {start} to {end} columns",
+        start = CLOUD_DISTANCE_RANGE.start(),
+        end = CLOUD_DISTANCE_RANGE.end()
+    )]
+    CloudDistance(u8),
+    #[error("damage_tilt is {0}, expected 0 to 1")]
+    DamageTilt(f32),
+    #[error("language is {0:?}, expected non-empty ASCII lowercase letters, digits or underscores")]
+    Language(LanguageCode),
+    #[error("sound_volumes.{0} is {1}, expected 0 to 1")]
+    SoundVolume(SoundCategory, f32),
 }

@@ -1,0 +1,58 @@
+[package]
+name = "mcrs_minecraft_client_audio"
+description = "Spatial client sound system, sounds.json catalog resolution, ambient loops, and reactive player audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_render",
+] }
+glam.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_connection.workspace = true
+mcrs_minecraft_client_entity.workspace = true
+mcrs_minecraft_client_jar.workspace = true
+mcrs_minecraft_client_local_player.workspace = true
+mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_client_player.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_fog.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_render_frame.workspace = true
+mcrs_minecraft_render_weather.workspace = true
+mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_sound_key.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+flume.workspace = true
+kira.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_client_column.workspace = true
+mcrs_minecraft_player_motion_state.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_resource.workspace = true
+uuid.workspace = true

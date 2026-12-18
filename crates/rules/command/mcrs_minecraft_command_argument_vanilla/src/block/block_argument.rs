@@ -418,6 +418,22 @@ impl BlockStateInput<'_> {
                 entry.with_text(state, name.as_unescaped()?, value.as_unescaped()?)
             })
     }
+
+    #[must_use]
+    pub fn overwrite_defined(
+        &self,
+        blocks: &BlockDefinitions,
+        base: BlockStateId,
+    ) -> Option<BlockStateId> {
+        let ResourceOrTag::Entry(block) = self.0.subject else {
+            return None;
+        };
+        let block = block.to_string();
+        let entry = blocks.block(&block)?;
+        self.0.properties().try_fold(base, |state, (name, value)| {
+            entry.with_text(state, name.as_unescaped()?, value.as_unescaped()?)
+        })
+    }
 }
 
 impl BlockStateArgument {

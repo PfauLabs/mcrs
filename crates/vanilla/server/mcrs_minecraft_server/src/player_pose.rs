@@ -4,17 +4,22 @@ use bevy_ecs::prelude::{DetectChangesMut, Local, Query, Res, Single, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_table::BlockWorld;
-use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::{QueryEntity, block_at};
+use mcrs_minecraft_engine_block::eye_position;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_player::PoseSystems;
-use mcrs_minecraft_engine_player_state::{ShiftKey, player_scale};
+use mcrs_minecraft_engine_player_state::{
+    PlayerSprinting, PlayerSwimming, ShiftKey, player_dimensions, player_scale,
+};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_tick::fluid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_player_tick::{PoseInputs, select_pose};
 use mcrs_minecraft_pose::Pose;
@@ -24,6 +29,9 @@ pub(crate) struct PlayerPosePlugin;
 
 impl Plugin for PlayerPosePlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<crate::drowning::DrowningPlugin>() {
+            app.add_plugins(crate::drowning::DrowningPlugin);
+        }
         app.add_systems(
             FixedUpdate,
             select_player_poses
@@ -42,8 +50,10 @@ fn select_player_poses(
             &Transform,
             &ShiftKey,
             &PlayerFlying,
+            &PlayerSprinting,
             &PlayerGameMode,
             Option<&AttributeInstances>,
+            Option<&mut PlayerSwimming>,
             &mut Pose,
         ),
         With<Player>,
@@ -58,9 +68,37 @@ fn select_player_poses(
         table: tables.collision(),
     };
     let view = View::new(&block_world, &NoBodies, tables.tables());
-    for (transform, &ShiftKey(shift), &PlayerFlying(flight), mode, attributes, mut pose) in
-        &mut players
+    for (
+        transform,
+        &ShiftKey(shift),
+        &PlayerFlying(flight),
+        &PlayerSprinting(sprinting),
+        mode,
+        attributes,
+        swimming_flag,
+        mut pose,
+    ) in &mut players
     {
+        let dimensions = player_dimensions(*pose, attributes);
+        let bounds = Aabb::of_body(transform.translation, dimensions.width, dimensions.height);
+        let eye = eye_position(transform.translation, dimensions);
+        let contact = fluid::fluid_contact_at(&block_world, tables.collision(), &bounds, eye);
+        let feet_in_water = fluid::is_water_at(
+            &block_world,
+            tables.collision(),
+            block_at(transform.translation),
+        );
+        let was_swimming = swimming_flag.as_deref().is_some_and(|flag| flag.0);
+        let swimming = if flight || mode.0 == GameMode::Spectator {
+            false
+        } else if was_swimming {
+            sprinting && contact.in_water
+        } else {
+            sprinting && contact.eyes_in_water && feet_in_water
+        };
+        if let Some(mut flag) = swimming_flag {
+            flag.set_if_neq(PlayerSwimming(swimming));
+        }
         let inputs = PoseInputs {
             current: *pose,
             entity: QueryEntity {
@@ -73,7 +111,7 @@ fn select_player_poses(
             },
             scale: player_scale(attributes),
             sleeping: false,
-            swimming: false,
+            swimming,
             fall_flying: false,
             spin_attack: false,
             shift,

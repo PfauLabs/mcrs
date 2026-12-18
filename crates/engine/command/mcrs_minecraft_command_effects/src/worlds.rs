@@ -2,8 +2,9 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::CommandTargets;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
-use mcrs_minecraft_engine_player_flow::{Arrival, DimensionChangeError};
-use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder, TeleportOrder};
+use mcrs_minecraft_engine_player_flow::{
+    Arrival, DimensionChangeError, ExperienceOrder, OrderedPlayer, PlayerOrder, TeleportOrder,
+};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
@@ -82,6 +83,25 @@ impl<'w> Worlds<'w> {
                 .map_err(PlayerChangeError::Change)
         } else {
             send(self.world, player, PlayerOrder::SetGameMode(mode));
+            Ok(())
+        }
+    }
+
+    pub fn update_experience(
+        &mut self,
+        player: PlayerSession,
+        order: ExperienceOrder,
+    ) -> Result<(), PlayerChangeError> {
+        let entry = self
+            .targets
+            .players
+            .get_mut(player)
+            .ok_or(PlayerChangeError::NotOnline)?;
+        if let Some(entity) = entry.entity {
+            mcrs_minecraft_engine_player_flow::update_experience(self.world, entity, order)
+                .map_err(PlayerChangeError::Change)
+        } else {
+            send(self.world, player, PlayerOrder::Experience(order));
             Ok(())
         }
     }

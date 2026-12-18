@@ -1,6 +1,7 @@
 use crate::hide_dead_players::hide_dead_players;
 use crate::player_invulnerability::fill_player_invulnerability;
 use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
+use crate::send_experience::send_experience;
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
@@ -12,7 +13,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::schedule::common_conditions::{any_with_component, on_message};
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_damage::{Defence, HitRecord, Vitals};
+use mcrs_minecraft_damage::{AirSupply, Defence, HitRecord, Vitals};
 use mcrs_minecraft_engine_damage::{DamagePlugin, DamageSet, Damaged, Died, RespawnRequest};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_player::PoseSystems;
@@ -38,7 +39,8 @@ impl Plugin for PlayerVitalsPlugin {
         );
         app.add_systems(
             FixedUpdate,
-            send_health
+            (send_health, send_experience)
+                .chain()
                 .in_set(TickSet::Project)
                 .after(DamageSet::Report)
                 .after(OwnAttributesSet),
@@ -50,7 +52,7 @@ impl Plugin for PlayerVitalsPlugin {
                 .in_set(TickSet::Project)
                 .after(DamageSet::Report)
                 .after(PoseSystems::Publish)
-                .after(send_health),
+                .after(send_experience),
         );
         app.add_message::<DeathMessage>();
         app.configure_sets(
@@ -66,7 +68,7 @@ impl Plugin for PlayerVitalsPlugin {
                 .in_set(PlayerDeathSet::Notify)
                 .after(PlayerDeathSet::Describe)
                 .after(DamageSet::Report)
-                .after(send_health),
+                .after(send_experience),
         );
         app.configure_sets(
             FixedUpdate,
@@ -110,6 +112,7 @@ fn give_spawned_player_vitals(
     let player = add.event().entity;
     commands.entity(player).insert_if_new((
         Vitals::new(max_health(attributes.get(player).ok())),
+        AirSupply::default(),
         HitRecord::default(),
         Defence::default(),
     ));

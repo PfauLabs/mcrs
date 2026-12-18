@@ -9,12 +9,15 @@ use rustc_hash::FxHashSet;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::BlockMotion;
+use mcrs_minecraft_collision_shape::BubbleColumnKind;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::CollisionTableBuilder;
 use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::FluidKind;
 use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::StateFluid;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -164,6 +167,14 @@ pub struct TestBlocks {
     pub scaffolding: BlockStateId,
     pub powder_snow: BlockStateId,
     pub water: BlockStateId,
+    pub flowing_water: [BlockStateId; 7],
+    pub falling_water: BlockStateId,
+    pub lava: BlockStateId,
+    pub flowing_lava: [BlockStateId; 7],
+    pub waterlogged_bottom_slab: BlockStateId,
+    pub waterlogged_stairs: BlockStateId,
+    pub bubble_column_up: BlockStateId,
+    pub bubble_column_down: BlockStateId,
 }
 
 const PIXEL: f64 = 1.0 / 16.0;
@@ -194,6 +205,7 @@ impl TestBlocks {
                     inside_shape: InsideBoxes::FullCube,
                     motion,
                     path,
+                    fluid: StateFluid::EMPTY,
                 })
                 .unwrap_or(BlockStateId::AIR)
         };
@@ -286,54 +298,106 @@ impl TestBlocks {
                 ..default
             },
         );
-        let mut push_special =
-            |context: Option<ContextShape>, flags: BlockFlags, inside: InsideEffect| {
-                builder
-                    .push(StateSpec {
-                        boxes: &[],
-                        context,
-                        flags,
-                        inside,
-                        inside_shape: match context {
-                            Some(ContextShape::PowderSnow) => InsideBoxes::Collision,
-                            _ => InsideBoxes::FullCube,
-                        },
-                        motion: default,
-                        path: match context {
-                            Some(ContextShape::Scaffolding { .. }) => PathType::Blocked,
-                            _ if flags.contains(BlockFlags::FLUID) => PathType::Water,
-                            _ => PathType::Open,
-                        },
-                    })
-                    .unwrap_or(BlockStateId::AIR)
-            };
+        let mut push_special = |context: Option<ContextShape>,
+                                flags: BlockFlags,
+                                inside: InsideEffect,
+                                fluid: StateFluid| {
+            builder
+                .push(StateSpec {
+                    boxes: &[],
+                    context,
+                    flags,
+                    inside,
+                    inside_shape: match context {
+                        Some(ContextShape::PowderSnow) => InsideBoxes::Collision,
+                        _ => InsideBoxes::FullCube,
+                    },
+                    motion: default,
+                    path: match context {
+                        Some(ContextShape::Scaffolding { .. }) => PathType::Blocked,
+                        _ if flags.contains(BlockFlags::FLUID) => PathType::Water,
+                        _ => PathType::Open,
+                    },
+                    fluid,
+                })
+                .unwrap_or(BlockStateId::AIR)
+        };
         let cobweb = push_special(
             None,
             BlockFlags::INSIDE_ACTION | BlockFlags::FALL_DAMAGE_RESETTING,
             InsideEffect::Cobweb,
+            StateFluid::EMPTY,
         );
         let sweet_berry_bush = push_special(
             None,
             BlockFlags::INSIDE_ACTION | BlockFlags::FALL_DAMAGE_RESETTING,
             InsideEffect::SweetBerryBush,
+            StateFluid::EMPTY,
         );
         let scaffolding = push_special(
             Some(ContextShape::Scaffolding { bottom: false }),
             BlockFlags::CLIMBABLE,
             InsideEffect::None,
+            StateFluid::EMPTY,
         );
         let powder_snow = push_special(
             Some(ContextShape::PowderSnow),
             BlockFlags::INSIDE_ACTION,
             InsideEffect::PowderSnow,
+            StateFluid::EMPTY,
         );
+        let water_flags = BlockFlags::FLUID
+            | BlockFlags::WATER
+            | BlockFlags::OWN_SPEED_FACTOR
+            | BlockFlags::COARSE_NEAR;
         let water = push_special(
             None,
-            BlockFlags::FLUID
-                | BlockFlags::WATER
-                | BlockFlags::OWN_SPEED_FACTOR
-                | BlockFlags::COARSE_NEAR,
+            water_flags,
             InsideEffect::None,
+            StateFluid::new(FluidKind::Water, 8, true, None),
+        );
+        let flowing_water = core::array::from_fn(|index| {
+            push_special(
+                None,
+                water_flags,
+                InsideEffect::None,
+                StateFluid::new(FluidKind::Water, (index as u8) + 1, false, None),
+            )
+        });
+        let falling_water = push_special(
+            None,
+            water_flags,
+            InsideEffect::None,
+            StateFluid::new(FluidKind::Water, 8, false, None),
+        );
+        let lava_flags = BlockFlags::FLUID | BlockFlags::LIQUID_BLOCK | BlockFlags::COARSE_NEAR;
+        let lava = push_special(
+            None,
+            lava_flags,
+            InsideEffect::None,
+            StateFluid::new(FluidKind::Lava, 8, true, None),
+        );
+        let flowing_lava = core::array::from_fn(|index| {
+            push_special(
+                None,
+                lava_flags,
+                InsideEffect::None,
+                StateFluid::new(FluidKind::Lava, (index as u8) + 1, false, None),
+            )
+        });
+        let bubble_flags =
+            water_flags | BlockFlags::COARSE_BUBBLE_COLUMN | BlockFlags::INSIDE_ACTION;
+        let bubble_column_up = push_special(
+            None,
+            bubble_flags,
+            InsideEffect::None,
+            StateFluid::new(FluidKind::Water, 8, true, Some(BubbleColumnKind::Up)),
+        );
+        let bubble_column_down = push_special(
+            None,
+            bubble_flags,
+            InsideEffect::None,
+            StateFluid::new(FluidKind::Water, 8, true, Some(BubbleColumnKind::DragDown)),
         );
         let tripwire = builder
             .push(StateSpec {
@@ -347,6 +411,34 @@ impl TestBlocks {
                 )]),
                 motion: default,
                 path: PathType::Open,
+                fluid: StateFluid::EMPTY,
+            })
+            .unwrap_or(BlockStateId::AIR);
+        let waterlogged_bottom_slab = builder
+            .push(StateSpec {
+                boxes: &[cube([0.0; 3], [1.0, 0.5, 1.0])],
+                context: None,
+                flags: BlockFlags::FLUID | BlockFlags::WATER | BlockFlags::COARSE_NEAR,
+                inside: InsideEffect::None,
+                inside_shape: InsideBoxes::FullCube,
+                motion: default,
+                path: PathType::Water,
+                fluid: StateFluid::new(FluidKind::Water, 8, true, None),
+            })
+            .unwrap_or(BlockStateId::AIR);
+        let waterlogged_stairs = builder
+            .push(StateSpec {
+                boxes: &[
+                    cube([0.0; 3], [1.0, 0.5, 1.0]),
+                    cube([0.0, 0.5, 0.5], [1.0; 3]),
+                ],
+                context: None,
+                flags: BlockFlags::FLUID | BlockFlags::WATER | BlockFlags::COARSE_NEAR,
+                inside: InsideEffect::None,
+                inside_shape: InsideBoxes::FullCube,
+                motion: default,
+                path: PathType::Water,
+                fluid: StateFluid::new(FluidKind::Water, 8, true, None),
             })
             .unwrap_or(BlockStateId::AIR);
         Self {
@@ -371,6 +463,14 @@ impl TestBlocks {
             scaffolding,
             powder_snow,
             water,
+            flowing_water,
+            falling_water,
+            lava,
+            flowing_lava,
+            waterlogged_bottom_slab,
+            waterlogged_stairs,
+            bubble_column_up,
+            bubble_column_down,
         }
     }
 

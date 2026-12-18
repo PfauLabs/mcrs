@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attack_cooldown::attack_delay;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_client_options::{AttackIndicatorMode, ClientOptions};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -18,7 +19,11 @@ pub(crate) const INDICATOR_FULL: IVec2 = IVec2::splat(16);
 pub(crate) const INDICATOR_BAR: IVec2 = IVec2::new(16, 4);
 pub(crate) const INDICATOR_LEFT_OF_CENTRE: i32 = 8;
 pub(crate) const INDICATOR_BELOW_CENTRE: i32 = 9;
+pub(crate) const HOTBAR_INDICATOR: IVec2 = IVec2::splat(18);
+pub(crate) const HOTBAR_INDICATOR_GAP: i32 = 6;
+pub(crate) const HOTBAR_INDICATOR_ABOVE_BOTTOM: i32 = 20;
 const PROGRESS_STEPS: f32 = 17.0;
+const HOTBAR_PROGRESS_STEPS: f32 = 19.0;
 const FULL_SPRITE_DELAY_LIMIT: f32 = 5.0;
 
 const NO_OFFSET: f32 = 0.0;
@@ -81,6 +86,20 @@ pub(crate) enum Indicator {
     Hidden,
     Full,
     Bar { progress: i32 },
+}
+
+pub(crate) fn indicator_mode(options: Option<&ClientOptions>) -> AttackIndicatorMode {
+    options.map_or(AttackIndicatorMode::Crosshair, |options| {
+        options.attack_indicator
+    })
+}
+
+pub(crate) fn hotbar_attack_indicator(attack: AttackCharge) -> Option<i32> {
+    let charge = attack.charge();
+    if charge >= 1.0 {
+        return None;
+    }
+    Some(((charge * HOTBAR_PROGRESS_STEPS).floor() as i32).clamp(0, HOTBAR_INDICATOR.y))
 }
 
 pub(crate) fn attack_indicator(attack: AttackCharge, aim: Aim) -> Indicator {

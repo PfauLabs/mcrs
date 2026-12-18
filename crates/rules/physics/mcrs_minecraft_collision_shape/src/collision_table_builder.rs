@@ -6,7 +6,7 @@ use mcrs_voxel::BlockStateId;
 
 use crate::{
     Aabb, BlockFlags, BlockMotion, BoxRange, CollisionTable, InsideEffect, InsideShape, PathType,
-    Shape, ShapeClass, ShapeId, StateCollision,
+    Shape, ShapeClass, ShapeId, StateCollision, StateFluid,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,6 +18,7 @@ pub struct StateSpec<'a> {
     pub inside_shape: InsideBoxes<'a>,
     pub motion: BlockMotion,
     pub path: PathType,
+    pub fluid: StateFluid,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +102,7 @@ impl CollisionTableBuilder {
             inside_shape,
             motion: spec.motion,
             path: spec.path,
+            fluid: spec.fluid,
         });
         BlockStateId::checked(number, self.table.states.len())
     }

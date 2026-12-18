@@ -1,8 +1,9 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
-    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
+    AttackIndicatorMode, CLOUD_DISTANCE_RANGE, ClientOptions, MAX_FRAMERATE_RANGE,
+    MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE, ParticleLevel, SIMULATION_DISTANCE_RANGE,
+    VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
@@ -38,6 +39,11 @@ pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
 pub(crate) const SIMULATION_DISTANCE: WidgetId = WidgetId(14);
 pub(crate) const MENU_BACKGROUND_BLUR: WidgetId = WidgetId(15);
 pub(crate) const IMPROVED_FOG: WidgetId = WidgetId(16);
+pub(crate) const VIEW_BOBBING: WidgetId = WidgetId(17);
+pub(crate) const ENTITY_SHADOWS: WidgetId = WidgetId(18);
+pub(crate) const PARTICLES: WidgetId = WidgetId(19);
+pub(crate) const CLOUD_DISTANCE: WidgetId = WidgetId(20);
+pub(crate) const ATTACK_INDICATOR: WidgetId = WidgetId(21);
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
@@ -49,7 +55,7 @@ pub(crate) fn video_settings_screen(
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
-) -> Option<[Widget; 17]> {
+) -> Option<[Widget; 22]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -74,8 +80,15 @@ pub(crate) fn video_settings_screen(
         clouds,
         menu_background_blur,
         improved_fog,
-        improved_transparency,
     ] = quality_widgets(&mut list, language, font, options)?;
+    let [
+        improved_transparency,
+        view_bobbing,
+        entity_shadows,
+        particles,
+        cloud_distance,
+        attack_indicator,
+    ] = detail_widgets(&mut list, language, options)?;
     Some([
         title,
         list.into_widget(),
@@ -93,6 +106,11 @@ pub(crate) fn video_settings_screen(
         menu_background_blur,
         improved_fog,
         improved_transparency,
+        view_bobbing,
+        entity_shadows,
+        particles,
+        cloud_distance,
+        attack_indicator,
         done,
     ])
 }
@@ -166,7 +184,7 @@ fn quality_widgets(
     language: &ClientLanguage,
     font: &Font,
     options: &ClientOptions,
-) -> Option<[Widget; 8]> {
+) -> Option<[Widget; 7]> {
     let view_distance = options.view_distance.unwrap_or(VIEW_DISTANCE_DEFAULT);
     let render_distance_slider = Slider::range(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
@@ -233,14 +251,6 @@ fn quality_widgets(
     improved_fog.tooltip = Some(TooltipDelay::default());
     let [menu_background_blur, improved_fog] =
         list.option_row([menu_background_blur, improved_fog])?;
-    let mut improved_transparency = boolean_button(
-        language,
-        IMPROVED_TRANSPARENCY,
-        "options.improvedTransparency",
-        options.improved_transparency,
-    );
-    improved_transparency.tooltip = Some(TooltipDelay::default());
-    let [improved_transparency] = list.option_row([improved_transparency])?;
     Some([
         quality,
         render_distance,
@@ -249,7 +259,79 @@ fn quality_widgets(
         clouds,
         menu_background_blur,
         improved_fog,
+    ])
+}
+
+fn detail_widgets(
+    list: &mut OptionList,
+    language: &ClientLanguage,
+    options: &ClientOptions,
+) -> Option<[Widget; 6]> {
+    let mut improved_transparency = boolean_button(
+        language,
+        IMPROVED_TRANSPARENCY,
+        "options.improvedTransparency",
+        options.improved_transparency,
+    );
+    improved_transparency.tooltip = Some(TooltipDelay::default());
+    let view_bobbing = boolean_button(
+        language,
+        VIEW_BOBBING,
+        "options.viewBobbing",
+        options.view_bobbing,
+    );
+    let [improved_transparency, view_bobbing] =
+        list.option_row([improved_transparency, view_bobbing])?;
+    let [entity_shadows, particles] = list.option_row([
+        boolean_button(
+            language,
+            ENTITY_SHADOWS,
+            "options.entityShadows",
+            options.entity_shadows,
+        ),
+        Widget::new(
+            PARTICLES,
+            GuiRect::default(),
+            particles_caption(language, options.particles),
+            WidgetKind::CycleButton(CycleButton::new(
+                ParticleLevel::ALL.len(),
+                options.particles.index(),
+            )?),
+        ),
+    ])?;
+    let cloud_slider = Slider::range(
+        i32::from(*CLOUD_DISTANCE_RANGE.start()),
+        i32::from(*CLOUD_DISTANCE_RANGE.end()),
+        i32::from(options.cloud_distance),
+    )?;
+    let [cloud_distance, attack_indicator] = list.option_row([
+        Widget::new(
+            CLOUD_DISTANCE,
+            GuiRect::default(),
+            distance_caption(
+                language,
+                "options.renderCloudsDistance",
+                i32::from(options.cloud_distance),
+            ),
+            WidgetKind::Slider(cloud_slider),
+        ),
+        Widget::new(
+            ATTACK_INDICATOR,
+            GuiRect::default(),
+            attack_indicator_caption(language, options.attack_indicator),
+            WidgetKind::CycleButton(CycleButton::new(
+                AttackIndicatorMode::ALL.len(),
+                options.attack_indicator.index(),
+            )?),
+        ),
+    ])?;
+    Some([
         improved_transparency,
+        view_bobbing,
+        entity_shadows,
+        particles,
+        cloud_distance,
+        attack_indicator,
     ])
 }
 
@@ -396,6 +478,34 @@ fn clouds_caption(language: &ClientLanguage, clouds: bool) -> String {
     )
 }
 
+fn particles_caption(language: &ClientLanguage, particles: ParticleLevel) -> String {
+    let value = match particles {
+        ParticleLevel::All => "options.particles.all",
+        ParticleLevel::Decreased => "options.particles.decreased",
+        ParticleLevel::Minimal => "options.particles.minimal",
+    };
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.particles",
+        language.get(value),
+    )
+}
+
+fn attack_indicator_caption(language: &ClientLanguage, mode: AttackIndicatorMode) -> String {
+    let value = match mode {
+        AttackIndicatorMode::Off => "options.off",
+        AttackIndicatorMode::Crosshair => "options.attack.crosshair",
+        AttackIndicatorMode::Hotbar => "options.attack.hotbar",
+    };
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.attackIndicator",
+        language.get(value),
+    )
+}
+
 impl OptionScreen for VideoSettingsScreen {
     const DONE: WidgetId = option_sub_screen::DONE;
 
@@ -442,6 +552,11 @@ impl OptionScreen for VideoSettingsScreen {
                     options.menu_background_blur = radius;
                 }
             }
+            (CLOUD_DISTANCE, Some(WidgetValue::Int(columns))) => {
+                if let Ok(columns) = u8::try_from(columns) {
+                    options.cloud_distance = columns;
+                }
+            }
             (IMPROVED_FOG, Some(WidgetValue::Choice(_))) => {
                 options.improved_fog = !options.improved_fog;
             }
@@ -453,6 +568,18 @@ impl OptionScreen for VideoSettingsScreen {
             (CLOUDS, Some(WidgetValue::Choice(_))) => options.clouds = !options.clouds,
             (IMPROVED_TRANSPARENCY, Some(WidgetValue::Choice(_))) => {
                 options.improved_transparency = !options.improved_transparency;
+            }
+            (VIEW_BOBBING, Some(WidgetValue::Choice(_))) => {
+                options.view_bobbing = !options.view_bobbing;
+            }
+            (ENTITY_SHADOWS, Some(WidgetValue::Choice(_))) => {
+                options.entity_shadows = !options.entity_shadows;
+            }
+            (PARTICLES, Some(WidgetValue::Choice(index))) => {
+                options.particles = ParticleLevel::from_index(index);
+            }
+            (ATTACK_INDICATOR, Some(WidgetValue::Choice(index))) => {
+                options.attack_indicator = AttackIndicatorMode::from_index(index);
             }
             (GUI_SCALE, Some(WidgetValue::Choice(_))) => {
                 options.gui_scale =

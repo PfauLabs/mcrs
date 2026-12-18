@@ -83,7 +83,11 @@ impl Plugin for PlayerFlowPlugin {
                 persistence::finish_player_saves.run_if(persistence::player_saves_pending),
             )
                 .chain()
-                .in_set(TickSet::Output),
+                .in_set(TickSet::Output)
+                .in_set(PlayerAutosaveSet),
         );
     }
 }
+
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PlayerAutosaveSet;

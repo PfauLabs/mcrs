@@ -11,18 +11,20 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
-    SyncedData,
+    Age, ClientEntity, DEFAULT_SWING_DURATION, Equipment, Living, Motion, Placement,
+    PlayerPoseTicks, ServerTicking, SyncedData,
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_motion_state::{Body, MotionRow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
-    ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
-    ClientboundSetEntityData, ClientboundSetEquipment, ClientboundTickingState,
-    ClientboundTickingStep, ClientboundUpdateAttributes,
+    ClientboundAddEntity, ClientboundAnimate, ClientboundDamageEvent, ClientboundEntityEvent,
+    ClientboundHurtAnimation, ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn,
+    ClientboundRotateHead, ClientboundSetEntityData, ClientboundSetEquipment,
+    ClientboundSwingAnimation, ClientboundTickingState, ClientboundTickingStep,
+    ClientboundUpdateAttributes,
 };
+use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -55,6 +57,8 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
         .add_observer(on_update_attributes)
         .add_observer(on_damage_event)
         .add_observer(on_hurt_animation)
+        .add_observer(on_animate)
+        .add_observer(on_swing_animation)
         .add_observer(on_entity_event)
         .add_observer(on_ticking_state)
         .add_observer(on_ticking_step)
@@ -363,6 +367,44 @@ fn on_hurt_animation(
         && let Ok(mut living) = living.get_mut(entity)
     {
         living.hurt();
+    }
+}
+
+fn on_animate(
+    event: On<Received<ClientboundAnimate>>,
+    entities: Res<NetworkEntities>,
+    mut living: Query<&mut Living>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let offhand = match packet.action {
+        0 => false,
+        3 => true,
+        _ => return,
+    };
+    if let Some(entity) = entities.get(packet.entity_id.0)
+        && let Ok(mut living) = living.get_mut(entity)
+    {
+        living.swing(offhand, DEFAULT_SWING_DURATION);
+    }
+}
+
+fn on_swing_animation(
+    event: On<Received<ClientboundSwingAnimation>>,
+    entities: Res<NetworkEntities>,
+    mut living: Query<&mut Living>,
+) {
+    let Some(packet) = event.packet() else {
+        return;
+    };
+    let duration = u32::try_from(packet.duration.0)
+        .unwrap_or(DEFAULT_SWING_DURATION)
+        .max(1);
+    if let Some(entity) = entities.get(packet.entity_id.0)
+        && let Ok(mut living) = living.get_mut(entity)
+    {
+        living.swing(packet.hand == Hand::Off, duration);
     }
 }
 

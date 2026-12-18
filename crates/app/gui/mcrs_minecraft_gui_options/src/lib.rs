@@ -1,13 +1,20 @@
 mod accessibility_settings_screen;
 mod controls_screen;
+mod key_binds_screen;
+mod language_screen;
 mod mouse_settings_screen;
 mod option_screen;
 mod option_sub_screen;
 mod options_plugin;
 mod options_screen;
+mod sound_options_screen;
 mod video_settings_screen;
 
 pub use accessibility_settings_screen::AccessibilitySettingsScreen;
+pub use controls_screen::ControlsScreen;
+pub use key_binds_screen::{KeyBindsScreen, bind_key_from_code, code_from_bind_key};
+pub use language_screen::{LanguageCatalog, LanguageEntry, LanguageScreen, apply_language};
 pub use options_plugin::{MenuOptionsSystems, OptionsPlugin};
 pub use options_screen::OptionsScreen;
+pub use sound_options_screen::SoundOptionsScreen;
 pub use video_settings_screen::VideoSettingsScreen;

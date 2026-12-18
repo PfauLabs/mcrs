@@ -19,6 +19,7 @@ use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::Shape;
+use mcrs_minecraft_collision_shape::StateFluid;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::WorldBorder;
@@ -174,6 +175,7 @@ fn scan_reads_large_shapes_on_faces_only() {
         inside_shape: InsideBoxes::FullCube,
         motion: BlockMotion::DEFAULT,
         path: PathType::Open,
+        fluid: StateFluid::EMPTY,
     };
     let _air = builder.push(spec(&[]));
     let big = builder

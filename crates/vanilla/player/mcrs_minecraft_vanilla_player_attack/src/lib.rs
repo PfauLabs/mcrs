@@ -2,6 +2,7 @@ mod attack_amount;
 mod attack_counter;
 mod attack_knockback;
 mod attack_packet;
+mod attack_particles;
 mod birth_tick;
 mod ignores_attacks;
 mod in_attack_reach;

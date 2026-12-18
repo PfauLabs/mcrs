@@ -1,11 +1,14 @@
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::FluidSample;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
+use mcrs_minecraft_collision_world::fluid_from_table;
 use mcrs_minecraft_volume::DenseSection;
 use mcrs_minecraft_volume::SectionBlocks;
+use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
@@ -65,6 +68,10 @@ impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
 
     fn border(&self) -> Option<&WorldBorder> {
         None
+    }
+
+    fn fluid_at(&self, pos: BlockPos) -> Option<FluidSample> {
+        fluid_from_table(self, &self.tables.collision, pos)
     }
 }
 
