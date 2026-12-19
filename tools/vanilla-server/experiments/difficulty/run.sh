@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# usage: MINECRAFT_EULA=true run.sh OUT
-# Three starts of the 26.4 server with the scripted clients "Obs" and "Bot" of
-# ../translation-776/bot.py. Start 1 has no difficulty setting: Obs, who is not an operator, and
-# the operator Bot send change_difficulty and lock_difficulty, and the console runs the
-# difficulty command. Start 2 uses the same world. Start 3 makes a new hardcore world.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)

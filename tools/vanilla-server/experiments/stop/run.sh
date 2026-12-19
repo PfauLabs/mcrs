@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# usage: MINECRAFT_EULA=true run.sh OUT console|player
-# Starts the 26.4 server with two scripted clients, "Obs" and the operator "Bot". The console or
-# Bot runs `stop`. The script then starts the server again on the same world and lets Bot join,
-# to read the saved block and the saved position.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../../.." && pwd)
