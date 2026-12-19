@@ -1,5 +1,5 @@
 use core::fmt;
-use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 
 pub type CommandResult = Result<i32, CommandFailure>;
 
@@ -24,6 +24,6 @@ impl CommandFailure {
     }
 
     pub fn text(self) -> Text {
-        self.0.color(Color::RED)
+        mcrs_minecraft_command::failure_line(self.0)
     }
 }

@@ -458,7 +458,7 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
 fn translated(message: &Text<Named>) -> (String, Vec<String>) {
     let TextContent::Translate {
         translate, with, ..
-    } = &message.content
+    } = &crate::support::unwrapped(message).content
     else {
         panic!("a translated message: {message:?}");
     };
@@ -768,7 +768,7 @@ fn teleport_goes_to_a_mob_and_refuses_to_move_one() {
         },
     );
     let reply = chats(&packets).pop().expect("the teleport replies");
-    let TextContent::Text { text } = &reply.content else {
+    let TextContent::Text { text } = &crate::support::unwrapped(&reply).content else {
         panic!("a plain-text failure: {reply:?}");
     };
     assert_eq!(

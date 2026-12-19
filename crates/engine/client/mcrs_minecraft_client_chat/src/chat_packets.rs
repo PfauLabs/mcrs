@@ -165,21 +165,25 @@ pub(crate) fn on_player_chat(
         return;
     }
     chat.player_chats = chat.player_chats.wrapping_add(1);
-    let Some(sender_name) = server_text(&packet.sender_name) else {
+    let Some(sender_name) = server_text(&packet.body.sender_name) else {
         return;
     };
-    let target_name = packet.target_name.as_ref().and_then(server_text);
+    let target_name = packet.body.target_name.as_ref().and_then(server_text);
     let registries = registries.as_deref().map(|registries| &**registries);
     let decorate = |content| {
         decorate(
             registries,
-            packet.chat_type.0,
+            packet.body.chat_type.0,
             &sender_name,
             target_name.as_ref(),
             content,
         )
     };
-    if !players.0.iter().any(|player| player.uuid == packet.sender) {
+    if !players
+        .0
+        .iter()
+        .any(|player| player.uuid == packet.body.sender)
+    {
         messages.write(ChatMessage {
             text: decorate(
                 Text::translate("chat.validation_error", vec![])
@@ -191,20 +195,22 @@ pub(crate) fn on_player_chat(
         });
         return;
     }
-    let content = match (&packet.filter, &packet.unsigned_content) {
+    let content = match (&packet.body.filter, &packet.body.unsigned_content) {
         (FilterMask::FullyFiltered, _) => return,
-        (FilterMask::PartiallyFiltered(_), _) => filtered(&packet.content, &packet.filter),
+        (FilterMask::PartiallyFiltered(_), _) => {
+            filtered(&packet.body.content, &packet.body.filter)
+        }
         (_, Some(unsigned)) => {
             let Some(unsigned) = server_text(unsigned) else {
                 return;
             };
             unsigned
         }
-        (_, None) => packet.content.0.to_owned().into_text(),
+        (_, None) => packet.body.content.0.to_owned().into_text(),
     };
     messages.write(ChatMessage {
         text: decorate(content),
-        tag: packet.signature.is_none().then_some(Tag::NotSecure),
+        tag: packet.body.signature.is_none().then_some(Tag::NotSecure),
         origin: MessageOrigin::Player,
     });
 }

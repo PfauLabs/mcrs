@@ -45,7 +45,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientInformation,
 };
 use mcrs_minecraft_server::VanillaChatPlugin;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
@@ -297,8 +297,15 @@ pub fn named(key: &'static str, name: &str) -> Text<Named> {
     Text::translate(key, vec![name.to_owned().into_text()])
 }
 
+pub fn unwrapped(reply: &Text<Named>) -> &Text<Named> {
+    match (&reply.content, reply.extra.as_slice()) {
+        (mcrs_minecraft_text::TextContent::Text { text, .. }, [line]) if text.is_empty() => line,
+        _ => reply,
+    }
+}
+
 pub fn failed(key: &'static str) -> Text<Named> {
-    reply(key).color(Color::RED)
+    crate::command::commands::red(reply(key))
 }
 
 pub fn row(failed: &mut Vec<String>, name: &str, check: impl FnOnce()) {

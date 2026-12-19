@@ -4,9 +4,11 @@ use bevy_ecs::component::Component;
 use bytes::Bytes;
 use mcrs_minecraft_engine_connection::PacketKind;
 
+use crate::player_chat_index::PlayerChatIndex;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 
 #[derive(Component, Default)]
+#[require(PlayerChatIndex)]
 pub struct OutboundQueue {
     packets: VecDeque<QueuedPacket>,
 }
@@ -38,6 +40,7 @@ pub enum QueuedPacket {
     Payload(PacketPayload),
     Encoded(EncodedPacket),
     Records(Vec<Bytes>),
+    PlayerChat(Bytes),
 }
 
 #[derive(Clone, Debug)]
@@ -81,7 +84,7 @@ impl QueuedPacket {
         match self {
             Self::Payload(payload) => payload_changes_prediction(payload),
             Self::Encoded(encoded) => encoded.changes_prediction,
-            Self::Records(_) => false,
+            Self::Records(_) | Self::PlayerChat(_) => false,
         }
     }
 
@@ -90,6 +93,7 @@ impl QueuedPacket {
             Self::Payload(payload) => payload_kind(payload),
             Self::Encoded(encoded) => encoded.kind,
             Self::Records(_) => PacketKind::Replication,
+            Self::PlayerChat(_) => PacketKind::Other,
         }
     }
 }

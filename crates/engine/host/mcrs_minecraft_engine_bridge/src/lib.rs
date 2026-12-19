@@ -6,6 +6,7 @@ mod disconnect;
 mod join;
 mod latency;
 mod online_count;
+mod player_chat_index;
 mod probes;
 mod session;
 
@@ -20,5 +21,6 @@ pub use dim_inputs::{DimInputs, DimInputsPlugin, TO_DIM_CAPACITY};
 pub use disconnect::{Departing, DisconnectProtocolPlugin, LeavingSessions, process_disconnect};
 pub use join::admit_placed_players;
 pub use latency::Latency;
+pub use player_chat_index::PlayerChatIndex;
 pub use probes::Probes;
 pub use session::{HostAnchorRef, PendingInbound, SessionBundle, SessionConnection};

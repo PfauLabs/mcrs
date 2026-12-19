@@ -17,7 +17,7 @@ pub use command_tree::{CommandTree, SetGraph};
 pub use context::CommandContext;
 pub use dimension_targets::{DimensionEntry, DimensionTargets};
 pub use handler::{Handler, HandlerWorld};
-pub use invocation::Invocation;
+pub use invocation::{Invocation, PlayerMessage};
 pub use modified::{Modified, ModifyResult};
 pub use player_targets::{PlayerEntry, PlayerTargets};
 pub use running_command::RunningCommand;

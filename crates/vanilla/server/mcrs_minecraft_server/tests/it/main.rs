@@ -28,10 +28,12 @@ mod bridge {
     mod bridge_outbound;
     mod bus_e2e;
     mod channel_overload;
+    mod player_chat_index;
 }
 mod command {
     mod attribute_command;
     pub(crate) mod chat;
+    mod chat_commands;
     pub(crate) mod commands;
     mod environment_attribute_command;
     mod hostile_commands;
