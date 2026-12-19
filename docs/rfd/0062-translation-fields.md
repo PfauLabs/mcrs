@@ -18,6 +18,8 @@ The maintainer decided these points:
 - This RFD comes before the first code of the field editor. The hops 774, 773 and 772 wait for it.
 - If the finding of a shallow module stays after the last step, the work stops, and the maintainer
   decides the next model.
+- The chain runner moves from the top crate to the core. This RFD does not describe that move. A
+  later section or RFD describes it.
 
 The text marks each other choice as "proposed". Nothing of this RFD is built.
 
@@ -33,9 +35,20 @@ a count with `set_var_int`. So each rule must know three details of the cursor:
 - that patches of counts must run from the end to the start.
 
 The pair "take a position, read, cut" drops one field. The hop crates 777, 776 and 775 use it about
-50 times. The hop crates 776 and 777 also build a second layer of spans on top of the cursor, in
-their item stack adapters. A change of the order of one insert and two count patches in the default
-patch of 776 corrupts the item stack.
+50 times. The hop crates 777, 776 and 775 also build a second layer of spans on top of the cursor,
+in their item stack adapters. A change of the order of one insert and two count patches in the
+default patch of 776 corrupts the item stack.
+
+## What is known
+
+Each statement says how it is known.
+
+- The rules of the hop crates 777, 776 and 775 use the positional cursor of RFD 61. Read in the
+  code.
+- Each hop crate has an item stack adapter with its own methods that replace and skip spans. Read
+  in the code.
+- The hops 774, 773 and 772 have their specifications and their layout tables, and no code. Read in
+  `docs/spec/` and in the layout crate.
 
 ## The model
 
@@ -94,7 +107,9 @@ field.
 
 The cursor owns no buffer. `Records` owns two buffers and lends them to each cursor: the edit list
 and the replacement buffer. `Records::rewrite` clears both before each body. `finish` sorts the
-edit list in place, which does not allocate, and walks the input once.
+edit list in place by offset, and then by the index in which the rule added each edit. The sort does
+not allocate. Then `finish` walks the input once. The add index keeps the order of two inserts at
+one offset.
 
 A replacement goes to the output in two copies. The section data of a chunk is the large case. The
 conversion of 776 measures the chunk rule.
@@ -117,6 +132,10 @@ This RFD removes these items of RFD 61:
 - the public free decoders `read_var_int`, `take`, `read_array` and `read_i32`;
 - the types `At` and `Mark`;
 - the methods of the item stack adapters of the hop crates that replace and skip spans.
+
+This RFD does not yet give a form for these items of RFD 61: `nbt_strings`, `holder_set`,
+`trim_pattern_holder`, `rest`, the free function `entry` and `Records::packet`. Open question 3 asks
+about them.
 
 RFD 61 keeps the lazy copy of unread bytes, `length`, `Records::rewrite`, the body over an empty
 input, the scratch buffer rule, the allocation rule and the error model.
@@ -177,8 +196,19 @@ would add about 150 call sites for a second conversion.
 2. **The size of step 2.** Converting one body converts its call tree, which in 776 is much more
    than two rules. A spike branch that does not merge, or `cut` and `put` as edits in step 2, are
    the two other choices.
-3. **The chain runner.** The maintainer accepted a move of the chain runner from the top crate to
-   the core. It needs its own RFD or a section here.
+3. **The other methods.** What is the form of `nbt_strings`, `holder_set`, `trim_pattern_holder`,
+   `rest`, `entry` and `Records::packet` in the field editor?
+4. **The name `Field`.** `mcrs_minecraft_item_shape` has a public `Field` already, and the hop
+   crates use both crates. Another name or a path prefix at each use are the two choices.
+
+## Objections
+
+- The edit list and the replacement buffer add state to `Records`. It stands, because the buffers
+  replace the marks of RFD 61 and the warm test counts zero allocations.
+- Absorption by scope and by content is a new rule that each reader must learn. It stands, because
+  a rule no longer orders its patches.
+- A replacement goes to the output in two copies. It stands until the measurement of the chunk rule
+  in step 4.
 
 ## References
 

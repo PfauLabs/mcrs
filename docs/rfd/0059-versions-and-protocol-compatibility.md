@@ -5,9 +5,9 @@
 - Labels: architecture, protocol, network, crate
 
 This RFD says how mcrs relates to versions of the game. It says which version the core follows,
-which clients can join, how a frame of an older client is translated, and how content of one
-version is turned off. Read it before you change the wire layer, the network seams, a translation
-crate, a registry or the way a data pack is loaded.
+which clients can join, how the network edge translates a frame of an older client, and how
+content of one version is turned off. Read it before you change the wire layer, the network seams,
+a translation crate, a registry or the way a data pack is loaded.
 
 Two other RFDs hold parts of this design. RFD 60 gives the seams of the network layer that
 translation uses. RFD 61 and RFD 62 give the interface of the translation rules.
@@ -102,7 +102,7 @@ native protocol 778 (26.4). Protocols 769, 770 and 771 are out of scope.
 
 **One crate for each hop** (2026-12-16). The translation engine is one crate. Each hop between two
 adjacent protocols is one crate. A user takes the hops from the native protocol down to its oldest
-version, and does not compile the rest.
+version, and does not compile the rules of the rest.
 
 **Movement of an old client.** The server moves each player by the rules of the core. When those
 rules differ from the rules of the client's version, the server corrects the player. The movement
@@ -130,12 +130,14 @@ supported range.
    native frames.
 3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
    the append and writes the records of the client protocol.
-4. A shared frame that a broadcast encodes once is translated per connection. The cache of shared
-   frames is bypassed for a connection whose transform changes frames.
+4. A broadcast encodes a shared frame once. The queue translates that frame again for each
+   connection whose transform changes frames. Such a connection does not use the cache of shared
+   frames.
 5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
    that read state of the session in wire order.
-6. A close sends a disconnect body. A translated session holds one body for each phase and class,
-   built before the close, so no rule runs at a close.
+6. A close sends a disconnect body. The transform takes the native body and renumbers only its
+   packet id through the hops. When the renumber fails, the close sends the native body. No rule
+   runs at a close, and the transform does not use the close class.
 
 A native connection uses the variant `Native` of the transform. Its frames pass unchanged.
 
@@ -143,7 +145,7 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 | Crate | Layer | Content |
 |---|---|---|
-| `mcrs_minecraft_protocol` | 2 | `EndpointProfile` with one row for each admitted protocol (775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
+| `mcrs_minecraft_protocol` | 2 | `EndpointProfile`, a closed static table with one row for each admitted protocol (775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
 | `mcrs_minecraft_network`, `mcrs_minecraft_network_server` | 3 | the reader task, the writer queue and the writer task, generic over the transform; the listener, generic over the selector (RFD 60) |
 | `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the cursor of RFD 61, the error type |
 | `mcrs_minecraft_protocol_translation_777` | 4 | the hop 778 to 777 |
@@ -155,7 +157,12 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 A hop crate depends on the core. It depends on a newer hop crate only when it uses rules of that
 hop: `mcrs_minecraft_protocol_translation_775` uses rules of 776. No translation crate depends on
-Bevy, tokio, the registries or the typed play packet crates.
+Bevy, tokio or the registries. One hop crate uses a crate of play packet data:
+`mcrs_minecraft_protocol_translation_776` uses the shared field types of
+`mcrs_minecraft_protocol_field`. The tests of 777 use the registries and the typed clientbound
+packets as dev-dependencies.
+
+The features do not change the rows of `EndpointProfile`. A new hop adds its row to the wire crate.
 
 The traits live in layer 2, and layer 3 uses them as generic parameters. The top crate in layer 4
 implements them. So no layer depends on a layer above it.
@@ -171,6 +178,9 @@ hop and the hops above it. The same features exist on `mcrs_minecraft_engine_con
 `mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-775`.
 Without a feature, `Hop` has no variant and only native clients join.
 
+A feature leaves out only the rules of a hop. The core always holds the packet ids of the schemas
+772 to 778 and the id remaps of all releases.
+
 The server setting `incomplete_translation` lets a client join on a route whose rules are not all
 written. It is off by default.
 
@@ -178,7 +188,8 @@ written. It is off by default.
 
 - `assets/mcrs/protocol_translation/<protocol>/` holds the reports of each release from 772 to 778.
 - `assets/mcrs/protocol_translation/manifest/` holds the hand-written manifest of each hop. It has
-  one row for each packet in each state and direction, with its class, outcome, rule and tests.
+  one row for each packet in each state and direction, with its translation class, outcome, rule
+  and tests.
   It also holds the item component defaults, the shape deltas and the substitutes.
 - `assets/mcrs/protocol_translation/remap.bin` holds the generated id remaps.
 - `cargo run -p mcrs_minecraft_update` writes the reports and the remaps in its steps `translation`
@@ -191,7 +202,8 @@ written. It is off by default.
 - A test over the manifests checks that each packet name of both schemas of a hop has one row, that
   no outbound row is unsupported, and that each implemented row names a test.
 - A test with a counting allocator checks that a warm chain translates without an allocation.
-- The hop tests compare the output with captures of the vanilla client and server.
+- The tests of 776, 775 and the top crate replay recorded captures (`.cap` fixtures) through the
+  chain and through the layout walker. The hop 777 has no capture test.
 
 ## Errors
 
@@ -204,9 +216,13 @@ written. It is off by default.
 - A closed session, with a disconnect text first where the phase has a disconnect packet.
 
 Inbound, malformed bytes from the client close that session with a text. Outbound, a value that a
-rule cannot translate is an invariant failure. The frame is not appended for that recipient, and
-that session closes with the internal text. The other sessions stay open. No producer and no plugin
-gets an error.
+rule cannot translate is an invariant failure. The queue does not append the frame for that
+recipient, and that session closes with the internal text. The other sessions stay open. No
+producer and no plugin gets an error from the translation.
+
+After the close, a send on that connection returns `SendError::Ended` with the reason
+`EndReason::Transform`. A send after any other end returns the same error type, so the error does
+not depend on the version.
 
 ## What is not done
 
@@ -218,6 +234,12 @@ gets an error.
 - **Content modules.** No module of content exists, and the core loads all content of the native
   version.
 - **The id table as a public point**, and the refusal of a version for an unknown module.
+- **The movement rules as a public point.** The server moves each player by the rules of the core
+  only.
+- **A status response for the protocol of the client.** The status response always states the
+  native protocol. So an old client marks the server as incompatible in its list, but it can join.
+- **Disconnect bodies for each phase and close class.** Today a close renumbers the packet id of
+  the native body and keeps the body.
 - **The offline save converter.**
 - **Proxy directions.** The rules translate clientbound packets down and serverbound packets up. A
   proxy with an older backend needs the two other directions. Some of them keep state.
@@ -280,6 +302,9 @@ The next steps are the field editor of RFD 62, then the hops 774, 773 and 772, o
   chat that is not signed for one of them. It stands until the chat design answers it.
 - An invariant failure on a shared frame closes each recipient of that schema in the same pass.
   The controls are the manifest test, the hop tests and the captures. It stands.
+- The engine plugins take the concrete `Selector` of the top crate, not a generic
+  `TransformSelector`. A user with its own transform uses the network crates without the engine
+  plugins. It stands until a second transform exists.
 - Total coverage makes each new native packet more expensive: it needs a row in each hop before it
   merges. An identity or renumber row covers most hops without a rule. It stands.
 

@@ -44,11 +44,13 @@ The methods fall into these groups:
   `seek` moves the read position to a suffix of the input. `rest` gives the unread input.
 - **Writes.** `put` writes raw bytes. `put_encoded` writes a value with `Encode` of the wire crate.
   A rule never receives the raw output buffer.
-- **Remaps.** `map_var_int`, `holder_set`, `trim_pattern_holder` and `put_sound_holder` read an id
-  and write the id of the target schema.
+- **Remaps.** `map_var_int` and `holder_set` read an id and write the id of the target schema.
+  `trim_pattern_holder` reads a trim pattern holder and keeps it unchanged. `put_sound_holder` reads
+  nothing: it writes the sound holder of an id that the rule gives.
 - **Output positions.** `mark` takes an output position. `insert` moves bytes written after one
   mark to another mark. `set_var_int` replaces a var-int at a mark, in its new width. `discard`
   drops the output back to a mark. `remove_marker` and `written_since` serve the item stack splice.
+  `written_since` gives the bytes written since a mark.
 - **A second source.** `source` gives a cursor over another input that writes to the same output.
 - **The item stack walk.** `stash` keeps an error of the walk, and `settle` returns it after the
   walk.
@@ -73,7 +75,8 @@ The cursor returns `TranslateError` and decides no policy.
 
 - A short body, a bad var-int or a bad NBT span gives `Malformed`.
 - A source id without a target id gives `MissingMapping`.
-- A position outside the input or the output gives `Internal`. A correct rule cannot cause it.
+- A position outside the input or the output gives `Internal`. A correct rule cannot cause it. The
+  one exception is `written_since`: it gives an empty slice for a mark outside the output.
 
 An error stops the packet. `Records` truncates the output to the start of the record. The chain
 maps the error by direction, as RFD 59 says. The cursor does not know the direction.
@@ -84,12 +87,11 @@ No access panics: each slice access uses `get` or `split_at_checked`, and a bad 
 ## What is built
 
 - `mcrs_minecraft_protocol_translation_core` holds the cursor and its tests in `tests/it/cursor.rs`.
-- The rules of the hop crates 777, 776 and 775 use the cursor and `Records::rewrite`. The eager
-  helpers, the two `rewrite` helpers and the splice type of the core are deleted.
-- Each hop crate keeps an adapter over the cursor that implements the sink of the item stack walker
-  (`WireSink` of `mcrs_minecraft_item_shape`). The adapters still have their own methods that
-  replace and skip spans: `StackSplice` in 776 and `Splice` in 777 and 775. RFD 62 removes that
-  layer.
+- The rules of the hop crates 777, 776 and 775 use the cursor and `Records::rewrite`. The change
+  deleted the eager helpers, the two `rewrite` helpers and the splice type of the core.
+- In each hop crate, a type `Splice` over the cursor implements the sink of the item stack walker
+  (`WireSink` of `mcrs_minecraft_item_shape`). The hop crate 776 also has `StackSplice`. These
+  adapters still have their own methods that replace and skip spans. RFD 62 removes that layer.
 
 ## Options not chosen
 
@@ -105,6 +107,16 @@ No access panics: each slice access uses `get` or `split_at_checked`, and a bad 
 
 - A rule that must continue a body after an error.
 - The field editor of RFD 62 fails one of its gates. Then this interface stays.
+
+## Objections
+
+- The cursor is lazy, so a rule must know when the cursor copies the bytes that it read. A mark
+  also moves when an insert happens before it. RFD 62 answers this with edits in input
+  coordinates. It stands until RFD 62 is built.
+- `written_since` gives an empty slice for a bad mark and no error. A rule that reads that slice
+  cannot tell a bad mark from an empty write. It stands, because RFD 62 removes the method.
+- The adapters of the item stack walker are a second layer of spans in each hop crate. It stands
+  until RFD 62 removes them.
 
 ## Amendment 1
 
