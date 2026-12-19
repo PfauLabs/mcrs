@@ -231,8 +231,8 @@ fields:
 | one source field | TXT-CNT-009 | necessary | TXT-CNT-009 |
 
 A reader takes an `interpret`, a `plain` or a `separator` that has a wrong form as absent. It
-reports no error for it. A content with `interpret` true and `plain` true is an error. This
-document does not state the grammar of an NBT path (open question Q2).
+reports no error for it. A content with `interpret` true and `plain` true is an error.
+TXT-SAV-018 states the grammar of the field `nbt`.
 
 **TXT-CNT-009** (`source_suggested_black_box_confirmed`, wire). The source of an `nbt` content is
 one of these, in this order:
@@ -518,7 +518,7 @@ TXT-SAV-009 and TXT-SAV-010 lose data, and no vanilla writer uses them.
 the string of each of these fields when it reads the text:
 
 - `selector` of a `selector` content, with the grammar of `argument-entity.md`;
-- `nbt` of an `nbt` content, with the grammar of an NBT path (Q2);
+- `nbt` of an `nbt` content, with the grammar of TXT-SAV-018;
 - `entity` of an `nbt` source, with the grammar of `argument-entity.md`;
 - `block` of an `nbt` source, with the grammar of `argument-coordinates.md`.
 
@@ -556,6 +556,28 @@ Examples:
   front lines.
 
 The text of the cause in the argument of an error is of the kind unspecified (TELLRAW-003).
+
+**TXT-SAV-018** (`source_suggested_black_box_confirmed`, wire; E8). The field `nbt` of an `nbt`
+content uses the grammar of an NBT path of `loot-functions.md`, LOOT-MOD-047, with two changes:
+
+1. The empty string is a valid path with no node.
+2. A valid path followed by one `.` is a valid path with the same nodes.
+
+A path with no node selects the tag of the source (`loot-functions.md`, LOOT-MOD-048). A space
+after a node is a character after the parsed part, so it is an error (TXT-SAV-017).
+
+Reason: this is a rule of the kind client agreement. The vanilla client reads the same field, and
+it accepts these two forms. LOOT-MDV-001 is a `design` choice for a field of a data pack, and it
+does not apply to a text.
+
+Examples, with the storage `mcrs:tc` that holds `{v:"x"}`:
+
+- `tellraw @s {nbt:"",storage:"mcrs:tc"}` sends the text form of the whole storage, `{v: "x"}`.
+- `tellraw @s {nbt:"v.",storage:"mcrs:tc"}` sends the text form of `"x"`, as `nbt:"v"` does.
+- `tellraw @s {nbt:"v x",storage:"mcrs:tc"}` fails with `argument.component.invalid`.
+
+Provenance of the examples: E8, the steps `nbt-path-empty`, `nbt-path-trailing-dot` and
+`nbt-path-trailing-space`.
 
 ### 3.3 The canonical form
 
@@ -1234,7 +1256,7 @@ screenshot.
   with `keybind` contents. The fixture is `e7-keybind.txt`.
 - **E8, strings that do not parse.** Run the probe scenario
   `tools/mcrs_minecraft_probe/scenarios/text_contents.json`. A player sends `tellraw` with each
-  example of TXT-SAV-017, and `give` with a custom name. The console sets two signs with
+  example of TXT-SAV-017 and TXT-SAV-018, and `give` with a custom name. The console sets two signs with
   `setblock` and reads their front text with `data get block`. The trace
   `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the errors, the texts and the sign
   data.
@@ -1309,7 +1331,6 @@ This document does not state these subjects:
 
 For the owner:
 
-- **Q2**: TXT-CNT-008. Which document owns the grammar of an NBT path?
 - **Q3**: TXT-CNT-011. Which document owns the profile of a player, with its keys `name`, `id` and
   `properties` and its skin fields?
 - **Q4**: TXT-CLK-004. Which document owns the fields of a dialog that a text holds?

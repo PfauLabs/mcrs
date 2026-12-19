@@ -640,8 +640,9 @@ these tags stay. A parity test must not compare the custom data after an operati
 
 ## 6. NBT paths
 
-No other document states the NBT path (`text-component.md`, open question Q2). This section states
-the part that `copy_custom_data` needs.
+This section owns the grammar and the selection of an NBT path. `command-data.md` and
+`command-tellraw.md` use them. `text-component.md`, TXT-SAV-018, states two changes of the grammar
+for a text.
 
 **LOOT-MOD-047** (`source_suggested`, semantic, confidence medium). An NBT path is a sequence of one
 or more nodes. The grammar is this:

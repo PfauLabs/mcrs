@@ -86,6 +86,27 @@
       }
     },
     {
+      "id": "nbt-path-empty",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-trailing-dot",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v.\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
+      "id": "nbt-path-trailing-space",
+      "command": {
+        "client": "textcprobe",
+        "line": "tellraw @s {nbt:\"v x\",storage:\"mcrs:tc\"}"
+      }
+    },
+    {
       "id": "nbt-entity-invalid",
       "command": {
         "client": "textcprobe",
