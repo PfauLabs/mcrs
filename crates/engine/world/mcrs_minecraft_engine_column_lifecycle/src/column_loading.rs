@@ -36,7 +36,6 @@ impl ColumnLoading {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn with_tickets(mut self, columns: impl IntoIterator<Item = ColumnPos>) -> Self {
         for column in columns {
