@@ -42,7 +42,8 @@ the line of a login or of a lost connection, is out of scope.
   2. **Admin broadcast of a player command.** A command with the broadcast flag runs, and its
      receiver (CMDP-EXEC-004) is a player. The console receives the `chat.type.admin` message
      of CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
-     display name of the source.
+     display name of the source. A command block as the receiver is out of scope of this rule,
+     as in CMDP-EXEC-004.
   3. **Broadcast to all players.** The console receives each broadcast to all players, also
      when no player is online. These messages are broadcasts to all players:
      - the join message `multiplayer.player.joined` or `multiplayer.player.joined.renamed`;
