@@ -1,4 +1,3 @@
-use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
@@ -18,30 +17,10 @@ use mcrs_minecraft_item_table::StackWithTable;
 use crate::ContainerId;
 use crate::InventoryInput;
 use crate::menu_slots::MenuSlots;
+use mcrs_minecraft_inventory_player::CreativeDropLimit;
+use mcrs_minecraft_inventory_player::CreativeDrops;
 use mcrs_minecraft_player_holders::InventoryActionKind;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
-
-const DROP_COST: u16 = 20;
-const DROP_LIMIT: u16 = 1480;
-
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct CreativeDrops {
-    counter: u16,
-    at: u64,
-}
-
-impl CreativeDrops {
-    fn try_drop(&mut self, now: u64) -> bool {
-        let elapsed = u16::try_from(now.saturating_sub(self.at)).unwrap_or(u16::MAX);
-        let counter = self.counter.saturating_sub(elapsed);
-        if counter >= DROP_LIMIT {
-            return false;
-        }
-        self.counter = counter.saturating_add(DROP_COST);
-        self.at = now;
-        true
-    }
-}
 
 pub(crate) fn apply_creative_packet(
     InRef(input): InRef<InventoryInput>,
@@ -81,10 +60,10 @@ pub(crate) fn apply_creative_packet(
         .and_then(|index| menu.slot(index));
     if creative && fits && slot < 0 {
         let dropped = if let Some(mut drops) = drops {
-            drops.try_drop(clock.0)
+            drops.try_drop(clock.0, CreativeDropLimit::Server)
         } else {
             let mut drops = CreativeDrops::default();
-            let dropped = drops.try_drop(clock.0);
+            let dropped = drops.try_drop(clock.0, CreativeDropLimit::Server);
             commands.entity(player).insert(drops);
             dropped
         };

@@ -13,3 +13,8 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_inventory_transaction.workspace = true
+bevy_ecs = { workspace = true, optional = true }
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]
