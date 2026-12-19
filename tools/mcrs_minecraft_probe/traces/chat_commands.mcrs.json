@@ -3,308 +3,24 @@
     {
       "id": "join-chatownerprobe",
       "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatownerprobe",
-          "node_count": 439,
-          "roots": [
-            {
-              "index": 77,
-              "node": "literal",
-              "name": "me",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 78,
-                  "node": "argument",
-                  "name": "action",
-                  "parser": "minecraft:message",
-                  "properties": "None",
-                  "executable": true,
-                  "restricted": false,
-                  "children": []
-                }
-              ]
-            },
-            {
-              "index": 332,
-              "node": "literal",
-              "name": "kick",
-              "executable": false,
-              "restricted": true,
-              "children": [
-                {
-                  "index": 333,
-                  "node": "argument",
-                  "name": "targets",
-                  "parser": "minecraft:entity",
-                  "properties": "Entity { single: false, players_only: true }",
-                  "executable": true,
-                  "restricted": false,
-                  "children": [
-                    {
-                      "index": 334,
-                      "node": "argument",
-                      "name": "reason",
-                      "parser": "minecraft:message",
-                      "properties": "None",
-                      "executable": true,
-                      "restricted": false,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "index": 346,
-              "node": "literal",
-              "name": "msg",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 347,
-                  "node": "argument",
-                  "name": "targets",
-                  "parser": "minecraft:entity",
-                  "properties": "Entity { single: false, players_only: true }",
-                  "executable": false,
-                  "restricted": false,
-                  "children": [
-                    {
-                      "index": 348,
-                      "node": "argument",
-                      "name": "message",
-                      "parser": "minecraft:message",
-                      "properties": "None",
-                      "executable": true,
-                      "restricted": false,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "index": 349,
-              "node": "literal",
-              "name": "tell",
-              "executable": false,
-              "restricted": false,
-              "redirect": 346,
-              "children": []
-            },
-            {
-              "index": 350,
-              "node": "literal",
-              "name": "w",
-              "executable": false,
-              "restricted": false,
-              "redirect": 346,
-              "children": []
-            },
-            {
-              "index": 426,
-              "node": "literal",
-              "name": "stop",
-              "executable": true,
-              "restricted": true,
-              "children": []
-            }
-          ]
-        }
+      "absent_roots": [
+        "tellraw"
       ],
       "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
     {
       "id": "join-chatadminprobe",
       "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatadminprobe",
-          "node_count": 438,
-          "roots": [
-            {
-              "index": 77,
-              "node": "literal",
-              "name": "me",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 78,
-                  "node": "argument",
-                  "name": "action",
-                  "parser": "minecraft:message",
-                  "properties": "None",
-                  "executable": true,
-                  "restricted": false,
-                  "children": []
-                }
-              ]
-            },
-            {
-              "index": 332,
-              "node": "literal",
-              "name": "kick",
-              "executable": false,
-              "restricted": true,
-              "children": [
-                {
-                  "index": 333,
-                  "node": "argument",
-                  "name": "targets",
-                  "parser": "minecraft:entity",
-                  "properties": "Entity { single: false, players_only: true }",
-                  "executable": true,
-                  "restricted": false,
-                  "children": [
-                    {
-                      "index": 334,
-                      "node": "argument",
-                      "name": "reason",
-                      "parser": "minecraft:message",
-                      "properties": "None",
-                      "executable": true,
-                      "restricted": false,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "index": 346,
-              "node": "literal",
-              "name": "msg",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 347,
-                  "node": "argument",
-                  "name": "targets",
-                  "parser": "minecraft:entity",
-                  "properties": "Entity { single: false, players_only: true }",
-                  "executable": false,
-                  "restricted": false,
-                  "children": [
-                    {
-                      "index": 348,
-                      "node": "argument",
-                      "name": "message",
-                      "parser": "minecraft:message",
-                      "properties": "None",
-                      "executable": true,
-                      "restricted": false,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "index": 349,
-              "node": "literal",
-              "name": "tell",
-              "executable": false,
-              "restricted": false,
-              "redirect": 346,
-              "children": []
-            },
-            {
-              "index": 350,
-              "node": "literal",
-              "name": "w",
-              "executable": false,
-              "restricted": false,
-              "redirect": 346,
-              "children": []
-            }
-          ]
-        }
+      "absent_roots": [
+        "tellraw"
       ],
       "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
     {
       "id": "join-chatgmprobe",
       "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatgmprobe",
-          "node_count": 403,
-          "roots": [
-            {
-              "index": 77,
-              "node": "literal",
-              "name": "me",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 78,
-                  "node": "argument",
-                  "name": "action",
-                  "parser": "minecraft:message",
-                  "properties": "None",
-                  "executable": true,
-                  "restricted": false,
-                  "children": []
-                }
-              ]
-            },
-            {
-              "index": 343,
-              "node": "literal",
-              "name": "msg",
-              "executable": false,
-              "restricted": false,
-              "children": [
-                {
-                  "index": 344,
-                  "node": "argument",
-                  "name": "targets",
-                  "parser": "minecraft:entity",
-                  "properties": "Entity { single: false, players_only: true }",
-                  "executable": false,
-                  "restricted": false,
-                  "children": [
-                    {
-                      "index": 345,
-                      "node": "argument",
-                      "name": "message",
-                      "parser": "minecraft:message",
-                      "properties": "None",
-                      "executable": true,
-                      "restricted": false,
-                      "children": []
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "index": 346,
-              "node": "literal",
-              "name": "tell",
-              "executable": false,
-              "restricted": false,
-              "redirect": 343,
-              "children": []
-            },
-            {
-              "index": 347,
-              "node": "literal",
-              "name": "w",
-              "executable": false,
-              "restricted": false,
-              "redirect": 343,
-              "children": []
-            }
-          ]
-        }
+      "absent_roots": [
+        "tellraw"
       ],
       "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
@@ -399,7 +115,7 @@
       "observed": {
         "console": {
           "output": [
-            "* Server from console"
+            "[Not Secure] * Server from console"
           ]
         }
       },
@@ -411,7 +127,7 @@
           ]
         }
       },
-      "reason": "mcrs has no scoreboard command and no execute store, so the run sends only the first line, without the store of its result and success and without the lines that read the scores. The console of mcrs gets the broadcast line of command-msg.md, MSG-006, as an answer. The vanilla probe reads only the system messages to the console, and that line is a log line."
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends only the first line, without the store of its result and success and without the lines that read the scores."
     },
     {
       "id": "kick-console",
@@ -422,6 +138,70 @@
           ],
           "chat": [
             {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "text": "chatplainprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell chatplainprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -562876617,
+                            -1781647579,
+                            -1542764630,
+                            -630185792
+                          ],
+                          "name": "chatplainprobe"
+                        },
+                        "insertion": "chatplainprobe"
+                      },
+                      "from console"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "chatownerprobe",
+              "text": {
+                "translate": "multiplayer.player.left",
+                "with": [
+                  {
+                    "text": "chatplainprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell chatplainprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -562876617,
+                        -1781647579,
+                        -1542764630,
+                        -630185792
+                      ],
+                      "name": "chatplainprobe"
+                    },
+                    "insertion": "chatplainprobe"
+                  }
+                ],
+                "color": "yellow"
+              }
+            },
+            {
               "client": "chatadminprobe",
               "text": {
                 "translate": "chat.type.admin",
@@ -523,70 +303,6 @@
             },
             {
               "client": "chatgmprobe",
-              "text": {
-                "translate": "multiplayer.player.left",
-                "with": [
-                  {
-                    "text": "chatplainprobe",
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatplainprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "uuid": [
-                        -562876617,
-                        -1781647579,
-                        -1542764630,
-                        -630185792
-                      ],
-                      "name": "chatplainprobe"
-                    },
-                    "insertion": "chatplainprobe"
-                  }
-                ],
-                "color": "yellow"
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "text": "chatplainprobe",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ],
-                          "name": "chatplainprobe"
-                        },
-                        "insertion": "chatplainprobe"
-                      },
-                      "from console"
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
               "text": {
                 "translate": "multiplayer.player.left",
                 "with": [

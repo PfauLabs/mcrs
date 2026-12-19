@@ -484,7 +484,7 @@
         "console": {
           "output": [
             "The difficulty has been set to Peaceful",
-            "Killed 5 entities",
+            "No entity was found",
             "Created new objective [chat_r]",
             "Created new objective [chat_s]",
             "Set [chat_r] for chatgmprobe to 5",
@@ -520,23 +520,6 @@
                 "with": [
                   "Server",
                   {
-                    "translate": "commands.kill.success.multiple",
-                    "with": [
-                      5
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
                     "translate": "commands.scoreboard.objectives.add.success",
                     "with": [
                       {
@@ -745,23 +728,6 @@
                 "with": [
                   "Server",
                   {
-                    "translate": "commands.kill.success.multiple",
-                    "with": [
-                      5
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatadminprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
                     "translate": "commands.scoreboard.objectives.add.success",
                     "with": [
                       {
@@ -956,23 +922,6 @@
                       {
                         "translate": "options.difficulty.peaceful"
                       }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            },
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  "Server",
-                  {
-                    "translate": "commands.kill.success.multiple",
-                    "with": [
-                      5
                     ]
                   }
                 ],
@@ -1613,6 +1562,8 @@
       "observed": {
         "console": {
           "output": [
+            "[Not Secure] * Server from console",
+            "[Not Secure] * Server counted",
             "#me has 1 [chat_r]",
             "#me has 1 [chat_s]"
           ]
