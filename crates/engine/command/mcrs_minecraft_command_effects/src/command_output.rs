@@ -40,20 +40,20 @@ impl CommandOutput<'_> {
         self.outbox
             .packets
             .extend(system_message(invocation.output, &message));
-        let Some(source) = invocation
-            .source
-            .player
-            .and_then(|session| self.targets.players.get(session))
-        else {
-            return;
+        let source = match (invocation.source.player, invocation.source.mob) {
+            (Some(session), _) => {
+                let Some(player) = self.targets.players.get(session) else {
+                    return;
+                };
+                tracing::info!("[{}: {message}]", player.name);
+                player.display_name()
+            }
+            (None, None) => "Server".into_text(),
+            (None, Some(_)) => return,
         };
-        tracing::info!("[{}: {message}]", source.name);
-        let admin = Text::translate(
-            "chat.type.admin",
-            vec![source.name.clone().into_text(), message],
-        )
-        .color(Color::GRAY)
-        .italic();
+        let admin = Text::translate("chat.type.admin", vec![source, message])
+            .color(Color::GRAY)
+            .italic();
         self.outbox.broadcasts.push(OperatorBroadcast {
             source: invocation.output,
             message: admin,

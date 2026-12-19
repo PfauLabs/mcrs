@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug)]
 pub enum EntityView<'c> {
@@ -72,7 +72,7 @@ impl EntityView<'_> {
 
     pub fn display_name(&self) -> Text {
         match self {
-            Self::Player(player) => player.name.clone().into_text(),
+            Self::Player(player) => player.display_name(),
             Self::Body { view, .. } => view.display_name(),
         }
     }
