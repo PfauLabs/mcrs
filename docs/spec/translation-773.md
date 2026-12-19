@@ -243,7 +243,7 @@ high.
   reader copy. No value goes from the reader copy to another copy. No value goes from the writer
   copy to the reader copy. No rule of this document uses a fact.
 - **Packets of the writer copy:** the rules of this document need these clientbound packets of
-  PLAY in the writer copy: `add_entity`, `remove_entities`, `set_entity_data`, `entity_event`,
+  PLAY in the writer copy: `add_entity`, `remove_entities`, `set_entity_data`,
   `open_screen`, `mount_screen_open`, `container_close`, `container_set_content`,
   `container_set_data`, `container_set_slot` and `set_time`. A hop above can add a packet for its
   own rules. When one hop of the route handles a
@@ -263,11 +263,15 @@ high.
   clientbound packet. The reader copy writes only serverbound packets. A packet that the hop adds
   goes to the client before the packet that the hop handles.
 - **Clock:** the game time of the hop is the only clock of the hop. Only the writer copy keeps it.
-  It changes only at a `set_time`.
-- **Start:** before the first `set_time` of the session, the game time of the hop is 0. The 774
-  server sends `set_time` after `login` and before the first entity of the session.
+  It changes only at a `set_time` and at the change to CONFIGURATION.
+- **Start:** before the first `set_time` of the session, the game time of the hop is 0. At each
+  change to CONFIGURATION, the game time of the hop becomes 0 again. The 774 server sends
+  `set_time` after `login` and before the first entity of the session.
+- **Other server:** a proxy can connect the client to another server at a change to
+  CONFIGURATION. The game time of that server can be less than the game time of the hop.
 - **Accuracy:** the game time of the hop is never more than the game time of the server. The
-  difference is the count of server ticks after the last `set_time`. A vanilla server of 774 sends
+  difference is the count of server ticks after the last `set_time`, or the game time of the
+  server before the first `set_time` after a change to CONFIGURATION. A vanilla server of 774 sends
   `set_time` every 20 ticks. A server can send it less often, and no rule of this document needs an
   interval.
 - **State:** for each session, each copy keeps these values:
@@ -283,10 +287,11 @@ high.
 | reader copy | no value | none |
 
 Provenance: `design` for the copies, the clock and the state. Reason: each hop sees only the forms
-of its two versions, and the client ticks reach only the reader copy. The entity packets and
+of its two versions, and the serverbound packets reach only the reader copy. The entity packets and
 `set_time` reach only the writer copy, so the clock and the state of the entities are in that copy.
 `black_box_confirmed` (server capture) for the interval of `set_time` and its place before the first
-entity. Kind: semantic. Confidence: medium.
+entity. The reset at the change to CONFIGURATION keeps the clock below the game time of each
+server. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -927,7 +932,7 @@ medium.
   with a minimum of 0 and a maximum of 2147483647. For an end time of 0 or less, it writes 0.
 - **Accuracy:** the game time of the hop is never more than the game time of the server
   (TR773-GEN-005). Thus the value is never less than the remaining time on the server. It is too
-  large by the count of server ticks after the last `set_time`. A value of 0 never comes before
+  large by the difference that TR773-GEN-005 states. A value of 0 never comes before
   the end of the anger on the server.
 - **Count:** the change of the value keeps the meaning and adds to no counter (TR777-GEN-004,
   step 7).
@@ -1230,6 +1235,7 @@ medium.
   can add an argument for a registry of 774 only.
 - **Count:** each case keeps the meaning of the tree for the client and adds to no counter
   (TR777-GEN-004, step 7).
+- **Copy:** the queue copy applies this rule. The rule keeps no state of the session.
 
 Provenance: `black_box_confirmed` (`registries.json`) for the types, `black_box_confirmed`
 (command tree) for the vanilla tree, `design` for the cases. Reason: the client of 773 cannot
