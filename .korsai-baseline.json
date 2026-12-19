@@ -1172,11 +1172,6 @@
       "fingerprint": "57cdcb2318b78463"
     },
     {
-      "rule": "synonym-function",
-      "key": "mcrs_minecraft_worldgen_structure::site::Context::lowest_corner_site::mcrs_minecraft_worldgen_structure::hardcoded::end_city::site,mcrs_minecraft_worldgen_structure::hardcoded::woodland_mansion::site",
-      "fingerprint": "e6bafa272efa295c"
-    },
-    {
       "rule": "test-only-api",
       "key": "mcrs_minecraft_block_model::block_catalog::corpus",
       "fingerprint": "a39376cf0da531cf"

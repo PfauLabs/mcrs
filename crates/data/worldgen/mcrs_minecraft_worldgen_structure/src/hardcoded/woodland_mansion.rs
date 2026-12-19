@@ -23,13 +23,6 @@ macro_rules! mansion {
     };
 }
 
-pub fn site(
-    ctx: &mut Context<'_, impl SiteWorld>,
-    rng: &mut LegacyRandom,
-) -> Option<(IVec3, Stub)> {
-    ctx.lowest_corner_site(rng)
-}
-
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     let Stub::Rotated(rotation) = site.stub else {
         return Vec::new();

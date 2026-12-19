@@ -17,7 +17,7 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
         }
         StructureKind::BuriedTreasure => ctx.on_top_of_chunk_centre(HeightmapName::OceanFloorWg)?,
         StructureKind::DesertPyramid => scattered::DESERT_PYRAMID.site(ctx)?,
-        StructureKind::EndCity => hardcoded::end_city::site(ctx, &mut rng)?,
+        StructureKind::EndCity => ctx.lowest_corner_site(&mut rng)?,
         StructureKind::Fortress => hardcoded::fortress::site(ctx, &mut rng)?,
         StructureKind::Igloo => hardcoded::igloo::site(ctx, &mut rng)?,
         StructureKind::JungleTemple => scattered::JUNGLE_TEMPLE.site(ctx)?,
@@ -41,7 +41,7 @@ pub fn site(ctx: &mut Context<'_, impl SiteWorld>) -> Option<Site> {
         }
         StructureKind::Stronghold => hardcoded::stronghold::site(ctx, &mut rng)?,
         StructureKind::SwampHut => scattered::SWAMP_HUT.site(ctx)?,
-        StructureKind::WoodlandMansion => hardcoded::woodland_mansion::site(ctx, &mut rng)?,
+        StructureKind::WoodlandMansion => ctx.lowest_corner_site(&mut rng)?,
     };
     let biome_ok = structure
         .biomes
