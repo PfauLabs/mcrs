@@ -23,7 +23,9 @@ A user takes any prefix and pays for nothing above it.
 2. **Wire** (`wire`): ids and positions, NBT, text, keys; codec traits and
    primitive codecs; framing, compression, encryption; the packets whose fields
    are not game data (handshake, status, login, configuration, and the
-   play-state control packets), and the names of every packet table. No Bevy,
+   play-state control packets), and the names of every packet table; the
+   command line grammars of a text (the command reader, the coordinates and
+   the entity selector), the game modes and the entity type table. No Bevy,
    no tokio, no files on disk.
 3. **Network** (`network`): the connection state machine, login on both sides,
    Mojang authentication, proxy forwarding, raw frame passthrough, and the edge
