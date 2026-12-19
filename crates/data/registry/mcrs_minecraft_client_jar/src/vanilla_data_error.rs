@@ -17,6 +17,13 @@ pub enum VanillaDataError {
     MalformedJar(JarError),
     #[error("the client jar holds no version.json")]
     NoVersionFile,
+    #[error("the client jar holds no {name}")]
+    NoEntry { name: String },
+    #[error("the client jar entry {name} is not valid: {source}")]
+    MalformedEntry {
+        name: String,
+        source: serde_json::Error,
+    },
     #[error("the client jar entry {name} is not a plain relative path")]
     UnsafeEntry { name: String },
     #[error("{}: {source}", path.display())]
