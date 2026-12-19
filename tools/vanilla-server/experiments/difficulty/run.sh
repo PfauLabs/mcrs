@@ -35,7 +35,7 @@ start() {
     until grep -q "Done (" "server-$1.log"; do kill -0 $server || exit 4; sleep 1; done
 }
 console() { for c in "$@"; do echo "$c" >in; sleep 0.5; done; }
-halt() {
+stop_server() {
     console stop
     for _ in $(seq 120); do kill -0 $server 2>/dev/null || break; sleep 0.5; done
     kill $holder 2>/dev/null || true
@@ -56,14 +56,14 @@ console "difficulty" "difficulty hard" "difficulty hard" \
     "execute store result score #set d store success score #ok d run difficulty peaceful" \
     "scoreboard players get #set d" "scoreboard players get #ok d"
 sleep 12
-halt
+stop_server
 
 start 2
 python3 -I "$bot" "$port" 778 "$packets" "$out/bot-2.cap" Bot 6 >"$out/bot-2.out" 2>&1 & op=$!
 until grep -q "Bot joined the game" server-2.log; do sleep 0.5; done
 console "difficulty"
 sleep 2
-halt
+stop_server
 
 rm -rf world
 properties "difficulty=peaceful" "hardcore=true"
@@ -72,4 +72,4 @@ python3 -I "$bot" "$port" 778 "$packets" "$out/bot-3.cap" Bot 8 >"$out/bot-3.out
 until grep -q "Bot joined the game" server-3.log; do sleep 0.5; done
 console "difficulty" "difficulty easy" "difficulty"
 sleep 2
-halt
+stop_server
