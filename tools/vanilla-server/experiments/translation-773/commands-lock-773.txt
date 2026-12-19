@@ -4,5 +4,5 @@ give Bot stone[lock={items:"minecraft:squid_spawn_egg"}]
 WAIT 1
 give Bot stone[lock={items:"minecraft:squid_spawn_egg",components:{"minecraft:custom_name":"x"},predicates:{"minecraft:damage":{durability:1}}}]
 WAIT 1
-give Bot stone[debug_stick_state={"minecraft:oak_log":"axis"},recipes=["mcrs:none"],container_loot={loot_table:"mcrs:none"},map_decorations={a:{type:"minecraft:target_x",x:0.0,z:0.0,rotation:0.0}}]
+give Bot stone[debug_stick_state={"minecraft:oak_log":"axis"},recipes=["mcrs:none"],container_loot={loot_table:"mcrs:none"},intangible_projectile={},map_decorations={a:{type:"minecraft:target_x",x:0.0,z:0.0,rotation:0.0}}]
 WAIT 2

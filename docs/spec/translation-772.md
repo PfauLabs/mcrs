@@ -265,6 +265,12 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   2. `inject-decoration-key.txt`: `minecraft:map_decorations` with the type `mcrs:none`;
   3. `inject-debug-key.txt`: `minecraft:debug_stick_state` `{"minecraft:copper_chest": "facing"}`;
   4. `inject-debug-property.txt`: `minecraft:debug_stick_state` `{"minecraft:stone": "axis"}`.
+- **Value forms:** run `run.sh` for 1.21.8 as in the team injection, with `inject-forms.txt`. At
+  each marker, the injector sends one packet and then a `ping`:
+  1. `container_set_slot` with a stone with a lock whose `items` is a list with
+     `minecraft:iron_nugget` two times;
+  2. `system_chat` with a `show_entity` hover with `uuid` `0000000A-000b-00Cd-0000-0000000000eF`;
+  3. the same with `uuid` as a List of the four Ints 1, 2, 3 and 4.
 - **Team capture:** run `run.sh` for 1.21.8 with `commands-team.txt`. The console adds the team
   `mcrs.npc`, sets its name tag visibility and its collision rule to `never`, and adds the bot.
 - **Team injection:** run `run.sh` for 1.21.8 with the vanilla client of 1.21.8 and `inject-log.py`.
@@ -1443,11 +1449,12 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
      array.
 - **772 form of `uuid`:** `uuid` has a 772 form when it is one of these values:
   - an Int array of four Ints;
+  - a List of four Ints;
   - a String of 36 characters: five groups of 8, 4, 4, 4 and 12 hexadecimal digits, with a `-`
     between two groups. Upper case and lower case digits are both valid.
 
-  Each other value has no 772 form. Examples are an Int array of three Ints, a List of Ints and a
-  String that is not in this form.
+  Each other value has no 772 form. Examples are an Int array of three Ints and a String that is
+  not in this form.
 - **Exception, entity data:** these values have the 772 form in the persistent form of both
   versions (TR772-ITEM-003, item "Saved form"): `minecraft:entity_data`,
   `minecraft:block_entity_data` and the entity data of each occupant of `minecraft:bees`. Their key `id` keeps the 773 key, as in
@@ -1502,6 +1509,8 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   the Int array of four Ints and the hover with the String. It closes the session at the hover with
   the Int array of three Ints. The report of the close names the decode of `system_chat` and the
   same two errors as the server log.
+- **Experiment, value forms:** the client of 1.21.8 answers the pings after the hover with the
+  String in mixed case and after the hover with the List of four Ints.
 - **Experiment, hover injection:** the client of 1.21.8 stays in the session after the hovers of
   a stone and of a stone with `minecraft:unbreakable`. It closes the session at the hover with
   `minecraft:max_stack_size` as a Compound, and at the hover with the type
@@ -1509,7 +1518,7 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   names a value that is not a number, and the second names the unknown component type.
 
 Provenance: `black_box_confirmed` (predicate form) for the forms and the keys `texture` and
-`model`, `black_box_confirmed` (UUID form, saved components, and the lock injection of
+`model`, `black_box_confirmed` (UUID form, saved components, value forms, and the lock injection of
 `translation-773.md`) for the forms of `uuid`,
 `black_box_confirmed` (hover injection, saved components) for the close of the client, `source_suggested`
 for the keys `cape` and `elytra`, `design` for the map, the removal and the narrow String form of
@@ -1737,8 +1746,12 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   refuses. The server checks the block predicate with its own stack and puts the block back.
 - **Equal registries:** the registry of the data component types and the registry of the data
   component predicate types are equal in 772 and 773. Each key of another static registry has a
-  substitute or a rule of section 3 (TR772-GEN-004, item "Complete tables"). Thus a valid item
+  substitute or a rule of section 3 (TR772-GEN-004, item "Complete tables"). A block key of
+  `minecraft:debug_stick_state` has the rule TR772-ITEM-007 of section 8. Thus a valid item
   predicate of 773 always has a 772 form.
+- **Two keys with one substitute:** a list of item keys can hold two source-only keys with the same
+  substitute, or a key and its substitute. The down hop keeps each entry of the list, so the list
+  then holds the same key two times. The client of 772 accepts such a list.
 - **Up hop:** in a stack from the client, the hop maps each key of the Compound by a join by key,
   at each depth. `minecraft:chain` becomes `minecraft:iron_chain` (TR772-SB-003). Each other key
   of 772 is also a key of 773.
@@ -1750,11 +1763,13 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   69, then one network NBT with a Compound. `data get` shows the same Compound in both versions.
   Both versions reject `minecraft:custom_name` as a key of `predicates`. The error names an
   unknown key of the registry `minecraft:data_component_predicate_type`.
+- **Experiment, value forms:** the client of 1.21.8 answers the ping after the lock whose list
+  holds `minecraft:iron_nugget` two times.
 - **Experiment, lock injection:** the client of 1.21.8 closes the session at the slot with
   `minecraft:copper_nugget`. The text names the decode of `container_set_slot`. In the control run
   with `minecraft:iron_nugget`, the client answers both pings and stays in the session.
 
-Provenance: `black_box_confirmed` (component forms, lock injection) for the forms and the client
+Provenance: `black_box_confirmed` (component forms, lock injection, value forms) for the forms and the client
 agreement, `design` for the map and for the removal. Reason: the client of 772 has no form for a
 key that only 773 has. A removed lock closes no session, and the server checks each lock with its
 own stack. By item "Equal registries", only a lock that a client of 773 also rejects has no 772

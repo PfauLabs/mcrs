@@ -25,7 +25,7 @@ A file with the suffix `-773` is for 1.21.10, and a file with the suffix `-774` 
 | Client forms | `commands-client-forms.txt` | none | 1.21.10, `VANILLA_CLIENT_NAME=spec773 CLIENT_INPUT=client-input.txt NO_TEE=1 INJECT=inject-none.txt DATAPACK=<good pack>` |
 | Item patch | `../translation-772/commands-item-creative.txt` | none | 1.21.10, `NO_TEE=1 CLIENT_INPUT=$PWD/../translation-772/client-input-item.txt INJECT=$PWD/../translation-772/inject-item.txt INJECTOR=$PWD/../translation-772/inject-log.py`; the client stays in creative mode |
 | Lock capture | `commands-lock-773.txt`, `commands-lock-774.txt` | none | `BOT_SECONDS=10` |
-| Lock injection | `../translation-772/commands-client-t.txt` | none | 1.21.10, `NO_TEE=1 CLIENT_INPUT=$PWD/../translation-772/client-input-t.txt INJECTOR=$PWD/../translation-772/inject-log.py INJECT=$PWD/inject-lock.txt`; one more run with `INJECT=$PWD/inject-lock-type.txt` |
+| Lock injection | `../translation-772/commands-client-t.txt` | none | 1.21.10, `NO_TEE=1 CLIENT_INPUT=$PWD/../translation-772/client-input-t.txt INJECTOR=$PWD/../translation-772/inject-log.py INJECT=$PWD/inject-lock.txt`; one more run with `INJECT=$PWD/inject-lock-type.txt` and one with `INJECT=$PWD/inject-forms.txt` |
 
 The actions of `actions-773.txt`, `actions-774.txt` and `actions-near.txt` name the entity ids of the
 golden and the camel as `@<id>`. The server numbers these entities in the order of the summons, so

@@ -43,6 +43,9 @@ def value(kind, arg):
         return b"\x09" + strings([arg])
     if kind == "lock":
         return b"\x0a" + compound([tag(8, "items", string(arg))])
+    if kind == "lock_list":
+        keys = arg.split("/")
+        return b"\x0a" + compound([tag(9, "items", strings(keys))])
     if kind == "lock_components":
         return b"\x0a" + compound([tag(10, "components", compound([tag(10, arg, compound([]))]))])
     if kind == "container_loot":
@@ -51,7 +54,7 @@ def value(kind, arg):
 
 
 def slot(kind, arg):
-    type_id = TYPES["lock" if kind == "lock_components" else kind]
+    type_id = TYPES["lock" if kind.startswith("lock_") else kind]
     return bytes([0, 4]) + struct.pack(">h", 36) + bytes([1, STONE, 1, 0, type_id]) + value(kind, arg)
 
 
@@ -59,6 +62,9 @@ def entity(uuid):
     if uuid.startswith("ints:"):
         ints = [int(v) for v in uuid[5:].split("/")]
         payload = tag(11, "uuid", struct.pack(">i", len(ints)) + b"".join(struct.pack(">i", v) for v in ints))
+    elif uuid.startswith("list:"):
+        ints = [int(v) for v in uuid[5:].split("/")]
+        payload = tag(9, "uuid", b"\x03" + struct.pack(">i", len(ints)) + b"".join(struct.pack(">i", v) for v in ints))
     else:
         payload = tag(8, "uuid", string(uuid))
     hover = compound([tag(8, "action", string("show_entity")), tag(8, "id", string("minecraft:pig")), payload])

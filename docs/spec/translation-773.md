@@ -140,8 +140,8 @@ experiment. A rule cites an experiment by its name.
   2. a stone with a lock that holds an item, exact components and partial predicates. On 1.21.11,
      the exact components have `minecraft:use_effects`, and the partial predicates have the key
      `minecraft:custom_name`;
-  3. a stone with `minecraft:debug_stick_state`, `minecraft:recipes`, `minecraft:container_loot`
-     and `minecraft:map_decorations`. The recipe key and the loot table key are `mcrs:none`.
+  3. a stone with `minecraft:debug_stick_state`, `minecraft:recipes`, `minecraft:container_loot`,
+     `minecraft:intangible_projectile` and `minecraft:map_decorations`. The recipe key and the loot table key are `mcrs:none`.
 
   The item of the first lock is `minecraft:nautilus_spawn_egg` on 1.21.11 and
   `minecraft:squid_spawn_egg` on 1.21.10. Compare the stacks of `container_set_slot`.
@@ -156,6 +156,9 @@ experiment. A rule cites an experiment by its name.
 
   Do one more run with `inject-lock-type.txt`. It sends a stone with a lock whose `components`
   has the key `minecraft:use_effects`, between two pings.
+- **Value forms:** run the lock injection with `inject-forms.txt`. It sends the packets of the
+  value forms experiment of `translation-772.md`, with `minecraft:squid_spawn_egg` in place of
+  `minecraft:iron_nugget`.
 
 No experiment of this document observes what a player sees on the screen.
 
@@ -1256,9 +1259,11 @@ only on the screen. Kind: wire. Confidence: medium.
 - **Result for a player:** the tooltip of the hover shows the substitute.
 - **Experiment, lock injection:** the client of 1.21.10 answers the ping after a `show_entity`
   hover with `uuid` as a String in the hyphenated form. The form of `uuid` is that of
-  `translation-772.md`, TR772-TXT-002, item "Form of `uuid`".
+  `translation-772.md`, TR772-TXT-002, items "Form of `uuid`" and "772 form of `uuid`".
+- **Experiment, value forms:** the client of 1.21.10 answers the pings after the hover with the
+  String in mixed case and after the hover with the List of four Ints.
 
-Provenance: `black_box_confirmed` (lock injection) for the String form of `uuid`.
+Provenance: `black_box_confirmed` (lock injection, value forms) for the forms of `uuid`.
 `source_suggested` for the equal forms and for the error. `design` for the map by field
 and the count. Reason: the field of a hover gives its registry, and a map by value changes the text
 that a player reads. Kind: wire. Confidence: medium.
@@ -1409,6 +1414,10 @@ result that an observer sees. Kind: wire. Confidence: high.
 - **Valid lock:** after steps 1 to 3, each item predicate of 774 has a 773 form. The data
   component predicate types are equal in both versions. Each other source-only key has a
   substitute or a rule of section 3 (TR773-GEN-004, item "Complete tables").
+- **Two keys with one substitute:** a list of item keys can hold two source-only keys with the same
+  substitute, for example `minecraft:nautilus_spawn_egg` and `minecraft:zombie_nautilus_spawn_egg`.
+  The down hop keeps each entry of the list, so the list then holds the same key two times. The
+  client of 773 accepts such a list.
 - **No 773 form:** a Compound that is not an item predicate of 774 has no 773 form. The down hop
   then removes the component `minecraft:lock`. This item is an exception to item "Untranslatable
   value" of TR773-GEN-004: the hop does not close the session, and it delivers the packet.
@@ -1438,8 +1447,10 @@ result that an observer sees. Kind: wire. Confidence: high.
   `minecraft:squid_spawn_egg`. It closes the session at the lock with
   `minecraft:nautilus_spawn_egg`, and at the lock with `minecraft:use_effects`. Each report of the
   close names the decode of `container_set_slot`.
+- **Experiment, value forms:** the client of 1.21.10 answers the ping after the lock whose list
+  holds `minecraft:squid_spawn_egg` two times.
 
-Provenance: `black_box_confirmed` (lock capture, lock injection) for the forms and the client
+Provenance: `black_box_confirmed` (lock capture, lock injection, value forms) for the forms and the client
 agreement, `design` for the map and the removals. Reason: the client of 773 has no form for a key
 that only 774 has. A removed entry of a test costs less than a closed session, and the server
 checks each lock with its own stack. The removal at the direct holder keeps each other entry, as
@@ -1461,7 +1472,7 @@ in the hop of `translation-772.md`. Kind: wire. Confidence: high.
     `seed`.
 - **Keys of a data registry:** the client of 773 does not check a recipe key or a loot table key
   against a registry. A recipe or a loot table that only the server of 774 has thus needs no change.
-- **Experiment, lock capture:** the values of the four types of the third stone have the same
+- **Experiment, lock capture:** the values of the five types of the third stone have the same
   bytes in both versions. The ids of their types differ.
 - **Experiment, lock injection:** the client of 1.21.10 answers the pings after the recipe key
   `mcrs:none` and the loot table key `mcrs:none`.

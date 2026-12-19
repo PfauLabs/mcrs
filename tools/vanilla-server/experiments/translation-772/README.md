@@ -42,6 +42,7 @@ The actions of the bot name no entity id, except where the text says so.
 | Lock injection | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-lock.txt`; the control has `INJECT=$PWD/inject-lock-control.txt` |
 | Hover injection | `../translation-775/commands-hover-client.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_SECONDS=150 CLIENT_INPUT=$PWD/client-input-hover.txt`, one run with `INJECT=$PWD/inject-hover-type.txt` and one with `INJECT=$PWD/inject-hover-key.txt` |
 | UUID form | `commands-uuid.txt` | none | both releases, `BOT_SECONDS=10` |
+| Value forms | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-forms.txt` |
 | Saved components | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-saved.txt`; one more run with each of `inject-uuid-short.txt`, `inject-decoration-key.txt`, `inject-debug-key.txt` and `inject-debug-property.txt` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
