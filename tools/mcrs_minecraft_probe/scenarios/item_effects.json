@@ -1,0 +1,1089 @@
+{
+  "target": {
+    "operators": [
+      "itemfxalpha",
+      "itemfxbravo"
+    ]
+  },
+  "observe": {
+    "inventory": true,
+    "sound": true,
+    "packet_order": true
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "join": "itemfxalpha"
+    },
+    {
+      "id": "join-bravo",
+      "join": "itemfxbravo"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "time set noon",
+          "fill -14 99 -14 14 99 14 stone",
+          "fill -14 100 -14 14 106 14 air",
+          "fill 8 99 8 12 103 12 glass hollow",
+          "fill 9 100 9 11 102 11 water",
+          "execute in minecraft:overworld run tp itemfxalpha 0 100 0",
+          "execute in minecraft:overworld run tp itemfxbravo 0 100 4",
+          "gamemode survival itemfxalpha",
+          "gamemode survival itemfxbravo",
+          "clear @a",
+          "setblock 3 100 8 chest[facing=north]",
+          "item replace block 3 100 8 container.1 with stone",
+          "summon pig -12 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,1]}",
+          "summon strider -9 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,2]}",
+          "summon camel -6 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,3]}",
+          "summon camel_husk -3 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,4]}",
+          "summon horse 0 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,5],Tame:1b}",
+          "summon llama 3 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,6],Tame:1b,Strength:1}",
+          "summon donkey 6 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,7],Tame:1b}",
+          "summon nautilus 9 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,8],Owner:[I;1,2,3,4]}",
+          "summon cow 12 100 -7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,9]}",
+          "summon pig 3 100 -11 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,10]}",
+          "summon pig -9 100 -11 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,11]}",
+          "summon pig -6 100 -11 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,12]}",
+          "summon cow -3 100 -11 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,13]}",
+          "summon happy_ghast -10 100 9 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,14]}",
+          "summon nautilus 10 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,15],Owner:[I;1,2,3,4]}",
+          "summon zombie_nautilus 6 100 -11 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,16],Owner:[I;1,2,3,4]}",
+          "summon armor_stand -10 100 3 {Invulnerable:1b,UUID:[I;0,0,0,32]}",
+          "summon armor_stand 10 100 3 {Invulnerable:1b,Silent:1b,UUID:[I;0,0,0,33]}"
+        ]
+      }
+    },
+    {
+      "id": "prepare-settle",
+      "wait": {
+        "ms": 2000
+      }
+    },
+    {
+      "id": "viewer-self-head",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s armor.head with iron_helmet"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-self-head-same",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s armor.head with iron_helmet"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-selected-hotbar",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s hotbar.0 with stone"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-selected-count",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s hotbar.0 with stone 2"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-other-hotbar",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s hotbar.1 with stone"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-cow-mainhand",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000d weapon.mainhand with stone"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-cow-components",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000d weapon.mainhand with stone[custom_name=\"x\"]"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "viewer-cow-empty",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000d weapon.mainhand with air"
+      },
+      "packet_order": true
+    },
+    {
+      "id": "saddle-pig.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000001 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-pig.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000001 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-strider.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000002 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-strider",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000002 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-strider.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000002 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-camel.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000003 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-camel",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000003 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-camel.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000003 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-camel-husk.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000004 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-camel-husk",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-camel-husk.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000004 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-horse.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000005 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-horse",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000005 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-horse.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000005 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-llama.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000006 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-llama",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000006 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-llama.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000006 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-donkey.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000007 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-donkey",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-donkey.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000007 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-nautilus-dry.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000008 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-nautilus-dry",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000008 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-nautilus-dry.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000008 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-cow.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000009 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-cow",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000009 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-cow.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000009 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-happy-ghast.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-happy-ghast",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000e saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-happy-ghast.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-nautilus-under-water.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000f {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-nautilus-under-water",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000f saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-nautilus-under-water.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000f {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-zombie-nautilus-dry.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000010 {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-zombie-nautilus-dry",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000010 saddle with saddle"
+      }
+    },
+    {
+      "id": "saddle-zombie-nautilus-dry.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000010 {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "harness-happy-ghast.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "harness-happy-ghast",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000e armor.body with white_harness"
+      }
+    },
+    {
+      "id": "harness-happy-ghast.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-own-sound.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000a {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-own-sound",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000a saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"block.note_block.bell\"}]"
+      }
+    },
+    {
+      "id": "saddle-pig-own-sound.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000a {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-default-sound.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000b {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-default-sound",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000b saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"entity.horse.saddle\"}]"
+      }
+    },
+    {
+      "id": "saddle-pig-default-sound.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000b {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-no-sound.loud",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000c {Silent:0b}"
+        ]
+      }
+    },
+    {
+      "id": "saddle-pig-no-sound",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000c saddle with saddle[equippable={slot:\"saddle\"}]"
+      }
+    },
+    {
+      "id": "saddle-pig-no-sound.quiet",
+      "console": {
+        "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000c {Silent:1b}"
+        ]
+      }
+    },
+    {
+      "id": "sound-hotbar.setup",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha hotbar.0 with air"
+        ]
+      }
+    },
+    {
+      "id": "sound-player-hotbar-selected",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s hotbar.0 with stone[equippable={slot:\"mainhand\",equip_sound:\"block.note_block.bell\"}]"
+      }
+    },
+    {
+      "id": "sound-mainhand.setup",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha hotbar.0 with air"
+        ]
+      }
+    },
+    {
+      "id": "sound-player-weapon-mainhand",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s weapon.mainhand with stone[equippable={slot:\"mainhand\",equip_sound:\"block.note_block.bell\"}]"
+      }
+    },
+    {
+      "id": "sculk.setup",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha hotbar.0 with air",
+          "item replace entity itemfxalpha armor.head with air"
+        ]
+      }
+    },
+    {
+      "id": "sculk.settle",
+      "wait": {
+        "ms": 2000
+      }
+    },
+    {
+      "id": "event-stand-head-equip.sensor",
+      "console": {
+        "lines": [
+          "setblock -10 100 1 air",
+          "setblock -10 100 1 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-head-equip.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-head-equip",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "event-stand-head-equip.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-head-equip.read",
+      "console": {
+        "lines": [
+          "data get block -10 100 1 last_vibration_frequency",
+          "setblock -10 100 1 air"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-head-unequip.sensor",
+      "console": {
+        "lines": [
+          "setblock -10 100 1 air",
+          "setblock -10 100 1 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-head-unequip.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-head-unequip",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.head with air"
+      }
+    },
+    {
+      "id": "event-stand-head-unequip.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-head-unequip.read",
+      "console": {
+        "lines": [
+          "data get block -10 100 1 last_vibration_frequency",
+          "setblock -10 100 1 air"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-mainhand-stone.sensor",
+      "console": {
+        "lines": [
+          "setblock -10 100 1 air",
+          "setblock -10 100 1 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-mainhand-stone.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-mainhand-stone",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 weapon.mainhand with stone"
+      }
+    },
+    {
+      "id": "event-stand-mainhand-stone.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-mainhand-stone.read",
+      "console": {
+        "lines": [
+          "data get block -10 100 1 last_vibration_frequency",
+          "setblock -10 100 1 air"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-mainhand-pumpkin.sensor",
+      "console": {
+        "lines": [
+          "setblock -10 100 1 air",
+          "setblock -10 100 1 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-stand-mainhand-pumpkin.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-mainhand-pumpkin",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 weapon.mainhand with carved_pumpkin"
+      }
+    },
+    {
+      "id": "event-stand-mainhand-pumpkin.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-stand-mainhand-pumpkin.read",
+      "console": {
+        "lines": [
+          "data get block -10 100 1 last_vibration_frequency",
+          "setblock -10 100 1 air"
+        ]
+      }
+    },
+    {
+      "id": "event-silent-stand-head.sensor",
+      "console": {
+        "lines": [
+          "setblock 10 100 1 air",
+          "setblock 10 100 1 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-silent-stand-head.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-silent-stand-head",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000021 armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "event-silent-stand-head.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-silent-stand-head.read",
+      "console": {
+        "lines": [
+          "data get block 10 100 1 last_vibration_frequency",
+          "setblock 10 100 1 air"
+        ]
+      }
+    },
+    {
+      "id": "event-player-mainhand.sensor",
+      "console": {
+        "lines": [
+          "setblock 0 100 -3 air",
+          "setblock 0 100 -3 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-player-mainhand.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-mainhand",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s weapon.mainhand with carved_pumpkin"
+      }
+    },
+    {
+      "id": "event-player-mainhand.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-mainhand.read",
+      "console": {
+        "lines": [
+          "data get block 0 100 -3 last_vibration_frequency",
+          "setblock 0 100 -3 air"
+        ]
+      }
+    },
+    {
+      "id": "event-player-offhand.sensor",
+      "console": {
+        "lines": [
+          "setblock 0 100 -3 air",
+          "setblock 0 100 -3 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-player-offhand.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-offhand",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s weapon.offhand with carved_pumpkin"
+      }
+    },
+    {
+      "id": "event-player-offhand.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-offhand.read",
+      "console": {
+        "lines": [
+          "data get block 0 100 -3 last_vibration_frequency",
+          "setblock 0 100 -3 air"
+        ]
+      }
+    },
+    {
+      "id": "event-player-body.sensor",
+      "console": {
+        "lines": [
+          "setblock 0 100 -3 air",
+          "setblock 0 100 -3 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-player-body.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-body",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "event-player-body.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-body.read",
+      "console": {
+        "lines": [
+          "data get block 0 100 -3 last_vibration_frequency",
+          "setblock 0 100 -3 air"
+        ]
+      }
+    },
+    {
+      "id": "event-player-head.sensor",
+      "console": {
+        "lines": [
+          "setblock 0 100 -3 air",
+          "setblock 0 100 -3 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-player-head.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-head",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "event-player-head.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-head.read",
+      "console": {
+        "lines": [
+          "data get block 0 100 -3 last_vibration_frequency",
+          "setblock 0 100 -3 air"
+        ]
+      }
+    },
+    {
+      "id": "event-player-head-air.sensor",
+      "console": {
+        "lines": [
+          "setblock 0 100 -3 air",
+          "setblock 0 100 -3 sculk_sensor"
+        ]
+      }
+    },
+    {
+      "id": "event-player-head-air.settle",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-head-air",
+      "command": {
+        "client": "itemfxalpha",
+        "line": "item replace entity @s armor.head with air"
+      }
+    },
+    {
+      "id": "event-player-head-air.wait",
+      "wait": {
+        "ms": 1500
+      }
+    },
+    {
+      "id": "event-player-head-air.read",
+      "console": {
+        "lines": [
+          "data get block 0 100 -3 last_vibration_frequency",
+          "setblock 0 100 -3 air"
+        ]
+      }
+    },
+    {
+      "id": "bundle.setup",
+      "console": {
+        "lines": [
+          "clear itemfxalpha",
+          "item replace entity itemfxalpha hotbar.2 with bundle",
+          "item replace entity itemfxalpha hotbar.3 with bundle",
+          "item replace entity itemfxalpha hotbar.5 with bundle",
+          "item replace entity itemfxalpha hotbar.6 with bundle",
+          "item replace entity itemfxalpha hotbar.1 with stone",
+          "item replace entity itemfxalpha hotbar.4 with bundle[bundle_contents=[{id:\"stone\",count:1},{id:\"ender_pearl\",count:15}]]",
+          "item replace entity itemfxalpha hotbar.7 with bundle[bundle_contents=[{id:\"stone\"},{id:\"dirt\"},{id:\"stone\"}]]",
+          "item replace entity itemfxalpha hotbar.8 with bundle[bundle_contents=[{id:\"stone\"},{id:\"dirt\"},{id:\"stone\"}]]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-fill-stone",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.2\"}} with stone",
+          "data get entity itemfxalpha Inventory[{Slot:2b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-shulker",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.3\"}} with shulker_box",
+          "data get entity itemfxalpha Inventory[{Slot:3b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-replace-over",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.4\"}} with diamond_sword",
+          "data get entity itemfxalpha Inventory[{Slot:4b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-fill-over",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.4\"}} with diamond_sword",
+          "data get entity itemfxalpha Inventory[{Slot:4b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-fill-pearl",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.4\"}} with ender_pearl",
+          "data get entity itemfxalpha Inventory[{Slot:4b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-fill-bundle",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.5\"}} with bundle",
+          "data get entity itemfxalpha Inventory[{Slot:5b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-fill-bees",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.6\"}} with bee_nest[bees=[{entity_data:{id:\"minecraft:bee\"},min_ticks_in_hive:0,ticks_in_hive:0}]]",
+          "data get entity itemfxalpha Inventory[{Slot:6b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-modify-merge",
+      "console": {
+        "lines": [
+          "item modify entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.7\"}} {type:\"set_count\",count:1}",
+          "data get entity itemfxalpha Inventory[{Slot:7b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-refused-keeps-order",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.8\"}} with shulker_box",
+          "data get entity itemfxalpha Inventory[{Slot:8b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-refused-on-stone",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.1\"}} with shulker_box",
+          "data get entity itemfxalpha Inventory[{Slot:1b}]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-from-skips-empty",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha hotbar.3 with bundle",
+          "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.3\"}} from block 3 100 8 container.*",
+          "data get entity itemfxalpha Inventory[{Slot:3b}]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow.setup",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha inventory.0 with crossbow",
+          "item replace entity itemfxalpha inventory.1 with crossbow",
+          "item replace entity itemfxalpha inventory.3 with crossbow",
+          "item replace entity itemfxalpha inventory.4 with crossbow",
+          "item replace entity itemfxalpha inventory.2 with crossbow[charged_projectiles=[{id:\"arrow\"},{id:\"arrow\"},{id:\"arrow\"}]]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow-fill-arrow",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"charged_projectiles\",slot_source:{type:\"slot_range\",slots:\"inventory.0\"}} with arrow",
+          "execute if data entity itemfxalpha Inventory[{Slot:9b}].components.\"minecraft:charged_projectiles\"[1023]",
+          "execute if data entity itemfxalpha Inventory[{Slot:9b}].components.\"minecraft:charged_projectiles\"[1024]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow-replace-stone",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"charged_projectiles\",slot_source:{type:\"slot_range\",slots:\"inventory.1\"}} with stone",
+          "data get entity itemfxalpha Inventory[{Slot:10b}]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow-override",
+      "console": {
+        "lines": [
+          "item override entity itemfxalpha {type:\"contents\",component:\"charged_projectiles\",slot_source:{type:\"slot_range\",slots:\"inventory.2\"}} with stone",
+          "data get entity itemfxalpha Inventory[{Slot:11b}]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow-fill-air",
+      "console": {
+        "lines": [
+          "item fill entity itemfxalpha {type:\"contents\",component:\"charged_projectiles\",slot_source:{type:\"slot_range\",slots:\"inventory.3\"}} with air",
+          "data get entity itemfxalpha Inventory[{Slot:12b}]"
+        ]
+      }
+    },
+    {
+      "id": "crossbow-from-skips-empty",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha {type:\"contents\",component:\"charged_projectiles\",slot_source:{type:\"slot_range\",slots:\"inventory.4\"}} from block 3 100 8 container.*",
+          "data get entity itemfxalpha Inventory[{Slot:13b}]"
+        ]
+      }
+    }
+  ]
+}

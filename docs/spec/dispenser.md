@@ -361,7 +361,7 @@ for which all these are true:
 
 - the entity is a living entity, is alive and is not a spectator;
 - the stack has the component `equippable` with `dispensable` true;
-- the slot of `equippable` is a slot that the entity can use, and the entity type is in the `allowed_entities` of
+- the slot of `equippable` is a slot that the entity can use (`equipment.md`, EQP-SLT-001), and the entity type is in the `allowed_entities` of
   the component, when it has them;
 - that slot of the entity is empty;
 - the entity accepts the slot from a dispenser. A mob accepts it when it can pick up loot. A pig and a

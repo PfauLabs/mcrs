@@ -1262,7 +1262,7 @@ these conditions is true. A parity test compares the result, and not which condi
 3. The count is larger than the maximum stack size.
 4. The stack is broken (STK-DMG-004).
 
-A document for bundles states one more condition for `minecraft:bundle_contents`.
+Strict validation has one more condition for `minecraft:bundle_contents` (item U9).
 
 **STK-VAL-002** (`source_suggested`, semantic). Strict validation applies in these places:
 
@@ -2675,9 +2675,9 @@ are not equal.
 |-------|------------|-------|--------|-----------|
 | `(value)` | list of item template (STK-SHP-050) | no limit on the length | necessary | list of item template |
 
-The order of the list has a meaning. The writers keep the order. The value has no other field. A
-document for bundles states the weight of the contents, the selected element and the extra check of
-strict validation (STK-VAL-001).
+The order of the list has a meaning. The writers keep the order. The value has no other field.
+`bundle.md` states the weight of the contents and a write into its entries. The selected element
+and the extra check of strict validation (STK-VAL-001) are in section "Unresolved".
 
 For example, `["minecraft:arrow",{"id":"minecraft:arrow","count":1,"components":{"minecraft:max_stack_size":64}}]`
 gives the saved form
@@ -3968,6 +3968,9 @@ component. Most of them have the key `minecraft:default`.
   integer of an int field of a text, with no limit of 64 bits. D13 gives the nearest limit for a
   number out of the range -2^63 to 2^64 − 1, and the nearest double for more than 15 significant
   digits. Does D13 also apply to a text, or does the reader of a text keep the exact value?
+- **U9**: STK-SHP-051 and STK-VAL-001. The selected element of `minecraft:bundle_contents` and the
+  extra condition of strict validation for that component have no rule. `bundle.md` states the
+  weight and the writes into the entries only.
 
 ## 11. Experiments
 
