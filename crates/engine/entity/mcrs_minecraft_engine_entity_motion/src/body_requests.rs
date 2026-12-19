@@ -25,7 +25,32 @@ pub(crate) struct RequestBuffer {
     waiting: Vec<BodyRequest>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CallPoint {
+    Earlier,
+    Last,
+}
+
+pub(crate) fn apply_early_body_requests(
+    messages: ResMut<Messages<BodyRequest>>,
+    buffer: Local<RequestBuffer>,
+    states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
+    movers: ResMut<Movers>,
+) {
+    apply_requests(CallPoint::Earlier, messages, buffer, states, movers);
+}
+
 pub(crate) fn apply_body_requests(
+    messages: ResMut<Messages<BodyRequest>>,
+    buffer: Local<RequestBuffer>,
+    states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
+    movers: ResMut<Movers>,
+) {
+    apply_requests(CallPoint::Last, messages, buffer, states, movers);
+}
+
+fn apply_requests(
+    call_point: CallPoint,
     mut messages: ResMut<Messages<BodyRequest>>,
     mut buffer: Local<RequestBuffer>,
     mut states: Query<(Option<&mut MotionState>, Option<&OrbTarget>)>,
@@ -39,14 +64,17 @@ pub(crate) fn apply_body_requests(
             continue;
         };
         let Some(mut state) = state else {
-            waiting.extend(
-                group
-                    .filter(|request| request.attempt == RequestAttempt::First)
-                    .map(|request| BodyRequest {
-                        attempt: RequestAttempt::Waited,
-                        ..*request
-                    }),
-            );
+            match call_point {
+                CallPoint::Earlier => waiting.extend(group.copied()),
+                CallPoint::Last => waiting.extend(
+                    group
+                        .filter(|request| request.attempt == RequestAttempt::First)
+                        .map(|request| BodyRequest {
+                            attempt: RequestAttempt::Waited,
+                            ..*request
+                        }),
+                ),
+            }
             continue;
         };
         let state = &mut state.0;

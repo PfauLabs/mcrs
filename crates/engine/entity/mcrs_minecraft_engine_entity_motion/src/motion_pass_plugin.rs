@@ -24,6 +24,7 @@ use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::rebuild_pending;
 use crate::body_requests::apply_body_requests;
+use crate::body_requests::apply_early_body_requests;
 use crate::body_requests::clear_movers;
 use crate::body_requests::movers_listed;
 use crate::body_requests::sort_movers;
@@ -89,7 +90,7 @@ fn add_body_requests(app: &mut App) {
     app.add_systems(
         FixedUpdate,
         (
-            apply_body_requests
+            apply_early_body_requests
                 .run_if(messages_pending::<BodyRequest>)
                 .in_set(BodySet::PacketRequests),
             apply_body_requests
@@ -109,7 +110,7 @@ fn add_body_requests(app: &mut App) {
     );
     app.add_systems(
         CommandSettle,
-        apply_body_requests
+        apply_early_body_requests
             .run_if(messages_pending::<BodyRequest>)
             .in_set(BodySet::PacketRequests),
     );
