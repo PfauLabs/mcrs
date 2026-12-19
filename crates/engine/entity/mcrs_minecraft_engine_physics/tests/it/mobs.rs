@@ -437,6 +437,40 @@ fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
 }
 
 #[test]
+fn a_spawn_request_whose_type_has_no_type_data_makes_no_mob_and_takes_no_id() {
+    static NO_ROW: EntityTypeData = {
+        let mut row = EntityTypeData::PIG;
+        row.entity_type = EntityType::Zombie;
+        row
+    };
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    let ids = EntityIdRange::starting_at(100).expect("the range fits");
+    scene
+        .app
+        .world_mut()
+        .resource_mut::<CellEntityIds>()
+        .add(ids);
+    for (kind, uuid) in [(&NO_ROW, 4), (&EntityTypeData::PIG, 5)] {
+        scene.app.world_mut().write_message(MobSpawnRequest {
+            kind,
+            position: DVec3::new(5.5, f64::from(FLOOR), 5.5),
+            uuid,
+            setup: SpawnSetup::None,
+            extras: MobExtras::default(),
+        });
+    }
+    scene.step();
+
+    let world = scene.app.world_mut();
+    let mut mobs = world.query_filtered::<(&EntityUuid, &EntityType, &MotionId), With<Mob>>();
+    let spawned: Vec<(u128, EntityType, EntityId)> = mobs
+        .iter(world)
+        .map(|(key, &entity_type, id)| (key.as_u128(), entity_type, id.0))
+        .collect();
+    assert_eq!(spawned, [(5, EntityType::Pig, EntityId(100))]);
+}
+
+#[test]
 fn ord_016_017_a_mob_with_no_ai_keeps_its_position_and_its_birth_flag() {
     struct Row {
         name: &'static str,

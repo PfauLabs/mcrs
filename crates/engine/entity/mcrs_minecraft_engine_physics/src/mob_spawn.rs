@@ -82,6 +82,15 @@ pub(crate) fn spawn_mob_entities(
             waiting.pop_front();
             continue;
         }
+        let entity_type = front.kind.entity_type;
+        if EntityTypeData::of(entity_type).is_none() {
+            tracing::warn!(
+                ?entity_type,
+                "this mob type has no type data; the spawn is refused"
+            );
+            waiting.pop_front();
+            continue;
+        }
         let Some(id) = ids.allocate() else {
             break;
         };
