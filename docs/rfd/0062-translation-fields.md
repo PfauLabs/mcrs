@@ -453,11 +453,45 @@ decided them.
       goes away from its direct holder, and the holder stays. Each removed lock counts one in
       `pruned` (point 47), as an entity data with no 773 type does (TR772-ITEM-003). Another
       failure of a partial predicate gives `Untranslatable`.
-    - **Hop 773.** The down hop of 773 uses the same walk for the saved NBT of a network stack. It
-      walks by the shapes of 773, with a `NameLookup` over the 773 `KEYS`, and maps a key by the
-      rules of `translation-773.md`. The places, the removal and the counts follow that
-      specification. The walk, `Rejected` and the removal of an entry come from
-      `mcrs_minecraft_item_shape` and the core. The hop writes no copy of them.
+    - **Shared pieces.** `KeyNames` in the core is the `NameLookup` of a hop. It holds one
+      `fn(NameTable) -> Option<&'static [&'static str]>` over the `KEYS` of `registry_ids`.
+      `SavedPlace::of(input, walk, node)` in the core finds a lock or a partial predicate by the
+      table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
+      NBT of a `saved` token, and it holds the start of a lock that goes away. Its `walked`
+      removes that entry and counts one, and `settled` gives `Internal` for a start that stays.
+      The hops 772 and 773 use these pieces and keep no copy.
+    - **State of a debug stick.** Hop 772 changes `minecraft:debug_stick_state` before any walk
+      (TR772-ITEM-007). The down hop writes the 772 key of each rename and removes each other
+      source-only block key, with one count per removed entry. The up hop writes the 773 key of
+      each rename. `saved` does this for the network form, where it finds the node by the
+      component root of the input table. `SavedSink::component` does this for the persistent
+      form. The change comes before the walk, because a substitute in `entry` can make two equal
+      keys.
+    - **Entity of a hover.** `Hovers` holds `uuid: fn(Option<&NbtTag>) -> bool`. A `show_entity`
+      hover whose `uuid` fails it gives `HoverItem::Removed` (TR772-TXT-002). Hop 772 checks the
+      form of 772. The hops 773 to 777 give `any_uuid` of the core, which accepts each value.
+    - **Hop 773, down.** The down hop of 773 walks the lock and the partial predicates of a network
+      stack in `saved` (TR773-ITEM-004). A walk by the shapes of 773 cannot tell a source-only key
+      of 774 from a key that is in no registry, so the hop walks two times:
+      1. By the shapes of 774, with the 774 `KEYS`. The walk proves that the value has a 774 form.
+         Its `rejected` removes only an inner lock, and counts one in `degraded`.
+      2. By the shapes of 773, with the 773 `KEYS`. `entry` writes the substitute of a key by its
+         field. `component` writes the 773 name of the animation of `minecraft:consumable`
+         (TR773-ITEM-002). `text` maps a text by `Hovers`. `rejected` removes an unknown key of a
+         component map and a component type key of a predicate map, and counts one for each. A
+         key with `!` goes away and counts nothing.
+
+      A lock that fails a walk goes away from its direct holder, and counts one in `degraded`.
+      Another failure of a partial predicate gives `Untranslatable`.
+    - **Predicate key.** `Rejected::Check(component)` names a key of a `PredicateOnly` map that is
+      a component type and not a predicate type. The walk gives it to `rejected`, and removes the
+      key when `rejected` returns `Ok`. Its default body returns the error, as before.
+    - **Hop 773, up.** The up hop of 773 walks the lock and the partial predicates of a stack from
+      the client by the shapes of 774, with the 774 `KEYS`. `component` writes the 774 name
+      `trident` for the animation `spear`. A failure gives `Untranslatable` (TR773-GEN-004, item
+      "Untranslatable value").
+    - **Not walked in 773.** The components of a hover and the NBT of a block entity keep the value
+      walk `body::keys`. A lock with no 773 form in these places stays.
 
 ### Counters of a removal
 
