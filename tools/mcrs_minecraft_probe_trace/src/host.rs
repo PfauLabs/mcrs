@@ -18,4 +18,13 @@ pub trait Host {
     }
 
     fn restart_server(&mut self) -> anyhow::Result<()>;
+
+    fn await_command_completion(
+        &mut self,
+        _player: &str,
+        _since: Instant,
+        _deadline: Instant,
+    ) -> anyhow::Result<bool> {
+        Ok(false)
+    }
 }

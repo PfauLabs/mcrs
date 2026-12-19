@@ -1,8 +1,9 @@
 use std::fmt::Write;
 
-use crate::{Action, Scenario, StepTrace, Trace};
+use anyhow::Context;
+
+use crate::{Action, CommandTree, Scenario, StepTrace, Trace, TreeNode, TreeNodeKind};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,7 +20,44 @@ pub struct KnownDifference {
     pub step: StepTrace,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<Action>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub absent_roots: Vec<String>,
     pub reason: String,
+}
+
+impl KnownDifference {
+    fn expected(&self, vanilla: &StepTrace) -> anyhow::Result<StepTrace> {
+        if self.absent_roots.is_empty() {
+            return Ok(self.step.clone());
+        }
+        let trees = vanilla.command_trees.as_ref().with_context(|| {
+            format!(
+                "the known difference {} names absent roots, but the vanilla step has no command trees",
+                vanilla.id
+            )
+        })?;
+        let command_trees = trees
+            .iter()
+            .map(|tree| CommandTree {
+                roots: tree
+                    .roots
+                    .iter()
+                    .filter(|root| {
+                        !self
+                            .absent_roots
+                            .iter()
+                            .any(|absent| absent == node_name(root))
+                    })
+                    .cloned()
+                    .collect(),
+                ..tree.clone()
+            })
+            .collect();
+        Ok(StepTrace {
+            command_trees: Some(command_trees),
+            ..self.step.clone()
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +98,6 @@ impl KnownDifferences {
 }
 
 pub fn differences(
-    scenario: &Scenario,
     vanilla: &Trace,
     known: &KnownDifferences,
     mcrs: &Trace,
@@ -70,10 +107,10 @@ pub fn differences(
         if known.ids().take(index).any(|earlier| earlier == id) {
             writeln!(text, "the step {id} has two known differences")?;
         }
-        if !scenario.steps.iter().any(|step| step.id == id) {
+        if !vanilla.steps.iter().any(|step| step.id == id) {
             writeln!(
                 text,
-                "the known difference {id} names no step of the scenario"
+                "the known difference {id} names no step of the vanilla trace"
             )?;
         }
     }
@@ -99,17 +136,15 @@ pub fn differences(
             .iter()
             .find(|difference| difference.step.id == reference.id);
         let (origin, expected) = match listed {
-            Some(difference) => ("known difference", &difference.step),
-            None => ("vanilla", reference),
+            Some(difference) => ("known difference", difference.expected(reference)?),
+            None => ("vanilla", reference.clone()),
         };
-        let mut expected_json = serde_json::to_value(expected)?;
-        let mut found_json = serde_json::to_value(found)?;
-        drop_tree_numbering(&mut expected_json);
-        drop_tree_numbering(&mut found_json);
-        if expected_json != found_json {
+        let expected = serde_json::to_string(&Compared::of(&expected))?;
+        let found = serde_json::to_string(&Compared::of(found))?;
+        if expected != found {
             writeln!(
                 text,
-                "step {}\n  {origin}: {expected_json}\n  mcrs: {found_json}",
+                "step {}\n  {origin}: {expected}\n  mcrs: {found}",
                 reference.id
             )?;
         }
@@ -117,25 +152,105 @@ pub fn differences(
     Ok(text)
 }
 
-fn drop_tree_numbering(step: &mut Value) {
-    let Some(Value::Array(trees)) = step.get_mut("command_trees") else {
-        return;
-    };
-    for tree in trees {
-        if let Value::Object(tree) = tree {
-            tree.remove("node_count");
-            if let Some(Value::Array(roots)) = tree.get_mut("roots") {
-                roots.iter_mut().for_each(drop_node_index);
-            }
+#[derive(Serialize)]
+struct Compared<'a> {
+    #[serde(flatten)]
+    step: StepTrace,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command_trees: Option<Vec<TreeShape<'a>>>,
+}
+
+#[derive(Serialize)]
+struct TreeShape<'a> {
+    client: &'a str,
+    roots: Vec<NodeShape<'a>>,
+}
+
+#[derive(Serialize)]
+struct NodeShape<'a> {
+    #[serde(flatten)]
+    kind: &'a TreeNodeKind,
+    executable: bool,
+    restricted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    redirect: Option<Redirect<'a>>,
+    children: Vec<NodeShape<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Redirect<'a> {
+    Path(Vec<&'a str>),
+    Index(i32),
+}
+
+impl<'a> Compared<'a> {
+    fn of(step: &'a StepTrace) -> Self {
+        let trees = step.command_trees.as_ref().map(|trees| {
+            trees
+                .iter()
+                .map(|tree| {
+                    let mut paths = Vec::new();
+                    for root in &tree.roots {
+                        node_paths(root, &mut Vec::new(), &mut paths);
+                    }
+                    TreeShape {
+                        client: &tree.client,
+                        roots: tree.roots.iter().map(|root| shape(root, &paths)).collect(),
+                    }
+                })
+                .collect()
+        });
+        Self {
+            step: StepTrace {
+                command_trees: None,
+                ..step.clone()
+            },
+            command_trees: trees,
         }
     }
 }
 
-fn drop_node_index(node: &mut Value) {
-    if let Value::Object(node) = node {
-        node.remove("index");
-        if let Some(Value::Array(children)) = node.get_mut("children") {
-            children.iter_mut().for_each(drop_node_index);
-        }
+fn node_name(node: &TreeNode) -> &str {
+    match &node.kind {
+        TreeNodeKind::Literal { name } | TreeNodeKind::Argument { name, .. } => name,
+    }
+}
+
+struct NodePath<'a> {
+    index: i32,
+    path: Vec<&'a str>,
+}
+
+fn node_paths<'a>(node: &'a TreeNode, path: &mut Vec<&'a str>, paths: &mut Vec<NodePath<'a>>) {
+    path.push(node_name(node));
+    paths.push(NodePath {
+        index: node.index,
+        path: path.clone(),
+    });
+    for child in &node.children {
+        node_paths(child, path, paths);
+    }
+    path.pop();
+}
+
+fn shape<'a>(node: &'a TreeNode, paths: &[NodePath<'a>]) -> NodeShape<'a> {
+    NodeShape {
+        kind: &node.kind,
+        executable: node.executable,
+        restricted: node.restricted,
+        redirect: node.redirect.map(|redirect| {
+            paths
+                .iter()
+                .find(|entry| entry.index == redirect)
+                .map_or(Redirect::Index(redirect), |entry| {
+                    Redirect::Path(entry.path.clone())
+                })
+        }),
+        children: node
+            .children
+            .iter()
+            .map(|child| shape(child, paths))
+            .collect(),
     }
 }
