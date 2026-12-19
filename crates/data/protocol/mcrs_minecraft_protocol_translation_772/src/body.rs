@@ -19,7 +19,11 @@ const SOUND_ID: &str = "sound_id";
 const NAMESPACE: &str = "minecraft:";
 const PROFILE: &str = "minecraft:profile";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
-const SAVED_ENTITY_DATA: [&str; 2] = ["minecraft:entity_data", "minecraft:block_entity_data"];
+const SAVED_ENTITY_DATA: [&str; 3] = [
+    "minecraft:entity_data",
+    "minecraft:block_entity_data",
+    "minecraft:bees",
+];
 
 pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     let mut degraded = u64::from(literal_object(compound));

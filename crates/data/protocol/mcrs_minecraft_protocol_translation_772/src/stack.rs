@@ -27,6 +27,7 @@ const ID: &str = "id";
 const ABSENT_SKIN: [u8; 4] = [0; 4];
 const FULL: bool = true;
 const PARTIAL: bool = false;
+const OCCUPANT_NBT_DEPTH: u32 = 2;
 
 pub static RULES_772: StackRules = StackRules {
     stack: down,
@@ -95,6 +96,7 @@ enum Hop {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Special {
     TypedData(&'static [&'static str]),
+    Bees,
     Profile,
 }
 
@@ -124,6 +126,7 @@ fn special(component: ComponentType) -> Option<Special> {
         newer::data_component_type::BLOCK_ENTITY_DATA => {
             Some(Special::TypedData(&newer::block_entity_type::KEYS))
         }
+        newer::data_component_type::BEES => Some(Special::Bees),
         newer::data_component_type::PROFILE => Some(Special::Profile),
         _ => None,
     }
@@ -172,18 +175,73 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         level: u32,
     ) -> Result<(), ShapeError> {
         let at = *input;
-        let id = VarInt::decode(input)
-            .map_err(|_| self.core.fail(malformed()))?
-            .0;
+        let compound = self.keyed_compound(keys, input, level.saturating_sub(1))?;
+        self.core.replace(at, input, &compound).map(drop)
+    }
+
+    fn keyed_compound(
+        &mut self,
+        keys: &[&str],
+        input: &mut &'a [u8],
+        nbt_level: u32,
+    ) -> Result<NbtCompound, ShapeError> {
+        let id = self.var_int(input)?;
         let key = usize::try_from(id)
             .ok()
             .and_then(|index| keys.get(index))
             .ok_or_else(|| self.core.fail(malformed()))?;
-        let span = split_wire_below(input, level.saturating_sub(1))
-            .map_err(|_| self.core.fail(malformed()))?;
+        let span = split_wire_below(input, nbt_level).map_err(|_| self.core.fail(malformed()))?;
         let mut compound = compound(span).ok_or_else(|| self.core.fail(malformed()))?;
         compound.put_string(ID, key.to_string());
-        self.core.replace(at, input, &compound).map(drop)
+        Ok(compound)
+    }
+
+    fn var_int(&mut self, input: &mut &'a [u8]) -> Result<i32, ShapeError> {
+        VarInt::decode(input)
+            .map(|value| value.0)
+            .map_err(|_| self.core.fail(malformed()))
+    }
+
+    fn occupants(&mut self, input: &mut &'a [u8]) -> Result<usize, ShapeError> {
+        let count = self.var_int(input)?;
+        usize::try_from(count).map_err(|_| self.core.fail(malformed()))
+    }
+
+    fn bees_down(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
+        let at = *input;
+        let nbt_level = level.saturating_sub(OCCUPANT_NBT_DEPTH);
+        let mut occupants = Vec::new();
+        for _ in 0..self.occupants(input)? {
+            let compound = self.keyed_compound(&newer::entity_type::KEYS, input, nbt_level)?;
+            let ticks_in_hive = VarInt(self.var_int(input)?);
+            let min_ticks_in_hive = VarInt(self.var_int(input)?);
+            occupants.push((compound, ticks_in_hive, min_ticks_in_hive));
+        }
+        self.core.replace(at, input, &occupants).map(drop)
+    }
+
+    fn bees_up(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
+        let at = *input;
+        let nbt_level = level.saturating_sub(OCCUPANT_NBT_DEPTH);
+        let mut occupants = Vec::new();
+        let mut pruned = 0u64;
+        for _ in 0..self.occupants(input)? {
+            let span =
+                split_wire_below(input, nbt_level).map_err(|_| self.core.fail(malformed()))?;
+            let ticks_in_hive = VarInt(self.var_int(input)?);
+            let min_ticks_in_hive = VarInt(self.var_int(input)?);
+            let typed = compound(span).and_then(|compound| {
+                type_id(&compound, &newer::entity_type::KEYS).map(|id| (id, compound))
+            });
+            let Some((id, mut compound)) = typed else {
+                pruned = pruned.saturating_add(1);
+                continue;
+            };
+            compound.child_tags.retain(|(name, _)| name != ID);
+            occupants.push((VarInt(id), compound, ticks_in_hive, min_ticks_in_hive));
+        }
+        self.core.count_drops(pruned);
+        self.core.replace(at, input, &occupants).map(drop)
     }
 
     fn typed_up(
@@ -329,6 +387,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         match (special(component), self.hop) {
             (Some(Special::TypedData(keys)), Hop::Down) => self.typed_down(keys, input, level),
             (Some(Special::TypedData(keys)), Hop::Up) => self.typed_up(keys, input, level),
+            (Some(Special::Bees), Hop::Down) => self.bees_down(input, level),
+            (Some(Special::Bees), Hop::Up) => self.bees_up(input, level),
             (Some(Special::Profile), Hop::Down) => self.profile_down(input, level),
             (Some(Special::Profile), Hop::Up) => self.profile_up(input, level),
             (None, _) => walk.value(root, input, level, self),

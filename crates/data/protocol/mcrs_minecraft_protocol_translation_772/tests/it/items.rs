@@ -68,6 +68,20 @@ fn a_profile_and_typed_entity_data_take_the_1_21_8_forms() {
     ]
     .concat();
     let entity_772 = encoded(&parse_tag("{id:\"minecraft:armor_stand\"}").unwrap());
+    let occupant_ticks = [var_int(5), var_int(10)].concat();
+    let bees_773 = [
+        var_int(1),
+        var_int(id(773, "minecraft:entity_type", "minecraft:bee")),
+        EMPTY_COMPOUND.to_vec(),
+        occupant_ticks.clone(),
+    ]
+    .concat();
+    let bees_772 = [
+        var_int(1),
+        encoded(&parse_tag("{id:\"minecraft:bee\"}").unwrap()),
+        occupant_ticks,
+    ]
+    .concat();
     let cases = [
         (
             "minecraft:player_head",
@@ -81,6 +95,7 @@ fn a_profile_and_typed_entity_data_take_the_1_21_8_forms() {
             entity_773,
             entity_772,
         ),
+        ("minecraft:beehive", "minecraft:bees", bees_773, bees_772),
     ];
     for (item, key, newer_value, older_value) in cases {
         let mut session = Session::new();
