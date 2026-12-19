@@ -344,6 +344,34 @@ before it receives the packet can get the new fact. Results:
   each `set_time`. CMD-TIME-009 says that the server sends `set_time` every 20 ticks. The mcrs server
   does not send it at that rate yet.
 
+### The end of a level
+
+Two steps run at the end of a level: the `level_end` of `HopRules` and `SessionState::leave_game`.
+Only the writer copy runs them, in `chain::session_down`. The queue copy and the reader copy never
+run them.
+
+- **Trigger.** `session_down` gets a record with an id that is not negative. That record is in the
+  client form. The trigger is one of two packets:
+  - a packet that moves the phase from the game phase to the configuration phase;
+  - the `login` packet of the target schema.
+- **Level end.** `chain::session_down` calls `level_end` of the last hop of the route only. A
+  `level_end` of another hop does not run. Today only hop 772 has a `level_end`. It removes the list
+  entry of each NPC.
+- **Order.** The records of `level_end` go to the socket before the trigger packet. When `level_end`
+  writes a record, the chain writes the trigger packet after it and returns `Written`. Otherwise the
+  chain returns `Unchanged`, and the writer encodes the trigger packet. An error removes the records
+  of the call.
+- **Leave the game.** After the chain sets the new phase, it calls `leave_game` when the phase goes
+  from the game phase to the configuration phase. `leave_game` clears the entity types, the player
+  id, the game time, the angers, the hidden mount screen and the clock states of hop 774. The
+  next configuration can send new world clocks, so a clock state of the last level does not
+  apply to them. A `login` packet does not call
+  `leave_game`. It sets the player id from its body.
+- **Other copies.** The queue copy and the reader copy do not clear these values at the end of a
+  level. `chain::down` sets the player id of the queue copy from each `login` packet of the source
+  schema. A rule that reads another of these values in those copies gets the value of the last
+  level.
+
 ### Rank
 
 1. **Registry keys of hop 774.** Must be fixed. A valid creative action closes the session.
