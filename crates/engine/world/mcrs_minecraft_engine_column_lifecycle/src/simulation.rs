@@ -119,6 +119,7 @@ enum Change {
     Stopped,
 }
 
+#[cfg(any(test, feature = "test-support"))]
 impl FromIterator<SectionPos> for SectionSimulation {
     fn from_iter<I: IntoIterator<Item = SectionPos>>(sections: I) -> Self {
         let mut simulation = Self::default();
@@ -460,7 +461,7 @@ mod tests {
         );
 
         app.world_mut()
-            .write_message(crate::ColumnTicket::raise(ColumnPos::new(0, 0)));
+            .write_message(crate::ColumnTicket::Raise(ColumnPos::new(0, 0)));
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             markers(&app, SectionPos::new(1, 0, 1), dim),

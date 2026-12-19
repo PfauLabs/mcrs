@@ -184,7 +184,8 @@ impl RandomTicking<'_> {
             && self
                 .tick_state
                 .as_deref()
-                .is_none_or(|state| state.runs_normally())
+                .copied()
+                .is_none_or(TickState::runs_normally)
     }
 
     fn speed(&self) -> u32 {

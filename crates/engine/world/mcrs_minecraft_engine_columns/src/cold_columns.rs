@@ -1,11 +1,11 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Query, Res, ResMut, Single};
+use bevy_ecs::prelude::{Commands, Component, Has, Local, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnCoverage, ColumnLightSettled, ColumnLoading, CoverageChange, LightGated,
+    ColumnCoverage, ColumnLightSettled, ColumnLoading, LightGated,
 };
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
 use mcrs_voxel::ColumnPos;
@@ -73,27 +73,37 @@ enum Origin {
     Generated,
 }
 
-fn cooled<'a>(
-    coverage: &'a mut MessageReader<ColumnCoverage>,
-    loading: &'a ColumnLoading,
-) -> impl Iterator<Item = ColumnPos> + 'a {
-    coverage
-        .read()
-        .filter(|change| change.change == CoverageChange::Left)
-        .map(|change| change.column)
-        .filter(|&column| !loading.is_column_loaded(column))
+fn cooled(
+    coverage: &mut MessageReader<ColumnCoverage>,
+    loading: &ColumnLoading,
+    out: &mut Vec<ColumnPos>,
+) {
+    out.clear();
+    out.extend(
+        coverage
+            .read()
+            .filter_map(|change| match *change {
+                ColumnCoverage::Left(column) => Some(column),
+                ColumnCoverage::Entered(_) | ColumnCoverage::Unlit(_) => None,
+            })
+            .filter(|&column| !loading.is_column_loaded(column)),
+    );
+    out.sort_unstable();
+    out.dedup();
 }
 
 pub(crate) fn report_cold_columns(
     mut coverage: MessageReader<ColumnCoverage>,
     loading: Option<Single<&ColumnLoading>>,
     mut store: ResMut<ColumnStoreLink>,
+    mut columns: Local<Vec<ColumnPos>>,
 ) {
     let Some(loading) = loading else {
         coverage.clear();
         return;
     };
-    for column in cooled(&mut coverage, &loading) {
+    cooled(&mut coverage, &loading, &mut columns);
+    for &column in &*columns {
         store.check_written(column);
     }
 }
@@ -108,6 +118,7 @@ pub(crate) fn write_cold_columns(
     mut store: ResMut<ColumnStoreLink>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
     time: Res<GameTime>,
+    mut cold: Local<Vec<ColumnPos>>,
 ) {
     let now = GameTick(time.0);
     let Some(dims) = dims else {
@@ -115,7 +126,8 @@ pub(crate) fn write_cold_columns(
         return;
     };
     let (loading, index) = dims.into_inner();
-    for column in cooled(&mut coverage, loading) {
+    cooled(&mut coverage, loading, &mut cold);
+    for &column in &*cold {
         let Some(slot) = index.get(&column) else {
             continue;
         };
@@ -189,9 +201,7 @@ pub(crate) fn save_dirty_loaded_columns(
             let copied = scheduled
                 .as_deref()
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
-            let dirty = dirty_sections(column_sections, |section| {
-                edits.get(section) == Ok(&SectionEdits::Unsaved)
-            });
+            let dirty = dirty_sections(column_sections, |section| unsaved(edits.get(section).ok()));
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
             if dirty.is_empty() && !ticks_changed {
                 continue;

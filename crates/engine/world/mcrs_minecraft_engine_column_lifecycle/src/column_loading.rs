@@ -6,7 +6,7 @@ use indexmap::IndexSet;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 
-use crate::column_ticket::{ColumnCoverage, CoverageChange};
+use crate::column_ticket::ColumnCoverage;
 use crate::coverage::Coverage;
 use crate::pending_spawn::PendingSpawn;
 
@@ -36,6 +36,7 @@ impl ColumnLoading {
         }
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn with_tickets(mut self, columns: impl IntoIterator<Item = ColumnPos>) -> Self {
         for column in columns {
@@ -60,10 +61,7 @@ impl ColumnLoading {
         tickets.raise(once(column), |column| {
             lit.raise(column.square(LIT_RINGS), |_| {});
             covered.raise(column.square(LOADING_RINGS), |loaded| {
-                coverage(ColumnCoverage {
-                    column: loaded,
-                    change: CoverageChange::Entered,
-                });
+                coverage(ColumnCoverage::Entered(loaded));
                 for pos in sections_of(loaded, section_y) {
                     pending_release.remove(&pos);
                     pending_spawn.insert(pos);
@@ -91,10 +89,7 @@ impl ColumnLoading {
                 lit.lower(
                     ticket.square(LIT_RINGS),
                     |unlit| {
-                        coverage(ColumnCoverage {
-                            column: unlit,
-                            change: CoverageChange::Unlit,
-                        });
+                        coverage(ColumnCoverage::Unlit(unlit));
                     },
                     |column| {
                         tracing::error!(
@@ -107,10 +102,7 @@ impl ColumnLoading {
                 covered.lower(
                     ticket.square(LOADING_RINGS),
                     |unloaded| {
-                        coverage(ColumnCoverage {
-                            column: unloaded,
-                            change: CoverageChange::Left,
-                        });
+                        coverage(ColumnCoverage::Left(unloaded));
                         for pos in sections_of(unloaded, section_y) {
                             pending_spawn.swap_remove(&pos);
                             pending_release.insert(pos);

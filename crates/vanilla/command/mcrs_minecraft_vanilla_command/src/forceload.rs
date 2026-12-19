@@ -217,7 +217,7 @@ pub(crate) fn run(
         Branch::Remove => (Change::Remove, command.remove_from, command.remove_to),
         Branch::RemoveAll => {
             loading.single().map_err(|_| CommandFailure::failed())?;
-            tickets.write_batch(forced.take().map(ColumnTicket::lower));
+            tickets.write_batch(forced.take().map(ColumnTicket::Lower));
             output.success(
                 &call.invocation,
                 Text::translate_args("commands.forceload.removed.all", vec![dimension]),
@@ -301,8 +301,8 @@ fn change_range(
             continue;
         }
         tickets.write(match change {
-            Change::Add => ColumnTicket::raise(column),
-            Change::Remove => ColumnTicket::lower(column),
+            Change::Add => ColumnTicket::Raise(column),
+            Change::Remove => ColumnTicket::Lower(column),
         });
         changed = changed.saturating_add(1);
         last = column;

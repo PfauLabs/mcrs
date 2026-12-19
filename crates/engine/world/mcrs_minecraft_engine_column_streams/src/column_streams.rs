@@ -6,6 +6,7 @@ use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, With,
     on_message,
 };
+use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
@@ -15,8 +16,7 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnCoverage, ColumnLightGate, ColumnLightSettled, ColumnLoading,
-    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, CoverageChange, LightGated,
-    SectionRelit,
+    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -58,7 +58,7 @@ impl Plugin for ColumnStreamPlugin {
         app.add_systems(
             FixedUpdate,
             track_hot_tickets
-                .run_if(hot_tickets_stale)
+                .run_if(any_with_component::<ColumnLoading>.and_then(hot_tickets_stale))
                 .in_set(TickSet::Project)
                 .after(ColumnLifecycleSet)
                 .before(ColumnTicketSet)
@@ -414,17 +414,17 @@ fn requeue_covered_columns(
         coverage.clear();
         return;
     };
-    for change in coverage.read() {
-        let requeue = matches!(
-            (change.change, streams.state(change.column)),
-            (CoverageChange::Entered, Some(Pending::Unavailable))
-                | (
-                    CoverageChange::Unlit,
-                    Some(Pending::Awaiting | Pending::Lighting)
-                )
-        );
-        if requeue {
-            streams.set(change.column, Pending::Queued);
+    for &change in coverage.read() {
+        let (column, waiting) = match change {
+            ColumnCoverage::Entered(column) => (column, [Pending::Unavailable; 2]),
+            ColumnCoverage::Unlit(column) => (column, [Pending::Awaiting, Pending::Lighting]),
+            ColumnCoverage::Left(_) => continue,
+        };
+        if streams
+            .state(column)
+            .is_some_and(|state| waiting.contains(&state))
+        {
+            streams.set(column, Pending::Queued);
         }
     }
 }
@@ -803,7 +803,7 @@ mod tests {
             );
             assert!(app.world().resource::<ColumnProduction>().is_idle());
 
-            app.world_mut().write_message(ColumnTicket::raise(ticket));
+            app.world_mut().write_message(ColumnTicket::Raise(ticket));
             app.world_mut().run_schedule(FixedUpdate);
             schedule.run(app.world_mut());
 

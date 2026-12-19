@@ -18,7 +18,7 @@ impl Plugin for ServerStateHostPlugin {
         app.add_systems(
             First,
             project_tick_state
-                .run_if(resource_exists_and_changed::<TickPace>)
+                .run_if(resource_exists::<TickPace>)
                 .after(MessageUpdateSystems),
         );
         app.add_observer(apply_host_edit);

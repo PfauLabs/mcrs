@@ -26,9 +26,9 @@ impl HotTicket {
 
     fn moved_from(self, old: Self, tickets: &mut MessageWriter<ColumnTicket>) {
         let entered = self.columns().filter(|column| !old.contains(*column));
-        tickets.write_batch(entered.map(ColumnTicket::raise));
+        tickets.write_batch(entered.map(ColumnTicket::Raise));
         let left = old.columns().filter(|column| !self.contains(*column));
-        tickets.write_batch(left.map(ColumnTicket::lower));
+        tickets.write_batch(left.map(ColumnTicket::Lower));
     }
 }
 
@@ -91,7 +91,7 @@ pub(crate) fn raise_hot_ticket(
     mut tickets: MessageWriter<ColumnTicket>,
 ) {
     if let Ok(ticket) = held.get(add.event().entity) {
-        tickets.write_batch(ticket.columns().map(ColumnTicket::raise));
+        tickets.write_batch(ticket.columns().map(ColumnTicket::Raise));
     }
 }
 
@@ -103,5 +103,5 @@ pub(crate) fn release_hot_ticket(
     let Ok(ticket) = held.get(discard.event().entity) else {
         return;
     };
-    tickets.write_batch(ticket.columns().map(ColumnTicket::lower));
+    tickets.write_batch(ticket.columns().map(ColumnTicket::Lower));
 }

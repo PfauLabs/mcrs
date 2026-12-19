@@ -138,11 +138,14 @@ pub(crate) fn land_stored_columns(
         let from = read.from;
         let found = found_chunk(answer);
         store.check_written(column);
+        let reads_store = production.reads_store(column);
         let answer = if let Some(chunk) = found {
-            let (kept, landed) = match production.reads_store(column) {
-                true if read.sections.is_empty() => (Some(chunk), None),
-                true => (Some(chunk.clone()), Some(chunk.chunk)),
-                false => (None, Some(chunk.chunk)),
+            let (kept, landed) = if !reads_store {
+                (None, Some(chunk.chunk))
+            } else if read.sections.is_empty() {
+                (Some(chunk), None)
+            } else {
+                (Some(chunk.clone()), Some(chunk.chunk))
             };
             if let Some(stored) = landed {
                 let landing = Landing {
@@ -173,9 +176,7 @@ pub(crate) fn land_stored_columns(
             drop_sections(&read, &mut stages);
             Some(FetchedAnswer::Unheld)
         };
-        if production.reads_store(column)
-            && let Some(answer) = answer
-        {
+        if reads_store && let Some(answer) = answer {
             store.push_fetched(column, answer);
         }
     }

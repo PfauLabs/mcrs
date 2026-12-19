@@ -42,10 +42,10 @@ pub(crate) fn place_held_joins(
     let wanted = (!held.0.is_empty()).then(|| site.join_columns());
     if *tickets != wanted && loading.single().is_ok() {
         if let Some(old) = *tickets {
-            column_tickets.write_batch(old.columns().map(ColumnTicket::lower));
+            column_tickets.write_batch(old.columns().map(ColumnTicket::Lower));
         }
         if let Some(new) = wanted {
-            column_tickets.write_batch(new.columns().map(ColumnTicket::raise));
+            column_tickets.write_batch(new.columns().map(ColumnTicket::Raise));
         }
         *tickets = wanted;
     }

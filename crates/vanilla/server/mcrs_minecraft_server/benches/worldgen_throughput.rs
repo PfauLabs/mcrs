@@ -238,7 +238,7 @@ fn main() {
     let world = cell(&mut app, label);
     let cpu_started = process_cpu();
     let started = Instant::now();
-    world.write_message_batch(tickets.iter().copied().map(ColumnTicket::raise));
+    world.write_message_batch(tickets.iter().copied().map(ColumnTicket::Raise));
 
     let mut pending = columns.clone();
     let mut ticks = 0u64;

@@ -8,9 +8,7 @@ mod ticket;
 mod trace;
 
 pub use column_loading::{ColumnLoading, LOADING_RINGS};
-pub use column_ticket::{
-    ColumnCoverage, ColumnTicket, ColumnTicketSet, CoverageChange, TicketChange,
-};
+pub use column_ticket::{ColumnCoverage, ColumnTicket, ColumnTicketSet};
 pub use coverage::Coverage;
 pub use light_gate::ColumnAwaitsLight;
 pub use light_gate::ColumnLightGate;

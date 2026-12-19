@@ -873,12 +873,13 @@ pub fn tick_dimensions(world: &mut World) {
     let Some(cells) = world.get_resource::<DimCells>() else {
         return;
     };
-    let mut split: BTreeMap<CellId, RoutedInput> = BTreeMap::new();
+    let mut split: BTreeMap<CellId, CellInput> = BTreeMap::new();
     for routed in routed {
         if !routed.is_empty()
             && let Some(cell) = cells.owner(routed.dim)
         {
-            split.insert(cell, routed);
+            let commands = routed.carries_commands();
+            split.insert(cell, CellInput { routed, commands });
         }
     }
     let mut players: FxHashMap<CellId, Vec<RosterRow>> = world
@@ -886,14 +887,14 @@ pub fn tick_dimensions(world: &mut World) {
         .map(|roster| {
             split
                 .iter()
-                .filter(|(_, routed)| routed.carries_commands())
+                .filter(|(_, input)| input.commands)
                 .map(|(&cell, _)| (cell, roster.others(cell)))
                 .collect()
         })
         .unwrap_or_default();
     let tick_timing = split
         .values()
-        .any(RoutedInput::carries_commands)
+        .any(|input| input.commands)
         .then(|| world.get_resource::<TickPace>().map(TickPace::timing))
         .flatten();
     let autosave = world
@@ -901,13 +902,13 @@ pub fn tick_dimensions(world: &mut World) {
         .is_some_and(AutosaveCadence::is_due);
     if let Some(mut cells) = world.get_resource_mut::<DimCells>() {
         cells.tick(autosave, |cell, save| {
-            let routed = split.remove(&cell);
-            let timing = routed
+            let input = split.remove(&cell);
+            let timing = input
                 .as_ref()
-                .filter(|routed| routed.carries_commands())
+                .filter(|input| input.commands)
                 .and(tick_timing);
             globals.input(
-                routed,
+                input.map(|input| input.routed),
                 players.remove(&cell),
                 granted.remove(&cell),
                 save,
@@ -915,6 +916,11 @@ pub fn tick_dimensions(world: &mut World) {
             )
         });
     }
+}
+
+struct CellInput {
+    routed: RoutedInput,
+    commands: bool,
 }
 
 #[cfg(test)]
