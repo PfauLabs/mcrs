@@ -20,6 +20,8 @@ pub struct TraceVersion {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StepTrace {
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deviation: Option<String>,
     pub observed: Observed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player_bans: Option<Vec<PlayerBan>>,
@@ -102,6 +104,8 @@ pub enum Observed {
     Left,
     Command {
         replies: Vec<Text>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        reply_json: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         chat: Vec<ChatMessage>,
         disconnects: Vec<Disconnect>,

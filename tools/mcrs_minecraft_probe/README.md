@@ -31,7 +31,7 @@ A scenario is a JSON file in `scenarios/`.
 | `observe.animate` | `true` records the `animate` packets of each step; the default is `false` |
 | `observe.packet_order` | `true` allows steps with `packet_order: true` to record tracked packet arrival order; the default is `false` |
 | `observe.chat` | `true` records system chat messages received by non-sender clients during `command` steps; the default is `false` |
-| `steps` | the steps, each with an `id`, one action, and optional flags (`packet_order`) |
+| `steps` | the steps, each with an `id`, one action, and optional fields (`packet_order`, `replies_as_json`, `deviation`, `read_player_bans`, `read_player_file`) |
 
 | Action | Effect |
 |--------|--------|
@@ -94,6 +94,15 @@ A step with `"read_player_file": { "client": "<name>", "fields": [...] }` adds t
 fields of the saved player file after the step to the trace. The harness does not save the world.
 Put a `save-all flush` command in the step.
 
+A `command` step with `"replies_as_json": true` writes each reply as its JSON text, a string, in
+`reply_json`, and its `replies` list is empty. Use it for a reply that is more than 64 JSON levels
+deep, for example a text with 100 levels of `extra`. Most JSON readers stop at 128 levels, and a
+reply as a string keeps the trace inside that limit. The string is the exact JSON of the reply.
+
+A step with `"deviation": "<rule id>"` names an intentional deviation of a specification. The
+driver copies the field into the trace. The trace still holds the result of the reference. mcrs
+gives the result of the named rule at that step, so do not compare the step with the trace.
+
 With `observe.inventory`, `observe.swing`, `observe.animate` or `observe.packet_order`, each client answers a position sync with an accept and the end of a chunk batch with a receipt. With `join`, each client sends `player_loaded` once after login. `join_deferred` waits for an explicit `send_loaded` step. Scenarios with `attack`, `interact`, or `use_item` acknowledge `player_position` so target lookups and item use have the current position or look. Chunk receipts, automatic `player_loaded`, and the `sync_position` action still require an observation flag from the first sentence.
 
 Use long lower-case names that no account holds. The vanilla server asks the account service for
@@ -109,7 +118,7 @@ Its header has the name and the protocol number of the game version. Each step h
 | `joined` | the client is in the game state |
 | `refused` | the connection state (`login`, `configuration` or `play`) and the reason; the reason is `null` when the server closes the connection without a disconnect packet |
 | `left` | no content |
-| `command` | `replies`: the system chat messages that the sender gets; `chat`: optional non-sender chat when `observe.chat` is `true`, grouped by client; `disconnects` |
+| `command` | `replies`: the system chat messages that the sender gets; `reply_json`: the same messages as JSON text when the step has `replies_as_json`; `chat`: optional non-sender chat when `observe.chat` is `true`, grouped by client; `disconnects` |
 | `suggestions` | the suggestion range and the candidate strings that the client gets |
 | `sent` | `disconnects`, and `console_output` for `console` steps inside a `sequence`; the result of a step that sends a game packet |
 | `console` | `output`: the replies that the server printed, in order, without the log prefix; `chat`: the system chat that the clients received, grouped by client in order of arrival |
@@ -147,6 +156,9 @@ The file `traces/<scenario>.mcrs.json` lists the steps where the mcrs server giv
 not in the trace. Each entry has the fields of a trace step with the result of mcrs, and a `reason`.
 A test of the mcrs server compares a step in the list with its entry, and each other step with the
 trace. Remove or change an entry when the result of mcrs changes.
+
+A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
+holds the result of mcrs when an mcrs server runs the scenario.
 
 ## Record a trace
 

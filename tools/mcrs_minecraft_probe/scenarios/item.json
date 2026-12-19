@@ -222,6 +222,7 @@
     },
     {
       "id": "player-armor-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity @s armor.chest with stone"
@@ -250,6 +251,7 @@
     },
     {
       "id": "player-armor-body-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity @s armor.body with stone"
@@ -544,6 +546,7 @@
     },
     {
       "id": "contents-bundle",
+      "deviation": "CMD-ITEM-DEV-003",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity @s {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.1\"}} with stone"
@@ -779,6 +782,7 @@
     },
     {
       "id": "block-bookshelf-stone",
+      "deviation": "CMD-ITEM-DEV-002",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace block -8 100 6 container.0 with stone"
@@ -864,6 +868,7 @@
     },
     {
       "id": "entity-cow-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000001 armor.chest with stone"
@@ -920,6 +925,7 @@
     },
     {
       "id": "entity-baby-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle with saddle"
@@ -976,6 +982,7 @@
     },
     {
       "id": "entity-wild-donkey-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000008 saddle with saddle"
@@ -1004,6 +1011,7 @@
     },
     {
       "id": "entity-donkey-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.chest with stone"
@@ -1067,6 +1075,7 @@
     },
     {
       "id": "entity-wolf-body-plate",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000000a armor.body with diamond_chestplate"
@@ -1081,6 +1090,7 @@
     },
     {
       "id": "entity-stand-body",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000000b armor.body with wolf_armor"
@@ -1088,6 +1098,7 @@
     },
     {
       "id": "entity-stand-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000000b saddle with saddle"
@@ -1172,6 +1183,7 @@
     },
     {
       "id": "entity-baby-strider-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000014 saddle with saddle"
@@ -1200,6 +1212,7 @@
     },
     {
       "id": "entity-baby-camel-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000002a saddle with saddle"
@@ -1214,6 +1227,7 @@
     },
     {
       "id": "entity-wild-mule-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000028 saddle with saddle"
@@ -1263,6 +1277,7 @@
     },
     {
       "id": "entity-wild-nautilus-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000001b saddle with saddle"
@@ -1291,6 +1306,7 @@
     },
     {
       "id": "entity-wild-zombie-nautilus-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000001d saddle with saddle"
@@ -1312,6 +1328,7 @@
     },
     {
       "id": "entity-baby-happy-ghast-body",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-00000000001f armor.body with white_harness"
@@ -1326,6 +1343,7 @@
     },
     {
       "id": "entity-sulfur-cube-body-plate",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.body with diamond_chestplate"
@@ -1347,6 +1365,7 @@
     },
     {
       "id": "entity-baby-sulfur-cube-body-armor",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity 00000000-0000-0000-0000-000000000021 armor.body with wolf_armor"
@@ -1475,6 +1494,7 @@
     },
     {
       "id": "multi-none-accepts",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity @e[tag=baby] saddle with saddle"
@@ -1531,6 +1551,7 @@
     },
     {
       "id": "prec-no-slot-failed",
+      "deviation": "CMD-ITEM-DEV-001",
       "command": {
         "client": "itemprobealpha",
         "line": "item replace entity @e[tag=mix] armor.chest with stone"
@@ -1816,6 +1837,7 @@
     },
     {
       "id": "result",
+      "deviation": "CMD-ITEM-DEV-001",
       "console": {
         "lines": [
           "scoreboard objectives add itemresult dummy",

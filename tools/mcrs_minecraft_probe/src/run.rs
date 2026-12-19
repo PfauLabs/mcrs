@@ -194,10 +194,24 @@ impl Clients {
         self.early_terminals.clear();
         self.sink.packet_sample_start =
             (observe.packet_order && step.packet_order).then_some(self.step_start);
-        let observed = self
+        let mut observed = self
             .act(&step.action, address, host)
             .await
             .with_context(|| format!("step {}", step.id))?;
+        if step.replies_as_json {
+            let Observed::Command {
+                replies,
+                reply_json,
+                ..
+            } = &mut observed
+            else {
+                anyhow::bail!("step {}: replies_as_json needs a command", step.id);
+            };
+            *reply_json = mem::take(replies)
+                .iter()
+                .map(serde_json::to_string)
+                .collect::<Result<_, _>>()?;
+        }
         let player_bans = if step.read_player_bans {
             let mut bans = host.read_player_bans()?;
             bans.sort_by(|left, right| left.name.cmp(&right.name));
@@ -240,6 +254,7 @@ impl Clients {
         let packets = mem::take(&mut self.sink.packets);
         let mut step_trace = StepTrace {
             id: step.id.clone(),
+            deviation: step.deviation.clone(),
             observed,
             player_bans,
             inventory: observe.inventory.then_some(menu),
@@ -408,6 +423,7 @@ impl Clients {
         disconnects.sort_by(|left, right| left.client.cmp(&right.client));
         Ok(Observed::Command {
             replies,
+            reply_json: Vec::new(),
             chat,
             disconnects,
         })

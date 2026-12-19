@@ -5991,7 +5991,7 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -5999,7 +5999,7 @@
           "stack": null
         },
         {
-          "client": "itemprobealpha",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -6285,7 +6285,7 @@
       },
       "inventory": [
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 3,
@@ -6301,7 +6301,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 3,
@@ -7915,6 +7915,7 @@
     },
     {
       "id": "player-armor-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -8227,7 +8228,7 @@
       ],
       "sounds": [
         {
-          "client": "itemprobealpha",
+          "client": "itemprobecharlie",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
           "position": [
@@ -8237,7 +8238,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5445236699134509539
+          "seed": 4138435718031646105
         },
         {
           "client": "itemprobebravo",
@@ -8250,10 +8251,10 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5445236699134509539
+          "seed": 4138435718031646105
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
           "position": [
@@ -8263,7 +8264,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5445236699134509539
+          "seed": 4138435718031646105
         }
       ],
       "command_trees": []
@@ -8423,7 +8424,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4388812194503636189
+          "seed": 127718254469465018
         },
         {
           "client": "itemprobecharlie",
@@ -8436,7 +8437,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4388812194503636189
+          "seed": 127718254469465018
         },
         {
           "client": "itemprobealpha",
@@ -8449,7 +8450,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4388812194503636189
+          "seed": 127718254469465018
         }
       ],
       "command_trees": []
@@ -8609,20 +8610,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1166164306465892495
-        },
-        {
-          "client": "itemprobealpha",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -1166164306465892495
+          "seed": -1873903253066850403
         },
         {
           "client": "itemprobebravo",
@@ -8635,13 +8623,27 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1166164306465892495
+          "seed": -1873903253066850403
+        },
+        {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1873903253066850403
         }
       ],
       "command_trees": []
     },
     {
       "id": "player-armor-body-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -8794,6 +8796,19 @@
       "inventory": [],
       "sounds": [
         {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_wolf",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 6799109798739839046
+        },
+        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_wolf",
           "source": 7,
@@ -8804,7 +8819,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8083203251437507678
+          "seed": 6799109798739839046
         },
         {
           "client": "itemprobecharlie",
@@ -8817,20 +8832,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8083203251437507678
-        },
-        {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_wolf",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -8083203251437507678
+          "seed": 6799109798739839046
         }
       ],
       "command_trees": []
@@ -8964,19 +8966,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobebravo",
-          "sound": "minecraft:entity.horse.saddle",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 2433303574995550994
-        },
-        {
           "client": "itemprobecharlie",
           "sound": "minecraft:entity.horse.saddle",
           "source": 7,
@@ -8987,7 +8976,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2433303574995550994
+          "seed": -7701573068865370072
         },
         {
           "client": "itemprobealpha",
@@ -9000,7 +8989,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2433303574995550994
+          "seed": -7701573068865370072
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:entity.horse.saddle",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -7701573068865370072
         }
       ],
       "command_trees": []
@@ -10277,6 +10279,14 @@
       },
       "inventory": [
         {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
@@ -10405,14 +10415,6 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 39,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
           "slot": 0,
           "stack": null
         }
@@ -11755,7 +11757,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 5,
@@ -11779,7 +11781,7 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 5,
@@ -12971,7 +12973,7 @@
       },
       "inventory": [
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 6,
@@ -12995,7 +12997,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 6,
@@ -13218,6 +13220,7 @@
     },
     {
       "id": "contents-bundle",
+      "deviation": "CMD-ITEM-DEV-003",
       "observed": {
         "command": {
           "replies": [
@@ -13592,6 +13595,14 @@
       },
       "inventory": [
         {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 82,
+          "slot": 36,
+          "stack": null
+        },
+        {
           "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
@@ -13603,24 +13614,8 @@
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 82,
-          "slot": 36,
-          "stack": null
-        },
-        {
-          "client": "itemprobealpha",
-          "kind": "container_set_slot",
-          "container": 0,
           "state_id": 83,
           "slot": 38,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 7,
-          "slot": 0,
           "stack": null
         },
         {
@@ -13628,6 +13623,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 84,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
           "slot": 0,
           "stack": null
         }
@@ -15330,6 +15333,7 @@
     },
     {
       "id": "block-bookshelf-stone",
+      "deviation": "CMD-ITEM-DEV-002",
       "observed": {
         "command": {
           "replies": [
@@ -16183,6 +16187,7 @@
     },
     {
       "id": "entity-cow-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -16888,6 +16893,7 @@
     },
     {
       "id": "entity-baby-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -17583,6 +17589,7 @@
     },
     {
       "id": "entity-wild-donkey-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -17914,6 +17921,7 @@
     },
     {
       "id": "entity-donkey-chest-stone",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -18846,6 +18854,7 @@
     },
     {
       "id": "entity-wolf-body-plate",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -18997,6 +19006,7 @@
     },
     {
       "id": "entity-stand-body",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -19022,6 +19032,7 @@
     },
     {
       "id": "entity-stand-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -19459,7 +19470,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2796622898125126247
+          "seed": -1356358737324774634
         },
         {
           "client": "itemprobecharlie",
@@ -19472,7 +19483,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2796622898125126247
+          "seed": -1356358737324774634
         },
         {
           "client": "itemprobealpha",
@@ -19485,7 +19496,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2796622898125126247
+          "seed": -1356358737324774634
         }
       ],
       "command_trees": []
@@ -20172,6 +20183,7 @@
     },
     {
       "id": "entity-baby-strider-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -20474,6 +20486,7 @@
     },
     {
       "id": "entity-baby-camel-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -20625,6 +20638,7 @@
     },
     {
       "id": "entity-wild-mule-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -21305,6 +21319,7 @@
     },
     {
       "id": "entity-wild-nautilus-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -21607,6 +21622,7 @@
     },
     {
       "id": "entity-wild-zombie-nautilus-saddle",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -21884,6 +21900,7 @@
     },
     {
       "id": "entity-baby-happy-ghast-body",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -22035,6 +22052,7 @@
     },
     {
       "id": "entity-sulfur-cube-body-plate",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -22312,6 +22330,7 @@
     },
     {
       "id": "entity-baby-sulfur-cube-body-armor",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -23526,6 +23545,7 @@
     },
     {
       "id": "multi-none-accepts",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -23891,6 +23911,7 @@
     },
     {
       "id": "prec-no-slot-failed",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "command": {
           "replies": [
@@ -24184,18 +24205,18 @@
           "stack": null
         },
         {
-          "client": "itemprobealpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 89,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 9,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 89,
           "slot": 0,
           "stack": null
         }
@@ -25767,7 +25788,7 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 10,
@@ -25791,7 +25812,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 10,
@@ -26734,6 +26755,7 @@
     },
     {
       "id": "result",
+      "deviation": "CMD-ITEM-DEV-001",
       "observed": {
         "console": {
           "output": [
@@ -27784,6 +27806,19 @@
       ],
       "sounds": [
         {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -5724372863219132146
+        },
+        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -27794,7 +27829,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2088882876732761226
+          "seed": -5724372863219132146
         },
         {
           "client": "itemprobealpha",
@@ -27807,20 +27842,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2088882876732761226
-        },
-        {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 2088882876732761226
+          "seed": -5724372863219132146
         }
       ],
       "command_trees": []
@@ -28372,6 +28394,19 @@
       "inventory": [],
       "sounds": [
         {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_diamond",
+          "source": 6,
+          "position": [
+            52,
+            800,
+            -84
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 3363778841684006725
+        },
+        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_diamond",
           "source": 6,
@@ -28382,7 +28417,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1971457139849027413
+          "seed": 3363778841684006725
         },
         {
           "client": "itemprobecharlie",
@@ -28395,20 +28430,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1971457139849027413
-        },
-        {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_diamond",
-          "source": 6,
-          "position": [
-            52,
-            800,
-            -84
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -1971457139849027413
+          "seed": 3363778841684006725
         }
       ],
       "command_trees": []
@@ -29141,16 +29163,16 @@
                     "action": "show_entity",
                     "id": "minecraft:armor_stand",
                     "uuid": [
-                      -795142816,
-                      2028883805,
-                      -2124397393,
-                      -733130002
+                      1670641228,
+                      -1774107425,
+                      -1571713517,
+                      -249982590
                     ],
                     "name": {
                       "translate": "entity.minecraft.armor_stand"
                     }
                   },
-                  "insertion": "d09b1560-78ee-4f5d-8160-44afd44d52ee"
+                  "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
                 },
                 {
                   "translate": "chat.square_brackets",
@@ -29185,16 +29207,16 @@
                       "action": "show_entity",
                       "id": "minecraft:armor_stand",
                       "uuid": [
-                        -795142816,
-                        2028883805,
-                        -2124397393,
-                        -733130002
+                        1670641228,
+                        -1774107425,
+                        -1571713517,
+                        -249982590
                       ],
                       "name": {
                         "translate": "entity.minecraft.armor_stand"
                       }
                     },
-                    "insertion": "d09b1560-78ee-4f5d-8160-44afd44d52ee"
+                    "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
                   },
                   {
                     "translate": "commands.item.entity.replace.success.single.known_item",
@@ -29206,16 +29228,16 @@
                           "action": "show_entity",
                           "id": "minecraft:armor_stand",
                           "uuid": [
-                            -795142816,
-                            2028883805,
-                            -2124397393,
-                            -733130002
+                            1670641228,
+                            -1774107425,
+                            -1571713517,
+                            -249982590
                           ],
                           "name": {
                             "translate": "entity.minecraft.armor_stand"
                           }
                         },
-                        "insertion": "d09b1560-78ee-4f5d-8160-44afd44d52ee"
+                        "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
                       },
                       {
                         "translate": "chat.square_brackets",

@@ -216,6 +216,10 @@ pub struct Step {
     pub read_player_file: Option<PlayerFileRead>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub packet_order: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub replies_as_json: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deviation: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

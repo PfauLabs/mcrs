@@ -1,5 +1,6 @@
 use mcrs_minecraft_probe_trace::{
-    Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace, SwingObserved,
+    KnownDifference, Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace,
+    SwingObserved, Trace,
 };
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use std::collections::BTreeSet;
@@ -21,6 +22,21 @@ fn every_scenario_loads_with_unique_step_ids() {
                 step.id
             );
         }
+    }
+}
+
+#[test]
+fn every_trace_loads_with_the_default_json_depth_limit() {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("traces");
+    for entry in fs::read_dir(&directory).unwrap() {
+        let path = entry.unwrap().path();
+        let text = fs::read_to_string(&path).unwrap();
+        let loaded = if path.to_string_lossy().ends_with(".mcrs.json") {
+            serde_json::from_str::<Vec<KnownDifference>>(&text).map(drop)
+        } else {
+            serde_json::from_str::<Trace>(&text).map(drop)
+        };
+        loaded.unwrap_or_else(|error| panic!("{path:?} does not load: {error}"));
     }
 }
 
@@ -114,6 +130,7 @@ fn normalize_per_client_removes_cross_client_interleaving_while_preserving_order
     let make_step = |packets: Vec<PacketObserved>, swings: Vec<SwingObserved>| {
         let mut step = StepTrace {
             id: "step".to_owned(),
+            deviation: None,
             observed: Observed::Sent {
                 disconnects: Vec::new(),
                 console_output: Vec::new(),
