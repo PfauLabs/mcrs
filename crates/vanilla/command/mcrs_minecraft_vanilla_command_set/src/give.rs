@@ -16,8 +16,8 @@ use mcrs_minecraft_item_table::{ItemTable, StackWithTable, validate_strict};
 use mcrs_minecraft_item_tooltip::{bracketed_name, item_name};
 use mcrs_minecraft_text::{HoverEvent, IntoText, ItemHover, Text, TranslateArg};
 
-use crate::{DeadPlayers, SelectionBuffers, SelfSource, VanillaCommands, VanillaContext};
 use crate::targets_or_self;
+use crate::{DeadPlayers, SelectionBuffers, SelfSource, VanillaCommands, VanillaContext};
 
 const PARTS_PER_TARGET: i32 = 100;
 
@@ -112,7 +112,10 @@ pub fn run_give(
             ));
         }
         let total = u16::try_from(count).map_err(|_| CommandFailure::failed())?;
-        let first = targets.players().next().ok_or_else(CommandFailure::failed)?;
+        let first = targets
+            .players()
+            .next()
+            .ok_or_else(CommandFailure::failed)?;
         let given = i32::try_from(targets.players().count()).unwrap_or(i32::MAX);
         for target in targets.players() {
             if let Some(stack) = input.stack() {

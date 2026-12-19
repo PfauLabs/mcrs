@@ -2,8 +2,7 @@ use core::fmt;
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{LibraryError, Span, SyntaxError};
 use mcrs_minecraft_command::{
-    ErrorText, Lookup, NoLookup, ResourceError, Source, identifier_text, read_identifier,
-    snbt_text,
+    ErrorText, Lookup, NoLookup, ResourceError, Source, identifier_text, read_identifier, snbt_text,
 };
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
@@ -65,10 +64,9 @@ impl From<ResourceError> for ItemError {
 impl ErrorText for ItemError {
     fn text(&self, input: &str) -> Text {
         match *self {
-            ItemError::ItemIdInvalid(id) => Text::translate(
-                "argument.item.id.invalid",
-                vec![identifier_text(input, id)],
-            ),
+            ItemError::ItemIdInvalid(id) => {
+                Text::translate("argument.item.id.invalid", vec![identifier_text(input, id)])
+            }
             ItemError::TagUnknown(id) => Text::translate(
                 "arguments.item.tag.unknown",
                 vec![identifier_text(input, id)],
@@ -239,7 +237,10 @@ fn read_value(
     let mut saved = NbtCompound::new();
     saved.put(component.text(reader.input()), tag);
     let patch = read_saved_patch(&saved, names).map_err(|cause| {
-        SyntaxError::argument(ItemError::ComponentMalformed { component, cause }, value_start)
+        SyntaxError::argument(
+            ItemError::ComponentMalformed { component, cause },
+            value_start,
+        )
     })?;
     for entry in &patch {
         template.put_entry(entry.clone());

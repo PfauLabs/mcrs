@@ -86,7 +86,11 @@ impl<'w> Worlds<'w> {
         }
     }
 
-    pub fn give(&mut self, player: PlayerSession, order: GiveOrder) -> Result<(), PlayerChangeError> {
+    pub fn give(
+        &mut self,
+        player: PlayerSession,
+        order: GiveOrder,
+    ) -> Result<(), PlayerChangeError> {
         let entry = self
             .targets
             .players

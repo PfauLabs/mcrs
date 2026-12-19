@@ -9,10 +9,10 @@ use mcrs_minecraft_chat_client::{ChatAbilities, Context};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, ItemLookup, client_tree};
-use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_command_tree::{
     ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, SuggestionType,
 };
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;

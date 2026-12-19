@@ -1,8 +1,8 @@
 use crate::block::{BlockLookup, BlockPredicateArgument, BlockStateArgument};
 use crate::entity::EntityArgument;
+use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::item_predicate_argument::ItemPredicateArgument;
 use crate::item_stack_argument::{ItemLookup, ItemStackArgument};
-use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::loot_argument::LootArgument;
 use crate::message_argument::MessageArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
