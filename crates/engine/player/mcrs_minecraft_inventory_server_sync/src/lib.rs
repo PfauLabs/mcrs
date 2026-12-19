@@ -4,7 +4,6 @@ extern crate alloc;
 
 mod apply_view_change;
 mod close_menu_sync;
-mod forget_rejected_swaps;
 mod inventory_sync_plugin;
 mod menu_content;
 mod menu_sync;

@@ -62,10 +62,14 @@ the death drop, the `set_equipment` packet. Each has a later specification.
 | `Selected` | authoritative truth | the `select_slot` command; a system of a plugin |
 | `SlotChanged` | temporal fact: a slot got a different content | the `InSlot` hooks and the engine commands |
 | `RequestCheck`, `RequestResult`, `RequestDrop`, `Given` | temporal fact | the command that does the action |
+| `MenuOpened`, `MenuClosed` | temporal fact, observer event only | the commands of `MenuCommandsExt` |
 | `InventoryInput` | temporal fact: one decoded packet | the packet observers of the Java edge |
-| `MenuSync` of a menu: state id and client view | authoritative truth of the Java edge; no other state can give it | the Java edge only |
-| container id of a menu | authoritative truth of the Java edge | the Java edge only |
-| sent selected slot | authoritative truth of the Java edge: the slot that the client has | the Java edge only |
+| `MenuViewChange` | temporal fact: an input changed the client view of a menu | `inventory_server`, after it applies one input |
+| `SyncWork` | temporal fact: a menu entry to compare in this tick | `inventory_server_sync` only |
+| `MenuSync` of a menu: state id and client view | authoritative truth of the Java edge; no other state can give it | `inventory_server_sync` only |
+| `ContainerId` of a menu | authoritative truth of the Java edge, immutable | `inventory_server_sync`, when the menu opens |
+| sent selected slot | authoritative truth of the Java edge: the slot that the client has | `inventory_server_sync` only |
+| `HolderMenus`: holder to menus | materialized derived from `MenuParts` | the hooks of `MenuParts` only |
 | `MenuDrag` of a menu: the drag in progress | authoritative truth of the click driver | `MenuClicks` of `engine_inventory_click`; `MenuClickPlugin` inserts and resets it |
 | stack network ids | authoritative truth of the Bedrock edge, for one connection | the Bedrock edge only |
 | `PlayerItems` | a value; a snapshot that its owner keeps | the reader that makes it |
@@ -73,12 +77,13 @@ the death drop, the `set_equipment` packet. Each has a later specification.
 
 Cost models of the materialized things:
 
-- No reverse index from a holder to its menus exists. Section 6 states why the recommended sync
-  does not need it.
+- `HolderMenus` maps each holder to the menus that show it. `MenuParts` is immutable, so the
+  index changes only when a menu opens or closes. Its cost is one map entry for each holder of an
+  open menu.
 
-`SlotChanged` is a change list, not a second copy of state. A consumer that has no stored baseline
-needs it: equipment broadcast, analytics, a comparator, a save mark. A consumer that has a baseline
-(the client view) compares and does not need it.
+`SlotChanged` is a change list, not a second copy of state. Equipment broadcast, analytics, a
+comparator and a save mark read it. The server sync also reads it: it finds the menu entries to
+compare from it (section 6.4).
 
 # 3. Crate map
 
@@ -99,9 +104,9 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `engine_item_commit` | 4 | required | new | the commit of a request, `.request(..)`, `RequestCheck`, `RequestResult`, `RequestDrop` |
 | `player_holders` | 5 | required | new | the player holders, the vanilla slot policy of the player holders, the restore of their stacks |
 | `vanilla_inventory` | 5 | required | changed | gameplay: close, hand actions, creative, drops, persistence glue |
-| `inventory_server` | 5, edge | required | new | click to request, `MenuSync`, the sent selected slot |
+| `inventory_server` | 5, edge | required | new | click to request, `ContainerId`, `MenuViewChange` |
 | `inventory_server_decode` | 5, edge | required | new | the stock decode of the inventory packets into `InventoryInput` |
-| `inventory_server_sync` | 5, edge | required | new | the sync of the open menus into packets, `set_held_slot` |
+| `inventory_server_sync` | 5, edge | required | new | the sync of the open menus into packets, `MenuSync`, the sent selected slot, `set_held_slot` |
 
 Notes:
 
@@ -170,6 +175,7 @@ impl RequestCheck {
 }
 pub struct Denial { pub source: RequestSource, pub code: u16 }
 pub enum Refusal { Rejected(Rejected), Denied(Denial) }
+#[derive(Message)]
 pub struct RequestResult { pub holder: Entity, pub id: RequestId, pub outcome: Result<(), Refusal> }
 
 pub enum RegisterError { DuplicateKey, MaskFull, UnsupportedStorage, GateTableFull, SourcesExhausted }
@@ -203,6 +209,7 @@ pub trait StackCommandsExt {
 | `RequestCheck` | Triggered on the actor before the plan of each `Action` request, not on the holders of the slots. An observer reads the request and can deny it. |
 | `Denial` | Who denied and a code of that source. The edge renders it. |
 | `Refusal` | The cause of a request that changed nothing: a rejection of the planner or a denial. |
+| `RequestResult` | A message only. The commit writes one for each request. A reader uses a `MessageReader`, not an observer. |
 | `RegisterError` | Two new variants: `GateTableFull` and `SourcesExhausted`. The other three exist today. |
 | `register_slot_gate` | Adds a function in the plugin build. More than 65,535 gates give `RegisterError::GateTableFull`. |
 | `allocate_request_source` | Gives the next source in the plugin build. An overflow gives `RegisterError::SourcesExhausted`. |
@@ -293,20 +300,13 @@ the serial of `RequestId`.
 pub struct InventoryServerPlugin;
 #[derive(Message)] #[non_exhaustive] pub enum InventoryInput { Click { .. }, Close { .. }, Hand { .. }, CreativeSet { .. }, SelectSlot { .. } }
 pub struct ClaimedSlot { pub index: u16, pub view: SlotView }
-#[derive(Component)] pub struct MenuSync { /* private */ }
-impl MenuSync {
-    pub fn new(container_id: u8, len: u16) -> Self;
-    pub fn state_id(&self) -> StateId;
-    pub fn advance_state_id(&mut self) -> StateId;
-    pub fn view(&self) -> &ClientView;
-    pub fn view_mut(&mut self) -> &mut ClientView;
-    pub fn container_id(&self) -> u8;
-    pub fn close_origin(&self) -> CloseOrigin;
+#[derive(Component)] #[component(immutable)] pub struct ContainerId(pub u8);
+#[derive(Event)] pub enum MenuViewChange {
+    Resend { menu: Entity },
+    Click { menu: Entity, input: MessageId<InventoryInput> },
+    CreativeSet { player: Entity, input: MessageId<InventoryInput> },
+    RejectedSwap { player: Entity, selected: u8 },
 }
-pub enum CloseOrigin { Server, Client }
-#[derive(Resource)] pub struct MenuQueue { pub content: Vec<Entity> }
-impl MenuQueue { pub fn settle(&mut self); }
-#[derive(Component)] pub struct SentSelected(pub u8);
 pub struct MenuSlots<'menu> { pub layout: &'menu MenuLayout, pub parts: &'menu MenuParts }
 impl MenuSlots<'_> { pub fn slot(&self, index: u16) -> Option<SlotRef>; }
 ```
@@ -316,6 +316,11 @@ impl MenuSlots<'_> { pub fn slot(&self, index: u16) -> Option<SlotRef>; }
 ```rust
 pub struct InventorySyncPlugin;
 pub enum InventoryServerSet { Sync }
+#[derive(Component)] pub struct MenuSync { /* private */ }
+impl MenuSync {
+    pub fn state_id(&self) -> StateId;
+    pub fn view(&self) -> &ClientView;
+}
 ```
 
 `inventory_server_decode`:
@@ -324,7 +329,22 @@ pub enum InventoryServerSet { Sync }
 pub struct InventoryDecodePlugin;
 ```
 
-The sync reads `MenuSync`, `CloseOrigin`, `MenuQueue`, `SentSelected` and `MenuSlots` of
+`engine_inventory_menu`, the names that the sync uses:
+
+```rust
+#[derive(EntityEvent)] pub struct MenuOpened { pub viewer: Entity, pub menu: Entity }
+#[derive(EntityEvent)] pub struct MenuClosed { pub viewer: Entity, pub menu: Entity, pub origin: CloseOrigin }
+pub enum CloseOrigin { Viewer, Game }
+#[derive(Resource)] pub struct HolderMenus { /* private */ }
+impl HolderMenus { pub fn menus_of(&self, holder: Entity) -> &[Entity]; }
+pub trait MenuCommandsExt {
+    fn close_menu(&mut self) -> &mut Self;
+    fn close_menu_from_viewer(&mut self) -> &mut Self;
+    // and the open commands
+}
+```
+
+The sync reads `ContainerId`, `MenuViewChange`, `InventoryInput` and `MenuSlots` of
 `inventory_server`.
 
 | Name | Contract |
@@ -332,12 +352,19 @@ The sync reads `MenuSync`, `CloseOrigin`, `MenuQueue`, `SentSelected` and `MenuS
 | `InventoryServerPlugin` | Applies each `InventoryInput` in `InventorySet::Input`. |
 | `InventorySyncPlugin` | In `inventory_server_sync`. Syncs each open menu and the held slot of each player in `InventoryServerSet::Sync`. |
 | `InventoryDecodePlugin` | In `inventory_server_decode`. Decodes the five inventory packets of a client into `InventoryInput`. A server that checks the packets itself does not add it. |
-| `InventoryServerSet::Sync` | In `inventory_server_sync`. The comparison and the packets. After `TickSet::Project`, before `TickSet::Output`. |
-| `InventoryInput` | One decoded inventory packet with its Java fields. It is today's `InventoryInput`. Read only for a user. |
+| `InventoryServerSet::Sync` | In `inventory_server_sync`. The comparison and the packets. After `TickSet::Project` and `InventorySet::Drops`, before `TickSet::Output`. |
+| `InventoryInput` | One decoded inventory packet with its Java fields. Read only for a user. |
 | `ClaimedSlot` | A field type of `InventoryInput::Click`: the menu entry and the client view that the click gives for it. |
-| `MenuSync` | A component of a menu: the state id, the client view and the container id of that menu. |
+| `ContainerId` | A component of a menu: the Java container id. The sync inserts it when the menu opens. It does not change. |
+| `MenuViewChange` | Triggered after one input. `Resend` asks for the full content of the menu. `Click` and `CreativeSet` name the input that holds the client claims. `RejectedSwap` names the player and the hotbar slot that the player selected at the swap. |
+| `MenuSync` | In `inventory_server_sync`. A component of a menu: the state id and the client view. A user can read it. |
+| `MenuOpened`, `MenuClosed` | Observer events only. No message exists for them. |
+| `CloseOrigin` | `Viewer` when the client asked for the close; `Game` for each other close. The sync sends the close packet only for `Game`. |
+| `close_menu_from_viewer` | Closes the open menu with `CloseOrigin::Viewer`. The edge calls it for the close packet of a client. `close_menu` gives `CloseOrigin::Game`. |
+| `HolderMenus` | The menus that show a holder. The hooks of `MenuParts` keep it. `MenuParts` is immutable. |
 
-The edge owns `MenuSync` and the sent selected slot. No gameplay crate reads them.
+`inventory_server_sync` owns `MenuSync`, `ContainerId` and the sent selected slot. No gameplay
+crate writes them.
 
 ## 4.7 `mcrs_minecraft_player_holders` (layer 6)
 
@@ -419,11 +446,17 @@ The other inputs call the commands of `vanilla_inventory`: `close_menu`,
 commands. Thus the gameplay has one path for each edition. A close of the first menu also triggers
 `MenuClosed`, so the observer of `vanilla_inventory` returns the cursor and the craft grid.
 
-The hand swap: an edge reader of `RequestResult` filters on the source of `VanillaInventoryRequests`
-and the serial of the hand swap. After a rejection, it makes the client views of the two slots not
-known (INV-SEL-006). The comparison then sends the two stacks. `forget_rejected_swap.rs` does this
-today. An exchange of the client views at decode cannot give this result: two equal stacks would
-cause no send.
+The hand swap: `inventory_server` reads the `RequestResult` of the swap that it applies. It filters
+on the source of `InventoryRequests` and the serial of the hand swap. After a rejection, it
+triggers `MenuViewChange::RejectedSwap` with the hotbar slot that is selected at the swap.
+
+The observer of `inventory_server_sync` makes the client views of that slot and of the off hand not
+known (INV-SEL-006). The comparison then sends the stacks that differ. The fact carries the slot,
+because a select in the same tick can change `Selected` before the sync. An exchange of the client
+views at decode cannot give this result: two equal stacks would cause no send.
+
+The close packet of a client calls `close_menu_from_viewer`. The `MenuClosed` of that close has
+`CloseOrigin::Viewer`, so the sync sends no close packet back.
 
 ## 6.2 The cancel point
 
@@ -467,27 +500,48 @@ A consumer removes repeats in its own `Local`. The message costs nothing when no
 
 ## 6.4 The sync
 
-The Java edge compares each open menu one time in each tick (INV-SYN-003). For each menu that
-has `MenuSync`:
+The Java edge compares the changed entries of each open menu one time in each tick (INV-SYN-003).
+The cost is proportional to the changed slots, not to the viewers or the menu entries.
 
-1. For each entry, read the stack of the slot through `Slots`.
+An input changes the client view at once. `inventory_server` triggers `MenuViewChange` after it
+applies one input. An observer of `inventory_server_sync` reads the input by its `MessageId`.
+`RejectedSwap` has no input; it carries the player and the slot (section 6.1).
+
+The observer checks the state id of a click. A stale state id gives a resend. Otherwise, it writes the claims
+and the cursor into the client view. Each changed entry becomes one `SyncWork` message.
+
+These sources mark an entry or a menu for the comparison:
+
+- `SlotChanged`: `HolderMenus` gives the menus of the holder. The sync finds the entries of the
+  slot in the layout of each open menu. A change of the cursor holder marks the cursor entry of
+  the open menu of its parent.
+- the claims of a click and its cursor;
+- the slot of a creative set;
+- the swapped hotbar slot and the off hand after a rejected hand swap (section 6.1);
+- a resend: the full content of the menu;
+- a closed container: all the entries of the first menu.
+
+`sync_menus` runs only when a `SyncWork` or a `SlotChanged` message exists. It collects the
+marked entries in a reused buffer, sorts them and removes repeats. For each entry of an open menu:
+
+1. Read the stack of the slot through `Slots`.
 2. Compare it with the client view in place: the kind, the count and the row hash. The comparison
    builds no `ItemStack`.
-3. For each mismatch, build the value one time, send the slot packet and store the sent stack in
-   the client view.
-4. Do the same for the cursor.
+3. For a mismatch, build the value one time, send the slot packet and store the sent stack in
+   the client view. Each slot packet advances the state id one time.
 
-The system runs when at least one menu has `MenuSync`. Its cost is viewers × entries of the open
-menu. It needs no reverse index from a holder to its menus, and it finds each write: a command, a
-`Query<&mut Count>`, a component write, a despawn. `SlotChanged` is not an input of this sync. The
-other consumers of section 2 read it.
+A menu that gets a resend gets one content packet and no slot packet in that tick.
+
+A write in place that does not write `SlotChanged` is not found. Thus each writer of a slotted
+stack obeys section 6.3.
 
 The comparison reads only the open menu (INV-SYN-006). When a menu closes, the edge copies the
 client view of each shared slot to the first menu of the viewer (INV-SYN-007). It finds the shared
-slots of the two menus.
+slots of the two menus, and it marks the first menu for the comparison.
 
-The same system keeps the sent selected slot. When `Selected` differs from it and no
-`set_carried_item` packet gave the value, the edge sends `set_held_slot` (INV-SEL-003).
+The same crate keeps the sent selected slot. It reads `InventoryInput::SelectSlot` before the held
+slot sync. When `Selected` differs from the sent slot and no client select gave the value, the
+edge sends `set_held_slot` (INV-SEL-003).
 
 # 7. Writers and invariants
 
@@ -504,7 +558,7 @@ Section 2 names the writer of each stored thing. These rules add to it:
   holder always permits each take and each place (ITX-LIM-004, ITX-LIM-005). By this rule, no
   other plugin writes it. Another plugin can
   write an entry only if `player_holders` never writes it after the spawn.
-- Only the edge writes `MenuSync`.
+- Only `inventory_server_sync` writes `MenuSync`, `ContainerId` and the sent selected slot.
 - A menu never owns a stack. The despawn of a menu changes no slot.
 - `PlayerHolders` does not change after the spawn of the player.
 - A request source is allocated in the plugin build. Each dimension world builds the same plugins
@@ -521,7 +575,7 @@ Section 2 names the writer of each stored thing. These rules add to it:
 4. A viewer has one or two menus. The first one is the inventory menu and lives as long as the
    player.
 5. After the sync of a tick, the client view of each entry of the open menu equals the stack of
-   its slot. This holds for each writer.
+   its slot. This holds for each writer that obeys section 6.3.
 6. A gate gives the same answer for each operation of one request (ITX-LIM-006).
 
 ## 7.3 What does not panic

@@ -9,7 +9,6 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
 use mcrs_minecraft_engine_item_commit::InventorySet;
-use mcrs_minecraft_engine_item_commit::RequestResult;
 use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_inventory_server::InventoryInput;
@@ -17,7 +16,6 @@ use mcrs_minecraft_player_holders::HeldSlotResend;
 
 use crate::apply_view_change::apply_view_change;
 use crate::close_menu_sync::close_menu_sync;
-use crate::forget_rejected_swaps::forget_rejected_swaps;
 use crate::open_menu_sync::open_menu_sync;
 use crate::send_full_state::{FullSends, any_full_send, send_full_state};
 use crate::sent_selected::SentSelected;
@@ -41,7 +39,6 @@ impl Plugin for InventorySyncPlugin {
         app.add_message::<OutboundPlayerPacket>()
             .add_message::<HeldSlotResend>()
             .add_message::<InventoryInput>()
-            .add_message::<RequestResult>()
             .add_message::<SlotChanged>()
             .add_message::<SyncWork>()
             .init_resource::<FullSends>()
@@ -55,7 +52,6 @@ impl Plugin for InventorySyncPlugin {
             .add_systems(
                 FixedUpdate,
                 (
-                    forget_rejected_swaps.run_if(on_message::<RequestResult>),
                     note_client_selection.run_if(on_message::<InventoryInput>),
                     send_full_state.run_if(any_full_send),
                     resend_held_slot.run_if(on_message::<HeldSlotResend>),

@@ -1,13 +1,19 @@
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::message::Messages;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
+use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_inventory_client_view::ClickSync;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
+use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_inventory_server::InventoryInput;
+use mcrs_minecraft_inventory_server::MenuSlots;
 use mcrs_minecraft_inventory_server::MenuViewChange;
 
 use crate::menu_sync::MenuSync;
@@ -18,7 +24,7 @@ pub(crate) fn apply_view_change(
     change: On<MenuViewChange>,
     inputs: Res<Messages<InventoryInput>>,
     viewers: Query<&Menus>,
-    mut menus: Query<&mut MenuSync>,
+    mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
     mut work: MessageWriter<SyncWork>,
 ) {
     match *change {
@@ -38,7 +44,7 @@ pub(crate) fn apply_view_change(
             else {
                 return;
             };
-            let Ok(mut sync) = menus.get_mut(menu) else {
+            let Ok((_, _, mut sync)) = menus.get_mut(menu) else {
                 return;
             };
             if let ClickSync::FullContent = sync.state_id().sync_after_click(*state_id) {
@@ -78,7 +84,8 @@ pub(crate) fn apply_view_change(
             else {
                 return;
             };
-            let (Ok(mut sync), Ok(index)) = (menus.get_mut(first), u16::try_from(*slot)) else {
+            let (Ok((_, _, mut sync)), Ok(index)) = (menus.get_mut(first), u16::try_from(*slot))
+            else {
                 return;
             };
             if let Some(view) = sync
@@ -91,6 +98,43 @@ pub(crate) fn apply_view_change(
                     entry: Entry::Menu(index),
                 });
             }
+        }
+        MenuViewChange::RejectedSwap { player, selected } => {
+            let Some(open) = viewers.get(player).ok().and_then(Menus::open) else {
+                return;
+            };
+            let Ok((layout, parts, mut sync)) = menus.get_mut(open) else {
+                return;
+            };
+            let menu = MenuSlots { layout, parts };
+            for index in [u16::from(selected), OFF_HAND] {
+                let slot = SlotRef {
+                    holder: player,
+                    index,
+                };
+                forget(&mut sync, &menu, slot, open, &mut work);
+            }
+        }
+    }
+}
+
+fn forget(
+    sync: &mut MenuSync,
+    menu: &MenuSlots,
+    slot: SlotRef,
+    open: Entity,
+    work: &mut MessageWriter<SyncWork>,
+) {
+    for entry in (0..menu.layout.len()).filter(|&entry| menu.slot(entry) == Some(slot)) {
+        if let Some(view) = sync
+            .view_mut()
+            .entry_mut(ViewSlot::Menu(usize::from(entry)))
+        {
+            *view = SlotView::Unknown;
+            work.write(SyncWork::Entry {
+                menu: open,
+                entry: Entry::Menu(entry),
+            });
         }
     }
 }

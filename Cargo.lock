@@ -8708,7 +8708,6 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
- "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",

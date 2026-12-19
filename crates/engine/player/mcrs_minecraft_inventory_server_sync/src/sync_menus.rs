@@ -22,6 +22,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack_hash::HashError;
 use mcrs_minecraft_item_stack_hash::HashScratch;
+use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_wire::VarInt;
@@ -64,9 +65,13 @@ pub(crate) fn sync_menus(
     mut work: MessageReader<SyncWork>,
     mut changes: MessageReader<SlotChanged>,
     index: Res<HolderMenus>,
-    parents: Query<&ChildOf>,
-    mut menus: Query<MenuItem>,
-    viewers: Query<(&Owner, &Menus, Option<&PlayerHolders>)>,
+    parents: Query<&'static ChildOf>,
+    mut menus: Query<MenuItem<'static>>,
+    viewers: Query<(
+        &'static Owner,
+        &'static Menus,
+        Option<&'static PlayerHolders>,
+    )>,
     holders: Query<&Slots>,
     mut stacks: Stacks,
     wire_names: WireNames,
@@ -79,29 +84,18 @@ pub(crate) fn sync_menus(
         dirty,
         resends,
     } = &mut *scratch;
-    for work in work.read() {
-        match *work {
-            SyncWork::Entry { menu, entry } => dirty.push(Dirty { menu, entry }),
-            SyncWork::Menu { menu } => {
-                if let Ok((_, layout, ..)) = menus.get(menu) {
-                    dirty.extend(
-                        (0..layout.len())
-                            .map(Entry::Menu)
-                            .chain([Entry::Cursor])
-                            .map(|entry| Dirty { menu, entry }),
-                    );
-                }
-            }
-            SyncWork::Resend { menu } => resends.push(menu),
-        }
-    }
-    for change in changes.read() {
-        mark_slot(change.slot, &index, &parents, &menus, &viewers, dirty);
-    }
-    dirty.sort_unstable();
-    dirty.dedup();
-    resends.sort_unstable();
-    resends.dedup();
+    collect(
+        work.read(),
+        changes.read().map(|change| change.slot),
+        Marks {
+            index: &index,
+            parents: &parents,
+            menus: &menus,
+            viewers: &viewers,
+        },
+        dirty,
+        resends,
+    );
     let names = wire_names.names();
     for &menu in resends.iter() {
         let Ok((&MenuOf(viewer), layout, parts, &container_id, mut sync)) = menus.get_mut(menu)
@@ -132,8 +126,7 @@ pub(crate) fn sync_menus(
         if resends.binary_search(&menu).is_ok() {
             continue;
         }
-        let Ok((&MenuOf(viewer), layout, parts, &ContainerId(container_id), mut sync)) =
-            menus.get_mut(menu)
+        let Ok((&MenuOf(viewer), layout, parts, &container_id, mut sync)) = menus.get_mut(menu)
         else {
             continue;
         };
@@ -167,23 +160,13 @@ pub(crate) fn sync_menus(
                 value
             }
         };
-        let wire = wire_stack(send.as_ref(), &names, bytes);
-        let payload = match entry {
-            Entry::Menu(index) => {
-                let Ok(slot) = i16::try_from(index) else {
-                    continue;
-                };
-                let state_id = sync.advance_state_id();
-                PacketPayload::ContainerSetSlot(ClientboundContainerSetSlot {
-                    container_id: VarInt(i32::from(container_id)),
-                    state_seqno: VarInt(i32::from(state_id.get())),
-                    slot,
-                    item: wire,
-                })
-            }
-            Entry::Cursor => {
-                PacketPayload::SetCursorItem(ClientboundSetCursorItem { contents: wire })
-            }
+        let Some(payload) = slot_payload(
+            entry,
+            wire_stack(send.as_ref(), &names, bytes),
+            container_id,
+            &mut sync,
+        ) else {
+            continue;
         };
         if let Some(view) = sync.view_mut().entry_mut(entry.view_slot()) {
             *view = SlotView::Stack(send);
@@ -194,14 +177,81 @@ pub(crate) fn sync_menus(
     resends.clear();
 }
 
-fn mark_slot(
-    slot: SlotRef,
-    index: &HolderMenus,
-    parents: &Query<&ChildOf>,
-    menus: &Query<MenuItem>,
-    viewers: &Query<(&Owner, &Menus, Option<&PlayerHolders>)>,
+fn slot_payload(
+    entry: Entry,
+    wire: WireStack,
+    ContainerId(container_id): ContainerId,
+    sync: &mut MenuSync,
+) -> Option<PacketPayload> {
+    Some(match entry {
+        Entry::Menu(index) => {
+            let slot = i16::try_from(index).ok()?;
+            let state_id = sync.advance_state_id();
+            PacketPayload::ContainerSetSlot(ClientboundContainerSetSlot {
+                container_id: VarInt(i32::from(container_id)),
+                state_seqno: VarInt(i32::from(state_id.get())),
+                slot,
+                item: wire,
+            })
+        }
+        Entry::Cursor => PacketPayload::SetCursorItem(ClientboundSetCursorItem { contents: wire }),
+    })
+}
+
+struct Marks<'a, 'w, 's> {
+    index: &'a HolderMenus,
+    parents: &'a Query<'w, 's, &'static ChildOf>,
+    menus: &'a Query<'w, 's, MenuItem<'static>>,
+    viewers: &'a Query<
+        'w,
+        's,
+        (
+            &'static Owner,
+            &'static Menus,
+            Option<&'static PlayerHolders>,
+        ),
+    >,
+}
+
+fn collect<'m>(
+    work: impl Iterator<Item = &'m SyncWork>,
+    changes: impl Iterator<Item = SlotRef>,
+    marks: Marks,
     dirty: &mut Vec<Dirty>,
+    resends: &mut Vec<Entity>,
 ) {
+    for work in work {
+        match *work {
+            SyncWork::Entry { menu, entry } => dirty.push(Dirty { menu, entry }),
+            SyncWork::Menu { menu } => {
+                if let Ok((_, layout, ..)) = marks.menus.get(menu) {
+                    dirty.extend(
+                        (0..layout.len())
+                            .map(Entry::Menu)
+                            .chain([Entry::Cursor])
+                            .map(|entry| Dirty { menu, entry }),
+                    );
+                }
+            }
+            SyncWork::Resend { menu } => resends.push(menu),
+        }
+    }
+    for slot in changes {
+        mark_slot(slot, &marks, dirty);
+    }
+    dirty.sort_unstable();
+    dirty.dedup();
+    resends.sort_unstable();
+    resends.dedup();
+}
+
+fn mark_slot(slot: SlotRef, marks: &Marks, dirty: &mut Vec<Dirty>) {
+    let Marks {
+        index,
+        parents,
+        menus,
+        viewers,
+    } = *marks;
     let is_open = |menu: Entity, viewer: Entity| {
         viewers
             .get(viewer)
