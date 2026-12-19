@@ -117,6 +117,7 @@ pub(crate) fn spawn_mob_entities(
             MotionKind(row),
             MotionId(id),
             MobIntent::default(),
+            key,
             mob,
         ));
         let entity = spawned.id();

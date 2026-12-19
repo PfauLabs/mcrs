@@ -406,6 +406,7 @@ fn drop_item(scene: &mut TestScene) -> Entity {
         .world_mut()
         .spawn((
             MotionState(EntityState::other(EntityUuid::from_u128(7), body)),
+            EntityUuid::from_u128(7),
             MotionKind(MotionRow::item()),
             Appearance {
                 kind: &EntityTypeData::ITEM,

@@ -259,7 +259,13 @@ impl TestScene {
         if let Some(bases) = kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionState(state), MotionKind(motion), MotionId(id), mob));
+        spawned.insert((
+            MotionState(state),
+            state.key,
+            MotionKind(motion),
+            MotionId(id),
+            mob,
+        ));
         if state.is_living() {
             spawned.insert(MobIntent::default());
             spawn_health(spawned.reborrow(), InitialHealth::new(health.health));

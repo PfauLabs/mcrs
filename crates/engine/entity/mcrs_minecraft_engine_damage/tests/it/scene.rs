@@ -76,7 +76,7 @@ pub(crate) fn living(app: &mut App, uuid: u128, health: f32) -> Entity {
         ..BodyState::default()
     };
     let state = EntityState::living(EntityUuid::from_u128(uuid), body);
-    let entity = app.world_mut().spawn(MotionState(state)).id();
+    let entity = app.world_mut().spawn((MotionState(state), state.key)).id();
     with_health(app, entity, health);
     entity
 }

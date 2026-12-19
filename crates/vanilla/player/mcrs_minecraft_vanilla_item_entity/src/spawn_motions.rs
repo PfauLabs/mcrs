@@ -112,6 +112,7 @@ pub(crate) fn spawn_motions(
         state.phase = key.phase_offset();
         let motion = (
             MotionState(state),
+            key,
             MotionKind(motion_row()),
             Appearance {
                 kind: &EntityTypeData::ITEM,

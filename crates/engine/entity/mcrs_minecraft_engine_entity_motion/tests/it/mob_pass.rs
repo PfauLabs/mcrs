@@ -110,7 +110,7 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
     let id = MotionId(EntityId(u64::from(index)));
     let world = app.world_mut();
     let entity = world
-        .spawn((MotionState(state), MotionKind(motion), id))
+        .spawn((MotionState(state), state.key, MotionKind(motion), id))
         .id();
     spawn_health(world.commands().entity(entity), InitialHealth::new(20.0));
     world.flush();

@@ -37,7 +37,7 @@ type Targets<'w, 's> = Query<
     'w,
     's,
     (
-        Place<'static>,
+        &'static EntityUuid,
         &'static mut Health,
         &'static mut HurtTimers,
         &'static mut HitRecord,
@@ -45,14 +45,8 @@ type Targets<'w, 's> = Query<
         Has<Player>,
         Option<&'static Defence>,
     ),
-    Or<(With<MotionState>, (With<EntityUuid>, With<Transform>))>,
+    Or<(With<MotionState>, With<Transform>)>,
 >;
-
-type Place<'a> = (Option<&'a MotionState>, Option<&'a EntityUuid>);
-
-fn key((motion, uuid): Place) -> Option<EntityUuid> {
-    motion.map(|motion| motion.0.key).or(uuid.copied())
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ApplyOrder {
@@ -111,11 +105,7 @@ impl HitApply<'_, '_> {
         order.clear();
         dead.clear();
         for (index, request) in pending.requests().iter().enumerate() {
-            let Some(target) = targets
-                .get(request.target)
-                .ok()
-                .and_then(|(place, ..)| key(place))
-            else {
+            let Ok((&target, ..)) = targets.get(request.target) else {
                 continue;
             };
             order.push(HitOrder {

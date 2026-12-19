@@ -45,6 +45,7 @@ pub(crate) fn begin_falls(
         state.phase = key.phase_offset();
         commands.entity(entity).remove::<PendingFall>().insert((
             MotionState(state),
+            key,
             MotionKind(MotionRow::falling_block()),
             Falling(falling_block),
             Appearance {

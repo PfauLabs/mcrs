@@ -121,6 +121,7 @@ impl Run {
             let entity = world
                 .spawn((
                     MotionState(mob_body(key, position)),
+                    key,
                     MotionKind(row),
                     MotionId(EntityId(u64::from(index))),
                     MobIntent::default(),
@@ -329,6 +330,7 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .world_mut()
         .spawn((
             MotionState(mob_body(key, DVec3::new(0.5, f64::from(FLOOR), 0.5))),
+            key,
             MotionKind(row),
             MotionId(EntityId(1)),
             MobIntent::default(),
@@ -386,6 +388,7 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
                 EntityUuid::from_u128(1),
                 DVec3::new(0.5, f64::from(FLOOR), 0.5),
             )),
+            EntityUuid::from_u128(1),
             MotionKind(row),
             MotionId(EntityId(1)),
             MotionHold,
