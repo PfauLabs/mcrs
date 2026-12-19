@@ -6,6 +6,8 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::schedule::SystemSet;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::RequestOrder;
+use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_player_motion_state::Teleport;
 
 #[derive(Message, Clone, Copy, Debug, PartialEq)]
 pub struct BodyRequest {
@@ -16,13 +18,26 @@ pub struct BodyRequest {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BodyWrite {
+    Position(DVec3),
+    Velocity(DVec3),
+    OnGround(bool),
+    NoGravity(bool),
     Impulse(DVec3),
+    Teleport(BodyTeleport),
+    TeleportVelocity(BodyTeleport),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyTeleport {
+    pub teleport: Teleport,
+    pub rotation: OrientationState,
 }
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BodySet {
     PacketRequests,
     Requests,
+    ReceivedRequests,
 }
 
 pub fn retain_requests(

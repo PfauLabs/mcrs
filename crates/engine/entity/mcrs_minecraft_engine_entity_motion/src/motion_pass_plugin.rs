@@ -2,6 +2,7 @@ use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
+use bevy_app::Update;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_body_grid::BodyGrid;
 use mcrs_minecraft_engine_damage::DamageSet;
@@ -15,14 +16,15 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::SettleSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::CrowdCandidates;
 use crate::Expired;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::rebuild_pending;
+use crate::body_requests::WaitingBodyRequests;
 use crate::body_requests::apply_body_requests;
+use crate::body_requests::body_requests_pending;
 use crate::body_requests::clear_movers;
 use crate::body_requests::movers_listed;
 use crate::body_requests::sort_movers;
@@ -44,6 +46,7 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
         app.add_message::<BodyRequest>();
+        app.init_resource::<WaitingBodyRequests>();
         app.configure_sets(
             FixedUpdate,
             (MotionRelease, MotionSteps, MotionEffects)
@@ -89,10 +92,10 @@ fn add_body_requests(app: &mut App) {
         FixedUpdate,
         (
             apply_body_requests
-                .run_if(messages_pending::<BodyRequest>)
+                .run_if(body_requests_pending)
                 .in_set(BodySet::PacketRequests),
             apply_body_requests
-                .run_if(messages_pending::<BodyRequest>)
+                .run_if(body_requests_pending)
                 .in_set(BodySet::Requests),
             sort_movers
                 .run_if(movers_listed)
@@ -109,7 +112,24 @@ fn add_body_requests(app: &mut App) {
     app.add_systems(
         CommandSettle,
         apply_body_requests
-            .run_if(messages_pending::<BodyRequest>)
+            .run_if(body_requests_pending)
             .in_set(BodySet::PacketRequests),
     );
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BodyRequestPlugin;
+
+impl Plugin for BodyRequestPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Movers>();
+        app.init_resource::<WaitingBodyRequests>();
+        app.add_message::<BodyRequest>();
+        app.add_systems(
+            Update,
+            apply_body_requests
+                .run_if(body_requests_pending)
+                .in_set(BodySet::ReceivedRequests),
+        );
+    }
 }

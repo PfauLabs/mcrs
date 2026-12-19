@@ -4,7 +4,8 @@ use bevy_ecs::schedule::SystemCondition;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
-use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
+use mcrs_minecraft_engine_entity_motion::{BodyRequestPlugin, MotionPassPlugin};
+use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::{MotionPass, MotionState};
@@ -32,6 +33,9 @@ impl Plugin for ClientEntityPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
+        }
+        if !app.is_plugin_added::<BodyRequestPlugin>() {
+            app.add_plugins(BodyRequestPlugin);
         }
         if !app.is_plugin_added::<AttributeEditPlugin>() {
             app.add_plugins(AttributeEditPlugin);
@@ -84,6 +88,10 @@ impl Plugin for ClientEntityPlugin {
                 project_simulated_positions.in_set(ClientEntityMotion),
             )
             .configure_sets(Update, AttributeEdits.after(ClientNetworkSystems::Receive))
+            .configure_sets(
+                Update,
+                BodySet::ReceivedRequests.after(ClientNetworkSystems::Receive),
+            )
             .add_systems(
                 Update,
                 sync_scale

@@ -463,7 +463,7 @@ the owner of the state reads it. It is open by design, because its source is a p
 | Command | Its one source | Read by |
 |---|---|---|
 | `Steering` (`mcrs_minecraft_motion_state`) | the driver of the mob: `think_mobs<A>` with the AI of the game or of a host | the pass, in each step |
-| `OrbTarget` (new, `client_entity`) | the receive system of the client | the pass of the client, which does the interpolation step |
+| `OrbTarget` (new, `mcrs_minecraft_engine_entity_motion`) | the receive system of the client | the pass of the client, which does the interpolation step |
 | `MoveRules` (new, `player_motion_state`) | a system of the host | the local step and the server code that checks a move |
 | `LocalInput` (new in step 3b, `player_motion_state`) | the input plugin of the client; a bot adds its own plugin in place of it | the local step, in each step |
 | `MotionHold` (`engine_entity_motion_state`) | the replication plugin, for a body that waits for its first announce | the pass, the AI and `count_timers` |

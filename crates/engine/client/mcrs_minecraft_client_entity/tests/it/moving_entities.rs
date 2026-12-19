@@ -419,3 +419,99 @@ fn an_impulse_adds_to_the_velocity_of_each_entity_class() {
     add(&mut pig);
     assert_eq!(living_velocity(&pig), wire(DVec3::X) + wire(impulse));
 }
+
+#[derive(Clone, Copy, Debug)]
+enum Second {
+    Move { blocks: f64 },
+    TeleportTo { z: f64 },
+    TeleportBy { z: f64 },
+    Motion { z: f64 },
+    Sync { z: f64 },
+}
+
+fn receive_second(client: &mut Client, second: Second) {
+    match second {
+        Second::Move { blocks } => client.raise(ClientboundMoveEntityPos {
+            entity_id: VarInt(ID),
+            delta: VecDelta::Linear([0, 0, (blocks * 4096.0) as i16]),
+            on_ground: false,
+        }),
+        Second::TeleportTo { z } => client.raise(teleport_z(z, [])),
+        Second::TeleportBy { z } => client.raise(teleport_z(z, [PositionFlag::Z])),
+        Second::Sync { z } => client.raise(ClientboundEntityPositionSync {
+            entity_id: VarInt(ID),
+            position: PositionPath::Linear(DVec3::new(0.5, 80.0, z)),
+            look: Look::default(),
+            head_yaw: 0.0,
+            on_ground: false,
+        }),
+        Second::Motion { z } => client.raise(ClientboundSetEntityMotion {
+            entity_id: VarInt(ID),
+            velocity: LpVec3(DVec3::new(0.0, 0.0, z)),
+        }),
+    }
+}
+
+fn teleport_z<const N: usize>(z: f64, relatives: [PositionFlag; N]) -> ClientboundTeleportEntity {
+    ClientboundTeleportEntity {
+        entity_id: VarInt(ID),
+        position: DVec3::new(0.5, 80.0, z),
+        velocity: DVec3::ZERO,
+        look: Look::default(),
+        relatives: relatives.into_iter().collect(),
+        on_ground: false,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Frame {
+    Shared,
+    Own,
+}
+
+fn after_two_packets(kind: EntityType, second: Second, frame: Frame) -> Vec<(f64, f64)> {
+    let mut client = Client::new();
+    client.receive(add_entity(ID, kind, DVec3::new(0.5, 64.0, 0.0), 0.0, 0.0));
+    client.frame();
+    client.tick();
+    client.raise(ClientboundEntityPositionSync {
+        entity_id: VarInt(ID),
+        position: PositionPath::Linear(DVec3::new(0.5, 80.0, 100.0)),
+        look: Look::default(),
+        head_yaw: 0.0,
+        on_ground: false,
+    });
+    if let Frame::Own = frame {
+        client.deliver();
+        client.frame();
+    }
+    receive_second(&mut client, second);
+    client.deliver();
+    client.frame();
+    let mut seen = vec![z_and_previous(&mut client)];
+    for _ in 0..3 {
+        client.tick();
+        client.frame();
+        seen.push(z_and_previous(&mut client));
+    }
+    seen
+}
+
+#[test]
+fn a_packet_reads_the_body_that_an_earlier_packet_of_its_frame_set() {
+    use EntityType::{ExperienceOrb, Item};
+    let seconds = [
+        Second::Move { blocks: 1.5 },
+        Second::TeleportTo { z: 101.0 },
+        Second::TeleportBy { z: 1.0 },
+        Second::Motion { z: 0.5 },
+        Second::Sync { z: 101.0 },
+    ];
+    for kind in [Item, ExperienceOrb] {
+        for second in seconds {
+            let shared = after_two_packets(kind, second, Frame::Shared);
+            let own = after_two_packets(kind, second, Frame::Own);
+            assert_eq!(shared, own, "{kind:?} {second:?}");
+        }
+    }
+}

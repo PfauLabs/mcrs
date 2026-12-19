@@ -36,6 +36,15 @@ impl Client {
     }
 
     pub fn receive<P: Packet + Encode>(&mut self, packet: P) {
+        self.raise(packet);
+        self.deliver();
+    }
+
+    pub fn deliver(&mut self) {
+        self.app.world_mut().run_schedule(Update);
+    }
+
+    pub fn raise<P: Packet + Encode>(&mut self, packet: P) {
         let mut data = Vec::new();
         packet.encode(&mut data).expect("the test packet encodes");
         let trigger = PacketDispatcher::clientbound()
