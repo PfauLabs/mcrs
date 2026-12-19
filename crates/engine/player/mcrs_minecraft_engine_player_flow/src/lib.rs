@@ -4,7 +4,6 @@ mod consume_inbound_player_spawn;
 mod departure;
 mod dimension_change;
 mod enter_level_packets;
-mod max_health;
 mod minecraft_entity;
 mod op_level;
 mod persistence;
@@ -16,7 +15,6 @@ pub use consume_inbound_player_spawn::{AnnounceJoin, InboundPlayerSpawnSet};
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use dimension_change::DimensionChangeError;
 pub use enter_level_packets::enter_level_packets;
-pub use max_health::max_health;
 pub use minecraft_entity::MinecraftEntity;
 pub use persistence::{
     PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,

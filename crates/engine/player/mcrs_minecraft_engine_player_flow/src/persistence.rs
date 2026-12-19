@@ -27,11 +27,11 @@ use std::path::PathBuf;
 use tracing::error;
 
 use crate::carried_attributes::CarriedAttributes;
-use crate::max_health::max_health;
 use crate::op_level::AnnouncedOpLevel;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
+use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player_state::{
     ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
     SavedTransform, ShiftKey, TeleportSync, player_state_keys,

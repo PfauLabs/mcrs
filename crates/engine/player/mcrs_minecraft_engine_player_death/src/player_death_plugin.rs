@@ -18,8 +18,8 @@ use mcrs_minecraft_engine_damage::{
 };
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player::PoseSystems;
-use mcrs_minecraft_engine_player_flow::max_health;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
 

@@ -10,8 +10,8 @@ use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_mob_attributes::max_health;
 use mcrs_minecraft_engine_player::HiddenPlayer;
-use mcrs_minecraft_engine_player_flow::max_health;
 use mcrs_minecraft_engine_player_state::{
     Arrival, KeptPlayerData, LevelLoad, PlayerFileState, PlayerRequest, PlayerSprinting, ShiftKey,
     UnloadedClient, respawn_packet,
