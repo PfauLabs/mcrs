@@ -18,7 +18,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;

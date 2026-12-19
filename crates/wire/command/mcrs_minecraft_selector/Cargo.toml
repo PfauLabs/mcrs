@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_selector"
+description = "The grammar of an entity selector and the selector value that its parse gives, without the selection of entities"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_command_reader.workspace = true
+mcrs_command_syntax.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_snbt.workspace = true
+serde = { workspace = true, features = ["derive"] }
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

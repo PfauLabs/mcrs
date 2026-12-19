@@ -28,6 +28,12 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## wire
 
+### command
+
+- `mcrs_command_reader`: The string reader of a command line, its numbers and the built-in arguments
+- `mcrs_command_syntax`: The spans, the syntax errors and the suggestion list of a command line
+- `mcrs_minecraft_command_coordinate`: The coordinate, rotation and swizzle arguments of a command line, and the values they resolve to
+
 ### login
 
 - `mcrs_minecraft_login_rsa`: The key exchange of the RSA login form: the secret and challenge encryption and the session server hash
@@ -54,14 +60,18 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers, values of either of two forms and the default checks
 - `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
+- `mcrs_minecraft_entity_type_key`: The keys of the entity type registry and of its tags
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
+- `mcrs_minecraft_game_mode`: The game modes of a player, their names and their wire forms, and the abilities that a game mode gives
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
 - `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition without game data: framing, compression, the packets of the handshake, status, login and configuration states, the play-state control packets and the names of every packet table
+- `mcrs_minecraft_selector`: The grammar of an entity selector and the selector value that its parse gives, without the selection of entities
 - `mcrs_minecraft_skin_textures`: The skin URL and the arm model that the textures property of a game profile names
 - `mcrs_minecraft_snbt`: The read and the write of stringified NBT as the game reads and writes it
+- `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_voxel_shape`: Voxel shapes of blocks: boxes, face occlusion masks and an interning registry
 
 ## network
@@ -117,7 +127,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_entity_attribute`: The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot
 - `mcrs_minecraft_entity_data_key`: The keys of the entity variant, damage type, villager and spawn condition type registries
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
-- `mcrs_minecraft_entity_type_key`: The keys of the entity type registry and of its tags
 
 ### environment
 
@@ -127,7 +136,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### game
 
-- `mcrs_minecraft_game_mode`: The game modes of a player, their names and their wire forms, and the abilities that a game mode gives
 - `mcrs_minecraft_game_registries`: The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys
 - `mcrs_minecraft_game_rule`: Game rules, their categories, value types, defaults and bounds
 - `mcrs_minecraft_game_rule_key`: The keys of the game rule registry
@@ -243,7 +251,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
 - `mcrs_minecraft_scheduled_tick`: Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume
-- `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
 - `mcrs_minecraft_variant_file`: The loaded files of the mob variant registries with spawn conditions and their spawn selectors
@@ -278,12 +285,9 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_command`: Parses a command line against a command graph, gives suggestions and runs the stages of a parse, without allocation on the parse
 - `mcrs_command_graph`: A command graph with typed argument handles, its builder and its usage text, generic over the arguments, the requirement and the handler
-- `mcrs_command_reader`: The string reader of a command line, its numbers and the built-in arguments
-- `mcrs_command_syntax`: The spans, the syntax errors and the suggestion list of a command line
 - `mcrs_minecraft_command`: The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player
 - `mcrs_minecraft_command_argument`: The resource, keyword, player name and time arguments
 - `mcrs_minecraft_command_argument_vanilla`: The vanilla argument set, its errors, its parsers on the wire and the client command tree
-- `mcrs_minecraft_command_coordinate`: The coordinate, rotation and swizzle arguments of a command line, and the values they resolve to
 - `mcrs_minecraft_command_registry`: The registries and the block table that a host lends to the command arguments
 
 ### creative

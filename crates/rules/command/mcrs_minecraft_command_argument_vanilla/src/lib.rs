@@ -6,7 +6,6 @@ mod loot_argument;
 mod message_argument;
 mod nbt_compound_argument;
 mod nbt_path_argument;
-mod pair_list;
 mod suggested_argument;
 mod vanilla_argument;
 
@@ -15,9 +14,7 @@ pub use block::{
     BlockStateInput, BlockSubject,
 };
 pub use client::{ClientArgument, ClientGraph, ClientSuggestions, TreeError, client_tree};
-pub use entity::{
-    Candidate, EntityArgument, EntityBounds, EntityError, Selector, SelectorKind, Target,
-};
+pub use entity::{Candidate, EntityArgument, EntityBounds, EntityError, select};
 pub use error::{ArgumentError, CommandSyntaxError};
 pub use loot_argument::{LootArgument, LootError, LootText, LootValue};
 pub use message_argument::{

@@ -11,24 +11,22 @@ pub struct SpannedIdentifier<'a> {
     pub span: Span,
 }
 
-pub(crate) const fn is_identifier_char(c: char) -> bool {
-    matches!(c, '0'..='9' | 'a'..='z' | '_' | ':' | '/' | '.' | '-')
-}
-
 pub fn read_identifier<'a, E: From<ResourceError>>(
     reader: &mut Reader<'a>,
 ) -> Result<SpannedIdentifier<'a>, SyntaxError<E>> {
     let start = reader.cursor();
-    let span = reader.read_while(is_identifier_char);
-    if let Ok(identifier) = ResourceLocation::read(span.text(reader.input())) {
-        Ok(SpannedIdentifier { identifier, span })
-    } else {
-        reader.set_cursor(start);
-        Err(SyntaxError::argument(
+    let rest = reader.input().get(start..).unwrap_or_default();
+    let Ok((identifier, length)) = ResourceLocation::read_prefix(rest) else {
+        return Err(SyntaxError::argument(
             ResourceError::IdInvalid.into(),
             start,
-        ))
-    }
+        ));
+    };
+    reader.set_cursor(start + length);
+    Ok(SpannedIdentifier {
+        identifier,
+        span: Span::new(start, start + length),
+    })
 }
 
 fn matches_at_separator(pattern: &str, text: &str, starts_with: fn(&str, &str) -> bool) -> bool {

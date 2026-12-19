@@ -47,6 +47,10 @@ const fn valid(mut bytes: &[u8], segment: Segment) -> bool {
     true
 }
 
+const fn is_location_char(c: char) -> bool {
+    matches!(c, '0'..='9' | 'a'..='z' | '_' | ':' | '/' | '.' | '-')
+}
+
 pub(crate) fn check(namespace: &str, path: &str) -> Result<(), String> {
     if !valid_namespace(namespace.as_bytes()) {
         return Err(format!(
@@ -155,6 +159,12 @@ impl<'a> ResourceLocation<'a> {
             reason,
         })?;
         Ok(ResourceLocation { namespace, path })
+    }
+
+    pub fn read_prefix(text: &'a str) -> Result<(Self, usize), InvalidResourceLocation> {
+        let length = text.find(|c| !is_location_char(c)).unwrap_or(text.len());
+        let location = Self::read(text.get(..length).unwrap_or_default())?;
+        Ok((location, length))
     }
 
     pub(crate) const fn from_checked_parts(namespace: &'a str, path: &'a str) -> Self {

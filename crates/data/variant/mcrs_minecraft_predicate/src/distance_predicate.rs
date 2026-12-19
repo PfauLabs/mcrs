@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]

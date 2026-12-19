@@ -29,7 +29,7 @@ import Example from '~/components/Example.astro';
 
 Режим игры лежит в крейте `mcrs_minecraft_game_mode`, поэтому сервер и клиент используют один и тот же компонент. `bevy` добавляет через feature-флаг derive `Component`:
 
-<Example file="crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />
+<Example file="crates/wire/core/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />
 
 Состояние полета и уровень оператора лежат в движке:
 

@@ -2,7 +2,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use serde::{Deserialize, Deserializer};

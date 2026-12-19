@@ -5,7 +5,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum ListOption<'a> {
+pub enum ListOption<'a> {
     Name {
         name: StringValue<'a>,
         negated: bool,

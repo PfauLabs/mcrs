@@ -1,6 +1,6 @@
 use super::error::{BlockError, BlockSubject};
-use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
 use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_reader::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
 use mcrs_command_syntax::{
     StringSpan, SuggestionBuilder, SuggestionText, SyntaxError, starts_with_ignore_case,
 };

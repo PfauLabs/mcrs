@@ -1,8 +1,9 @@
-use mcrs_command_reader::{Reader, StringArgument};
+use crate::argument::StringArgument;
+use crate::reader::Reader;
 use mcrs_command_syntax::{StringSpan, SyntaxError};
 
 #[derive(Clone, Copy)]
-pub(crate) enum Reached<R> {
+pub enum Reached<R> {
     Name { first: bool },
     Key,
     Equals,
@@ -11,23 +12,23 @@ pub(crate) enum Reached<R> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum NoValueAt {
+pub enum NoValueAt {
     Cursor,
     NameStart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum UnclosedAt {
+pub enum UnclosedAt {
     End,
     ValueStart,
 }
 
-pub(crate) struct Pair<V> {
-    pub(crate) name: StringSpan,
-    pub(crate) value: V,
+pub struct Pair<V> {
+    pub name: StringSpan,
+    pub value: V,
 }
 
-pub(crate) trait Pairs<'a> {
+pub trait Pairs<'a> {
     type Error;
     type Resolved: Copy;
     type Value;
@@ -61,7 +62,7 @@ enum Phase {
     Closed,
 }
 
-pub(crate) struct PairList<G> {
+pub struct PairList<G> {
     grammar: G,
     phase: Phase,
     first: bool,
@@ -69,7 +70,7 @@ pub(crate) struct PairList<G> {
 }
 
 impl<'a, G: Pairs<'a>> PairList<G> {
-    pub(crate) fn open(reader: &mut Reader<'a>, grammar: G) -> Self {
+    pub fn open(reader: &mut Reader<'a>, grammar: G) -> Self {
         reader.skip_whitespace();
         Self {
             grammar,
@@ -79,7 +80,7 @@ impl<'a, G: Pairs<'a>> PairList<G> {
         }
     }
 
-    pub(crate) fn next(
+    pub fn next(
         &mut self,
         reader: &mut Reader<'a>,
     ) -> Result<Option<Pair<G::Value>>, SyntaxError<G::Error>> {
@@ -193,7 +194,7 @@ impl Pairs<'_> for Skim {
     fn unclosed(&self) -> Self::Error {}
 }
 
-pub(crate) fn entries(
+pub fn entries(
     input: &str,
     list: Option<usize>,
 ) -> impl Iterator<Item = (StringSpan, StringSpan)> + '_ {

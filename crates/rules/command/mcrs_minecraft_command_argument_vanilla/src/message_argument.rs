@@ -1,8 +1,9 @@
-use crate::entity::{EntityArgument, EntityError, Selector};
+use crate::entity::{EntityArgument, EntityError};
 use core::fmt;
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{ErrorKind, SyntaxError};
 use mcrs_minecraft_command::{ErrorText, Source};
+use mcrs_minecraft_selector::{Selector, SelectorError};
 use mcrs_minecraft_text::Text;
 
 pub const MAX_MESSAGE_LENGTH: usize = 256;
@@ -95,9 +96,9 @@ fn visit_parts<'a, L>(
                 }
                 Err(SyntaxError {
                     kind:
-                        ErrorKind::Argument(
-                            EntityError::SelectorMissing | EntityError::SelectorUnknown(_),
-                        ),
+                        ErrorKind::Argument(EntityError::Selector(
+                            SelectorError::SelectorMissing | SelectorError::SelectorUnknown(_),
+                        )),
                     ..
                 }) => cursor = at + '@'.len_utf8(),
                 Err(error) => return Err(error),

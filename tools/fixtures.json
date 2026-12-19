@@ -181,7 +181,7 @@
     "outputs": [
       {
         "file": "snbt.json",
-        "to": "crates/wire/mcrs_minecraft_snbt/tests/fixtures"
+        "to": "crates/wire/nbt/mcrs_minecraft_snbt/tests/fixtures"
       }
     ]
   },

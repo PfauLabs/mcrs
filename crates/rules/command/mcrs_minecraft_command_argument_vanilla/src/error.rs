@@ -9,6 +9,7 @@ use mcrs_minecraft_command_argument::KeywordError;
 use mcrs_minecraft_command_argument::TimeError;
 use mcrs_minecraft_command_coordinate::CoordinatesError;
 use mcrs_minecraft_nbt_path::NbtPathError;
+use mcrs_minecraft_selector::SelectorError;
 use mcrs_minecraft_snbt::SnbtError;
 use mcrs_minecraft_text::{IntoText, Text};
 
@@ -75,6 +76,9 @@ impl From<CoordinatesError> for ArgumentError {
 impl From<EntityError> for ArgumentError {
     fn from(error: EntityError) -> Self {
         match error {
+            EntityError::Selector(SelectorError::IdInvalid) => {
+                ArgumentError::Resource(ResourceError::IdInvalid)
+            }
             EntityError::Resource(error) => ArgumentError::Resource(error),
             error => ArgumentError::Entity(error),
         }

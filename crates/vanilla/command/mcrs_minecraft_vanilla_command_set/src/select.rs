@@ -1,10 +1,11 @@
 use crate::{BodyView, EntityView, VanillaContext};
 use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
-use mcrs_minecraft_command_argument_vanilla::{EntityArgument, Selector, SelectorKind, Target};
+use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_selector::{Selector, SelectorKind, Target};
 
 fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
     buffer.into_iter().filter_map(|_| None).collect()
@@ -137,7 +138,7 @@ pub fn select_parsed<'c>(
     .filter(|me| dead.admits(me));
     let mut random = |bound: usize| rand::random_range(0..bound.max(1));
     let mut candidates = recycle(core::mem::take(&mut out.candidates));
-    match selector.target {
+    match selector.target() {
         Target::Kind(SelectorKind::SelfEntity) => {}
         Target::Uuid(uuid) => {
             candidates.extend(targets.players.iter().map(EntityView::Player));
@@ -165,7 +166,8 @@ pub fn select_parsed<'c>(
     }
     candidates.retain(|candidate| dead.admits(candidate));
     let mut picked = recycle(core::mem::take(&mut out.picked));
-    let selected = selector.select(
+    let selected = mcrs_minecraft_command_argument_vanilla::select(
+        selector,
         &source,
         me.as_ref(),
         candidates.iter(),

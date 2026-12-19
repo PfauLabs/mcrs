@@ -3,7 +3,7 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_shape::{Bounds, EntrySet, Leaf, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 

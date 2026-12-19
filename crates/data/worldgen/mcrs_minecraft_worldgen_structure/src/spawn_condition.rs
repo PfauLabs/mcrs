@@ -6,7 +6,7 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_registries::{KeySet, Named};
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 
 use mcrs_minecraft_entity::spawn_condition::{SpawnCondition, SpawnSelector};
 

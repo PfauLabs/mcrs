@@ -9,7 +9,7 @@ stability: stable
 tracking: [1072]
 sources:
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
-  - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
+  - crates/wire/core/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs
   - crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs
@@ -102,7 +102,7 @@ In a plugin you write the query as a system parameter, for example `Query<(&Game
 
 The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a client use the same component. Its `bevy` feature adds the `Component` derive:
 
-<Example file="crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />
+<Example file="crates/wire/core/mcrs_minecraft_game_mode/src/player_game_mode.rs" from="#[derive(" to="impl Default" title="PlayerGameMode" />
 
 The flight state and the operator level are in the engine:
 

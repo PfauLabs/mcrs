@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::shapes::{
 };
 use mcrs_minecraft_item_shape::{ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{id_bits, int_bounds, unreadable};

@@ -4,7 +4,6 @@
 )]
 
 mod bounded_int_provider;
-pub mod bounds;
 mod constant_or_dispatch;
 mod float_provider;
 mod height_context;

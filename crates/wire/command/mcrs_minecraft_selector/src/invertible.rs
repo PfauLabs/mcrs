@@ -1,7 +1,7 @@
 use mcrs_command_reader::Reader;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Invertible {
+pub enum Invertible {
     #[default]
     None,
     Single,
@@ -17,7 +17,8 @@ impl Invertible {
         }
     }
 
-    pub(crate) fn prefixes(self) -> &'static [&'static str] {
+    #[must_use]
+    pub fn prefixes(self) -> &'static [&'static str] {
         match self {
             Invertible::None => &["", "!"],
             Invertible::Multiple => &["!"],

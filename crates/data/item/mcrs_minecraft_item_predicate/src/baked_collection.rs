@@ -5,7 +5,7 @@ use mcrs_minecraft_item_shape::shapes::{
     COLLECTION_ATTRIBUTE_MODIFIERS_SIZE,
 };
 use mcrs_minecraft_item_shape::{Elements, ValueRef, ValueView};
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::item_predicate_issue::ItemPredicateIssue;

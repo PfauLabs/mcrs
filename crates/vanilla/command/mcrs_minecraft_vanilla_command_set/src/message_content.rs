@@ -1,7 +1,8 @@
 use crate::{DeadPlayers, SelectionBuffers, VanillaContext, select_parsed};
-use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText, Selector};
+use mcrs_minecraft_command_argument_vanilla::{MessagePart, MessageText};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation};
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_selector::Selector;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
 pub fn joined_names(

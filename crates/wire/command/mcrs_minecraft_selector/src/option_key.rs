@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Key {
+pub enum Key {
     Name,
     Distance,
     Level,
@@ -23,13 +23,13 @@ pub(crate) enum Key {
     Predicate,
 }
 
-pub(crate) struct KeyEntry {
-    pub(crate) name: &'static str,
-    pub(crate) key: Key,
-    pub(crate) tooltip: &'static str,
+pub struct KeyEntry {
+    pub name: &'static str,
+    pub key: Key,
+    pub tooltip: &'static str,
 }
 
-pub(crate) const KEYS: [KeyEntry; 21] = [
+pub const KEYS: [KeyEntry; 21] = [
     KeyEntry {
         name: "name",
         key: Key::Name,

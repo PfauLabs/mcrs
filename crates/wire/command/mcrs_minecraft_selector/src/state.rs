@@ -1,12 +1,12 @@
-use super::criteria::{Criteria, Order, SelectorKind, Target};
-use super::error::EntityError;
-use super::invertible::Invertible;
-use super::option_key::Key;
+use crate::criteria::{Criteria, Order, SelectorKind, Target};
+use crate::error::SelectorError;
+use crate::invertible::Invertible;
+use crate::option_key::Key;
 use mcrs_command_reader::Reader;
 use mcrs_command_syntax::SyntaxError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Next {
+pub enum Next {
     NameOrSelector,
     Name,
     Kind,
@@ -20,12 +20,12 @@ pub(crate) enum Next {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Stop {
-    pub(crate) next: Next,
-    pub(crate) cursor: usize,
+pub struct Stop {
+    pub next: Next,
+    pub cursor: usize,
 }
 
-pub(crate) struct State<'a> {
+pub struct State<'a> {
     pub(crate) target: Target<'a>,
     pub(crate) options: Option<usize>,
     pub(crate) criteria: Criteria,
@@ -40,8 +40,8 @@ pub(crate) struct State<'a> {
     pub(crate) stop: Stop,
 }
 
-impl State<'_> {
-    pub(crate) fn new() -> Self {
+impl Default for State<'_> {
+    fn default() -> Self {
         Self {
             target: Target::Kind(SelectorKind::AllEntities),
             options: None,
@@ -74,12 +74,30 @@ impl State<'_> {
             },
         }
     }
+}
 
-    pub(crate) fn stop_at(&mut self, next: Next, cursor: usize) {
+impl State<'_> {
+    pub fn stop_at(&mut self, next: Next, cursor: usize) {
         self.stop = Stop { next, cursor };
     }
 
-    pub(crate) fn available(&self, key: Key) -> bool {
+    #[must_use]
+    pub fn stop(&self) -> Stop {
+        self.stop
+    }
+
+    #[must_use]
+    pub fn modes(&self) -> Invertible {
+        self.modes
+    }
+
+    #[must_use]
+    pub fn types(&self) -> Invertible {
+        self.types
+    }
+
+    #[must_use]
+    pub fn available(&self, key: Key) -> bool {
         let criteria = &self.criteria;
         match key {
             Key::Name => self.names != Invertible::Single,
@@ -105,16 +123,16 @@ impl State<'_> {
     }
 }
 
-pub(crate) type SelectorResult<T> = Result<T, SyntaxError<EntityError>>;
+pub(crate) type SelectorResult<T> = Result<T, SyntaxError<SelectorError>>;
 
-pub(crate) fn error<T>(kind: EntityError, position: usize) -> SelectorResult<T> {
+pub(crate) fn error<T>(kind: SelectorError, position: usize) -> SelectorResult<T> {
     Err(SyntaxError::argument(kind, position))
 }
 
 pub(crate) fn rewind<T>(
     reader: &mut Reader<'_>,
     start: usize,
-    kind: EntityError,
+    kind: SelectorError,
 ) -> SelectorResult<T> {
     reader.set_cursor(start);
     error(kind, start)

@@ -1,7 +1,7 @@
 use crate::entity::{Mob, world};
 use crate::{OP, read};
 use mcrs_command_syntax::{Suggestion, SuggestionBuilder};
-use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, select};
 use mcrs_test_alloc::allocations;
 
 #[test]
@@ -31,8 +31,14 @@ fn a_warm_read_search_and_suggestion_of_a_selector_allocates_nothing() {
             found.clear();
             let ok = selector.is_ok();
             if let Ok(selector) = selector {
-                let result =
-                    selector.select(&OP, world.first(), world.iter(), &mut |_| 0, &mut found);
+                let result = select(
+                    &selector,
+                    &OP,
+                    world.first(),
+                    world.iter(),
+                    &mut |_| 0,
+                    &mut found,
+                );
                 assert_eq!(std::hint::black_box(result), Ok(()));
             }
             trace[index * 3..][..3].copy_from_slice(&[usize::from(ok), cursor, found.len()]);

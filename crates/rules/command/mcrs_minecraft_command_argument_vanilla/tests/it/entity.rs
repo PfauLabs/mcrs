@@ -5,10 +5,11 @@ use mcrs_command_syntax::{
 };
 use mcrs_minecraft_command::{ErrorText, Source};
 use mcrs_minecraft_command_argument_vanilla::{
-    Candidate, EntityArgument, EntityBounds, EntityError, Target,
+    Candidate, EntityArgument, EntityBounds, EntityError, select,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_selector::{SelectorError, Target};
 use mcrs_minecraft_text::{IntoText, Text};
 use uuid::Uuid;
 
@@ -42,7 +43,7 @@ fn uuid_text_has_five_hexadecimal_groups() {
     ];
     for (input, expected) in cases {
         let (value, _) = read(&EntityArgument::ENTITIES, input, &OP);
-        match value.unwrap().target {
+        match value.unwrap().target() {
             Target::Uuid(uuid) => assert_eq!(uuid, Uuid::from_u128(expected), "{input}"),
             other => panic!("{input}: {other:?}"),
         }
@@ -60,17 +61,21 @@ fn uuid_text_has_five_hexadecimal_groups() {
         let (value, cursor) = read(&EntityArgument::ENTITIES, input, &OP);
         assert_eq!(
             (value.map(drop), cursor),
-            (invalid(EntityError::EntityInvalid, 0), 0),
+            (
+                invalid(EntityError::Selector(SelectorError::EntityInvalid), 0),
+                0
+            ),
             "{input}"
         );
     }
     let (name, _) = read(&EntityArgument::ENTITIES, "0-0-0-0", &OP);
-    assert!(matches!(name.unwrap().target, Target::Name(_)));
+    assert!(matches!(name.unwrap().target(), Target::Name(_)));
 }
 
 #[test]
 fn options_follow_the_grammar_of_the_brackets() {
-    use EntityError as E;
+    use SelectorError as E;
+    let invalid = |error, position| invalid(EntityError::Selector(error), position);
     let nbt = |kind, position| {
         invalid(
             E::Nbt(mcrs_minecraft_snbt::SnbtError { kind, position }),
@@ -280,10 +285,15 @@ fn names(input: &str, order: Order) -> Vec<&'static str> {
     };
     let (selector, _) = read(&EntityArgument::ENTITIES, input, &source);
     let mut out = Vec::new();
-    selector
-        .unwrap()
-        .select(&source, world.first(), world.iter(), &mut |_| 0, &mut out)
-        .unwrap();
+    select(
+        &selector.unwrap(),
+        &source,
+        world.first(),
+        world.iter(),
+        &mut |_| 0,
+        &mut out,
+    )
+    .unwrap();
     match order {
         Order::Exact => {}
         Order::Unordered => out.sort_unstable_by_key(|mob| mob.name),
@@ -327,10 +337,15 @@ fn a_search_fails_for_a_missing_predicate_or_a_source_without_selectors() {
     let world = world();
     let mut out = world.iter().take(1).collect();
     let (selector, _) = read(&EntityArgument::ENTITIES, "@e[predicate=x]", &OP);
-    let error = selector
-        .unwrap()
-        .select(&OP, None, world.iter(), &mut |_| 0, &mut out)
-        .unwrap_err();
+    let error = select(
+        &selector.unwrap(),
+        &OP,
+        None,
+        world.iter(),
+        &mut |_| 0,
+        &mut out,
+    )
+    .unwrap_err();
     assert_eq!(
         error.text("@e[predicate=x]"),
         Text::translate(
@@ -341,14 +356,24 @@ fn a_search_fails_for_a_missing_predicate_or_a_source_without_selectors() {
     assert!(out.is_empty());
 
     let (selector, _) = read(&EntityArgument::ENTITIES, "@a", &OP);
-    let found = selector
-        .unwrap()
-        .select(&GUEST, None, world.iter(), &mut |_| 0, &mut out);
+    let found = select(
+        &selector.unwrap(),
+        &GUEST,
+        None,
+        world.iter(),
+        &mut |_| 0,
+        &mut out,
+    );
     assert_eq!(found, Err(EntityError::SelectorNotAllowed));
     let (selector, _) = read(&EntityArgument::ENTITIES, "steve", &OP);
-    let found = selector
-        .unwrap()
-        .select(&GUEST, None, world.iter(), &mut |_| 0, &mut out);
+    let found = select(
+        &selector.unwrap(),
+        &GUEST,
+        None,
+        world.iter(),
+        &mut |_| 0,
+        &mut out,
+    );
     assert_eq!(found, Ok(()));
     assert_eq!(
         out.iter().map(|mob| mob.name).collect::<Vec<_>>(),

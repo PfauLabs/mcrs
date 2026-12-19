@@ -4,6 +4,7 @@ use mcrs_minecraft_command::{NoLookup, Source};
 use mcrs_minecraft_command_argument_vanilla::{
     EntityError, MessageArgument, MessageError, MessagePart,
 };
+use mcrs_minecraft_selector::SelectorError;
 
 #[derive(Debug, PartialEq)]
 enum Part {
@@ -79,5 +80,11 @@ fn cmd_say_004_a_selector_error_other_than_a_missing_or_unknown_kind_fails_the_p
     else {
         panic!("an unterminated selector fails the parse");
     };
-    assert!(matches!(error, EntityError::OptionsUnknown(_)), "{error:?}");
+    assert!(
+        matches!(
+            error,
+            EntityError::Selector(SelectorError::OptionsUnknown(_))
+        ),
+        "{error:?}"
+    );
 }

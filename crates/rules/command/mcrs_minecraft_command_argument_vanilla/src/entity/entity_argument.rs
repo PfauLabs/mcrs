@@ -1,19 +1,19 @@
-use super::criteria::{Criteria, KINDS, SORTS, Target};
 use super::error::EntityError;
-use super::invertible::Invertible;
-use super::option_key::KEYS;
-use super::options::read_options;
-use super::selector::Selector;
-use super::state::{Next, SelectorResult, State, error, rewind};
-use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
-use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::{SuggestionBuilder, SuggestionText, SyntaxError};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,
 };
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_game_mode::GameMode;
-use uuid::Uuid;
+use mcrs_minecraft_selector::{Criteria, Invertible, KEYS, KINDS, Next, SORTS, Selector, State};
+
+type EntityResult<T> = Result<T, SyntaxError<EntityError>>;
+
+fn error<T>(kind: EntityError, position: usize) -> EntityResult<T> {
+    Err(SyntaxError::argument(kind, position))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntityArgument {
@@ -41,7 +41,7 @@ impl EntityArgument {
 }
 
 impl EntityArgument {
-    fn check(&self, criteria: &Criteria, start: usize) -> SelectorResult<()> {
+    fn check(&self, criteria: &Criteria, start: usize) -> EntityResult<()> {
         if self.single && criteria.max_results.is_none_or(|max| max > 1) {
             let kind = if self.players_only {
                 EntityError::PlayerTooMany
@@ -64,11 +64,12 @@ impl EntityArgument {
         let input = builder.input();
         let start = builder.start();
         let mut reader = Reader::at(input, start);
-        let mut state = State::new();
+        let mut state = State::default();
         let _ = read_selector(&mut reader, source, &mut state);
-        let next = state.stop.next;
+        let stop = state.stop();
+        let next = stop.next;
         let selectors = source.level.can_use_selectors();
-        let mut at = builder.at(state.stop.cursor);
+        let mut at = builder.at(stop.cursor);
         let remaining = at.remaining();
         if next == Next::Kind || next == Next::NameOrSelector && selectors {
             let kinds = KINDS.iter().map(|entry| (entry.text, Some(entry.tooltip)));
@@ -98,16 +99,16 @@ impl EntityArgument {
             }
             Next::GameMode => {
                 let names = GameMode::ALL.iter().map(|mode| (mode.name(), None));
-                let prefixes = state.modes.prefixes();
+                let prefixes = state.modes().prefixes();
                 suggest_prefixed(&mut at, prefixes, names, text_starts);
             }
             Next::Type => {
-                let prefixes = state.types.prefixes();
+                let prefixes = state.types().prefixes();
                 let types = EntityType::ALL
                     .iter()
                     .map(|entity_type| (entity_type.as_static_str(), None));
                 suggest_prefixed(&mut at, prefixes, types, prefixed_identifier_matches);
-                if state.types != Invertible::Single {
+                if state.types() != Invertible::Single {
                     let tags = source
                         .lookup
                         .tags(ENTITY_TYPE.location())
@@ -132,95 +133,27 @@ impl<L> Argument<Source<'_, L>> for EntityArgument {
         &self,
         reader: &mut Reader<'a>,
         source: &Source<'_, L>,
-    ) -> SelectorResult<Selector<'a>> {
+    ) -> EntityResult<Selector<'a>> {
         let start = reader.cursor();
-        let input = reader.input();
-        let mut state = State::new();
-        read_selector(reader, source, &mut state)?;
-        self.check(&state.criteria, start)?;
-        Ok(Selector {
-            target: state.target,
-            criteria: state.criteria,
-            input,
-            options: state.options,
-        })
+        let mut state = State::default();
+        let selector = read_selector(reader, source, &mut state)?;
+        self.check(selector.criteria(), start)?;
+        Ok(selector)
     }
-}
-
-const MAX_NAME_BYTES: usize = 16;
-
-enum UuidForm {
-    NotUuid,
-    Malformed,
-    Valid(Uuid),
-}
-
-const UUID_LENGTH: usize = 36;
-
-fn parse_uuid(text: &str) -> UuidForm {
-    if text.matches('-').count() != 4 {
-        return UuidForm::NotUuid;
-    }
-    match Uuid::try_parse(text) {
-        Ok(uuid) if text.len() == UUID_LENGTH => UuidForm::Valid(uuid),
-        _ => UuidForm::Malformed,
-    }
-}
-
-fn uuid_form(value: &StringValue<'_>) -> UuidForm {
-    if let Some(text) = value.as_unescaped() {
-        return parse_uuid(text);
-    }
-    if value.chars().filter(|&c| c == '-').count() != 4 {
-        return UuidForm::NotUuid;
-    }
-    UuidForm::Malformed
 }
 
 fn read_selector<'a, L>(
     reader: &mut Reader<'a>,
     source: &Source<'_, L>,
     state: &mut State<'a>,
-) -> SelectorResult<()> {
+) -> EntityResult<Selector<'a>> {
     let start = reader.cursor();
-    state.stop_at(Next::NameOrSelector, start);
     if reader.accept('@') {
         if !source.level.can_use_selectors() {
+            state.stop_at(Next::NameOrSelector, start);
             return error(EntityError::SelectorNotAllowed, start);
         }
-        state.stop_at(Next::Kind, start);
-        let Some(letter) = reader.peek() else {
-            return error(EntityError::SelectorMissing, reader.cursor());
-        };
-        let Some(entry) = KINDS.iter().find(|entry| entry.text.ends_with(letter)) else {
-            return error(EntityError::SelectorUnknown(letter), reader.cursor());
-        };
-        reader.set_cursor(reader.cursor() + letter.len_utf8());
-        state.target = Target::Kind(entry.kind);
-        state.criteria = entry.applied_to(state.criteria);
-        state.stop_at(Next::Open, reader.cursor());
-        if reader.accept('[') {
-            state.options = Some(reader.cursor());
-            read_options(reader, state)?;
-        }
-        return Ok(());
+        reader.set_cursor(start);
     }
-    if reader.peek().is_some() {
-        state.stop_at(Next::Name, start);
-    }
-    let string = StringArgument::Phrase.read(reader)?;
-    let value = StringValue::new(reader.input(), string);
-    let uuid = uuid_form(&value);
-    let target = match uuid {
-        UuidForm::Valid(uuid) => Target::Uuid(uuid),
-        UuidForm::NotUuid if !value.is_empty() && value.len() <= MAX_NAME_BYTES => {
-            Target::Name(value)
-        }
-        _ => return rewind(reader, start, EntityError::EntityInvalid),
-    };
-    state.target = target;
-    let criteria = &mut state.criteria;
-    criteria.includes_entities = matches!(target, Target::Uuid(_));
-    criteria.max_results = Some(1);
-    Ok(())
+    Selector::read(reader, state).map_err(SyntaxError::map_into)
 }

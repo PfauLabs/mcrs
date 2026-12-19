@@ -1,21 +1,29 @@
-use super::criteria::SORTS;
-use super::error::EntityError;
-use super::invertible::{Invertible, read_negation};
-use super::list_option::{ListOption, TypeTag};
-use super::option_key::{KEYS, Key};
-use super::state::{Next, SelectorResult, State, error, rewind};
-use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt};
+use crate::MinMaxBounds;
+use crate::criteria::SORTS;
+use crate::error::SelectorError;
+use crate::invertible::{Invertible, read_negation};
+use crate::list_option::{ListOption, TypeTag};
+use crate::option_key::{KEYS, Key};
+use crate::state::{Next, SelectorResult, State, error, rewind};
 use mcrs_command_reader::{
-    BoolArgument, Number, NumberArgument, Reader, StringArgument, StringValue,
+    BoolArgument, NoValueAt, Number, NumberArgument, PairList, Pairs, Reached, Reader,
+    StringArgument, StringValue, UnclosedAt,
 };
 use mcrs_command_syntax::{Span, StringSpan, SyntaxError};
-use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
-use mcrs_minecraft_command_argument::by_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::check_compound;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+
+fn read_identifier<'a>(reader: &mut Reader<'a>) -> SelectorResult<ResourceLocation<'a>> {
+    let start = reader.cursor();
+    let rest = reader.input().get(start..).unwrap_or_default();
+    let Ok((identifier, length)) = ResourceLocation::read_prefix(rest) else {
+        return error(SelectorError::IdInvalid, start);
+    };
+    reader.set_cursor(start + length);
+    Ok(identifier)
+}
 
 fn read_value<'a>(
     reader: &mut Reader<'a>,
@@ -24,7 +32,7 @@ fn read_value<'a>(
     key_span: StringSpan,
     visit: &mut impl FnMut(ListOption<'a>),
 ) -> SelectorResult<Option<TypeTag<'a>>> {
-    let inapplicable = EntityError::OptionsInapplicable(key_span);
+    let inapplicable = SelectorError::OptionsInapplicable(key_span);
     let start = reader.cursor();
     let input = reader.input();
     let criteria = &mut state.criteria;
@@ -48,7 +56,7 @@ fn read_value<'a>(
             }
             let word = StringArgument::Word.read(reader)?.span;
             let Ok(mode) = word.text(input).parse::<GameMode>() else {
-                return rewind(reader, start, EntityError::ModeInvalid(word));
+                return rewind(reader, start, SelectorError::ModeInvalid(word));
             };
             criteria.includes_entities = false;
             state.modes = Invertible::after(negated);
@@ -78,8 +86,9 @@ fn read_value<'a>(
         Key::Nbt => {
             let negated = read_negation(reader);
             reader.skip_whitespace();
-            let end = check_compound(input, reader.cursor())
-                .map_err(|error| SyntaxError::argument(EntityError::Nbt(error), error.position))?;
+            let end = check_compound(input, reader.cursor()).map_err(|error| {
+                SyntaxError::argument(SelectorError::Nbt(error), error.position)
+            })?;
             reader.set_cursor(end);
             visit(ListOption::Nbt { negated });
         }
@@ -104,10 +113,9 @@ fn read_value<'a>(
         }
         Key::Predicate => {
             read_negation(reader);
-            let SpannedIdentifier {
-                identifier: id,
-                span,
-            } = read_identifier(reader)?;
+            let id_start = reader.cursor();
+            let id = read_identifier(reader)?;
+            let span = Span::new(id_start, reader.cursor());
             visit(ListOption::Predicate { id, span });
         }
         _ => read_scalar(reader, state, key)?,
@@ -121,7 +129,7 @@ struct OptionPairs<'s, 'a, F> {
 }
 
 impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
-    type Error = EntityError;
+    type Error = SelectorError;
     type Resolved = Key;
     type Value = Option<TypeTag<'a>>;
     const NO_VALUE: NoValueAt = NoValueAt::NameStart;
@@ -142,23 +150,23 @@ impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
         self.state.stop_at(next, cursor);
     }
 
-    fn name(&mut self, reader: &Reader<'a>, name: StringSpan) -> Result<Key, EntityError> {
+    fn name(&mut self, reader: &Reader<'a>, name: StringSpan) -> Result<Key, SelectorError> {
         let text = StringValue::new(reader.input(), name);
         let Some(key) = KEYS
             .iter()
             .find(|entry| text == entry.name)
             .map(|entry| entry.key)
         else {
-            return Err(EntityError::OptionsUnknown(name));
+            return Err(SelectorError::OptionsUnknown(name));
         };
         if !self.state.available(key) {
-            return Err(EntityError::OptionsInapplicable(name));
+            return Err(SelectorError::OptionsInapplicable(name));
         }
         Ok(key)
     }
 
-    fn no_value(&self, name: StringSpan) -> EntityError {
-        EntityError::OptionsValueless(name)
+    fn no_value(&self, name: StringSpan) -> SelectorError {
+        SelectorError::OptionsValueless(name)
     }
 
     fn value(
@@ -170,8 +178,8 @@ impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
         read_value(reader, self.state, key, name, self.visit)
     }
 
-    fn unclosed(&self) -> EntityError {
-        EntityError::OptionsUnterminated
+    fn unclosed(&self) -> SelectorError {
+        SelectorError::OptionsUnterminated
     }
 }
 
@@ -193,7 +201,7 @@ fn type_tag_seen(
     let prefix = input.get(..before).unwrap_or_default();
     let mut reader = Reader::at(prefix, options_start);
     let mut seen = false;
-    visit_options(&mut reader, &mut State::new(), &mut |option| {
+    visit_options(&mut reader, &mut State::default(), &mut |option| {
         if let ListOption::TypeTag { tag: read, .. } = option {
             seen |= read == tag;
         }
@@ -218,7 +226,7 @@ pub(crate) fn read_options<'a>(
         if let Some(TypeTag { tag, start }) = pair.value
             && type_tag_seen(reader.input(), options_start, start, tag)
         {
-            return rewind(reader, start, EntityError::OptionsInapplicable(pair.name));
+            return rewind(reader, start, SelectorError::OptionsInapplicable(pair.name));
         }
     }
     state.stop_at(Next::Nothing, reader.cursor());
@@ -270,7 +278,7 @@ fn read_scalar(reader: &mut Reader<'_>, state: &mut State<'_>, key: Key) -> Sele
         Key::Distance => {
             let bounds = read_bounds::<f64>(reader)?;
             if is_negative(&bounds) {
-                return rewind(reader, start, EntityError::DistanceNegative);
+                return rewind(reader, start, SelectorError::DistanceNegative);
             }
             criteria.distance = Some(bounds);
             criteria.world_limited = true;
@@ -278,7 +286,7 @@ fn read_scalar(reader: &mut Reader<'_>, state: &mut State<'_>, key: Key) -> Sele
         Key::Level => {
             let bounds = read_bounds::<i32>(reader)?;
             if is_negative(&bounds) {
-                return rewind(reader, start, EntityError::LevelNegative);
+                return rewind(reader, start, SelectorError::LevelNegative);
             }
             criteria.level = Some(bounds);
             criteria.includes_entities = false;
@@ -301,15 +309,20 @@ fn read_scalar(reader: &mut Reader<'_>, state: &mut State<'_>, key: Key) -> Sele
         Key::Limit => {
             let limit = NumberArgument::<i32>::read(reader)?;
             if limit < 1 {
-                return rewind(reader, start, EntityError::LimitTooSmall);
+                return rewind(reader, start, SelectorError::LimitTooSmall);
             }
             criteria.max_results = u32::try_from(limit).ok();
             state.limit_set = true;
         }
         Key::Sort => {
             let word = StringArgument::Word.read(reader)?.span;
-            let Some(order) = by_name(&SORTS, word.text(input)) else {
-                return rewind(reader, start, EntityError::SortIrreversible(word));
+            let text = word.text(input);
+            let Some(order) = SORTS
+                .iter()
+                .find(|(name, _)| *name == text)
+                .map(|&(_, order)| order)
+            else {
+                return rewind(reader, start, SelectorError::SortIrreversible(word));
             };
             criteria.order = order;
             state.sort_set = true;
@@ -325,7 +338,7 @@ fn read_type<'a>(
     key_span: StringSpan,
     visit: &mut impl FnMut(ListOption<'a>),
 ) -> SelectorResult<Option<TypeTag<'a>>> {
-    let inapplicable = EntityError::OptionsInapplicable(key_span);
+    let inapplicable = SelectorError::OptionsInapplicable(key_span);
     let start = reader.cursor();
     let negated = read_negation(reader);
     reader.skip_whitespace();
@@ -334,7 +347,7 @@ fn read_type<'a>(
         if state.types == Invertible::Single {
             return rewind(reader, start, inapplicable);
         }
-        let tag = read_identifier(reader)?.identifier;
+        let tag = read_identifier(reader)?;
         state.types = Invertible::Multiple;
         visit(ListOption::TypeTag { tag, negated });
         return Ok(Some(TypeTag { tag, start }));
@@ -342,9 +355,11 @@ fn read_type<'a>(
     if !state.types.allows(negated) {
         return rewind(reader, start, inapplicable);
     }
-    let SpannedIdentifier { identifier, span } = read_identifier(reader)?;
+    let id_start = reader.cursor();
+    let identifier = read_identifier(reader)?;
+    let span = Span::new(id_start, reader.cursor());
     let Some(entity_type) = entity_type(identifier) else {
-        return rewind(reader, start, EntityError::TypeInvalid(span));
+        return rewind(reader, start, SelectorError::TypeInvalid(span));
     };
     if !negated {
         state.criteria.type_limit = Some(entity_type);
@@ -408,7 +423,7 @@ fn parse_bound<T: BoundNumber>(
         return Ok(None);
     }
     let mut reader = Reader::at(input.get(..token.end).unwrap_or_default(), token.start);
-    NumberArgument::<T>::read::<EntityError>(&mut reader)
+    NumberArgument::<T>::read::<SelectorError>(&mut reader)
         .ok()
         .filter(|_| reader.peek().is_none())
         .map(Some)
@@ -418,7 +433,7 @@ fn parse_bound<T: BoundNumber>(
 fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<MinMaxBounds<T>> {
     let start = reader.cursor();
     if reader.peek().is_none() {
-        return error(EntityError::RangeEmpty, reader.cursor());
+        return error(SelectorError::RangeEmpty, reader.cursor());
     }
     let first = bound_token(reader);
     let second = if range_follows(reader) {
@@ -428,7 +443,7 @@ fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<MinMax
         first
     };
     if first.is_empty() && second.is_empty() {
-        return rewind(reader, start, EntityError::RangeEmpty);
+        return rewind(reader, start, SelectorError::RangeEmpty);
     }
     let input = reader.input();
     let (min, max) = parse_bound::<T>(input, first, start)
@@ -438,7 +453,7 @@ fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<MinMax
         && !T::SWAPPABLE
         && min > max
     {
-        return rewind(reader, start, EntityError::RangeSwapped);
+        return rewind(reader, start, SelectorError::RangeSwapped);
     }
     Ok(MinMaxBounds { min, max })
 }

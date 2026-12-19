@@ -1,9 +1,9 @@
 ---
 paths:
   - "crates/**/mcrs_minecraft_*registr*/**"
-  - "crates/wire/mcrs_minecraft_nbt/**"
-  - "crates/wire/mcrs_minecraft_snbt/**"
-  - "crates/wire/mcrs_minecraft_nbt_path/**"
+  - "crates/wire/nbt/mcrs_minecraft_nbt/**"
+  - "crates/wire/nbt/mcrs_minecraft_snbt/**"
+  - "crates/wire/nbt/mcrs_minecraft_nbt_path/**"
   - "crates/data/registry/mcrs_minecraft_datapack/**"
   - "crates/data/registry/mcrs_minecraft_pack_file/**"
   - "crates/data/worldgen/mcrs_minecraft_biome_file/**"

@@ -5,7 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 use mcrs_voxel::BlockPos;
 
 use crate::distance_predicate::DistancePredicate;

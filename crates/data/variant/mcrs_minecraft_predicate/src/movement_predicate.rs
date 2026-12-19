@@ -1,4 +1,4 @@
-use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_selector::MinMaxBounds;
 use serde::Deserialize;
 
 use crate::distance_predicate::matches_squared;
