@@ -12,6 +12,7 @@ use bevy_platform::cell::SyncCell;
 use bevy_tasks::AsyncComputeTaskPool;
 use bevy_tasks::block_on;
 use bevy_tasks::futures::check_ready;
+use bevy_time::{Real, Time};
 use mcrs_engine_cell::{CellId, Cells, Tick};
 use mcrs_engine_link::Placement;
 use mcrs_engine_store::{
@@ -33,7 +34,7 @@ use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensi
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
-use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock};
+use mcrs_minecraft_engine_bus::{GameTime, PlayerView, WallClock, WallClockStart};
 use mcrs_minecraft_engine_channel::{
     CommandCompleted, DimClosed, DimDelivered, DimOpened, RosterRow, RoutedInput,
 };
@@ -742,7 +743,7 @@ fn lend(worlds: &mut Worlds, cell: CellId) {
 
 struct Globals {
     game_time: GameTime,
-    wall_clock: WallClock,
+    wall_clock: Option<WallClock>,
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
@@ -762,9 +763,9 @@ impl Globals {
         Self {
             game_time: host.get_resource::<GameTime>().copied().unwrap_or_default(),
             wall_clock: host
-                .get_resource::<WallClock>()
-                .copied()
-                .unwrap_or_default(),
+                .get_resource::<WallClockStart>()
+                .zip(host.get_resource::<Time<Real>>())
+                .map(|(start, real)| start.after(real.elapsed())),
             pause: host
                 .get_resource::<GamePause>()
                 .copied()

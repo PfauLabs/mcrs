@@ -42,7 +42,7 @@ pub(crate) fn parse_line<S: CommandSet>(
     context: CommandContext<S>,
     tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
-    clock: Res<WallClock>,
+    clock: Option<Res<WallClock>>,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
 ) -> Option<ParsedLine> {
@@ -84,6 +84,12 @@ pub(crate) fn parse_line<S: CommandSet>(
                 outbox.packets.extend(system_message(*player, &refusal));
                 return None;
             }
+            let Some(clock) = clock else {
+                tracing::error!(
+                    "the dimension has no wall clock; a signed command line is dropped"
+                );
+                return None;
+            };
             Some(PlayerRun {
                 message: PlayerMessage {
                     timestamp: clock.unix_millis,
