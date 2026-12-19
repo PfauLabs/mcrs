@@ -14,6 +14,9 @@ The input agent looks around at the client ticks 10, 30, 50 and 70. It opens the
 tick 80, clicks slot 36 at tick 100, closes the inventory at tick 120 and disconnects at tick
 140. The game mode is creative, the seed is 42 and the view distance is 6.
 
+The only reader is the test `tests/it/layouts.rs` of this crate. It decodes each record with the
+packet layouts. The specifications that cite these sessions name this folder.
+
 ## Format
 
 The file starts with the magic `MCRSCAP\x01`. Each record then has these fields, big-endian:

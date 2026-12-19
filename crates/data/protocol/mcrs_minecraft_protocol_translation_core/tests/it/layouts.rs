@@ -22,8 +22,8 @@ struct Decoded {
 
 fn capture(protocol: i32) -> Vec<u8> {
     let path = format!(
-        "{}/tools/mcrs_minecraft_client_recorder/recordings/sessions/{protocol}.cap",
-        env!("MCRS_WORKSPACE_ROOT")
+        "{}/tests/fixtures/{protocol}.cap",
+        env!("CARGO_MANIFEST_DIR")
     );
     std::fs::read(path).unwrap()
 }

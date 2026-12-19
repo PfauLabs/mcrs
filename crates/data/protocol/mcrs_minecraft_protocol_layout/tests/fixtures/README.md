@@ -3,7 +3,7 @@
 `772-items.cap`, `776-items.cap`, `777-items.cap` and `778-items.cap` are trimmed copies of four recorded sessions. In each session,
 a vanilla client connects to a vanilla server of the same release, in offline mode, with the
 compression threshold 256. The raw frame tee of `tools/mcrs_minecraft_client_recorder` recorded
-them. The format is the format of `tools/mcrs_minecraft_client_recorder/recordings/sessions/README.md`.
+them. The format is the format of `mcrs_minecraft_protocol_translation_core/tests/fixtures/README.md`.
 
 | File | Release | Protocol | Server jar SHA-1 | Client jar SHA-1 | Session SHA-1 |
 | - | - | - | - | - | - |

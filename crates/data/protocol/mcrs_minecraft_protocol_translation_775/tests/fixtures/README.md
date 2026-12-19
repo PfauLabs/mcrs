@@ -15,7 +15,7 @@ file holds the one line `JOIN`.
 
 ## Format
 
-As `tools/mcrs_minecraft_client_recorder/recordings/sessions/README.md` states.
+As `mcrs_minecraft_protocol_translation_core/tests/fixtures/README.md` states.
 
 ## Trim
 

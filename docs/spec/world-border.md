@@ -38,9 +38,9 @@ section "Semantics, not accidents".
 
 ### 0.4 Artefacts cited
 
-- `tools/mcrs_minecraft_client_recorder/recordings/sessions/772.cap`: a recorded
+- `crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap`: a recorded
   session of a 1.21.8 client (protocol 772) with a vanilla server.
-- `tools/mcrs_minecraft_client_recorder/recordings/sessions/778.cap`: a recorded
+- `crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/778.cap`: a recorded
   session of a 26.4 client (protocol 778) with a vanilla server.
 
 ### 0.5 ID prefixes

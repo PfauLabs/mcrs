@@ -1258,7 +1258,7 @@ configuration.
   `minecraft:vanilla`. The body is `01 11` and then the 17 bytes of `minecraft:vanilla`.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`tools/mcrs_minecraft_client_recorder/recordings/sessions/772.cap` and `778.cap`,
+(`crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap` and `778.cap`,
 recorded sessions of 772 and 778, each with the body of the example). Kind: wire. Confidence:
 high.
 
