@@ -3,6 +3,7 @@
 - Authors: andreypfau
 - State: discussion
 - Labels: crate, command
+- Amended by: RFD 63 (determination 18: the list reader moves to `mcrs_command_reader` in layer 2)
 
 This RFD splits `mcrs_command` into three crates in layer 4 (`rules`): `mcrs_command_graph`,
 `mcrs_command_syntax` and `mcrs_command`. Before the split, the parse operations move off the
