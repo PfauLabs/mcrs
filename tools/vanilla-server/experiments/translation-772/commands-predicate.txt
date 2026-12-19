@@ -8,4 +8,8 @@ WAIT 1
 tellraw Bot {text:"h",hover_event:{action:"show_item",id:"minecraft:stone",count:2,components:{"minecraft:custom_name":"x"}}}
 WAIT 1
 tellraw Bot {text:"e",hover_event:{action:"show_entity",id:"minecraft:pig",uuid:[I;1,2,3,4],name:"n"}}
+WAIT 1
+tellraw Bot {text:"p",hover_event:{action:"show_item",id:"minecraft:player_head",components:{"minecraft:profile":{name:"Steve",texture:"minecraft:entity/player/wide/steve",model:"slim"}}}}
+WAIT 1
+give Bot stone[can_break=[{blocks:"minecraft:chest",predicates:{"minecraft:container":{items:{contains:[{items:"minecraft:copper_nugget"}]}}}}]]
 WAIT 2

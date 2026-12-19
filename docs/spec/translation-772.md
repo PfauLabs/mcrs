@@ -193,7 +193,8 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   block of TR772-SUB-001, and the state of its substitute on the next line.
 - **Predicate form:** run `run.sh` for each release with `commands-predicate.txt`. The console
   gives the bot two stones with block predicates. Then it sends a text with a `show_item` hover and
-  a text with a `show_entity` hover with `tellraw`. Compare the bodies of `container_set_slot`
+  a text with a `show_entity` hover with `tellraw`. On 1.21.10, it also sends a `show_item` hover of
+  a player head with a skin patch, and gives a stone with a `minecraft:container` predicate. Compare the bodies of `container_set_slot`
   and `system_chat`.
 - **Reports:** make the version report of 1.21.8 and of 1.21.10 with the data generator of each
   server jar. Compare the registries of the two data pack reports. Compare each resource argument
@@ -204,6 +205,11 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
   At each of two chat markers, the injector sends `set_player_team` that adds the team `mcrs.npc`
   with the name `npc-00000001`, and then a `ping`. The bytes of the team packet come from the team
   capture.
+- **Unknown keys:** run `run.sh` for 1.21.8 as in the team injection, with `inject-unknown.txt`.
+  At the first marker, the injector sends `player_info_remove` with a UUID that the client does
+  not have, and then a `ping`. At the second marker, it sends `container_set_slot` with the
+  `minecraft:container` predicate of the predicate form run, and then a `ping`. The control run
+  with `inject-unknown-control.txt` sends the same slot with `minecraft:iron_nugget`.
 
 ### 0.4 ID prefixes
 
@@ -1100,9 +1106,13 @@ rule. Kind: wire. Confidence: high.
   772 takes the skin from it. The hop then forgets the NPC.
 - **Same UUID:** a server of 773 can spawn a mannequin with the UUID of an NPC that the hop keeps.
   Before step 1 of that spawn, the hop sends `player_info_remove` for that UUID and forgets the
-  older NPC. The client of 772 keeps the first entry of a UUID, so a new entry needs this removal.
-- **Each `login`:** at a `login`, the hop forgets each NPC. The client of 772 has a new player
-  list and a new level after a `login` that follows a reconfiguration.
+  older NPC. After the removal, the entry of step 1 is the only entry of that UUID on the client.
+- **Each `login`:** after a `login`, the down hop sends one `player_info_remove` with the UUID of
+  each NPC that it keeps. Then it forgets each NPC. The client of 772 thus has no entry of an
+  earlier NPC, also when it keeps its player list. When the server spawns a mannequin after the
+  `login`, the hop spawns its NPC by this rule.
+- **Unknown UUID:** the client of 772 stays in the session after a `player_info_remove` with a
+  UUID that it does not have (experiment unknown keys).
 - **Count:** each spawn of an NPC adds 1 to `emulated`. A spawn again after a change of the
   profile also adds 1. Each value `true` of index 18 and each present description at index 19
   adds 1 to `degraded`. The other removed values add nothing (TR777-GEN-004, step 5).
@@ -1119,17 +1129,19 @@ rule. Kind: wire. Confidence: high.
   and the NPC has no delay.
 
 Provenance: `black_box_confirmed` (server capture) for the layouts, the partial profile and the
-bundle, `source_suggested` (TQ-05) for the skin, `design` for the emulation, for the partial
-profile, for the single `add_entity` and for the position of a new spawn. Reason: an owner decision shows a mannequin below 773 as a player NPC. A hop that waits
-for a service cannot keep the order of the packets, so it resolves no partial profile. Kind: semantic. Confidence: medium.
+bundle, `black_box_confirmed` (unknown keys) for an unknown UUID, `source_suggested` (TQ-05) for
+the skin, `design` for the emulation, for the partial profile, for the single `add_entity`, for
+the same UUID, for each `login` and for the position of a new spawn. Reason: an owner decision
+shows a mannequin below 773 as a player NPC. A hop that waits for a service cannot keep the order
+of the packets, so it resolves no partial profile. Kind: semantic. Confidence: medium.
 
 ### TR772-EMU-003: Team of the NPCs
 
 - **Observer:** a player.
 - **Behavior:** before the first NPC after each `login`, the hop sends `set_player_team` that
   creates the team `mcrs.npc`. Its name tag visibility is `never`, and its collision rule is
-  `never`. The client of 772 has a new scoreboard after a `login` that follows a reconfiguration,
-  so the hop creates the team again.
+  `never`. The hop does not know whether the client keeps its teams after a `login`, so it
+  creates the team again.
 - **772 form of the creation:** the name, the method 0, the display name, the flags, the name tag
   visibility, the collision rule, the colour, the prefix, the suffix and the list of names. The
   hop writes these values:
@@ -1172,9 +1184,7 @@ game does not use it. Kind: semantic. Confidence: medium.
 - **Player of the session:** the entity id of `login` has the type `minecraft:player`. The hop
   keeps this type from each `login` until the next `login`. `respawn` does not change it, and
   `remove_entities` does not remove it. This id is not part of the limit.
-- **Each `login`:** at a `login`, the hop forgets each other kept type. A `login` after a
-  reconfiguration starts a new level on the client, so the client has no entity of the earlier
-  level.
+- **New spawn:** an `add_entity` for an id that has a kept type replaces that type.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
   the limit, the spawn goes to the client, and the hop keeps no type for its id. The counter
   `entity_cap_reached` adds 1 for each such spawn.
@@ -1191,7 +1201,6 @@ game does not use it. Kind: semantic. Confidence: medium.
 
 Provenance: `design`. Reason: an owner decision sets the limit. The player of the session and the
 exception follow `translation-777.md`, TR777-ENT-003, with the first index that this hop changes.
-The server sends `add_entity` again for each entity after a `login`, so the reset loses no type.
 Kind: semantic. Confidence: medium.
 
 ---
@@ -1237,28 +1246,36 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
   value.
   1. `id` of `show_item` maps by TR772-SUB-003.
   2. In `components` of `show_item`, each key of a static registry maps by section 3, at each
-     depth. Each text maps by TR772-TXT-001 and by this rule.
-  3. In `components` of `show_item`, the down hop removes the keys of the skin patch from the value
-     of `minecraft:profile`, as TR772-ITEM-001 removes them from a stack.
+     depth. An example is an item key in a block predicate of `minecraft:can_break`. Each text
+     maps by TR772-TXT-001 and by this rule.
+  3. In `components` of `show_item`, the down hop removes the keys `texture`, `cape`, `elytra` and
+     `model` from the compound of `minecraft:profile`. These are the keys of the skin patch, and
+     TR772-ITEM-001 removes the same values from a stack.
   4. `id` of `show_entity` maps by TR772-SUB-004. `minecraft:mannequin` becomes
      `minecraft:player`, the type of the NPC of TR772-EMU-002.
   5. The text of `show_text` maps by TR772-TXT-001 and by this rule.
-- **Same forms of the components:** `minecraft:entity_data` and `minecraft:block_entity_data` have
-  the 772 form in the persistent form of both versions (TR772-ITEM-003, item "Saved form"). They
-  do not change in a hover.
+- **Exception, entity data:** `minecraft:entity_data` and `minecraft:block_entity_data` have the
+  772 form in the persistent form of both versions (TR772-ITEM-003, item "Saved form"). Their key
+  `id` keeps the 773 key, as in TR772-ITEM-003, item "Down hop". The other keys of their Compound
+  do not change.
 - **No removal:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
   substitute or the type of the NPC. Thus the down hop never removes a hover.
 - **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A removed skin patch
   adds to `degraded` as in TR772-ITEM-001. An object content adds as in TR772-TXT-001.
 - **Where:** the rule applies at each place of TR772-TXT-001, item "Where". The items "Depth",
-  "Style", "Chat" and "Chat type" of `translation-775.md`, TR775-SUB-015, apply also.
+  "Dialog in a click event", "Style", "Chat", "Chat type" and "Signed parts" of
+  `translation-775.md`, TR775-SUB-015, apply also. 772 has dialogs, so a dialog in a click event
+  holds texts with a hover.
 - **Result for a player:** the tooltip of the hover shows the substitute. The hover of a mannequin
   shows the type of a player.
 - **Experiment, predicate form:** a `show_item` hover with a count of 2 and a custom name, and a
   `show_entity` hover with an id, a UUID as an Int array and a name, have the same bytes in
-  `system_chat` of 1.21.8 and 1.21.10.
+  `system_chat` of 1.21.8 and 1.21.10. In 1.21.10, a `show_item` hover of a player head has the
+  compound `minecraft:profile` with the keys `texture`, `name` and `model`. The feedback of `give`
+  holds a `show_item` hover with the block predicates of the stack and their item keys.
 
-Provenance: `black_box_confirmed` (predicate form) for the forms, `design` for the map. Reason: the
+Provenance: `black_box_confirmed` (predicate form) for the forms and the keys `texture` and
+`model`, `source_suggested` for the keys `cape` and `elytra`, `design` for the map. Reason: the
 hops 774 to 776 map a hover by its field (`translation-774.md`, TR774-SUB-010), and a client that
 decodes a hover needs a key of its own registries. Kind: wire. Confidence: medium.
 
@@ -1372,15 +1389,27 @@ Confidence: high.
 - **Types of partial predicates:** the registry of the data component predicate types is equal in
   772 and 773. It has 14 entries.
 - **Behavior:** the down hop maps each block id of a holder set by TR772-SUB-001. It maps each
-  component of the exact list by section 8. It does not change the map of partial predicates.
+  component of the exact list by section 8.
+- **Keys in a partial predicate:** in the NBT of each partial predicate, each key of a static
+  registry maps by section 3, at each depth. Examples are the item keys of `minecraft:container`
+  and of `minecraft:bundle_contents`. The value has the persistent form of its type, so the down
+  hop finds a key by its field, never by the value of a String.
+- **Client agreement:** the client of 772 decodes the NBT of a partial predicate against its own
+  registries. An item key that 772 does not have closes the session at the packet.
+- **Count:** a substitute of a key adds to no counter (TR777-GEN-004, step 5).
 - **Experiment, predicate form:** a stone with `can_break` for `minecraft:chest` and the partial
   predicate `minecraft:damage` has the same bytes in both versions, except the id of the chest.
   After the count 1 of partial predicates comes the id 0, `minecraft:damage`, and then the NBT
   Compound. A stone with `can_place_on` has two partial predicates, the ids 0 and 4, and one exact
-  component, a custom name.
+  component, a custom name. A stone with a `minecraft:container` predicate for
+  `minecraft:copper_nugget` has the predicate id 5 and the NBT
+  `{items: {contains: [{items: "minecraft:copper_nugget"}]}}` in 1.21.10.
+- **Experiment, unknown keys:** the client of 1.21.8 closes the session at a `container_set_slot`
+  with that predicate. The text is an error that names the decode of `container_set_slot`. The
+  same body with `minecraft:iron_nugget` does not close the session.
 
-Provenance: `black_box_confirmed` (predicate form) for the forms and the registry. Kind: wire.
-Confidence: high.
+Provenance: `black_box_confirmed` (predicate form, unknown keys) for the forms, the registry and
+the client agreement, `design` for the map. Kind: wire. Confidence: high.
 
 ---
 

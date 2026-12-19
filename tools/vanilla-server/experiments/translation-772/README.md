@@ -35,6 +35,7 @@ The actions of the bot name no entity id, except where the text says so.
 | Predicate form | `commands-predicate.txt` | none | both releases, `BOT_SECONDS=12` |
 | Team capture | `commands-team.txt` | none | 1.21.8, `BOT_SECONDS=8` |
 | Team injection | `commands-client-t.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_INPUT=$PWD/client-input-team.txt INJECT=$PWD/inject-team.txt INJECTOR=$PWD/inject-log.py` |
+| Unknown keys | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-unknown.txt`; the control has `INJECT=$PWD/inject-unknown-control.txt` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
 the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
@@ -48,6 +49,9 @@ markers `c1` to `c12` of `client-input-t.txt` one second apart. The ports must b
 
 `inject-team.txt` sends a creation of the team `mcrs.npc` at the markers `c1` and `c2`, each one
 followed by a `ping`. The client passes when it answers both pings and stays in the session.
+
+`inject-unknown.txt` sends a `player_info_remove` with an unknown UUID at `c1`, and a slot with an
+item key of 1.21.10 in a block predicate at `c2`, each one followed by a `ping`.
 
 The experiment "Reports" runs the data generator of the server jar of each release with
 `--reports`. Its output is not in the repository.
