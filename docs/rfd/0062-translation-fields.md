@@ -453,10 +453,10 @@ decided them.
       goes away from its direct holder, and the holder stays. Each removed lock counts one in
       `pruned` (point 47), as an entity data with no 773 type does (TR772-ITEM-003). Another
       failure of a partial predicate gives `Untranslatable`.
-    - **Shared pieces.** `KeyNames` in the core is the `NameLookup` of a hop. It holds one
-      `fn(NameTable) -> Option<&'static [&'static str]>` over the `KEYS` of `registry_ids`.
-      `SavedPlace::of(input, walk, node)` in the core finds a lock or a partial predicate by the
-      table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
+    - **Shared pieces.** `KeyNames` in `mcrs_minecraft_item_shape` is the `NameLookup` of a hop,
+      beside `NoNames`. It holds one `fn(NameTable) -> Option<&'static [&'static str]>` over the
+      `KEYS` of `registry_ids`. `SavedPlace::of(input, walk, node)` in the same crate finds a lock
+      or a partial predicate by the table of the input, and gives the node of the walk table. `StackSplice` of 776 decodes the
       NBT of a `saved` token, and it holds the start of a lock that goes away. Its `walked`
       removes that entry and counts one, and `settled` gives `Internal` for a start that stays.
       The hops 772 and 773 use these pieces and keep no copy.

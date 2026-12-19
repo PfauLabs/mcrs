@@ -2,14 +2,12 @@ use alloc::format;
 use alloc::string::ToString;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{
-    NameLookup, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, ShapeError,
+    KeyNames, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, ShapeError,
     ShapeTable, walk_saved, walk_stack,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{HoverItem, direct_sound};
-use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::body;
 use crate::data::registry_ids::{v772 as older, v773 as newer};
@@ -19,27 +17,10 @@ use crate::stack::Hop;
 const NAMESPACE: &str = "minecraft:";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 
-#[derive(Clone, Copy)]
-pub(crate) struct Names(Hop);
-
-impl NameLookup for Names {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        let at = self.keys(table)?.iter().position(|key| name == *key)?;
-        u16::try_from(at).ok()
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        let key = self.keys(table)?.get(usize::from(id))?;
-        ResourceLocation::read(key).ok()
-    }
-}
-
-impl Names {
-    fn keys(self, table: NameTable) -> Option<&'static [&'static str]> {
-        match self.0 {
-            Hop::Down => older_keys(table),
-            Hop::Up => newer_keys(table),
-        }
+fn names(hop: Hop) -> KeyNames {
+    match hop {
+        Hop::Down => KeyNames(older_keys),
+        Hop::Up => KeyNames(newer_keys),
     }
 }
 
@@ -69,28 +50,10 @@ fn newer_keys(table: NameTable) -> Option<&'static [&'static str]> {
     }
 }
 
-fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static>) {
+pub(crate) fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static>) {
     match hop {
         Hop::Down => (SHAPES_773, SHAPES_772),
         Hop::Up => (SHAPES_772, SHAPES_773),
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Place {
-    Lock,
-    Predicate,
-}
-
-impl Place {
-    pub(crate) fn of(hop: Hop, node: NodeId) -> Option<(Self, NodeId)> {
-        let (input, walk) = tables(hop);
-        if input.root_node(ITEM_PREDICATE_ROOT) == Some(node) {
-            return Some((Self::Lock, walk.root_node(ITEM_PREDICATE_ROOT)?));
-        }
-        let count = u16::try_from(input.predicate_count()).ok()?;
-        let predicate = (0..count).find(|at| input.predicate_root(*at) == Some(node))?;
-        Some((Self::Predicate, walk.predicate_root(predicate)?))
     }
 }
 
@@ -107,7 +70,7 @@ pub(crate) struct Walked {
 
 pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
     let mut sink = Saved::new(hop, Recovery::Lock);
-    walk_saved(tables(hop).1, node, tag, &Names(hop), &mut sink)?;
+    walk_saved(tables(hop).1, node, tag, &names(hop), &mut sink)?;
     Ok(Walked {
         changed: sink.changed,
         lost: sink.lost,
@@ -117,7 +80,7 @@ pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, S
 pub(crate) fn hover_item(item: &mut NbtCompound) -> HoverItem {
     let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
     let mut sink = Saved::new(Hop::Down, Recovery::Hover);
-    let walked = walk_stack(SHAPES_772, &mut stack, &Names(Hop::Down), &mut sink);
+    let walked = walk_stack(SHAPES_772, &mut stack, &names(Hop::Down), &mut sink);
     if let NbtTag::Compound(walked) = stack {
         *item = walked;
     }

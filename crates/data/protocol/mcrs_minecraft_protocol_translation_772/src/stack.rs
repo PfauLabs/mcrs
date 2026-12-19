@@ -3,8 +3,8 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
-    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, SHAPES_772, SHAPES_773, ShapeError, Token,
-    WireCheck, WireSink,
+    Cut, IdForm, NameTable, NodeId, Patch, PatchEntry, SHAPES_772, SHAPES_773, SavedPlace,
+    ShapeError, Token, WireCheck, WireSink,
 };
 use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -20,7 +20,7 @@ use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, Translat
 use crate::body;
 use crate::data::registry_ids::v773 as newer;
 use crate::profile;
-use crate::saved::{self, Place};
+use crate::saved;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const NBT_COMPOUND: u8 = 10;
@@ -80,9 +80,12 @@ fn required_down(
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
     splice_required(stacks, &[], &SHAPES_773, editor, scratch, |core, input| {
-        let mut splice = Splice::new(Hop::Down, core);
-        SHAPES_773.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)?;
-        splice.settled()
+        SHAPES_773.patch(
+            input,
+            STACK_COMPONENTS_LEVEL,
+            &mut Splice::new(Hop::Down, core),
+        )?;
+        core.settled()
     })
 }
 
@@ -112,9 +115,8 @@ fn translate(
     let mut rest = editor.rest();
     let mut core = StackSplice::new(stacks, &[], editor, rest);
     splice_stack(&mut core, form, &mut rest, |core, input| {
-        let mut splice = Splice::new(hop, core);
-        shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)?;
-        splice.settled()
+        shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))?;
+        core.settled()
     })?;
     editor.read_to(rest).map(drop)
 }
@@ -155,45 +157,19 @@ fn type_id(compound: &NbtCompound, keys: &[&str]) -> Option<i32> {
 struct Splice<'s, 'c, 'a, 'e> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Hop,
-    removal: Option<&'a [u8]>,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
-        Self {
-            core,
-            hop,
-            removal: None,
-        }
-    }
-
-    fn settled(&mut self) -> Result<(), ShapeError> {
-        match self.removal {
-            Some(_) => Err(self.core.fail(TranslateError::Internal)),
-            None => Ok(()),
-        }
-    }
-
-    fn remove_later(&mut self, start: &'a [u8]) -> Result<(), ShapeError> {
-        if self.removal.replace(start).is_some() {
-            return Err(self.core.fail(TranslateError::Internal));
-        }
-        Ok(())
+        Self { core, hop }
     }
 
     fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let Some((place, root)) = Place::of(self.hop, node) else {
+        let (input, walk) = saved::tables(self.hop);
+        let Some((place, root)) = SavedPlace::of(input, walk, node) else {
             return Ok(());
         };
-        let span = nbt
-            .at
-            .len()
-            .checked_sub(nbt.rest.len())
-            .and_then(|len| nbt.at.get(..len))
-            .ok_or_else(|| self.core.fail(TranslateError::Internal))?;
-        let Ok(mut tag) = without_nbt_budget(|| NbtTag::decode(&mut &*span)) else {
-            return Err(self.core.fail(malformed()));
-        };
+        let mut tag = self.core.saved_tag(nbt)?;
         match (saved::walk(self.hop, root, &mut tag), place) {
             (Ok(walked), _) => {
                 self.core.count(walked.lost);
@@ -202,8 +178,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 }
                 Ok(())
             }
-            (Err(_), Place::Lock) => self.remove_later(nbt.at),
-            (Err(error), Place::Predicate) => Err(self.core.fail(TranslateError::from(error))),
+            (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
+            (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),
         }
     }
 
@@ -295,7 +271,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let typed =
             compound(span).and_then(|compound| type_id(&compound, keys).map(|id| (id, compound)));
         let Some((id, mut compound)) = typed else {
-            return self.remove_later(at);
+            return self.core.remove_later(at);
         };
         compound.child_tags.retain(|(name, _)| name != ID);
         self.core
@@ -409,17 +385,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
-        let component = i32::from(entry.component.0);
-        let inside = self.removal.is_some_and(|start| {
-            entry.id.rest.len() >= start.len() && start.len() > entry.end.len()
-        });
-        if !inside {
-            return Ok(Patch::Keep(component));
-        }
-        self.removal = None;
-        self.core.remove_entry(entry.id.at, entry.end)?;
-        self.core.count(1);
-        Ok(Patch::Drop(component))
+        self.core.walked(entry)
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {

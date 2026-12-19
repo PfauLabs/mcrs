@@ -1,6 +1,5 @@
 use crate::block_entity;
 use crate::body;
-use crate::clientbound::slot_display;
 use crate::data::DEFAULT_PATCHES;
 use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v776 as older;
@@ -17,12 +16,12 @@ use mcrs_minecraft_item_shape::IdForm;
 use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_shape::NodeId;
 use mcrs_minecraft_item_shape::Patch;
+use mcrs_minecraft_item_shape::PatchEntry;
 use mcrs_minecraft_item_shape::SHAPES_776;
 use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_shape::ShapeTable;
-use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Tag;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
@@ -35,7 +34,9 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
+use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::Hovers;
@@ -45,6 +46,7 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 use mcrs_minecraft_protocol_translation_core::entry;
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 
 pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
 pub(crate) const POTION_COMPOUND_TAG: u8 = 10;
@@ -542,6 +544,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     source: &'a [u8],
     item: Option<u32>,
     defaults: Defaults<Part<'a, ()>>,
+    removal: Option<&'a [u8]>,
 }
 
 impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
@@ -561,6 +564,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             source,
             item: None,
             defaults: Defaults::default(),
+            removal: None,
         }
     }
 
@@ -695,6 +699,44 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         self.replace(at, input, &compound).map(drop)
     }
 
+    pub fn saved_tag(&mut self, nbt: Token<'a>) -> Result<NbtTag, ShapeError> {
+        let span = nbt
+            .at
+            .len()
+            .checked_sub(nbt.rest.len())
+            .and_then(|len| nbt.at.get(..len))
+            .ok_or_else(|| self.fail(TranslateError::Internal))?;
+        without_nbt_budget(|| NbtTag::decode(&mut &*span)).map_err(|_| self.fail(malformed()))
+    }
+
+    pub fn remove_later(&mut self, start: &'a [u8]) -> Result<(), ShapeError> {
+        if self.removal.replace(start).is_some() {
+            return Err(self.fail(TranslateError::Internal));
+        }
+        Ok(())
+    }
+
+    pub fn walked(&mut self, entry: PatchEntry<'a>) -> Result<Patch, ShapeError> {
+        let component = i32::from(entry.component.0);
+        let inside = self.removal.is_some_and(|start| {
+            entry.id.rest.len() >= start.len() && start.len() > entry.end.len()
+        });
+        if !inside {
+            return Ok(Patch::Keep(component));
+        }
+        self.removal = None;
+        self.remove_entry(entry.id.at, entry.end)?;
+        self.count(1);
+        Ok(Patch::Drop(component))
+    }
+
+    pub fn settled(&mut self) -> Result<(), ShapeError> {
+        match self.removal {
+            Some(_) => Err(self.fail(TranslateError::Internal)),
+            None => Ok(()),
+        }
+    }
+
     pub fn text(&mut self, token: Token<'a>, hovers: &Hovers) -> Result<(), ShapeError> {
         let field = self.field(token.at, token.rest)?;
         let dropped = hovers
@@ -722,10 +764,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             Some(Shape::Stack) => self.nested(StackForm::Template, input, level, &mut patch),
             Some(Shape::List { single, .. }) => {
                 let count = holder_count(input)?;
-                let stack = match single {
-                    Single::Bare if count == 1 => level,
-                    Single::Bare | Single::List => level.saturating_add(1),
-                };
+                let stack = single.nested_level(count, level);
                 (0..count)
                     .try_for_each(|_| self.nested(StackForm::Template, input, stack, &mut patch))
             }
@@ -770,6 +809,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             source: input,
             item: None,
             defaults: Defaults::default(),
+            removal: None,
         };
         let spliced = splice_stack(&mut inner, form, input, |core, input| {
             patch(core, input, level.saturating_add(1))
@@ -1322,4 +1362,84 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Hop::Up => Ok(()),
         }
     }
+}
+
+pub fn slot_display(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    depth: u32,
+) -> Result<(), TranslateError> {
+    let depth = depth
+        .checked_sub(1)
+        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
+    let kind_field = e.read::<VarInt>()?;
+    let kind = u16::try_from(kind_field.value().0)
+        .ok()
+        .and_then(SlotDisplayType::from_protocol_id)
+        .ok_or(MALFORMED)?;
+    if kind == SlotDisplayType::OnlyWithComponent {
+        slot_display(rules, stacks, e, depth)?;
+        let component = e.read::<VarInt>()?;
+        let source = u32::try_from(component.value().0).map_err(|_| MALFORMED)?;
+        let Some(mapped) = (rules.component)(stacks.remaps(), source) else {
+            e.remove(&kind_field)?;
+            e.remove(&component)?;
+            stacks.count(1);
+            return Ok(());
+        };
+        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+        if mapped != component.value().0 {
+            e.replace(&component, &VarInt(mapped))?;
+        }
+        return Ok(());
+    }
+    if kind == SlotDisplayType::Tag {
+        return match rules.tags {
+            TagForm::Name => e.read::<&[u8]>().map(drop),
+            TagForm::HolderSet => tag_display(stacks.remaps(), e, &kind_field),
+        };
+    }
+    let nested = match kind {
+        SlotDisplayType::Empty | SlotDisplayType::AnyFuel | SlotDisplayType::Tag => 0,
+        SlotDisplayType::WithAnyPotion | SlotDisplayType::OnlyWithComponent => 1,
+        SlotDisplayType::Item => return e.map_var_int(&stacks.remaps().item).map(drop),
+        SlotDisplayType::ItemStack => return (rules.template)(stacks, e),
+        SlotDisplayType::Dyed | SlotDisplayType::SmithingTrim | SlotDisplayType::WithRemainder => 2,
+        SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
+    };
+    for _ in 0..nested {
+        slot_display(rules, stacks, e, depth)?;
+    }
+    match kind {
+        SlotDisplayType::SmithingTrim => e.trim_pattern_holder(),
+        _ => Ok(()),
+    }
+}
+
+fn tag_display<'a>(
+    down: &Remaps,
+    e: &mut Editor<'a, '_>,
+    kind: &Part<'a, VarInt>,
+) -> Result<(), TranslateError> {
+    let listed_field = e.read::<VarInt>()?;
+    let listed = listed_field.value().0;
+    if listed == 0 {
+        e.remove(&listed_field)?;
+        return e.read::<&[u8]>().map(drop);
+    }
+    if listed < 0 {
+        return Err(MALFORMED);
+    }
+    let items = listed.checked_sub(1).ok_or(MALFORMED)?;
+    let composite = i32::from(SlotDisplayType::Composite.id().number());
+    e.replace(kind, &VarInt(composite))?;
+    e.replace(&listed_field, &VarInt(items))?;
+    let item = VarInt(i32::from(SlotDisplayType::Item.id().number()));
+    for _ in 0..items {
+        let here = e.here();
+        e.insert(&here, &item)?;
+        e.map_var_int(&down.item)?;
+    }
+    Ok(())
 }
