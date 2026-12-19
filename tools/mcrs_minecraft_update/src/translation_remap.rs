@@ -1197,7 +1197,11 @@ const ID_REGISTRIES: [(&str, &str, &str); 20] = [
     ),
     ("minecraft:attribute", "attribute", "u32"),
     ("minecraft:block_entity_type", "block_entity_type", "u32"),
-    ("minecraft:consume_effect_type", "consume_effect_type", "u32"),
+    (
+        "minecraft:consume_effect_type",
+        "consume_effect_type",
+        "u32",
+    ),
     (
         "minecraft:data_component_predicate_type",
         "data_component_predicate_type",
