@@ -5,9 +5,12 @@ use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
 use crate::BlockAction;
+use crate::Liveness;
+use crate::LivingMoving;
 use crate::MovePath;
 use crate::Mover;
 use crate::MoverKind;
+use crate::Moving;
 use crate::Physics;
 use crate::RestState;
 use crate::Side;
@@ -33,12 +36,8 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
-use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
-use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::OrientationState;
-use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::TravelState;
 
 const DRAG: f32 = 0.98;
@@ -47,36 +46,6 @@ const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
-
-pub struct Moving<'a> {
-    pub key: EntityUuid,
-    pub kind: &'a MotionRow,
-    pub body: &'a mut BodyState,
-    pub age: u32,
-    pub phase: u8,
-    pub last_path: &'a mut MovePath,
-    pub rest: &'a mut RestState,
-    pub no_gravity: bool,
-    pub living: Option<LivingMoving<'a>>,
-}
-
-pub struct LivingMoving<'a> {
-    pub steering: Option<&'a Steering>,
-    pub gait: &'a mut GaitState,
-    pub orientation: &'a OrientationState,
-    pub attributes: MotionAttributes,
-    pub effects: MotionEffects,
-    pub travel: TravelState,
-    pub walks_on_powder_snow: bool,
-    pub liveness: Liveness,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Liveness {
-    #[default]
-    Alive,
-    Dying,
-}
 
 pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,

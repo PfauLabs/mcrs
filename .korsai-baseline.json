@@ -98,11 +98,6 @@
     },
     {
       "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_engine_mob_ai -> mcrs_minecraft_engine_entity_motion",
-      "fingerprint": "40005649d0e6dcf7"
-    },
-    {
-      "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_engine_server -> mcrs_minecraft_engine_bridge",
       "fingerprint": "159afca6b1c842c0"
     },
