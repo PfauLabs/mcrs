@@ -14,6 +14,7 @@ use mcrs_minecraft_item_stack::PatchEntry;
 use mcrs_minecraft_item_stack::Unbreakable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::StackWithTable;
+use mcrs_minecraft_item_table::contents_weight;
 
 use crate::item_model_asset::ChargeType;
 
@@ -94,18 +95,9 @@ impl ModelStackExt for TableView<'_> {
     }
 
     fn bundle_weight(&self) -> f32 {
-        stacks(self, DataComponentType::BundleContents)
-            .map(|child| {
-                let weight = if child.has(DataComponentType::BundleContents) {
-                    child.bundle_weight() + 1.0 / 16.0
-                } else if has_bees(&child) {
-                    1.0
-                } else {
-                    1.0 / child.max_stack_size()
-                };
-                child.count() as f32 * weight
-            })
-            .sum()
+        contents_weight(self).map_or(0.0, |weight| {
+            weight.numerator() as f32 / weight.denominator() as f32
+        })
     }
 
     fn charge_type(&self) -> ChargeType {
@@ -140,13 +132,6 @@ fn stacks<'v>(
             Ok(ValueView::Stack(stack)) => TableView::of_stored(stack, table),
             _ => None,
         })
-}
-
-fn has_bees(view: &TableView<'_>) -> bool {
-    match Values::value(view, component(DataComponentType::Bees)).map(ValueView::of) {
-        Some(Ok(ValueView::Elements(bees))) => bees.len() > 0,
-        _ => false,
-    }
 }
 
 fn is_item(view: &TableView<'_>, item: Item) -> bool {
