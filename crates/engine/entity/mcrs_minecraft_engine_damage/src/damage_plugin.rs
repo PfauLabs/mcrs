@@ -99,35 +99,7 @@ impl Plugin for DamagePlugin {
                 .in_set(TickSet::WorldWrite)
                 .after(DamageSet::Report),
         );
-        app.configure_sets(
-            CommandSettle,
-            (
-                DamageSet::PacketRequests.in_set(SettleSet::Health),
-                (DamageSet::PacketFilter, DamageSet::PacketApply).in_set(SettleSet::Hits),
-                DamageSet::PacketReport.in_set(SettleSet::Report),
-            ),
-        );
-        app.configure_sets(
-            CommandSettle,
-            (
-                DamageSet::PacketRequests,
-                DamageSet::PacketFilter,
-                DamageSet::PacketApply,
-                DamageSet::PacketReport,
-            )
-                .chain(),
-        );
-        app.add_systems(
-            CommandSettle,
-            (
-                apply_health_requests
-                    .run_if(has_health_requests)
-                    .in_set(DamageSet::PacketRequests),
-                apply_command_hits
-                    .run_if(has_command_hits)
-                    .in_set(DamageSet::PacketApply),
-            ),
-        );
+        add_command_settle(app);
         app.add_systems(
             FixedUpdate,
             (
@@ -160,4 +132,36 @@ impl Plugin for DamagePlugin {
             ),
         );
     }
+}
+
+fn add_command_settle(app: &mut App) {
+    app.configure_sets(
+        CommandSettle,
+        (
+            DamageSet::PacketRequests.in_set(SettleSet::Health),
+            (DamageSet::PacketFilter, DamageSet::PacketApply).in_set(SettleSet::Hits),
+            DamageSet::PacketReport.in_set(SettleSet::Report),
+        ),
+    );
+    app.configure_sets(
+        CommandSettle,
+        (
+            DamageSet::PacketRequests,
+            DamageSet::PacketFilter,
+            DamageSet::PacketApply,
+            DamageSet::PacketReport,
+        )
+            .chain(),
+    );
+    app.add_systems(
+        CommandSettle,
+        (
+            apply_health_requests
+                .run_if(has_health_requests)
+                .in_set(DamageSet::PacketRequests),
+            apply_command_hits
+                .run_if(has_command_hits)
+                .in_set(DamageSet::PacketApply),
+        ),
+    );
 }
