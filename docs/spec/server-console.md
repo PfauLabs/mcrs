@@ -39,8 +39,10 @@ the line of a login or of a lost connection, is out of scope.
   1. **Feedback of a console command.** The console receives each success message and each
      error message of a command that it runs (`commands-packet.md`, CMDP-EXEC-003 to
      CMDP-EXEC-005). The game rule `send_command_feedback` does not change this. The console
-     also receives each message that such a command sends to its source. Example: the
-     outgoing message of `msg` (`command-msg.md`, MSG-005).
+     also receives each message that such a command sends to its source, only while the source
+     is the console. Example: the outgoing message of `msg A hi` (`command-msg.md`, MSG-005).
+     After `execute as A`, the source is the entity `A`, so `execute as A run msg B hi` sends
+     the outgoing message to `A`, and the console prints no line for it (MSG-005).
   2. **Admin broadcast of a player command.** A command with the broadcast flag runs, and its
      receiver (CMDP-EXEC-004) is a player. The console receives the `chat.type.admin` message
      of CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
@@ -94,18 +96,24 @@ Kind: semantic. Confidence: high. Experiments CON-E1 and CON-E2.
      - the message has no signature;
      - the timestamp of the message is more than 5 minutes before the current time of the
        server. Such a message passes CHAT-CHK-004 of `client-chat.md`.
+  4. The console does not escape a line feed of the plain string. Thus a console line with a
+     line feed covers more than one physical line of the output. The text before the message
+     (edge cases) occurs only before the first physical line.
 - **Postconditions:**
   - The error of a console command keeps its text and loses its red colour. The context line of
     a parse error ends with `<--[HERE]` (`command-give.md`).
   - The admin message of the player `Steve` for `give @s minecraft:stone 5` is
     `[Steve: Gave 5 [Stone] to Steve]`.
   - The join message of `Steve` is `Steve joined the game`.
+  - The console runs `item replace entity Steve hotbar.0 with stone[custom_name="a\nb"]`. SNBT
+    gives a name with a line feed between `a` and `b`. The feedback keeps that line feed, so it
+    covers two physical lines. The second physical line starts with `b`.
 - **Edge cases:** the prefix, the time and the thread name around the text are unspecified.
   The vanilla server writes `System chat: ` before a message of cases 1 to 3 of CON-OUT-001,
   and `[Not Secure] ` before a chat broadcast with a mark of "not secure".
 
-Provenance: `black_box_confirmed`, except the mark for a message older than 5 minutes, which is
-`source_suggested`. Kind: semantic; unspecified for the frame of the line.
+Provenance: `black_box_confirmed`, except the mark for a message older than 5 minutes and
+step 4, which are `source_suggested`. Kind: semantic; unspecified for the frame of the line.
 Confidence: high. Experiments CON-E1 and CON-E2.
 
 ---

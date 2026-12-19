@@ -5,7 +5,7 @@
 | Version | see `assets/minecraft/version.json` |
 | Permission requirement | `gamemasters` ([command-permissions.md](command-permissions.md), `PERM-CMD-001`) |
 | Parser ids | `minecraft:block_pos` (`1`), `minecraft:entity` (`12`), `minecraft:integer` (`24`), `minecraft:item_stack` (`28`), `minecraft:loot_modifier` (`30`), `minecraft:slot_source` (`50`) ([registries.json](../../assets/mcrs/reports/registries.json)) |
-| Clientbound packets | `command_suggestions` (`16`), `commands` (`17`), `container_set_slot` (`21`), `set_cursor_item` (`99`), `set_equipment` (`104`), `sound` (`120`), `system_chat` (`125`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
+| Clientbound packets | `command_suggestions` (`16`), `commands` (`17`), `container_set_slot` (`21`), `set_cursor_item` (`99`), `set_equipment` (`105`), `sound` (`120`), `system_chat` (`125`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
 
 This document states the command `item`. It states the tree, the slot argument and the slots of
 each holder. It also states the four modes, the count of changed slots, the messages and the
@@ -803,8 +803,11 @@ offline mode.
   the component. `item replace entity @s {type:"contents",component:"bundle_contents",slot_source:{type:"slot_range",slots:"hotbar.1"}} with shulker_box`
   with stone in `hotbar.1` fails with `commands.item.target.failed.known_item`, but the stone gets
   `"minecraft:bundle_contents": []`.
-- **Reason**: a command that fails must not change the world. The new component also changes
-  the stack, for example its stacking with other stone.
+- **Reason**: a write into `contents` that accepts no slot must not add or change a component of
+  that stack. The new component changes the stack, for example its stacking with other stone,
+  but the reply reports no changed slot. This deviation is about one stack only. It does not
+  undo the writes of the same run into other stacks: an overflow (`bundle.md`, BND-SLT-003) can
+  fail the command after such writes, and they stay.
 - **Visible to the client**: yes, in the stack of the slot.
 - **Bug reference**: none.
 - **Test**: a differential test does not compare the stack after a write into `contents` that

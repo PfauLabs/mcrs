@@ -919,7 +919,7 @@ receives the spawn bundle of TRK-SPN-001, with the same network id. The respawne
 ## 10. Equipment sync
 
 **PLD-EQP-001** (`source_suggested`, wire, confidence: high). The packet `set_equipment` (play
-clientbound 104) has these fields:
+clientbound 105) has these fields:
 
 | Field | Type | Value |
 |-------|------|-------|

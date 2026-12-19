@@ -129,7 +129,9 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-out-of-range
         plus its weight is out of range, the run has an overflow (BND-SLT-003).
      3. Else stop. The stack is not used.
   4. When at least one write was accepted, normalize the entries (BND-SLT-002).
-  5. The new value of the component is the list of entries.
+  5. When at least one write was accepted, the new value of the component is the list of
+     entries. When no write was accepted, the component keeps its value, and a stack without the
+     component does not get it (`command-item.md`, CMD-ITEM-DEV-004).
 - **Postconditions:**
   - A new entry has no limit of number. Only the weight limits it.
   - When no write is accepted, and the sequence is not empty, the command `item` fails as
@@ -162,12 +164,21 @@ Confidence: high.
 - **Behavior:** go through the entries in order. For each entry:
   1. Remove an empty entry.
   2. When the entry can stack, find the first later entry with the same item and components. When
-     one exists, that later entry gets the sum of the two counts, and the entry is removed.
-- **Edge cases:** `modify` with `set_count` 1 on the entries `[stone, dirt, stone]` gives
-  `[dirt, 2 stone]`. A refused write on the same entries keeps `[stone, dirt, stone]`.
+     one exists, and the sum of the two counts is not larger than 99, that later entry gets the
+     sum, and the entry is removed. When the sum is larger than 99, the two entries stay
+     (BND-DEV-002).
+- **Postconditions:** each entry has a count in the range of an item template, `1..99`
+  (`item-stack.md`, STK-CNT-001).
+- **Edge cases:**
+  - `modify` with `set_count` 1 on the entries `[stone, dirt, stone]` gives `[dirt, 2 stone]`.
+    A refused write on the same entries keeps `[stone, dirt, stone]`.
+  - Saved contents can weigh more than 1. A `replace` with `air` into the first entry of
+    `[dirt, 40 stone, 40 stone]` gives `[80 stone]`. The same write into
+    `[dirt, 64 stone, 64 stone]` gives `[64 stone, 64 stone]`, because 128 is larger than 99.
 
 Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-fill-stone`,
-`bundle-modify-merge`, `bundle-refused-keeps-order`). Kind: semantic. Confidence: high.
+`bundle-modify-merge`, `bundle-refused-keeps-order`, `bundle-merge-in-limit`). The limit 99 is
+`design` (BND-DEV-002). Kind: semantic. Confidence: high.
 
 ### BND-SLT-003: An overflow during a write
 
@@ -197,7 +208,7 @@ offline mode.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. The steps `bundle-out-of-range-*` give a bundle whose contents have a weight out of range to a player and to a chest, write into its entries, and read the chest with `data get block`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-004, BND-SLT-001 to BND-SLT-003, BND-DEV-001 |
+| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. The steps `bundle-out-of-range-*` give a bundle whose contents have a weight out of range to a player and to a chest, write into its entries, and read the chest with `data get block`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-004, BND-SLT-001 to BND-SLT-003, BND-DEV-001, BND-DEV-002 |
 
 ---
 
@@ -213,6 +224,18 @@ offline mode.
 - **Visible to the client**: yes, in the stack of the slot and in the reply of the command.
 - **Bug reference**: none.
 - **Test**: a differential test does not compare the step `bundle-out-of-range-write` of BND-E1.
+
+### BND-DEV-002: A merge above the count limit of an item template
+
+- **Rule**: BND-SLT-002, step 2.
+- **Reference**: the normalization merges two entries with no limit on the sum. Thus the
+  entries `[dirt, 64 stone, 64 stone]` give one entry of 128 stone after a `replace` with `air`
+  into the first entry. An entry of 128 has no saved form, so the bundle is lost: after the
+  write, `data get block` finds no element at the slot of the bundle.
+- **Reason**: parity is harmful, because the defect destroys a bundle and its entries.
+- **Visible to the client**: yes, in the stack of the slot.
+- **Bug reference**: none.
+- **Test**: a differential test does not compare the step `bundle-merge-over-limit` of BND-E1.
 
 ## Unresolved
 

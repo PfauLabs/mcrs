@@ -100,9 +100,10 @@ Confidence: high.
   equipment write that is not an equipment change has no effect of this section.
 - **Postconditions:**
   - A write of a stack with only a new count is not an equipment change.
-  - The players who track the entity receive the new stack as `player-death.md`, PLD-EQP-004,
-    states it. This is true for each change of the stack, also when it is not an equipment
-    change.
+  - The updates to the players who track the entity follow `player-death.md`, PLD-EQP-004. They
+    do not depend on the checks of this rule, on the sound or on the game event. Thus a write
+    of a new count can give an update. A write that PLD-EQP-004 does not see as a net change,
+    for example a write that a later write of the same tick undoes, gives no update.
 - **Edge cases:** see EQP-CHG-002 and EQP-CHG-003.
 
 Provenance: `black_box_confirmed` for the sound (CMD-ITEM-E1: `sound-player-same`,

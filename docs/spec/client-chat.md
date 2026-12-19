@@ -398,10 +398,11 @@ confirm the four fields.
 
 - **Observer:** the vanilla client and a modified client: the run, the broadcast, the error
   message and the disconnect reason.
-- **Inputs:** a `chat_command_signed` packet from a player with no chat session (CHAT-SES-002).
-  The rule applies when the server sent no `player_chat` with a signature on the connection.
-  This is the case of each player of an offline server. CHAT-CHK-003 states the case of a player
-  with a chat session.
+- **Inputs:** a `chat_command_signed` packet from a player with no chat session (CHAT-SES-002),
+  on a server that does not enforce secure chat (section 0). The rule applies when the server
+  sent no `player_chat` with a signature on the connection. This is the case of each player of
+  an offline server. CHAT-CHK-003 states the case of a player with a chat session, and each
+  packet on a server that enforces secure chat.
 - **Behavior:** the server applies these checks in this order. The first check that fails
   stops the packet, and the command does not run.
   1. **Last seen messages.** The server accepts the fields only when all of these conditions
@@ -501,7 +502,10 @@ a session that passes CHAT-SES-002, step 4.
 
 - **Observer:** the player who sends the packet, and the other players.
 - **Inputs:** a `chat` or a `chat_command_signed` from a player. CHAT-CHK-001 states the case of a
-  `chat_command_signed` from a player with no chat session and an empty window.
+  `chat_command_signed` from a player with no chat session and an empty window, on a server that
+  does not enforce secure chat. On a server that enforces secure chat, this rule applies also to
+  a player with no chat session. Then each message that step 4 checks fails with
+  `chat.disabled.missingProfileKey` (CHAT-CHK-004).
 - **Behavior:** the server applies these checks in this order. The first check that fails stops
   the packet. The message is then not broadcast, and the command does not run.
   1. **Last seen messages.** CHAT-CHK-002, steps 2 to 5.
@@ -532,8 +536,9 @@ a session that passes CHAT-SES-002, step 4.
        2. Else the server checks one message (CHAT-CHK-004). The content is the value of the
           argument with that name. The signature is the signature of the entry. The timestamp,
           the salt and the last seen signatures are the fields of the packet.
-     - After the last entry, each message argument of the parse must have an entry. Else the
-       error is `chat.disabled.invalid_command_signature`. The state does not end.
+       3. After the last entry, each message argument of the parse must have an entry. Else the
+          error is `chat.disabled.invalid_command_signature`. The state does not end. This
+          check applies only to an array that is not empty. An empty array has no such check.
   5. **Result.** `chat` broadcasts the message. `chat_command_signed` runs the command, and a
      message argument gives a player run (`command-say.md`, CMD-SAY-007).
 - **Postconditions:**

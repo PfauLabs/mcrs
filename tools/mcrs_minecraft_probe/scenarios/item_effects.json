@@ -1059,6 +1059,27 @@
       }
     },
     {
+      "id": "bundle-merge-in-limit",
+      "console": {
+        "lines": [
+          "setblock 0 100 6 chest{Items:[{Slot:0b,id:\"minecraft:bundle\",count:1,components:{\"minecraft:bundle_contents\":[{id:\"dirt\"},{id:\"stone\",count:40},{id:\"stone\",count:40}]}}]}",
+          "item replace block 0 100 6 {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"container.0\"}} with air",
+          "data get block 0 100 6 Items[0]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-merge-over-limit",
+      "deviation": "BND-DEV-002",
+      "console": {
+        "lines": [
+          "setblock -3 100 6 chest{Items:[{Slot:0b,id:\"minecraft:bundle\",count:1,components:{\"minecraft:bundle_contents\":[{id:\"dirt\"},{id:\"stone\",count:64},{id:\"stone\",count:64}]}}]}",
+          "item replace block -3 100 6 {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"container.0\"}} with air",
+          "data get block -3 100 6 Items[0]"
+        ]
+      }
+    },
+    {
       "id": "crossbow.setup",
       "console": {
         "lines": [
