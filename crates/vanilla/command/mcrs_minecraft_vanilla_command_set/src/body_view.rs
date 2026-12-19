@@ -6,8 +6,9 @@ use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{IntoText, Text};
@@ -16,7 +17,9 @@ use mcrs_minecraft_text::{IntoText, Text};
 pub struct BodyView<'a> {
     pub entity: Entity,
     pub id: EntityId,
-    pub state: &'a EntityState,
+    pub key: EntityUuid,
+    pub body: &'a BodyState,
+    pub orientation: Option<&'a OrientationState>,
     pub health: Option<&'a HealthState>,
     pub dying: bool,
     pub kind: &'static EntityTypeData,
@@ -25,17 +28,15 @@ pub struct BodyView<'a> {
 
 impl<'a> BodyView<'a> {
     pub fn position(&self) -> DVec3 {
-        self.state.body.position
+        self.body.position
     }
 
     pub fn look(&self) -> Look {
-        if !self.is_living() {
-            return Look::default();
-        }
-        Look {
-            yaw: self.state.orientation.yaw,
-            pitch: self.state.orientation.pitch,
-        }
+        self.orientation
+            .map_or_else(Look::default, |orientation| Look {
+                yaw: orientation.yaw,
+                pitch: orientation.pitch,
+            })
     }
 
     pub fn source(&self) -> SourceMob {
@@ -46,7 +47,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn is_living(&self) -> bool {
-        self.state.is_living()
+        self.orientation.is_some()
     }
 
     pub fn alive(&self) -> bool {
@@ -54,7 +55,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn uuid(&self) -> Uuid {
-        self.state.key.0
+        self.key.0
     }
 
     pub fn entity_type(&self) -> EntityType {

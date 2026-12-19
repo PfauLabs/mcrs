@@ -12,7 +12,7 @@ use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 
@@ -44,7 +44,7 @@ type Targets<'w, 's> = Query<
         Has<Player>,
         Option<&'static Defence>,
     ),
-    Or<(With<MotionState>, With<Transform>)>,
+    Or<(With<StepOutcome>, With<Transform>)>,
 >;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

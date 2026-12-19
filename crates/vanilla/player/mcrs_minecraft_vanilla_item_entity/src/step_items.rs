@@ -10,8 +10,8 @@ use bevy_ecs::system::Single;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -19,6 +19,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
 use mcrs_minecraft_item_entity::merge_due;
+use mcrs_minecraft_motion_state::Age;
 
 const VOID_DEPTH: f64 = 64.0;
 
@@ -35,7 +36,17 @@ pub(crate) struct SteppedItem {
 
 pub(crate) fn step_items(
     mut commands: Commands,
-    mut items: Query<(Entity, &mut ItemEntity, &MotionState, &StepOutcome), With<MotionId>>,
+    mut items: Query<
+        (
+            Entity,
+            &mut ItemEntity,
+            &EntityUuid,
+            &Body,
+            &Age,
+            &StepOutcome,
+        ),
+        With<MotionId>,
+    >,
     dimension: Option<Single<&DimensionTypeConfig, With<Dimension>>>,
     clock: Res<BirthClock>,
     mut stepped: ResMut<Stepped>,
@@ -44,9 +55,8 @@ pub(crate) fn step_items(
     let floor = dimension.map_or(f64::NEG_INFINITY, |config| {
         f64::from(config.min_y) - VOID_DEPTH
     });
-    for (stack, mut item, state, outcome) in &mut items {
-        let state = &state.0;
-        let position = state.body.position;
+    for (stack, mut item, key, body, age, outcome) in &mut items {
+        let position = body.state().position;
         let before = if outcome.is_of(clock.0) {
             outcome.start
         } else {
@@ -59,9 +69,9 @@ pub(crate) fn step_items(
         item.count_down();
         stepped.0.push(SteppedItem {
             stack,
-            key: state.key,
+            key: *key,
             position,
-            merges: merge_due(state.age, block_at(before) != block_at(position)),
+            merges: merge_due(age.get(), block_at(before) != block_at(position)),
         });
     }
     stepped.0.sort_unstable_by_key(|item| item.key);

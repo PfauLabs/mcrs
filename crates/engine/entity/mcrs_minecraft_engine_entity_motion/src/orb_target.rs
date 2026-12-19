@@ -3,9 +3,10 @@ use bevy_ecs::component::Component;
 use bevy_ecs::system::Populated;
 use bevy_ecs::world::Ref;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_motion_state::Age;
+
+use crate::Body;
 
 const STEPS: u8 = 3;
 const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
@@ -55,14 +56,13 @@ impl OrbTarget {
     }
 }
 
-pub(crate) fn step_orb_targets(mut orbs: Populated<(Ref<Age>, &mut MotionState, &mut OrbTarget)>) {
-    for (age, state, mut orb) in &mut orbs {
+pub(crate) fn step_orb_targets(mut orbs: Populated<(Ref<Age>, &mut Body, &mut OrbTarget)>) {
+    for (age, body, mut orb) in &mut orbs {
         if !ticked(&age) || !orb.is_active() {
             continue;
         }
-        let next = orb.step(state.0.body.position);
-        state
-            .map_unchanged(|state| &mut state.0.body.position)
+        let next = orb.step(body.state().position);
+        body.map_unchanged(|body| &mut body.step().position)
             .set_if_neq(next);
     }
 }

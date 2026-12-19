@@ -15,11 +15,14 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobExtras;
 use mcrs_minecraft_engine_mob::MobIndex;
@@ -41,7 +44,7 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_protocol_field::Hand;
@@ -172,11 +175,12 @@ fn ticks(scene: &mut TestScene, count: usize) -> Vec<Seen> {
 fn hurt(scene: &mut TestScene, pig: Entity, amount: f32) {
     let tick = scene.tick;
     let world = scene.app.world_mut();
-    let state = world.get::<MotionState>(pig).expect("a body").0;
+    let key = *world.get::<EntityUuid>(pig).expect("a key");
+    let body = *world.get::<Body>(pig).expect("a body").state();
     let target = HitTarget {
         entity: pig,
-        key: state.key,
-        position: state.body.position,
+        key,
+        position: body.position,
     };
     world.resource_mut::<PendingHits>().push(
         target,
@@ -199,12 +203,12 @@ fn swing(scene: &mut TestScene, pig: Entity, spec: MobSwingSpec) -> bool {
     let tick = scene.tick;
     let world = scene.app.world_mut();
     world.resource_scope(|world, mut changes: bevy_ecs::world::Mut<MobChanges>| {
-        let state = world.get::<MotionState>(pig).expect("pig state").0;
+        let gait = world.get::<Gait>(pig).map(|gait| *gait.state());
         let dying = world.get::<Dying>(pig).map(|dying| *dying.state());
         let mut tracker = world.get_mut::<MobSwing>(pig).expect("pig swing");
         swing_mob(
             pig,
-            &state,
+            gait.as_ref(),
             dying.as_ref(),
             &mut tracker,
             &mut changes,
@@ -401,19 +405,20 @@ fn drop_item(scene: &mut TestScene) -> Entity {
         position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
         ..BodyState::default()
     };
-    let item = scene
-        .app
-        .world_mut()
+    let world = scene.app.world_mut();
+    let item = world
         .spawn((
-            MotionState(EntityState::other(EntityUuid::from_u128(7), body)),
             EntityUuid::from_u128(7),
             MotionKind(MotionRow::item()),
+            Age::new(0),
             Appearance {
                 kind: &EntityTypeData::ITEM,
                 look: SpawnLook::Mob(MobLooks::default()),
             },
         ))
         .id();
+    spawn_body(world.commands().entity(item), BodyStart::other(body));
+    world.flush();
     tick(scene);
     item
 }

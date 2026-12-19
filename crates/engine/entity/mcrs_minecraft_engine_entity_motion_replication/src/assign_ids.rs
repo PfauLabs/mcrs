@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Has;
 use bevy_ecs::query::With;
 use bevy_ecs::query::Without;
 use bevy_ecs::resource::Resource;
@@ -7,9 +8,9 @@ use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 
 use crate::Appearance;
 use crate::SpawnOrder;
@@ -22,7 +23,8 @@ pub(crate) struct Assigned(pub(crate) Vec<Release>);
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Release {
     pub(crate) subject: Subject,
-    pub(crate) state: EntityState,
+    pub(crate) body: BodyState,
+    pub(crate) orientation: Option<OrientationState>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -30,13 +32,14 @@ pub(crate) struct Newcomer {
     order: Option<SpawnOrder>,
     index: usize,
     entity: Entity,
-    state: EntityState,
+    body: BodyState,
+    orientation: Option<OrientationState>,
 }
 
 pub(crate) fn assign_ids(
     mut commands: Commands,
     pending: Query<
-        (Entity, &MotionState, Option<&SpawnOrder>),
+        (Entity, &Body, &Orientation, Has<Gait>, Option<&SpawnOrder>),
         (With<Appearance>, Without<MotionId>),
     >,
     mut ids: ResMut<CellEntityIds>,
@@ -44,12 +47,13 @@ pub(crate) fn assign_ids(
     mut batch: Local<Vec<Newcomer>>,
 ) {
     batch.clear();
-    for (index, (entity, state, order)) in pending.iter().enumerate() {
+    for (index, (entity, body, orientation, living, order)) in pending.iter().enumerate() {
         batch.push(Newcomer {
             order: order.copied(),
             index,
             entity,
-            state: state.0,
+            body: *body.state(),
+            orientation: living.then(|| *orientation.state()),
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
@@ -65,7 +69,8 @@ pub(crate) fn assign_ids(
             .try_remove::<(MotionHold, SpawnOrder)>();
         assigned.0.push(Release {
             subject: Subject { id, entity },
-            state: newcomer.state,
+            body: newcomer.body,
+            orientation: newcomer.orientation,
         });
     }
 }

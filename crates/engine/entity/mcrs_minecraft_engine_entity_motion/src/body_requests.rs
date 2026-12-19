@@ -10,21 +10,26 @@ use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyTeleport;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_entity_key::RequestRun;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+
+use crate::Body;
+use crate::NoGravity;
+use crate::Rest;
 
 #[derive(Debug, Default)]
 pub(crate) struct RequestBuffer {
     run: RequestRun<BodyRequest>,
     waiting: Vec<BodyRequest>,
 }
+
+type Targets<'w, 's> =
+    Query<'w, 's, Option<(&'static mut Body, &'static mut NoGravity, &'static mut Rest)>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CallPoint {
@@ -35,7 +40,7 @@ enum CallPoint {
 pub(crate) fn apply_early_body_requests(
     messages: ResMut<Messages<BodyRequest>>,
     buffer: Local<RequestBuffer>,
-    states: Query<Option<&mut MotionState>>,
+    states: Targets,
     movers: ResMut<Movers>,
 ) {
     apply_requests(CallPoint::Earlier, messages, buffer, states, movers);
@@ -44,7 +49,7 @@ pub(crate) fn apply_early_body_requests(
 pub(crate) fn apply_body_requests(
     messages: ResMut<Messages<BodyRequest>>,
     buffer: Local<RequestBuffer>,
-    states: Query<Option<&mut MotionState>>,
+    states: Targets,
     movers: ResMut<Movers>,
 ) {
     apply_requests(CallPoint::Last, messages, buffer, states, movers);
@@ -54,7 +59,7 @@ fn apply_requests(
     call_point: CallPoint,
     mut messages: ResMut<Messages<BodyRequest>>,
     mut buffer: Local<RequestBuffer>,
-    mut states: Query<Option<&mut MotionState>>,
+    mut states: Targets,
     mut movers: ResMut<Movers>,
 ) {
     let RequestBuffer { run, waiting } = &mut *buffer;
@@ -64,7 +69,7 @@ fn apply_requests(
         let Ok(state) = states.get_mut(target) else {
             continue;
         };
-        let Some(mut state) = state else {
+        let Some((mut body, mut no_gravity, mut rest)) = state else {
             match call_point {
                 CallPoint::Earlier => waiting.extend(group.copied()),
                 CallPoint::Last => waiting.extend(
@@ -78,21 +83,19 @@ fn apply_requests(
             }
             continue;
         };
-        let state = &mut state.0;
         for request in group {
-            apply(state, request.write);
+            match request.write {
+                BodyWrite::NoGravity(state) => no_gravity.set(state),
+                write => {
+                    let next = pending_body(*body.state(), [write]);
+                    *body.step() = next;
+                }
+            }
         }
-        state.rest = RestState::Awake;
+        *rest.step() = RestState::Awake;
         movers.push(target);
     }
     messages.write_batch(waiting.drain(..));
-}
-
-fn apply(state: &mut EntityState, write: BodyWrite) {
-    match write {
-        BodyWrite::NoGravity(no_gravity) => state.no_gravity = no_gravity,
-        write => state.body = pending_body(state.body, [write]),
-    }
 }
 
 #[must_use]

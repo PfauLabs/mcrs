@@ -5,9 +5,9 @@ use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_engine_entity_motion::{OrbTarget, PendingBodies};
+use mcrs_minecraft_engine_entity_motion::{Body, OrbTarget, PendingBodies};
 use mcrs_minecraft_engine_entity_motion_state::{
-    BodyRequest, BodyTeleport, BodyWrite, MotionState, RequestAttempt,
+    BodyRequest, BodyTeleport, BodyWrite, RequestAttempt,
 };
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -340,7 +340,7 @@ pub(crate) struct MovedEntity {
     entity: Entity,
     pub(crate) client: &'static ClientEntity,
     pub(crate) motion: &'static mut Motion,
-    body: Option<&'static MotionState>,
+    body: Option<&'static Body>,
     orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: Option<&'static mut TrackedVelocity>,
 }
@@ -365,8 +365,8 @@ impl MovedEntityItem<'_, '_> {
     }
 
     fn request(&self, write: BodyWrite, bodies: &mut BodyRequests) {
-        if let Some(MotionState(state)) = self.body {
-            bodies.pending.push(self.entity, state.body, write);
+        if let Some(body) = self.body {
+            bodies.pending.push(self.entity, *body.state(), write);
         }
         bodies.messages.write(BodyRequest {
             target: self.entity,
@@ -378,8 +378,8 @@ impl MovedEntityItem<'_, '_> {
 
     pub(crate) fn current(&self, bodies: &BodyRequests) -> Placement {
         let current = self.motion.current;
-        self.body.map_or(current, |MotionState(state)| {
-            let body = bodies.pending.body(self.entity, state.body);
+        self.body.map_or(current, |body| {
+            let body = bodies.pending.body(self.entity, *body.state());
             Placement::new(body.position, current.yaw, current.pitch)
         })
     }

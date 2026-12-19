@@ -1,10 +1,14 @@
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Rest;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
+use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, RequestOrder, TileKey};
 use mcrs_minecraft_entity_tick::RestState;
 
 use mcrs_minecraft_item_entity::Cause;
@@ -289,15 +293,18 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
         },
     );
     run_publishing(&mut app, 100);
-    let rest = app.world().get::<MotionState>(item).expect("a motion").0;
-    assert!(matches!(rest.rest, RestState::Resting(_)), "the item rests");
-    let rest = rest.body;
-    app.world_mut()
-        .get_mut::<MotionState>(item)
-        .expect("a motion")
-        .0
-        .body
-        .velocity = DVec3::new(0.1, 0.0, 0.0);
+    let resting = |app: &bevy_app::App| {
+        (app.world().get::<Rest>(item))
+            .is_some_and(|rest| matches!(rest.state(), RestState::Resting(_)))
+    };
+    assert!(resting(&app), "the item rests");
+    let rest = *app.world().get::<Body>(item).expect("a motion").state();
+    app.world_mut().write_message(BodyRequest {
+        target: item,
+        order: RequestOrder::Arrival,
+        write: BodyWrite::Velocity(DVec3::new(0.1, 0.0, 0.0)),
+        attempt: RequestAttempt::First,
+    });
 
     let woken = run_publishing(&mut app, 1);
 
@@ -317,11 +324,7 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
     );
 
     run_publishing(&mut app, 100);
-    let rest = app.world().get::<MotionState>(item).expect("a motion").0;
-    assert!(
-        matches!(rest.rest, RestState::Resting(_)),
-        "the item rests again"
-    );
+    assert!(resting(&app), "the item rests again");
     let silent = run_publishing(&mut app, 40);
     assert!(
         silent.is_empty(),

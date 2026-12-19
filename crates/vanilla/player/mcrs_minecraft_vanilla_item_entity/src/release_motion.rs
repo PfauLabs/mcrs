@@ -4,11 +4,12 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
+use mcrs_minecraft_engine_entity_motion::{Body, NoGravity, Orientation, Rest, Travel};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_entity::ItemEntity;
 
@@ -28,9 +29,16 @@ pub(crate) fn release_motion(
     {
         released.0.push(Release { id: id.0, tile });
     }
-    commands
-        .entity(replaced.entity)
-        .try_remove::<(MotionState, MotionKind, Appearance)>();
+    commands.entity(replaced.entity).try_remove::<(
+        Body,
+        Orientation,
+        NoGravity,
+        Travel,
+        Rest,
+        StepOutcome,
+        MotionKind,
+        Appearance,
+    )>();
 }
 
 pub(crate) fn forget_item_values(removed: On<Remove<Dropped>>, mut commands: Commands) {

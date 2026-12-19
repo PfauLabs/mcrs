@@ -7,10 +7,11 @@ use mcrs_minecraft_client_session::ClientPhysicsTables;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_stack_wire::WireStack;
 use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
@@ -85,13 +86,14 @@ fn add_at(client: &mut Client, id: i32, kind: EntityType, position: DVec3, veloc
     client.receive(packet);
 }
 
-fn motion(client: &Client, id: i32) -> MotionState {
+fn motion(client: &Client, id: i32) -> BodyState {
     let entity = client.entity(id).expect("the entity was added");
     *client
         .app
         .world()
-        .get::<MotionState>(entity)
+        .get::<Body>(entity)
         .expect("a simulated entity has a motion")
+        .state()
 }
 
 fn ticks(client: &mut Client, count: u32) {
@@ -131,7 +133,7 @@ fn an_item_and_a_falling_block_fall_between_updates_and_rest_on_the_floor() {
     for (tick, y) in expected.into_iter().enumerate() {
         client.tick();
         for id in [ITEM, FALLING_BLOCK] {
-            let body = motion(&client, id).0.body;
+            let body = motion(&client, id);
             assert!(
                 (body.position.y - y).abs() < 1e-12,
                 "{id}: tick {}: y {} is not {y}",
@@ -148,7 +150,7 @@ fn an_item_and_a_falling_block_fall_between_updates_and_rest_on_the_floor() {
 
     ticks(&mut client, 100);
     for id in [ITEM, FALLING_BLOCK] {
-        let body = motion(&client, id).0.body;
+        let body = motion(&client, id);
         assert_eq!(
             body.position,
             DVec3::new(8.5, 1.0, 8.5),
@@ -255,9 +257,9 @@ fn an_item_without_gravity_stays_in_the_air_until_the_server_gives_it_back() {
         NO_GRAVITY_ENTRY,
         MetaDataValue::Boolean(true),
     );
-    let start = motion(&client, ITEM).0.body.position;
+    let start = motion(&client, ITEM).position;
     ticks(&mut client, 10);
-    assert_eq!(motion(&client, ITEM).0.body.position, start);
+    assert_eq!(motion(&client, ITEM).position, start);
 
     set_entry(
         &mut client,
@@ -266,14 +268,14 @@ fn an_item_without_gravity_stays_in_the_air_until_the_server_gives_it_back() {
         MetaDataValue::Boolean(false),
     );
     ticks(&mut client, 10);
-    let fallen = motion(&client, ITEM).0.body.position;
+    let fallen = motion(&client, ITEM).position;
     assert!(fallen.y < start.y - 0.1, "the item falls: {fallen}");
 }
 
 #[test]
 fn a_resting_item_falls_when_the_block_under_it_goes_away() {
     let mut client = item_resting_on_the_floor();
-    assert_eq!(motion(&client, ITEM).0.body.position.y, 1.0);
+    assert_eq!(motion(&client, ITEM).position.y, 1.0);
 
     let world = client.app.world_mut();
     world
@@ -282,7 +284,7 @@ fn a_resting_item_falls_when_the_block_under_it_goes_away() {
     world.write_message(ColumnChange::Reblocked(FLOOR, BlockStateId::AIR));
     ticks(&mut client, 4);
 
-    let body = motion(&client, ITEM).0.body;
+    let body = motion(&client, ITEM);
     assert!(
         body.position.y < 1.0,
         "the item falls: y {}",
@@ -311,8 +313,8 @@ fn an_orb_target_moves_with_the_step_of_the_orb() {
         DVec3::ZERO,
     );
     ticks(&mut client, 4);
-    let control_at_update = motion(&client, CONTROL).0.body.position;
-    let target = motion(&client, ORB).0.body.position + DVec3::new(0.0, 0.5, 1.0);
+    let control_at_update = motion(&client, CONTROL).position;
+    let target = motion(&client, ORB).position + DVec3::new(0.0, 0.5, 1.0);
     client.receive(ClientboundEntityPositionSync {
         entity_id: VarInt(ORB),
         position: PositionPath::Linear(target),
@@ -321,9 +323,9 @@ fn an_orb_target_moves_with_the_step_of_the_orb() {
         on_ground: false,
     });
     ticks(&mut client, 3);
-    let fallen = motion(&client, CONTROL).0.body.position - control_at_update;
+    let fallen = motion(&client, CONTROL).position - control_at_update;
     assert!(fallen.y < -0.1, "the orbs fall: {fallen}");
-    let orb = motion(&client, ORB).0.body.position;
+    let orb = motion(&client, ORB).position;
     assert!(
         orb.distance(target + fallen) < 1e-9,
         "the orb reaches the target moved by its own fall: {orb} != {}",
@@ -343,9 +345,9 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
         velocity,
     );
     set_type_entry(&mut client, ITEM, MetaDataValue::Slot(stack(1)));
-    let before = motion(&client, ITEM).0.body;
+    let before = motion(&client, ITEM);
     ticks(&mut client, 5);
-    let after = motion(&client, ITEM).0.body;
+    let after = motion(&client, ITEM);
     assert_eq!(
         (after.position, after.velocity),
         (before.position, before.velocity)
@@ -372,9 +374,9 @@ fn an_item_moves_into_a_column_that_is_not_loaded_as_into_air() {
         );
         set_type_entry(&mut client, id, MetaDataValue::Slot(stack(1)));
     }
-    let start = [ITEM, CONTROL].map(|id| motion(&client, id).0.body.position);
+    let start = [ITEM, CONTROL].map(|id| motion(&client, id).position);
     client.tick();
-    let [edge, control] = [ITEM, CONTROL].map(|id| motion(&client, id).0.body.position);
+    let [edge, control] = [ITEM, CONTROL].map(|id| motion(&client, id).position);
     assert!(
         edge.x > 16.0,
         "the item enters the column that is not loaded: {edge}"

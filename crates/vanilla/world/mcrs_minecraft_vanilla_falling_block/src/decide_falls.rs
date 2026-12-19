@@ -9,11 +9,11 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig, GameRules};
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_falling_block::AfterMove;
 use mcrs_minecraft_falling_block::EntityDrops;
 use mcrs_minecraft_falling_block::Fall;
@@ -26,6 +26,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
+use mcrs_minecraft_motion_state::{Age, BodyState};
 use mcrs_minecraft_vanilla_block_place::Spot;
 use mcrs_minecraft_vanilla_block_place::replaceable;
 use mcrs_minecraft_volume::BlockVolume;
@@ -47,7 +48,7 @@ struct Touchdown {
 
 pub(crate) fn decide_falls(
     mut commands: Commands,
-    falls: Query<(Entity, &Falling, &MotionState, &StepOutcome)>,
+    falls: Query<(Entity, &Falling, &EntityUuid, &Body, &Age, &StepOutcome)>,
     dimension: Single<(Entity, &DimensionTypeConfig), With<Dimension>>,
     world: WorldView,
     rules: Res<FallingBlockRules>,
@@ -75,10 +76,19 @@ pub(crate) fn decide_falls(
         },
         entity_drops: entity_drops(game_rules.as_deref()),
     };
-    for (entity, Falling(fall), MotionState(motion), outcome) in &falls {
+    for (entity, Falling(fall), key, body, age, outcome) in &falls {
         if outcome.is_of(clock.0)
-            && let Some(touchdown) =
-                tick.after_move(commands.reborrow(), entity, fall, motion, outcome)
+            && let Some(touchdown) = tick.after_move(
+                commands.reborrow(),
+                entity,
+                fall,
+                Fallen {
+                    key: *key,
+                    body: body.state(),
+                    age: age.get(),
+                },
+                outcome,
+            )
         {
             tick.land(commands.reborrow(), touchdown);
         }
@@ -91,6 +101,12 @@ pub(crate) fn entity_drops(game_rules: Option<&GameRules>) -> EntityDrops {
     } else {
         EntityDrops::Off
     }
+}
+
+struct Fallen<'a> {
+    key: EntityUuid,
+    body: &'a BodyState,
+    age: u32,
 }
 
 struct Tick<'a, S> {
@@ -107,7 +123,7 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         mut commands: Commands<'_, '_>,
         entity: Entity,
         fall: &Fall,
-        motion: &EntityState,
+        motion: Fallen<'_>,
         outcome: &StepOutcome,
     ) -> Option<Touchdown> {
         let body = motion.body;

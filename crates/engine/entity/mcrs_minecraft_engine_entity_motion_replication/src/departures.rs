@@ -5,7 +5,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
@@ -30,7 +30,7 @@ pub(crate) enum DepartureKind {
 pub(crate) struct Departures(pub(crate) Vec<Departure>);
 
 pub(crate) fn depart(
-    removed: On<Remove<MotionState>>,
+    removed: On<Remove<Body>>,
     mut entities: Query<(&MotionId, &mut PublishedTile, Has<Mob>)>,
     mut departures: ResMut<Departures>,
     mut commands: Commands,

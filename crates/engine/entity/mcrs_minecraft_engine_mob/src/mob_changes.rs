@@ -4,7 +4,9 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 
@@ -25,19 +27,8 @@ impl MobChanges {
         &self.swings
     }
 
-    pub fn push_spawned(
-        &mut self,
-        entity: Entity,
-        id: EntityId,
-        start: EntityState,
-        health: HealthState,
-    ) {
-        self.spawned.push(Spawned {
-            entity,
-            id,
-            start,
-            health,
-        });
+    pub fn push_spawned(&mut self, spawned: Spawned) {
+        self.spawned.push(spawned);
     }
 
     pub fn push_swing(
@@ -61,8 +52,31 @@ impl MobChanges {
 pub struct Spawned {
     pub entity: Entity,
     pub id: EntityId,
-    pub start: EntityState,
+    pub key: EntityUuid,
+    pub body: BodyState,
+    pub orientation: OrientationState,
     pub health: HealthState,
+}
+
+impl Spawned {
+    #[must_use]
+    pub const fn new(
+        entity: Entity,
+        id: EntityId,
+        key: EntityUuid,
+        body: BodyState,
+        orientation: OrientationState,
+        health: HealthState,
+    ) -> Self {
+        Self {
+            entity,
+            id,
+            key,
+            body,
+            orientation,
+            health,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

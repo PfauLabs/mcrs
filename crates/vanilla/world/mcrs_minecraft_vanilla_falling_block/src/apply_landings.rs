@@ -12,7 +12,7 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
 use mcrs_minecraft_engine_dimension::{Dimension, GameRules};
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_falling_block::LandingEvent;
@@ -63,7 +63,7 @@ impl Claim {
 
 pub(crate) fn apply_landings(
     mut commands: Commands,
-    landed: Query<(Entity, &Landed, &Falling, &MotionState)>,
+    landed: Query<(Entity, &Landed, &Falling, &EntityUuid, &Body)>,
     dimension: Single<Entity, With<Dimension>>,
     rules: Res<FallingBlockRules>,
     definitions: Res<Blocks>,
@@ -73,10 +73,10 @@ pub(crate) fn apply_landings(
     mut kept: Local<Vec<Kept>>,
 ) {
     kept.clear();
-    for (entity, Landed { target, .. }, _, MotionState(motion)) in &landed {
+    for (entity, Landed { target, .. }, _, key, _) in &landed {
         kept.push(Kept {
             target: *target,
-            key: motion.key,
+            key: *key,
             entity,
         });
     }
@@ -84,7 +84,7 @@ pub(crate) fn apply_landings(
     let entity_drops = entity_drops(game_rules.as_deref());
     let mut claim: Option<Claim> = None;
     for Kept { entity, .. } in &kept {
-        let Ok((entity, Landed { landing, target }, Falling(falling_block), MotionState(motion))) =
+        let Ok((entity, Landed { landing, target }, Falling(falling_block), key, body)) =
             landed.get(*entity)
         else {
             continue;
@@ -95,7 +95,7 @@ pub(crate) fn apply_landings(
             }
             _ => *landing,
         };
-        let position = motion.body.position;
+        let position = body.state().position;
         match landing.outcome {
             LandingOutcome::Wait => {
                 commands.entity(entity).remove::<Landed>();
@@ -121,7 +121,7 @@ pub(crate) fn apply_landings(
                     &definitions,
                     carried,
                     position,
-                    motion.key,
+                    *key,
                 );
             }
         }

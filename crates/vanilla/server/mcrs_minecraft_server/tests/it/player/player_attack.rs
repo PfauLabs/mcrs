@@ -10,7 +10,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::{MotionState, Movers};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
@@ -670,10 +671,9 @@ fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
     arena
         .server
         .world()
-        .get::<MotionState>(pig)
+        .get::<Body>(pig)
         .unwrap()
-        .0
-        .body
+        .state()
         .velocity
 }
 
@@ -699,7 +699,7 @@ fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
     pace.begin_tick();
     arena.server.app.insert_resource(pace);
     let _ = arena.server.ticks_all(2);
-    let body = |arena: &mut Arena| arena.server.world().get::<MotionState>(pig).unwrap().0.body;
+    let body = |arena: &mut Arena| *arena.server.world().get::<Body>(pig).unwrap().state();
     let before = body(&mut arena);
 
     arena.server.queue(

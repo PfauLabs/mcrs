@@ -8,22 +8,22 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -60,7 +60,7 @@ pub(crate) fn spawn_motions(
     mut commands: Commands,
     pending: Populated<
         (Entity, &Dropped, Option<&Launching>, Option<&FixedKey>),
-        (With<Kind>, Without<MotionState>),
+        (With<Kind>, Without<Body>),
     >,
     births: EntityBirths,
     mut sequences: Local<BirthSequences>,
@@ -108,11 +108,9 @@ pub(crate) fn spawn_motions(
             velocity: start.velocity,
             ..BodyState::default()
         };
-        let mut state = EntityState::other(key, body);
-        state.phase = key.phase_offset();
         let motion = (
-            MotionState(state),
             key,
+            Age::new(0),
             MotionKind(motion_row()),
             Appearance {
                 kind: &EntityTypeData::ITEM,
@@ -125,6 +123,7 @@ pub(crate) fn spawn_motions(
             Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
             None => entity.insert(motion),
         };
+        spawn_body(entity.reborrow(), BodyStart::other(body));
         entity.insert_if_new(ItemEntity::default());
     }
 }

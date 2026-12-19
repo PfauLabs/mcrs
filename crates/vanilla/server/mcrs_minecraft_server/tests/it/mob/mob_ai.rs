@@ -53,7 +53,7 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) {
 fn pig_positions(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.state.body.position)
+        .map(|mob| mob.body.position)
         .collect()
 }
 
@@ -162,7 +162,7 @@ fn a_drown_hit_each_80_ticks_keeps_a_pig_strolling_without_a_panic() {
     let velocity = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| mob.state.body.velocity)
+            .map(|mob| mob.body.velocity)
             .collect::<Vec<DVec3>>()
     };
     let resting = velocity(&mut server);
@@ -207,7 +207,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let positions = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| (mob.id, mob.mob.kind.entity_type, mob.state.body.position))
+            .map(|mob| (mob.id, mob.mob.kind.entity_type, mob.body.position))
             .collect::<Vec<_>>()
     };
     let rested = positions(&mut server);

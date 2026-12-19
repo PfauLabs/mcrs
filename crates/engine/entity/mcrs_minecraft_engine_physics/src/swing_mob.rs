@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_damage::DyingState;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_swing::SwingModifiers;
@@ -42,14 +42,14 @@ impl MobSwingSpec {
 
 pub fn swing_mob(
     entity: Entity,
-    state: &EntityState,
+    gait: Option<&GaitState>,
     dying: Option<&DyingState>,
     swing: &mut MobSwing,
     changes: &mut MobChanges,
     spec: MobSwingSpec,
     tick: u64,
 ) -> bool {
-    if !state.is_living() {
+    if gait.is_none() {
         return false;
     }
     if dying.is_some_and(|dying| dying.death_time >= CORPSE_REMOVAL_TICKS) {
@@ -70,19 +70,6 @@ pub fn swing_mob(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::DVec3;
-    use mcrs_minecraft_entity_key::EntityUuid;
-    use mcrs_minecraft_motion_state::BodyState;
-
-    fn living_state() -> EntityState {
-        EntityState::living(
-            EntityUuid::from_u128(1),
-            BodyState {
-                position: DVec3::new(3.5, 64.0, 3.5),
-                ..BodyState::default()
-            },
-        )
-    }
 
     fn dying_state(death_time: u8) -> DyingState {
         DyingState { death_time }
@@ -91,26 +78,27 @@ mod tests {
     #[test]
     fn swing_mob_checks_living_and_corpse_removal_eligibility() {
         let entity = Entity::from_raw_u32(7).expect("entity");
-        let non_living = EntityState::other(EntityUuid::from_u128(2), BodyState::default());
-        let living = living_state();
+        let gait = GaitState::default();
+        let non_living = None;
+        let living = Some(&gait);
         let default_spec = MobSwingSpec::new(Hand::Main, SwingAnimationKind::Whack, 6);
         let removed = dying_state(CORPSE_REMOVAL_TICKS);
         let dying = dying_state(CORPSE_REMOVAL_TICKS - 1);
         let cases = [
-            (&non_living, None, false, "non-living state must not swing"),
+            (non_living, None, false, "non-living state must not swing"),
             (
-                &living,
+                living,
                 Some(&removed),
                 false,
                 "a mob at corpse removal must not swing",
             ),
             (
-                &living,
+                living,
                 Some(&dying),
                 true,
                 "a dying mob swings until corpse removal",
             ),
-            (&living, None, true, "a living mob can swing"),
+            (living, None, true, "a living mob can swing"),
         ];
         for (state, dying, expected, reason) in cases {
             let mut swing = MobSwing::default();
@@ -135,7 +123,8 @@ mod tests {
     #[test]
     fn swing_mob_enforces_cooldown_and_modifier_scaling() {
         let entity = Entity::from_raw_u32(7).expect("entity");
-        let living = living_state();
+        let gait = GaitState::default();
+        let living = Some(&gait);
         let mut swing = MobSwing::default();
         let mut changes = MobChanges::default();
         let default_spec = MobSwingSpec::new(Hand::Main, SwingAnimationKind::Whack, 6);
@@ -143,13 +132,13 @@ mod tests {
             .with_modifiers(SwingModifiers::from_effects([("minecraft:haste", 2)]));
 
         assert!(
-            swing_mob(entity, &living, None, &mut swing, &mut changes, haste, 10),
+            swing_mob(entity, living, None, &mut swing, &mut changes, haste, 10),
             "alive mob starts swing"
         );
         assert!(
             !swing_mob(
                 entity,
-                &living,
+                living,
                 None,
                 &mut swing,
                 &mut changes,
@@ -161,7 +150,7 @@ mod tests {
         assert!(
             !swing_mob(
                 entity,
-                &living,
+                living,
                 None,
                 &mut swing,
                 &mut changes,
@@ -173,7 +162,7 @@ mod tests {
         assert!(
             swing_mob(
                 entity,
-                &living,
+                living,
                 None,
                 &mut swing,
                 &mut changes,

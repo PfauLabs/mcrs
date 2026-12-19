@@ -13,13 +13,20 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
+use mcrs_minecraft_entity_tick::LivingMoving;
+use mcrs_minecraft_entity_tick::MovePath;
+use mcrs_minecraft_entity_tick::Moving;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 
@@ -35,7 +42,14 @@ use fixture::start_state;
 struct Simulated<'a> {
     recorded: &'a Recorded,
     row: MotionRow,
-    state: EntityState,
+    body: BodyState,
+    gait: GaitState,
+    travel: TravelState,
+    no_gravity: bool,
+    age: u32,
+    phase: u8,
+    rest: RestState,
+    path: MovePath,
     attributes: MotionAttributes,
     effects: MotionEffects,
     failure: Failure,
@@ -79,13 +93,28 @@ fn replay(
             };
             let own = grid_row(entity, index);
             actions.clear();
-            let mut moving =
-                entity
-                    .state
-                    .moving(&entity.row, None, entity.attributes, Liveness::Alive);
-            if let Some(living) = moving.living.as_mut() {
-                living.effects = entity.effects;
-            }
+            let living = entity.row.category.is_living();
+            let orientation = OrientationState::default();
+            let moving = Moving {
+                key: EntityUuid::from_u128(0),
+                kind: &entity.row,
+                body: &mut entity.body,
+                age: entity.age,
+                phase: entity.phase,
+                last_path: &mut entity.path,
+                rest: &mut entity.rest,
+                no_gravity: entity.no_gravity,
+                living: living.then_some(LivingMoving {
+                    steering: None,
+                    gait: &mut entity.gait,
+                    orientation: &orientation,
+                    attributes: entity.attributes,
+                    effects: entity.effects,
+                    travel: entity.travel,
+                    walks_on_powder_snow: false,
+                    liveness: Liveness::Alive,
+                }),
+            };
             tick_entity(view, SERVER, moving, true, &mut actions, &mut scratch);
             if let Some(own) = own {
                 let stream = KeyedStream::new(&own.key, tick as u64);
@@ -94,12 +123,12 @@ fn replay(
                     &own,
                     &rules,
                     &stream,
-                    &mut entity.state.body.velocity,
+                    &mut entity.body.velocity,
                     &mut scratch,
                 );
             }
-            entity.state.age = entity.state.age.wrapping_add(1);
-            entity.failure = compare(&entity.state.body, &expected).map(|text| (tick, text));
+            entity.age = entity.age.wrapping_add(1);
+            entity.failure = compare(&entity.body, &expected).map(|text| (tick, text));
         }
     }
 }
@@ -109,8 +138,8 @@ fn grid_row(entity: &Simulated<'_>, index: usize) -> Option<GridRow> {
         let id = EntityId(index as u64 + 1);
         let width = entity.row.dimensions.width;
         GridRow {
-            position: entity.state.body.position,
-            previous: entity.state.body.position,
+            position: entity.body.position,
+            previous: entity.body.position,
             half_width: width / 2.0,
             height: entity.row.dimensions.height,
             key: EntityUuid::from_u128(u128::from(index as u32)),
@@ -165,12 +194,18 @@ fn server_entities_follow_the_vanilla_fixtures() {
                 let mut entities: Vec<Simulated<'_>> = fixture::simulated(&fixture)
                     .filter_map(|(recorded, row)| {
                         let first = recorded.ticks.first().copied().flatten()?;
-                        let key = EntityUuid::from_u128(0);
-                        let start = start_state(recorded, &row, key, &first, phase);
+                        let start = start_state(recorded, &row, &first);
                         Some(Simulated {
                             recorded,
                             row,
-                            state: start.state,
+                            body: start.body,
+                            gait: GaitState::default(),
+                            travel: start.travel,
+                            no_gravity: start.no_gravity,
+                            age: 0,
+                            phase,
+                            rest: RestState::Awake,
+                            path: MovePath::at(start.body.position),
                             attributes: start
                                 .instances
                                 .as_ref()

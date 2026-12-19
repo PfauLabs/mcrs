@@ -11,8 +11,8 @@ use mcrs_voxel::{BlockStateId, SectionPos};
 use crate::add_entity_data::AddEntityData;
 use crate::fuse::Fuse;
 use crate::item_entity_stack::ItemEntityStack;
-use crate::motion_tick::MotionTick;
 use crate::network_entities::NetworkEntities;
+use mcrs_minecraft_engine_entity_motion::MotionTick;
 
 const BELOW_WORLD: f64 = 64.0;
 
@@ -36,7 +36,7 @@ pub(crate) fn remove_spent_entities(
         .map(|extent| f64::from(extent.min_section_y()) * SectionPos::SIZE as f64 - BELOW_WORLD);
     let below_world = |outcome: &StepOutcome| lowest.is_some_and(|lowest| outcome.start.y < lowest);
     for (entity, client, outcome, data, fuse, stack) in &entities {
-        if !outcome.is_of(tick.0) {
+        if !outcome.is_of(tick.get()) {
             continue;
         }
         let spent = match client.kind {

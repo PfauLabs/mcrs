@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_client_entity::TrackedVelocity;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
@@ -188,9 +188,9 @@ fn the_velocity_follows_the_packet_rule_of_each_entity_class() {
     let state = item
         .app
         .world()
-        .get::<MotionState>(entity)
+        .get::<Body>(entity)
         .expect("an item is simulated");
-    assert_eq!(state.0.body.velocity, wire(DVec3::new(0.0, 0.5, 0.0)));
+    assert_eq!(state.state().velocity, wire(DVec3::new(0.0, 0.5, 0.0)));
 
     let mut pig = Client::new();
     pig.receive(add_entity(ID, EntityType::Pig, start, 0.0, 0.0));
@@ -405,10 +405,10 @@ fn an_impulse_adds_to_the_velocity_of_each_entity_class() {
     let state = item
         .app
         .world()
-        .get::<MotionState>(entity)
+        .get::<Body>(entity)
         .expect("an item is simulated");
     assert_eq!(
-        state.0.body.velocity,
+        state.state().velocity,
         wire(DVec3::X) + wire(impulse),
         "the impulse adds to the velocity of the packet before it"
     );

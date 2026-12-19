@@ -11,21 +11,23 @@ use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
+use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -87,10 +89,10 @@ pub(crate) fn spawn_mob_entities(
             break;
         };
         let row = mob_row(request.kind);
-        let mut state = mob_body(key, request.position);
-        state.body.flags.on_ground = request.extras.on_ground;
+        let mut start = mob_body(request.position);
+        start.body.flags.on_ground = request.extras.on_ground;
         if request.extras.no_ai {
-            state.travel = TravelState::Closed;
+            start.travel = TravelState::Closed;
         }
         let health = mob_health(request.kind);
         let mut looks = match request.setup {
@@ -111,10 +113,18 @@ pub(crate) fn spawn_mob_entities(
         if let Some(bases) = request.kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionState(state), MotionKind(row), MotionId(id), key, mob));
+        spawned.insert((MotionKind(row), MotionId(id), key, Age::new(0), mob));
+        spawn_body(spawned.reborrow(), start);
         let entity = spawned.id();
         spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
-        changes.push_spawned(entity, id, state, health);
+        changes.push_spawned(Spawned::new(
+            entity,
+            id,
+            key,
+            start.body,
+            start.orientation,
+            health,
+        ));
     }
 }
 
@@ -152,14 +162,11 @@ pub fn mob_row(kind: &EntityTypeData) -> MotionRow {
 }
 
 #[must_use]
-pub fn mob_body(key: EntityUuid, position: DVec3) -> EntityState {
-    let body = BodyState {
+pub fn mob_body(position: DVec3) -> BodyStart {
+    BodyStart::living(BodyState {
         position,
         ..BodyState::default()
-    };
-    let mut state = EntityState::living(key, body);
-    state.phase = key.phase_offset();
-    state
+    })
 }
 
 #[must_use]

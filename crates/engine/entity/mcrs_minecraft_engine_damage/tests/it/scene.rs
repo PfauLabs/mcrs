@@ -1,5 +1,6 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -27,12 +28,10 @@ use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::BodyState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Executor {
@@ -71,13 +70,15 @@ pub(crate) fn app(executor: Executor) -> App {
     app
 }
 
+#[derive(Component, Clone, Copy, Debug)]
+pub(crate) struct Place(pub(crate) DVec3);
+
 pub(crate) fn living(app: &mut App, uuid: u128, health: f32) -> Entity {
-    let body = BodyState {
-        position: DVec3::new(0.5, 64.0, 0.5),
-        ..BodyState::default()
-    };
-    let state = EntityState::living(EntityUuid::from_u128(uuid), body);
-    let entity = app.world_mut().spawn((MotionState(state), state.key)).id();
+    let key = EntityUuid::from_u128(uuid);
+    let place = Place(DVec3::new(0.5, 64.0, 0.5));
+    let entity = (app.world_mut())
+        .spawn((key, place, StepOutcome::default()))
+        .id();
     with_health(app, entity, health);
     entity
 }
@@ -124,16 +125,16 @@ type Places<'w, 's> = Query<
     's,
     (
         &'static EntityUuid,
-        Option<&'static MotionState>,
+        Option<&'static Place>,
         Option<&'static Transform>,
     ),
 >;
 
 fn push_to(pending: &mut PendingHits, places: &Places, request: &Request) {
-    let (&key, motion, transform) = places.get(request.target).expect("a hit target");
+    let (&key, place, transform) = places.get(request.target).expect("a hit target");
     let position = request.position.unwrap_or_else(|| {
-        motion
-            .map(|motion| motion.0.body.position)
+        place
+            .map(|place| place.0)
             .or(transform.map(|transform| transform.translation))
             .expect("a target with a position")
     });
@@ -184,10 +185,9 @@ pub(crate) fn tick(app: &mut App) {
 
 pub(crate) fn uuid(app: &App, entity: Entity) -> EntityUuid {
     app.world()
-        .get::<MotionState>(entity)
+        .get::<EntityUuid>(entity)
+        .copied()
         .expect("a living entity")
-        .0
-        .key
 }
 
 pub(crate) fn damaged(app: &App) -> Vec<Damaged> {

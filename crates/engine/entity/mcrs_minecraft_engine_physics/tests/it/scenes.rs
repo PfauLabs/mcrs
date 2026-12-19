@@ -7,13 +7,23 @@ use mcrs_minecraft_damage::HurtTimersState;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_damage::HurtTimers;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::NoGravity;
+use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::Rest;
+use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::TravelState;
 
 const TICKS: u32 = 200;
 const SEED: u64 = 11;
@@ -48,7 +58,7 @@ fn assert_golden_at_rest(scene: TestScene, golden: u64) {
     assert!(
         states
             .iter()
-            .all(|hashed| matches!(hashed.state.rest, RestState::Resting(_))),
+            .all(|hashed| matches!(hashed.rest, RestState::Resting(_))),
         "the scene measures a world in which each body is at rest"
     );
     assert_eq!(
@@ -59,7 +69,14 @@ fn assert_golden_at_rest(scene: TestScene, golden: u64) {
 }
 
 struct Hashed {
-    state: EntityState,
+    key: EntityUuid,
+    body: BodyState,
+    orientation: OrientationState,
+    gait: Option<GaitState>,
+    travel: TravelState,
+    no_gravity: bool,
+    age: u32,
+    rest: RestState,
     steering: Steering,
     health: Option<(HealthState, HurtTimersState)>,
     death_time: Option<u8>,
@@ -68,21 +85,40 @@ struct Hashed {
 fn states(scene: &mut TestScene) -> Vec<Hashed> {
     let world = scene.app.world_mut();
     let mut query = world.query::<(
-        &MotionState,
+        (
+            &EntityUuid,
+            &Body,
+            &Orientation,
+            Option<&Gait>,
+            &Travel,
+            &NoGravity,
+            &Age,
+            &Rest,
+        ),
         Option<&Steering>,
         Option<(&Health, &HurtTimers)>,
         Option<&Dying>,
     )>();
     let mut states: Vec<Hashed> = query
         .iter(world)
-        .map(|(state, steering, health, dying)| Hashed {
-            state: state.0,
-            steering: steering.copied().unwrap_or_default(),
-            health: health.map(|(health, timers)| (*health.state(), *timers.state())),
-            death_time: dying.map(|dying| dying.state().death_time),
+        .map(|(parts, steering, health, dying)| {
+            let (key, body, orientation, gait, travel, no_gravity, age, rest) = parts;
+            Hashed {
+                key: *key,
+                body: *body.state(),
+                orientation: *orientation.state(),
+                gait: gait.map(|gait| *gait.state()),
+                travel: travel.state(),
+                no_gravity: no_gravity.get(),
+                age: age.get(),
+                rest: *rest.state(),
+                steering: steering.copied().unwrap_or_default(),
+                health: health.map(|(health, timers)| (*health.state(), *timers.state())),
+                death_time: dying.map(|dying| dying.state().death_time),
+            }
         })
         .collect();
-    states.sort_by_key(|hashed| hashed.state.key);
+    states.sort_by_key(|hashed| hashed.key);
     states
 }
 
@@ -100,13 +136,19 @@ fn hash_states(states: &[Hashed]) -> u64 {
 
 fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     let Hashed {
-        state,
+        key,
+        body,
+        orientation,
+        gait,
+        travel,
+        no_gravity,
+        age,
+        rest: _,
         steering,
         health,
         death_time,
     } = hashed;
-    hasher.write_u128(state.key.as_u128());
-    let body = &state.body;
+    hasher.write_u128(key.as_u128());
     for vector in [body.position, body.velocity, body.stuck] {
         for component in vector.to_array() {
             hasher.write_u64(component.to_bits());
@@ -125,8 +167,8 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
     body.support.map(<[i32; 3]>::from).hash(hasher);
     body.support_missed.hash(hasher);
     hasher.write_u64(body.fall_distance.to_bits());
-    state.is_living().hash(hasher);
-    if let Some(gait) = &state.gait {
+    gait.is_some().hash(hasher);
+    if let Some(gait) = gait {
         let input = steering.input;
         for component in [
             input.sideways,
@@ -139,7 +181,6 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
         steering.jump.hash(hasher);
         gait.jump_delay.hash(hasher);
         gait.in_powder_snow.hash(hasher);
-        let orientation = state.orientation;
         for angle in [
             orientation.yaw,
             orientation.pitch,
@@ -148,10 +189,10 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
         ] {
             hasher.write_u32(angle.to_bits());
         }
-        state.travel.hash(hasher);
+        travel.hash(hasher);
     }
-    state.no_gravity.hash(hasher);
-    state.age.hash(hasher);
+    no_gravity.hash(hasher);
+    age.hash(hasher);
     health.is_some().hash(hasher);
     if let Some((health, timers)) = health {
         for amount in [health.health, health.absorption, timers.last_damage] {
@@ -240,7 +281,7 @@ fn the_at_rest_scene_with_input_ends_on_the_golden_state_at_8_threads() {
 fn thinking(mut scene: TestScene) -> TestScene {
     let world = scene.app.world_mut();
     let minds = world.query::<&AiBody>().iter(world).count();
-    let bodies = world.query::<&MotionState>().iter(world).count();
+    let bodies = world.query::<&Body>().iter(world).count();
     assert_eq!(minds, bodies, "the AI thinks for each mob of the scene");
     scene
 }

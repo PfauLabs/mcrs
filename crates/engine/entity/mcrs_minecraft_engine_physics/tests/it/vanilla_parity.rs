@@ -1,8 +1,12 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, RequestOrder};
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -54,9 +58,23 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
     let mut entities: Vec<(Entity, bool)> = Vec::new();
     for (index, (entity, row)) in recorded.iter().enumerate() {
         let first = entity.ticks.first().copied().flatten().unwrap();
-        let key = EntityUuid::from_u128(u128::from(index as u32));
-        let start = start_state(entity, row, key, &first, phase);
-        let spawned = scene.spawn(EntityId(index as u64 + 1), start.state, *row);
+        let key = EntityUuid::from_u128((index as u128) << 2 | u128::from(phase));
+        let start = start_state(entity, row, &first);
+        let mut body = if row.category.is_living() {
+            BodyStart::living(start.body)
+        } else {
+            BodyStart::other(start.body)
+        };
+        body.travel = start.travel;
+        let spawned = scene.spawn(EntityId(index as u64 + 1), key, body, *row);
+        if start.no_gravity {
+            scene.app.world_mut().write_message(BodyRequest {
+                target: spawned,
+                order: RequestOrder::Arrival,
+                write: BodyWrite::NoGravity(true),
+                attempt: RequestAttempt::First,
+            });
+        }
         if let Some(instances) = start.instances {
             let world = scene.app.world_mut();
             spawn_attributes(world.commands().entity(spawned), instances);
@@ -79,8 +97,8 @@ fn replay(fixture: &Fixture, phase: u8) -> Vec<Failure> {
             else {
                 continue;
             };
-            *failure = match scene.state(spawned) {
-                Some(state) => compare(&state.body, &expected),
+            *failure = match scene.body(spawned) {
+                Some(body) => compare(&body, &expected),
                 None => Some("the entity is gone".to_owned()),
             }
             .map(|text| (tick, text));

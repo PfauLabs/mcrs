@@ -3,14 +3,14 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 
 use crate::PublishedTile;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 
 pub(crate) fn hold_unseen(
-    added: On<Add<MotionState>>,
+    added: On<Add<Body>>,
     numbered: Query<(), With<MotionId>>,
     mut commands: Commands,
 ) {

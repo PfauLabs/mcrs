@@ -4,9 +4,12 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use bevy_ecs::system::SystemParam;
+use bevy_ecs::system::SystemParamItem;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
@@ -25,30 +28,36 @@ use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
+use mcrs_minecraft_engine_entity_motion::BlockPass;
+use mcrs_minecraft_engine_entity_motion::BlockSource;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_entity_motion::Expiry;
 use mcrs_minecraft_engine_entity_motion::ExpiryCause;
+use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
-use mcrs_minecraft_engine_entity_motion::MotionStep;
+use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Side;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -58,26 +67,22 @@ use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 
 #[derive(Resource)]
-struct Ground {
-    fixture: TestFixture,
-    crowding: Crowding,
-    tick: u64,
+struct Ground(TestFixture);
+
+#[derive(SystemParam)]
+struct GroundBlocks<'w> {
+    ground: Res<'w, Ground>,
 }
 
-fn drive(mut ground: ResMut<Ground>, mut step: MotionStep) {
-    ground.tick += 1;
-    let Ground {
-        fixture,
-        crowding,
-        tick,
-    } = &*ground;
-    step.run(
-        &fixture.world,
-        &fixture.tables,
-        Side::Server { authority: true },
-        *tick,
-        crowding,
-    );
+impl BlockSource for GroundBlocks<'static> {
+    fn lend(source: &SystemParamItem<'_, '_, Self>, pass: impl BlockPass) {
+        let fixture = &source.ground.0;
+        pass.run(&fixture.world, &fixture.tables);
+    }
+}
+
+fn advance_clock(mut clock: ResMut<BirthClock>) {
+    clock.0 += 1;
 }
 
 fn grid_app() -> App {
@@ -89,33 +94,46 @@ fn grid_app() -> App {
 
 fn app(crowding: Crowding) -> App {
     let mut app = grid_app();
-    app.insert_resource(Ground {
-        fixture: TestFixture::new(),
-        crowding,
-        tick: 0,
-    });
-    app.add_systems(FixedUpdate, drive.in_set(MotionSteps));
+    app.insert_resource(Ground(TestFixture::new()));
+    app.init_resource::<BirthClock>();
+    app.add_plugins(ServerMotionPlugin::<GroundBlocks<'static>>::default());
+    app.insert_resource(crowding);
+    app.add_systems(FixedFirst, advance_clock);
     app
 }
 
+fn start(position: DVec3) -> BodyStart {
+    BodyStart::living(BodyState {
+        position,
+        ..BodyState::default()
+    })
+}
+
 fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
-    let motion = MotionRow::zombie();
-    let mut state = EntityState::living(
-        EntityUuid::from_u128(u128::from(index)),
-        BodyState {
-            position,
-            ..BodyState::default()
-        },
-    );
-    state.no_gravity = true;
+    spawn_mob(app, index, start(position))
+}
+
+fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
+    let key = EntityUuid::from_u128(u128::from(index));
     let id = MotionId(EntityId(u64::from(index)));
     let world = app.world_mut();
     let entity = world
-        .spawn((MotionState(state), state.key, MotionKind(motion), id))
+        .spawn((key, MotionKind(MotionRow::zombie()), id, Age::new(0)))
         .id();
+    spawn_body(world.commands().entity(entity), start);
     spawn_health(world.commands().entity(entity), InitialHealth::new(20.0));
     world.flush();
+    request(app, entity, BodyWrite::NoGravity(true));
     entity
+}
+
+fn request(app: &mut App, target: Entity, write: BodyWrite) {
+    app.world_mut().write_message(BodyRequest {
+        target,
+        order: RequestOrder::Arrival,
+        write,
+        attempt: RequestAttempt::First,
+    });
 }
 
 fn tick(app: &mut App) {
@@ -123,13 +141,8 @@ fn tick(app: &mut App) {
     app.world_mut().run_schedule(FixedUpdate);
 }
 
-fn state(app: &App, entity: Entity) -> EntityState {
-    app.world().get::<MotionState>(entity).expect("a mob").0
-}
-
-fn edit(app: &mut App, entity: Entity, change: impl FnOnce(&mut EntityState)) {
-    let mut state = (app.world_mut().get_mut::<MotionState>(entity)).expect("a mob");
-    change(&mut state.0);
+fn body(app: &App, entity: Entity) -> BodyState {
+    *app.world().get::<Body>(entity).expect("a mob").state()
 }
 
 #[test]
@@ -139,7 +152,7 @@ fn two_overlapping_mobs_push_each_other_apart() {
     let right = mob(&mut app, 2, DVec3::new(0.7, 64.0, 0.5));
     let far = mob(&mut app, 3, DVec3::new(20.5, 64.0, 0.5));
     tick(&mut app);
-    let [left, right, far] = [left, right, far].map(|entity| state(&app, entity).body);
+    let [left, right, far] = [left, right, far].map(|entity| body(&app, entity));
     assert!(left.velocity.x < 0.0, "{left:?}");
     assert_eq!(right.velocity.x, -left.velocity.x);
     assert_eq!(far.velocity, DVec3::ZERO);
@@ -158,7 +171,11 @@ fn the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn() {
     let [first, second, third, fourth, fifth] = mobs[..] else {
         panic!("five mobs");
     };
-    edit(&mut app, first, |state| state.body.position.x = 70.0);
+    request(
+        &mut app,
+        first,
+        BodyWrite::Position(DVec3::new(70.0, 64.0, 0.5)),
+    );
     kill(&mut app, second);
     app.world_mut().despawn(third);
     app.world_mut().entity_mut(fourth).remove::<MotionId>();
@@ -198,15 +215,17 @@ fn assert_grid_rebuilt(app: &mut App) {
 
 fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     let world = app.world_mut();
-    let rows: Vec<GridRow> = (world.query::<(
-        &MotionState,
+    let rows: Vec<GridRow> = (world.query_filtered::<(
+        &EntityUuid,
+        &Body,
+        &StepOutcome,
         &MotionKind,
         &MotionId,
         Option<&Attributes>,
         Has<Dying>,
-    )>())
+    ), With<Gait>>())
     .iter(world)
-    .filter_map(|(state, kind, id, attributes, dying)| {
+    .map(|(key, body, outcome, kind, id, attributes, dying)| {
         let flags = if dying {
             GridFlags::empty()
         } else {
@@ -215,7 +234,15 @@ fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
         let scale = attributes
             .and_then(|attributes| attributes.instances().value(Attribute::Scale))
             .unwrap_or(Attribute::Scale.definition().default);
-        grid_row(&state.0, &kind.0, scale, id.0, flags)
+        grid_row(
+            *key,
+            body.state(),
+            outcome.path,
+            &kind.0,
+            scale,
+            id.0,
+            flags,
+        )
     })
     .collect();
     let rebuild = |tile: TileKey| {
@@ -240,8 +267,10 @@ fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
     let mut app = app(Crowding::default());
     let zombie = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
     let yaw = |app: &App| {
-        let state = state(app, zombie);
-        state.is_living().then_some(state.orientation.yaw)
+        let world = app.world();
+        let living = world.get::<Gait>(zombie).is_some();
+        let orientation = world.get::<Orientation>(zombie)?;
+        living.then_some(orientation.state().yaw)
     };
     for wanted in [90.0, 10.0] {
         let mut steering = Steering::default();
@@ -253,11 +282,11 @@ fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
 }
 
 fn kill(app: &mut App, entity: Entity) {
-    let state = state(app, entity);
+    let key = *app.world().get::<EntityUuid>(entity).expect("a mob");
     let target = HitTarget {
         entity,
-        key: state.key,
-        position: state.body.position,
+        key,
+        position: body(app, entity).position,
     };
     app.world_mut().resource_mut::<PendingHits>().push(
         target,
@@ -295,11 +324,7 @@ fn dying_mobs_do_not_step_at_the_twentieth_tick_and_expire_in_key_order() {
         tick(&mut app);
         assert_eq!(app.world().resource::<Expired>().entries(), []);
     }
-    let bodies = |app: &App| {
-        mobs.iter()
-            .map(|&mob| state(app, mob).body)
-            .collect::<Vec<_>>()
-    };
+    let bodies = |app: &App| mobs.iter().map(|&mob| body(app, mob)).collect::<Vec<_>>();
     let before = bodies(&app);
     assert!(
         before.iter().all(|body| body.position.y < 64.0),
@@ -367,20 +392,19 @@ fn a_dying_body_falls_as_a_walker_without_input() {
     ];
     for (name, row, travel, steering, expected) in cases {
         let mut app = app(Crowding::default());
-        let entity = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+        let mut start = start(DVec3::new(0.5, 64.0, 0.5));
+        start.travel = travel;
+        let entity = spawn_mob(&mut app, 1, start);
         let mut spawned = app.world_mut().entity_mut(entity);
         spawned.insert(MotionKind(row));
         if let Some(steering) = steering {
             spawned.insert(steering);
         }
-        edit(&mut app, entity, |state| {
-            state.travel = travel;
-        });
         kill(&mut app, entity);
         let velocities: Vec<DVec3> = (0..2)
             .map(|_| {
                 tick(&mut app);
-                state(&app, entity).body.velocity
+                body(&app, entity).velocity
             })
             .collect();
         let expected: Vec<DVec3> = expected.map(|y| DVec3::new(0.0, y, 0.0)).into();
@@ -469,12 +493,8 @@ fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
     let pushed = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
     let world = app.world_mut();
     world.run_schedule(FixedFirst);
-    world.write_message(BodyRequest {
-        target: pushed,
-        order: RequestOrder::Arrival,
-        write: BodyWrite::Impulse(DVec3::X),
-        attempt: RequestAttempt::First,
-    });
+    request(&mut app, pushed, BodyWrite::Impulse(DVec3::X));
+    let world = app.world_mut();
     world.run_schedule(CommandSettle);
     world.run_schedule(FixedUpdate);
     assert_eq!(app.world().resource::<Movers>().entities(), [pushed]);

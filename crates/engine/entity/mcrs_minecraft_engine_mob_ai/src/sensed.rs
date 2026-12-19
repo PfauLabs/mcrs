@@ -1,11 +1,16 @@
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::HitRecordState;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::OrientationState;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Sensed<'a> {
-    pub(crate) state: &'a EntityState,
+    pub(crate) key: EntityUuid,
+    pub(crate) body: &'a BodyState,
+    pub(crate) orientation: &'a OrientationState,
+    pub(crate) living: bool,
     pub(crate) attributes: Option<&'a AttributeInstances>,
     pub(crate) dying: bool,
     pub(crate) hits: Option<&'a HitRecordState>,

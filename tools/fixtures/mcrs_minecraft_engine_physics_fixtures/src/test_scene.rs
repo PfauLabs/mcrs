@@ -22,9 +22,9 @@ use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Gait, Orientation, Rest, spawn_body};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiSet;
@@ -47,10 +47,12 @@ use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
-use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
@@ -117,23 +119,22 @@ impl TestScene {
                 };
                 (MotionRow::item(), body, None, None)
             };
-            let mut state = match yaw {
+            let start = match yaw {
                 Some(yaw) => {
-                    let mut state = EntityState::living(key, body);
-                    state.orientation.yaw = yaw;
-                    state
+                    let mut start = BodyStart::living(body);
+                    start.orientation.yaw = yaw;
+                    start
                 }
-                None => EntityState::other(key, body),
+                None => BodyStart::other(body),
             };
-            state.phase = (index % 4) as u8;
-            spawns.push((EntityId(u64::from(index)), state, motion, steering));
+            spawns.push((EntityId(u64::from(index)), key, start, motion, steering));
         }
-        spawns.sort_by_key(|(_, state, _, _)| (TileKey::at(state.body.position), state.key));
-        for (id, state, motion, steering) in spawns {
-            let entity = scene.spawn(id, state, motion);
+        spawns.sort_by_key(|(_, key, start, _, _)| (TileKey::at(start.body.position), *key));
+        for (id, key, start, motion, steering) in spawns {
+            let entity = scene.spawn(id, key, start, motion);
             if let Some(steering) = steering {
                 let steering = Steering {
-                    wanted: state.orientation,
+                    wanted: start.orientation,
                     ..steering
                 };
                 scene.app.world_mut().entity_mut(entity).insert(steering);
@@ -234,26 +235,34 @@ impl TestScene {
         Ok(old_state)
     }
 
-    pub fn spawn(&mut self, id: EntityId, state: EntityState, motion: MotionRow) -> Entity {
-        self.spawn_with_health(id, state, motion, mob_health(&EntityTypeData::PIG))
+    pub fn spawn(
+        &mut self,
+        id: EntityId,
+        key: EntityUuid,
+        start: BodyStart,
+        motion: MotionRow,
+    ) -> Entity {
+        self.spawn_with_health(id, key, start, motion, mob_health(&EntityTypeData::PIG))
     }
 
     pub fn spawn_with_health(
         &mut self,
         id: EntityId,
-        state: EntityState,
+        key: EntityUuid,
+        start: BodyStart,
         motion: MotionRow,
         health: HealthState,
     ) -> Entity {
         let world = self.app.world_mut();
-        let kind = if state.is_living() {
+        let living = start.gait.is_some();
+        let kind = if living {
             &EntityTypeData::PIG
         } else {
             &EntityTypeData::ITEM
         };
         let mob = Mob {
             kind,
-            uuid: state.key.as_u128(),
+            uuid: key.as_u128(),
             looks: MobLooks::default(),
             custom_name: None,
             tags: Vec::new(),
@@ -263,14 +272,9 @@ impl TestScene {
         if let Some(bases) = kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((
-            MotionState(state),
-            state.key,
-            MotionKind(motion),
-            MotionId(id),
-            mob,
-        ));
-        if state.is_living() {
+        spawned.insert((key, MotionKind(motion), MotionId(id), Age::new(0), mob));
+        spawn_body(spawned.reborrow(), start);
+        if living {
             spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         }
         let entity = spawned.id();
@@ -279,22 +283,35 @@ impl TestScene {
     }
 
     #[must_use]
-    pub fn state(&self, entity: Entity) -> Option<EntityState> {
+    pub fn body(&self, entity: Entity) -> Option<BodyState> {
         self.app
             .world()
-            .get::<MotionState>(entity)
-            .map(|state| state.0)
+            .get::<Body>(entity)
+            .map(|body| *body.state())
     }
 
-    pub fn states(&mut self) -> Vec<(Entity, EntityState)> {
+    #[must_use]
+    pub fn orientation(&self, entity: Entity) -> Option<OrientationState> {
+        (self.app.world().get::<Orientation>(entity)).map(|orientation| *orientation.state())
+    }
+
+    #[must_use]
+    pub fn rest(&self, entity: Entity) -> Option<RestState> {
+        self.app
+            .world()
+            .get::<Rest>(entity)
+            .map(|rest| *rest.state())
+    }
+
+    pub fn bodies(&mut self) -> Vec<(Entity, EntityUuid, BodyState)> {
         let world = self.app.world_mut();
-        let mut query = world.query::<(Entity, &MotionState)>();
-        let mut states: Vec<(Entity, EntityState)> = query
+        let mut query = world.query::<(Entity, &EntityUuid, &Body)>();
+        let mut bodies: Vec<(Entity, EntityUuid, BodyState)> = query
             .iter(world)
-            .map(|(entity, state)| (entity, state.0))
+            .map(|(entity, key, body)| (entity, *key, *body.state()))
             .collect();
-        states.sort_by_key(|(_, state)| state.key);
-        states
+        bodies.sort_by_key(|(_, key, _)| *key);
+        bodies
     }
 
     pub fn step(&mut self) {
@@ -444,10 +461,10 @@ impl TestScene {
         let turn = (self.tick % u64::from(360 / TURN_DEGREES)) as u32 * TURN_DEGREES;
         let world = self.app.world_mut();
         for &entity in &self.steered {
-            let Some(state) = world.get::<MotionState>(entity).map(|state| state.0) else {
+            let Some(&key) = world.get::<EntityUuid>(entity) else {
                 continue;
             };
-            if !state.is_living() {
+            if world.get::<Gait>(entity).is_none() {
                 continue;
             }
             let speed = world
@@ -457,7 +474,7 @@ impl TestScene {
             if world.get::<Dying>(entity).is_some() {
                 continue;
             }
-            let yaw = (state.key.as_u128() % 360) as u32 + turn;
+            let yaw = (key.as_u128() % 360) as u32 + turn;
             if let Some(mut steering) = world.get_mut::<Steering>(entity) {
                 let mut next = *steering;
                 next.decay();
@@ -479,11 +496,10 @@ impl TestScene {
             .into_iter()
             .map(|(index, position)| {
                 let key = EntityUuid::from_u128(u128::from(index));
-                let state = mob_body(key, position);
                 let id = EntityId(u64::from(index));
                 (
                     index,
-                    self.spawn_with_health(id, state, row, mob_health(kind)),
+                    self.spawn_with_health(id, key, mob_body(position), row, mob_health(kind)),
                 )
             })
             .collect();

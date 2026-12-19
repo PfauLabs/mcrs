@@ -1,13 +1,14 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_voxel::BlockStateId;
+use mcrs_voxel::SectionPos;
 
 use crate::fixture::{edit, scene, spawn_pig, tick};
 
@@ -117,14 +118,22 @@ fn speed_modifier_reaches_motion_and_removal_restores_base() {
 #[test]
 fn a_new_gravity_wakes_a_resting_mob() {
     let mut scene = scene();
+    let stone = TestBlocks::new().stone;
+    for x in -1..=1 {
+        for z in -1..=1 {
+            scene.load_section(SectionPos::new(x, 3, z), stone);
+            scene.load_section(SectionPos::new(x, 4, z), BlockStateId::AIR);
+        }
+    }
     let pig = spawn_pig(&mut scene, 7);
-    let mut state = scene
-        .app
-        .world_mut()
-        .get_mut::<MotionState>(pig)
-        .expect("a mob moves");
-    let motion = &mut state.bypass_change_detection().0;
-    motion.rest = RestState::Resting(motion.body);
+    let resting = |scene: &TestScene| matches!(scene.rest(pig), Some(RestState::Resting(_)));
+    for _ in 0..100 {
+        if resting(&scene) {
+            break;
+        }
+        tick(&mut scene);
+    }
+    assert!(resting(&scene), "the pig comes to rest on the floor");
 
     edit(
         &mut scene,
@@ -134,7 +143,7 @@ fn a_new_gravity_wakes_a_resting_mob() {
     );
     tick(&mut scene);
 
-    let rest = scene.state(pig).map(|state| state.rest);
+    let rest = scene.rest(pig);
     assert_eq!(
         rest,
         Some(RestState::Awake),

@@ -13,18 +13,20 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion::takes_step;
+use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_random::WorldSeed;
 
@@ -44,7 +46,13 @@ type Thinkers<'w, 's, A> = Query<
     's,
     (
         &'static MotionId,
-        &'static MotionState,
+        (
+            &'static EntityUuid,
+            &'static Body,
+            &'static Orientation,
+            &'static Age,
+            Has<Gait>,
+        ),
         Option<&'static Attributes>,
         Has<Dying>,
         Option<&'static HitRecord>,
@@ -57,7 +65,7 @@ type Thinkers<'w, 's, A> = Query<
 
 type Thinker<'a, A> = (
     &'a MotionId,
-    &'a MotionState,
+    (&'a EntityUuid, &'a Body, &'a Orientation, &'a Age, bool),
     Option<&'a Attributes>,
     bool,
     Option<&'a HitRecord>,
@@ -79,14 +87,14 @@ struct ThinkPass<'a, A: 'static> {
 pub(crate) fn decay_steering(
     dimension: Single<Entity, With<Dimension>>,
     world: WorldView,
-    mut mobs: Query<(&MotionState, Has<MotionHold>, &mut Steering), (With<Mob>, Without<Dying>)>,
+    mut mobs: Query<(&Body, Has<MotionHold>, &mut Steering), (With<Mob>, Without<Dying>)>,
 ) {
     let Some(blocks) = world.get(*dimension) else {
         return;
     };
     let sections = SightBlocks(&blocks);
-    mobs.par_iter_mut().for_each(|(state, held, mut steering)| {
-        if takes_step(&sections, state.0.body.position, held) {
+    mobs.par_iter_mut().for_each(|(body, held, mut steering)| {
+        if takes_step(&sections, body.state().position, held) {
             let mut next = *steering;
             next.decay();
             steering.set_if_neq(next);
@@ -141,16 +149,29 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn think(&self, thinker: Thinker<'_, A>) {
-        let (id, state, attributes, dying, hits, held, body, mut steering, mob_ai) = thinker;
+        let (
+            id,
+            (key, moved, orientation, age, living),
+            attributes,
+            dying,
+            hits,
+            held,
+            body,
+            mut steering,
+            mob_ai,
+        ) = thinker;
         let sensed = Sensed {
-            state: &state.0,
+            key: *key,
+            body: moved.state(),
+            orientation: orientation.state(),
+            living,
             attributes: attributes.map(Attributes::instances),
             dying,
             hits: hits.map(HitRecord::state),
         };
-        let step = if takes_step(&self.sections, state.0.body.position, held) {
+        let step = if takes_step(&self.sections, moved.state().position, held) {
             AiStep::Run {
-                tick_count: u64::from(state.0.age).saturating_add(1),
+                tick_count: u64::from(age.get()).saturating_add(1),
             }
         } else {
             AiStep::Skip
@@ -165,7 +186,7 @@ where
             sensed,
         );
         if let AiStep::Run { tick_count } = observed.step
-            && is_full_evaluation(tick_count, state.0.phase)
+            && is_full_evaluation(tick_count, key.phase_offset())
         {
             let turn = Turn {
                 tick: self.tick,
@@ -177,7 +198,7 @@ where
             };
             let mut intents = Intents::default();
             mob_ai.into_inner().0.evaluate(&turn, &mut intents);
-            body.apply(&intents, sensed.state);
+            body.apply(&intents, sensed.body);
         }
         if matches!(observed.step, AiStep::Run { .. }) {
             let mut next = *steering;

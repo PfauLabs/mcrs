@@ -13,8 +13,8 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_damage::{Died, RespawnRequest};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, DimensionLabel};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -25,11 +25,11 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_pose::Pose;
@@ -283,19 +283,19 @@ fn start() -> PlayServer {
 pub(crate) struct MobEntity {
     pub(crate) entity: Entity,
     pub(crate) id: EntityId,
-    pub(crate) state: EntityState,
+    pub(crate) body: BodyState,
     pub(crate) mob: Mob,
 }
 
 pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     let world = server.world();
     let mut mobs: Vec<MobEntity> = world
-        .query::<(Entity, &MotionId, &MotionState, &Mob)>()
+        .query::<(Entity, &MotionId, &Body, &Mob)>()
         .iter(world)
-        .map(|(entity, id, state, mob)| MobEntity {
+        .map(|(entity, id, body, mob)| MobEntity {
             entity,
             id: id.0,
-            state: state.0,
+            body: *body.state(),
             mob: mob.clone(),
         })
         .collect();
@@ -306,7 +306,7 @@ pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
 fn pig_rows(server: &mut PlayServer) -> Vec<DVec3> {
     mob_entities(server)
         .iter()
-        .map(|mob| mob.state.body.position)
+        .map(|mob| mob.body.position)
         .collect()
 }
 

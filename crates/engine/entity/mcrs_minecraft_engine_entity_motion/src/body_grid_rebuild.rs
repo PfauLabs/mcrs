@@ -15,14 +15,17 @@ use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
+use mcrs_minecraft_entity_key::EntityUuid;
 
+use crate::Body;
+use crate::Gait;
 use crate::living_flags::living_flags;
 
 const BATCHES_PER_THREAD: usize = 4;
 
-type Bodies = (With<MotionState>, With<MotionKind>, With<MotionId>);
+type Bodies = (With<Body>, With<Gait>, With<MotionKind>, With<MotionId>);
 
 #[derive(Default)]
 pub(crate) struct RebuildParts {
@@ -36,13 +39,18 @@ pub(crate) fn rebuild_pending(bodies: Query<(), Bodies>, grid: Res<BodyGrid>) ->
 
 pub(crate) fn rebuild_body_grid(
     mut grid: ResMut<BodyGrid>,
-    bodies: Query<(
-        &MotionState,
-        &MotionKind,
-        &MotionId,
-        Option<&Attributes>,
-        Has<Dying>,
-    )>,
+    bodies: Query<
+        (
+            &EntityUuid,
+            &Body,
+            &StepOutcome,
+            &MotionKind,
+            &MotionId,
+            Option<&Attributes>,
+            Has<Dying>,
+        ),
+        With<Gait>,
+    >,
     mut buffers: Local<RebuildParts>,
 ) {
     let RebuildParts { gathered, parts } = &mut *buffers;
@@ -50,13 +58,21 @@ pub(crate) fn rebuild_body_grid(
     let gathering = &*gathered;
     bodies.par_iter().for_each_init(
         || gathering.borrow_local_mut(),
-        |part, (state, kind, id, attributes, dying)| {
+        |part, (key, body, outcome, kind, id, attributes, dying)| {
             let scale = attributes
                 .and_then(|attributes| attributes.instances().value(Attribute::Scale))
                 .unwrap_or(Attribute::Scale.definition().default);
-            if let Some(row) = grid_row(&state.0, &kind.0, scale, id.0, living_flags(dying)) {
-                located.stage(part, row);
-            }
+            let flags = living_flags(dying);
+            let row = grid_row(
+                *key,
+                body.state(),
+                outcome.path,
+                &kind.0,
+                scale,
+                id.0,
+                flags,
+            );
+            located.stage(part, row);
         },
     );
     for (slot, local) in gathered.iter_mut().enumerate() {

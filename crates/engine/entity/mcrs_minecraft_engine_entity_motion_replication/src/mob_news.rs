@@ -5,7 +5,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::HitOutcome;
 use mcrs_minecraft_engine_damage::Damaged;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::Spawned;
 use mcrs_minecraft_entity_key::TileKey;
@@ -54,7 +54,7 @@ pub(crate) fn has_mob_changes(changes: Res<MobChanges>) -> bool {
 pub(crate) fn take_mob_news(
     changes: Res<MobChanges>,
     mut damaged: MessageReader<Damaged>,
-    targets: Query<(&MotionId, &MotionState)>,
+    targets: Query<(&MotionId, &Body)>,
     mut news: ResMut<MobNews>,
 ) {
     let news = &mut *news;
@@ -63,7 +63,7 @@ pub(crate) fn take_mob_news(
         let Ok((id, state)) = targets.get(struck.target) else {
             continue;
         };
-        let tile = TileKey::at(state.0.body.position);
+        let tile = TileKey::at(state.state().position);
         let subject = Subject {
             id: id.0,
             entity: struck.target,

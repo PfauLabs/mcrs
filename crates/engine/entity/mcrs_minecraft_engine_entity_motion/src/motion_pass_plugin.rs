@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
@@ -18,8 +20,11 @@ use mcrs_minecraft_engine_tick::SettleSet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::messages_pending;
 
+use crate::BlockSource;
 use crate::CrowdCandidates;
+use crate::Crowding;
 use crate::Expired;
+use crate::MotionTick;
 use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
@@ -36,6 +41,9 @@ use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::motion_step::step_server_bodies;
+use crate::motion_step::step_viewer_bodies;
+use crate::motion_tick::advance_motion_tick;
 use crate::orb_target::step_orb_targets;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -137,6 +145,49 @@ impl Plugin for BodyRequestPlugin {
             )
                 .chain()
                 .in_set(BodySet::ReceivedRequests),
+        );
+    }
+}
+
+pub struct ServerMotionPlugin<S>(PhantomData<fn() -> S>);
+
+impl<S> Default for ServerMotionPlugin<S> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<S: BlockSource + 'static> Plugin for ServerMotionPlugin<S> {
+    fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MotionPassPlugin>() {
+            app.add_plugins(MotionPassPlugin);
+        }
+        app.init_resource::<Crowding>();
+        app.add_systems(FixedUpdate, step_server_bodies::<S>.in_set(MotionSteps));
+    }
+}
+
+pub struct ViewerMotionPlugin<S>(PhantomData<fn() -> S>);
+
+impl<S> Default for ViewerMotionPlugin<S> {
+    fn default() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<S: BlockSource + 'static> Plugin for ViewerMotionPlugin<S> {
+    fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<MotionPassPlugin>() {
+            app.add_plugins(MotionPassPlugin);
+        }
+        app.init_resource::<Crowding>();
+        app.init_resource::<MotionTick>();
+        app.add_systems(
+            FixedUpdate,
+            (
+                advance_motion_tick.before(MotionPass),
+                step_viewer_bodies::<S>.in_set(MotionSteps),
+            ),
         );
     }
 }

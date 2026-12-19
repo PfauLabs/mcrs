@@ -6,15 +6,15 @@ use bevy_ecs::message::Messages;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyRequestPlugin;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
-use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::BodyState;
 
 struct CallPoints {
@@ -60,17 +60,17 @@ fn a_request_waits_one_run_for_its_body_and_then_drops() {
             for _ in 0..misses {
                 (points.run)(&mut app);
             }
-            let state = EntityState::other(EntityUuid::from_u128(1), BodyState::default());
-            app.world_mut()
-                .entity_mut(target)
-                .insert(MotionState(state));
+            let world = app.world_mut();
+            spawn_body(
+                world.commands().entity(target),
+                BodyStart::other(BodyState::default()),
+            );
+            world.flush();
             (points.run)(&mut app);
             let world = app.world();
-            let body = world
-                .get::<MotionState>(target)
-                .expect("the body was inserted");
+            let body = world.get::<Body>(target).expect("the body was inserted");
             let case = format!("{}, {misses} misses", points.side);
-            assert_eq!(body.0.body.velocity, velocity, "{case}");
+            assert_eq!(body.state().velocity, velocity, "{case}");
             assert!(
                 world.resource::<Messages<BodyRequest>>().is_empty(),
                 "{case}: no request is left"

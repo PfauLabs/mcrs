@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 
-use crate::motion_tick::MotionTick;
+use mcrs_minecraft_engine_entity_motion::MotionTick;
 
 pub(crate) const FUSE_INDEX: u8 = 8;
 const DEFAULT_FUSE: i32 = 80;
@@ -17,7 +17,7 @@ impl Default for Fuse {
 
 pub(crate) fn burn_fuses(tick: Res<MotionTick>, mut fuses: Populated<(&StepOutcome, &mut Fuse)>) {
     for (outcome, mut fuse) in &mut fuses {
-        if outcome.is_of(tick.0) {
+        if outcome.is_of(tick.get()) {
             fuse.set_if_neq(Fuse(fuse.0.saturating_sub(1)));
         }
     }

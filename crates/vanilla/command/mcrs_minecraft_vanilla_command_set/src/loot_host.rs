@@ -62,7 +62,7 @@ impl EntityView for CommandLootHost<'_, '_, '_> {
 
     fn is_on_ground(&self, entity: Entity) -> Option<bool> {
         match self.world.body_of(entity) {
-            Some(body) => Some(body.state.body.flags.on_ground),
+            Some(body) => Some(body.body.flags.on_ground),
             None => Some(self.world.player_of(entity)?.on_ground),
         }
     }

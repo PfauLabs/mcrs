@@ -5,6 +5,7 @@ use std::time::Instant;
 use bevy_app::App;
 use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
@@ -21,18 +22,25 @@ use glam::DVec3;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Rest;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
+use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
@@ -87,21 +95,40 @@ trait PassSide {
     fn launch(&mut self, launch: Launch);
 }
 
-fn relaunch(state: &mut EntityState, starts: &[BodyState]) {
-    let Some(start) = usize::try_from(state.key.as_u128())
+type Item = (EntityUuid, BodyState, MotionRow);
+
+fn relaunch(target: Entity, key: EntityUuid, starts: &[BodyState]) -> Option<[BodyRequest; 3]> {
+    let start = usize::try_from(key.as_u128())
         .ok()
-        .and_then(|at| starts.get(at))
-    else {
-        return;
-    };
-    state.body = *start;
-    state.rest = RestState::Awake;
+        .and_then(|at| starts.get(at))?;
+    Some(
+        [
+            BodyWrite::Position(start.position),
+            BodyWrite::Velocity(start.velocity),
+            BodyWrite::OnGround(start.flags.on_ground),
+        ]
+        .map(|write| BodyRequest {
+            target,
+            order: RequestOrder::Arrival,
+            write,
+            attempt: RequestAttempt::First,
+        }),
+    )
+}
+
+fn spawn_items(world: &mut World, items: &[Item]) {
+    let mut commands = world.commands();
+    for &(key, body, motion) in items {
+        let spawned = commands.spawn((key, MotionKind(motion), Age::new(0)));
+        spawn_body(spawned, BodyStart::other(body));
+    }
+    world.flush();
 }
 
 struct BenchScene {
     blocks: SparseVolume,
     tables: Tables,
-    items: Vec<(EntityState, MotionRow)>,
+    items: Vec<Item>,
 }
 
 impl BenchScene {
@@ -126,7 +153,7 @@ impl BenchScene {
         }
         let mut rng = TestRng(SEED);
         let range = f64::from(edge) - 1.0;
-        let mut items: Vec<(EntityState, MotionRow)> = (0..items)
+        let mut items: Vec<Item> = (0..items)
             .map(|index| {
                 let key = EntityUuid::from_u128(u128::from(index));
                 let x = rng.range(-range, range);
@@ -136,16 +163,14 @@ impl BenchScene {
                     velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
                     ..BodyState::default()
                 };
-                let mut state = EntityState::other(key, body);
-                state.phase = (index % 4) as u8;
                 let motion = MotionRow {
                     lifetime: None,
                     ..MotionRow::item()
                 };
-                (state, motion)
+                (key, body, motion)
             })
             .collect();
-        items.sort_by_key(|(state, _)| (TileKey::at(state.body.position), state.key));
+        items.sort_by_key(|(key, body, _)| (TileKey::at(body.position), *key));
         Self {
             blocks,
             tables: Tables::new(test_blocks.table),
@@ -162,9 +187,9 @@ struct ComponentsSide {
 impl ComponentsSide {
     fn new(half: i32, items: u32) -> Self {
         let scene = BenchScene::new(half, items);
-        let mut by_key: Vec<&EntityState> = scene.items.iter().map(|(state, _)| state).collect();
-        by_key.sort_by_key(|state| state.key);
-        let starts = by_key.iter().map(|state| state.body).collect();
+        let mut by_key: Vec<&Item> = scene.items.iter().collect();
+        by_key.sort_by_key(|(key, _, _)| *key);
+        let starts = by_key.iter().map(|(_, body, _)| *body).collect();
         let mut app = App::new();
         app.configure_sets(
             FixedUpdate,
@@ -202,12 +227,7 @@ impl ComponentsSide {
             ControlFlow::Continue(())
         });
         world.spawn((Dimension, DimensionTypeConfig::new(-64, 384), index));
-        world.spawn_batch(
-            scene
-                .items
-                .iter()
-                .map(|&(state, motion)| (MotionState(state), MotionKind(motion))),
-        );
+        spawn_items(world, &scene.items);
         Self { app, starts }
     }
 }
@@ -220,21 +240,23 @@ impl PassSide for ComponentsSide {
 
     fn resting(&mut self) -> usize {
         let world = self.app.world_mut();
-        let mut states = world.query::<&MotionState>();
-        states
+        let mut rests = world.query::<&Rest>();
+        rests
             .iter(world)
-            .filter(|state| matches!(state.0.rest, RestState::Resting(_)))
+            .filter(|rest| matches!(rest.state(), RestState::Resting(_)))
             .count()
     }
 
     fn launch(&mut self, launch: Launch) {
         let world = self.app.world_mut();
-        let mut states = world.query::<&mut MotionState>();
-        for mut state in states.iter_mut(world) {
-            if launch.includes(state.0.key) {
-                relaunch(&mut state.0, &self.starts);
-            }
-        }
+        let mut keys = world.query::<(Entity, &EntityUuid)>();
+        let requests: Vec<BodyRequest> = (keys.iter(world))
+            .filter(|(_, key)| launch.includes(**key))
+            .filter_map(|(entity, key)| relaunch(entity, *key, &self.starts))
+            .flatten()
+            .collect();
+        world.write_message_batch(requests);
+        world.run_schedule(CommandSettle);
     }
 }
 
@@ -322,19 +344,15 @@ fn spawns(criterion: &mut Criterion) {
     let items = BenchScene::new(HALF, SPAWNS).items;
     let fresh = || {
         let mut world = World::new();
-        world.register_component::<MotionState>();
+        world.register_component::<Body>();
         world.register_component::<MotionKind>();
-        world.register_component::<StepOutcome>();
         world
     };
-    group.bench_function("components World::spawn_batch", |bencher| {
+    group.bench_function("components spawn_body", |bencher| {
         bencher.iter_batched(
             fresh,
             |mut world| {
-                let bundles = items
-                    .iter()
-                    .map(|&(state, motion)| (MotionState(state), MotionKind(motion)));
-                world.spawn_batch(bundles);
+                spawn_items(&mut world, &items);
                 world
             },
             BatchSize::LargeInput,

@@ -9,7 +9,6 @@ use std::hash::Hasher;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
 
 fn main() {
@@ -21,10 +20,12 @@ fn main() {
     for _ in 0..ticks {
         scene.step();
     }
-    let states: Vec<EntityState> = scene.states().into_iter().map(|(_, state)| state).collect();
+    let states: Vec<_> = (scene.bodies().into_iter())
+        .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+        .collect();
     let resting = states
         .iter()
-        .filter(|state| matches!(state.rest, RestState::Resting(_)))
+        .filter(|(_, _, _, rest)| matches!(rest, Some(RestState::Resting(_))))
         .count();
     println!("{resting} resting bodies");
     // SipHash over bytes with the fixed keys of `new` gives the same value on every target. The

@@ -18,7 +18,7 @@ use bevy_ecs::world::EntityWorldMut;
 use core::marker::PhantomData;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_damage::DamageSet;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_tick::GameTickSystems;
@@ -193,8 +193,8 @@ fn admit_ai<A>(
                 None => {}
             }
             let wanted = mob
-                .get::<MotionState>()
-                .map(|state| state.0.orientation)
+                .get::<Orientation>()
+                .map(|orientation| *orientation.state())
                 .unwrap_or_default();
             mob.insert(bundle).insert_if_new(Steering {
                 wanted,

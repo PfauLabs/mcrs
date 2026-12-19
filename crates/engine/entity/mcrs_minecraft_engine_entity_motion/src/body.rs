@@ -1,0 +1,152 @@
+use bevy_ecs::component::Component;
+use bevy_ecs::system::EntityCommands;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_entity_tick::MovePath;
+use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
+use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::TravelState;
+
+#[derive(Component, Debug, PartialEq)]
+pub struct Body {
+    state: BodyState,
+}
+
+impl Body {
+    #[must_use]
+    pub const fn state(&self) -> &BodyState {
+        &self.state
+    }
+
+    pub(crate) fn step(&mut self) -> &mut BodyState {
+        &mut self.state
+    }
+}
+
+#[derive(Component, Debug, PartialEq)]
+pub struct Orientation {
+    state: OrientationState,
+}
+
+impl Orientation {
+    #[must_use]
+    pub const fn state(&self) -> &OrientationState {
+        &self.state
+    }
+
+    pub(crate) fn step(&mut self) -> &mut OrientationState {
+        &mut self.state
+    }
+}
+
+#[derive(Component, Debug, PartialEq, Eq)]
+pub struct NoGravity {
+    state: bool,
+}
+
+impl NoGravity {
+    #[must_use]
+    pub const fn get(&self) -> bool {
+        self.state
+    }
+
+    pub(crate) fn set(&mut self, state: bool) {
+        self.state = state;
+    }
+}
+
+#[derive(Component, Debug, PartialEq, Eq)]
+pub struct Travel {
+    state: TravelState,
+}
+
+impl Travel {
+    #[must_use]
+    pub const fn state(&self) -> TravelState {
+        self.state
+    }
+}
+
+#[derive(Component, Debug, PartialEq)]
+pub struct Gait {
+    state: GaitState,
+}
+
+impl Gait {
+    #[must_use]
+    pub const fn state(&self) -> &GaitState {
+        &self.state
+    }
+
+    pub(crate) fn step(&mut self) -> &mut GaitState {
+        &mut self.state
+    }
+}
+
+#[derive(Component, Debug, PartialEq)]
+pub struct Rest {
+    state: RestState,
+}
+
+impl Rest {
+    #[must_use]
+    pub const fn state(&self) -> &RestState {
+        &self.state
+    }
+
+    pub(crate) fn step(&mut self) -> &mut RestState {
+        &mut self.state
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyStart {
+    pub body: BodyState,
+    pub orientation: OrientationState,
+    pub travel: TravelState,
+    pub gait: Option<GaitState>,
+}
+
+impl BodyStart {
+    #[must_use]
+    pub fn living(body: BodyState) -> Self {
+        Self {
+            gait: Some(GaitState::default()),
+            ..Self::other(body)
+        }
+    }
+
+    #[must_use]
+    pub fn other(body: BodyState) -> Self {
+        Self {
+            body,
+            orientation: OrientationState::default(),
+            travel: TravelState::default(),
+            gait: None,
+        }
+    }
+}
+
+pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
+    entity.insert_if_new((
+        Body { state: start.body },
+        Orientation {
+            state: start.orientation,
+        },
+        NoGravity { state: false },
+        Travel {
+            state: start.travel,
+        },
+        Rest {
+            state: RestState::Awake,
+        },
+        StepOutcome {
+            path: MovePath::at(start.body.position),
+            ..StepOutcome::default()
+        },
+    ));
+    if let Some(gait) = start.gait {
+        entity.insert_if_new(Gait { state: gait });
+    }
+}

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
+use bevy_ecs::query::With;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_body_grid::BodyGrid;
@@ -10,20 +11,24 @@ use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
+use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
+use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::Steering;
 
@@ -45,22 +50,37 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
     let mut scene = TestScene::new(2, 400, 400, 7);
     if order == SpawnOrder::Reverse {
         let world = scene.app.world_mut();
-        let mut query = world.query::<(&MotionState, &MotionKind, &MotionId, Option<&Steering>)>();
+        let mut query = world.query::<(
+            Entity,
+            &EntityUuid,
+            &Body,
+            &Orientation,
+            &Travel,
+            Option<&Gait>,
+            &MotionKind,
+            &MotionId,
+            Option<&Steering>,
+        )>();
         let mut bodies: Vec<_> = query
             .iter(world)
-            .map(|(state, kind, id, steering)| (state.0, kind.0, id.0, steering.copied()))
+            .map(
+                |(entity, key, body, orientation, travel, gait, kind, id, steering)| {
+                    let start = BodyStart {
+                        body: *body.state(),
+                        orientation: *orientation.state(),
+                        travel: travel.state(),
+                        gait: gait.map(|gait| *gait.state()),
+                    };
+                    (entity, *key, start, kind.0, id.0, steering.copied())
+                },
+            )
             .collect();
-        bodies.sort_by_key(|(state, _, _, _)| std::cmp::Reverse(state.key));
-        let entities: Vec<_> = scene
-            .states()
-            .into_iter()
-            .map(|(entity, _)| entity)
-            .collect();
-        for entity in entities {
+        bodies.sort_by_key(|(_, key, _, _, _, _)| std::cmp::Reverse(*key));
+        for &(entity, ..) in &bodies {
             scene.app.world_mut().despawn(entity);
         }
-        for (state, kind, id, steering) in bodies {
-            let entity = scene.spawn(id, state, kind);
+        for (_, key, start, kind, id, steering) in bodies {
+            let entity = scene.spawn(id, key, start, kind);
             if let Some(steering) = steering {
                 scene.app.world_mut().entity_mut(entity).insert(steering);
             }
@@ -80,8 +100,8 @@ fn impulse(target: Entity, writer: EntityUuid, impulse: DVec3) -> BodyRequest {
 
 fn write(scene: &mut TestScene, tick: u64, order: WriteOrder) {
     let mut tiles: BTreeMap<TileKey, Vec<Entity>> = BTreeMap::new();
-    for (entity, state) in scene.states() {
-        let targets = tiles.entry(TileKey::at(state.body.position)).or_default();
+    for (entity, _, body) in scene.bodies() {
+        let targets = tiles.entry(TileKey::at(body.position)).or_default();
         if targets.len() < 3 {
             targets.push(entity);
         }
@@ -112,10 +132,12 @@ fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
         }
         scene.step();
     }
-    let states: Vec<EntityState> = scene.states().into_iter().map(|(_, state)| state).collect();
+    let states: Vec<_> = (scene.bodies().into_iter())
+        .map(|(entity, key, body)| (key, body, scene.orientation(entity), scene.rest(entity)))
+        .collect();
     let grid = scene.app.world().resource::<BodyGrid>();
     let mut tiles: Vec<TileKey> = (states.iter())
-        .map(|state| TileKey::at(state.body.position))
+        .map(|(_, body, _, _)| TileKey::at(body.position))
         .collect();
     tiles.sort_unstable();
     tiles.dedup();
@@ -126,8 +148,8 @@ fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
 #[test]
 fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order_and_write_order() {
     let (expected, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
-    let resting = (scene.states().iter())
-        .filter(|(_, state)| matches!(state.rest, RestState::Resting(_)))
+    let resting = (scene.bodies().iter())
+        .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
         .count();
     assert!(resting > 100, "the items rest after the fall: {resting}");
     for (spawns, writes) in [
@@ -148,16 +170,18 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
     ] {
         let (_, mut scene) = run(start, WriteOrder::Forward);
         let world = scene.app.world_mut();
-        let mut query = world.query::<(
-            &MotionState,
+        let mut query = world.query_filtered::<(
+            &EntityUuid,
+            &Body,
+            &StepOutcome,
             &MotionKind,
             &MotionId,
             Option<&Attributes>,
             Has<Dying>,
-        )>();
+        ), With<Gait>>();
         let rows: Vec<GridRow> = query
             .iter(world)
-            .filter_map(|(state, kind, id, attributes, dying)| {
+            .map(|(key, body, outcome, kind, id, attributes, dying)| {
                 let flags = if dying {
                     GridFlags::empty()
                 } else {
@@ -166,7 +190,15 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
                 let scale = attributes
                     .and_then(|attributes| attributes.instances().value(Attribute::Scale))
                     .unwrap_or(Attribute::Scale.definition().default);
-                grid_row(&state.0, &kind.0, scale, id.0, flags)
+                grid_row(
+                    *key,
+                    body.state(),
+                    outcome.path,
+                    &kind.0,
+                    scale,
+                    id.0,
+                    flags,
+                )
             })
             .collect();
         scene.step();
@@ -214,8 +246,9 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
 #[test]
 fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it() {
     let (_, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
-    let resting: Vec<_> = (scene.states().into_iter())
-        .filter(|(_, state)| matches!(state.rest, RestState::Resting(_)))
+    let resting: Vec<_> = (scene.bodies().into_iter())
+        .filter(|(entity, _, _)| matches!(scene.rest(*entity), Some(RestState::Resting(_))))
+        .map(|(entity, _, body)| (entity, body))
         .collect();
     let [(target, before), (other, other_before), ..] = resting[..] else {
         panic!("two resting bodies: {}", resting.len());
@@ -229,20 +262,20 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
         .world_mut()
         .write_message(impulse(target, EntityUuid::from_u128(0), effect));
     scene.step();
-    let after = scene.state(target).expect("the target stays");
+    let after = scene.body(target).expect("the target stays");
     assert_eq!(
-        after.body.velocity,
-        before.body.velocity + effect,
+        after.velocity,
+        before.velocity + effect,
         "the target adds the impulse"
     );
-    assert_eq!(after.rest, RestState::Awake, "the write wakes the target");
     assert_eq!(
-        scene
-            .state(other)
-            .expect("the other body stays")
-            .body
-            .velocity,
-        other_before.body.velocity,
+        scene.rest(target),
+        Some(RestState::Awake),
+        "the write wakes the target"
+    );
+    assert_eq!(
+        scene.body(other).expect("the other body stays").velocity,
+        other_before.velocity,
         "another body keeps its velocity"
     );
 }

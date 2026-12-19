@@ -16,8 +16,9 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
+use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
-use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionState};
+use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
@@ -82,7 +83,12 @@ pub struct VanillaWorld<'w, 's> {
 type BodyItem = (
     Entity,
     &'static MotionId,
-    &'static MotionState,
+    (
+        &'static EntityUuid,
+        &'static Body,
+        &'static Orientation,
+        Has<Gait>,
+    ),
     Option<&'static Health>,
     Has<Dying>,
     Option<&'static Mob>,
@@ -90,10 +96,10 @@ type BodyItem = (
 );
 
 fn body_view<'a>(
-    (entity, id, state, health, dying, mob, appearance): (
+    (entity, id, (key, body, orientation, living), health, dying, mob, appearance): (
         Entity,
         &MotionId,
-        &'a MotionState,
+        (&'a EntityUuid, &'a Body, &'a Orientation, bool),
         Option<&'a Health>,
         bool,
         Option<&'a Mob>,
@@ -106,7 +112,9 @@ fn body_view<'a>(
     Some(BodyView {
         entity,
         id: id.0,
-        state: &state.0,
+        key: *key,
+        body: body.state(),
+        orientation: living.then(|| orientation.state()),
         health: health.map(Health::state),
         dying,
         kind,
@@ -157,7 +165,7 @@ impl VanillaWorld<'_, '_> {
         }
         self.bodies
             .iter()
-            .find(|(_, _, state, ..)| state.0.key == key)
+            .find(|(_, _, (body_key, ..), ..)| **body_key == key)
             .and_then(body_view)
     }
 

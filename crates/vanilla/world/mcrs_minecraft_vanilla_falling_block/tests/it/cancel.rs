@@ -7,7 +7,7 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_falling_block::AtLanding;
 use mcrs_minecraft_falling_block::Fall;
 use mcrs_minecraft_falling_block::ItemDrop;
@@ -81,15 +81,13 @@ struct FirstCancelled(bool);
 
 fn cancel_the_first_landing(
     mut commands: Commands,
-    landed: Query<(Entity, &MotionState), With<Landed>>,
+    landed: Query<(Entity, &EntityUuid), With<Landed>>,
     mut cancelled: ResMut<FirstCancelled>,
 ) {
     if cancelled.0 {
         return;
     }
-    let first = landed
-        .iter()
-        .min_by_key(|(_, MotionState(motion))| motion.key);
+    let first = landed.iter().min_by_key(|(_, key)| **key);
     if let Some((entity, _)) = first {
         commands.entity(entity).remove::<Landed>();
         cancelled.0 = true;

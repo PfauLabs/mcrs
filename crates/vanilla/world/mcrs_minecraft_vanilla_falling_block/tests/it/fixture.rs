@@ -27,8 +27,10 @@ use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodySet;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::ItemSet;
 use mcrs_minecraft_engine_mob::MobPublish;
@@ -36,6 +38,7 @@ use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
 use mcrs_minecraft_falling_block::PackConcretePairs;
@@ -220,12 +223,12 @@ pub fn falling_blocks(world: &mut World) -> Vec<(Entity, Falling)> {
 }
 
 pub fn set_velocity(world: &mut World, entity: Entity, velocity: DVec3) {
-    world
-        .get_mut::<MotionState>(entity)
-        .unwrap()
-        .0
-        .body
-        .velocity = velocity;
+    world.write_message(BodyRequest {
+        target: entity,
+        order: RequestOrder::Arrival,
+        write: BodyWrite::Velocity(velocity),
+        attempt: RequestAttempt::First,
+    });
 }
 
 pub fn item_kinds(world: &mut World) -> Vec<Kind> {

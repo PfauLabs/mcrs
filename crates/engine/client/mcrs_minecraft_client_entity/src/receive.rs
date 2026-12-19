@@ -3,7 +3,6 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::{
     BodyRequest, BodyWrite, MotionKind, RequestAttempt,
 };
@@ -13,7 +12,6 @@ use mcrs_minecraft_engine_mob_attributes::{
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, ReceivedInstance};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid, RequestOrder};
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks, ServerTicking,
@@ -38,7 +36,7 @@ use crate::item_entity_stack::{ITEM_STACK_INDEX, ItemEntityStack};
 use crate::network_entities::NetworkEntities;
 use crate::receive_movement;
 use crate::tracked_velocity::TrackedVelocity;
-use mcrs_minecraft_engine_entity_motion::OrbTarget;
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, OrbTarget, spawn_body};
 
 pub const WORLD_LIMIT: f64 = 3.0e7;
 pub const DEATH_EVENT: i8 = ClientboundEntityEvent::DIED;
@@ -100,8 +98,9 @@ fn on_add_entity(
     ));
     let velocity = packet.movement.0;
     match simulated_motion(&client, position, velocity) {
-        Some(motion) => {
-            spawned.insert(motion);
+        Some((start, kind)) => {
+            spawn_body(spawned.reborrow(), start);
+            spawned.insert(kind);
             match client.kind {
                 EntityType::ExperienceOrb => {
                     spawned.insert((OrbTarget::default(), OrbTurn::default()));
@@ -199,7 +198,7 @@ fn on_set_entity_data(
         &mut SyncedData,
         Option<&mut Fuse>,
         Option<&mut ItemEntityStack>,
-        Has<MotionState>,
+        Has<Body>,
     )>,
     mut bodies: MessageWriter<BodyRequest>,
 ) {
@@ -419,17 +418,14 @@ fn simulated_motion(
     client: &ClientEntity,
     position: DVec3,
     velocity: DVec3,
-) -> Option<(MotionState, MotionKind)> {
+) -> Option<(BodyStart, MotionKind)> {
     let row = motion_row(client.kind)?;
-    let key = EntityUuid(client.uuid);
-    let body = BodyState {
+    let start = BodyStart::other(BodyState {
         position,
         velocity,
         ..BodyState::default()
-    };
-    let mut state = EntityState::other(key, body);
-    state.phase = key.phase_offset();
-    Some((MotionState(state), MotionKind(row)))
+    });
+    Some((start, MotionKind(row)))
 }
 
 fn motion_row(kind: EntityType) -> Option<MotionRow> {

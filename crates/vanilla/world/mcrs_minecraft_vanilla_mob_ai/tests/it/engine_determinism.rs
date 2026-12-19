@@ -3,6 +3,7 @@ use std::hash::Hash;
 use std::hash::Hasher;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
 use bevy_ecs::system::EntityCommands;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
@@ -13,10 +14,13 @@ use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::Orientation;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -44,6 +48,9 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::PlayerRows;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_motion_state::Age;
+use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random::WorldSeed;
@@ -120,8 +127,8 @@ impl Run {
             let key = EntityUuid::from_u128(u128::from(index));
             let entity = world
                 .spawn((
-                    MotionState(mob_body(key, position)),
                     key,
+                    Age::new(0),
                     MotionKind(row),
                     MotionId(EntityId(u64::from(index))),
                     Mob {
@@ -133,6 +140,7 @@ impl Run {
                     },
                 ))
                 .id();
+            spawn_body(world.commands().entity(entity), mob_body(position));
             spawn_pig_attributes(world.commands().entity(entity));
             spawn_health(
                 world.commands().entity(entity),
@@ -150,11 +158,12 @@ impl Run {
         if tick + 1 == HIT_TICK {
             let world = self.scene.app.world_mut();
             for &entity in &self.struck {
-                let state = world.get::<MotionState>(entity).expect("a body").0;
+                let key = *world.get::<EntityUuid>(entity).expect("a key");
+                let body = *world.get::<Body>(entity).expect("a body").state();
                 let target = HitTarget {
                     entity,
-                    key: state.key,
-                    position: state.body.position,
+                    key,
+                    position: body.position,
                 };
                 world.resource_mut::<PendingHits>().push(
                     target,
@@ -173,44 +182,38 @@ impl Run {
         self.hash()
     }
 
-    fn mobs(&mut self) -> Vec<(EntityId, MotionState)> {
+    fn mobs(&mut self) -> Vec<(EntityId, BodyState, OrientationState)> {
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&MotionId, &MotionState)>();
-        let mut mobs: Vec<(EntityId, MotionState)> = query
+        let mut query =
+            world.query_filtered::<(&MotionId, &EntityUuid, &Body, &Orientation), With<Gait>>();
+        let mut mobs: Vec<(EntityUuid, EntityId, BodyState, OrientationState)> = query
             .iter(world)
-            .filter(|(_, state)| state.0.is_living())
-            .map(|(id, state)| (id.0, *state))
+            .map(|(id, key, body, orientation)| (*key, id.0, *body.state(), *orientation.state()))
             .collect();
-        mobs.sort_by_key(|(_, state)| state.0.key);
-        mobs
+        mobs.sort_by_key(|(key, ..)| *key);
+        mobs.into_iter()
+            .map(|(_, id, body, orientation)| (id, body, orientation))
+            .collect()
     }
 
     fn hash(&mut self) -> u64 {
         let mut hasher = DefaultHasher::new();
-        for (id, state) in self.mobs() {
+        for (id, body, orientation) in self.mobs() {
             id.hash(&mut hasher);
-            let state = state.0;
-            state
-                .body
-                .position
-                .to_array()
-                .map(f64::to_bits)
-                .hash(&mut hasher);
-            if state.is_living() {
-                [
-                    state.orientation.yaw,
-                    state.orientation.pitch,
-                    state.orientation.head_yaw,
-                    state.orientation.body_yaw,
-                ]
-                .map(f32::to_bits)
-                .hash(&mut hasher);
-            }
+            body.position.to_array().map(f64::to_bits).hash(&mut hasher);
+            [
+                orientation.yaw,
+                orientation.pitch,
+                orientation.head_yaw,
+                orientation.body_yaw,
+            ]
+            .map(f32::to_bits)
+            .hash(&mut hasher);
         }
         let world = self.scene.app.world_mut();
-        let mut query = world.query::<(&MotionState, &MotionId, &MobAiState<PigGoals>)>();
+        let mut query = world.query::<(&EntityUuid, &MotionId, &MobAiState<PigGoals>)>();
         let mut entries: Vec<_> = query.iter(world).collect();
-        entries.sort_unstable_by_key(|(state, ..)| state.0.key);
+        entries.sort_unstable_by_key(|(key, ..)| **key);
         for (_, id, ai) in entries {
             id.0.hash(&mut hasher);
             ai.0.hash(&mut hasher);
@@ -225,7 +228,7 @@ impl Run {
     fn positions(&mut self) -> Vec<DVec3> {
         self.mobs()
             .into_iter()
-            .map(|(_, state)| state.0.body.position)
+            .map(|(_, body, _)| body.position)
             .collect()
     }
 }
@@ -323,12 +326,11 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
         .insert_resource(GameTime(1));
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(1);
-    let pig = scene
-        .app
-        .world_mut()
+    let world = scene.app.world_mut();
+    let pig = world
         .spawn((
-            MotionState(mob_body(key, DVec3::new(0.5, f64::from(FLOOR), 0.5))),
             key,
+            Age::new(0),
             MotionKind(row),
             MotionId(EntityId(1)),
             Mob {
@@ -340,7 +342,8 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             },
         ))
         .id();
-    let world = scene.app.world_mut();
+    let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
+    spawn_body(world.commands().entity(pig), start);
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
@@ -377,15 +380,11 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
         .insert_resource(AiDriver::new(WorldSeed(42), pig_goals))
         .insert_resource(GameTime(1));
     let row = mob_row(&EntityTypeData::PIG);
-    let pig = scene
-        .app
-        .world_mut()
+    let world = scene.app.world_mut();
+    let pig = world
         .spawn((
-            MotionState(mob_body(
-                EntityUuid::from_u128(1),
-                DVec3::new(0.5, f64::from(FLOOR), 0.5),
-            )),
             EntityUuid::from_u128(1),
+            Age::new(0),
             MotionKind(row),
             MotionId(EntityId(1)),
             MotionHold,
@@ -398,7 +397,8 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
             },
         ))
         .id();
-    let world = scene.app.world_mut();
+    let start = mob_body(DVec3::new(0.5, f64::from(FLOOR), 0.5));
+    spawn_body(world.commands().entity(pig), start);
     spawn_pig_attributes(world.commands().entity(pig));
     spawn_health(
         world.commands().entity(pig),
@@ -468,8 +468,8 @@ impl Run {
                     .get::<AiBody>(pig)
                     .is_some_and(|body| body.control.has_path()),
                 position: world
-                    .get::<MotionState>(pig)
-                    .map_or(DVec3::ZERO, |state| state.0.body.position),
+                    .get::<Body>(pig)
+                    .map_or(DVec3::ZERO, |body| body.state().position),
             })
             .collect()
     }

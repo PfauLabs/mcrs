@@ -13,17 +13,20 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Expired;
+use mcrs_minecraft_engine_entity_motion::Rest;
+use mcrs_minecraft_engine_entity_motion::spawn_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
@@ -83,12 +86,12 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
         position,
         ..BodyState::default()
     };
-    world
-        .spawn((
-            MotionState(EntityState::other(EntityUuid::from_u128(7), body)),
-            MotionKind(row),
-        ))
-        .id()
+    let entity = world
+        .spawn((EntityUuid::from_u128(7), MotionKind(row), Age::new(0)))
+        .id();
+    spawn_body(world.commands().entity(entity), BodyStart::other(body));
+    world.flush();
+    entity
 }
 
 fn tick(app: &mut App) {
@@ -96,11 +99,11 @@ fn tick(app: &mut App) {
     app.world_mut().run_schedule(FixedUpdate);
 }
 
-fn state(app: &App, entity: Entity) -> EntityState {
-    app.world()
-        .get::<MotionState>(entity)
+fn rest_of(app: &App, entity: Entity) -> RestState {
+    *app.world()
+        .get::<Rest>(entity)
         .expect("a moving entity")
-        .0
+        .state()
 }
 
 #[test]
@@ -114,7 +117,7 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
     for _ in 0..100 {
         tick(&mut app);
     }
-    let rest = state(&app, item).rest;
+    let rest = rest_of(&app, item);
     assert!(
         matches!(rest, RestState::Resting(_)),
         "the item rests: {rest:?}"
@@ -131,7 +134,7 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
     });
     tick(&mut app);
 
-    let rest = state(&app, item).rest;
+    let rest = rest_of(&app, item);
     assert!(
         !matches!(rest, RestState::Resting(_)),
         "the item wakes: {rest:?}"
@@ -145,10 +148,8 @@ fn an_item_loaded_past_its_lifetime_expires_on_its_first_step() {
     let lifetime = row.lifetime.expect("an item has a lifetime");
     let item = spawn(app.world_mut(), row, DVec3::new(0.5, 2.0, 0.5));
     app.world_mut()
-        .get_mut::<MotionState>(item)
-        .expect("a moving entity")
-        .0
-        .age = lifetime + 10;
+        .entity_mut(item)
+        .insert(Age::new(lifetime + 10));
     tick(&mut app);
 
     let expired: Vec<Entity> = app
@@ -184,8 +185,10 @@ fn entity_in_unloaded_section_is_not_stepped_and_outcome_says_so() {
         "the outcome tells that the entity was not stepped"
     );
     assert_eq!(
-        state(&app, unloaded).body.position,
-        start,
+        app.world()
+            .get::<Body>(unloaded)
+            .map(|body| body.state().position),
+        Some(start),
         "it does not move"
     );
 }

@@ -13,8 +13,9 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
-use mcrs_minecraft_engine_entity_motion_state::{MotionKind, MotionState};
+use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
@@ -75,7 +76,7 @@ type OtherTargets<'w, 's> = Query<
     (
         &'static EntityUuid,
         AnyOf<(&'static Appearance, &'static Mob)>,
-        &'static MotionState,
+        &'static Body,
         &'static MotionKind,
         Has<Dying>,
     ),
@@ -130,8 +131,7 @@ fn find_target(
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
         });
     }
-    let (&key, (appearance, mob), MotionState(state), MotionKind(row), dying) =
-        others.get(entity).ok()?;
+    let (&key, (appearance, mob), body, MotionKind(row), dying) = others.get(entity).ok()?;
     let kind = mob
         .map(|mob| mob.kind)
         .or(appearance.map(|appearance| appearance.kind))?;
@@ -140,9 +140,9 @@ fn find_target(
         key,
         kind: kind.entity_type,
         alive: !dying,
-        position: state.body.position,
+        position: body.state().position,
         bounds: Aabb::of_body(
-            state.body.position,
+            body.state().position,
             row.dimensions.width,
             row.dimensions.height,
         ),

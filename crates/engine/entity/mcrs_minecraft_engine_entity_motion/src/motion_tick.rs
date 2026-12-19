@@ -1,7 +1,16 @@
-use bevy_ecs::prelude::*;
+use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::ResMut;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct MotionTick(pub(crate) u64);
+pub struct MotionTick(u64);
+
+impl MotionTick {
+    #[must_use]
+    pub const fn get(&self) -> u64 {
+        self.0
+    }
+}
 
 #[cfg_attr(
     mcrs_lint,

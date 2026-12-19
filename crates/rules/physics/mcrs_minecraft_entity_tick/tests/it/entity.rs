@@ -12,8 +12,10 @@ use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
+use mcrs_minecraft_entity_tick::LivingMoving;
+use mcrs_minecraft_entity_tick::MovePath;
+use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
@@ -21,8 +23,12 @@ use mcrs_minecraft_entity_tick::in_open_air;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::BodyState;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestRng;
@@ -37,11 +43,75 @@ const CASES: u32 = if cfg!(debug_assertions) {
 };
 const SERVER: Side = Side::Server { authority: true };
 
+#[derive(Clone, Copy, Debug)]
+struct Subject {
+    key: EntityUuid,
+    body: BodyState,
+    gait: Option<GaitState>,
+    orientation: OrientationState,
+    no_gravity: bool,
+    age: u32,
+    phase: u8,
+    rest: RestState,
+    path: MovePath,
+}
+
+impl Subject {
+    fn living(key: EntityUuid, body: BodyState) -> Self {
+        Self {
+            gait: Some(GaitState::default()),
+            ..Self::other(key, body)
+        }
+    }
+
+    fn other(key: EntityUuid, body: BodyState) -> Self {
+        Self {
+            key,
+            body,
+            gait: None,
+            orientation: OrientationState::default(),
+            no_gravity: false,
+            age: 0,
+            phase: 0,
+            rest: RestState::Awake,
+            path: MovePath::at(body.position),
+        }
+    }
+
+    fn moving<'a>(
+        &'a mut self,
+        kind: &'a MotionRow,
+        attributes: MotionAttributes,
+        liveness: Liveness,
+    ) -> Moving<'a> {
+        Moving {
+            key: self.key,
+            kind,
+            body: &mut self.body,
+            age: self.age,
+            phase: self.phase,
+            last_path: &mut self.path,
+            rest: &mut self.rest,
+            no_gravity: self.no_gravity,
+            living: self.gait.as_mut().map(|gait| LivingMoving {
+                steering: None,
+                gait,
+                orientation: &self.orientation,
+                attributes,
+                effects: MotionEffects::default(),
+                travel: TravelState::default(),
+                walks_on_powder_snow: false,
+                liveness,
+            }),
+        }
+    }
+}
+
 fn floor(world: &mut TestWorld, state: BlockStateId) {
     world.fill(BlockPos::new(-4, 0, -4), BlockPos::new(4, 0, 4), state);
 }
 
-fn tick(fixture: &mut TestFixture, row: &MotionRow, entity: &mut EntityState, wake: bool) {
+fn tick(fixture: &mut TestFixture, row: &MotionRow, entity: &mut Subject, wake: bool) {
     tick_on(SERVER, fixture, row, entity, wake);
 }
 
@@ -49,14 +119,14 @@ fn tick_on(
     side: Side,
     fixture: &mut TestFixture,
     row: &MotionRow,
-    entity: &mut EntityState,
+    entity: &mut Subject,
     wake: bool,
 ) -> TickOutcome {
     fixture.actions.clear();
     let outcome = tick_entity(
         View::new(&fixture.world, &NoBodies, &fixture.tables),
         side,
-        entity.moving(row, None, MotionAttributes::default(), Liveness::Alive),
+        entity.moving(row, MotionAttributes::default(), Liveness::Alive),
         wake,
         &mut fixture.actions,
         &mut fixture.scratch,
@@ -65,7 +135,7 @@ fn tick_on(
     outcome
 }
 
-fn entity(position: DVec3, velocity: DVec3, living: bool) -> EntityState {
+fn entity(position: DVec3, velocity: DVec3, living: bool) -> Subject {
     let body = BodyState {
         position,
         velocity,
@@ -73,9 +143,9 @@ fn entity(position: DVec3, velocity: DVec3, living: bool) -> EntityState {
     };
     let key = EntityUuid::from_u128(0);
     if living {
-        EntityState::living(key, body)
+        Subject::living(key, body)
     } else {
-        EntityState::other(key, body)
+        Subject::other(key, body)
     }
 }
 
@@ -275,7 +345,6 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
             SERVER,
             item.moving(
                 &MotionRow::item(),
-                None,
                 MotionAttributes::default(),
                 Liveness::Alive,
             ),
@@ -332,7 +401,7 @@ fn grv_002_slow_falling_reads_the_vertical_velocity_after_the_move() {
         .set(BlockPos::new(0, 3, 0), fixture.blocks.stone);
     let mut zombie = entity(DVec3::new(0.5, 1.0, 0.5), DVec3::new(0.0, 0.3, 0.0), true);
     let row = MotionRow::zombie();
-    let mut moving = zombie.moving(&row, None, MotionAttributes::default(), Liveness::Alive);
+    let mut moving = zombie.moving(&row, MotionAttributes::default(), Liveness::Alive);
     if let Some(living) = moving.living.as_mut() {
         living.effects.slow_falling = true;
     }
@@ -388,7 +457,7 @@ fn inv_011_horizontal_speed_decays_by_the_ground_factor() {
     }
 }
 
-fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, EntityState) {
+fn scene(fixture: &mut TestFixture, rng: &mut TestRng) -> (MotionRow, Subject) {
     let mut world = TestWorld::new();
     let floors = [
         fixture.blocks.stone,
@@ -501,19 +570,19 @@ fn the_open_air_path_equals_the_general_path() {
         let attributes = MotionAttributes::default();
         assert!(in_open_air(
             fast_view,
-            &fast.moving(&row, None, attributes, alive),
+            &fast.moving(&row, attributes, alive),
             &mut entities
         ));
         assert!(!in_open_air(
             general_view,
-            &general.moving(&row, None, attributes, alive),
+            &general.moving(&row, attributes, alive),
             &mut entities
         ));
         for (view, state) in [(general_view, &mut general), (fast_view, &mut fast)] {
             tick_entity(
                 view,
                 SERVER,
-                state.moving(&row, None, attributes, alive),
+                state.moving(&row, attributes, alive),
                 false,
                 &mut fixture.actions,
                 &mut fixture.scratch,

@@ -4,7 +4,6 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::LastHit;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_mob_ai::AiRules;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
@@ -18,6 +17,7 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
@@ -83,9 +83,8 @@ impl AiBody {
         step: AiStep,
         sensed: Sensed<'_>,
     ) -> Observed {
-        let state = sensed.state;
-        let position = state.body.position;
-        let orientation = state.orientation;
+        let position = sensed.body.position;
+        let orientation = *sensed.orientation;
         self.turned = self
             .travelled
             .take()
@@ -118,7 +117,7 @@ impl AiBody {
         };
         let marks = [
             (sensed.is_alive(), MobFlags::ALIVE),
-            (state.body.flags.on_ground, MobFlags::ON_GROUND),
+            (sensed.body.flags.on_ground, MobFlags::ON_GROUND),
             (self.panic == Panic::Panicking, MobFlags::IN_PANIC),
         ];
         let flags = marks
@@ -128,7 +127,7 @@ impl AiBody {
         Observed {
             view: MobView {
                 mob: id,
-                key: state.key,
+                key: sensed.key,
                 position,
                 eye_height: self.kind.eye_height,
                 flags,
@@ -141,8 +140,8 @@ impl AiBody {
         }
     }
 
-    pub(crate) fn apply(&mut self, intents: &Intents, state: &EntityState) {
-        self.control.apply(intents, state.body.position);
+    pub(crate) fn apply(&mut self, intents: &Intents, body: &BodyState) {
+        self.control.apply(intents, body.position);
         if let Some(panic) = intents.panic {
             self.panic = panic;
         }
@@ -155,21 +154,20 @@ impl AiBody {
         sensed: Sensed<'_>,
         steering: &mut Steering,
     ) {
-        let state = sensed.state;
-        if !state.is_living() || !sensed.is_alive() {
+        if !sensed.living || !sensed.is_alive() {
             return;
         }
         let Some(mob) = self.kind.mob() else {
             return;
         };
         let head_yaw_limit = mob.head_yaw_limit;
-        let position = state.body.position;
+        let position = sensed.body.position;
         let turned = self.turned.take();
-        let on_ground = state.body.flags.on_ground;
+        let on_ground = sensed.body.flags.on_ground;
         let input = ControlInput {
             tick,
             position,
-            rotations: turned.unwrap_or(state.orientation),
+            rotations: turned.unwrap_or(*sensed.orientation),
             body: BodyData {
                 width: self.kind.width,
                 eye_height: self.kind.eye_height,
@@ -200,7 +198,7 @@ impl AiBody {
                 ..*steering
             };
         }
-        let current = state.orientation;
+        let current = *sensed.orientation;
         steering.wanted = OrientationState {
             yaw: out.yaw.unwrap_or(current.yaw),
             pitch: out.pitch.unwrap_or(current.pitch),

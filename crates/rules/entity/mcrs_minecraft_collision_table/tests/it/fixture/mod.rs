@@ -7,8 +7,6 @@ use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::FixtureFile;
 use mcrs_minecraft_motion_state::BodyState;
@@ -161,18 +159,14 @@ fn living_type(kind: &str) -> Option<EntityType> {
 }
 
 pub struct Start {
-    pub state: EntityState,
+    pub body: BodyState,
+    pub travel: TravelState,
+    pub no_gravity: bool,
     pub instances: Option<AttributeInstances>,
     pub effects: MotionEffects,
 }
 
-pub fn start_state(
-    recorded: &Recorded,
-    row: &MotionRow,
-    key: EntityUuid,
-    sample: &Sample,
-    phase: u8,
-) -> Start {
+pub fn start_state(recorded: &Recorded, row: &MotionRow, sample: &Sample) -> Start {
     let body = BodyState {
         position: DVec3::from_array(sample.pos),
         velocity: DVec3::from_array(sample.motion),
@@ -184,11 +178,6 @@ pub fn start_state(
         ..BodyState::default()
     };
     let no_gravity = recorded.nbt.contains("NoGravity:1b");
-    let mut state = if row.category.is_living() {
-        EntityState::living(key, body)
-    } else {
-        EntityState::other(key, body)
-    };
     let instances = living_type(&recorded.kind)
         .and_then(attribute_bases)
         .map(|bases| {
@@ -216,13 +205,15 @@ pub fn start_state(
         ..MotionEffects::default()
     };
     let no_ai = recorded.nbt.contains("NoAI:1b");
-    if row.category.is_living() && (no_gravity || no_ai) {
-        state.travel = TravelState::Closed;
-    }
-    state.no_gravity = no_gravity;
-    state.phase = phase;
+    let travel = if row.category.is_living() && (no_gravity || no_ai) {
+        TravelState::Closed
+    } else {
+        TravelState::default()
+    };
     Start {
-        state,
+        body,
+        travel,
+        no_gravity,
         instances,
         effects,
     }

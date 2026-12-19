@@ -8,9 +8,8 @@ use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::{
-    BodyRequest, BodyWrite, MotionState, RequestAttempt,
-};
+use mcrs_minecraft_engine_entity_motion::Body;
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, RequestAttempt};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
@@ -66,7 +65,7 @@ pub(crate) fn knock_back(
     rules: Option<Res<DamageTypeRules>>,
     clock: Option<Res<BirthClock>>,
     players: Players,
-    mobs: Query<(&MotionState, &Mob)>,
+    mobs: Query<(&EntityUuid, &Body, &Mob)>,
     mut bodies: MessageWriter<BodyRequest>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut sprint_stops: MessageWriter<PlayerRequest>,
@@ -106,22 +105,23 @@ pub(crate) fn knock_back(
                 };
                 send_own_entity_state(&mut packets, owner.0, &packet, "knockback");
             }
-        } else if let Ok((MotionState(state), mob)) = mobs.get(hit.target) {
+        } else if let Ok((key, body, mob)) = mobs.get(hit.target) {
+            let state = body.state();
             let earlier = composed
                 .iter_mut()
                 .find(|composed| composed.target == hit.target);
             let before = earlier
                 .as_ref()
-                .map_or(state.body.velocity, |earlier| earlier.velocity);
+                .map_or(state.velocity, |earlier| earlier.velocity);
             let after = attack.knockback.push(
                 before,
-                full.then_some(state.body.position),
+                full.then_some(state.position),
                 mob.kind
                     .attribute_bases()
                     .and_then(|bases| bases.base(Attribute::KnockbackResistance))
                     .unwrap_or(0.0),
-                footing(state.body.flags.on_ground),
-                &KeyedStream::new(&state.key, tick),
+                footing(state.flags.on_ground),
+                &KeyedStream::new(key, tick),
             );
             match earlier {
                 Some(earlier) => earlier.velocity = after,

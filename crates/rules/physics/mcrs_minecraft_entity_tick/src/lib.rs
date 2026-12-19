@@ -1,6 +1,5 @@
 mod block_action;
 pub mod block_effects;
-mod entity_state;
 mod move_body;
 mod move_outcome;
 mod move_path;
@@ -14,7 +13,6 @@ mod tick_entity;
 pub mod travel;
 
 pub use block_action::BlockAction;
-pub use entity_state::EntityState;
 pub use move_body::body_offset_block;
 pub use move_body::move_body;
 pub use move_body::speed_factor;
