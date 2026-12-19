@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod chunk;
 mod clientbound;
 mod configuration;
 mod entity;

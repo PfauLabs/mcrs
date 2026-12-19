@@ -14,6 +14,13 @@ const ENTITY: i32 = 12;
 const PLAYER: i32 = 4;
 const CONTAINER: i32 = 1;
 const COLUMNS: i32 = 3;
+const PARTICLE_HEAD: usize = 46;
+const NO_KNOCKBACK: u8 = 0;
+const ROOT: u8 = 0;
+const LITERAL: u8 = 1;
+const AMPLIFIER: i32 = 1;
+const DURATION: i32 = 600;
+const SHOW_ICON: u8 = 4;
 
 fn sound(protocol: i32, key: &str) -> Vec<u8> {
     var_int(id(protocol, SOUND, key) + 1)
@@ -35,10 +42,47 @@ fn stats(protocol: i32) -> Vec<u8> {
     .concat()
 }
 
+fn particle(protocol: i32, key: &str) -> Vec<u8> {
+    var_int(id(protocol, "minecraft:particle_type", key))
+}
+
+fn explosion(protocol: i32) -> Vec<u8> {
+    [
+        [1.0f64, 2.0, 3.0]
+            .iter()
+            .flat_map(|value| value.to_be_bytes())
+            .collect(),
+        [4.0f32.to_be_bytes(), 12i32.to_be_bytes()].concat(),
+        vec![NO_KNOCKBACK],
+        particle(protocol, "minecraft:explosion"),
+        sound(protocol, "minecraft:entity.generic.explode"),
+        var_int(1),
+        particle(protocol, "minecraft:poof"),
+        [0.5f32.to_be_bytes(), 1.0f32.to_be_bytes()].concat(),
+        var_int(1),
+    ]
+    .concat()
+}
+
+fn commands() -> Vec<u8> {
+    [
+        var_int(2),
+        vec![ROOT],
+        var_int(1),
+        var_int(1),
+        vec![LITERAL],
+        var_int(0),
+        encoded(&"hello"),
+        var_int(0),
+    ]
+    .concat()
+}
+
 #[test]
 fn ids_in_play_packets_take_the_1_21_10_form() {
     let sound_tail = vec![7; 29];
-    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 3] = [
+    let particle_head = vec![3; PARTICLE_HEAD];
+    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 6] = [
         (
             "a sound renumbers",
             source::SOUND,
@@ -71,6 +115,27 @@ fn ids_in_play_packets_take_the_1_21_10_form() {
             stats(774),
             target::AWARD_STATS,
             stats(773),
+        ),
+        (
+            "an explosion maps its particles and its sound",
+            source::EXPLODE,
+            explosion(774),
+            target::EXPLODE,
+            explosion(773),
+        ),
+        (
+            "a particle takes its 1.21.10 id",
+            source::LEVEL_PARTICLES,
+            [particle_head.clone(), particle(774, "minecraft:crit")].concat(),
+            target::LEVEL_PARTICLES,
+            [particle_head, particle(773, "minecraft:crit")].concat(),
+        ),
+        (
+            "a command tree keeps its nodes",
+            source::COMMANDS,
+            commands(),
+            target::COMMANDS,
+            commands(),
         ),
     ];
     for (name, source_id, body, target_id, expected) in cases {
@@ -259,5 +324,43 @@ fn a_sprite_of_the_item_atlas_takes_the_block_atlas() {
             "{name}"
         );
         assert_eq!(session.counters(), counted(0, 0), "{name}");
+    }
+}
+
+#[test]
+fn breath_of_the_nautilus_shows_as_water_breathing() {
+    let effect = |protocol: i32, key: &str| var_int(id(protocol, "minecraft:mob_effect", key));
+    let update = |effect: Vec<u8>| {
+        [
+            var_int(ENTITY),
+            effect,
+            var_int(AMPLIFIER),
+            var_int(DURATION),
+            vec![SHOW_ICON],
+        ]
+        .concat()
+    };
+    let remove = |effect: Vec<u8>| [var_int(ENTITY), effect].concat();
+    let newer = effect(774, "minecraft:breath_of_the_nautilus");
+    let older = effect(773, "minecraft:water_breathing");
+    let cases = [
+        (
+            source::UPDATE_MOB_EFFECT,
+            update(newer.clone()),
+            target::UPDATE_MOB_EFFECT,
+            update(older.clone()),
+        ),
+        (
+            source::REMOVE_MOB_EFFECT,
+            remove(newer),
+            target::REMOVE_MOB_EFFECT,
+            remove(older),
+        ),
+    ];
+    for (source_id, body, target_id, expected) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source_id, &body);
+        assert_eq!(got, [(target_id, expected)], "{source_id}");
+        assert_eq!(session.counters(), counted(0, 0), "{source_id}");
     }
 }

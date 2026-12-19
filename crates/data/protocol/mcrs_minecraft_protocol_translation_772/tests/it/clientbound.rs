@@ -13,6 +13,12 @@ const ABSOLUTE: u8 = 0;
 const RELATIVE: u8 = 1;
 const NO_KNOCKBACK: u8 = 0;
 const NO_BLOCK_PARTICLES: i32 = 0;
+const PARTICLE_HEAD: usize = 46;
+const MINED: i32 = 0;
+const CRAFTED: i32 = 1;
+const KILLED: i32 = 6;
+const ROOT: u8 = 0;
+const LITERAL: u8 = 1;
 
 fn sound(protocol: i32, key: &str) -> Vec<u8> {
     var_int(id(protocol, "minecraft:sound_event", key) + 1)
@@ -20,6 +26,36 @@ fn sound(protocol: i32, key: &str) -> Vec<u8> {
 
 fn particle(protocol: i32, key: &str) -> Vec<u8> {
     var_int(id(protocol, "minecraft:particle_type", key))
+}
+
+fn stats(protocol: i32) -> Vec<u8> {
+    [
+        var_int(3),
+        var_int(MINED),
+        var_int(id(protocol, "minecraft:block", "minecraft:obsidian")),
+        var_int(4),
+        var_int(CRAFTED),
+        var_int(id(protocol, "minecraft:item", "minecraft:bookshelf")),
+        var_int(5),
+        var_int(KILLED),
+        var_int(id(protocol, "minecraft:entity_type", "minecraft:cow")),
+        var_int(6),
+    ]
+    .concat()
+}
+
+fn commands() -> Vec<u8> {
+    [
+        var_int(2),
+        vec![ROOT],
+        var_int(1),
+        var_int(1),
+        vec![LITERAL],
+        var_int(0),
+        encoded(&"hello"),
+        var_int(0),
+    ]
+    .concat()
 }
 
 fn explosion(protocol: i32) -> Vec<u8> {
@@ -58,7 +94,8 @@ fn angles(yaw: f32, pitch: f32) -> Vec<u8> {
 #[test]
 fn ids_in_play_packets_take_the_1_21_8_form() {
     let sound_tail = vec![7; 29];
-    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 3] = [
+    let particle_head = vec![3; PARTICLE_HEAD];
+    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 6] = [
         (
             "a sound renumbers",
             source::SOUND,
@@ -91,6 +128,27 @@ fn ids_in_play_packets_take_the_1_21_8_form() {
             explosion(773),
             target::EXPLODE,
             explosion(772),
+        ),
+        (
+            "statistics map their blocks, items and entity types",
+            source::AWARD_STATS,
+            stats(773),
+            target::AWARD_STATS,
+            stats(772),
+        ),
+        (
+            "a particle takes its 1.21.8 id",
+            source::LEVEL_PARTICLES,
+            [particle_head.clone(), particle(773, "minecraft:crit")].concat(),
+            target::LEVEL_PARTICLES,
+            [particle_head, particle(772, "minecraft:crit")].concat(),
+        ),
+        (
+            "a command tree keeps its nodes",
+            source::COMMANDS,
+            commands(),
+            target::COMMANDS,
+            commands(),
         ),
     ];
     for (name, source_id, body, target_id, expected) in cases {

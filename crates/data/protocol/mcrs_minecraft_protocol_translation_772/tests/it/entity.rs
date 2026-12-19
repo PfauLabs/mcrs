@@ -162,3 +162,67 @@ fn an_added_entity_takes_a_clamped_short_velocity() {
     assert_eq!(got, [(target::ADD_ENTITY, older)]);
     assert_eq!(session.counters(), counted(0, 0));
 }
+
+#[test]
+fn the_movement_of_an_entity_keeps_its_body_under_the_1_21_8_id() {
+    let body = |tail: Vec<u8>| [var_int(ENTITY), tail].concat();
+    let doubles = |values: &[f64]| -> Vec<u8> {
+        values
+            .iter()
+            .flat_map(|value| value.to_be_bytes())
+            .collect()
+    };
+    let floats = [90.0f32, -10.0]
+        .iter()
+        .flat_map(|value| value.to_be_bytes())
+        .collect::<Vec<u8>>();
+    let cases = [
+        (
+            source::MOVE_ENTITY_POS,
+            target::MOVE_ENTITY_POS,
+            body([encoded(&[4096i16, 0, -4096]), vec![1]].concat()),
+        ),
+        (
+            source::MOVE_ENTITY_POS_ROT,
+            target::MOVE_ENTITY_POS_ROT,
+            body([encoded(&[4096i16, 0, -4096]), vec![64, 32, 1]].concat()),
+        ),
+        (
+            source::MOVE_ENTITY_ROT,
+            target::MOVE_ENTITY_ROT,
+            body(vec![64, 32, 1]),
+        ),
+        (source::ROTATE_HEAD, target::ROTATE_HEAD, body(vec![64])),
+        (
+            source::ENTITY_POSITION_SYNC,
+            target::ENTITY_POSITION_SYNC,
+            body(
+                [
+                    doubles(&[1.0, 64.0, -3.0, 0.0, 0.0, 0.0]),
+                    floats.clone(),
+                    vec![1],
+                ]
+                .concat(),
+            ),
+        ),
+        (
+            source::TELEPORT_ENTITY,
+            target::TELEPORT_ENTITY,
+            body(
+                [
+                    doubles(&[1.0, 64.0, -3.0, 0.0, 0.0, 0.0]),
+                    floats.clone(),
+                    0i32.to_be_bytes().to_vec(),
+                    vec![1],
+                ]
+                .concat(),
+            ),
+        ),
+    ];
+    for (newer, older, packet) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, newer, &packet);
+        assert_eq!(got, [(older, packet)], "{newer}");
+        assert_eq!(session.counters(), counted(0, 0), "{newer}");
+    }
+}
