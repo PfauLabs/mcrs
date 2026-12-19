@@ -5,15 +5,15 @@ use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_text::IntoText;
 
 use mcrs_minecraft_protocol_clientbound::clientbound::LookAtEntity;
 
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, player_display_name};
 
 use crate::command::commands::{
-    GUEST, OPERATOR, THIRD, command, red, start, start_in, transform, transform_in, translated,
+    GUEST, OPERATOR, THIRD, command, moved_to, red, start, start_in, transform, transform_in,
+    translated,
 };
 
 #[test]
@@ -36,14 +36,9 @@ fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
     );
     assert_eq!(
         chats(&packets),
-        [Text::translate(
-            "commands.teleport.success.location.single",
-            vec![
-                "Op".into_text(),
-                "9.500000".into_text(),
-                "64.000000".into_text(),
-                "3.500000".into_text()
-            ]
+        [moved_to(
+            player_display_name("Op", OPERATOR),
+            ["9.500000", "64.000000", "3.500000"]
         )]
     );
 }
@@ -268,22 +263,22 @@ fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
             overworld,
             (13.5, 64.0, 8.5),
             (-30.0, 5.0),
-            "Guest",
+            player_display_name("Guest", GUEST),
         ),
         (
             "tp @s Nether",
             nether,
             (9.5, 64.0, 8.5),
             (90.0, 10.0),
-            "Nether",
+            player_display_name("Nether", THIRD),
         ),
     ];
     for (line, dim, (x, y, z), (yaw, pitch), destination) in cases {
         assert_eq!(
             chats(&command(&mut server, op, line)),
-            [translated(
+            [Text::translate(
                 "commands.teleport.success.entity.single",
-                &["Op", destination]
+                vec![player_display_name("Op", OPERATOR), destination]
             )],
             "{line}"
         );

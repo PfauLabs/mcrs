@@ -17,7 +17,7 @@ use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, player_display_name};
 
 const DEAD: Uuid = Uuid::from_u128(1);
 const LIVE: Uuid = Uuid::from_u128(2);
@@ -116,7 +116,7 @@ const CASES: [Case; 13] = [
             Text::translate(
                 "commands.teleport.success.location.single",
                 vec![
-                    "Live".into_text(),
+                    player_display_name("Live", LIVE),
                     "8.500000".into_text(),
                     "74.000000".into_text(),
                     "8.500000".into_text(),
@@ -139,7 +139,10 @@ const CASES: [Case; 13] = [
         reply: || {
             Text::translate(
                 "commands.teleport.success.entity.single",
-                vec!["Live".into_text(), "Dead".into_text()],
+                vec![
+                    player_display_name("Live", LIVE),
+                    player_display_name("Dead", DEAD),
+                ],
             )
         },
         dead_moves: false,
@@ -183,14 +186,24 @@ const CASES: [Case; 13] = [
     Case {
         line: "kill @e[type=player]",
         runner: Runner::Live,
-        reply: || Text::translate("commands.kill.success.single", vec!["Live".into_text()]),
+        reply: || {
+            Text::translate(
+                "commands.kill.success.single",
+                vec![player_display_name("Live", LIVE)],
+            )
+        },
         dead_moves: false,
         live_moves: false,
     },
     Case {
         line: "kill Dead",
         runner: Runner::Live,
-        reply: || Text::translate("commands.kill.success.single", vec!["Dead".into_text()]),
+        reply: || {
+            Text::translate(
+                "commands.kill.success.single",
+                vec![player_display_name("Dead", DEAD)],
+            )
+        },
         dead_moves: false,
         live_moves: false,
     },
@@ -216,7 +229,7 @@ const CASES: [Case; 13] = [
                 "commands.attribute.value.get.success",
                 vec![
                     TranslateArg::Text(Text::translate("attribute.name.max_health", vec![])),
-                    TranslateArg::Text("Dead".into_text()),
+                    TranslateArg::Text(player_display_name("Dead", DEAD)),
                     TranslateArg::Number(NbtTag::Double(20.0)),
                 ],
             )
