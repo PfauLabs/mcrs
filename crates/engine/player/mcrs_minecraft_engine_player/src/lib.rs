@@ -1,7 +1,6 @@
 mod despawn_inbound_player;
 mod dim_player_plugin;
 mod drain_player_despawn;
-mod movement;
 mod player_attributes_plugin;
 mod player_signal;
 mod player_tracker;
@@ -13,7 +12,6 @@ mod send_own_attributes;
 pub use despawn_inbound_player::despawn_inbound_player;
 pub use dim_player_plugin::{DimPlayerPlugin, InboundDispatch};
 pub use drain_player_despawn::drain_inbound_player_despawn;
-pub use movement::process_movement;
 pub use player_attributes_plugin::PlayerAttributesPlugin;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;

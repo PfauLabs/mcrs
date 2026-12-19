@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_bus::{ColumnVersion, PacketPayload};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::{Effect, PlayerFileState};
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_environment::AdvanceTime;
@@ -159,7 +159,7 @@ fn confirm_move(server: &mut PlayServer, anchor: Entity, dim: Entity, to: DVec3)
     let _ = server.ticks_all(2);
     if let Some(id) = server
         .world_in(dim)
-        .get::<TeleportState>(player)
+        .get::<TeleportSync>(player)
         .and_then(|teleport| teleport.pending())
         .map(|pending| pending.id)
     {

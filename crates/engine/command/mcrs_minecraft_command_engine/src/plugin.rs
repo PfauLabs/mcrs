@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
+use mcrs_minecraft_engine_player_state::PlayerMotionSet;
 use mcrs_minecraft_engine_shared::{AnswerOpLevel, DimInboxDrain, OpLevelAnnounced};
 use std::marker::PhantomData;
 
@@ -118,6 +119,7 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
                 .run_if(commands_pending)
                 .after(DimInboxDrain::After)
                 .after(InboundDispatch)
+                .after(PlayerMotionSet::OrderRequests)
                 .after(drain_inbound_player_despawn),
         );
     }

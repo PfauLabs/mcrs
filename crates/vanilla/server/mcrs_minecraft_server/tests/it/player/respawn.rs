@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_bus::{BlockActionAck, PacketPayload};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot, SavedSpawn};
@@ -189,14 +189,21 @@ fn perform_respawn_in_another_dimension_places_the_player_on_the_ground_of_the_w
         .unwrap()
         .translation;
     let told = sent.iter().rev().find_map(|packet| match packet {
-        PacketPayload::PlayerPosition(position) => Some(position.position),
+        PacketPayload::PlayerPosition(position) => {
+            Some((position.teleport_id.0, position.position))
+        }
         _ => None,
     });
+    let pending = server
+        .world_in(overworld)
+        .get::<TeleportSync>(player)
+        .and_then(TeleportSync::pending)
+        .map(|pending| (pending.id, pending.destination.translation));
     let spawn = DVec3::new(0.5, 64.0, 0.5);
     assert_eq!(
-        (at, told),
-        (spawn, Some(spawn)),
-        "PLD-RSP-004 puts the player on the stone of the target dimension and tells the client"
+        (at, told.map(|(_, position)| position), pending),
+        (spawn, Some(spawn), told.map(|(id, _)| (id, spawn))),
+        "PLD-RSP-004 puts the player on the stone of the target dimension, tells the client and waits for its accept"
     );
 }
 
@@ -342,7 +349,7 @@ fn accept_pending(server: &mut PlayServer, anchor: Entity) {
     let world = server.world();
     let at = world.get::<Transform>(player).unwrap().translation;
     let Some(id) = world
-        .get::<TeleportState>(player)
+        .get::<TeleportSync>(player)
         .and_then(|teleport| teleport.pending())
         .map(|pending| pending.id)
     else {
@@ -524,7 +531,11 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
     let _ = server.ticks_all(2);
     let player = server.player(anchor);
     let held = (
-        *server.world().get::<PlayerSprinting>(player).unwrap(),
+        server
+            .world()
+            .get::<PlayerSprinting>(player)
+            .unwrap()
+            .is_sprinting(),
         *server.world().get::<ShiftKey>(player).unwrap(),
     );
     server.queue(
@@ -557,16 +568,17 @@ fn the_respawn_ends_a_sprint_and_a_sneak_whose_release_came_while_dead() {
     let _ = server.ticks_all(2);
     let player = server.player(anchor);
     let respawned = (
-        *server.world().get::<PlayerSprinting>(player).unwrap(),
+        server
+            .world()
+            .get::<PlayerSprinting>(player)
+            .unwrap()
+            .is_sprinting(),
         *server.world().get::<ShiftKey>(player).unwrap(),
     );
 
     assert_eq!(
         [held, respawned],
-        [
-            (PlayerSprinting(true), ShiftKey(true)),
-            (PlayerSprinting(false), ShiftKey(false))
-        ],
+        [(true, ShiftKey(true)), (false, ShiftKey(false))],
         "PLD-DTH-003 drops the releases of a dead player, so the accepted respawn ends the sprint and the sneak"
     );
 }

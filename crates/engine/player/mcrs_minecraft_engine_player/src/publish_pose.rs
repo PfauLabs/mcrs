@@ -83,7 +83,7 @@ pub(crate) fn pose_entries(
     if shift.0 {
         entries.shared_flags |= SHARED_FLAG_SHIFT;
     }
-    if sprinting.0 {
+    if sprinting.is_sprinting() {
         entries.shared_flags |= SHARED_FLAG_SPRINT;
     }
     if let Some(health) = health {

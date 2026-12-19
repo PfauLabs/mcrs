@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_damage::{CommandHits, Health, HealthRequest};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_player_state::PlayerRequest;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_text::Text;
@@ -103,7 +104,7 @@ pub(crate) fn settle(world: &mut World) {
             apply(&mut worlds);
         }
         world.insert_resource(targets);
-        if queued_damage(world)
+        if queued_requests(world)
             && world.try_run_schedule(CommandSettle).is_ok()
             && let Err(error) = world.run_system_cached(refresh_players)
         {
@@ -127,12 +128,15 @@ pub(crate) fn has_health(health: Option<&Health>) -> bool {
     health.is_none_or(Health::has_health)
 }
 
-fn queued_damage(world: &World) -> bool {
+fn queued_requests(world: &World) -> bool {
     world
         .get_resource::<CommandHits>()
         .is_some_and(|hits| !hits.0.is_empty())
         || world
             .get_resource::<Messages<HealthRequest>>()
+            .is_some_and(|requests| !requests.is_empty())
+        || world
+            .get_resource::<Messages<PlayerRequest>>()
             .is_some_and(|requests| !requests.is_empty())
 }
 

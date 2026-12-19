@@ -31,7 +31,7 @@ fn give_sprint_modifier(
     mut players: Populated<(&PlayerSprinting, &mut AttributeInstances), Changed<PlayerSprinting>>,
 ) {
     for (sprinting, mut instances) in &mut players {
-        let edit = if sprinting.0 {
+        let edit = if sprinting.is_sprinting() {
             InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
         } else {
             InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())

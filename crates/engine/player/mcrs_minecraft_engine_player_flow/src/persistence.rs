@@ -15,6 +15,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerAbilities;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
     PlayerDat, player_dat_path, read_player_dat, uuid_to_int_array, write_player_dat,
@@ -32,7 +33,7 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_player_state::{
     ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
-    SavedTransform, ShiftKey, TeleportState, abilities, player_state_keys,
+    SavedTransform, ShiftKey, TeleportSync, player_state_keys,
 };
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerReleased, PersistScope,
@@ -97,7 +98,7 @@ impl Plugin for PlayerPersistencePlugin {
                 VIEW_DISTANCE_KEYS,
                 PersistScope::TravelOnly,
             )
-            .register_persisted::<TeleportState>(TELEPORT_KEYS, PersistScope::TravelOnly)
+            .register_persisted::<TeleportSync>(TELEPORT_KEYS, PersistScope::TravelOnly)
             .register_persisted_as::<AttributeInstances, SavedPlayerAttributes>(
                 SAVED_ATTRIBUTES_KEYS,
                 PersistScope::Persisted,
@@ -360,7 +361,10 @@ fn capture_abilities(
         return Ok(None);
     };
     let read = world.get::<ReadAbilities>(player).copied();
-    let derived = abilities(mode.0, *flying);
+    let derived = ClientboundPlayerAbilities::new(
+        mcrs_minecraft_game_mode::Abilities::new(mode.0),
+        mcrs_minecraft_game_mode::flies(mode.0, flying.0),
+    );
     let read_abilities = read.map_or_else(Abilities::default, |read| read.abilities);
     let mayfly = match read {
         Some(read) if read.mode == Some(mode.0) => read_abilities.mayfly || derived.may_fly,
@@ -695,7 +699,7 @@ pub(crate) fn send_teleport(
     destination: Transform,
     departed_at: GameTime,
 ) -> i32 {
-    let mut state = get_logged::<TeleportState>(snapshot, TELEPORT_KEYS).unwrap_or_default();
+    let mut state = get_logged::<TeleportSync>(snapshot, TELEPORT_KEYS).unwrap_or_default();
     let id = state.sent(destination, departed_at);
     put_logged(snapshot, TELEPORT_KEYS, &state);
     id
@@ -986,7 +990,7 @@ mod tests {
                 PlayerOpLevel(2),
                 client_info("en_us"),
                 PlayerViewDistance::default(),
-                TeleportState::default(),
+                TeleportSync::default(),
             ))
             .id();
         write_player(app.world_mut(), player, CaptureCause::Autosave);
@@ -1110,7 +1114,7 @@ mod tests {
         write_player(saving.world_mut(), player, CaptureCause::Autosave);
 
         let mut loading = persistence_test_app(&dir);
-        let mut live = TeleportState::default();
+        let mut live = TeleportSync::default();
         let login_id = live.sent(Transform::default(), GameTime(5));
         let player = loading
             .world_mut()
@@ -1122,7 +1126,7 @@ mod tests {
         assert_eq!(world.get::<ClientInfo>(player), Some(&client_info("fr_fr")));
         assert_eq!(
             world
-                .get::<TeleportState>(player)
+                .get::<TeleportSync>(player)
                 .and_then(|state| state.pending().map(|pending| pending.id)),
             Some(login_id)
         );
@@ -1297,7 +1301,7 @@ mod tests {
                 PlayerGameMode::default(),
                 PlayerFlying(false),
                 PlayerOpLevel(0),
-                TeleportState::default(),
+                TeleportSync::default(),
                 test_profile(),
             ))
             .id()

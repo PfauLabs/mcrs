@@ -10,7 +10,14 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct PlayerSprinting(pub bool);
+pub struct PlayerSprinting(pub(crate) bool);
+
+impl PlayerSprinting {
+    #[must_use]
+    pub const fn is_sprinting(self) -> bool {
+        self.0
+    }
+}
 
 pub struct PlayerSprintingPlugin;
 

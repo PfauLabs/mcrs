@@ -19,7 +19,7 @@ use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
 use mcrs_minecraft_engine_player_state::PlayerBody;
-use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -93,7 +93,7 @@ type PlacerItem<'a> = (
     &'a InDimension,
     &'a Transform,
     Option<&'a PlayerOpLevel>,
-    Option<&'a TeleportState>,
+    Option<&'a TeleportSync>,
     Option<&'a Slots>,
     Option<&'a Selected>,
 );

@@ -549,7 +549,7 @@ fn the_server_accepts_or_refuses_an_attack() {
                         .world()
                         .get::<PlayerSprinting>(arena.alice_player)
                         .unwrap()
-                        .0;
+                        .is_sprinting();
                     assert!(!sprinting, "{}: the sprint ends", case.name);
                 }
             }

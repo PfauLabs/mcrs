@@ -13,9 +13,8 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
-use crate::dimension_change::{Arrival, DimensionChangeError};
-use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
-use mcrs_minecraft_engine_player_state::TeleportState;
+use crate::dimension_change::DimensionChangeError;
+use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest, TeleportSync};
 use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -126,35 +125,16 @@ pub fn teleport(
     if let Some(mut requests) = world.get_resource_mut::<DepartureRequests>() {
         requests.cancel(player);
     }
-    let now = world
-        .get_resource::<GameTime>()
-        .copied()
-        .unwrap_or_default();
-    let mut entity = world
-        .get_entity_mut(player)
+    let entity = world
+        .get_entity(player)
         .map_err(|_| DimensionChangeError::NoPlayer)?;
-    let Some(&Owner(session)) = entity.get::<Owner>() else {
+    if !(entity.contains::<Owner>() && entity.contains::<Transform>()) {
         return Err(DimensionChangeError::NoPlayer);
-    };
-    let Some(mut transform) = entity.get_mut::<Transform>() else {
-        return Err(DimensionChangeError::NoPlayer);
-    };
-    transform.set_if_neq(arrival.transform);
-    let teleport_id = entity
-        .get_mut::<TeleportState>()
-        .map(|mut state| state.sent(arrival.transform, now))
-        .ok_or(DimensionChangeError::NoArrivalState)?;
-    let position = arrival.position_packet(teleport_id);
-    world.write_message(mcrs_minecraft_engine_bus::to(
-        session,
-        PacketPayload::PlayerPosition(position),
-    ));
-    if let Some(look_at) = arrival.look_at {
-        world.write_message(mcrs_minecraft_engine_bus::to(
-            session,
-            PacketPayload::PlayerLookAt(look_at),
-        ));
     }
+    if !entity.contains::<TeleportSync>() {
+        return Err(DimensionChangeError::NoArrivalState);
+    }
+    world.write_message(PlayerRequest::place(player, arrival));
     Ok(())
 }
 

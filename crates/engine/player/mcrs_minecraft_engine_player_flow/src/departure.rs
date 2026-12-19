@@ -9,10 +9,11 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::error;
 
-use crate::dimension_change::{Arrival, DimensionChangeError};
+use crate::dimension_change::DimensionChangeError;
 use crate::persistence::{self, HandedPlayerWrite, PersistedSnapshotExt, UnreadablePlayerDat};
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_state::Arrival;
+use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
@@ -52,7 +53,7 @@ impl CarriedPlayer {
         }
         if !(player.contains::<PlayerGameMode>()
             && player.contains::<PlayerFlying>()
-            && player.contains::<TeleportState>())
+            && player.contains::<TeleportSync>())
         {
             return Err(DimensionChangeError::NoArrivalState);
         }
@@ -170,7 +171,7 @@ mod tests {
             PlayerGameMode::default(),
             PlayerFlying(false),
             PlayerOpLevel(1),
-            TeleportState::default(),
+            TeleportSync::default(),
         )
     }
 

@@ -1,11 +1,14 @@
 use bevy_ecs::component::Component;
 use bevy_math::DVec3;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
-use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundPlayerLookAt, ClientboundPlayerPosition,
+};
 
 use crate::saved_transform;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -26,8 +29,39 @@ pub const OFFSET_THRESHOLD: f64 = 0.001;
 
 pub const RESEND_INTERVAL: i64 = 20;
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arrival {
+    pub transform: Transform,
+    pub position: DVec3,
+    pub look: Look,
+    pub flags: PositionFlags,
+    pub look_at: Option<ClientboundPlayerLookAt>,
+}
+
+impl Arrival {
+    pub fn absolute(transform: Transform) -> Self {
+        Self {
+            transform,
+            position: transform.translation,
+            look: transform.rotation.into(),
+            flags: PositionFlags::default(),
+            look_at: None,
+        }
+    }
+
+    pub fn position_packet(&self, teleport_id: i32) -> ClientboundPlayerPosition {
+        ClientboundPlayerPosition {
+            teleport_id: VarInt(teleport_id),
+            position: self.position,
+            velocity: DVec3::ZERO,
+            look: self.look,
+            flags: self.flags,
+        }
+    }
+}
+
 #[derive(Component, Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct TeleportState {
+pub struct TeleportSync {
     last_id: Option<i32>,
     pending: Option<PendingTeleport>,
     #[serde(with = "saved_transform")]
@@ -50,7 +84,7 @@ pub enum AcceptOutcome {
     Mismatch { destination: Transform },
 }
 
-impl TeleportState {
+impl TeleportSync {
     pub fn pending(&self) -> Option<&PendingTeleport> {
         self.pending.as_ref()
     }
@@ -75,7 +109,7 @@ impl TeleportState {
             .map(|pending| pending.destination)
     }
 
-    pub fn accept(&mut self, id: i32, position: DVec3, look: Rotation) -> AcceptOutcome {
+    pub(crate) fn accept(&mut self, id: i32, position: DVec3, look: Rotation) -> AcceptOutcome {
         let Some(pending) = self.pending else {
             return if self.last_id == Some(id) {
                 AcceptOutcome::Invalid
@@ -101,7 +135,7 @@ impl TeleportState {
         (self.synced_transform != transform).then_some(self.synced_transform)
     }
 
-    pub fn client_moved_to(&mut self, transform: Transform) {
+    pub(crate) fn client_moved_to(&mut self, transform: Transform) {
         self.synced_transform = transform;
     }
 }
@@ -197,7 +231,7 @@ mod tests {
 
     #[test]
     fn the_first_teleport_has_id_1_and_each_later_one_the_next_id() {
-        let mut state = TeleportState::default();
+        let mut state = TeleportSync::default();
         let ids = [
             state.sent(at(0.0), GameTime(0)),
             state.sent(at(1.0), GameTime(0)),
@@ -205,9 +239,9 @@ mod tests {
         ];
         assert_eq!(ids, [1, 2, 3], "TP-CONFIRM-ID-001, TP-CONFIRM-ID-002");
 
-        let mut state = TeleportState {
+        let mut state = TeleportSync {
             last_id: Some(i32::MAX - 2),
-            ..TeleportState::default()
+            ..TeleportSync::default()
         };
         let ids = [
             state.sent(at(0.0), GameTime(0)),
@@ -218,7 +252,7 @@ mod tests {
 
     #[test]
     fn only_an_accept_of_the_newest_id_at_the_destination_confirms() {
-        let mut state = TeleportState::default();
+        let mut state = TeleportSync::default();
         let older = state.sent(at(0.0), GameTime(0));
         let newest = state.sent(at(10.0), GameTime(0));
         let destination = DVec3::new(10.0, 64.0, 0.0);
@@ -256,7 +290,7 @@ mod tests {
 
     #[test]
     fn a_move_resends_the_pending_teleport_once_more_than_20_ticks_passed() {
-        let mut state = TeleportState::default();
+        let mut state = TeleportSync::default();
         state.sent(at(3.0), GameTime(100));
         assert_eq!(state.resend_due(GameTime(120)), None, "TP-CONFIRM-RES-006");
         assert_eq!(

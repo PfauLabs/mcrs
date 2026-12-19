@@ -1,27 +1,36 @@
-use bevy_app::{FixedPostUpdate, FixedUpdate, Plugin};
+use alloc::vec::Vec;
+use bevy_app::{FixedPostUpdate, FixedPreUpdate, FixedUpdate, Plugin};
 use bevy_ecs::prelude::{
-    Changed, DetectChangesMut, Entity, Message, MessageReader, MessageWriter, Mut, On, Populated,
-    Query, Res, With, Without, on_message,
+    Changed, Component, DetectChangesMut, Entity, Message, MessageReader, MessageWriter, Mut, On,
+    Populated, Query, Res, With, Without, on_message,
 };
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_engine_tick::TickSet;
+use mcrs_minecraft_engine_shared::DimInboxDrain;
+use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos, ServerboundMovePlayerPosRot,
     ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly, ServerboundMoveVehicle,
 };
+use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_engine_player_state::{
-    AcceptOutcome, ClientOnGround, LoadedClientTickSet, MAX_XZ, MAX_Y, TeleportState,
-    UnloadedClient, landing, position_packet, teleport_to,
+use crate::loaded_client::{LoadedClientTickSet, UnloadedClient};
+use crate::player_request::{
+    PlayerMotionSet, PlayerRequest, apply_player_requests, has_player_requests,
+};
+use crate::teleport::{
+    AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::{Relative, Teleport};
 use mcrs_minecraft_text::Text;
+
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ClientOnGround(pub bool);
 
 pub struct MovementPlugin;
 
@@ -34,20 +43,55 @@ impl Plugin for MovementPlugin {
         app.add_observer(handle_move_vehicle);
         app.add_observer(handle_accept_teleportation);
         app.add_message::<PlayerMovement>();
+        app.add_message::<PlayerRequest>();
         if let Err(error) = app.try_register_required_components::<Player, ClientOnGround>() {
             tracing::error!("a player does not require its on-ground flag: {error}");
         }
+        app.configure_sets(
+            FixedPreUpdate,
+            PlayerMotionSet::OrderRequests.after(DimInboxDrain::After),
+        );
+        app.configure_sets(
+            FixedUpdate,
+            (
+                PlayerMotionSet::Movement
+                    .in_set(TickSet::ClientInput)
+                    .before(LoadedClientTickSet),
+                PlayerMotionSet::PacketRequests
+                    .after(DamageSet::PacketReport)
+                    .before(DamageSet::Count),
+                PlayerMotionSet::Requests
+                    .in_set(TickSet::WorldWrite)
+                    .after(DamageSet::Requests),
+            ),
+        );
+        app.add_systems(
+            FixedPreUpdate,
+            apply_player_requests
+                .run_if(has_player_requests)
+                .in_set(PlayerMotionSet::OrderRequests),
+        );
         app.add_systems(
             FixedUpdate,
-            process_movement
-                .run_if(on_message::<PlayerMovement>)
-                .in_set(TickSet::ClientInput)
-                .before(LoadedClientTickSet),
+            (
+                process_movement
+                    .run_if(on_message::<PlayerMovement>)
+                    .in_set(PlayerMotionSet::Movement),
+                apply_player_requests
+                    .run_if(has_player_requests)
+                    .in_set(PlayerMotionSet::PacketRequests),
+                apply_player_requests
+                    .run_if(has_player_requests)
+                    .in_set(PlayerMotionSet::Requests),
+            ),
         );
         app.add_systems(
-            FixedPostUpdate,
-            teleport.before(VoxelUpdateSet::NetworkSync),
+            CommandSettle,
+            apply_player_requests
+                .run_if(has_player_requests)
+                .in_set(SettleSet::Player),
         );
+        app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));
     }
 }
 
@@ -143,12 +187,12 @@ pub struct PlayerMovement {
     on_ground: Option<ClientOnGround>,
 }
 
-pub fn process_movement(
+fn process_movement(
     mut reader: MessageReader<PlayerMovement>,
     mut query: Query<
         (
             &Owner,
-            Mut<TeleportState>,
+            Mut<TeleportSync>,
             Mut<Transform>,
             Mut<ClientOnGround>,
         ),
@@ -224,7 +268,7 @@ fn position(owner: &Owner, teleport_id: i32, teleport: &Teleport) -> OutboundPla
 
 fn teleport(
     mut clients: Populated<
-        (&Owner, &mut TeleportState, &Transform),
+        (&Owner, &mut TeleportSync, &Transform),
         (Changed<Transform>, With<Owner>),
     >,
     time: Res<GameTime>,
@@ -249,14 +293,14 @@ fn invalid_movement(owner: &Owner) -> OutboundPlayerPacket {
         owner.0,
         PacketPayload::Disconnect(Text::translate(
             "multiplayer.disconnect.invalid_player_movement",
-            vec![],
+            Vec::new(),
         )),
     )
 }
 
 fn handle_accept_teleportation(
     event: On<Received<ServerboundAcceptTeleportation>>,
-    mut players: Query<(&Owner, &mut TeleportState, Mut<Transform>)>,
+    mut players: Query<(&Owner, &mut TeleportSync, Mut<Transform>)>,
     time: Res<GameTime>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
 ) {
@@ -295,6 +339,7 @@ fn handle_accept_teleportation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use bevy_ecs::message::MessageRegistry;
     use bevy_ecs::message::Messages;
     use bevy_ecs::system::RunSystemOnce;
@@ -314,14 +359,14 @@ mod tests {
             .spawn((
                 Owner(moved_session),
                 Transform::default().with_translation(DVec3::new(1.0, 0.0, 0.0)),
-                TeleportState::default(),
+                TeleportSync::default(),
             ))
             .id();
         let synced = world
             .spawn((
                 Owner(PlayerSession(2)),
                 Transform::default(),
-                TeleportState::default(),
+                TeleportSync::default(),
             ))
             .id();
 
@@ -343,7 +388,7 @@ mod tests {
 
         let pending = |entity| {
             world
-                .get::<TeleportState>(entity)
+                .get::<TeleportSync>(entity)
                 .unwrap()
                 .pending()
                 .map(|p| p.id)
@@ -385,7 +430,7 @@ mod tests {
             let mut world = movement_world();
             world.insert_resource(now);
             let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
-            let mut state = TeleportState::default();
+            let mut state = TeleportSync::default();
             state.sent(destination, GameTime(0));
             let player = world
                 .spawn((
@@ -418,7 +463,7 @@ mod tests {
     #[test]
     fn a_client_move_applies_only_once_the_teleport_is_confirmed() {
         let mut world = movement_world();
-        let mut unconfirmed = TeleportState::default();
+        let mut unconfirmed = TeleportSync::default();
         unconfirmed.sent(Transform::default(), GameTime(0));
         let awaiting = world
             .spawn((
@@ -432,7 +477,7 @@ mod tests {
             .spawn((
                 Owner(PlayerSession(2)),
                 Transform::default(),
-                TeleportState::default(),
+                TeleportSync::default(),
                 ClientOnGround::default(),
             ))
             .id();
@@ -478,7 +523,7 @@ mod tests {
             .with_rotation(case.server_rotation);
         let mut world = movement_world();
         world.add_observer(handle_accept_teleportation);
-        let mut state = TeleportState::default();
+        let mut state = TeleportSync::default();
         let id = state.sent(destination, GameTime(0));
         let start = case
             .moved_to
@@ -502,7 +547,7 @@ mod tests {
             .drain()
             .collect();
         let transform = *world.get::<Transform>(player).unwrap();
-        let state = world.get::<TeleportState>(player).unwrap();
+        let state = world.get::<TeleportSync>(player).unwrap();
         let look = Rotation::new(case.look.yaw, case.look.pitch);
         if sent.is_empty() {
             let confirmed = transform == start.with_rotation(look)
@@ -615,7 +660,7 @@ mod tests {
         let mut world = movement_world();
         world.add_observer(handle_move_vehicle);
         let destination = Transform::default().with_translation(DVec3::new(3.0, 64.0, 0.0));
-        let mut state = TeleportState::default();
+        let mut state = TeleportSync::default();
         state.sent(destination, GameTime(0));
         let player = world
             .spawn((
@@ -653,7 +698,7 @@ mod tests {
             [2],
             "TP-CONFIRM-RES-006, TP-CONFIRM-ID-002"
         );
-        let state = world.get::<TeleportState>(player).unwrap();
+        let state = world.get::<TeleportSync>(player).unwrap();
         assert_eq!(
             state.pending().map(|pending| pending.destination),
             Some(destination),
@@ -692,7 +737,7 @@ mod tests {
             .spawn((
                 Owner(PlayerSession(1)),
                 Transform::default(),
-                TeleportState::default(),
+                TeleportSync::default(),
                 ClientOnGround::default(),
             ))
             .id();

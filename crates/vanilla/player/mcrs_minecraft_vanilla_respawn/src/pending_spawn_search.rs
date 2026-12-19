@@ -1,10 +1,10 @@
-use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Commands, Query};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_player_state::{Arrival, PlayerRequest};
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
@@ -38,17 +38,18 @@ pub(crate) fn apply_pending_spawn_search(
 }
 
 pub(crate) fn finish_spawn_searches(
-    mut players: Query<(Entity, &mut Transform), With<PendingSpawnSearch>>,
+    players: Query<Entity, With<PendingSpawnSearch>>,
     site: SpawnSite,
+    mut placements: MessageWriter<PlayerRequest>,
     mut commands: Commands,
 ) {
     let arrived = site.arrived_spawn();
     if let ArrivedSpawn::Waiting = arrived {
         return;
     }
-    for (player, mut transform) in &mut players {
+    for player in &players {
         if let ArrivedSpawn::At(spawn) = arrived {
-            transform.set_if_neq(spawn);
+            placements.write(PlayerRequest::place(player, Arrival::absolute(spawn)));
         }
         commands.entity(player).remove::<PendingSpawnSearch>();
     }

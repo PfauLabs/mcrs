@@ -42,3 +42,11 @@ impl Abilities {
         }
     }
 }
+
+#[must_use]
+pub fn flies(mode: GameMode, requested: bool) -> bool {
+    match mode {
+        GameMode::Spectator => true,
+        _ => requested && Abilities::new(mode).may_fly,
+    }
+}

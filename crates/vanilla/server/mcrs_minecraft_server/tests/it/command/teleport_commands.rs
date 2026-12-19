@@ -194,6 +194,54 @@ fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
 }
 
 #[test]
+fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
+    use mcrs_minecraft_engine_player_state::TeleportSync;
+    use mcrs_minecraft_protocol::Bounded;
+    use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
+    let mut server = start();
+    let (op, _) = server.join(OPERATOR, "Op");
+    for line in ["tp 0.5 64 20.5", "tp ~ ~ ~5"] {
+        server.queue(
+            op,
+            &ServerboundChatCommand {
+                command: Bounded(line),
+            },
+        );
+    }
+    let packets = server.ticks(op, 2);
+    let player = server.player(op);
+    let pending = server
+        .world()
+        .get::<TeleportSync>(player)
+        .and_then(TeleportSync::pending)
+        .map(|pending| (pending.id, pending.destination.translation));
+    let end = DVec3::new(0.5, 64.0, 25.5);
+    assert_eq!(
+        (
+            transform(&mut server, op).translation,
+            teleport_ids(&packets),
+            pending,
+            chats(&packets).last().cloned(),
+        ),
+        (
+            end,
+            vec![2, 3],
+            Some((3, end)),
+            Some(Text::translate(
+                "commands.teleport.success.location.single",
+                vec![
+                    "Op".into_text(),
+                    "0.500000".into_text(),
+                    "64.000000".into_text(),
+                    "25.500000".into_text()
+                ]
+            )),
+        ),
+        "the second command reads the position that the first one placed"
+    );
+}
+
+#[test]
 fn teleport_rejects_non_finite_coordinates() {
     let mut server = start();
     let (op, _) = server.join(OPERATOR, "Op");

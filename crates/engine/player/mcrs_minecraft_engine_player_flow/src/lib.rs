@@ -14,7 +14,7 @@ mod player_order;
 
 pub use consume_inbound_player_spawn::{AnnounceJoin, InboundPlayerSpawnSet};
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
-pub use dimension_change::{Arrival, DimensionChangeError};
+pub use dimension_change::DimensionChangeError;
 pub use enter_level_packets::enter_level_packets;
 pub use max_health::max_health;
 pub use minecraft_entity::MinecraftEntity;

@@ -248,7 +248,10 @@ pub(crate) fn on_attack(
         attacker_uuid: *uuid,
         target: target.entity,
         knockback: Knockback {
-            strength: attack_knockback(attributes, sprinting.0 && strength > FULL_STRENGTH),
+            strength: attack_knockback(
+                attributes,
+                sprinting.is_sprinting() && strength > FULL_STRENGTH,
+            ),
             yaw: transform.rotation.yaw(),
             position: transform.translation,
         },
