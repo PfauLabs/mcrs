@@ -140,8 +140,8 @@ fn send_slots(mut stacks: Stacks, changed: Query<(Entity, &InSlot), Changed<Coun
 }
 ```
 
-Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system that handles many holders reads
-`MessageReader<RequestResult>` as an alternative to the observer:
+Atomic request with its result. `.request(..)` comes from `RequestCommandsExt` of `mcrs_minecraft_engine_item_commit`. The `source` comes from `app.allocate_request_source()` in the plugin build. A system reads the result
+with `MessageReader<RequestResult>`:
 
 ```rust
 let (from, to) = (SlotRef { holder: player, index: 0 }, SlotRef { holder: player, index: 9 });
@@ -152,9 +152,11 @@ commands.entity(player).request(
         .with(Op::Swap { left: to, right: from }),
 );
 
-fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result)
-    if let Err(rejected) = result.outcome {
-        // send the slots of `result.holder` to its client again
+fn on_results(mut results: MessageReader<RequestResult>) {
+    for result in results.read() {
+        if let Err(rejected) = result.outcome {
+            // send the slots of `result.holder` to its client again
+        }
     }
 }
 ```

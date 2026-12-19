@@ -12,8 +12,6 @@ use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
 use crate::InventoryInput;
 use crate::apply_inventory_input::apply_inventory_input;
-use crate::forget_rejected_swap::forget_rejected_swap;
-use crate::menu_queue::MenuQueue;
 use crate::refuse_menu_of_dead::refuse_menu_of_dead;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,7 +30,6 @@ impl Plugin for InventoryServerPlugin {
         }
         app.add_message::<InventoryInput>()
             .add_message::<PlayerInventoryAction>()
-            .init_resource::<MenuQueue>()
             .init_resource::<BirthClock>()
             .add_systems(
                 FixedUpdate,
@@ -40,7 +37,6 @@ impl Plugin for InventoryServerPlugin {
                     .run_if(on_message::<InventoryInput>)
                     .in_set(InventorySet::Input),
             )
-            .add_observer(forget_rejected_swap)
             .add_observer(refuse_menu_of_dead);
     }
 }

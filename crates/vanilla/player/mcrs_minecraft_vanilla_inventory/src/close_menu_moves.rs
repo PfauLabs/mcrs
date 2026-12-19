@@ -19,7 +19,7 @@ pub(crate) fn close_menu_moves(
     menus: Query<&Menus>,
     mut commands: Commands,
 ) {
-    let MenuClosed { viewer, menu } = *closed;
+    let MenuClosed { viewer, menu, .. } = *closed;
     let Ok(menus) = menus.get(viewer) else {
         return;
     };

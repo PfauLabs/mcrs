@@ -1,6 +1,7 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
+use bevy_ecs::message::Messages;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Commands;
@@ -21,6 +22,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_slot_gate::GateQuery;
 use mcrs_minecraft_engine_slot_gate::SlotPolicy;
 use mcrs_minecraft_engine_slots::Selected;
+use mcrs_minecraft_engine_slots::SlotChanged;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_inventory_player::INVENTORY_SLOTS;
@@ -131,6 +133,7 @@ fn pick_up(
     mut stacks: ParamSet<(Stacks, Query<&mut Count>)>,
     mut picked: MessageWriter<PickedUp>,
     mut claimed: ResMut<Claimed>,
+    mut changes: Option<ResMut<Messages<SlotChanged>>>,
 ) {
     if claimed.0.contains(&offer.stack) {
         return;
@@ -180,14 +183,13 @@ fn pick_up(
     }
     claimed.0.push(offer.stack);
     let mut counts = stacks.p1();
-    for (index, moved) in merges {
-        if let Some(held) = slots.get(usize::from(index))
-            && let Ok(mut held_count) = counts.get_mut(held)
-            && let Some(next) = held_count.get().checked_add(moved).and_then(Count::new)
-        {
-            held_count.set_if_neq(next);
-        }
-    }
+    merge_into(
+        offer.collector,
+        slots,
+        counts.reborrow(),
+        &merges,
+        changes.as_deref_mut(),
+    );
     let filled = end.empty.zip(Count::new(end.filled));
     match (filled, Count::new(end.rest)) {
         (Some((index, filled)), None) => {
@@ -227,6 +229,27 @@ fn pick_up(
         collector: offer.collector,
         count: count - stays,
     });
+}
+
+fn merge_into(
+    holder: Entity,
+    slots: &Slots,
+    mut counts: Query<'_, '_, &mut Count>,
+    merges: &[(u16, u8)],
+    mut changes: Option<&mut Messages<SlotChanged>>,
+) {
+    for &(index, moved) in merges {
+        if let Some(held) = slots.get(usize::from(index))
+            && let Ok(mut held_count) = counts.get_mut(held)
+            && let Some(next) = held_count.get().checked_add(moved).and_then(Count::new)
+            && held_count.set_if_neq(next)
+            && let Some(changes) = changes.as_deref_mut()
+        {
+            changes.write(SlotChanged {
+                slot: SlotRef { holder, index },
+            });
+        }
+    }
 }
 
 fn keep_or_destroy(

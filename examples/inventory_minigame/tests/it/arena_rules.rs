@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -87,6 +88,7 @@ fn move_one(world: &mut World, player: Entity, from: u16) -> Result<(), Refusal>
             count: 1,
         }));
     world.flush();
+    world.run_schedule(FixedUpdate);
     let results: Vec<RequestResult> = world
         .resource_mut::<Messages<RequestResult>>()
         .drain()

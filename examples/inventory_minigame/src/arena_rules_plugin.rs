@@ -1,14 +1,19 @@
 use bevy_app::App;
+use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::component::Component;
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
+use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_item_commit::Denial;
+use mcrs_minecraft_engine_item_commit::InventorySet;
 use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_engine_item_commit::RequestCheck;
 use mcrs_minecraft_engine_item_commit::RequestResult;
@@ -50,7 +55,12 @@ impl Plugin for ArenaRulesPlugin {
             .add_observer(lock_slot)
             .add_observer(unlock_slot)
             .add_observer(veto_frozen)
-            .add_observer(count_denials);
+            .add_systems(
+                FixedUpdate,
+                count_denials
+                    .run_if(on_message::<RequestResult>)
+                    .after(InventorySet::Input),
+            );
     }
 }
 
@@ -105,20 +115,22 @@ fn veto_frozen(
 }
 
 fn count_denials(
-    result: On<RequestResult>,
+    mut results: MessageReader<RequestResult>,
     rules: Res<ArenaRules>,
     mut frozen: Query<&mut Frozen>,
 ) {
-    let Err(Refusal::Denied(denial)) = result.outcome else {
-        return;
-    };
-    if denial.source != rules.source {
-        return;
-    }
-    if let Ok(frozen) = frozen.get_mut(result.holder) {
-        let denied = frozen.denied.saturating_add(1);
-        frozen
-            .map_unchanged(|frozen| &mut frozen.denied)
-            .set_if_neq(denied);
+    for result in results.read() {
+        let Err(Refusal::Denied(denial)) = result.outcome else {
+            continue;
+        };
+        if denial.source != rules.source {
+            continue;
+        }
+        if let Ok(frozen) = frozen.get_mut(result.holder) {
+            let denied = frozen.denied.saturating_add(1);
+            frozen
+                .map_unchanged(|frozen| &mut frozen.denied)
+                .set_if_neq(denied);
+        }
     }
 }
