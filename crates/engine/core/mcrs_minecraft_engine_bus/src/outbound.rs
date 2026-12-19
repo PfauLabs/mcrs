@@ -48,6 +48,10 @@ pub fn to(session: PlayerSession, data: PacketPayload) -> OutboundPlayerPacket {
     to_target(PacketTarget::SinglePlayer(session), data)
 }
 
+pub fn disconnect(session: PlayerSession, reason: Text) -> OutboundPlayerPacket {
+    to(session, PacketPayload::Disconnect(reason))
+}
+
 pub fn send_own_entity_state(
     writer: &mut MessageWriter<OutboundPlayerPacket>,
     session: PlayerSession,

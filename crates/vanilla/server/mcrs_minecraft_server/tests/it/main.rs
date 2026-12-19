@@ -35,8 +35,8 @@ mod bridge {
 mod command {
     mod attribute_command;
     pub(crate) mod chat;
-    mod command_effects;
     mod chat_commands;
+    mod command_effects;
     pub(crate) mod commands;
     mod difficulty;
     mod effect_command;
