@@ -300,8 +300,10 @@ high for `q = 0`, medium for `q > 0`.
   - In a desert in rain, `g = 0.5 · R`. In a cell with a sky light of 8 or less, `g = 0`.
 
 Provenance: `source_suggested_black_box_confirmed` for rain fog in open sky vs under a stone roof
-in the live vanilla client; `source_suggested` for the biome `b = 0.5` factor and exact `Δ` time
-constant; `design` for the `min` of step 4 (CFOG-DEV-001). Kind: semantic. Confidence: medium.
+and milder rain fog in a live `minecraft:desert` biome (`has_precipitation = false`, no rain
+streaks) than in `minecraft:plains`; `source_suggested` for the exact biome `b = 0.5` factor and
+exact `Δ` time constant; `design` for the `min` of step 4 (CFOG-DEV-001). Kind: semantic.
+Confidence: medium.
 
 ---
 

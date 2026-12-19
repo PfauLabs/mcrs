@@ -210,9 +210,10 @@ two-phase slope, medium for exact `f32` knee.
 
 Provenance: `source_suggested_black_box_confirmed` for the default and example biome colours
 (`ENVA-TYPE-006`, `swamp.json`, `mangrove_swamp.json`), brightening from dark navy to bright blue,
-and swamp water fog turning yellow-olive (`(157, 166, 127)`); `source_suggested` for void darkness
-inside water and other-entity camera subjects. Kind: semantic. Confidence: high for colours and
-brightening, medium for edge cases.
+swamp water fog turning yellow-olive (`(157, 166, 127)`), and underwater brightening at `y = −50`
+in a non-flat world (`(10, 10, 15) → (14, 14, 38)` over 31 s); `source_suggested` for exact
+`(1 − a)²` cancellation at `y ≤ min_y` and other-entity camera subjects. Kind: semantic.
+Confidence: high for colours and brightening, medium for exact void cancellation.
 
 ### CMFG-WATR-004: Water fog distances
 
@@ -285,9 +286,11 @@ Kind: semantic. Confidence: high.
   - With Fire Resistance, objects at `5` blocks or farther are fully fogged.
 
 Provenance: `source_suggested_black_box_confirmed` for the visibility ordering (normal dense,
-Fire Resistance brighter and farther, Spectator clear through lava); `source_suggested` for exact
-intermediate distance values (`0.25`, `1`, `0`, `5`, `−8`, `8 · r`). Kind: semantic. Confidence:
-high for mode ordering, medium for exact distances.
+Fire Resistance brighter and farther, Spectator clear through lava) and exact end distances
+(`d = 0.5` visible vs `d = 1` fully fogged without Fire Resistance; `d = 2` and `d = 4` visible vs
+`d = 5` fully fogged with Fire Resistance); `source_suggested` for exact start distances (`0.25`,
+`0`, `−8`) and Spectator `8 · r`. Kind: semantic. Confidence: high for mode ordering and end
+distances, medium for start distances.
 
 ---
 
@@ -306,9 +309,9 @@ high for mode ordering, medium for exact distances.
   - Time of day, biome and weather do not change the powder snow fog colour.
 
 Provenance: `source_suggested_black_box_confirmed` for exact colour `#9fbbcc` = `(159, 187, 204)`
-in normal play, with Fire Resistance, and with blindness/darkness; `source_suggested` for void
-darkness independence at `y ≤ min_y` (a flat-world capture darkened when sinking below `y = −64`).
-Kind: semantic. Confidence: high for colour above `min_y`, medium for void edge case.
+in normal play, with Fire Resistance, with blindness/darkness, and in a non-flat world at `y = −63`
+(`eye = −61.38`) on solid bedrock matching `y = 21` identically (void darkness does not apply).
+Kind: semantic. Confidence: high.
 
 ### CMFG-SNOW-002: Powder snow fog distances
 
@@ -324,9 +327,10 @@ Kind: semantic. Confidence: high for colour above `min_y`, medium for void edge 
   - Fire Resistance does not change powder snow fog.
 
 Provenance: `source_suggested_black_box_confirmed` for dense fog in normal play, Fire Resistance
-independence, and clear view in Spectator mode inside powder snow; `source_suggested` for exact
-distance `2` and `8 · r`. Kind: semantic. Confidence: high for mode ordering and Fire Resistance
-independence, medium for exact distances.
+independence, clear view in Spectator mode, and exact end distance `ee = 2` (`d = 1` black wall
+visible vs `d = 2` fully fogged to powder snow colour); `source_suggested` for exact start distance
+`0` and Spectator `8 · r`. Kind: semantic. Confidence: high for mode ordering, Fire Resistance
+independence and `ee = 2`, medium for start distances.
 
 ---
 
