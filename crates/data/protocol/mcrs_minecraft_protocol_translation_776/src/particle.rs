@@ -13,8 +13,8 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 
 use crate::registry_ids::v776::particle_type as older;
 use crate::registry_ids::v777::particle_type as newer;
+use crate::stack;
 use crate::stack::Stacks;
-use crate::stack_edit;
 
 pub(crate) use older::WAX_ON;
 
@@ -218,7 +218,7 @@ fn options(stacks: &mut Stacks<'_>, id: u32, e: &mut Editor<'_, '_>) -> Result<(
         | newer::FALLING_DUST
         | newer::DUST_PILLAR
         | newer::BLOCK_CRUMBLE => e.map_var_int(&down.block_state).map(drop),
-        newer::ITEM => stack_edit::down(stacks, e),
+        newer::ITEM => stack::down(stacks, e),
         newer::GEYSER
         | newer::GEYSER_PLUME
         | newer::DRAGON_BREATH

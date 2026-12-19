@@ -9,8 +9,8 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
+use crate::stack;
 use crate::stack::Stacks;
-use crate::stack_edit;
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -204,7 +204,7 @@ fn creative_slot(
         body,
         |e| {
             e.bytes(SLOT_LEN)?;
-            stack_edit::up(stacks, e)?;
+            stack::up(stacks, e)?;
             if e.rest().is_empty() {
                 Ok(())
             } else {

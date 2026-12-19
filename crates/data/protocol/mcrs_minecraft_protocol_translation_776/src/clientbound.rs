@@ -18,9 +18,9 @@ use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::data::registry_ids::v777 as newer;
+use crate::stack::RULES_776;
 use crate::stack::{AdvancementPosition, StackRules, Stacks, TagForm};
-use crate::stack_edit::RULES_776;
-use crate::{commands, entity, particle, stack_edit};
+use crate::{commands, entity, particle, stack};
 
 const NO_GAME_MODE: u8 = 0xFF;
 const BLOCK_EVENT_HEAD: usize = 10;
@@ -202,11 +202,11 @@ fn items(
     let edits = &mut session.edits;
     let written = match id {
         source::SET_CURSOR_ITEM => out.edit(edits, target::SET_CURSOR_ITEM, body, |e| {
-            stack_edit::down(stacks, e)
+            stack::down(stacks, e)
         }),
         source::SET_PLAYER_INVENTORY => out.edit(edits, target::SET_PLAYER_INVENTORY, body, |e| {
             e.read::<VarInt>()?;
-            stack_edit::down(stacks, e)
+            stack::down(stacks, e)
         }),
         source::SET_EQUIPMENT => out.edit(edits, target::SET_EQUIPMENT, body, |e| {
             equipment(&RULES_776, stacks, e)
@@ -220,7 +220,7 @@ fn items(
             e.read::<VarInt>()?;
             e.read::<VarInt>()?;
             e.bytes(2)?;
-            stack_edit::down(stacks, e)
+            stack::down(stacks, e)
         }),
         source::MERCHANT_OFFERS => out.edit(edits, target::MERCHANT_OFFERS, body, |e| {
             merchant_offers(&RULES_776, stacks, e, &mut session.scratch)

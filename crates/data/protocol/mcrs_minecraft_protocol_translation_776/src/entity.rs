@@ -15,8 +15,8 @@ use crate::particle::particle;
 use crate::registry_ids::v776::entity_type as older;
 use crate::registry_ids::v777::data_component_type::PROFILE;
 use crate::registry_ids::v777::entity_type as newer;
+use crate::stack;
 use crate::stack::Stacks;
-use crate::stack_edit;
 
 const ENTITY_DATA_END: u8 = 0xFF;
 const DYE_COLOUR_SERIALIZER: i32 = 43;
@@ -279,7 +279,7 @@ fn entity_data_value(
         return Ok(None);
     }
     entity_value(e, serializer, &HOVERS, |e, value| match value {
-        IdValue::Stack => stack_edit::down(stacks, e),
+        IdValue::Stack => stack::down(stacks, e),
         IdValue::Profile => {
             let mut rest = e.rest();
             SHAPES_777

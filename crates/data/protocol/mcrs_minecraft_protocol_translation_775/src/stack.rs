@@ -32,10 +32,8 @@ use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
 use mcrs_minecraft_protocol_translation_776::DefaultPatch;
 use mcrs_minecraft_protocol_translation_776::stack::{
-    AdvancementPosition, StackForm, StackRules, Stacks, TagForm,
-};
-use mcrs_minecraft_protocol_translation_776::stack_edit::{
-    StackSplice, splice_required, splice_stack,
+    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
+    splice_stack,
 };
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;

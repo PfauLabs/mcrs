@@ -6,8 +6,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
+use mcrs_minecraft_protocol_translation_776::stack;
 use mcrs_minecraft_protocol_translation_776::stack::Stacks;
-use mcrs_minecraft_protocol_translation_776::stack_edit;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, HopContext, Records, Remaps, Schema, TranslateError,
 };
@@ -70,7 +70,7 @@ fn walked(remaps: &Remaps, walk: Walk, input: &[u8]) -> Result<(Vec<u8>, u64), T
 }
 
 fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
-    walked(&hop.down, stack_edit::down, input)
+    walked(&hop.down, stack::down, input)
 }
 
 fn counted(input: &[u8]) -> (Vec<u8>, u64) {
@@ -82,7 +82,7 @@ fn down(input: &[u8]) -> Vec<u8> {
 }
 
 fn up(input: &[u8]) -> Vec<u8> {
-    walked(&hop().up, stack_edit::up, input).unwrap().0
+    walked(&hop().up, stack::up, input).unwrap().0
 }
 
 fn item(protocol: i32, key: &str) -> i32 {
@@ -1210,7 +1210,7 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &older_session.stacks {
-        rewritten.push(walked(&hop.up, stack_edit::up, source).unwrap().0);
+        rewritten.push(walked(&hop.up, stack::up, source).unwrap().0);
     }
     check(&rewritten, SHAPES_777, &Layout::Stack);
 
@@ -1230,7 +1230,7 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &newer_session.templates {
-        match walked(&hop.down, stack_edit::template_down, source) {
+        match walked(&hop.down, stack::template_down, source) {
             Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());
