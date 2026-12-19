@@ -1,0 +1,11 @@
+JOIN
+op Bot
+WAIT 1
+give Bot stone[can_break=[{blocks:"minecraft:chest",predicates:{"minecraft:damage":{durability:1}}}]]
+WAIT 1
+give Bot stone[can_place_on={blocks:"minecraft:stone",components:{"minecraft:custom_name":"x"},predicates:{"minecraft:damage":{durability:1},"minecraft:custom_data":{a:1b}}}]
+WAIT 1
+tellraw Bot {text:"h",hover_event:{action:"show_item",id:"minecraft:stone",count:2,components:{"minecraft:custom_name":"x"}}}
+WAIT 1
+tellraw Bot {text:"e",hover_event:{action:"show_entity",id:"minecraft:pig",uuid:[I;1,2,3,4],name:"n"}}
+WAIT 2

@@ -53,6 +53,9 @@ reference has no translation, so such a rule is never a deviation.
   - `blocks.json`: the blocks, their first state, their default state and their properties.
   - `item_defaults.json`: the default components of each item.
   - `schema.json`: the protocol, the release, the world version and the hashes of the reports.
+- The version report of 1.21.8 and the version report of 1.21.10. They are not in the repository.
+  Their data pack reports give the registries of each version. Their command reports give the
+  resource arguments of each vanilla command tree.
 
 The experiments below run the releases 1.21.8 and 1.21.10 with the tools of `README.md`, section
 "Experiments". They use `run.sh`, `bot.py` and `decode.py` of
@@ -188,6 +191,19 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
 - **Block facts:** run the golden `block_facts` of `tools/vanilla-oracle/older-release/run.sh`
   for 26.1.2. This is the oldest release that the tool runs. The input has one state of each 773
   block of TR772-SUB-001, and the state of its substitute on the next line.
+- **Predicate form:** run `run.sh` for each release with `commands-predicate.txt`. The console
+  gives the bot two stones with block predicates. Then it sends a text with a `show_item` hover and
+  a text with a `show_entity` hover with `tellraw`. Compare the bodies of `container_set_slot`
+  and `system_chat`.
+- **Reports:** make the version report of 1.21.8 and of 1.21.10 with the data generator of each
+  server jar. Compare the registries of the two data pack reports. Compare each resource argument
+  of the two command reports.
+- **Team capture:** run `run.sh` for 1.21.8 with `commands-team.txt`. The console adds the team
+  `mcrs.npc`, sets its name tag visibility and its collision rule to `never`, and adds the bot.
+- **Team injection:** run `run.sh` for 1.21.8 with the vanilla client of 1.21.8 and `inject-log.py`.
+  At each of two chat markers, the injector sends `set_player_team` that adds the team `mcrs.npc`
+  with the name `npc-00000001`, and then a `ping`. The bytes of the team packet come from the team
+  capture.
 
 ### 0.4 ID prefixes
 
@@ -283,9 +299,61 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 - **Observer:** a user of the library.
 - **Behavior:** each clientbound packet of 773 has one of four rules for 772. The rules are the
   same body, a changed body, an emulation and a counted degradation.
-- **Behavior:** each serverbound packet of 772 has the same body or a changed body.
+- **Behavior:** each serverbound packet of 772 has the same body or a changed body. TR772-EMU-001
+  removes one serverbound packet. This is the only exception.
 - **Behavior:** the hop never drops a packet with no count. A counted degradation is the minimum.
-  The counters are those of `translation-777.md`, TR777-GEN-004.
+  The counters are those of `translation-777.md`, TR777-GEN-004, item "Older hops": a counted
+  degradation adds 1 to `dropped` when the hop does not deliver the packet, and 1 to `degraded` in
+  each other case. The table "Counted cases" below gives each case of this hop.
+- **Direction of an output:** the down hop writes clientbound packets. The up hop writes only
+  serverbound packets. A rule that answers a serverbound packet with a clientbound packet keeps a
+  state of the session. The down hop then sends the answer with the next clientbound packet that it
+  handles. TR772-EMU-001 is such a rule.
+- **Clock:** no rule of this hop needs a clock.
+- **State of the hop:** for each session, the hop keeps these values. Each value comes from an
+  earlier packet of the session.
+  - the state of the dialog of the rules (TR772-EMU-001);
+  - the kept rotation of the player (TR772-PLAY-004);
+  - the kept type of each entity id (TR772-ENT-006);
+  - for each NPC: its profile, its position, its rotation, the last value of each entity data
+    index and of each equipment slot (TR772-EMU-002);
+  - whether the client has the team of the NPCs (TR772-EMU-003).
+- **Counted cases:** each row is a case of this document, with its counter and its unit.
+
+| Rule | Case | Counter | Unit and condition |
+|------|------|---------|--------------------|
+| TR772-CFG-003, rule 2 | an effect of an enchantment with the entity target `target_entity` or `interacting_entity` | `degraded` | each effect |
+| TR772-CFG-004 | the tags of a registry that 772 does not have | `pruned` | each registry |
+| TR772-CFG-004 | a tag entry with a source-only key | `pruned` | each entry |
+| TR772-SUB-002 | a block entity of the type `minecraft:shelf` or `minecraft:copper_golem_statue` in the chunk data | `degraded` | each block entity |
+| TR772-SUB-002 | `block_entity_data` of the type `minecraft:shelf` or `minecraft:copper_golem_statue` | `dropped` | each packet |
+| TR772-SUB-006 | the options of `dragon_breath`, `effect`, `instant_effect` and `flash` | `degraded` | each particle with options |
+| TR772-SUB-007 | an entry of `award_stats` with a source-only value | `degraded` | each entry |
+| TR772-PLAY-003 | the block particles of `explode` | `degraded` | each packet with a list of block particles that is not empty; the radius and the block count add nothing |
+| TR772-PLAY-005 | the dimension and the pitch of `set_default_spawn_position` | `degraded` | each packet |
+| TR772-PLAY-006 | `debug/block_value`, `debug/chunk_value`, `debug/entity_value`, `debug/event` and `game_test_highlight_pos` | `dropped` | each packet |
+| TR772-ENT-004 | the display context 9 | `degraded` | each value |
+| TR772-ENT-005 | `set_entity_data` with no index that stays | `dropped` | each packet; its removed indices add nothing |
+| TR772-ENT-006 | `set_entity_data` for an id with no kept type, with an index of 15 or more | `dropped` | each packet |
+| TR772-ENT-006, TR772-EMU-002 | `add_entity` of a mannequin over the limit of kept ids | `dropped` | each packet |
+| TR772-EMU-002 | index 18, "immovable", and index 19, the description, of a mannequin | `degraded` | each value `true` of index 18, and each present description |
+| TR772-EMU-003 | `set_player_team` of the server for the team `mcrs.npc` | `dropped` | each packet |
+| TR772-TXT-001 | an object content | `degraded` | each content |
+| TR772-ITEM-001 | the skin patch of `minecraft:profile` | `degraded` | each profile with a present field in its skin patch |
+| TR772-ITEM-003 | a component `minecraft:entity_data` or `minecraft:block_entity_data` with no 773 form, in a stack from the client | `pruned` | each component |
+
+- **Other counters:** these cases add to the other counters of TR777-GEN-004.
+
+| Rule | Case | Counter |
+|------|------|---------|
+| TR772-EMU-001 | `code_of_conduct`, sent as `show_dialog` | `emulated` |
+| TR772-EMU-002 | the spawn of a mannequin, sent as an NPC | `emulated` |
+| TR772-ENT-006 | a spawn over the limit of kept ids | `entity_cap_reached` |
+| `translation-claims.md`, TRC-CLM-004 | a never-matching claim that the up hop makes | `resynced` |
+
+- **No count:** each other change of this hop adds to none of `dropped`, `degraded` and `pruned`.
+  Examples are each substitute of section 3 (TR777-GEN-004, step 5) and the values of a copper
+  golem that TR772-ENT-005 removes. These values go with the source-only key.
 - **Untranslatable value:** a rule can meet a value that it cannot map. Then the server closes the
   session as an internal close (`login.md`, LOGIN-OTH-005).
 - **Malformed wire:** a serverbound packet that does not decode in the form of 772 closes the
@@ -295,8 +363,8 @@ tables, `design` for the map. Kind: wire. Confidence: high.
   a rule of section 3. A new version report with a source-only key that has neither is an error
   before the translation starts.
 
-Provenance: `design`. Reason: an owner decision forbids a silent drop. Kind: semantic. Confidence:
-high.
+Provenance: `design`. Reason: an owner decision forbids a silent drop. The counters follow
+TR777-GEN-004. Kind: semantic. Confidence: high.
 
 ---
 
@@ -390,6 +458,7 @@ Confidence: high.
   The down hop removes an entry with a source-only key. It does not put the substitute in the tag.
 - **Order:** the entries of a tag keep their order. A repeated id stays once, at its first place.
 - **Both states:** the rule applies to the update tags packet in CONFIGURATION and in PLAY.
+- **Count:** each removed registry and each removed entry adds 1 to `pruned` (TR772-GEN-004).
 - **Experiment, server capture:** the update tags packets of both servers have the same registry
   names in another order. 1.21.10 has 203 block tags, and 1.21.8 has 194.
 - **Experiment, packet sweep:** after `reload`, the server of each release sends `update_tags` in
@@ -414,13 +483,30 @@ substitute must not change them. Kind: wire. Confidence: medium.
     `mcrs:code_of_conduct/accept`;
   - `no` has the label `Decline` and the action `minecraft:custom` with the id
     `mcrs:code_of_conduct/decline`.
+- **After action:** the dialog has no `after_action`, so the value is `close` (`dialog.md`,
+  DLG-FLOW-001). After a click, the client of 772 shows the screen of the connection.
 - **Texts:** each text of the dialog and of the close is a literal text of this document. The
   client of 772 has no translation of the texts of 773.
-- **Up hop:** while this dialog is open, a `custom_click_action` with the id
-  `mcrs:code_of_conduct/accept` becomes `accept_code_of_conduct`.
-- **Up hop:** while this dialog is open, a `custom_click_action` with the id
-  `mcrs:code_of_conduct/decline` closes the session. The text of the close is the literal text
-  `You declined the rules of this server.`
+- **State of the dialog:** the hop keeps one state for each session. It is one of these values:
+  1. `none`: the start value.
+  2. `open`: the down hop sent the dialog of this rule, and the client sent no answer yet.
+  3. `declined`: the client sent the answer `mcrs:code_of_conduct/decline`, and the down hop has
+     not sent the close yet.
+- **Up hop, accept:** in the state `open`, a `custom_click_action` with the id
+  `mcrs:code_of_conduct/accept` becomes `accept_code_of_conduct`. The state becomes `none`.
+- **Up hop, decline:** in the state `open`, a `custom_click_action` with the id
+  `mcrs:code_of_conduct/decline` goes to no server. The state becomes `declined`.
+- **Down hop, close:** in the state `declined`, the down hop handles the next clientbound packet of
+  the session. Before that packet, it sends `disconnect` of the CONFIGURATION state. The reason is
+  the literal text `You declined the rules of this server.` The state becomes `none`. Then the
+  down hop sends that packet by its own rule. The client of 772 closes the connection at the
+  `disconnect`, so it does not handle that packet.
+- **Other ids:** in each other case, a `custom_click_action` goes to the server with no change.
+- **Delay of the close:** the client of 772 shows the close when the server sends its next packet.
+  A server of 773 that waits for the answer sends `keep_alive` (experiment code of conduct). Thus
+  the client of 772 leaves at the next `keep_alive` of the server, at the latest.
+- **Count:** the removed answer adds to no counter (TR777-GEN-004, step 1). A client of 773 sends
+  no packet when the player declines, and the session ends in both cases.
 - **Behavior:** the hop never accepts the code of conduct for the player.
 - **Experiment, code of conduct:** the server of 1.21.10 sends `code_of_conduct` after
   `update_tags`. Its body is one String with the text of the file. After
@@ -430,8 +516,10 @@ substitute must not change them. Kind: wire. Confidence: medium.
   `custom_click_action` in CONFIGURATION, serverbound.
 
 Provenance: `black_box_confirmed` (code of conduct) for the source behaviour, `black_box_confirmed`
-(`packets.json`) for the packets of 772, `design` for the emulation. Reason: 772 has configuration
-dialogs, and a confirmation dialog gives the same two choices. Kind: semantic. Confidence: medium.
+(`packets.json`) for the packets of 772, `design` for the emulation, the state and the close.
+Reason: 772 has configuration dialogs, and a confirmation dialog gives the same two choices. The up
+hop writes no clientbound packet (TR772-GEN-004), so the close goes with the next packet of the
+server. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -505,9 +593,10 @@ time, so a smaller shape gives the player a setback. Kind: semantic. Confidence:
   data does not change.
 - **Behavior:** the block entity types `minecraft:shelf` and `minecraft:copper_golem_statue` have no
   form in 772. Their substitute blocks have no block entity.
-- **Chunk data:** the down hop removes the block entity of these types from the chunk data, with a
-  count.
-- **Block entity data:** a `block_entity_data` packet of these types is a counted degradation.
+- **Chunk data:** the down hop removes the block entity of these types from the chunk data. Each
+  removed block entity adds 1 to `degraded` (TR772-GEN-004).
+- **Block entity data:** the down hop does not send a `block_entity_data` packet of these types.
+  Each such packet adds 1 to `dropped`.
 - **Result:** the client of 772 does not show the items on a shelf.
 
 Provenance: `black_box_confirmed` (`registries.json`) for the types, `design` for the counted
@@ -606,6 +695,7 @@ semantic. Confidence: low.
 | `minecraft:flash` | colour: Int |
 
 - **Result:** the 772 client shows these particles with its own colour and power.
+- **Count:** each particle whose options the down hop removes adds 1 to `degraded` (TR772-GEN-004).
 - **Other options:** the options of each other particle type have the same form in both versions
   (`particle-options.md`, PTO-NET-002).
 - **Experiment, server capture:** in `level_particles` of 1.21.10, each particle of the table
@@ -624,9 +714,10 @@ substitute, wire for the options. Confidence: high.
 ### TR772-SUB-007: Statistics
 
 - **Observer:** a player, through the statistics screen.
-- **Behavior:** in `award_stats`, an entry of the types mined, crafted, used, broken, picked up,
-  dropped, killed or killed by is a counted degradation when its block, item or entity type is
-  source-only. The renamed key `minecraft:iron_chain` is not source-only (TR772-GEN-003).
+- **Behavior:** in `award_stats`, the down hop removes an entry of the types mined, crafted, used,
+  broken, picked up, dropped, killed or killed by when its block, item or entity type is
+  source-only. Each removed entry adds 1 to `degraded` (TR772-GEN-004). The renamed key
+  `minecraft:iron_chain` is not source-only (TR772-GEN-003).
 - **Behavior:** the other entries of the packet stay. Their ids map by TR772-GEN-003.
 
 Provenance: `black_box_confirmed` (`registries.json`) for the keys, `design` for the counted
@@ -786,6 +877,9 @@ Provenance: `black_box_confirmed` (server capture, shoulders). Kind: wire. Confi
 - **Behavior:** the down hop removes the radius, the block count and the list of block particles.
   The other fields do not change, except their ids.
 - **Result:** the client of 772 shows no particle at the blocks of the explosion.
+- **Count:** a packet with a list of block particles that is not empty adds 1 to `degraded`
+  (TR772-GEN-004). The radius and the block count serve only the block particles, so they add
+  nothing.
 - **Experiment, server capture:** the TNT gives `explode` with 52 bytes in 1.21.8 and 81 bytes in
   1.21.10. The 1.21.10 packet has the radius 4.0 and a list of two block particles,
   `minecraft:poof` and `minecraft:smoke`. Without these fields, and with the particle id and the
@@ -801,6 +895,10 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 - **772 layout:** the yaw and the pitch. Both are absolute.
 - **Kept rotation:** the hop keeps the last yaw and the last pitch of the player. A value comes
   from each serverbound move with a rotation, from `player_position` and from `player_rotation`.
+- **Start value:** at the start of each session, the kept yaw and the kept pitch are 0.
+- **Value of `player_position`:** this packet has a relative flag for the yaw and a relative flag
+  for the pitch. A relative value adds to the kept value. An absolute value replaces it.
+- **Value of `player_rotation`:** the down hop keeps the result that it writes.
 - **Behavior:** a relative yaw becomes the kept yaw plus the value. A relative pitch becomes the
   kept pitch plus the value. An absolute value does not change.
 - **Source of a relative value:** a server of 773 writes a relative value as the target rotation
@@ -825,6 +923,7 @@ semantic. Confidence: high.
 - **Behavior:** the down hop removes the dimension and the pitch. The angle is the yaw.
 - **Result:** the compass of 772 points to the position also in another dimension of the same
   natural kind.
+- **Count:** each packet adds 1 to `degraded` (TR772-GEN-004).
 - **Experiment, server capture:** `set_default_spawn_position` has 12 bytes in 1.21.8: the
   position and the angle 45.0. In 1.21.10, it has `minecraft:overworld`, the position, the yaw 45.0
   and the pitch 30.0.
@@ -835,7 +934,8 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 
 - **Observer:** a user of the library.
 - **Behavior:** `debug/block_value`, `debug/chunk_value`, `debug/entity_value`, `debug/event` and
-  `game_test_highlight_pos` have no form in 772. Each is a counted degradation.
+  `game_test_highlight_pos` have no form in 772. The down hop does not send them. Each such packet
+  adds 1 to `dropped` (TR772-GEN-004).
 - **Behavior:** `debug_sample` has the same body in both versions.
 - **Experiment, debug sample:** each `debug_sample` of both versions has 34 bytes: a list of four
   Longs and the sample type 0.
@@ -926,6 +1026,7 @@ the parrots, `design` for the order. Kind: wire. Confidence: high.
 - **Behavior:** the display context of `minecraft:item_display` is a Byte. 773 adds the value 9,
   on a shelf. The down hop writes 8, fixed.
 - **Behavior:** the values 0 to 8 do not change.
+- **Count:** each value 9 that the down hop writes as 8 adds 1 to `degraded` (TR772-GEN-004).
 - **Experiment, server capture:** the display context is index 24. The context `fixed` is 8 in
   both versions. The context `on_shelf` of 1.21.10 is 9.
 
@@ -940,7 +1041,9 @@ wire. Confidence: high.
   the source does not have keeps the default of the client.
 - **Copper golem:** index 16 is the weathering state, and index 17 is the state of the golem. The
   allay has two Booleans at these indices. The down hop removes both. The indices 0 to 15 stay.
-- **Behavior:** a `set_entity_data` packet with no value after the removal is a counted degradation.
+- **Count:** the down hop does not send a `set_entity_data` packet with no value after the removal.
+  Each such packet adds 1 to `dropped` (TR777-GEN-004, step 1). A removed value of a packet that
+  the hop sends adds nothing (step 5).
 - **Values:** in each kept value, each block state, item stack, particle, text and other id maps by
   sections 3, 7 and 8.
 - **Experiment, server capture:** the weathered copper golem has a Byte at index 15 and the
@@ -960,7 +1063,8 @@ rule. Kind: wire. Confidence: high.
   server until the hold ends. The hold ends at the first of these packets:
   1. the first `set_entity_data` for that entity;
   2. the end of the bundle that holds the `add_entity`;
-  3. the next packet, when the `add_entity` is not in a bundle.
+  3. the next packet of the server, when the `add_entity` is not in a bundle. The hold then
+     holds no packet other than the `add_entity`.
 - **Profile at the end of the hold:** the value of index 17 in that `set_entity_data`. When the
   hold ends with no value, the profile has no properties.
 - **Partial profile:** a server of 773 can send a partial profile, for example only a name. The hop
@@ -993,7 +1097,15 @@ rule. Kind: wire. Confidence: high.
   fields are those of the source packet.
 - **Removal:** after `remove_entities` for the mannequin, the hop sends `player_info_remove` for
   the NPC. The entry of the player list stays until the entity is removed, because the client of
-  772 takes the skin from it.
+  772 takes the skin from it. The hop then forgets the NPC.
+- **Same UUID:** a server of 773 can spawn a mannequin with the UUID of an NPC that the hop keeps.
+  Before step 1 of that spawn, the hop sends `player_info_remove` for that UUID and forgets the
+  older NPC. The client of 772 keeps the first entry of a UUID, so a new entry needs this removal.
+- **Each `login`:** at a `login`, the hop forgets each NPC. The client of 772 has a new player
+  list and a new level after a `login` that follows a reconfiguration.
+- **Count:** each spawn of an NPC adds 1 to `emulated`. A spawn again after a change of the
+  profile also adds 1. Each value `true` of index 18 and each present description at index 19
+  adds 1 to `degraded`. The other removed values add nothing (TR777-GEN-004, step 5).
 - **Skin:** the client of 772 shows the skin of the textures property only when the property has a
   valid signature. Otherwise it shows the default skin of the UUID.
 - **Lost values:** the skin overrides of the profile, the description and the flag "immovable".
@@ -1014,16 +1126,41 @@ for a service cannot keep the order of the packets, so it resolves no partial pr
 ### TR772-EMU-003: Team of the NPCs
 
 - **Observer:** a player.
-- **Behavior:** before the first NPC of a session, the hop sends `set_player_team` that creates the
-  team `mcrs.npc`. Its name tag visibility is `never`, and its collision rule is `never`.
+- **Behavior:** before the first NPC after each `login`, the hop sends `set_player_team` that
+  creates the team `mcrs.npc`. Its name tag visibility is `never`, and its collision rule is
+  `never`. The client of 772 has a new scoreboard after a `login` that follows a reconfiguration,
+  so the hop creates the team again.
+- **772 form of the creation:** the name, the method 0, the display name, the flags, the name tag
+  visibility, the collision rule, the colour, the prefix, the suffix and the list of names. The
+  hop writes these values:
+  - the display name is the literal text `mcrs.npc`, and the flags are 3, the defaults of a new
+    team;
+  - the visibility and the collision rule are VarInts, and `never` is 1;
+  - the colour is the VarInt 21, reset, and the prefix and the suffix are empty literal texts;
+  - the list has the name of the first NPC.
+- **Second creation:** a creation of a team that the client has already does not close the
+  session of a client of 772. Thus the hop can create the team again at each `login`, also when
+  the scoreboard of the client stays.
+- **Step 2 of a spawn:** for the first NPC after a `login`, step 2 of TR772-EMU-002 is the
+  creation. For each other NPC, step 2 is a `set_player_team` with the method 3, add names, and
+  the name of the NPC.
 - **Behavior:** the team holds only the names of NPCs. The hop removes a name from the team when
-  it removes its NPC.
-- **Reserved name:** a `set_player_team` from the server for the name `mcrs.npc` is a counted
-  degradation.
+  it removes its NPC, with the method 4, remove names. At a `login`, the hop forgets whether the
+  client has the team.
+- **Reserved name:** the down hop does not send a `set_player_team` of the server for the team
+  `mcrs.npc`. Each such packet adds 1 to `dropped` (TR772-GEN-004).
+- **Experiment, team capture:** in 1.21.8, `team add mcrs.npc` gives the method 0, the display
+  name `mcrs.npc`, the flags 3, the VarInts 0 and 0, the colour 21, two empty texts and no name.
+  The change to `never` gives the VarInt 1 for each value. A join has the method 3 and a list of
+  one name.
+- **Experiment, team injection:** the client of 1.21.8 gets the creation of `mcrs.npc` two times.
+  It answers the `ping` after each creation, logs a warning about an existing team at the second
+  creation, and stays in the session until it leaves by its input.
 - **Result:** the client of 772 shows no name tag above an NPC.
 
-Provenance: `design`. Reason: a player entity always shows its name, and the generated name has no
-meaning for the player. The namespace `mcrs` marks a name of this library, so a data pack of the
+Provenance: `black_box_confirmed` (team capture) for the 772 form, `black_box_confirmed` (team
+injection) for a second creation, `design` for the rule. Reason: a player entity always shows its
+name, and the generated name has no meaning for the player. The namespace `mcrs` marks a name of this library, so a data pack of the
 game does not use it. Kind: semantic. Confidence: medium.
 
 ### TR772-ENT-006: Entity type of an entity id
@@ -1032,12 +1169,30 @@ game does not use it. Kind: semantic. Confidence: medium.
 - **Behavior:** TR772-ENT-003, TR772-ENT-005 and TR772-EMU-002 need the entity type of the id of
   `set_entity_data`. The hop keeps the type of each id from `add_entity` until `remove_entities`
   for each session.
+- **Player of the session:** the entity id of `login` has the type `minecraft:player`. The hop
+  keeps this type from each `login` until the next `login`. `respawn` does not change it, and
+  `remove_entities` does not remove it. This id is not part of the limit.
+- **Each `login`:** at a `login`, the hop forgets each other kept type. A `login` after a
+  reconfiguration starts a new level on the client, so the client has no entity of the earlier
+  level.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
-  the limit, the spawn goes to the client, and the hop keeps no type for its id. A mannequin over
-  the limit is a counted degradation.
-- **Behavior:** `set_entity_data` for an id with no kept type is a counted degradation.
+  the limit, the spawn goes to the client, and the hop keeps no type for its id. The counter
+  `entity_cap_reached` adds 1 for each such spawn.
+- **Mannequin over the limit:** the down hop does not send the `add_entity` of a mannequin over the
+  limit. The packet adds 1 to `dropped`. Each later packet for that id goes to the client with the
+  rules of an id with no kept type.
+- **No kept type:** for `set_entity_data` of an id with no kept type, two cases apply.
+  - Each index of the packet is below 15. The down hop sends the packet, with the serializers of
+    TR772-ENT-002 and the values of sections 3, 7 and 8. No rule of this hop changes an index
+    below 15 by the entity type, so the packet is correct for each type.
+  - The packet has an index of 15 or more. The down hop does not send it. The packet adds 1 to
+    `dropped`.
+- **Result:** the client of 772 gets no value of an unknown meaning for an index above 14.
 
-Provenance: `design`. Reason: an owner decision sets the limit. Kind: semantic. Confidence: medium.
+Provenance: `design`. Reason: an owner decision sets the limit. The player of the session and the
+exception follow `translation-777.md`, TR777-ENT-003, with the first index that this hop changes.
+The server sends `add_entity` again for each entity after a `login`, so the reset loses no type.
+Kind: semantic. Confidence: medium.
 
 ---
 
@@ -1052,6 +1207,7 @@ Provenance: `design`. Reason: an owner decision sets the limit. Kind: semantic. 
   children of the component stay.
   - A sprite becomes `[` and the key of the sprite and `]`.
   - A head becomes `[` and the name of the profile and `]`. With no name, it becomes `[]`.
+- **Count:** each replaced object content adds 1 to `degraded` (TR772-GEN-004).
 - **Behavior:** each other part of a text component has the same form in both versions.
 - **Detection:** a server of 773 writes an object content with no key `type`. A component has an
   object content when its `type` is `object`. With no `type`, it has an object content when it has
@@ -1071,6 +1227,41 @@ Provenance: `design`. Reason: an owner decision sets the limit. Kind: semantic. 
 Provenance: `black_box_confirmed` (server capture, survival run) for the forms, `design` for the
 replacement. Reason: a client of 772 cannot decode an object content. Kind: wire. Confidence: high.
 
+### TR772-TXT-002: Hover of a text
+
+- **Observer:** the client of 772 and a player.
+- **Forms:** `show_text`, `show_item` and `show_entity` have the same form in both versions. The
+  item of `show_item` has the key `id`, the key `count` and the compound `components` in the
+  persistent form. The entity of `show_entity` has the key `id`, the key `uuid` and the key `name`.
+- **Behavior:** the down hop maps each hover by its field. It never maps a String of a text by its
+  value.
+  1. `id` of `show_item` maps by TR772-SUB-003.
+  2. In `components` of `show_item`, each key of a static registry maps by section 3, at each
+     depth. Each text maps by TR772-TXT-001 and by this rule.
+  3. In `components` of `show_item`, the down hop removes the keys of the skin patch from the value
+     of `minecraft:profile`, as TR772-ITEM-001 removes them from a stack.
+  4. `id` of `show_entity` maps by TR772-SUB-004. `minecraft:mannequin` becomes
+     `minecraft:player`, the type of the NPC of TR772-EMU-002.
+  5. The text of `show_text` maps by TR772-TXT-001 and by this rule.
+- **Same forms of the components:** `minecraft:entity_data` and `minecraft:block_entity_data` have
+  the 772 form in the persistent form of both versions (TR772-ITEM-003, item "Saved form"). They
+  do not change in a hover.
+- **No removal:** each source-only key of `minecraft:item` and `minecraft:entity_type` has a
+  substitute or the type of the NPC. Thus the down hop never removes a hover.
+- **Count:** a substitute of `id` adds to no counter (TR777-GEN-004, step 5). A removed skin patch
+  adds to `degraded` as in TR772-ITEM-001. An object content adds as in TR772-TXT-001.
+- **Where:** the rule applies at each place of TR772-TXT-001, item "Where". The items "Depth",
+  "Style", "Chat" and "Chat type" of `translation-775.md`, TR775-SUB-015, apply also.
+- **Result for a player:** the tooltip of the hover shows the substitute. The hover of a mannequin
+  shows the type of a player.
+- **Experiment, predicate form:** a `show_item` hover with a count of 2 and a custom name, and a
+  `show_entity` hover with an id, a UUID as an Int array and a name, have the same bytes in
+  `system_chat` of 1.21.8 and 1.21.10.
+
+Provenance: `black_box_confirmed` (predicate form) for the forms, `design` for the map. Reason: the
+hops 774 to 776 map a hover by its field (`translation-774.md`, TR774-SUB-010), and a client that
+decodes a hover needs a key of its own registries. Kind: wire. Confidence: medium.
+
 ---
 
 ## 8. Items
@@ -1086,6 +1277,8 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
 - **Behavior:** the down hop writes the name, the UUID and the properties of the profile. It
   removes the skin patch.
 - **Where:** the rule applies to the component `minecraft:profile` in each stack.
+- **Count:** each profile with a present field in its skin patch adds 1 to `degraded`
+  (TR772-GEN-004). A skin patch with four absent fields adds nothing.
 - **Experiment, server capture:** the head with the name `Steve` is `01 05 Steve 00 00` in 1.21.8:
   a present name, no UUID and no properties. In 1.21.10, it is the Boolean false, the same three
   fields and four absent fields of the skin patch. The head with a texture has the texture as a
@@ -1112,7 +1305,7 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
   `uncommon` in the client of 772. This result is accepted. An added entry would make the server
   send the slot again at each click, because the hash of the stack of the client would differ.
 - **Block predicates:** the blocks of `minecraft:can_place_on` and `minecraft:can_break` map by
-  TR772-SUB-001.
+  TR772-SUB-001. TR772-ITEM-004 gives their form.
 - **Experiment, item patch:** the client of 1.21.8 gets 1 stone with the added
   `minecraft:max_stack_size` 64 and the removed `minecraft:custom_name`. In its `container_click`,
   the carried stack is 1 stone with no added component and no removed component. The client thus
@@ -1144,8 +1337,8 @@ wire. Confidence: high.
 - **Where:** the rule applies to the two components in each stack, also in a nested stack and in a
   stack of entity data.
 - **Error of the up hop:** a Compound with no String `id`, or with a key that is not in the
-  registry of 773, has no 773 form. The hop removes the component from the stack. This removal is
-  a counted degradation. The other components of the stack have a 773 form, so the hop does not
+  registry of 773, has no 773 form. The hop removes the component from the stack. Each removed
+  component adds 1 to `pruned` (TR777-GEN-004, step 3). The other components of the stack have a 773 form, so the hop does not
   close the session for this one component.
 - **Saved form:** the saved form of the two components is the 772 form in both versions. The hash
   of a claim (TR772-SB-004) is thus the same.
@@ -1162,19 +1355,72 @@ for the forms, the saved form and the other components, `design` for the keys an
 Reason: the 773 key gives back the same stack in the up hop and the same hash. Kind: wire.
 Confidence: high.
 
+### TR772-ITEM-004: Block predicates
+
+- **Observer:** a player in adventure mode.
+- **Form:** `minecraft:can_place_on` and `minecraft:can_break` have the same network form in 772
+  and 773. Each is a list of block predicates. A block predicate has an optional holder set of
+  blocks, an optional list of block state properties, an optional NBT and then the data component
+  predicate.
+- **Data component predicate:** it has the list of exact components, then the map of partial
+  predicates.
+  - The list of exact components is a VarInt count, then for each entry the VarInt id of a
+    component type and the value of that type.
+  - The map of partial predicates is a VarInt count, then for each entry the VarInt id of a data
+    component predicate type and one network NBT with the value.
+  - No Boolean comes before the id of an entry in either version.
+- **Types of partial predicates:** the registry of the data component predicate types is equal in
+  772 and 773. It has 14 entries.
+- **Behavior:** the down hop maps each block id of a holder set by TR772-SUB-001. It maps each
+  component of the exact list by section 8. It does not change the map of partial predicates.
+- **Experiment, predicate form:** a stone with `can_break` for `minecraft:chest` and the partial
+  predicate `minecraft:damage` has the same bytes in both versions, except the id of the chest.
+  After the count 1 of partial predicates comes the id 0, `minecraft:damage`, and then the NBT
+  Compound. A stone with `can_place_on` has two partial predicates, the ids 0 and 4, and one exact
+  component, a custom name.
+
+Provenance: `black_box_confirmed` (predicate form) for the forms and the registry. Kind: wire.
+Confidence: high.
+
 ---
 
 ## 9. Command tree
 
 ### TR772-CMD-001: Argument types
 
-- **Observer:** the client of 772.
-- **Behavior:** the argument types and their properties are equal in both versions.
-- **Resource argument:** a resource argument names a registry. When the registry has no form in
-  772, the argument becomes `minecraft:resource_location`.
+- **Observer:** the client of 772 and a player.
+- **Behavior:** the argument types have the same keys and ids in both versions. Their properties
+  have the same form.
+- **Resource argument:** the down hop changes each resource argument by `translation-777.md`,
+  TR777-CMD-005, with 772 in place of 26.3. The input is the tree that the hop of 773 writes. The
+  three cases apply, in their order:
+  1. **Held:** the client of 772 holds the registry. The argument does not change.
+  2. **In 772, not held:** the type changes by the table of case 2 of TR777-CMD-005.
+  3. **Absent:** the registry is not a registry of 772. The argument becomes
+     `minecraft:resource_location` with no properties.
+- **Held registries:** the held registries of the client of 772 are the static registries of
+  `assets/mcrs/protocol_translation/772/registries.json` and the 21 synchronized registries of
+  TR772-CFG-002.
+- **Absent registries:** a registry is absent when it is a static registry of
+  `assets/mcrs/protocol_translation/773/registries.json` and not a static registry of 772. These
+  are `minecraft:debug_subscription`, `minecraft:incoming_rpc_methods` and
+  `minecraft:outgoing_rpc_methods`. Each other registry of 773 is also a registry of 772, because
+  the two versions have the same data registries. Thus a registry name that is in neither static
+  list is in case 1 or in case 2.
+- **Vanilla tree:** the trees of 1.21.8 and 1.21.10 have the same resource arguments. Each argument
+  of the type `minecraft:resource`, `minecraft:resource_or_tag` or `minecraft:resource_selector`
+  has a held registry, so case 1 applies. Each other resource argument has the type
+  `minecraft:resource_key`, `minecraft:resource_or_tag_key` or `minecraft:resource_location`, with
+  a registry of 772. Such an argument does not change.
+- **Plugin commands:** case 2, and case 3, apply only to a command of a plugin or a data pack.
+- **Counters:** no case adds to a loss counter, as TR777-CMD-005 states.
+- **Experiment, reports:** the registries of 1.21.8 are those of 1.21.10, less the three absent
+  registries. The command reports of both versions have the same 16 pairs of a resource argument
+  type and a registry.
 
-Provenance: `black_box_confirmed` (`registries.json`) for the types, `design` for the resource
-argument. Kind: wire. Confidence: medium.
+Provenance: `black_box_confirmed` (`registries.json` of both versions, reports) for the types,
+the registries and the vanilla tree, `design` for the cases. Reason: as TR777-CMD-005. Kind: wire.
+Confidence: medium.
 
 ---
 
@@ -1234,7 +1480,8 @@ wire. Confidence: medium.
 - **Different persistent forms of this hop:** these types are safe (TRC-HOP-001). A hash that
   differs follows TRC-CLM-005.
   - `minecraft:profile` with a skin patch;
-  - each component with a text that has object content (TR772-TXT-001).
+  - each component with a text that has object content (TR772-TXT-001);
+  - each component with a text whose hover changes by TR772-TXT-002.
 - **Different defaults of this hop:** TR772-ITEM-002.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).
@@ -1251,6 +1498,7 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | Result | Rule |
 |--------|------|
 | the code of conduct shows as a dialog | TR772-EMU-001 |
+| a player who declines the rules leaves at the next packet of the server, at the latest at its next `keep_alive` | TR772-EMU-001 |
 | a copper block of 773 looks like its iron or plain substitute | TR772-SUB-001 |
 | a shelf is a full block of planks, and a copper golem statue a full copper block | TR772-SUB-001 |
 | a waterlogged shelf or copper golem statue shows no water | TR772-SUB-001 |
@@ -1267,6 +1515,7 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | the dig of a copper chest takes another time; with no pickaxe, the client ends it first and the server puts the block back | TR772-SUB-001 |
 | a copper golem statue takes longer to dig with no pickaxe | TR772-SUB-001 |
 | a sprite or a head in a text shows as a key in brackets | TR772-TXT-001 |
+| the hover of a new item or entity shows its substitute, and the hover of a mannequin shows a player | TR772-TXT-002 |
 | a player head loses its skin overrides | TR772-ITEM-001 |
 | an enchanted book has the name colour of the rarity `uncommon` | TR772-ITEM-002 |
 | a creative stack with entity data that has no valid `id` loses that component | TR772-ITEM-003 |
@@ -1285,13 +1534,19 @@ Each item names the experiment that decides it, and the reason that it is not ru
   assumes the same boxes in 1.21.8 and 1.21.10. The dig shows the destroy times of three pairs in
   1.21.x, and the other pairs also come from 26.1.2. The golden `block_facts` of
   `tools/vanilla-oracle/older-release/` decides each value for a release with a patch. It has no
-  patch for 1.21.x.
+  patch for 1.21.x. This item blocks no rule of the hop. The generating rule and the list of
+  overrides fix each substitute. The answer changes only the expected result for a player, not
+  the packets of the hop.
 - **TQ-05: Look of the NPC** (TR772-EMU-002). Confirm that the client of 772 shows the skin of a
   signed profile, and that it shows the default skin for an unsigned one. Confirm the pose and the
   equipment of the NPC. A picture of the client of 1.21.8 decides it. The input agent of 1.21.x
-  in `tools/vanilla-client` makes no picture and reports no entity.
+  in `tools/vanilla-client` makes no picture and reports no entity. This item blocks no rule of
+  the hop. The hop sends the same packets for each answer. Only the rows of section 11 for the
+  look of an NPC depend on the answer.
 - **TQ-07: Code of conduct dialog** (TR772-EMU-001). Confirm that a client of 772 shows a
   confirmation dialog in the configuration state, and sends `custom_click_action` for each button.
   A server of 772 sends no dialog in the configuration state, so a vanilla server is not a witness.
-  `inject.py` of `translation-776/` injects only PLAY packets. The input agent of 1.21.x has no
-  action for a button of a dialog.
+  `inject.py` of `translation-776/` can send the dialog in the configuration state, but the input
+  agent of 1.21.x has no action for a button of a dialog. This item blocks no rule of the hop. The hop sends and
+  receives the same packets for each answer. A negative answer leaves a client of 772 with no way
+  to accept the rules, and then a new rule is necessary.

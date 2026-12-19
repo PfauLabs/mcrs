@@ -32,6 +32,9 @@ The actions of the bot name no entity id, except where the text says so.
 | Client injection | `commands-client-t.txt` | none | `NO_TEE=1 CLIENT_INPUT=client-input-t.txt INJECT=inject-t.txt INJECTOR=inject-log.py` |
 | Client injection, control | `commands-client-t.txt` | none | as the client injection, with `INJECT=inject-t-bad.txt` |
 | Client injection, chat deletion | `commands-client-t.txt` | none | as the client injection, with `INJECT=inject-d.txt` |
+| Predicate form | `commands-predicate.txt` | none | both releases, `BOT_SECONDS=12` |
+| Team capture | `commands-team.txt` | none | 1.21.8, `BOT_SECONDS=8` |
+| Team injection | `commands-client-t.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_INPUT=$PWD/client-input-team.txt INJECT=$PWD/inject-team.txt INJECTOR=$PWD/inject-log.py` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
 the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
@@ -42,6 +45,12 @@ send `pong`, `cookie_response`, `resource_pack` and `configuration_acknowledged`
 it injects `start_configuration`, it sends no further clientbound packet. The client chats the
 markers `c1` to `c12` of `client-input-t.txt` one second apart. The ports must be free, for example
 `BOT_PORT=25810 INJECT_PORT=25811`.
+
+`inject-team.txt` sends a creation of the team `mcrs.npc` at the markers `c1` and `c2`, each one
+followed by a `ping`. The client passes when it answers both pings and stays in the session.
+
+The experiment "Reports" runs the data generator of the server jar of each release with
+`--reports`. Its output is not in the repository.
 
 `commands-b-*.txt` summons the arrows of the shoulders run, and `data get` reads both shoulders. The
 bot of the shoulders run is the player `Bot`, so `pd-*.dat` is stored under its offline UUID.

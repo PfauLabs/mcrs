@@ -1,0 +1,6 @@
+JOIN
+team add mcrs.npc
+team modify mcrs.npc nametagVisibility never
+team modify mcrs.npc collisionRule never
+team join mcrs.npc Bot
+WAIT 2

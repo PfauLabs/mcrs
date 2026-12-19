@@ -20,8 +20,8 @@ class Proxy(inject.Proxy):
     held = False
     frozen = False
 
-    def inject(self, marker):
-        super().inject(marker)
+    def inject(self, marker, state="play"):
+        super().inject(marker, state)
         if any(name == "start_configuration" for name, _ in self.frames.get(marker, [])):
             self.frozen = True
             self.log("hold each later clientbound packet")
