@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use mcrs_minecraft_protocol::table::TABLES;
 use mcrs_minecraft_protocol_translation_core::Domain;
 use mcrs_minecraft_protocol_translation_core::PlanError;
@@ -93,7 +95,10 @@ fn registry_entries_and_block_states_keep_their_names() {
             if substituted {
                 continue;
             }
-            let expected = old.iter().position(|other| other == name);
+            let expected = old.iter().position(|other| other == name).or_else(|| {
+                let target = substitute(registry.name(), name)?;
+                old.iter().position(|other| *other == target)
+            });
             let got = remap.get(u32::try_from(id).unwrap());
             assert_eq!(
                 got.map(|id| id as usize),
@@ -126,8 +131,71 @@ fn registry_entries_and_block_states_keep_their_names() {
         if old.iter().any(|other| other.name == block.name) && expected.is_none() {
             continue;
         }
+        let target = substitute("minecraft:block", &block.name)
+            .and_then(|target| old.iter().find(|other| other.name == target));
+        if let (None, Some(target)) = (expected, target) {
+            let got = remap.get(default).unwrap();
+            if target.properties == block.properties {
+                assert_eq!(
+                    got,
+                    target.first_state + block.default_offset,
+                    "{}",
+                    block.name
+                );
+                continue;
+            }
+            assert!(
+                (target.first_state..target.first_state + state_count(target)).contains(&got),
+                "{} maps to {got}, not a state of {}",
+                block.name,
+                target.name
+            );
+            continue;
+        }
         assert_eq!(remap.get(default), expected, "{}", block.name);
     }
+}
+
+type Manifest = serde_json::Map<String, serde_json::Value>;
+
+static OLDEST_MANIFESTS: LazyLock<[Manifest; 2]> = LazyLock::new(|| {
+    let oldest = reports::oldest();
+    let next = Schema::all().nth(1).unwrap();
+    ["renames", "substitutes"].map(|kind| {
+        let path = format!(
+            "{}/assets/mcrs/protocol_translation/manifest/{kind}/{}-{}.json",
+            env!("MCRS_WORKSPACE_ROOT"),
+            oldest.protocol(),
+            next.protocol()
+        );
+        std::fs::read(&path)
+            .map(|bytes| serde_json::from_slice(&bytes).unwrap())
+            .unwrap_or_default()
+    })
+});
+
+fn substitute(registry: &str, key: &str) -> Option<String> {
+    let [renames, substitutes] = &*OLDEST_MANIFESTS;
+    let row = |file: &Manifest, registry: &str| file.get(registry)?.get(key).cloned();
+    let found = row(renames, registry)
+        .or_else(|| row(substitutes, registry))
+        .or_else(|| {
+            (registry == "minecraft:item").then(|| row(substitutes, "minecraft:block"))?
+        })?;
+    let text = match found {
+        serde_json::Value::String(text) => text,
+        serde_json::Value::Object(row) => row.get("to")?.as_str()?.to_owned(),
+        _ => return None,
+    };
+    Some(text.split('[').next()?.to_owned())
+}
+
+fn state_count(block: &reports::BlockRow) -> u32 {
+    block
+        .properties
+        .iter()
+        .map(|property| u32::try_from(property.values.len()).unwrap())
+        .product()
 }
 
 fn target_777() -> Schema {
