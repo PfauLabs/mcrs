@@ -1,0 +1,296 @@
+# RFD 59: Versions and protocol compatibility
+
+- Authors: andreypfau
+- State: published
+- Labels: architecture, protocol, network, crate
+
+This RFD says how mcrs relates to versions of the game. It says which version the core follows,
+which clients can join, how a frame of an older client is translated, and how content of one
+version is turned off. Read it before you change the wire layer, the network seams, a translation
+crate, a registry or the way a data pack is loaded.
+
+Two other RFDs hold parts of this design. RFD 60 gives the seams of the network layer that
+translation uses. RFD 61 and RFD 62 give the interface of the translation rules.
+
+The maintainer made the determination on 2026-12-15 and on 2026-12-16. Section "Determination"
+lists each choice. The text marks each other choice as "proposed". Section "What is built" says
+what exists in `main`, and section "What is not done" says what does not.
+
+## Problem
+
+`AGENTS.md` said that mcrs targets one snapshot and has "no backward compatibility and no
+datafixer". A reader takes that to mean that a server on mcrs accepts only the client of that
+snapshot. That conflicts with the mission in RFD 2. A proxy, a bot or a minigame server that uses
+the crates has players on more than one version. It cannot use a library that refuses them.
+
+The rule was written about saves and data, not about the protocol. Nothing wrote down the
+difference. So an agent that designed the wire layer had no reason to leave room for a second
+protocol version.
+
+The first user with this need is a lobby behind a BungeeCord to Velocity forwarding chain, in
+offline mode, with about 1500 players. Most of its players do not use the newest release.
+
+## Direction
+
+The maintainer gave this direction. It is the parent of the protocol design below.
+
+The core follows the latest version of the game. Its registries, rules and data come from the
+pinned client jar.
+
+Content that a version added is a module. A server that does not add the module of a version runs
+without that content.
+
+A client of an older version can join a server whose core is newer. The protocol layer translates
+for that client. When the server runs without the modules that the old client does not know, the
+old client sees the complete world.
+
+A data pack serves the server and not the client. So a server cuts its modules from the data pack
+of the latest core, never from an old one.
+
+## What is known
+
+Each statement says how it is known.
+
+- The client knows the numeric ids of blocks, block states, items and entity types. The ids change
+  from one version to the next. Read in the data reports of each release.
+- Registries that come from data are sent to the client in the configuration phase. Blocks and
+  items are not among them. Read in public protocol documentation.
+- Ids are not the only difference. Packet ids and field layouts change. So do the shapes of
+  registry entries, tags, recipes, the types and shapes of data components on an item stack, the
+  indices of entity metadata and the hashes of item stacks in a container click. Read in the
+  reports and observed in the rules of the hop crates.
+- A translator cannot sign a signed chat message again. Read in public protocol documentation.
+- The client predicts its own movement with the rules of its own version. Assumption; not tested
+  against two versions.
+- An addition (a block, an item, a mob) turns off cleanly. A change of an existing mechanic does
+  not turn off: the old form is a second set of rules for the same mechanic. The agent's analysis.
+
+## Determination
+
+The maintainer made each choice in this section. The options that were not chosen are in section
+"Options not chosen".
+
+**The version belongs to a connection.** The protocol version is a property of a connection, not
+of a world. A detail of the wire that differs between versions lives only in the protocol and
+translation crates. A game system does not depend on it.
+
+**The native typed packets are the model of the server** (2026-12-15). The engine and the plugins
+send native typed packets or native frames. They never see a packet id or a structure of another
+version. No packet model that is independent of the version exists.
+
+**Translation converts frames at the network edge** (2026-12-15). It runs in the network seams of
+RFD 60, not in the tick. This answers the open question of the first draft, which asked where a
+packet is translated.
+
+**Plugins do not know versions** (2026-12-15). The engine and the plugins see no protocol number
+and no capability query. No send returns an error that depends on the version. Each outbound
+packet has a rule for each supported version, and a test checks it.
+
+**The error policy is liveness where it is safe** (2026-12-15). Section "Errors" gives the
+outcomes.
+
+**The native target follows snapshots** (2026-12-15). `main` and production follow the pinned
+snapshot. A translated route keeps the stable releases.
+
+**Ids are generated, rules are written by hand** (2026-12-15). The ids and the packet tables of
+each release come from the data reports of its jar. The update tool writes them. The rules that
+change a field are hand-written Rust, one hop at a time. The byte layouts of a schema are constant
+Rust tables.
+
+**The supported range** (2026-12-16). Clients of protocol 772 (releases 1.21.7 and 1.21.8) to the
+native protocol 778 (26.4). Protocols 769, 770 and 771 are out of scope.
+
+**One crate for each hop** (2026-12-16). The translation engine is one crate. Each hop between two
+adjacent protocols is one crate. A user takes the hops from the native protocol down to its oldest
+version, and does not compile the rest.
+
+**Movement of an old client.** The server moves each player by the rules of the core. When those
+rules differ from the rules of the client's version, the server corrects the player. The movement
+rules are a public point.
+
+**Content that an old client does not know.** By default, a server accepts a version only when each
+loaded module exists in it. The table that maps ids for a version is a public point.
+
+**Saves.** The core keeps one save format, and a `DataVersion` mismatch stays a loud error. A
+converter for an older save is a separate offline tool. The load path of the server never contains
+it.
+
+**Disconnect texts** (2026-12-15). A close uses a translatable key of the game where one exists. It
+uses a short English text for a case of its own. The text for an unsupported version names the
+supported range.
+
+## What is built
+
+### The path of a frame
+
+1. At the handshake, the listener asks its selector for the transform of the client protocol. An
+   unknown protocol gets the refusal text with the supported range.
+2. Inbound, the reader task decompresses a frame and gives it to the transform. The transform
+   returns zero or more native frames. The switch rules, the phase and the movement check see only
+   native frames.
+3. Outbound, a writer appends a native packet to the writer queue. Stage 1 of the transform runs at
+   the append and writes the records of the client protocol.
+4. A shared frame that a broadcast encodes once is translated per connection. The cache of shared
+   frames is bypassed for a connection whose transform changes frames.
+5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
+   that read state of the session in wire order.
+6. A close sends a disconnect body. A translated session holds one body for each phase and class,
+   built before the close, so no rule runs at a close.
+
+A native connection uses the variant `Native` of the transform. Its frames pass unchanged.
+
+### Crates
+
+| Crate | Layer | Content |
+|---|---|---|
+| `mcrs_minecraft_protocol` | 2 | `EndpointProfile` with one row for each admitted protocol (775, 776, 777 and the native one); the traits `FrameTransform` and `TransformSelector`; `Identity` |
+| `mcrs_minecraft_network`, `mcrs_minecraft_network_server` | 3 | the reader task, the writer queue and the writer task, generic over the transform; the listener, generic over the selector (RFD 60) |
+| `mcrs_minecraft_protocol_translation_core` | 4 | schema identity, id remaps, plans, the record sink and its budget, the session state, the cursor of RFD 61, the error type |
+| `mcrs_minecraft_protocol_translation_777` | 4 | the hop 778 to 777 |
+| `mcrs_minecraft_protocol_translation_776` | 4 | the hop 777 to 776 |
+| `mcrs_minecraft_protocol_translation_775` | 4 | the hop 776 to 775 |
+| `mcrs_minecraft_protocol_translation` | 4 | the enum `Hop` with one variant for each compiled hop, `Transform`, `Selector` and the chain that runs the hops in order |
+| `mcrs_minecraft_protocol_layout` | 4 | the byte layouts of the schemas 772 and 778 as constant tables, and a walker that checks a body against a layout |
+| `mcrs_minecraft_engine_connection`, `mcrs_minecraft_engine_server` | 5 | the server connection and the server plugin take a `Selector` |
+
+A hop crate depends on the core. It depends on a newer hop crate only when it uses rules of that
+hop: `mcrs_minecraft_protocol_translation_775` uses rules of 776. No translation crate depends on
+Bevy, tokio, the registries or the typed play packet crates.
+
+The traits live in layer 2, and layer 3 uses them as generic parameters. The top crate in layer 4
+implements them. So no layer depends on a layer above it.
+
+The data that the hops share lives in the crates that own the concept. The historical item shape
+tables live in `mcrs_minecraft_item_shape`. The wire codec of a paletted container lives in
+`mcrs_minecraft_chunk`.
+
+### Features
+
+The top crate has the features `oldest-777`, `oldest-776` and `oldest-775`. Each feature adds its
+hop and the hops above it. The same features exist on `mcrs_minecraft_engine_connection`, on
+`mcrs_minecraft_engine_server` and at the root of the workspace. The root default is `oldest-775`.
+Without a feature, `Hop` has no variant and only native clients join.
+
+The server setting `incomplete_translation` lets a client join on a route whose rules are not all
+written. It is off by default.
+
+### Data
+
+- `assets/mcrs/protocol_translation/<protocol>/` holds the reports of each release from 772 to 778.
+- `assets/mcrs/protocol_translation/manifest/` holds the hand-written manifest of each hop. It has
+  one row for each packet in each state and direction, with its class, outcome, rule and tests.
+  It also holds the item component defaults, the shape deltas and the substitutes.
+- `assets/mcrs/protocol_translation/remap.bin` holds the generated id remaps.
+- `cargo run -p mcrs_minecraft_update` writes the reports and the remaps in its steps `translation`
+  and `translation-remap`.
+- `docs/spec/translation-775.md`, `translation-776.md` and `translation-777.md` state the rules of
+  each built hop. `docs/spec/translation-claims.md` states the claims that all hops share.
+
+### Checks
+
+- A test over the manifests checks that each packet name of both schemas of a hop has one row, that
+  no outbound row is unsupported, and that each implemented row names a test.
+- A test with a counting allocator checks that a warm chain translates without an allocation.
+- The hop tests compare the output with captures of the vanilla client and server.
+
+## Errors
+
+`TranslateError` is a small `Copy` enum: `Malformed`, `Unsupported`, `MissingMapping`, `Budget`,
+`InvalidState` and `Internal`. Each case ends in one of three outcomes. None is a silent drop.
+
+- A listed and counted degradation or emulation, as a row of the manifest states.
+- An inbound resync, for example a claim that never matches, so that the server sends the slot
+  again.
+- A closed session, with a disconnect text first where the phase has a disconnect packet.
+
+Inbound, malformed bytes from the client close that session with a text. Outbound, a value that a
+rule cannot translate is an invariant failure. The frame is not appended for that recipient, and
+that session closes with the internal text. The other sessions stay open. No producer and no plugin
+gets an error.
+
+## What is not done
+
+- **Protocols 774, 773 and 772.** The maintainer decided the range down to 772, but no hop crate
+  below 775 exists. The reports, the layout tables of 772 and the specifications
+  `docs/spec/translation-772.md` to `translation-774.md` exist. The hops wait for the field editor
+  of RFD 62. So the oldest client that joins today is 775 (26.1). Protocols below 772 stay out of
+  scope.
+- **Content modules.** No module of content exists, and the core loads all content of the native
+  version.
+- **The id table as a public point**, and the refusal of a version for an unknown module.
+- **The offline save converter.**
+- **Proxy directions.** The rules translate clientbound packets down and serverbound packets up. A
+  proxy with an older backend needs the two other directions. Some of them keep state.
+- **The proxy product, the edge core, Bedrock and a direct encoder** for the older forms.
+- **The pages of the site.** `concepts/one-version.mdx` still says that the translator has no
+  code.
+
+## Migration
+
+The work landed in this order. Each step kept the native client working.
+
+1. Build: generated sources marked, each crate checked with its own features.
+2. Data: the chunk codec moved into `mcrs_minecraft_chunk`, the item shape tables, the translation
+   assets and the update steps.
+3. Network: `EndpointProfile` replaced the old login version type. The network crates became
+   generic over the transform, with an interim selector that admitted 777 without a transform.
+4. The hop 777, the core and the top crate. `Selector` replaced the interim selector, which was
+   deleted.
+5. The hops 776 and 775, and the root default `oldest-775`.
+
+The next steps are the field editor of RFD 62, then the hops 774, 773 and 772, one crate each.
+
+## Options not chosen
+
+- **A copy of the core for each version.** Each fix would be made several times, and the crates
+  would stop being one library.
+- **A wire layer that follows the oldest client.** Each new feature would wait for a translation,
+  and the core would keep the oldest model.
+- **A packet model independent of the version.** Each hop would decode and encode each packet in
+  full. Translation converts only the fields that change.
+- **A schema compiler of a third party.** The compilers that were read decode each whole packet into
+  owned values on each hop, and need a schema corpus that we would write.
+- **Typed packets encoded once for each version.** Each game system would need a form for each
+  version, and the engine would know versions.
+- **Translation in the tick.** It is serial on the tick and needs a mark for a translated frame.
+- **A refusal at the sender with a typed error.** A producer cannot act on an error that depends
+  on the version. Superseded on 2026-12-15 by "plugins do not know versions".
+- **One crate with every version.** A user would compile all hops. Replaced on 2026-12-16 by one
+  crate for each hop.
+- **A substitute for each unknown block for each client by default.** A substitute with another
+  collision shape breaks the prediction of the client.
+- **A datafixer in the core.**
+
+## What would reopen this
+
+- A measurement that shows that the translation of one connection costs more than its writer task
+  can give.
+- A version whose changes cannot be expressed as modules and data.
+- A user who needs one old version and none of the newer content. That favours a wire crate for
+  that version over translation.
+- A proxy that becomes the main product, with a range that grows to many versions. Then a model
+  that is independent of the version can pay, in a proxy crate.
+- A transition whose layout differences are too many for hand-written rules.
+
+## Objections
+
+- The Bedrock protocol is a second protocol in the repository. This RFD does not say whether
+  Bedrock uses the same translator. It stands.
+- A signed chat message cannot be translated. An old client and a new client on one server see
+  chat that is not signed for one of them. It stands until the chat design answers it.
+- An invariant failure on a shared frame closes each recipient of that schema in the same pass.
+  The controls are the manifest test, the hop tests and the captures. It stands.
+- Total coverage makes each new native packet more expensive: it needs a row in each hop before it
+  merges. An identity or renumber row covers most hops without a rule. It stands.
+
+## References
+
+- RFD 2: Mission, principles and values.
+- RFD 30: Item components as shapes, with no closed sum of value types.
+- RFD 51: Crate boundaries by capability.
+- RFD 60: Network seams for protocol translation.
+- RFD 61: One pass-through cursor for the translation rules.
+- RFD 62: Field edits for the translation rules.
+- Issue #537: one implemented version, and the network edge translates client protocols.
+- Issue #412: one targeted version at a time, with no backward compatibility.
+- This RFD was drafted as RFD 4 in pull request #1145.

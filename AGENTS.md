@@ -104,9 +104,12 @@ implement one.
 
 Target the **26.4.x** branch, one snapshot at a time. The single source of truth
 is `assets/minecraft/version.json`, read through `mcrs_minecraft_core::VERSION`;
-a test fails when a Rust, TOML or Gradle file states one of its values. There is
-no backward compatibility and no datafixer. A `DataVersion` mismatch is a loud
-error. The data pack and the resource pack come from the pinned client jar, not
+a test fails when a Rust, TOML or Gradle file states one of its values. Saves
+have no backward compatibility and no datafixer: a `DataVersion` mismatch is a
+loud error. The protocol is different: a client of an older release joins
+through the translation hops at the network edge, down to the oldest hop that
+the build compiles. See `docs/rfd/0059-versions-and-protocol-compatibility.md`.
+The data pack and the resource pack come from the pinned client jar, not
 from the repository; generated reports and definitions are written by
 `cargo run -p mcrs_minecraft_update`, never by hand. See
 `tools/mcrs_minecraft_update/README.md`.

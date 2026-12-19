@@ -1,0 +1,168 @@
+# RFD 60: Network seams for protocol translation
+
+- Authors: andreypfau
+- State: published
+- Labels: network, protocol, crate
+
+This RFD gives the network part of RFD 59. It says where a frame of a translated connection passes
+the network layer, how a connection chooses its protocol, and how a connection ends. It also gives
+the target API of a network session, of which only the first part is built. Read it before you
+change the handshake, the reader task, the writer queue, the writer task or the close path of a
+connection.
+
+The maintainer made the determination on 2026-12-15. Section "Determination" lists each choice.
+The text marks each other choice as "proposed".
+
+## Problem
+
+Translation must pass each frame of a connection through one seam for each direction. Before this
+work, the network layer had these defects:
+
+- A clientbound writer reached the queue through several methods. A seam had to cover each method.
+- The rules that switch the phase after a packet, and the movement check, read native packet ids
+  in the reader. Translation must run before them.
+- The order of appends was not the order on the wire. A deferred lane merged at the pop. A rule
+  that keeps state must run where the final order exists.
+- The version was a closed type with two rows, and a table of packet counts for each row.
+- The end of a connection lost its reason. The reader logged and stopped. The writer set a flag.
+  The bridge counted a dead socket as an overflow kick.
+- Some ends sent no text, and the writer dropped a packet that it could not frame.
+- The login ran only as Bevy observers, so a proxy or a test could not log a client in without
+  Bevy.
+
+## Determination
+
+The maintainer made each choice in this section.
+
+- **The target API is accepted in full** (2026-12-15). It has four parts: the endpoint profile, one
+  send handle, one inbound and one outbound seam, and a login machine without I/O that the engine
+  drives at the tick. A proxy and a test use the same login.
+- **Malformed wire data gives a disconnect with a text** (2026-12-15). Overload gives a kick, never a
+  drop.
+- **Plugins do not know versions** (2026-12-15), as RFD 59 says. No send returns an error that
+  depends on the version.
+- **The network API can break** (2026-12-15). A cleaner and simpler API is welcome when it adds no
+  complexity. The target comes by steps of migration, not by a rewrite beside the old stack.
+- **The disconnect texts use translatable keys of the game where they exist** (2026-12-15).
+
+The agent proposed that stage 2 runs in the writer task. The maintainer merged that design in pull
+request #1316.
+
+## What is built
+
+### Endpoint profile
+
+`EndpointProfile` in `mcrs_minecraft_protocol` (layer 2) has one row for each admitted protocol.
+A row holds the protocol number, the first and the last release name, the switch mode of the
+configuration phase, the key form of the login, and the ids of the two packets that start and
+finish the configuration. The release names come from a generated file. The rows are 775, 776, 777
+and the native protocol. `EndpointProfile::NATIVE` is the native row.
+
+### Frame transform
+
+The frame module of `mcrs_minecraft_protocol` holds two traits.
+
+- `FrameTransform` converts the frames of one connection. `inbound` converts one source frame into
+  zero or more native frames. `outbound` converts one native packet into records at the append
+  (stage 1). `frame` converts a packet in the writer task (stage 2). `disconnect` gives the body of
+  a close for a phase and a close class. `frames_unchanged` tells the writer queue that the
+  transform changes no frame.
+- `TransformSelector` gives the transform for an endpoint profile, or none. `oldest` gives the
+  oldest profile that it admits. The refusal text uses it to name the supported range.
+
+`Identity` is the transform that changes nothing. The translating implementation is in layer 4
+(RFD 59).
+
+### Seams
+
+- **Inbound.** The reader task reads, decrypts, splits and decompresses a frame. Then the transform
+  runs. The switch rules, the inbound phase and the movement check see native frames only.
+- **Outbound, stage 1.** Each writer appends to the writer queue. Stage 1 runs at the append.
+- **Shared frames.** A broadcast frame is encoded once. The cache of shared frames applies only to a
+  connection whose transform changes no frame. For the other connections, the queue translates the
+  shared packet. When a shared frame cannot be framed, `append_shared` returns the error to the
+  bridge. The bridge queues the packet unframed and counts the failure.
+- **Outbound, stage 2.** The writer task frames the packets in their wire order. Stage 2 runs there,
+  off the tick.
+
+### End of a connection
+
+- The writer task reports its end as an `EndReason`: the peer closed, an I/O error, a malformed
+  frame, a budget, a transform fault, or an internal end. The first reason wins.
+- The bridge ends a connection on the end reason of its writer, and counts it as a lost socket or
+  an ended session.
+- `DisconnectTexts` of `mcrs_minecraft_network_server` holds the text of a protocol close and of an
+  internal close. A close after the acknowledgement of the login sends the text of the
+  configuration phase.
+- The bridge sends a broadcast only to connections in play.
+
+### Listener and login
+
+- `mcrs_minecraft_network_server` is generic over the selector: the intent, the listener, the
+  accept loop and WebTransport.
+- `join` of `mcrs_minecraft_network` logs in by the endpoint profile.
+
+### Crates
+
+No crate is new. The changes are in `mcrs_minecraft_protocol` (layer 2), `mcrs_minecraft_network`
+and `mcrs_minecraft_network_server` (layer 3), and the engine host crates
+`mcrs_minecraft_engine_packet_events`, `mcrs_minecraft_engine_connection`,
+`mcrs_minecraft_engine_login`, `mcrs_minecraft_engine_bridge` and
+`mcrs_minecraft_client_connection` (layer 5).
+
+## What is not done
+
+These parts of the target API are decided and not built. Each one deletes the old path in the pull
+request that moves its last caller.
+
+- **One send handle.** One type is the only way to send. It replaces the send methods of the raw
+  connection and its switch methods. Control is one method, and the kick limits move into it.
+- **A bounded control channel.** It replaces the unbounded channel that carries the switches to the
+  reader.
+- **A login machine without I/O.** A state machine in `mcrs_minecraft_network_server`, with its
+  limits as a setting of the server plugin. The engine drives it at the tick, and a proxy drives it
+  without Bevy. It replaces the login observers of `mcrs_minecraft_engine_login`.
+- **The phase from the session.** The ECS component of the connection state derives from the
+  inbound phase of the session. The rate limit of packets moves into the session.
+- **A plugin frame bound to native packets**, and a typed play custom payload. The payload variants
+  of the engine bus that carry encoded bytes go away.
+
+One task for each connection is proposed and conditional. It needs a measurement against two tasks
+first.
+
+## Options not chosen
+
+- **A new network stack beside the old one, then a switch.** It breaks "one way to do one thing"
+  and the limit of open migrations.
+- **Stage 2 at the hand-over on the ECS side.** It is serial on the tick and needs a mark for a
+  translated frame.
+- **Login as an async function in the accept task.** The timeout of the login counts ticks, and the
+  engine would need a callback for admission.
+- **A trait for the login policy.** It has one implementation, so RFD 51 gives it no reason.
+- **A drop of a frame on overload or on an oversize frame.** It breaks "kick, never drop".
+- **A disconnect text that the rules make at the close.** A failed rule would make the text. The
+  bodies are built before the close.
+
+## What would reopen this
+
+- A rule that needs a fact from the other direction faster than a bounded channel gives it.
+- A switch that must arm at the socket write and not at the append.
+- A login specification that stops counting the timeout in ticks.
+- A proxy that comes before the lobby. Then the login machine is on the critical path.
+
+## Objections
+
+- The login machine and its two drivers can be more code than the observers. It stands until the
+  login step shows the count of lines.
+- Three trackers of the phase can disagree. Each derives from the same packets, and the login
+  transcripts test the agreement. It stands.
+
+## References
+
+- RFD 50: The crates of the online login and the table of login packets.
+- RFD 51: Crate boundaries by capability.
+- RFD 53: Network crates by capability.
+- RFD 59: Versions and protocol compatibility.
+- Issue #538: translate between the targeted protocol and 26.3 at the network edge.
+- Issue #1111: a server accept path without Bevy.
+- Issue #296: the proxy library.

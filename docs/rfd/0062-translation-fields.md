@@ -1,0 +1,188 @@
+# RFD 62: Field edits for the translation rules
+
+- Authors: andreypfau
+- State: published
+- Labels: protocol, translation, refactor
+- Amends: RFD 61. This RFD replaces the positional part of the cursor of RFD 61.
+
+This RFD changes the public interface of `Cursor` in `mcrs_minecraft_protocol_translation_core`. A
+hop rule reads a field, gets a `Field`, and decides what happens to it: keep, replace or remove. The
+rule can also insert a value. The cursor stores each decision as an edit in input coordinates.
+`finish` applies all edits in one forward pass. The rule never sees an output position. Read it
+before you write the first rule of a hop below 775, or before you change the cursor.
+
+The maintainer decided these points:
+
+- The cursor becomes a field editor. Edits use input coordinates, and `finish` applies them.
+- An outer edit absorbs the edits inside it.
+- This RFD comes before the first code of the field editor. The hops 774, 773 and 772 wait for it.
+- If the finding of a shallow module stays after the last step, the work stops, and the maintainer
+  decides the next model.
+
+The text marks each other choice as "proposed". Nothing of this RFD is built.
+
+## Problem
+
+The cursor of RFD 61 is a positional byte editor. A rule decides about a field, but it must express
+that decision as operations on positions. It takes an input position with `at`, reads, and cuts
+with `cut`. It takes an output position with `mark`, and later moves bytes with `insert` or patches
+a count with `set_var_int`. So each rule must know three details of the cursor:
+
+- when the cursor copies the bytes that a rule read to the output;
+- that a mark moves when an insert happens before it;
+- that patches of counts must run from the end to the start.
+
+The pair "take a position, read, cut" drops one field. The hop crates 777, 776 and 775 use it about
+50 times. The hop crates 776 and 777 also build a second layer of spans on top of the cursor, in
+their item stack adapters. A change of the order of one insert and two count patches in the default
+patch of 776 corrupts the item stack.
+
+## The model
+
+### Interface (proposed)
+
+`Field<'a, T>` holds the decoded value, the bytes of the field and the range of edits that a
+sub-rule added inside it.
+
+- `read::<T>` decodes one value with the `Decode` of the wire crate and returns its field. The bound
+  `T: Decode<'a> + Copy` keeps each read free of allocation.
+- `length` reads a var-int and returns `Malformed` when it is negative.
+- `bytes` reads a run whose length the rule knows only at run time.
+- `here` returns the empty field at the read position.
+- `read_to` moves the read position to a suffix and returns the field of the bytes between.
+- `span` runs a sub-rule and returns the field of all bytes that the sub-rule read.
+- `replace`, `remove` and `insert` add an edit.
+- `check` adds a check of the output bytes of a field. `finish` runs it.
+- `map_var_int` reads a var-int, maps it, and replaces it only when the target id differs.
+- `stash` and `settle` keep their meaning from RFD 61.
+
+### Edits
+
+- `replace(field, value)` writes the encoded value in place of the bytes of the field.
+- `remove(field)` writes nothing in place of the bytes of the field.
+- `insert(after, value)` writes the encoded value at the end of `after`.
+
+**Absorption.** A replace or a remove absorbs another edit in two cases:
+
+1. By scope: its field comes from `span`, and the sub-rule of that `span` added the other edit.
+2. By content: the other field is inside its field and not equal to it. An empty field is inside
+   when its offset is strictly between the two ends.
+
+`finish` does not apply an absorbed edit.
+
+**Errors of an edit.** `finish` returns `Internal` when two edits that are not empty have equal
+fields and neither absorbs the other by scope. It also returns `Internal` when two edits overlap in
+part. A correct rule causes neither.
+
+**Inserts at a boundary.** An insert at the start of a replaced field comes before the replacement.
+An insert at the end comes after it. Two inserts at one offset keep the order in which the rule
+added them.
+
+### Length prefixes
+
+The core never computes a prefix. A count prefix is a field, and a rule that removes or inserts
+elements replaces the count. A rule that changes bytes inside a region with a byte-length prefix
+builds the new region in a scratch buffer. Then it replaces the prefix and the region as one field.
+
+### Rules that read the output
+
+A rule that checks the bytes it wrote adds a `check` instead. The check is a `fn` pointer, so the
+cursor stores no closure and no trait object. A drop after a decision becomes a `remove` of the
+field.
+
+## Allocation (proposed)
+
+The cursor owns no buffer. `Records` owns two buffers and lends them to each cursor: the edit list
+and the replacement buffer. `Records::rewrite` clears both before each body. `finish` sorts the
+edit list in place, which does not allocate, and walks the input once.
+
+A replacement goes to the output in two copies. The section data of a chunk is the large case. The
+conversion of 776 measures the chunk rule.
+
+## Errors
+
+The cursor returns `TranslateError` and decides no policy, as in RFD 61. A failed `check` gives the
+error that the check returns. A field outside the input, a partial overlap or two edits of one field
+give `Internal`. An error stops the packet, and `Records` truncates the output to the start of the
+record.
+
+## Relation to RFD 61
+
+This RFD removes these items of RFD 61:
+
+- the positional methods `at`, `cut`, `seek`, `put`, `put_encoded`, `mark`, `insert`,
+  `set_var_int`, `discard`, `remove_marker`, `written_since` and `put_sound_holder`;
+- `source`, which writes to the output at once;
+- the reads `var_int`, `array`, `string` and `nbt`, which `read` replaces;
+- the public free decoders `read_var_int`, `take`, `read_array` and `read_i32`;
+- the types `At` and `Mark`;
+- the methods of the item stack adapters of the hop crates that replace and skip spans.
+
+RFD 61 keeps the lazy copy of unread bytes, `length`, `Records::rewrite`, the body over an empty
+input, the scratch buffer rule, the allocation rule and the error model.
+
+## Migration (proposed)
+
+Each step is one pull request. Each step keeps the tests of the core, 775, 776, 777 and the top
+crate green. A positional write goes to the output at once, and an edit goes to the output at
+`finish`. So one body cannot use both. A step converts each function that a converted body calls.
+
+1. **Wire crate.** Add a borrowed NBT type with `Decode<'a>`.
+2. **Two hard rules first.** Add `Field`, the methods above and the two buffers. Convert the
+   explosion and the default patch of 776, with their call tree. The gates: the same bytes as
+   before, a property test against the positional cursor, and zero allocations in the warm test. If
+   a gate fails, the work stops and goes to the maintainer.
+3. **777.** Convert the rules and the stack adapter.
+4. **776.** Convert the other rules, and measure the chunk rule.
+5. **775, and delete the positional path.** If the finding of a shallow module stays, the work
+   stops, and the maintainer decides.
+
+The hops 774, 773 and 772 get no code before step 5 merges. Each of them on the positional cursor
+would add about 150 call sites for a second conversion.
+
+## Tests (proposed)
+
+- A property test in `tests/it/cursor.rs` of the core adds a set of edits in each order. The output
+  is the same for each order, except the order of inserts at one offset. Until step 5, the output
+  for disjoint edits also equals the output of the positional cursor.
+- One table test covers absorption by scope and by content, inserts at the ends of a replaced
+  field, two inserts at one offset, a partial overlap and two edits of one field.
+- `a_warm_chain_translates_without_allocating` gets an explosion and a stack with a default patch.
+
+## Options not chosen
+
+- **Keep the positional cursor with an exception to the finding.** The maintainer refused it.
+- **Edits in output coordinates.** Each edit moves the later output positions, so the edits depend
+  on their order again.
+- **Forbid an edit inside a replaced field.** Then each hop must know which inner edits a later
+  decision cancels.
+- **A depth count to order equal fields.** It cannot tell two sibling sub-rules apart.
+- **A typed value for each packet.** RFD 59 refused an owned decode on each hop. Item stacks and
+  particles have no value form.
+- **A tree walker for each packet layout.** The explosion sound and the default patch are not
+  local to one node, and the layouts are the oracle of the tests.
+
+## What would reopen this
+
+- A gate of step 2 fails.
+- A rule needs a byte-length prefix that the core computes from the edits inside it.
+- The second copy of the chunk section data costs more time than the maintainer accepts.
+- The finding of a shallow module stays after step 5.
+
+## Open questions
+
+1. **A second source.** What is the interface of a cursor over a scratch input whose output
+   replaces an outer field? The agent proposes that the sub-cursor applies its edits into the
+   replacement buffer, and the outer rule replaces the outer field with that range.
+2. **The size of step 2.** Converting one body converts its call tree, which in 776 is much more
+   than two rules. A spike branch that does not merge, or `cut` and `put` as edits in step 2, are
+   the two other choices.
+3. **The chain runner.** The maintainer accepted a move of the chain runner from the top crate to
+   the core. It needs its own RFD or a section here.
+
+## References
+
+- RFD 2: Mission, principles and values.
+- RFD 51: Crate boundaries by capability.
+- RFD 59: Versions and protocol compatibility.
+- RFD 61: One pass-through cursor for the translation rules.
