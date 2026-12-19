@@ -8,7 +8,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
 use mcrs_minecraft_engine_block::eye_position;
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, disconnect};
 use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
@@ -183,12 +183,9 @@ pub(crate) fn on_attack(
     }
     let class = target_class(target.kind);
     if target.entity == attacker || class == TargetClass::Invalid {
-        packets.write(to(
+        packets.write(disconnect(
             owner.0,
-            PacketPayload::Disconnect(Text::translate(
-                "multiplayer.disconnect.invalid_entity_attacked",
-                Vec::new(),
-            )),
+            Text::translate("multiplayer.disconnect.invalid_entity_attacked", Vec::new()),
         ));
         return;
     }
