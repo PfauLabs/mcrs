@@ -412,7 +412,7 @@ fn load(
         sections,
         first_error.map_or(String::new(), |error| format!(" (first: {error})")),
     );
-    let simulation: SectionSimulation = section_index.loaded().map(|(pos, ..)| pos).collect();
+    let simulation: SectionSimulation = section_index.with_blocks().map(|(pos, ..)| pos).collect();
     ecs.entity_mut(dimension).insert((
         section_index,
         simulation,
