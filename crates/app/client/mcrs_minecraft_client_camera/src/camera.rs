@@ -1,4 +1,5 @@
 use crate::camera_distance::{self, NEAR_PLANE, ThirdPerson, View, VisualShapes};
+use crate::medium::{self, NearPlaneFrame, PlayerCameraFog, PlayerUnderwaterVision};
 use bevy::camera::CameraUpdateSystems;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::common_conditions::input_just_pressed;
@@ -7,6 +8,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureUsages;
 use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
@@ -18,7 +20,7 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::{Living, SyncedData};
-use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
@@ -52,6 +54,8 @@ impl Plugin for CameraPlugin {
             .init_resource::<VisualShapes>()
             .init_resource::<CameraMode>()
             .init_resource::<PerspectivePresses>()
+            .init_resource::<PlayerCameraFog>()
+            .init_resource::<PlayerUnderwaterVision>()
             .insert_resource(RenderDistance(VIEW_DISTANCE_DEFAULT))
             .register_required_components::<Player, Transform>()
             .add_systems(Startup, spawn_camera)
@@ -328,12 +332,33 @@ fn apply_perspective_presses(
     mode.set_if_neq(next);
 }
 
+#[derive(bevy::ecs::system::SystemParam)]
+struct UnderwaterProbe<'w> {
+    blocks: Option<Res<'w, Blocks>>,
+    store: Option<Res<'w, ColumnStore>>,
+    vision: Option<ResMut<'w, PlayerUnderwaterVision>>,
+}
+
+fn is_spectator(game_mode: Option<&PlayerGameMode>) -> bool {
+    game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator)
+}
+
 fn tick_camera(
     options: Res<FovOptions>,
-    player: Single<(Option<&LocalMotion>, Option<&Abilities>, &Sprint), With<Player>>,
+    player: Single<
+        (
+            Option<&PhysicsTransform>,
+            Option<&LocalMotion>,
+            Option<&Abilities>,
+            Option<&PlayerGameMode>,
+            &Sprint,
+        ),
+        With<Player>,
+    >,
     mut filters: Single<&mut CameraFilters, With<PlayerCamera>>,
+    mut underwater: UnderwaterProbe,
 ) {
-    let (motion, abilities, sprint) = *player;
+    let (physics, motion, abilities, game_mode, sprint) = *player;
     let eye = eye_height(motion);
     let flight = Motion {
         flying: flies(motion),
@@ -341,6 +366,28 @@ fn tick_camera(
     };
     let zoom = target_zoom(flight, walking_speed(abilities), options.effect_scale);
     filters.get_or_settle(eye, zoom).tick(eye, zoom);
+
+    if let Some(vision) = underwater.vision.as_mut() {
+        let eye_in_water = match (
+            physics,
+            underwater.blocks.as_deref(),
+            underwater.store.as_deref(),
+        ) {
+            (Some(physics), Some(blocks), Some(store)) => {
+                let eye_pos = physics.translation + DVec3::Y * f64::from(eye);
+                medium::is_in_water(
+                    eye_pos,
+                    |pos| medium::sample_cell(blocks, None, store, pos),
+                    |pos| medium::bottom_sturdy_at(blocks, store, pos),
+                )
+            }
+            _ => false,
+        };
+        let spectator = is_spectator(game_mode);
+        let mut next = **vision;
+        next.tick_with(eye_in_water, spectator);
+        vision.set_if_neq(next);
+    }
 }
 
 fn place_camera(
@@ -352,13 +399,14 @@ fn place_camera(
             &PreviousPosition,
             Option<&LocalMotion>,
             Option<&Abilities>,
+            Option<&PlayerGameMode>,
             &Sprint,
             Option<&AttributeInstances>,
             &mut Transform,
         ),
         With<Player>,
     >,
-    third_person: ThirdPerson,
+    mut third_person: ThirdPerson,
     body: Query<(&Living, &SyncedData), With<LocalPlayerBody>>,
     camera: Single<
         (&mut CameraFilters, &mut Transform, &mut Projection),
@@ -366,7 +414,7 @@ fn place_camera(
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, abilities, sprint, instances, mut body_transform) =
+    let (current, previous, motion, abilities, game_mode, sprint, instances, mut body_transform) =
         player.into_inner();
     let (mut filters, mut camera, mut projection) = camera.into_inner();
     let flight = Motion {
@@ -385,6 +433,10 @@ fn place_camera(
     let mode = third_person.mode();
     let (yaw, pitch) =
         camera_distance::view_angles(mode, current.rotation.yaw(), current.rotation.pitch());
+    let aspect_ratio = match projection.as_ref() {
+        Projection::Perspective(perspective) => perspective.aspect_ratio,
+        _ => 1.0,
+    };
     let position = if mode.is_first_person() {
         eye
     } else {
@@ -393,17 +445,14 @@ fn place_camera(
             position: eye,
             direction,
         };
-        let aspect_ratio = match projection.as_ref() {
-            Projection::Perspective(perspective) => perspective.aspect_ratio,
-            _ => 1.0,
-        };
         let offset = camera_distance::corner_offset(fov_degrees, options.fov, aspect_ratio);
         let distance = third_person.distance(instances, view, offset);
         eye - direction * f64::from(distance)
     };
+    let rotation = orientation(yaw, pitch);
     let placed = Transform {
         translation: position.as_vec3(),
-        rotation: orientation(yaw, pitch),
+        rotation,
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
@@ -419,6 +468,20 @@ fn place_camera(
     {
         perspective.fov = fov;
     }
+
+    let rotation_f64 = rotation.as_dquat();
+    let spectator = is_spectator(game_mode);
+    third_person.write_fog(
+        NearPlaneFrame {
+            position,
+            forward: rotation_f64 * DVec3::NEG_Z,
+            up: rotation_f64 * DVec3::Y,
+            left: rotation_f64 * DVec3::NEG_X,
+            option_fov_degrees: options.fov,
+            aspect_ratio,
+        },
+        spectator,
+    );
 }
 
 #[cfg(test)]

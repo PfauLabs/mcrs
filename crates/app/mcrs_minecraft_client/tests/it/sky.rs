@@ -29,6 +29,7 @@ fn join(app: &mut App, connection: Entity, dimension: &str, dimension_type: Id<D
         .insert(CurrentDimension {
             key: ResourceKeyBuf::from_location(ResourceLocationBuf::read(dimension).unwrap()),
             dimension_type,
+            is_flat: false,
         });
     app.update();
 }
@@ -59,6 +60,7 @@ fn a_dimension_named_unlike_its_type_gets_its_types_sky() {
         .insert(CurrentDimension {
             key: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: nether,
+            is_flat: false,
         });
     app.update();
     let overworld_named_nether_typed = sky(&app).expect("the login's type resolves to a sky");

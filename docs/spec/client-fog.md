@@ -299,7 +299,10 @@ high for `q = 0`, medium for `q > 0`.
     of short frames, `q` is within 2 % of `g`.
   - In a desert in rain, `g = 0.5 · R`. In a cell with a sky light of 8 or less, `g = 0`.
 
-Provenance: `source_suggested`; `design` for the `min` of step 4 (CFOG-DEV-001). Kind: semantic.
+Provenance: `source_suggested_black_box_confirmed` for rain fog in open sky vs under a stone roof
+and milder rain fog in a live `minecraft:desert` biome (`has_precipitation = false`, no rain
+streaks) than in `minecraft:plains`; `source_suggested` for the exact biome `b = 0.5` factor and
+exact `Δ` time constant; `design` for the `min` of step 4 (CFOG-DEV-001). Kind: semantic.
 Confidence: medium.
 
 ---
@@ -365,7 +368,10 @@ semantic. Confidence: high for steps 1 and 5 to 7, medium for steps 2 to 4.
   `a = 0.5625` and the factor is `0.19140625`. In a flat world, the dark part is the last block
   above `min_y`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` for pitch-black void darkness below `min_y` in
+a flat world in Creative mode; `source_suggested` for the non-flat `o = 32` curve and exact
+intermediate attenuation. Kind: semantic. Confidence: high for flat-world blackout, medium for the
+transition curve.
 
 ---
 

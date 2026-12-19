@@ -1,3 +1,4 @@
+use crate::medium::{self, NearPlaneFrame, PlayerCameraFog};
 use bevy::ecs::system::SystemParam;
 use bevy::math::{DVec3, Vec3};
 use bevy::prelude::*;
@@ -62,16 +63,26 @@ impl VisualShape {
 }
 
 #[derive(Resource, Default)]
-pub(crate) struct VisualShapes(Vec<VisualShape>);
+pub(crate) struct VisualShapes {
+    shapes: Vec<VisualShape>,
+    powder_snow: Option<usize>,
+}
 
 pub(crate) fn index_visual_shapes(blocks: Res<Blocks>, mut shapes: ResMut<VisualShapes>) {
-    shapes.0.clear();
-    shapes.0.extend(
-        blocks
-            .blocks()
-            .iter()
-            .map(|entry| VisualShape::of(entry.identifier.namespace(), entry.identifier.path())),
-    );
+    shapes.shapes.clear();
+    let mut powder_snow = None;
+    for (index, entry) in blocks.blocks().iter().enumerate() {
+        if entry.identifier.namespace() == "minecraft" && entry.identifier.path() == "powder_snow" {
+            powder_snow = Some(index);
+        }
+        shapes.shapes.push(VisualShape::of(
+            entry.identifier.namespace(),
+            entry.identifier.path(),
+        ));
+    }
+    shapes
+        .map_unchanged(|shapes| &mut shapes.powder_snow)
+        .set_if_neq(powder_snow);
 }
 
 #[derive(SystemParam)]
@@ -80,6 +91,7 @@ pub(crate) struct ThirdPerson<'w> {
     blocks: Option<Res<'w, Blocks>>,
     store: Option<Res<'w, ColumnStore>>,
     shapes: Res<'w, VisualShapes>,
+    camera_fog: Option<ResMut<'w, PlayerCameraFog>>,
 }
 
 impl ThirdPerson<'_> {
@@ -101,6 +113,20 @@ impl ThirdPerson<'_> {
             visual_shape_at(blocks, &self.shapes, store, pos)
         })
     }
+
+    pub(crate) fn write_fog(&mut self, frame: NearPlaneFrame, spectator: bool) {
+        let Some(fog) = self.camera_fog.as_mut() else {
+            return;
+        };
+        let next = medium::camera_fog_of(
+            self.blocks.as_deref().map(|blocks| &**blocks),
+            self.shapes.powder_snow,
+            self.store.as_deref(),
+            frame,
+            spectator,
+        );
+        fog.set_if_neq(next);
+    }
 }
 
 fn visual_shape_at<'s>(
@@ -116,7 +142,7 @@ fn visual_shape_at<'s>(
     let data = blocks.state(state);
     let visual = blocks
         .block_index(state)
-        .and_then(|block| shapes.0.get(block.index()))
+        .and_then(|block| shapes.shapes.get(block.index()))
         .copied()
         .unwrap_or(VisualShape::Collision);
     match visual {

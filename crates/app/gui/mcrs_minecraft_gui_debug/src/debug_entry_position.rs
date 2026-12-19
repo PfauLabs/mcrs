@@ -77,6 +77,7 @@ mod tests {
         world.spawn(CurrentDimension {
             key: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: mcrs_minecraft_resource_id::Id::checked(0, 1).unwrap(),
+            is_flat: false,
         });
         world.spawn((
             Player,
