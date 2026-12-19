@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use crate::ban_list_host_plugin::BanListHostPlugin;
 use crate::check_access_lists::check_access_lists;
 use crate::whitelist_host_plugin::WhitelistHostPlugin;
-use crate::{ban, op, whitelist};
+use crate::{ban, kick, op, whitelist};
 
 #[derive(Default)]
 pub struct AccessPlugin {
@@ -32,6 +32,7 @@ impl Plugin for AccessCommandsPlugin {
             .add_command_effect(ban::apply)
             .add_command_effect(op::apply);
         report_registration("ban", app.add_command(ban::build, ban::run));
+        report_registration("kick", app.add_command(kick::build, kick::run));
         report_registration("op", app.add_command(op::build, op::run));
         report_registration(
             "whitelist",
