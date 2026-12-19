@@ -153,7 +153,7 @@ pub fn entry(name: &str) -> Result<&'static Entry, FixtureError> {
     Repository::workspace().entry(name)
 }
 
-pub fn try_fixture(name: &str) -> Result<Fixture, FixtureError> {
+fn try_fixture(name: &str) -> Result<Fixture, FixtureError> {
     Repository::workspace().try_fixture(name)
 }
 

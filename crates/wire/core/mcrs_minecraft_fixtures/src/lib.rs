@@ -9,7 +9,5 @@ mod fixture;
 mod unhex;
 
 pub use error::FixtureError;
-pub use fixture::{
-    Entry, Files, Fixture, FixtureFile, MANIFEST, Output, entry, fixture, table, try_fixture,
-};
+pub use fixture::{Entry, Files, Fixture, FixtureFile, MANIFEST, Output, entry, fixture, table};
 pub use unhex::unhex;

@@ -978,11 +978,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_fixtures::fixture::try_fixture",
-      "fingerprint": "2ee9416877e72f79"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_physics_fixtures::test_world::TestSection",
       "fingerprint": "47581f72c6f7da23"
     },

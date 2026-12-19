@@ -7,13 +7,18 @@ Steps, in order:
   1. Approve each workflow run that waits for approval (the runs of a pull
      request from a fork), but only when the head is the reviewed head given as
      the second argument. Without it, no run is approved.
-  2. When the branch is behind its base, update it (`gh pr update-branch`).
-     The runs of the new head are approved only when its parents are the
+  2. When the branch is behind its base, update it (`gh pr update-branch`),
+     unless GitHub reports it MERGEABLE and the base branch rules do not
+     require an up to date branch (`strict_required_status_checks_policy`);
+     then the squash merge takes the reviewed head as it is. When the rules
+     cannot be read, the branch is updated. The runs of the new head are approved only when its parents are the
      reviewed head and the base tip and its tree is the clean merge of the two
      (`git merge-tree`). Any other new head stops with exit 9.
   3. Wait for the required checks of the base branch rules (`gh pr checks --watch`).
   4. When `pr-review` is on PATH: `pr-review wait <pr>`, then require
-     `pr-review ready <pr>`.
+     `pr-review ready <pr>`. After an update of step 2, skip the wait and
+     require `pr-review ready <pr> --reviewed <head before the update>`, so
+     that a clean update of a reviewed head needs no new review.
   5. Require zero unresolved review threads of any reviewer (GraphQL
      `pullRequest.reviewThreads`); `pr-review` sees only CodeRabbit.
   6. Squash merge with the subject "<title> (#<pr>)". The body repeats each
@@ -62,7 +67,7 @@ def gh(*args, capture=True):
 
 
 def pull_request(number):
-    fields = "number,title,body,state,isDraft,baseRefName,headRefOid,mergeStateStatus,commits"
+    fields = "number,title,body,state,isDraft,baseRefName,headRefOid,mergeable,mergeStateStatus,commits"
     return json.loads(gh("pr", "view", number, "--json", fields))
 
 
@@ -103,6 +108,20 @@ class Reviewed:
         self.approvable = sha
 
 
+def requires_up_to_date_branch(repo, base):
+    try:
+        strict = gh(
+            "api",
+            f"repos/{repo}/rules/branches/{base}",
+            "--jq",
+            '[.[] | select(.type == "required_status_checks")'
+            " | .parameters.strict_required_status_checks_policy] | any",
+        )
+    except Stop:
+        return True
+    return strict.strip() != "false"
+
+
 def bring_up_to_date(number, repo, reviewed):
     pr = pull_request_with_merge_state(number)
     if pr["state"] != "OPEN" or pr["isDraft"]:
@@ -112,17 +131,20 @@ def bring_up_to_date(number, repo, reviewed):
     approve_waiting_runs(repo, pr["headRefOid"], reviewed)
     if pr["mergeStateStatus"] == "DIRTY":
         raise Stop(3, f"#{number} conflicts with its base; rebase it by hand")
-    if pr["mergeStateStatus"] == "BEHIND":
+    bot_reviewed = None
+    if pr["mergeStateStatus"] == "BEHIND" and (
+        pr["mergeable"] != "MERGEABLE" or requires_up_to_date_branch(repo, pr["baseRefName"])
+    ):
         print(f"pr-land: #{number} is behind its base; updating the branch")
         gh("pr", "update-branch", number, capture=False)
-        old_head = pr["headRefOid"]
+        old_head = bot_reviewed = pr["headRefOid"]
         pr = wait_for_new_head(number, old_head)
         if reviewed is not None:
             if not is_update_merge(repo, number, pr["headRefOid"], old_head, pr["baseRefName"]):
                 raise Stop(9, f"the new head of #{number} is not the update merge; review it")
             reviewed.approvable = pr["headRefOid"]
             approve_waiting_runs(repo, pr["headRefOid"], reviewed)
-    return pr
+    return pr, bot_reviewed
 
 
 def is_update_merge(repo, number, head, old_head, base):
@@ -202,16 +224,20 @@ def wait_for_required_checks(number, repo, pr, reviewed):
         raise Stop(4, f"the required checks {failed} of #{number} are not green")
 
 
-def wait_for_review_bot(number):
+def wait_for_review_bot(number, bot_reviewed):
     if shutil.which("pr-review") is None:
         print("pr-land: pr-review is not on PATH; the review bot is not checked")
         return
-    waited = subprocess.run(["pr-review", "wait", number]).returncode
-    if waited == 3:
-        raise Stop(6, "the review bot is rate limited")
-    if waited not in (0, 5):
-        raise Stop(5, f"pr-review wait {number} exited {waited}")
-    if subprocess.run(["pr-review", "ready", number]).returncode != 0:
+    if bot_reviewed is None:
+        waited = subprocess.run(["pr-review", "wait", number]).returncode
+        if waited == 3:
+            raise Stop(6, "the review bot is rate limited")
+        if waited not in (0, 5):
+            raise Stop(5, f"pr-review wait {number} exited {waited}")
+        ready = ["pr-review", "ready", number]
+    else:
+        ready = ["pr-review", "ready", number, "--reviewed", bot_reviewed]
+    if subprocess.run(ready).returncode != 0:
         raise Stop(7, f"pr-review ready {number}: open threads or no review of the head commit")
 
 
@@ -262,9 +288,9 @@ def merge_body(pr):
 
 def land(number, reviewed):
     repo = repository()
-    pr = bring_up_to_date(number, repo, reviewed)
+    pr, bot_reviewed = bring_up_to_date(number, repo, reviewed)
     wait_for_required_checks(number, repo, pr, reviewed)
-    wait_for_review_bot(number)
+    wait_for_review_bot(number, bot_reviewed)
     require_resolved_threads(repo, number)
     final = pull_request_with_merge_state(number)
     if final["headRefOid"] != pr["headRefOid"]:
