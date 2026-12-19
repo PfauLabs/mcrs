@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
-use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot, SavedSpawn};
@@ -140,77 +139,6 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
     }
 }
 
-#[test]
-fn perform_respawn_in_another_dimension_places_the_player_on_the_ground_of_the_world_spawn() {
-    let mut app = host_app::make_host_app();
-    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
-    app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins((
-        VanillaEntityPhysicsPlugin,
-        VanillaEntityAttributesPlugin,
-        VanillaRespawnPlugin,
-    ));
-    let mut server = PlayServer::start_in(
-        app,
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_end", "minecraft:the_end"),
-        ],
-        &[(PLAYER, 2)],
-        0,
-    );
-    load_stone_column(&mut server);
-    let overworld = server.dim;
-    let end = host_app::label_of(&server.app, "minecraft:the_end");
-    server
-        .world_in(overworld)
-        .resource_mut::<GameRules>()
-        .set(GameRule::RespawnRadius, 0);
-    let (anchor, _) = server.join_in(end, PLAYER, "player");
-    let session = server.session_of(anchor).unwrap();
-    server.queue(
-        anchor,
-        &ServerboundChatCommand {
-            command: Bounded("kill @s"),
-        },
-    );
-    let _ = server.ticks_all(2);
-
-    server.queue(
-        anchor,
-        &ServerboundClientCommand {
-            action: ClientCommandAction::PerformRespawn,
-        },
-    );
-    let sent = sent_to(session, server.ticks_all(6));
-
-    let player = server
-        .player_in(overworld, anchor)
-        .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
-    let at = server
-        .world_in(overworld)
-        .get::<Transform>(player)
-        .unwrap()
-        .translation;
-    let told = sent.iter().rev().find_map(|packet| match packet {
-        PacketPayload::PlayerPosition(position) => {
-            Some((position.teleport_id.0, position.position))
-        }
-        _ => None,
-    });
-    let pending = server
-        .world_in(overworld)
-        .get::<TeleportSync>(player)
-        .and_then(TeleportSync::pending)
-        .map(|pending| (pending.id, pending.destination.translation));
-    let spawn = DVec3::new(0.5, 64.0, 0.5);
-    assert_eq!(
-        (at, told.map(|(_, position)| position), pending),
-        (spawn, Some(spawn), told.map(|(id, _)| (id, spawn))),
-        "PLD-RSP-004 puts the player on the stone of the target dimension, tells the client and waits for its accept"
-    );
-}
-
 fn overworld_and_end() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
@@ -237,10 +165,7 @@ fn overworld_and_end() -> PlayServer {
     server
 }
 
-fn respawn_from_the_end(server: &mut PlayServer) -> (Entity, Vec<PacketPayload>) {
-    let end = host_app::label_of(&server.app, "minecraft:the_end");
-    let (anchor, _) = server.join_in(end, PLAYER, "player");
-    let session = server.session_of(anchor).unwrap();
+fn kill_and_respawn(server: &mut PlayServer, anchor: Entity) {
     server.queue(
         anchor,
         &ServerboundChatCommand {
@@ -254,6 +179,13 @@ fn respawn_from_the_end(server: &mut PlayServer) -> (Entity, Vec<PacketPayload>)
             action: ClientCommandAction::PerformRespawn,
         },
     );
+}
+
+fn respawn_from_the_end(server: &mut PlayServer) -> (Entity, Vec<PacketPayload>) {
+    let end = host_app::label_of(&server.app, "minecraft:the_end");
+    let (anchor, _) = server.join_in(end, PLAYER, "player");
+    let session = server.session_of(anchor).unwrap();
+    kill_and_respawn(server, anchor);
     (anchor, sent_to(session, server.ticks_all(6)))
 }
 
@@ -268,13 +200,29 @@ fn told_positions(sent: &[PacketPayload]) -> Vec<(i32, DVec3)> {
         .collect()
 }
 
-fn pending_teleport(server: &mut PlayServer, player: Entity) -> Option<(i32, DVec3)> {
+#[test]
+fn perform_respawn_in_another_dimension_places_the_player_on_the_ground_of_the_world_spawn() {
+    let mut server = overworld_and_end();
+    load_stone_column(&mut server);
+
+    let (anchor, sent) = respawn_from_the_end(&mut server);
+
     let overworld = server.dim;
-    server
-        .world_in(overworld)
-        .get::<TeleportSync>(player)
-        .and_then(TeleportSync::pending)
-        .map(|pending| (pending.id, pending.destination.translation))
+    let player = server
+        .player_in(overworld, anchor)
+        .expect("PLD-RSP-002 moves the player to the dimension of the world spawn");
+    let at = server.world().get::<Transform>(player).unwrap().translation;
+    let told = told_positions(&sent).last().copied();
+    let spawn = DVec3::new(0.5, 64.0, 0.5);
+    assert_eq!(
+        (
+            at,
+            told.map(|(_, position)| position),
+            host_app::pending_teleport(server.world(), player)
+        ),
+        (spawn, Some(spawn), told.map(|(id, _)| (id, spawn))),
+        "PLD-RSP-004 puts the player on the stone of the target dimension, tells the client and waits for its accept"
+    );
 }
 
 #[test]
@@ -304,7 +252,7 @@ fn a_spawn_search_that_ends_at_the_arrival_position_starts_a_teleport_and_tells_
             told.iter()
                 .map(|&(_, position)| position)
                 .collect::<Vec<_>>(),
-            pending_teleport(&mut server, player),
+            host_app::pending_teleport(server.world(), player),
         ),
         (vec![spawn, spawn], told.last().map(|&(id, _)| (id, spawn))),
         "PLD-RSP-004: the end of the spawn search places the player even at the position of its arrival, so the client gets a second position and the server waits for its accept"
@@ -355,7 +303,7 @@ fn a_respawn_in_the_tick_that_ends_a_spawn_search_gives_the_final_placement() {
             told.iter()
                 .map(|&(_, position)| position)
                 .collect::<Vec<_>>(),
-            pending_teleport(&mut server, player),
+            host_app::pending_teleport(server.world(), player),
         ),
         (
             DVec3::new(0.5, 0.0, 0.5),
@@ -508,11 +456,7 @@ fn accept_pending(server: &mut PlayServer, anchor: Entity) {
     let player = server.player(anchor);
     let world = server.world();
     let at = world.get::<Transform>(player).unwrap().translation;
-    let Some(id) = world
-        .get::<TeleportSync>(player)
-        .and_then(|teleport| teleport.pending())
-        .map(|pending| pending.id)
-    else {
+    let Some((id, _)) = host_app::pending_teleport(world, player) else {
         return;
     };
     server.queue(
@@ -795,19 +739,7 @@ fn the_load_window_after_a_respawn_ends_60_ticks_after_the_accepted_request() {
             server.load(anchor);
         }
         let _ = server.ticks_all(10);
-        server.queue(
-            anchor,
-            &ServerboundChatCommand {
-                command: Bounded("kill @s"),
-            },
-        );
-        let _ = server.ticks_all(2);
-        server.queue(
-            anchor,
-            &ServerboundClientCommand {
-                action: ClientCommandAction::PerformRespawn,
-            },
-        );
+        kill_and_respawn(&mut server, anchor);
 
         let loaded_at = (0..80).find(|_| {
             let _ = server.ticks_all(1);
@@ -833,19 +765,7 @@ fn respawn_in_the_same_dimension() -> Vec<PacketPayload> {
     load_stone_column(&mut server);
     let (anchor, _) = server.join(PLAYER, "player");
     let session = server.session_of(anchor).unwrap();
-    server.queue(
-        anchor,
-        &ServerboundChatCommand {
-            command: Bounded("kill @s"),
-        },
-    );
-    let _ = server.ticks_all(2);
-    server.queue(
-        anchor,
-        &ServerboundClientCommand {
-            action: ClientCommandAction::PerformRespawn,
-        },
-    );
+    kill_and_respawn(&mut server, anchor);
     sent_to(session, server.ticks_all(2))
 }
 
@@ -883,24 +803,18 @@ enum EnterStep {
 }
 
 fn enter_steps(sent: &[PacketPayload]) -> Vec<EnterStep> {
-    let mut steps = Vec::new();
-    for packet in sent {
-        let step = match packet {
-            PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_) => EnterStep::Enter,
-            PacketPayload::PlayerPosition(_) => EnterStep::Position,
+    sent.iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_) => Some(EnterStep::Enter),
+            PacketPayload::PlayerPosition(_) => Some(EnterStep::Position),
             PacketPayload::GameEvent(ClientboundGameEvent {
                 game_event: GameEventKind::LevelChunksLoadStart,
-            }) => EnterStep::LoadStart,
-            _ => continue,
-        };
-        if step == EnterStep::Enter || !steps.is_empty() {
-            steps.push(step);
-        }
-        if steps.len() == 3 {
-            break;
-        }
-    }
-    steps
+            }) => Some(EnterStep::LoadStart),
+            _ => None,
+        })
+        .skip_while(|step| *step != EnterStep::Enter)
+        .take(3)
+        .collect()
 }
 
 #[test]

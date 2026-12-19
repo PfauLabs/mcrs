@@ -34,6 +34,7 @@ use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_packet_events::PacketDispatcher;
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
+use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
@@ -535,4 +536,11 @@ pub fn health_view(world: &World, entity: Entity) -> Option<HealthView> {
 
 pub fn set_health(world: &mut World, entity: Entity, health: f32) {
     world.write_message(HealthRequest::set(entity, health));
+}
+
+pub fn pending_teleport(world: &World, player: Entity) -> Option<(i32, DVec3)> {
+    world
+        .get::<TeleportSync>(player)
+        .and_then(TeleportSync::pending)
+        .map(|pending| (pending.id, pending.destination.translation))
 }

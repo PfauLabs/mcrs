@@ -195,7 +195,6 @@ fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
 
 #[test]
 fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
-    use mcrs_minecraft_engine_player_state::TeleportSync;
     use mcrs_minecraft_protocol::Bounded;
     use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
     let mut server = start();
@@ -210,11 +209,7 @@ fn a_command_after_a_teleport_in_the_same_tick_starts_from_the_new_position() {
     }
     let packets = server.ticks(op, 2);
     let player = server.player(op);
-    let pending = server
-        .world()
-        .get::<TeleportSync>(player)
-        .and_then(TeleportSync::pending)
-        .map(|pending| (pending.id, pending.destination.translation));
+    let pending = host_app::pending_teleport(server.world(), player);
     let end = DVec3::new(0.5, 64.0, 25.5);
     assert_eq!(
         (
