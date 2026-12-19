@@ -648,8 +648,9 @@ tests a villager variant. Kind: wire. Confidence: medium.
   is the count of rule 1 of TR774-SUB-006.
 - **Where:** the rule applies to each text and each style of the places of `translation-775.md`,
   TR775-SUB-016. The items "Depth", "Dialog in a click event", "Style", "Chat", "Chat type" and
-  "Signed parts" of TR775-SUB-015 apply also. In a place with NBT, the rule applies to each text in
-  the NBT. Examples are a body of a dialog and the NBT of a sign.
+  "Signed parts" of TR775-SUB-015 apply also. In a body, the rule applies to each text, for
+  example in a body of a dialog. A text in the NBT of a block entity maps by TR774-CHK-001, item
+  "References by key".
 - **Text in a stack:** the rule applies also to each text in a component of an item stack in the
   network form, at each depth.
 - **Result for a player:** the tooltip of the hover shows the substitute. The 1.21.11 client has no
@@ -683,8 +684,34 @@ Kind: wire. Confidence: medium.
   change.
 - **Biomes:** the biome container has the same layout in both versions. The ids of the biomes do not
   change (TR774-CFG-002). This applies to `level_chunk_with_light` and to `chunks_biomes`.
-- **Other parts:** the heightmaps and the light data do not change. Each text in the NBT of a block
-  entity changes by TR774-SUB-010. Each other value of that NBT does not change (`unresolved`).
+- **Other parts:** the heightmaps and the light data do not change.
+- **Block entities:** the NBT of each block entity changes by item "References by key". This
+  applies to the block entities of `level_chunk_with_light` and to the NBT of `block_entity_data`.
+  The type of a block entity does not change, because `minecraft:block_entity_type` has the same
+  keys in both versions.
+- **References by key:** the NBT of a block entity names an entry by a String key, not by a numeric
+  id. The down hop finds such a reference by its value, as `translation-775.md`, TR775-CFG-007,
+  states for its hop.
+  1. **Mapped set:** the source-only keys of `minecraft:block`, `minecraft:item`,
+     `minecraft:sound_event` and `minecraft:particle_type`. No key of the mapped set is a key of
+     1.21.11 in another registry.
+  2. **Behavior:** a String value that is a key of the mapped set maps to its substitute (section
+     3). This applies to a String in a compound and to a String element of a list. For example,
+     the item `minecraft:golden_dandelion` of a decorated pot becomes `minecraft:dandelion`.
+  3. **Same substitute:** `minecraft:golden_dandelion` is a block and an item. Both map to
+     `minecraft:dandelion`.
+  4. **Block state:** a compound with a String `Name` and an optional compound `Properties` is a
+     block state. `Name` maps by TR774-SUB-002. The value of the property `instrument` of
+     `minecraft:note_block` maps by TR774-SUB-001.
+  5. **Key of a compound:** in a compound `components` of an item stack, the down hop removes each
+     key of TR774-SUB-006, rule 1, also with the prefix `!`, with its value. The rules 3 and 5 of
+     TR774-SUB-006 apply to such a compound as to a patch.
+  6. **Text:** a text in the NBT, with its hover, maps by this item, not by TR774-SUB-010.
+  7. **Not mapped:** the down hop never maps by value a key of a registry out of the mapped set.
+- **Count:** a substitute adds to no counter (TR777-GEN-004, step 5). A removal of item 5 adds to
+  the same counter as the same removal of a patch by TR774-SUB-006.
+- **Postcondition:** no reference by key to a key of the mapped set reaches the 1.21.11 client in
+  the NBT of a block entity.
 - **Beds:** the input of this hop has a bed entry for each block with a bed state
   (`translation-775.md`, TR775-CHK-002). Each entry keeps its place, and its type maps by a join
   by key. This hop adds no bed entry.
@@ -692,8 +719,12 @@ Kind: wire. Confidence: medium.
 Provenance: `black_box_confirmed` for the state counts (`assets/mcrs/protocol_translation/775/blocks.json`,
 `assets/mcrs/protocol_translation/774/blocks.json`), `source_suggested_black_box_confirmed` (server
 capture) for the layouts and the place of the new Short, `source_suggested` for its meaning,
-`design` for the map. Reason: the down hop removes the second Short for each value, so its meaning
-does not change the result. Kind: wire. Confidence: medium.
+`design` for the map. `black_box_confirmed` for the mapped set and its keys
+(`assets/mcrs/protocol_translation/775/registries.json`, `assets/mcrs/protocol_translation/774/registries.json`),
+`source_suggested` for the item of a decorated pot in the NBT that the client gets, `design` for the
+map by value. Reason: the down hop removes the second Short for each value, so its meaning does
+not change the result. The down hop does not know the field of each String in the NBT of a block
+entity, and no key of the mapped set has a meaning in 1.21.11. Kind: wire. Confidence: medium.
 
 ### TR774-CHK-002: Block updates
 
@@ -1076,7 +1107,4 @@ None.
 
 ## 11. Unresolved
 
-- **Keys in the NBT of a block entity:** the NBT of a block entity can name a source-only key
-  outside a text. An example is the item `minecraft:golden_dandelion` of a decorated pot, which the
-  26.1 server sends to the client. TR774-CHK-001 does not state a map for such a key. Must the down
-  hop map it by its value, as `translation-775.md`, TR775-CFG-007, states for its hop?
+None.
