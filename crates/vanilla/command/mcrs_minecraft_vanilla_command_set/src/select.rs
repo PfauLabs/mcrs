@@ -218,7 +218,10 @@ pub fn targets_or_self<'c>(
         let session = call.source.player;
         let player = session.and_then(|session| context.targets().players.get(session));
         out.found.extend(player.map(EntityView::Player));
-        if let Some(view) = call.source.mob.and_then(|mob| context.lookup().body(mob)) {
+        if let (SelfSource::Entity, Some(view)) = (
+            needs,
+            call.source.mob.and_then(|mob| context.lookup().body(mob)),
+        ) {
             let dimension = context
                 .targets()
                 .dimensions
