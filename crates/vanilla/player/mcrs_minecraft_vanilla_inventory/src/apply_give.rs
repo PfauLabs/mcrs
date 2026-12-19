@@ -1,6 +1,8 @@
+use bevy_ecs::entity::Entity;
 use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
+use bevy_ecs::system::In;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
@@ -32,7 +34,7 @@ use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 use crate::PlayerInventories;
 use crate::apply_creative_set::despawn_if_rejected;
-use crate::insert_stack::Place;
+use crate::close_place::slot_place;
 use crate::insert_stack::insert_stack;
 use crate::insert_stack::max_stack_size;
 use crate::launch_drops::eye_height_of;
@@ -45,6 +47,35 @@ const DISPLAY: ItemEntity = ItemEntity {
 
 pub(crate) fn apply_give(
     given: On<GiveRequested>,
+    table: Option<Res<ItemTable>>,
+    mut commands: Commands,
+) {
+    let Some(table) = table else {
+        return;
+    };
+    let stack = ItemStack::normalize(given.item.clone(), &*table);
+    let template = commands.spawn_stack(stack.clone()).id();
+    commands.run_system_cached_with(
+        insert_given,
+        Given {
+            player: given.player,
+            stack,
+            template,
+            count: given.count,
+        },
+    );
+}
+
+struct Given {
+    player: Entity,
+    stack: ItemStack,
+    template: Entity,
+    count: u16,
+}
+
+fn insert_given(
+    In(given): In<Given>,
+    world: &World,
     table: Option<Res<ItemTable>>,
     requests: Option<Res<InventoryRequests>>,
     mut inventories: PlayerInventories,
@@ -60,10 +91,16 @@ pub(crate) fn apply_give(
     >,
     mut commands: Commands,
 ) {
+    let Given {
+        player,
+        stack,
+        template,
+        count,
+    } = given;
+    commands.entity(template).despawn();
     let (Some(table), Some(requests)) = (table, requests) else {
         return;
     };
-    let player = given.player;
     let (Some(items), Ok(held), Ok((transform, pose, attributes, profile))) = (
         inventories.capture(player),
         held.get(player),
@@ -71,13 +108,12 @@ pub(crate) fn apply_give(
     ) else {
         return;
     };
-    let stack = ItemStack::normalize(given.item.clone(), &*table);
     let size = u16::from(max_stack_size(&stack, &table)).max(1);
     let transform = transform.copied().unwrap_or(Transform::IDENTITY);
     let eye_height = eye_height_of(pose, attributes);
     let source = profile.map_or(0, |profile| profile.id.as_u128());
     let mut after = items.slots.clone();
-    let mut rest = given.count;
+    let mut rest = count;
     while rest > 0 {
         let part = rest.min(size);
         rest -= part;
@@ -92,7 +128,7 @@ pub(crate) fn apply_give(
             items.selected,
             &piece,
             &table,
-            |_| Place::OPEN,
+            |index| slot_place(world, player, template, index),
             |index, moved| moves.push((index, moved)),
         );
         for (index, moved) in moves {

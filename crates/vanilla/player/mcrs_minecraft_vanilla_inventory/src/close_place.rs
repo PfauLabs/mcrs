@@ -24,7 +24,11 @@ pub fn close_place(
     let stack = world
         .get::<Slots>(holder)
         .and_then(|slots| slots.get(usize::from(source)));
-    let (Some(stack), Some(policy)) = (stack, world.get::<SlotPolicy>(player)) else {
+    stack.map_or(Place::OPEN, |stack| slot_place(world, player, stack, index))
+}
+
+pub(crate) fn slot_place(world: &World, player: Entity, stack: Entity, index: u16) -> Place {
+    let Some(policy) = world.get::<SlotPolicy>(player) else {
         return Place::OPEN;
     };
     let query = GateQuery {
