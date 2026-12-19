@@ -182,7 +182,7 @@ where
         if matches!(observed.step, AiStep::Run { .. }) {
             let mut next = *steering;
             body.steer(&self.world, self.tick, sensed, &mut next);
-            *steering = next;
+            steering.set_if_neq(next);
         }
     }
 }
