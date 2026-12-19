@@ -65,6 +65,9 @@ pub fn take_dim_outputs(world: &mut World) {
         for edit in output.server_edits {
             world.trigger(edit);
         }
+        if !output.command_completions.is_empty() {
+            world.write_message_batch(output.command_completions);
+        }
         let running = world.get_resource::<RunningDimensions>();
         let departures: Vec<RoutedDeparture> = output
             .departures
