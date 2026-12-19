@@ -546,6 +546,10 @@ medium.
 - **Behavior:** a property that only 26.4 has is dropped. In 26.4, this is `playlist_mode` of
   `minecraft:jukebox`.
 - **Behavior:** a property that only 26.3 has takes its 26.3 default value.
+- **Behavior:** a kept property can have a 26.4 value that the same property of the 26.3 block
+  does not have. That property then takes its 26.3 default value, as a property that only 26.3
+  has. The other properties keep their values. In 26.4, no kept property of a block of 26.3 or of
+  a substitute of TR777-SUB-002 has such a value.
 - **Serverbound:** no serverbound packet of 26.3 carries a block state id. Thus the up hop never
   maps a state, and `playlist_mode` needs no value from the client.
 - **Behavior:** a block with a source-only key maps to the substitute block of TR777-SUB-002. The
@@ -567,8 +571,9 @@ medium.
   client until the server breaks it.
 
 Provenance: `design`. Reason: the client predicts collisions, friction and break time, so a
-different value gives the player a setback or a block that comes back. Kind: semantic. Confidence:
-medium.
+different value gives the player a setback or a block that comes back. A value that the 26.3
+client does not have gives no state id, and the default gives a valid state of the same block.
+Kind: semantic. Confidence: medium.
 
 ### TR777-SUB-002: Override list of blocks
 

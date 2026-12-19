@@ -386,7 +386,7 @@ close comes after the handshake or after that packet (section 6).
   `08 0012 41204d696e65637261667420536572766572 00`.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap` and `778.cap`,
+(`tools/mcrs_minecraft_client_recorder/recordings/sessions/772.cap` and `778.cap`,
 recorded sessions of 772 and 778, each with the body of the example) for the layout in 772 and
 778. `black_box_confirmed` (`translation-775.md`, the experiments "Text layouts" and "Layout
 injection") for the layout in 775 to 778, with the Optional Byte Array of the icon.

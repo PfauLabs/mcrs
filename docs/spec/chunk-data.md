@@ -48,9 +48,9 @@ section "Semantics, not accidents".
 
 ### 0.4 Artefacts cited
 
-- `crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/772.cap`: a recorded
+- `tools/mcrs_minecraft_client_recorder/recordings/sessions/772.cap`: a recorded
   session of a 1.21.8 client (protocol 772) with a vanilla server.
-- `crates/data/protocol/mcrs_minecraft_protocol_translation_core/tests/fixtures/778.cap`: a recorded
+- `tools/mcrs_minecraft_client_recorder/recordings/sessions/778.cap`: a recorded
   session of a 26.4 client (protocol 778) with a vanilla server.
 - `assets/mcrs/protocol_translation/<v>/blocks.json`: the block states of the protocol `<v>`.
 

@@ -11,7 +11,7 @@ mode is creative, the seed is 42 and the view distance is 6.
 
 ## Format
 
-As `mcrs_minecraft_protocol_translation_core/tests/fixtures/README.md` states.
+As `tools/mcrs_minecraft_client_recorder/recordings/sessions/README.md` states.
 
 ## Trim
 
