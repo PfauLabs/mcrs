@@ -116,10 +116,15 @@ Kind: semantic. Confidence: high.
      the depth `d + 1`. Other events stay.
 - **Postconditions:** a `selector` content at the depth 100 is resolved. A `selector` content
   at the depth 101 reaches the client unresolved.
+- **Edge cases:** `{type:"object",object:"atlas",sprite:"item/diamond",fallback:{selector:"@s"}}`
+  reaches the client as the atlas object with the fallback resolved to the name of the
+  recipient. `{player:"P",fallback:{score:{name:"@s",objective:"o"}}}` keeps the player object, and
+  its fallback becomes the score. An object with no fallback stays as it is.
 
 Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E2: `depth-100`, `depth-101`,
-`hover-show-text`; TELLRAW-E1: `tellraw-gm-translate-args`). The rule for an `object` content
-is `source_suggested`. Kind: semantic. Confidence: high.
+`hover-show-text`; TELLRAW-E1: `tellraw-gm-translate-args`; TELLRAW-E3:
+`object-fallback-selector`, `object-player-fallback-score`, `object-no-fallback`). Kind:
+semantic. Confidence: high.
 
 ### TELLRAW-RES-002: `score`
 
@@ -214,6 +219,7 @@ Confidence: high.
 |----|-------|-----------------|-------|
 | TELLRAW-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/chat_commands.json`. The steps `tellraw-*` send the lines of the rules from a player at the level `gamemasters`, from a player who is not an operator, and from the console. The step `prepare` sets the scores and the storage. | The trace `tools/mcrs_minecraft_probe/traces/chat_commands.json` holds the trees, the errors, the texts that each player gets and the stored results. | TELLRAW-001 to TELLRAW-004, TELLRAW-RES-001 to TELLRAW-RES-004 |
 | TELLRAW-E2 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/tellraw_limits.json`. It sends a selector inside 100 and 101 levels of `extra`, a `show_text` hover with a selector, `nbt` contents with `plain`, with `interpret` on a list, and on two entities, a selector of two markers, and a score with the number format of the holder, of the objective and with no format. | The trace `tools/mcrs_minecraft_probe/traces/tellraw_limits.json` holds the texts. | TELLRAW-RES-001 to TELLRAW-RES-004 |
+| TELLRAW-E3 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/text_contents.json`. The steps `object-*` send `object` contents with a `selector` fallback, with a `score` fallback and with no fallback. | The trace `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the texts that the player gets. | TELLRAW-RES-001 |
 
 ---
 

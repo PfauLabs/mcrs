@@ -514,6 +514,42 @@ The reader checks the range of the field after the conversion. Thus `page:3.7d` 
 an Int tag. It must write a boolean field only as the Byte tag `0b` or `1b`. Reason: the conversions of
 TXT-SAV-009 and TXT-SAV-010 lose data, and no vanilla writer uses them.
 
+**TXT-SAV-012** (`source_suggested_black_box_confirmed`, semantic; E8). The reader of a text parses
+the string of each of these fields when it reads the text:
+
+- `selector` of a `selector` content, with the grammar of `argument-entity.md`;
+- `nbt` of an `nbt` content, with the grammar of an NBT path (Q2);
+- `entity` of an `nbt` source, with the grammar of `argument-entity.md`;
+- `block` of an `nbt` source, with the grammar of `argument-coordinates.md`.
+
+A string that does not parse, and a string with a character after the parsed part, are an error
+of the field (TXT-SAV-007). Thus the content kind or the source of that field is not valid. The
+reader then takes the next valid content kind or source, as TXT-SAV-005 and TXT-CNT-009 state.
+When none is valid, the text is an error. No later step gets such a string: the resolve step of
+the server (`command-tellraw.md`, section 3) and the client get only strings that parse. A
+reader can do this parse in a separate step, when each observer below sees the same result.
+
+| Where the text comes from | Result of the error |
+|---------------------------|---------------------|
+| a text argument of a command, for example `tellraw` | the parse of the command fails with `argument.component.invalid` (`command-tellraw.md`, TELLRAW-003). The command does not run |
+| a component of a stack in an item argument | the parse fails with `arguments.item.component.malformed`. Its first argument is the identifier of the component, for example `minecraft:custom_name` |
+| a line of the stored text of a sign | the side of the sign that holds the line loads with four empty lines |
+| each other reader of the saved form, of NBT or of the wire form | the reader refuses the text as for each other error of a field |
+
+Examples:
+
+- `tellraw @s {selector:"@q"}`, `tellraw @s {selector:"@s x"}`, `tellraw @s {nbt:"a..b",storage:"mcrs:tc"}`,
+  `tellraw @s {nbt:"v",entity:"@q"}` and `tellraw @s {nbt:"v",block:"~ ~"}` fail with
+  `argument.component.invalid`.
+- `tellraw @s {text:"t",selector:"@q"}` sends the literal `t`.
+- `tellraw @s {nbt:"v",block:"~ ~",storage:"mcrs:tc"}` reads the storage source. With
+  `source:"block"`, the same text is an error.
+- `give @s stone[custom_name={selector:"@q"}]` fails with `arguments.item.component.malformed`.
+- A sign with the lines `{selector:"@q"}`, `"b"`, `""` and `""` on its front loads with four empty
+  front lines.
+
+The text of the cause in the argument of an error is of the kind unspecified (TELLRAW-003).
+
 ### 3.3 The canonical form
 
 **TXT-SAV-012** (`source_suggested_black_box_confirmed`, wire). A writer gives one saved form for
@@ -1189,6 +1225,12 @@ screenshot.
 - **E7, key mappings that the player changed.** Start the client with an options file that binds
   `key.jump` to the key X and leaves `key.sneak` with no key. Run `tellraw` and `item replace`
   with `keybind` contents. The fixture is `e7-keybind.txt`.
+- **E8, strings that do not parse.** Run the probe scenario
+  `tools/mcrs_minecraft_probe/scenarios/text_contents.json`. A player sends `tellraw` with each
+  example of TXT-SAV-012, and `give` with a custom name. The console sets two signs with
+  `setblock` and reads their front text with `data get block`. The trace
+  `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the errors, the texts and the sign
+  data.
 ## 9. Boundaries
 
 This document does not state these subjects:
@@ -1260,10 +1302,6 @@ This document does not state these subjects:
 
 For the owner:
 
-- **Q1**: TXT-CNT-007, TXT-CNT-009. The reader of a text must parse an entity selector, a block
-  position and an NBT path to accept or reject a text. These grammars are above the wire layer.
-  Can a reader below them keep the string and leave the check to a later step? Such a reader
-  accepts texts that the game rejects.
 - **Q2**: TXT-CNT-008. Which document owns the grammar of an NBT path?
 - **Q3**: TXT-CNT-011. Which document owns the profile of a player, with its keys `name`, `id` and
   `properties` and its skin fields?
