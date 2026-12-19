@@ -44,6 +44,8 @@ pub fn apply_edit(world: &mut World, edit: ServerEdit) {
         ServerEdit::Pace(edit) => {
             if let Some(mut pace) = world.get_resource_mut::<TickPace>() {
                 pace.edit(edit);
+            } else if let Some(mut state) = world.get_resource_mut::<TickState>() {
+                state.edit(edit);
             }
         }
     }

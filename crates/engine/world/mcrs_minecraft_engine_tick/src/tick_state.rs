@@ -1,16 +1,65 @@
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 
+use crate::tick_pace::PaceEdit;
+
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct TickState {
     pub(crate) rate: f32,
     pub(crate) frozen: bool,
-    pub(crate) sprinting: bool,
+    pub(crate) sprint: Option<SprintEnd>,
     pub(crate) steps: u64,
     pub(crate) runs_normally: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct SprintEnd {
+    pub(crate) frozen: bool,
+}
+
 impl TickState {
+    pub(crate) fn new(rate: f32) -> Self {
+        Self {
+            rate,
+            frozen: false,
+            sprint: None,
+            steps: 0,
+            runs_normally: true,
+        }
+    }
+
+    pub fn edit(&mut self, edit: PaceEdit) {
+        match edit {
+            PaceEdit::StartSprint { .. } => {
+                self.sprint = Some(SprintEnd {
+                    frozen: self.frozen,
+                });
+                self.frozen = false;
+            }
+            PaceEdit::StopSprint => self.stop_sprint(),
+            PaceEdit::TickRate { rate } => self.rate = rate,
+            PaceEdit::Freeze => {
+                self.stop_sprint();
+                self.steps = 0;
+                self.frozen = true;
+            }
+            PaceEdit::Unfreeze => {
+                self.frozen = false;
+                if let Some(end) = &mut self.sprint {
+                    end.frozen = false;
+                }
+            }
+            PaceEdit::Step { ticks } => self.steps = ticks,
+            PaceEdit::StopStep => self.steps = 0,
+        }
+    }
+
+    fn stop_sprint(&mut self) {
+        if let Some(end) = self.sprint.take() {
+            self.frozen = end.frozen;
+        }
+    }
+
     #[must_use]
     pub fn rate(self) -> f32 {
         self.rate
@@ -28,7 +77,7 @@ impl TickState {
 
     #[must_use]
     pub fn is_sprinting(self) -> bool {
-        self.sprinting
+        self.sprint.is_some()
     }
 
     #[must_use]
