@@ -7,25 +7,16 @@ use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::Rest;
-
-pub(crate) fn has_body_requests(messages: Option<Res<Messages<BodyRequest>>>) -> bool {
-    messages.is_some_and(|messages| !messages.is_empty())
-}
 
 pub(crate) fn apply_body_requests(
     mut messages: ResMut<Messages<BodyRequest>>,
-    mut run: Local<Vec<BodyRequest>>,
+    mut run: Local<RequestRun<BodyRequest>>,
     mut states: Query<&mut MotionState>,
     mut movers: ResMut<Movers>,
 ) {
-    run.clear();
-    run.extend(messages.drain());
-    run.sort_by_key(|request| (request.target, request.order));
-    for group in run.chunk_by(|left, right| left.target == right.target) {
-        let Some(target) = group.first().map(|request| request.target) else {
-            continue;
-        };
+    for (target, group) in run.groups(messages.drain(), |request| (request.target, request.order)) {
         let Ok(mut state) = states.get_mut(target) else {
             continue;
         };

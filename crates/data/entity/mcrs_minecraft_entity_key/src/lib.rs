@@ -18,7 +18,7 @@ pub use cause::Cause;
 pub use entity_id::EntityId;
 pub use entity_uuid::{EntityUuid, mix};
 pub use keyed_stream::KeyedStream;
-pub use request_order::RequestOrder;
+pub use request_order::{RequestOrder, RequestRun};
 pub use tile_key::TILE_WIDTH;
 pub use tile_key::TileKey;
 pub use tile_key::floor_by_truncation;
