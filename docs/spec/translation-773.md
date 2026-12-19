@@ -77,8 +77,9 @@ experiment. A rule cites an experiment by its name.
   nautilus. It sets the warning time of
   the world border to 20 and to `20s`, and it moves the border in 10 and in `10s`. It gives stacks
   with `minecraft:consumable` and with `minecraft:can_place_on` and `minecraft:can_break`. The bot
-  says that its main arm is the left arm. Decode each capture with the reports `packs`,
-  `registry-nbt`, `tags`, `chunks` and `entities`.
+  says that its main arm is the left arm. Decode each capture with the reports `list`, `packs`,
+  `registry-nbt`, `tags`, `chunks` and `entities`, and with `tagnames.py`. The report `list` gives
+  the order of the packets and the interval of `set_time`.
 - **Actions:** run `run.sh` for each release with the bot. The bot holds an iron spear and attacks
   an iron golem 2.7 blocks away with `interact`, three times. On 1.21.11, it also sends the action 7
   of `player_action` after each attack, and then once more with an iron sword. The bot sneaks and
@@ -684,6 +685,7 @@ the substitute is the sound of the substitute entity or item. Kind: semantic. Co
 - **Behavior:** the rule applies in `update_mob_effect`, in `remove_mob_effect` and in each item
   component with a status effect.
 - **Behavior:** the ids of the other effects do not change.
+- **Count:** the substitute adds to no counter (TR777-GEN-004, step 5).
 
 Provenance: `black_box_confirmed` (`registries.json`) for the keys, `design` for the substitute.
 Reason: both effects let the entity stay under water. Kind: semantic. Confidence: low.
@@ -777,6 +779,7 @@ nautilus. The client behaviour shows only on the screen. Kind: semantic. Confide
 - **Behavior:** `initialize_border` and `set_border_lerp_size` carry the time of a change of the
   border size, a VarLong. 774 states it in ticks. 773 states it in milliseconds.
 - **Behavior:** the down hop multiplies the time by 50.
+- **Count:** the product keeps the meaning and adds to no counter (TR777-GEN-004, step 7).
 - **Witness:** the command `worldborder set 100 10` on 773 sends 10000 milliseconds. On 774, the
   same command sends 10 ticks, and `worldborder set 200 10s` sends 200 ticks.
 - **Once on the path:** only this hop changes the unit. The hops above it keep ticks
@@ -815,6 +818,9 @@ wire. Confidence: high.
   shows the warning when the border reaches the player within the warning time.
 - **Down hop:** the hop writes `floor((t + 10) / 20)`, with `t` the time in ticks. Thus 300
   becomes 15, and a time of 10 to 29 ticks becomes 1.
+- **Count:** a time that is a multiple of 20 ticks keeps the meaning and adds to no counter
+  (TR777-GEN-004, step 7). Each other time adds 1 to `degraded`, because the client gets another
+  warning time (step 6).
 - **Once on the path:** only this hop changes the unit. The hops above it keep ticks. The hop of
   `translation-772.md` keeps seconds.
 
@@ -881,6 +887,8 @@ medium.
 - **Accuracy:** the game time of the hop can differ from the game time of the server between two
   `set_time` packets (TR773-GEN-005). The remaining time of the client of 773 then differs by the
   same number of ticks.
+- **Count:** the change of the value keeps the meaning and adds to no counter (TR777-GEN-004,
+  step 7).
 
 Provenance: `black_box_confirmed` (server capture) for the layouts and the behaviour of each
 server, `design` for the values. Kind: wire. Confidence: high.
@@ -905,7 +913,8 @@ server, `design` for the values. Kind: wire. Confidence: high.
   - `remove_entities` with that entity id;
   - `set_entity_data` with a new anger value for that entity id. TR773-ENT-003 maps the new value.
 - **Forget:** the hop forgets each kept end time at `start_configuration`. Thus it never adds the
-  packet before `login`.
+  packet before `login`. A `remove_entities` with the entity id also makes the hop forget its end
+  time, by the item "Packet that wins".
 - **Delay:** the client of 773 ends the anger at the first clientbound PLAY packet after the due
   tick. The 774 server sends `set_time` every 20 ticks, and other packets come between. Thus in
   normal play, the end comes at most 20 ticks after the due tick, plus the error of the game time
@@ -969,6 +978,13 @@ Kind: wire. Confidence: medium.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
   the limit, the spawn goes to the client, and the hop keeps no type for its id.
 - **Count:** each spawn over the limit adds 1 to `entity_cap_reached`.
+- **Change of level:** a `respawn` does not change the id of the player, so its type stays. After
+  a `respawn` to another level, the 774 server sends `remove_entities` for each entity of the old
+  level. Thus the hop forgets their types by the item "Behavior".
+- **End:** at `start_configuration`, the hop forgets each kept type, also the type of the player.
+  The next `login` gives the id of the player again.
+- **Never too early:** the hop never forgets a type for another reason. A type that the hop forgot
+  too early gives wrong entity data.
 - **Behavior:** the down hop does not send a `set_entity_data` for an id with no kept type when the
   packet has an index of 16 or more. Such a packet adds 1 to `dropped` (TR777-GEN-004, step 1).
 - **Exception:** a `set_entity_data` for an id with no kept type, with each index below 16, goes to
@@ -976,7 +992,8 @@ Kind: wire. Confidence: medium.
   by the entity type, so the packet is correct for each type.
 
 Provenance: `design`. Reason: an owner decision sets the limit. The exception follows
-`translation-777.md`, TR777-ENT-003. Kind: semantic. Confidence: medium.
+`translation-777.md`, TR777-ENT-003. `source_suggested` for the removals after a change of level.
+Kind: semantic. Confidence: medium.
 
 ---
 
@@ -1077,16 +1094,17 @@ that a player reads. Kind: wire. Confidence: medium.
   of any value.
 - **Count:** these changes add to `degraded` (TR777-GEN-004, step 6, and item "Older hops").
   - Each removed added component of a source-only type adds 1.
-  - A removed component type of a source-only type, with the prefix `!`, adds 1 only when the 774
-    item has a default of that type (TR777-GEN-004, item "Same meaning"). Each 774 item has a
-    default `minecraft:swing_animation` and a default `minecraft:use_effects`.
+  - A removed component type has the prefix `!`. When its type is source-only, it adds 1 only
+    when the 774 item has a default of that type (TR777-GEN-004, item "Same meaning"). Each 774
+    item has a default `minecraft:swing_animation` and a default `minecraft:use_effects`.
   - Each removed entry with the Boolean `false` adds 1 (TR777-GEN-004, item "Entries of a test").
     Each removed key of the persistent form adds 1 in the same way.
   - The removal of the Boolean `true` keeps the meaning and adds to no counter (step 7).
 
 Provenance: `black_box_confirmed` (`registries.json`) for the types, `black_box_confirmed` (server
-capture, actions) for the network forms of the predicates.
-`source_suggested` for the persistent form. `design` for the removal. Kind: wire. Confidence:
+capture, actions) for the network forms of the predicates and for the two kinds of key of the
+persistent form. The command reads the persistent form: 1.21.11 accepts a component type as a key,
+and 1.21.10 rejects it. `design` for the removal. Kind: wire. Confidence:
 high.
 
 ### TR773-ITEM-002: Animation of a use
@@ -1153,8 +1171,8 @@ medium.
   registries of 773 are these and the data registries of the 773 version report. No list of names
   in this rule adds to these inputs.
 - **Vanilla tree:** the resource arguments of the vanilla tree of an operator name the same
-  registries in both versions, with the same types. Thus the vanilla tree needs no change of an
-  argument. A plugin can add an argument for a registry of 774 only.
+  registries in both versions. Thus case 3 applies to no argument of the vanilla tree. A plugin
+  can add an argument for a registry of 774 only.
 - **Count:** each case keeps the meaning of the tree for the client and adds to no counter
   (TR777-GEN-004, step 7).
 
@@ -1214,6 +1232,8 @@ wire. Confidence: medium.
 - **Different defaults of this hop:** TR773-ITEM-003. A hash that differs follows TRC-CLM-005.
 - **Never-matching claim:** the up hop sends it only when it cannot map an id of the claim
   (TRC-CLM-003, TRC-CLM-004).
+- **Count:** each never-matching claim adds 1 to `resynced` only (TR777-GEN-004, step 2). Each
+  other change adds to no counter.
 
 Provenance: `design`. Reason: an owner decision makes an untranslatable claim a never-matching
 claim. Kind: semantic. Confidence: medium.
