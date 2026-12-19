@@ -383,8 +383,10 @@ agent proposes points 30 to 49. The maintainer has not decided them.
     The keys generator writes `SHAPES_773` to `SHAPES_777`, and `SHAPES_772` is a source file of
     the shape crate. The step `translation-remap` runs in a later process of its own, and cargo
     builds the shape crate from these files first. So the defaults come from the tables of that
-    build, never from an earlier `generated/tables.rs`. The generator depends on no crate that
-    includes one of its own outputs, so a stale output never stops a run.
+    build, never from an earlier `generated/tables.rs`. The tool links the shape crate, and the
+    shape crate includes the output of the keys generator. So a broken `historical_shapes.rs`
+    stops the build of the tool. A run of `translation-remap` alone after a change of a shape delta
+    reads the shapes of the last run of the keys generator.
 40. **Equality.** `ValueRef::wire(table, component, bytes)` views a value in wire form. Text and
     saved NBT are network NBT. `same_nbt` compares them as trees with no decode. It ignores the
     key order and compares a number with its tag type. A tag of an entry set compares by name. A
@@ -460,6 +462,17 @@ agent proposes points 30 to 49. The maintainer has not decided them.
    value? The specification gives no rule.
 2. A lock with no form in 772 can be in the exact list of a predicate or inside the components of a
    lock. TR772-ITEM-005 removes it only from a patch. The agent proposes `Untranslatable`.
+3. Some defaults hold an id of a synchronized registry: `jukebox_playable`, `instrument`,
+   `provides_trim_material` and `chicken/variant`. The id comes from the registry data of the
+   session, as the holders of the default patch of 776 do. Static wire bytes (point 38) hold the
+   ids of the reports, so a data pack makes a wrong result. A row cannot go away, because the
+   removal side reads that the row exists. Does a row hold a key that the hop resolves through
+   the session, or does a value with such an id never compare equal?
+4. The wire form of a value is not the value form in more kinds than point 40 names. A field
+   with `Held::No` is on the wire. A defaulted optional field is absent or present on the wire.
+   A set can hold a duplicate, and a multimap is not grouped. A byte is not clamped. Is a wire
+   value with an absent defaulted field equal to one that holds the default value? Point 40
+   must list each kind before the view is built.
 
 ## References
 
