@@ -1,11 +1,12 @@
 use glam::DVec2;
 use mcrs_minecraft_entity::Life;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_trig as trig;
 
 use crate::body_turn;
 use crate::client_entity::ClientEntity;
 use crate::living::Living;
-use crate::motion::{Age, Motion};
+use crate::motion::Motion;
 use crate::synced_data::SyncedData;
 use crate::walk::{self, BABY_WALK_SCALE};
 
@@ -23,11 +24,11 @@ pub fn tick_entity(
 ) {
     motion.previous = motion.current;
     if entity.is_simulated() {
-        age.0 = age.0.saturating_add(1);
+        age.advance();
         return;
     }
     motion.current = motion.interpolation.step(motion.current, tick_speed);
-    age.0 = age.0.saturating_add(1);
+    age.advance();
     if let Some(living) = living {
         tick_living(entity, motion, living, data);
     }

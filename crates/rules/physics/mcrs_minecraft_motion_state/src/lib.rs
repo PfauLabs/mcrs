@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod age;
 mod body;
 mod category;
 mod gait_state;
@@ -11,6 +12,7 @@ mod motion_row;
 mod orientation;
 mod stuck_ignore;
 
+pub use age::Age;
 pub use body::{BodyState, MoveFlags};
 pub use category::Category;
 pub use gait_state::GaitState;

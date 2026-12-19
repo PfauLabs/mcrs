@@ -2,8 +2,9 @@ use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
+    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
 };
+use mcrs_minecraft_motion_state::Age;
 use uuid::Uuid;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,7 +33,7 @@ pub fn host_living_entity(
         HostEntity,
         client,
         Motion::new(placement, placement.position),
-        Age::default(),
+        Age::new(0),
         SyncedData::default(),
         Living::new(placement.yaw),
         Equipment::default(),

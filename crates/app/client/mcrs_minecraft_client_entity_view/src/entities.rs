@@ -7,12 +7,13 @@ use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
 use mcrs_minecraft_client_entity::{ClientEntityMotion, TrackedVelocity};
 use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
-use mcrs_minecraft_engine_entity_visual::ticked;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
-use mcrs_minecraft_entity_visual::{Age, ClientEntity, ClientEntityTick, Living};
+use mcrs_minecraft_entity_visual::{ClientEntity, ClientEntityTick, Living};
 use mcrs_minecraft_entity_visual_frame::{EntityLightSystems, TickVelocity};
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::entity_light::{resample_relit_entities, write_entity_light};

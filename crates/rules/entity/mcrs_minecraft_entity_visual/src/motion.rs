@@ -54,7 +54,3 @@ impl Motion {
             .lerp(self.current.position, f64::from(partial_tick))
     }
 }
-
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Age(pub u32);

@@ -7,11 +7,12 @@ use mcrs_minecraft_entity_library::pose_from_name;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
+    ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
 };
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -199,7 +200,7 @@ pub fn place_recorded_entities(
                 kind,
             },
             Motion::new(placement, position),
-            Age(row.age),
+            Age::new(row.age),
             living,
             data,
             equipment,
@@ -280,7 +281,7 @@ mod tests {
             .query::<(&ClientEntity, &Age, &Living, &SyncedData)>();
         let (entity, age, living, data) = rows.single(app.world()).unwrap();
         assert_eq!(entity.kind, EntityType::Pig);
-        assert_eq!(age.0, 7);
+        assert_eq!(age.get(), 7);
         assert_eq!(living.body_yaw, 90.0);
         assert_eq!(living.walk.position, 3.0);
         assert_eq!(living.walk.speed, 0.5);

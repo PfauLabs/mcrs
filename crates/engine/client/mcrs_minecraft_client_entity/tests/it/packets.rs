@@ -131,13 +131,13 @@ fn a_frozen_world_ticks_only_its_steps() {
         frozen: true,
     });
     client.tick();
-    assert_eq!(client.inputs(PIG, |inputs| inputs.age.0), 0);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.age.get()), 0);
     assert_eq!(client.ticking().partial_tick(0.3), 1.0);
     client.receive(ClientboundTickingStep { steps: VarInt(2) });
     client.tick();
     client.tick();
     client.tick();
-    assert_eq!(client.inputs(PIG, |inputs| inputs.age.0), 2);
+    assert_eq!(client.inputs(PIG, |inputs| inputs.age.get()), 2);
 }
 
 #[test]

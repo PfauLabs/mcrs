@@ -14,12 +14,11 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking,
-    SyncedData,
+    ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking, SyncedData,
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::{BodyState, MotionRow};
+use mcrs_minecraft_motion_state::{Age, BodyState, MotionRow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
@@ -92,7 +91,7 @@ fn on_add_entity(
     let mut spawned = commands.spawn((
         client,
         Motion::new(placement, packet.pos),
-        Age::default(),
+        Age::new(0),
         SyncedData::default(),
         InSession(event.entity),
     ));

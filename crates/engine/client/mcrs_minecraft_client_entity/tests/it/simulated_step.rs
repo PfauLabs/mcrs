@@ -9,8 +9,8 @@ use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::Age;
 use mcrs_minecraft_item_stack_wire::WireStack;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
@@ -351,7 +351,10 @@ fn an_item_in_a_column_that_is_not_loaded_does_not_tick() {
         (before.position, before.velocity)
     );
     let entity = client.entity(ITEM).expect("the item was added");
-    assert_eq!(client.app.world().get::<Age>(entity), Some(&Age::default()));
+    assert_eq!(
+        client.app.world().get::<Age>(entity).map(|age| age.get()),
+        Some(0)
+    );
 }
 
 #[test]

@@ -393,7 +393,7 @@ fn check(client: &mut Client, update: u32, row: &EntityRow, path_before: bool) {
     client.inputs(row.entity, |inputs| {
         let motion = inputs.motion;
         let living = inputs.living.expect("a pig is a living entity");
-        assert_eq!(inputs.age.0, row.age, "{}", context("age"));
+        assert_eq!(inputs.age.get(), row.age, "{}", context("age"));
         assert_position(motion.current.position, row.position, &context("position"));
         assert_position(
             motion.previous.position,

@@ -1,8 +1,9 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
+    ClientEntity, Equipment, Living, Motion, PlayerPoseTicks, SyncedData, VariantId,
     walk::WalkFrame,
 };
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
@@ -187,7 +188,7 @@ impl RenderInputs<'_> {
             partial_tick,
             position,
             eye_position: position + DVec3::new(0.0, eye_height, 0.0),
-            clock: self.age.0 as f32 + partial_tick,
+            clock: self.age.get() as f32 + partial_tick,
             body_yaw,
             head_yaw,
             relative_head_yaw: upside_down_sign * trig::wrap_degrees(head_yaw - body_yaw),

@@ -1,8 +1,9 @@
 use bevy::prelude::Bundle;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
+    ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
 };
+use mcrs_minecraft_motion_state::Age;
 
 pub(crate) fn living_entity(kind: EntityType) -> impl Bundle {
     let placement = Placement::default();
@@ -13,7 +14,7 @@ pub(crate) fn living_entity(kind: EntityType) -> impl Bundle {
             kind,
         },
         Motion::new(placement, placement.position),
-        Age::default(),
+        Age::new(0),
         SyncedData::default(),
         Living::new(placement.yaw),
         Equipment::default(),

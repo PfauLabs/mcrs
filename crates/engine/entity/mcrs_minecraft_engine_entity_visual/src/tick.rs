@@ -1,8 +1,9 @@
 use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Living, Motion, PlayerPoseTicks, ServerTicking, SyncedData, tick_entity,
+    ClientEntity, Living, Motion, PlayerPoseTicks, ServerTicking, SyncedData, tick_entity,
 };
+use mcrs_minecraft_motion_state::Age;
 use mcrs_voxel::ColumnPos;
 
 use crate::ticking_area::TickingArea;
@@ -14,11 +15,6 @@ pub fn in_ticking_area<A: TickingArea>(area: Option<&A>, position: DVec3) -> boo
         (position.z.floor() as i32) >> 4,
     );
     area.is_none_or(|area| area.holds(column))
-}
-
-#[must_use]
-pub fn ticked(age: &Ref<Age>) -> bool {
-    age.is_changed() && age.0 > 0
 }
 
 pub(crate) fn tick_entities<A: TickingArea>(

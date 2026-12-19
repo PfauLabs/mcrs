@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_entity_animation::{EntityAnimation, EntityQuery};
 use mcrs_minecraft_entity_visual::{
-    Age, ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, ServerTicking,
-    SyncedData,
+    ClientEntity, Equipment, EquippableAsset, HURT_TICKS, Living, Motion, ServerTicking, SyncedData,
 };
 use mcrs_minecraft_entity_visual_frame::{EntityLight, RenderInputs, RenderInputsQuery};
 use mcrs_minecraft_item_equipment::EquipmentSlot;
@@ -10,6 +9,7 @@ use mcrs_minecraft_item_equipment::Equippable;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_stack::{Count, ItemTemplate, Kind};
 use mcrs_minecraft_item_table::{ItemTable, StackWithTable};
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
@@ -237,7 +237,7 @@ pub(crate) fn write_ticks(
         let Some(mut state) = arena.state(slot.slot).copied() else {
             continue;
         };
-        let age_now = age.0 as i32;
+        let age_now = age.get() as i32;
         state.clock_offset = clock.tick as i32 - age_now;
         state.hurt_start = match living {
             Some(living) if living.hurt_time > 0 => {

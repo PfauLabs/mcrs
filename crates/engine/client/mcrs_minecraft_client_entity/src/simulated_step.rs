@@ -8,11 +8,12 @@ use mcrs_minecraft_engine_entity_motion::MotionStep;
 use mcrs_minecraft_engine_entity_motion::StirredTiles;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_entity_visual::ticked;
+use mcrs_minecraft_engine_entity_motion_state::ticked;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{Age, ClientEntity};
+use mcrs_minecraft_entity_visual::ClientEntity;
+use mcrs_minecraft_motion_state::Age;
 
 use crate::motion_tick::MotionTick;
 
@@ -28,7 +29,7 @@ pub(crate) fn hold_entities_that_do_not_step(
     entities: Populated<(Entity, &ClientEntity, Ref<Age>, Has<MotionHold>), With<MotionState>>,
 ) {
     for (entity, client, age, held) in &entities {
-        let first_orb_tick = client.kind == EntityType::ExperienceOrb && age.0 == 1;
+        let first_orb_tick = client.kind == EntityType::ExperienceOrb && age.get() == 1;
         let steps = ticked(&age) && !first_orb_tick;
         match (steps, held) {
             (true, true) => {

@@ -11,6 +11,7 @@ mod motion_pass;
 mod motion_state;
 mod movers;
 mod step_outcome;
+mod ticked;
 
 pub use body_request::BodyRequest;
 pub use body_request::BodySet;
@@ -27,3 +28,4 @@ pub use motion_pass::MotionSteps;
 pub use motion_state::MotionState;
 pub use movers::Movers;
 pub use step_outcome::StepOutcome;
+pub use ticked::ticked;
