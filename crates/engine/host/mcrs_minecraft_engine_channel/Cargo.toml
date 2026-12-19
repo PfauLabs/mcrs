@@ -14,6 +14,7 @@ workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 mcrs_engine_tile_delta.workspace = true
+mcrs_command.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_key.workspace = true
