@@ -100,8 +100,8 @@ pub fn differences(
             Some(difference) => ("known difference", &difference.step),
             None => ("vanilla", reference),
         };
-        let expected = serde_json::to_string(&Compared::of(expected))?;
-        let found = serde_json::to_string(&Compared::of(found))?;
+        let expected = serde_json::to_value(Compared::of(expected))?;
+        let found = serde_json::to_value(Compared::of(found))?;
         if expected != found {
             writeln!(
                 text,

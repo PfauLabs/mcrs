@@ -187,6 +187,10 @@ The test compares the menu packets of `inventory` with three changes:
   also unspecified (`inventory.md`, INV-SYN-003).
 - It keeps the number of packets for each slot.
 
+The test compares each JSON object of a step as a map, so the order of its keys has no effect. A
+compound has no order of entries (`snbt.md`, SNBT-PRINT-004). The test compares the order of
+the items of an array.
+
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.
 
