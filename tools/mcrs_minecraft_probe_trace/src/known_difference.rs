@@ -125,17 +125,44 @@ fn drop_tree_numbering(step: &mut Value) {
         if let Value::Object(tree) = tree {
             tree.remove("node_count");
             if let Some(Value::Array(roots)) = tree.get_mut("roots") {
-                roots.iter_mut().for_each(drop_node_index);
+                let mut paths = Vec::new();
+                for root in roots.iter() {
+                    node_paths(root, &mut Vec::new(), &mut paths);
+                }
+                roots
+                    .iter_mut()
+                    .for_each(|root| drop_node_index(root, &paths));
             }
         }
     }
 }
 
-fn drop_node_index(node: &mut Value) {
+fn node_paths(node: &Value, path: &mut Vec<Value>, paths: &mut Vec<(Value, Value)>) {
+    let (Some(index), Some(name)) = (node.get("index"), node.get("name")) else {
+        return;
+    };
+    path.push(name.clone());
+    paths.push((index.clone(), Value::Array(path.clone())));
+    if let Some(Value::Array(children)) = node.get("children") {
+        for child in children {
+            node_paths(child, path, paths);
+        }
+    }
+    path.pop();
+}
+
+fn drop_node_index(node: &mut Value, paths: &[(Value, Value)]) {
     if let Value::Object(node) = node {
         node.remove("index");
+        if let Some(redirect) = node.get_mut("redirect")
+            && let Some((_, path)) = paths.iter().find(|(index, _)| index == redirect)
+        {
+            *redirect = path.clone();
+        }
         if let Some(Value::Array(children)) = node.get_mut("children") {
-            children.iter_mut().for_each(drop_node_index);
+            children
+                .iter_mut()
+                .for_each(|child| drop_node_index(child, paths));
         }
     }
 }

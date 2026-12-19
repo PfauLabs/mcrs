@@ -177,19 +177,20 @@ fn before(input: &str, position: usize) -> &str {
         .unwrap_or_default()
 }
 
-fn context_text(input: &str, position: usize) -> String {
+fn context_parts(input: &str, position: usize) -> (&'static str, &str) {
     let before = before(input, position);
     let count = before.chars().count();
     let from = before
         .char_indices()
         .nth(count.saturating_sub(CONTEXT_AMOUNT))
         .map_or(before.len(), |(offset, _)| offset);
-    let shown = before.get(from..).unwrap_or_default();
-    if count > CONTEXT_AMOUNT {
-        format!("...{shown}")
-    } else {
-        shown.to_owned()
-    }
+    let ellipsis = if count > CONTEXT_AMOUNT { "..." } else { "" };
+    (ellipsis, before.get(from..).unwrap_or_default())
+}
+
+fn context_text(input: &str, position: usize) -> String {
+    let (ellipsis, shown) = context_parts(input, position);
+    format!("{ellipsis}{shown}")
 }
 
 pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Text {
@@ -212,7 +213,12 @@ pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Te
 
 fn error_context(input: &str, position: usize) -> Text {
     let position = position.min(input.len());
-    let mut context = context_text(input, position).into_text();
+    let mut context = Text::text("");
+    for part in <[&str; 2]>::from(context_parts(input, position)) {
+        if !part.is_empty() {
+            context = context.add_child(part.to_owned());
+        }
+    }
     if let Some(rest) = input.get(position..).filter(|rest| !rest.is_empty()) {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
     }
@@ -226,11 +232,16 @@ fn error_context(input: &str, position: usize) -> Text {
         .on_click_suggest_command(format!("/{input}"))
 }
 
+#[must_use]
+pub fn failure_line(text: Text) -> Text {
+    Text::text("").add_child(text).color(Color::RED)
+}
+
 pub fn error_feedback<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> (Text, Option<Text>) {
     (
-        error_message(input, error).color(Color::RED),
+        failure_line(error_message(input, error)),
         error
             .position
-            .map(|position| error_context(input, position)),
+            .map(|position| failure_line(error_context(input, position))),
     )
 }

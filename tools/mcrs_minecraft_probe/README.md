@@ -168,9 +168,11 @@ result of the trace. It has two lists:
 The test compares each other step with the trace. Remove or change an entry when the result of
 mcrs changes.
 
-The test does not compare `node_count` and the `index` of a node in `command_trees`. These numbers
-depend on the full set of commands and on the order of the nodes in the packet, not on the
-observed subtree.
+The test does not compare `node_count` and the `index` of a node in `command_trees`. The count
+depends on the full set of commands, not on the observed subtree. The numbers of the nodes are
+unspecified (`commands-packet.md`, CMDP-TREE-003). The test compares a `redirect` to an observed
+node as the path of names from the root to that node. It compares any other `redirect` as a
+number.
 
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.

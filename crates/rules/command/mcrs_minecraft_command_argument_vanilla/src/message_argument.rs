@@ -3,7 +3,7 @@ use core::fmt;
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{ErrorKind, SyntaxError};
 use mcrs_minecraft_command::{ErrorText, Source};
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 
 pub const MAX_MESSAGE_LENGTH: usize = 256;
 
@@ -33,11 +33,11 @@ impl core::error::Error for MessageError {}
 impl ErrorText for MessageError {
     fn text(&self, input: &str) -> Text {
         match self {
-            MessageError::TooLong { length } => Text::translate(
+            MessageError::TooLong { length } => Text::translate_args(
                 "argument.message.too_long",
                 vec![
-                    length.to_string().into_text(),
-                    MAX_MESSAGE_LENGTH.to_string().into_text(),
+                    i32::try_from(*length).unwrap_or(i32::MAX).into(),
+                    i32::try_from(MAX_MESSAGE_LENGTH).unwrap_or(i32::MAX).into(),
                 ],
             ),
             MessageError::Entity(error) => error.text(input),

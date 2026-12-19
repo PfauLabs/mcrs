@@ -336,9 +336,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
-    let mut literals = root_literals(&packets);
-    literals.sort();
-    assert_eq!(literals, ["list", "me", "msg", "tell", "w"]);
+    assert_eq!(root_literals(&packets), ["me", "list", "msg", "tell", "w"]);
 
     assert_eq!(suggest(&mut server, op, "/ec"), ["echo"]);
     assert!(suggest(&mut server, guest, "/ec").is_empty());
@@ -1877,12 +1875,14 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             VanillaCommandsPlugin,
             ServerStateCommandsPlugin,
             AccessCommandsPlugin,
+            ChatCommandsPlugin,
             LocateCommandPlugin,
         ));
     });
     let locate_first = operator_tree(|app| {
         app.add_plugins((
             LocateCommandPlugin,
+            ChatCommandsPlugin,
             AccessCommandsPlugin,
             ServerStateCommandsPlugin,
             VanillaCommandsPlugin,
@@ -1893,32 +1893,37 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     assert_eq!(
         root_literals(&packets),
         [
-            "execute",
-            "gamemode",
-            "teleport",
-            "tp",
-            "locate",
-            "summon",
-            "kill",
-            "damage",
             "attribute",
+            "execute",
+            "damage",
             "data",
-            "time",
-            "ban",
-            "pardon",
-            "banlist",
-            "op",
-            "deop",
-            "list",
-            "whitelist",
+            "me",
             "fill",
             "forceload",
+            "gamemode",
             "gamerule",
-            "weather",
-            "tick",
-            "environmentattribute",
             "kick",
-            "stop"
+            "kill",
+            "list",
+            "locate",
+            "msg",
+            "tell",
+            "w",
+            "say",
+            "summon",
+            "teleport",
+            "tp",
+            "tick",
+            "time",
+            "weather",
+            "banlist",
+            "ban",
+            "deop",
+            "op",
+            "pardon",
+            "stop",
+            "whitelist",
+            "environmentattribute"
         ]
     );
 }
