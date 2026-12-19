@@ -72,6 +72,7 @@ pub(crate) fn drop_inventory(
                 velocity: HandVelocity::Scatter,
             },
             values: ItemEntity::with_pickup_delay(Cause::PlayerDeath.pickup_delay()),
+            owner: None,
         };
         let order = MAIN.chain(EQUIPMENT_ORDER);
         for stack in order.filter_map(|index| slots.get(usize::from(index))) {

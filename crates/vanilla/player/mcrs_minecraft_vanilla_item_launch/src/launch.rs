@@ -1,3 +1,4 @@
+use crate::Owner;
 use bevy_ecs::component::Component;
 use glam::DVec3;
 use mcrs_minecraft_engine_entity::Transform;
@@ -11,6 +12,7 @@ pub struct Launch {
     pub source: BirthSource,
     pub form: Form,
     pub values: ItemEntity,
+    pub owner: Option<Owner>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,5 +68,6 @@ pub fn hand_launch(transform: Transform, eye_height: f32, source: u128, cause: C
             },
         },
         values: ItemEntity::with_pickup_delay(cause.pickup_delay()),
+        owner: None,
     }
 }

@@ -35,7 +35,6 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_item_launch.workspace = true
-mcrs_minecraft_vanilla_item_entity.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true

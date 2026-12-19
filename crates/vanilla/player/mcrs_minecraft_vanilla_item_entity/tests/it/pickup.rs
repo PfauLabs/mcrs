@@ -10,10 +10,10 @@ use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
-use mcrs_minecraft_vanilla_item_entity::Owner;
 use mcrs_minecraft_vanilla_item_entity::pickup_box;
 use mcrs_minecraft_vanilla_item_launch::Form;
 use mcrs_minecraft_vanilla_item_launch::Launch;
+use mcrs_minecraft_vanilla_item_launch::Owner;
 use mcrs_voxel::BlockPos;
 
 use crate::fixture::DIRT;
@@ -38,6 +38,7 @@ fn at(position: DVec3) -> Launch {
             velocity: DVec3::ZERO,
         }),
         values: ItemEntity::default(),
+        owner: None,
     }
 }
 

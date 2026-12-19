@@ -290,6 +290,7 @@ fn inv_sel_002_a_pickup_in_the_tick_of_a_selection_fills_the_new_selected_slot()
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         });
     world.flush();
     server.ticks(anchor, 1);
@@ -418,6 +419,7 @@ fn pld_dth_006_a_dead_player_picks_up_no_item_entity() {
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         });
     world.flush();
     server.ticks(anchor, 3);

@@ -19,6 +19,7 @@ pub(crate) fn launch_block_drops(mut dropped: MessageReader<ItemDropped>, mut co
                 pickup_delay: Cause::BlockDrop.pickup_delay(),
                 ..ItemEntity::default()
             },
+            owner: None,
         });
     }
 }

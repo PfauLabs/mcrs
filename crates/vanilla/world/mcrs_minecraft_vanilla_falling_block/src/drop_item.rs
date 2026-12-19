@@ -35,5 +35,6 @@ pub(crate) fn drop_item(
                 pickup_delay: Cause::BlockDrop.pickup_delay(),
                 ..ItemEntity::default()
             },
+            owner: None,
         });
 }

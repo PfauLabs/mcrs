@@ -83,6 +83,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
                 },
             },
             values: ItemEntity::with_pickup_delay(Cause::Throw.pickup_delay()),
+            owner: None,
         },
     );
     launch(
@@ -96,11 +97,11 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         },
     );
 
-    let first = run_publishing(&mut app, 1);
-    let spawns: Vec<i32> = first
+    let spawns: Vec<i32> = run_publishing(&mut app, 1)
         .iter()
         .filter_map(|(_, event)| match event {
             EntityEvent::Spawn(ReplicationData::Mob(MobReport::Spawn(spawn))) => {
@@ -113,11 +114,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
             _ => None,
         })
         .collect();
-    assert_eq!(
-        spawns,
-        [10, 10],
-        "IEN-NET-001: each spawn carries its stack"
-    );
+    assert_eq!(spawns, [10, 10], "IEN-NET-001: a spawn has its stack");
 
     let merge = run_publishing(&mut app, 79);
     let stacks: Vec<(EntityId, i32)> = merge
@@ -190,6 +187,7 @@ fn ien_pck_005_a_partial_pickup_sends_the_take_of_the_part_before_the_new_stack(
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         },
     );
     run_publishing(&mut app, 1);
@@ -234,6 +232,7 @@ fn item_take_and_removal_across_tile_edge_go_to_spawn_tile() {
                 velocity: DVec3::new(0.6, 0.0, 0.0),
             }),
             values: ItemEntity::with_pickup_delay(2),
+            owner: None,
         },
     );
     let spawn_tile = TileKey::at(DVec3::new(-1.0, FLOOR, 0.5));
@@ -286,6 +285,7 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         },
     );
     run_publishing(&mut app, 100);
@@ -366,6 +366,7 @@ fn the_spawn_of_a_stack_with_a_typed_patch_entry_carries_the_entry() {
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         },
     );
 

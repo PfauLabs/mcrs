@@ -43,6 +43,7 @@ fn ien_spn_mrg_pck_a_thrown_stack_lands_merges_with_a_near_stack_and_is_picked_u
                 },
             },
             values: ItemEntity::with_pickup_delay(Cause::Throw.pickup_delay()),
+            owner: None,
         },
     );
     launch(
@@ -56,6 +57,7 @@ fn ien_spn_mrg_pck_a_thrown_stack_lands_merges_with_a_near_stack_and_is_picked_u
                 velocity: DVec3::ZERO,
             }),
             values: ItemEntity::default(),
+            owner: None,
         },
     );
 
@@ -106,6 +108,7 @@ fn ien_spn_002_a_thrown_stack_starts_0_3_below_the_eyes() {
                 },
             },
             values: ItemEntity::with_pickup_delay(40),
+            owner: None,
         },
     );
     let start = items(world);

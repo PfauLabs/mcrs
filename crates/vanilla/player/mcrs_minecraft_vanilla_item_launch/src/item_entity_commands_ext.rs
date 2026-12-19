@@ -27,6 +27,9 @@ impl ItemEntityCommandsExt for EntityCommands<'_> {
                             sequence,
                         },
                     ));
+                    if let Some(owner) = launch.owner {
+                        entity.insert(owner);
+                    }
                 }
             })
     }

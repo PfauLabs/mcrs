@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_entity::ItemEntity;
 
-use crate::Owner;
+use mcrs_minecraft_vanilla_item_launch::Owner;
 use crate::publish_items::Release;
 use crate::publish_items::Released;
 use mcrs_minecraft_vanilla_item_launch::Thrower;

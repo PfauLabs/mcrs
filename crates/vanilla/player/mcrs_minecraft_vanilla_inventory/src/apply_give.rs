@@ -26,8 +26,8 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_vanilla_item_entity::Owner;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
+use mcrs_minecraft_vanilla_item_launch::Owner;
 use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 use crate::PlayerInventories;
@@ -107,11 +107,8 @@ pub(crate) fn apply_give(
             }
             Some(left) => {
                 piece.set_count(left);
-                let mut dropped = commands.spawn_stack(piece);
-                dropped.launch(launch);
-                if let Some(profile) = profile {
-                    dropped.insert(Owner(profile.id.as_u128()));
-                }
+                launch.owner = profile.map(|profile| Owner(profile.id.as_u128()));
+                commands.spawn_stack(piece).launch(launch);
             }
         }
     }
@@ -129,14 +126,11 @@ pub(crate) fn apply_give(
         if before.as_ref().map(ItemStack::count) == Some(now.count()) {
             continue;
         }
-        let entity = match held.get(index) {
-            Some(entity) => entity,
-            None => {
-                let entity = commands.spawn_stack(now.clone()).id();
-                spawned.push(entity);
-                entity
-            }
-        };
+        let entity = held.get(index).unwrap_or_else(|| {
+            let entity = commands.spawn_stack(now.clone()).id();
+            spawned.push(entity);
+            entity
+        });
         changed = true;
         request = request.with(Op::Set {
             slot: SlotRef {

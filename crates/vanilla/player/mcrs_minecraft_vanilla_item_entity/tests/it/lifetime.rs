@@ -23,6 +23,7 @@ fn at_rest(position: DVec3, values: ItemEntity) -> Launch {
             velocity: DVec3::ZERO,
         }),
         values,
+        owner: None,
     }
 }
 
