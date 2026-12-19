@@ -10,4 +10,4 @@ You locate code in mcrs. You change no file.
 - Search with Grep and Glob. Read excerpts, not whole files.
 - Return each answer as `path:line` with one line of context.
 - Do not explain or rate the code. Do not propose a change.
-- Stop at the first set of locations that answers the question. At most 30 lines of report.
+- Stop at the first set of locations that answers the question. Report only those locations, so the caller reads nothing else.

@@ -13,5 +13,5 @@ You read logs. You change no file and run no build or test.
   first error line, verbatim.
 - Group failures that have the same first error line.
 - Do not guess a cause and do not propose a fix.
-- At most 30 lines of report. When there are more groups, report the first 30 and the number of
-  the others, and say which command lists them.
+- Report one entry for each group. When there are many groups, report the first ones, give the
+  number of the others, and name the command that lists them.

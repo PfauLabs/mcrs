@@ -22,8 +22,9 @@ The agent files in `.claude/agents/` set the model and the effort of each role.
   the code: a new public type, a cross-crate seam, a concurrency rule.
 - Give `implementer` the model `haiku` for a mechanical step: a rename, a move, a
   generated edit, a fix that the brief states line by line.
-- The orchestrator decides and briefs. It does not edit code, run the checks of a step
-  or wait for a build itself.
+- The orchestrator decides and briefs. Code changes go to `implementer`, and the checks
+  of a step run in the agent that owns it. The orchestrator edits itself only to fold a
+  review fix into its commit (skill `review-pr`) or to make a change smaller than a brief.
 
 The hook `.claude/hooks/agent-guard.sh` denies a call without `subagent_type`,
 and a `general-purpose` call without `model`. It runs `Explore` and
