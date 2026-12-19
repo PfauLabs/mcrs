@@ -384,10 +384,13 @@ decided them.
     `mcrs_minecraft_item_shape` walks a decoded `NbtTag` by the saved form of `node`. It gives each
     entry name to `SavedSink::entry`, each text to `SavedSink::text`, and each value of a key of a
     component map to `SavedSink::component` before the walk of that value. The sink can change the
-    tag. The walk reads a choice tag, a key of a component map and a key of a predicate map through
-    `names`. `Nbt` and `TypedNbt` are leaves, so the `id`
-    of entity data keeps its key. A wrong tag type, an unknown record key and an unknown key of a
-    map or a choice give an error. Each method of `SavedSink` has a default body.
+    tag. `entry` gets the tag of the name, so that a sink can write the direct form of a sound
+    event (TR772-SUB-005, step 3). The walk reads a choice tag, a key of a component map and a key
+    of a predicate map through `names`. `Nbt` and `TypedNbt` are leaves, so the `id` of entity
+    data keeps its key. A wrong tag type, a missing required key and an unknown key of a map or a
+    choice give an error. The walk ignores an unknown record key, as the reader of the saved form
+    does. `walk_stack` walks the persistent form of a stack, with no node. Each method of
+    `SavedSink` has a default body.
 
     **Recovery.** When the walk of the value of a key of a component map fails, the walk calls
     `SavedSink::rejected(key, error)`. `key` is `Rejected::Value(component)`,
@@ -414,6 +417,8 @@ decided them.
     `SavedSink::component` removes the skin patch of `minecraft:profile` before the walk of its
     value. The other persistent forms that differ, as `minecraft:map_color` as a list of channels,
     have no 772 form.
+    `saved` walks only the lock and the partial predicates. The other components of the
+    `SavedNbt` shape keep their value, as before this amendment.
     - The lock (TR772-ITEM-005) walks in `saved`. Its `rejected` removes only a key
       `minecraft:lock`, and counts one in `degraded`. When the walk of the lock fails, `saved`
       returns `Ok(())` and keeps the start of the NBT field in the sink. The `walked` call whose
@@ -423,12 +428,16 @@ decided them.
     - The partial predicate (TR772-ITEM-004) walks in `saved`. Its `rejected` is the one of the
       lock. `predicate_keys` and its call in `entry` go away. Another failure makes `saved` return
       the error, and the rule gives `Untranslatable`.
-    - The hover (TR772-TXT-002, item 2) walks each component of the tree by the root of its key.
-      Its `rejected` removes each key: a value or an unknown key counts one in `degraded`, and a
-      key with `!` counts nothing. When `id` or `count` of the item has no 772 form, the walk of
-      `Hovers` removes `hover_event` from the style and counts one. `Hovers` gives a public entry
-      for a tree. The exceptions for saved entity data and `same_key` in `hover_components` go
-      away.
+    - The hover (TR772-TXT-002, item 2) walks the item with `walk_stack`. Its `rejected` removes
+      each key: a value or an unknown key counts one in `degraded`, and a key with `!` counts
+      nothing. The callback of `Hovers` becomes `item: fn(&mut NbtCompound) -> HoverItem`, and it
+      gets the whole item before the map of `id`. When `id` or `count` of the item has no 772
+      form, the callback gives `HoverItem::Removed`. `Hovers` then removes `hover_event` from the
+      style and counts one, and the counts of the values of that hover are lost.
+      `HoverItem::components` keeps the callbacks of the hops 773 to 777 as they were. `Hovers`
+      gives `tree` as the public entry for a text tree. The exceptions for saved entity data and
+      `same_key` in `hover_components` go away. An item of a dialog element has no `hover_event`,
+      so `Removed` changes nothing there.
 
     `body::keys` stays for the NBT of a block entity in a chunk and for the data of a registry in
     the configuration. No shape describes them. The up hop does not walk a lock yet: the join by
