@@ -5983,14 +5983,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 2,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -6000,6 +5992,14 @@
         },
         {
           "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 2,
@@ -6285,6 +6285,14 @@
       },
       "inventory": [
         {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
@@ -6294,14 +6302,6 @@
         },
         {
           "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 3,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 3,
@@ -8228,6 +8228,19 @@
       ],
       "sounds": [
         {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 1590500133507462481
+        },
+        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -8238,7 +8251,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 9219098591846869523
+          "seed": 1590500133507462481
         },
         {
           "client": "itemprobecharlie",
@@ -8251,20 +8264,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 9219098591846869523
-        },
-        {
-          "client": "itemprobealpha",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 9219098591846869523
+          "seed": 1590500133507462481
         }
       ],
       "command_trees": []
@@ -8424,7 +8424,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6188663657850935022
+          "seed": 2744783155135530586
         },
         {
           "client": "itemprobebravo",
@@ -8437,7 +8437,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6188663657850935022
+          "seed": 2744783155135530586
         },
         {
           "client": "itemprobecharlie",
@@ -8450,7 +8450,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6188663657850935022
+          "seed": 2744783155135530586
         }
       ],
       "command_trees": []
@@ -8600,19 +8600,6 @@
       ],
       "sounds": [
         {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 4571750755301664349
-        },
-        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -8623,7 +8610,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4571750755301664349
+          "seed": 210071368747011073
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 210071368747011073
         },
         {
           "client": "itemprobecharlie",
@@ -8636,7 +8636,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4571750755301664349
+          "seed": 210071368747011073
         }
       ],
       "command_trees": []
@@ -8796,19 +8796,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_wolf",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -803913254935636913
-        },
-        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_wolf",
           "source": 7,
@@ -8819,7 +8806,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -803913254935636913
+          "seed": 2745388469101339036
         },
         {
           "client": "itemprobebravo",
@@ -8832,7 +8819,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -803913254935636913
+          "seed": 2745388469101339036
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_wolf",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 2745388469101339036
         }
       ],
       "command_trees": []
@@ -8966,19 +8966,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobebravo",
-          "sound": "minecraft:entity.horse.saddle",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 6789923053452724561
-        },
-        {
           "client": "itemprobealpha",
           "sound": "minecraft:entity.horse.saddle",
           "source": 7,
@@ -8989,7 +8976,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6789923053452724561
+          "seed": 3224079967155836392
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:entity.horse.saddle",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 3224079967155836392
         },
         {
           "client": "itemprobecharlie",
@@ -9002,7 +9002,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6789923053452724561
+          "seed": 3224079967155836392
         }
       ],
       "command_trees": []
@@ -10279,22 +10279,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 4,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -10415,6 +10399,22 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 39,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
           "slot": 0,
           "stack": null
         }
@@ -11749,14 +11749,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 5,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -11782,6 +11774,14 @@
         },
         {
           "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 5,
@@ -12973,22 +12973,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 6,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 6,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -13065,6 +13049,22 @@
               "removed": []
             }
           }
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 0,
+          "stack": null
         }
       ],
       "sounds": [],
@@ -13595,22 +13595,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 7,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 7,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -13631,6 +13615,22 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 84,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
           "slot": 0,
           "stack": null
         }
@@ -14360,14 +14360,6 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 8,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -14377,6 +14369,14 @@
         },
         {
           "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 8,
@@ -19470,7 +19470,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1910612954673127611
+          "seed": -8261817805800534527
         },
         {
           "client": "itemprobebravo",
@@ -19483,7 +19483,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1910612954673127611
+          "seed": -8261817805800534527
         },
         {
           "client": "itemprobecharlie",
@@ -19496,7 +19496,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1910612954673127611
+          "seed": -8261817805800534527
         }
       ],
       "command_trees": []
@@ -25788,27 +25788,11 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 10,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 115,
           "slot": 10,
-          "stack": null
-        },
-        {
-          "client": "itemprobecharlie",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 10,
-          "slot": 0,
           "stack": null
         },
         {
@@ -25833,6 +25817,22 @@
               "removed": []
             }
           }
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 0,
+          "stack": null
         }
       ],
       "sounds": [],
@@ -27806,19 +27806,6 @@
       ],
       "sounds": [
         {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 3292664842422047419
-        },
-        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -27829,7 +27816,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3292664842422047419
+          "seed": 5090854563860530029
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 5090854563860530029
         },
         {
           "client": "itemprobecharlie",
@@ -27842,7 +27842,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3292664842422047419
+          "seed": 5090854563860530029
         }
       ],
       "command_trees": []
@@ -28394,19 +28394,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_diamond",
-          "source": 6,
-          "position": [
-            52,
-            800,
-            -84
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 804069172517213554
-        },
-        {
           "client": "itemprobealpha",
           "sound": "minecraft:item.armor.equip_diamond",
           "source": 6,
@@ -28417,7 +28404,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 804069172517213554
+          "seed": 2358667813706923922
         },
         {
           "client": "itemprobebravo",
@@ -28430,7 +28417,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 804069172517213554
+          "seed": 2358667813706923922
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_diamond",
+          "source": 6,
+          "position": [
+            52,
+            800,
+            -84
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 2358667813706923922
         }
       ],
       "command_trees": []
@@ -29163,16 +29163,16 @@
                     "action": "show_entity",
                     "id": "minecraft:armor_stand",
                     "uuid": [
-                      2088284432,
-                      -212319360,
-                      -1550183613,
-                      688270134
+                      -886484655,
+                      1258636183,
+                      -1221476859,
+                      2079297899
                     ],
                     "name": {
                       "translate": "entity.minecraft.armor_stand"
                     }
                   },
-                  "insertion": "7c78b110-f358-4380-a39a-134329062b36"
+                  "insertion": "cb295151-4b05-4397-b731-be057bef916b"
                 },
                 {
                   "translate": "chat.square_brackets",
@@ -29207,16 +29207,16 @@
                       "action": "show_entity",
                       "id": "minecraft:armor_stand",
                       "uuid": [
-                        2088284432,
-                        -212319360,
-                        -1550183613,
-                        688270134
+                        -886484655,
+                        1258636183,
+                        -1221476859,
+                        2079297899
                       ],
                       "name": {
                         "translate": "entity.minecraft.armor_stand"
                       }
                     },
-                    "insertion": "7c78b110-f358-4380-a39a-134329062b36"
+                    "insertion": "cb295151-4b05-4397-b731-be057bef916b"
                   },
                   {
                     "translate": "commands.item.entity.replace.success.single.known_item",
@@ -29228,16 +29228,16 @@
                           "action": "show_entity",
                           "id": "minecraft:armor_stand",
                           "uuid": [
-                            2088284432,
-                            -212319360,
-                            -1550183613,
-                            688270134
+                            -886484655,
+                            1258636183,
+                            -1221476859,
+                            2079297899
                           ],
                           "name": {
                             "translate": "entity.minecraft.armor_stand"
                           }
                         },
-                        "insertion": "7c78b110-f358-4380-a39a-134329062b36"
+                        "insertion": "cb295151-4b05-4397-b731-be057bef916b"
                       },
                       {
                         "translate": "chat.square_brackets",
@@ -30832,20 +30832,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5168533512548372401
-        },
-        {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 5168533512548372401
+          "seed": 659624779678042733
         },
         {
           "client": "itemprobealpha",
@@ -30858,33 +30845,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1147578740667824082
-        },
-        {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -1147578740667824082
-        },
-        {
-          "client": "itemprobebravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 8122645795747289275
+          "seed": 2037067330421188099
         },
         {
           "client": "itemprobealpha",
@@ -30897,7 +30858,46 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 8122645795747289275
+          "seed": -9125189911273401764
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 659624779678042733
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 2037067330421188099
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -9125189911273401764
         },
         {
           "client": "itemprobecharlie",
@@ -30910,7 +30910,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5168533512548372401
+          "seed": 659624779678042733
         },
         {
           "client": "itemprobecharlie",
@@ -30923,7 +30923,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1147578740667824082
+          "seed": 2037067330421188099
         },
         {
           "client": "itemprobecharlie",
@@ -30936,7 +30936,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 8122645795747289275
+          "seed": -9125189911273401764
         }
       ],
       "command_trees": []

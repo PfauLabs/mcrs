@@ -73,11 +73,28 @@
       "observed": {
         "console": {
           "output": [
-            "No entity was found",
+            "Killed 15 entities",
             "Summoned new Pig",
             "Created new objective [kp_r]"
           ],
           "chat": [
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      15
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
             {
               "client": "kpadminprobe",
               "text": {
@@ -93,16 +110,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            664939311,
-                            11226384,
-                            -1212757172,
-                            -1853043287
+                            2080377097,
+                            -1448522438,
+                            -1936163331,
+                            -1228194149
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "27a22b2f-00ab-4d10-b7b6-cb4c918ccda9"
+                        "insertion": "7c000909-a9a9-4d3a-8c98-7dfdb6cb3e9b"
                       }
                     ]
                   }

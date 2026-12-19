@@ -1,7 +1,7 @@
 {
   "version": {
-    "name": "26.4 Snapshot 7",
-    "protocol": 1073742169
+    "name": "26.4",
+    "protocol": 778
   },
   "steps": [
     {
@@ -178,7 +178,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:entity_interaction_range",
+                      "text": "minecraft:movement_speed",
                       "color": "green"
                     },
                     "\"",
@@ -192,7 +192,7 @@
                     ":",
                     " ",
                     {
-                      "text": "3.0",
+                      "text": "0.10000000149011612",
                       "color": "gold"
                     },
                     {
@@ -213,7 +213,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:movement_speed",
+                      "text": "minecraft:waypoint_transmit_range",
                       "color": "green"
                     },
                     "\"",
@@ -227,7 +227,7 @@
                     ":",
                     " ",
                     {
-                      "text": "0.10000000149011612",
+                      "text": "6.0E7",
                       "color": "gold"
                     },
                     {
@@ -283,7 +283,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:waypoint_transmit_range",
+                      "text": "minecraft:entity_interaction_range",
                       "color": "green"
                     },
                     "\"",
@@ -297,7 +297,7 @@
                     ":",
                     " ",
                     {
-                      "text": "6.0E7",
+                      "text": "3.0",
                       "color": "gold"
                     },
                     {
@@ -1486,7 +1486,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:max_health",
+                      "text": "minecraft:movement_speed",
                       "color": "green"
                     },
                     "\"",
@@ -1500,7 +1500,7 @@
                     ":",
                     " ",
                     {
-                      "text": "30.0",
+                      "text": "0.25",
                       "color": "gold"
                     },
                     {
@@ -1521,7 +1521,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:movement_speed",
+                      "text": "minecraft:max_health",
                       "color": "green"
                     },
                     "\"",
@@ -1535,7 +1535,7 @@
                     ":",
                     " ",
                     {
-                      "text": "0.25",
+                      "text": "30.0",
                       "color": "gold"
                     },
                     {
@@ -1625,7 +1625,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:scale",
+                      "text": "minecraft:movement_speed",
                       "color": "green"
                     },
                     "\"",
@@ -1639,7 +1639,7 @@
                     ":",
                     " ",
                     {
-                      "text": "2.0",
+                      "text": "0.25",
                       "color": "gold"
                     },
                     {
@@ -1660,7 +1660,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:movement_speed",
+                      "text": "minecraft:scale",
                       "color": "green"
                     },
                     "\"",
@@ -1674,7 +1674,7 @@
                     ":",
                     " ",
                     {
-                      "text": "0.25",
+                      "text": "2.0",
                       "color": "gold"
                     },
                     {
@@ -1868,6 +1868,41 @@
                     " ",
                     "\"",
                     {
+                      "text": "minecraft:movement_speed",
+                      "color": "green"
+                    },
+                    "\"",
+                    ",",
+                    " ",
+                    "",
+                    {
+                      "text": "base",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    {
+                      "text": "0.25",
+                      "color": "gold"
+                    },
+                    {
+                      "text": "d",
+                      "color": "red"
+                    },
+                    "}",
+                    ",",
+                    " ",
+                    "",
+                    "{",
+                    "",
+                    {
+                      "text": "id",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    "\"",
+                    {
                       "text": "minecraft:scale",
                       "color": "green"
                     },
@@ -1942,41 +1977,6 @@
                     " ",
                     {
                       "text": "1.0",
-                      "color": "gold"
-                    },
-                    {
-                      "text": "d",
-                      "color": "red"
-                    },
-                    "}",
-                    ",",
-                    " ",
-                    "",
-                    "{",
-                    "",
-                    {
-                      "text": "id",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    "\"",
-                    {
-                      "text": "minecraft:movement_speed",
-                      "color": "green"
-                    },
-                    "\"",
-                    ",",
-                    " ",
-                    "",
-                    {
-                      "text": "base",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    {
-                      "text": "0.25",
                       "color": "gold"
                     },
                     {
@@ -2066,7 +2066,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:scale",
+                      "text": "minecraft:movement_speed",
                       "color": "green"
                     },
                     "\"",
@@ -2080,7 +2080,7 @@
                     ":",
                     " ",
                     {
-                      "text": "1.0",
+                      "text": "0.25",
                       "color": "gold"
                     },
                     {
@@ -2101,7 +2101,7 @@
                     " ",
                     "\"",
                     {
-                      "text": "minecraft:movement_speed",
+                      "text": "minecraft:scale",
                       "color": "green"
                     },
                     "\"",
@@ -2115,7 +2115,7 @@
                     ":",
                     " ",
                     {
-                      "text": "0.25",
+                      "text": "1.0",
                       "color": "gold"
                     },
                     {
@@ -2194,6 +2194,41 @@
                   "text": "",
                   "extra": [
                     "[",
+                    "",
+                    "{",
+                    "",
+                    {
+                      "text": "id",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    "\"",
+                    {
+                      "text": "minecraft:movement_speed",
+                      "color": "green"
+                    },
+                    "\"",
+                    ",",
+                    " ",
+                    "",
+                    {
+                      "text": "base",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    {
+                      "text": "0.25",
+                      "color": "gold"
+                    },
+                    {
+                      "text": "d",
+                      "color": "red"
+                    },
+                    "}",
+                    ",",
+                    " ",
                     "",
                     "{",
                     "",
@@ -2286,41 +2321,6 @@
                       "color": "red"
                     },
                     "}",
-                    ",",
-                    " ",
-                    "",
-                    "{",
-                    "",
-                    {
-                      "text": "id",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    "\"",
-                    {
-                      "text": "minecraft:movement_speed",
-                      "color": "green"
-                    },
-                    "\"",
-                    ",",
-                    " ",
-                    "",
-                    {
-                      "text": "base",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    {
-                      "text": "0.25",
-                      "color": "gold"
-                    },
-                    {
-                      "text": "d",
-                      "color": "red"
-                    },
-                    "}",
                     "]"
                   ]
                 }
@@ -2392,6 +2392,76 @@
                   "text": "",
                   "extra": [
                     "[",
+                    "",
+                    "{",
+                    "",
+                    {
+                      "text": "id",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    "\"",
+                    {
+                      "text": "minecraft:movement_speed",
+                      "color": "green"
+                    },
+                    "\"",
+                    ",",
+                    " ",
+                    "",
+                    {
+                      "text": "base",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    {
+                      "text": "0.25",
+                      "color": "gold"
+                    },
+                    {
+                      "text": "d",
+                      "color": "red"
+                    },
+                    "}",
+                    ",",
+                    " ",
+                    "",
+                    "{",
+                    "",
+                    {
+                      "text": "id",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    "\"",
+                    {
+                      "text": "minecraft:max_health",
+                      "color": "green"
+                    },
+                    "\"",
+                    ",",
+                    " ",
+                    "",
+                    {
+                      "text": "base",
+                      "color": "aqua"
+                    },
+                    ":",
+                    " ",
+                    {
+                      "text": "30.0",
+                      "color": "gold"
+                    },
+                    {
+                      "text": "d",
+                      "color": "red"
+                    },
+                    "}",
+                    ",",
+                    " ",
                     "",
                     "{",
                     "",
@@ -2477,76 +2547,6 @@
                     " ",
                     {
                       "text": "0.0",
-                      "color": "gold"
-                    },
-                    {
-                      "text": "d",
-                      "color": "red"
-                    },
-                    "}",
-                    ",",
-                    " ",
-                    "",
-                    "{",
-                    "",
-                    {
-                      "text": "id",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    "\"",
-                    {
-                      "text": "minecraft:max_health",
-                      "color": "green"
-                    },
-                    "\"",
-                    ",",
-                    " ",
-                    "",
-                    {
-                      "text": "base",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    {
-                      "text": "30.0",
-                      "color": "gold"
-                    },
-                    {
-                      "text": "d",
-                      "color": "red"
-                    },
-                    "}",
-                    ",",
-                    " ",
-                    "",
-                    "{",
-                    "",
-                    {
-                      "text": "id",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    "\"",
-                    {
-                      "text": "minecraft:movement_speed",
-                      "color": "green"
-                    },
-                    "\"",
-                    ",",
-                    " ",
-                    "",
-                    {
-                      "text": "base",
-                      "color": "aqua"
-                    },
-                    ":",
-                    " ",
-                    {
-                      "text": "0.25",
                       "color": "gold"
                     },
                     {
