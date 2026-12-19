@@ -738,11 +738,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_random::random::shuffle",
-      "fingerprint": "19ad91f3976a7950"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_registry_fixtures::test_corpus::block_state",
       "fingerprint": "20fc71ac499d479b"
     },
