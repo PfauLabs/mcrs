@@ -44,7 +44,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin;
-use mcrs_minecraft_engine_shared::{OpList, Weather};
+use mcrs_minecraft_engine_shared::{OpList, WallClockStart, Weather};
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 
 pub struct DimCellsPlugin;
@@ -749,7 +749,7 @@ fn lend(worlds: &mut Worlds, cell: CellId) {
 
 struct Globals {
     game_time: GameTime,
-    wall_clock: WallClock,
+    wall_clock: Option<WallClock>,
     pause: GamePause,
     birth_clock: BirthClock,
     clocks: Option<WorldClocks>,
@@ -770,9 +770,8 @@ impl Globals {
         Self {
             game_time: host.get_resource::<GameTime>().copied().unwrap_or_default(),
             wall_clock: host
-                .get_resource::<WallClock>()
-                .copied()
-                .unwrap_or_default(),
+                .get_resource::<WallClockStart>()
+                .map(|start| start.now()),
             pause: host
                 .get_resource::<GamePause>()
                 .copied()

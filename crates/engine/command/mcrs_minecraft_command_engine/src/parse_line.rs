@@ -37,15 +37,25 @@ pub(crate) struct ParsedLine {
     pub(crate) player_run: Option<PlayerRun>,
 }
 
+pub(crate) struct CheckedLine {
+    pub(crate) source: SourceState,
+    pub(crate) signed_stages: Option<usize>,
+}
+
+pub(crate) fn wall_clock_message(clock: Res<WallClock>) -> PlayerMessage {
+    PlayerMessage {
+        timestamp: clock.unix_millis,
+    }
+}
+
 pub(crate) fn parse_line<S: CommandSet>(
     input: InMut<LineToParse>,
     context: CommandContext<S>,
     tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
-    clock: Res<WallClock>,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
-) -> Option<ParsedLine> {
+) -> Option<CheckedLine> {
     let LineToParse {
         player,
         line,
@@ -60,14 +70,7 @@ pub(crate) fn parse_line<S: CommandSet>(
     let graph = tree.graph();
     let source = context.source(&state).ok()?;
     let parse = scratch.parse(graph, line, 0, &source);
-    if let Err(error) = parse.command(graph) {
-        let (message, context) = mcrs_minecraft_command::error_feedback(line, &error);
-        for message in core::iter::once(message).chain(context) {
-            outbox.packets.extend(system_message(*player, &message));
-        }
-        return None;
-    }
-    let player_run = match packet {
+    let signed_stages = match packet {
         LinePacket::Command => None,
         LinePacket::Signed(signed) => {
             let stages = stages_before_root_redirect(&parse);
@@ -84,18 +87,20 @@ pub(crate) fn parse_line<S: CommandSet>(
                 outbox.packets.extend(system_message(*player, &refusal));
                 return None;
             }
-            Some(PlayerRun {
-                message: PlayerMessage {
-                    timestamp: clock.unix_millis,
-                },
-                stages,
-            })
+            Some(stages)
         }
     };
+    if let Err(error) = parse.command(graph) {
+        let (message, context) = mcrs_minecraft_command::error_feedback(line, &error);
+        for message in core::iter::once(message).chain(context) {
+            outbox.packets.extend(system_message(*player, &message));
+        }
+        return None;
+    }
     chain.copy_from(graph, &parse);
-    Some(ParsedLine {
+    Some(CheckedLine {
         source: state,
-        player_run,
+        signed_stages,
     })
 }
 

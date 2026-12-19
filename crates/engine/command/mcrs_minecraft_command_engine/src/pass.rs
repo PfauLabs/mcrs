@@ -3,7 +3,9 @@ use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, LinePacket, QueuedLine};
 use crate::executor::{Deferred, DimExecutor, has_health, settle};
-use crate::parse_line::{LineToParse, ParseSource, ParsedLine, PlayerRun, parse_line};
+use crate::parse_line::{
+    CheckedLine, LineToParse, ParseSource, ParsedLine, PlayerRun, parse_line, wall_clock_message,
+};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -13,9 +15,11 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::{Mut, World};
 use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
-    CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
+    CommandFailure, CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry,
+    RunningCommand,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::{
     CommandCompleted, CommandEnd, CommandHandoff, DimMail, ForeignPlayers, SourceState,
 };
@@ -155,13 +159,38 @@ impl Run<'_> {
             running.chain = chain;
         }
         settle(self.world);
-        match parsed {
-            Ok(source) => (line, source),
+        let checked = match parsed {
+            Ok(checked) => checked,
             Err(error) => {
                 tracing::error!("a command line did not parse: {error}");
-                (line, None)
+                None
             }
-        }
+        };
+        let Some(CheckedLine {
+            source,
+            signed_stages,
+        }) = checked
+        else {
+            return (line, None);
+        };
+        let player_run = match signed_stages {
+            None => None,
+            Some(stages) => match self.world.run_system_cached(wall_clock_message) {
+                Ok(message) => Some(PlayerRun { message, stages }),
+                Err(error) => {
+                    tracing::error!("a signed command line has no wall clock: {error}");
+                    let failure = system_message(player, &CommandFailure::failed().text());
+                    if let Some(mut messages) = self
+                        .world
+                        .get_resource_mut::<Messages<OutboundPlayerPacket>>()
+                    {
+                        messages.write_batch(failure);
+                    }
+                    return (line, None);
+                }
+            },
+        };
+        (line, Some(ParsedLine { source, player_run }))
     }
 
     fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {

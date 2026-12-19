@@ -23,7 +23,7 @@ pub fn count_game_tick(mut time: ResMut<GameTime>) {
     time.set_if_neq(next);
 }
 
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WallClock {
     pub unix_millis: u64,
 }

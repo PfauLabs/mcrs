@@ -13,13 +13,12 @@ use mcrs_minecraft_command_context::{
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
 };
-use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
 use mcrs_minecraft_engine_player_state::PlayerMotionSet;
-use mcrs_minecraft_engine_shared::{CommandTreePackets, DimInboxDrain};
+use mcrs_minecraft_engine_shared::{CommandTreePackets, DimInboxDrain, WallClockPlugin};
 use std::marker::PhantomData;
 
 pub struct CommandPlugin<S>(PhantomData<fn() -> S>);
@@ -38,6 +37,9 @@ impl<S> Default for CommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<WallClockPlugin>() {
+            app.add_plugins(WallClockPlugin);
+        }
         app.insert_resource(CommandTreeBuilder::<S>::default());
         app.init_resource::<CommandLimits>();
         app.add_observer(reject_illegal_command_line)
@@ -102,7 +104,6 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
-        app.init_resource::<WallClock>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)
