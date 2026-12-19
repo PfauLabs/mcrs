@@ -7,6 +7,7 @@ use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_damage::{DamageSet, Damaged, PendingHits};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 
 use crate::attack_counter::{reset_on_punch, start_counting};
 use crate::attack_knockback::{AttackKnockbacks, has_attack_knockbacks};
@@ -25,6 +26,7 @@ impl Plugin for PlayerAttackPlugin {
             .init_resource::<AttackKnockbacks>()
             .add_message::<OutboundPlayerPacket>()
             .add_message::<Damaged>()
+            .add_message::<BodyRequest>()
             .add_observer(start_counting)
             .add_observer(on_attack)
             .add_observer(reset_on_punch)

@@ -8,6 +8,7 @@ mod cause;
 mod entity_id;
 mod entity_uuid;
 mod keyed_stream;
+mod request_order;
 mod tile_key;
 mod writer_key;
 
@@ -17,6 +18,7 @@ pub use cause::Cause;
 pub use entity_id::EntityId;
 pub use entity_uuid::{EntityUuid, mix};
 pub use keyed_stream::KeyedStream;
+pub use request_order::RequestOrder;
 pub use tile_key::TILE_WIDTH;
 pub use tile_key::TileKey;
 pub use tile_key::floor_by_truncation;

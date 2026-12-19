@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::query::Has;
 use glam::DVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
@@ -8,14 +9,15 @@ use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_mob::EntityWrite;
-use mcrs_minecraft_engine_mob::EntityWrites;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
@@ -64,35 +66,39 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
     scene
 }
 
+fn impulse(target: Entity, writer: EntityUuid, impulse: DVec3) -> BodyRequest {
+    BodyRequest {
+        target,
+        order: RequestOrder::Keyed(WriterKey::Entity { key: writer }),
+        write: BodyWrite::Impulse(impulse),
+    }
+}
+
 fn write(scene: &mut TestScene, tick: u64, order: WriteOrder) {
-    let mut tiles: BTreeMap<TileKey, Vec<EntityUuid>> = BTreeMap::new();
-    for (_, state) in scene.states() {
-        let keys = tiles.entry(TileKey::at(state.body.position)).or_default();
-        if keys.len() < 3 {
-            keys.push(state.key);
+    let mut tiles: BTreeMap<TileKey, Vec<Entity>> = BTreeMap::new();
+    for (entity, state) in scene.states() {
+        let targets = tiles.entry(TileKey::at(state.body.position)).or_default();
+        if targets.len() < 3 {
+            targets.push(entity);
         }
     }
     let mut tasks = [Vec::new(), Vec::new()];
-    for keys in tiles.values() {
-        for (index, &target) in keys.iter().enumerate() {
+    for targets in tiles.values() {
+        for &target in targets {
             for (task, writes) in tasks.iter_mut().enumerate() {
                 let writer = EntityUuid::from_u128(u128::from(tick) << 64 | task as u128);
-                writes.push(EntityWrite {
-                    target,
-                    writer: WriterKey::Entity { key: writer },
-                    sequence: index as u32,
-                    effect: DVec3::new(0.1 / 3.0, 0.0, 0.07 * (task as f64 + 1.0)),
-                });
+                let effect = DVec3::new(0.1 / 3.0, 0.0, 0.07 * (task as f64 + 1.0));
+                writes.push(impulse(target, writer, effect));
             }
         }
     }
     if order == WriteOrder::Reverse {
         tasks.reverse();
     }
-    let mut writes = scene.app.world_mut().resource_mut::<EntityWrites>();
-    for write in tasks.into_iter().flatten() {
-        writes.push(write);
-    }
+    scene
+        .app
+        .world_mut()
+        .write_message_batch(tasks.into_iter().flatten());
 }
 
 fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
@@ -208,15 +214,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
     scene
         .app
         .world_mut()
-        .resource_mut::<EntityWrites>()
-        .push(EntityWrite {
-            target: before.key,
-            writer: WriterKey::Entity {
-                key: EntityUuid::from_u128(0),
-            },
-            sequence: 0,
-            effect,
-        });
+        .write_message(impulse(target, EntityUuid::from_u128(0), effect));
     scene.step();
     let after = scene.state(target).expect("the target stays");
     assert_eq!(

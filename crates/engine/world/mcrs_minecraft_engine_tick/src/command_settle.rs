@@ -8,5 +8,6 @@ pub enum SettleSet {
     Health,
     Hits,
     Report,
+    Body,
     Player,
 }

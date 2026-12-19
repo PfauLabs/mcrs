@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_damage::{CommandHits, Health, HealthRequest};
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_player_state::PlayerRequest;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::CommandSettle;
@@ -137,6 +138,9 @@ fn queued_requests(world: &World) -> bool {
             .is_some_and(|requests| !requests.is_empty())
         || world
             .get_resource::<Messages<PlayerRequest>>()
+            .is_some_and(|requests| !requests.is_empty())
+        || world
+            .get_resource::<Messages<BodyRequest>>()
             .is_some_and(|requests| !requests.is_empty())
 }
 

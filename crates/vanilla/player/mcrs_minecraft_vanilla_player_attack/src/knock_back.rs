@@ -8,13 +8,13 @@ use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_mob::{EntityWrite, EntityWrites, Mob};
+use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, MotionState};
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, WriterKey};
+use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, RequestOrder};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
@@ -65,14 +65,13 @@ pub(crate) fn knock_back(
     clock: Option<Res<BirthClock>>,
     players: Players,
     mobs: Query<(&MotionState, &Mob)>,
-    mut writes: Option<ResMut<EntityWrites>>,
+    mut bodies: MessageWriter<BodyRequest>,
     mut packets: MessageWriter<OutboundPlayerPacket>,
     mut sprint_stops: MessageWriter<PlayerRequest>,
     mut composed: Local<Vec<Composed>>,
 ) {
     let tick = birth_tick(clock.as_deref());
     composed.clear();
-    let mut sequence: u32 = 0;
     for hit in hits.read() {
         if hit.report.outcome == HitOutcome::Rejected {
             continue;
@@ -127,18 +126,12 @@ pub(crate) fn knock_back(
                     velocity: after,
                 }),
             }
-            if let Some(writes) = writes.as_deref_mut()
-                && after != before
-            {
-                writes.push(EntityWrite {
-                    target: state.key,
-                    writer: WriterKey::Entity {
-                        key: attack.attacker_uuid,
-                    },
-                    sequence,
-                    effect: after - before,
+            if after != before {
+                bodies.write(BodyRequest {
+                    target: hit.target,
+                    order: RequestOrder::Arrival,
+                    write: BodyWrite::Impulse(after - before),
                 });
-                sequence = sequence.wrapping_add(1);
             }
         }
         if attack.knockback.strength <= 0.0 {

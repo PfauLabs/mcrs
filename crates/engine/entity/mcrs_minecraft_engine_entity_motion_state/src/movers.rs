@@ -12,10 +12,20 @@ impl Movers {
         &self.0
     }
 
-    pub fn replace(&mut self, moved: impl IntoIterator<Item = Entity>) {
-        let sorted = &mut self.0;
-        sorted.clear();
-        sorted.extend(moved);
-        sorted.sort_unstable();
+    pub fn push(&mut self, entity: Entity) {
+        self.0.push(entity);
+    }
+
+    pub fn extend(&mut self, moved: impl IntoIterator<Item = Entity>) {
+        self.0.extend(moved);
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+
+    pub fn sort(&mut self) {
+        self.0.sort_unstable();
+        self.0.dedup();
     }
 }

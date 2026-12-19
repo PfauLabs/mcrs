@@ -10,12 +10,12 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 #[derive(Resource, Default)]
 pub(crate) struct MoverQueues(pub(crate) PassQueue<Vec<Entity>>);
 
-pub(crate) fn movers_pending(movers: Res<Movers>, queues: Res<MoverQueues>) -> bool {
-    !movers.entities().is_empty() || !queues.0.is_empty()
+pub(crate) fn movers_queued(queues: Res<MoverQueues>) -> bool {
+    !queues.0.is_empty()
 }
 
 pub(crate) fn collect_movers(mut movers: ResMut<Movers>, mut queues: ResMut<MoverQueues>) {
-    movers.replace(queues.0.drain());
+    movers.extend(queues.0.drain());
 }
 
 pub(crate) fn step_effects_pending(crowds: Res<CrowdCandidates>, expired: Res<Expired>) -> bool {

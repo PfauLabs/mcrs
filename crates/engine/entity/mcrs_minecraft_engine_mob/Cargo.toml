@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_mob"
-description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables"
+description = "The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the spawn request and the physics tables"
 version.workspace = true
 edition.workspace = true
 
@@ -20,8 +20,6 @@ mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_damage.workspace = true
-mcrs_minecraft_engine_damage.workspace = true
-mcrs_minecraft_engine_entity_motion_state.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_key.workspace = true

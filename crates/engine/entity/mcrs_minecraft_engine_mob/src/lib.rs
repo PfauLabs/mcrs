@@ -1,4 +1,3 @@
-mod entity_writes;
 mod mob_changes;
 mod mob_index;
 mod mob_plugin;
@@ -6,8 +5,6 @@ mod mob_spawn_request;
 mod mobs;
 mod physics_tables;
 
-pub use entity_writes::EntityWrite;
-pub use entity_writes::EntityWrites;
 pub use mob_changes::MobChanges;
 pub use mob_changes::Spawned;
 pub use mob_changes::Swung;

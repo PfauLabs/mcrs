@@ -10,11 +10,11 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::{MotionState, Movers};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_engine_tick::{BirthClock, PaceEdit, TickPace};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -679,5 +679,62 @@ fn a_hit_on_another_pig_between_two_hits_keeps_the_composed_knockback() {
     assert!(
         between.abs_diff_eq(adjacent, 1.0E-9),
         "the second knockback starts from the velocity after the first: {between} != {adjacent}"
+    );
+}
+
+#[test]
+fn a_knockback_in_a_frozen_tick_moves_the_velocity_and_reaches_the_viewers() {
+    let mut arena = Arena::start();
+    arena.set_mode(arena.alice_player, GameMode::Survival);
+    let near = DVec3::new(6.5, 64.0, 10.5);
+    let (pig, id) = arena.summon_pig(near, Summoned::Ai);
+    let mut pace = TickPace::new(20);
+    pace.edit(PaceEdit::Freeze);
+    pace.begin_tick();
+    arena.server.app.insert_resource(pace);
+    let _ = arena.server.ticks_all(2);
+    let body = |arena: &mut Arena| arena.server.world().get::<MotionState>(pig).unwrap().0.body;
+    let before = body(&mut arena);
+
+    arena.server.queue(
+        arena.alice,
+        &ServerboundAttack {
+            entity_id: VarInt(id),
+        },
+    );
+    let session = arena.server.session_of(arena.bob).unwrap();
+    let mut seen = Vec::new();
+    let mut listed = false;
+    for _ in 0..3 {
+        seen.extend(sent_to(session, arena.server.ticks_all(1)));
+        listed |= (arena.server.world().resource::<Movers>().entities()).contains(&pig);
+    }
+
+    let after = body(&mut arena);
+    assert_eq!(
+        after.position, before.position,
+        "the frozen pig does not step"
+    );
+    assert_ne!(
+        after.velocity, before.velocity,
+        "ATK-KB-005: the knockback applies"
+    );
+    assert!(listed, "the knocked pig is a mover of its tick");
+    let pushed = decoded::<ClientboundSetEntityMotion>(&seen)
+        .into_iter()
+        .find(|motion| motion.entity_id.0 == id)
+        .expect("the viewer sees the knockback of the pig")
+        .velocity
+        .0;
+    let alice = arena
+        .server
+        .world()
+        .get::<Transform>(arena.alice_player)
+        .unwrap()
+        .translation;
+    let away = (near - alice).with_y(0.0).normalize() * DEFAULT_KNOCKBACK;
+    assert!(
+        pushed.with_y(0.0).abs_diff_eq(away, 1.0E-4),
+        "ATK-KB-005: the frozen tick sends the undamped knockback: {pushed} != {away}"
     );
 }

@@ -3,22 +3,32 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_body_grid::BodyGrid;
-
+use mcrs_minecraft_engine_damage::DamageSet;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionEffects;
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_tick::CommandSettle;
+use mcrs_minecraft_engine_tick::SettleSet;
+use mcrs_minecraft_engine_tick::TickSet;
 
 use crate::CrowdCandidates;
 use crate::Expired;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::rebuild_pending;
+use crate::body_requests::apply_body_requests;
+use crate::body_requests::clear_movers;
+use crate::body_requests::has_body_requests;
+use crate::body_requests::movers_listed;
+use crate::body_requests::sort_movers;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
-use crate::motion_collection::movers_pending;
+use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,6 +42,7 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<BodyGrid>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
+        app.add_message::<BodyRequest>();
         app.configure_sets(
             FixedUpdate,
             (MotionRelease, MotionSteps, MotionEffects)
@@ -47,11 +58,58 @@ impl Plugin for MotionPassPlugin {
                     .after(MotionRelease)
                     .before(MotionSteps),
                 (
-                    collect_movers.run_if(movers_pending),
+                    collect_movers.run_if(movers_queued),
                     collect_step_effects.run_if(step_effects_pending),
                 )
                     .in_set(MotionEffects),
             ),
         );
+        add_body_requests(app);
     }
+}
+
+fn add_body_requests(app: &mut App) {
+    app.configure_sets(
+        FixedUpdate,
+        (
+            BodySet::PacketRequests
+                .after(DamageSet::PacketReport)
+                .before(DamageSet::Count)
+                .before(MotionPass),
+            BodySet::Requests
+                .in_set(TickSet::WorldWrite)
+                .after(DamageSet::Report)
+                .after(MotionPass),
+        ),
+    );
+    app.add_systems(
+        FixedUpdate,
+        (
+            clear_movers
+                .run_if(movers_listed)
+                .in_set(TickSet::DomainInput)
+                .before(BodySet::PacketRequests),
+            apply_body_requests
+                .run_if(has_body_requests)
+                .in_set(BodySet::PacketRequests),
+            apply_body_requests
+                .run_if(has_body_requests)
+                .in_set(BodySet::Requests),
+            sort_movers
+                .run_if(movers_listed)
+                .in_set(TickSet::WorldWrite)
+                .after(BodySet::Requests)
+                .after(MotionEffects),
+        ),
+    );
+    app.configure_sets(
+        CommandSettle,
+        BodySet::PacketRequests.in_set(SettleSet::Body),
+    );
+    app.add_systems(
+        CommandSettle,
+        apply_body_requests
+            .run_if(has_body_requests)
+            .in_set(BodySet::PacketRequests),
+    );
 }
