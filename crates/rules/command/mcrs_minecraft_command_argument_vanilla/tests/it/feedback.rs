@@ -12,7 +12,7 @@ fn an_error_shows_the_ten_characters_before_it() {
         ArgumentError::Keyword(KeywordError::GameModeInvalid(Span::new(9, 16))),
         16,
     );
-    let [message, _] = error_feedback(input, &error);
+    let (message, _) = error_feedback(input, &error);
     assert_eq!(
         message,
         Text::translate("argument.gamemode.invalid", vec!["creativ".into()]).color(Color::RED)
@@ -35,7 +35,7 @@ fn an_error_shows_the_ten_characters_before_it() {
             ArgumentError::Coordinates(CoordinatesError::PosMixed),
             position,
         );
-        let [_, context] = error_feedback(input, &error);
+        let (_, context) = error_feedback(input, &error);
         let mut expected = before.into_text();
         if let Some(rest) = rest {
             expected = expected.add_child(rest.color(Color::RED).underlined());
@@ -48,6 +48,6 @@ fn an_error_shows_the_ten_characters_before_it() {
             )
             .color(Color::GRAY)
             .on_click_suggest_command(format!("/{input}"));
-        assert_eq!(context, expected, "{input} at {position}");
+        assert_eq!(context, Some(expected), "{input} at {position}");
     }
 }
