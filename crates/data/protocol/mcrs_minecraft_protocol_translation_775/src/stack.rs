@@ -14,14 +14,16 @@ use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 
-use mcrs_minecraft_protocol_translation_core::Cursor;
+use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Domain;
+use mcrs_minecraft_protocol_translation_core::Editor;
+use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
-use mcrs_minecraft_protocol_translation_core::Mark;
+use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Registry;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::read_var_int;
 
 use crate::body;
 use crate::data::DEFAULT_PATCHES;
@@ -30,8 +32,10 @@ use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
 use mcrs_minecraft_protocol_translation_776::DefaultPatch;
 use mcrs_minecraft_protocol_translation_776::stack::{
-    AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
-    splice_stack,
+    AdvancementPosition, StackForm, StackRules, Stacks, TagForm,
+};
+use mcrs_minecraft_protocol_translation_776::stack_edit::{
+    StackSplice, splice_required, splice_stack,
 };
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
@@ -48,24 +52,27 @@ pub static RULES_775: StackRules = StackRules {
     hovers: &body::HOVERS,
 };
 
-pub fn down(stacks: &mut Stacks<'_>, cursor: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    let mut probe = cursor.rest();
+pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let mut probe = editor.rest();
     scan_wire(&SHAPES_776, &mut probe, &mut |_, _| {}, &mut |_| {})
         .map_err(TranslateError::from)?;
-    translate(Hop::Down, StackForm::Stack, stacks, cursor)
+    translate(Hop::Down, StackForm::Stack, stacks, editor)
 }
 
 pub fn template_down(
     stacks: &mut Stacks<'_>,
-    cursor: &mut Cursor<'_, '_>,
+    editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    translate(Hop::Down, StackForm::Template, stacks, cursor)
+    translate(Hop::Down, StackForm::Template, stacks, editor)
 }
 
-pub fn up(stacks: &mut Stacks<'_>, cursor: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    let start = cursor.mark();
-    translate(Hop::Up, StackForm::Stack, stacks, cursor)?;
-    let mut rest = cursor.written_since(start);
+pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let stack = editor.span(|editor| translate(Hop::Up, StackForm::Stack, stacks, editor))?;
+    editor.check(&stack, whole_stack)
+}
+
+fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
+    let mut rest = bytes;
     scan_wire(&SHAPES_776, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
     if rest.is_empty() {
         Ok(())
@@ -76,13 +83,20 @@ pub fn up(stacks: &mut Stacks<'_>, cursor: &mut Cursor<'_, '_>) -> Result<(), Tr
 
 fn required_down(
     stacks: &mut Stacks<'_>,
-    cursor: &mut Cursor<'_, '_>,
+    editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    splice_required(stacks, &DEFAULT_PATCHES, cursor, scratch, |core, input| {
-        let mut splice = Splice::new(Hop::Down, core);
-        SHAPES_776.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
-    })
+    splice_required(
+        stacks,
+        &DEFAULT_PATCHES,
+        &SHAPES_776,
+        editor,
+        scratch,
+        |core, input| {
+            let mut splice = Splice::new(Hop::Down, core);
+            SHAPES_776.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
+        },
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -106,8 +120,8 @@ enum Section {
 }
 
 #[derive(Clone, Copy)]
-struct Count {
-    mark: Mark,
+struct Count<'a> {
+    mark: Part<'a, ()>,
     cuts: u32,
     section: Section,
 }
@@ -122,30 +136,32 @@ fn translate(
     hop: Hop,
     form: StackForm,
     stacks: &mut Stacks<'_>,
-    cursor: &mut Cursor<'_, '_>,
+    editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let (table, shapes): (&'static [DefaultPatch], _) = match hop {
-        Hop::Down => (&DEFAULT_PATCHES, SHAPES_776),
-        Hop::Up => (&[], SHAPES_775),
+        Hop::Down => (&DEFAULT_PATCHES, &SHAPES_776),
+        Hop::Up => (&[], &SHAPES_775),
     };
-    let mut core = StackSplice::new(stacks, table, cursor);
-    splice_stack(&mut core, form, |core, input| {
+    let mut rest = editor.rest();
+    let mut core = StackSplice::new(stacks, table, editor, rest);
+    splice_stack(&mut core, form, &mut rest, |core, input| {
         let mut splice = Splice::new(hop, core);
         shapes.patch(input, STACK_COMPONENTS_LEVEL, &mut splice)
-    })
+    })?;
+    editor.read_to(rest).map(drop)
 }
 
-struct Splice<'s, 'c, 'a, 'o> {
-    core: &'s mut StackSplice<'c, 'a, 'o>,
+struct Splice<'s, 'c, 'a, 'e> {
+    core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Hop,
     dropped: Option<Token<'a>>,
-    taken: Option<Mark>,
+    taken: Option<&'a [u8]>,
     cuts: u32,
     held: Option<Held<'a>>,
 }
 
-impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
-    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'o>) -> Self {
+impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
+    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self {
             core,
             hop,
@@ -206,16 +222,18 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
         };
         let attributes = self.registry(ATTRIBUTE)?;
         let at = *input;
-        let listed = read_var_int(input).map_err(|error| self.core.fail(error))?;
-        self.core.flush(at)?;
-        let mark = self.core.cursor().mark();
-        self.core.flush(input)?;
+        let listed = VarInt::decode(input)
+            .map_err(|_| self.core.fail(MALFORMED))?
+            .0;
+        let count = self.core.field(at, input)?;
         let inner = level.saturating_add(1);
         let mut kept: u32 = 0;
         for _ in 0..listed {
             let start = *input;
             let mut peek = *input;
-            let attribute = read_var_int(&mut peek).map_err(|error| self.core.fail(error))?;
+            let attribute = VarInt::decode(&mut peek)
+                .map_err(|_| self.core.fail(MALFORMED))?
+                .0;
             let known = u32::try_from(attribute)
                 .ok()
                 .and_then(|id| attributes.get(id))
@@ -225,15 +243,14 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
                 kept = kept.saturating_add(1);
             } else {
                 walk.value(*item, input, inner, &mut CheckOnly)?;
-                self.core.replace(start, input, &[])?;
+                self.core.remove(start, input)?;
                 self.core.count_drops(1);
             }
         }
         if i64::from(kept) == i64::from(listed) {
             return Ok(());
         }
-        let written = self.core.cursor().set_var_int(mark, kept);
-        written.map_err(|error| self.core.fail(error))
+        self.core.recount(count, kept)
     }
 
     fn block_entity(
@@ -245,7 +262,9 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
     ) -> Result<(), ShapeError> {
         let types = self.registry(BLOCK_ENTITY_TYPE)?;
         let mut peek = *input;
-        let id = read_var_int(&mut peek).map_err(|error| self.core.fail(error))?;
+        let id = VarInt::decode(&mut peek)
+            .map_err(|_| self.core.fail(MALFORMED))?
+            .0;
         let known = u32::try_from(id)
             .ok()
             .and_then(|id| types.get(id))
@@ -260,9 +279,7 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
             return Err(self.core.fail(TranslateError::Internal));
         };
         walk.value(root, input, level, &mut CheckOnly)?;
-        self.core.skip(input)?;
-        let discarded = self.core.cursor().discard(start);
-        discarded.map_err(|error| self.core.fail(error))?;
+        self.core.remove(start, input)?;
         self.cuts = self.cuts.saturating_add(1);
         self.core.count_drops(1);
         Ok(())
@@ -286,7 +303,7 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Count;
+    type Mark = Count<'a>;
 
     fn entry(
         &mut self,
@@ -321,8 +338,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             .ok()
             .is_some_and(|id| self.special(ComponentType(id)) == Some(Special::BlockEntity));
         if taken {
-            self.core.flush(token.at)?;
-            self.taken = Some(self.core.cursor().mark());
+            self.taken = Some(token.at);
         }
         self.core.retarget(source, target, token)?;
         Ok(Patch::Keep(raw))
@@ -354,9 +370,12 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         }
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Count, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Count<'a>, ShapeError> {
         let mut listed = count.at;
-        let empty = read_var_int(&mut listed).map_err(|error| self.core.fail(error))? == 0;
+        let empty = VarInt::decode(&mut listed)
+            .map_err(|_| self.core.fail(MALFORMED))?
+            .0
+            == 0;
         let section = match self.held {
             Some(held) if !held.empty && core::ptr::eq(held.rest, count.at) => Section::Removals,
             _ => Section::Values,
@@ -373,7 +392,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         })
     }
 
-    fn recount(&mut self, count: Count, kept: u32) -> Result<(), ShapeError> {
+    fn recount(&mut self, count: Count<'a>, kept: u32) -> Result<(), ShapeError> {
         let kept = match count.section {
             Section::Removals => kept,
             Section::Values => {
@@ -394,7 +413,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         if !marker {
             self.core.count_drops(1);
         }
-        self.core.replace(from, to, &[])
+        self.core.remove(from, to)
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {

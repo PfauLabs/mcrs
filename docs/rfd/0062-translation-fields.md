@@ -21,8 +21,8 @@ The maintainer decided these points:
 - The chain runner moves from the top crate to the core. This RFD does not describe that move. A
   later section or RFD describes it.
 
-The text marks each other choice as "proposed". Steps 1 and 2 of the migration are built.
-Amendment 1 gives the names and the changes of that build.
+The text marks each other choice as "proposed". All five steps of the migration are built.
+Amendment 1 gives the names and the changes of that build. The code has no positional cursor.
 
 ## Problem
 
@@ -138,8 +138,8 @@ This RFD does not yet give a form for these items of RFD 61: `nbt_strings`, `hol
 `trim_pattern_holder`, `rest`, the free function `entry` and `Records::packet`. Open question 3 asks
 about them.
 
-RFD 61 keeps the lazy copy of unread bytes, `length`, `Records::rewrite`, the body over an empty
-input, the scratch buffer rule, the allocation rule and the error model.
+RFD 61 keeps the lazy copy of unread bytes, `length`, the body over an empty input, the scratch
+buffer rule, the allocation rule and the error model. `Records::edit` replaces `Records::rewrite`.
 
 ## Migration (proposed)
 
@@ -162,7 +162,7 @@ would add about 150 call sites for a second conversion.
 
 ## Tests (proposed)
 
-- A property test in `tests/it/cursor.rs` of the core adds a set of edits in each order. The output
+- A property test in `tests/it/editor.rs` of the core adds a set of edits in each order. The output
   is the same for each order, except the order of inserts at one offset. Until step 5, the output
   for disjoint edits also equals the output of the positional cursor.
 - One table test covers absorption by scope and by content, inserts at the ends of a replaced
@@ -299,6 +299,28 @@ The agent built step 4 with these additions.
     capture, 62032 bytes, for 200 rounds in a release build. The best time per chunk is 6.09 µs on
     the positional cursor and 6.87 µs on the field editor. The field form is about 13 % slower.
     The machine was not idle, so the numbers are noisy. The warm allocation tests stay at zero.
+
+The agent built step 5 with these additions.
+
+24. **Hop 775.** Hop 775 runs each rule on the field editor. A packet that the rule builds from
+    values is a record over an empty input. The rule inserts each value after `here`.
+25. **Deleted items.** Step 5 deletes `Cursor`, `At`, `Mark`, the free decoders of the core,
+    `Records::packet` and `Records::rewrite`. It also deletes the positional forms of `Hovers`,
+    `map_claim`, `map_section_updates` and the twins of point 21. `Records::copy` stays. It writes
+    the id and the body with no cursor.
+26. **Names.** Each field form takes the name of its deleted twin. The core has `Hovers::rewrite`,
+    `Hovers::packet`, `Hovers::text`, `Hovers::optional_text`, `Hovers::map_item_data`,
+    `Hovers::player_chat`, `entry`, `map_claim_with` and `map_section_updates`. Hop 776 has the
+    item rules of the clientbound packets, `command_nodes`, `argument_properties`, `entity_value`,
+    `particle_options` and `map_sound`. No `edit_` prefix stays.
+27. **Stack rules.** `StackRules` holds the field forms of the stack walks, the component map, the
+    tag form, the position of the advancement display and the `Hovers` of the hop. Hop 776 gives
+    `RULES_776`. The stack walk of 775 makes a `StackSplice` over its editor. It calls
+    `splice_stack` and `splice_required` of 776 with the shapes of 775.
+28. **Decoders.** A rule that reads a value outside the editor uses `Decode` of the wire crate. It
+    changes the decode error to `MALFORMED`.
+29. **Tests.** The property test compares the field editor with a sequential model of the edits.
+    The stack test of 776 asserts again that a missing mapping truncates the record.
 
 ## References
 

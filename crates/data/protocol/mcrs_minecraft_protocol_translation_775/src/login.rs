@@ -15,7 +15,9 @@ pub(crate) fn down(
 ) -> Result<bool, TranslateError> {
     if id == v776::login_clientbound::LOGIN_DISCONNECT {
         let target = v775::login_clientbound::LOGIN_DISCONNECT;
-        let Some(degraded) = HOVERS.rewrite(out, target, TextPacket::JsonText, body)? else {
+        let Some(degraded) =
+            HOVERS.rewrite(out, &mut state.edits, target, TextPacket::JsonText, body)?
+        else {
             return Ok(false);
         };
         state.count_degraded(degraded);

@@ -1,8 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState,
-    TranslateError,
+    Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState, TranslateError,
 };
 
 const KIND_MASK: u8 = 0x03;
@@ -72,7 +71,7 @@ pub(crate) fn down(
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
     let written = out.edit(&mut edits, target::COMMANDS, body, |e| {
-        edit_command_nodes(e, |e| parser(hop, state, e))
+        command_nodes(e, |e| parser(hop, state, e))
     });
     session.edits = edits;
     written.map(|()| true)
@@ -154,12 +153,12 @@ fn properties<'a>(
             if mapped != id {
                 e.replace(field, &VarInt(mapped))?;
             }
-            edit_argument_properties(e, id)
+            argument_properties(e, id)
         }
     }
 }
 
-fn edit_command_nodes<'a>(
+pub fn command_nodes<'a>(
     e: &mut Editor<'a, '_>,
     mut parser: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
 ) -> Result<(), TranslateError> {
@@ -187,10 +186,10 @@ fn edit_command_nodes<'a>(
     Ok(())
 }
 
-fn edit_argument_properties(e: &mut Editor<'_, '_>, id: i32) -> Result<(), TranslateError> {
+pub fn argument_properties(e: &mut Editor<'_, '_>, id: i32) -> Result<(), TranslateError> {
     match id {
-        FLOAT | INTEGER => edit_ranged(e, 4),
-        DOUBLE | LONG => edit_ranged(e, 8),
+        FLOAT | INTEGER => ranged(e, 4),
+        DOUBLE | LONG => ranged(e, 8),
         STRING => e.read::<VarInt>().map(drop),
         ENTITY | SCORE_HOLDER => e.bytes(1).map(drop),
         TIME => e.bytes(4).map(drop),
@@ -198,53 +197,8 @@ fn edit_argument_properties(e: &mut Editor<'_, '_>, id: i32) -> Result<(), Trans
     }
 }
 
-fn edit_ranged(e: &mut Editor<'_, '_>, width: usize) -> Result<(), TranslateError> {
+fn ranged(e: &mut Editor<'_, '_>, width: usize) -> Result<(), TranslateError> {
     let flags = *e.read::<u8>()?.value();
     let bounds = (flags & 1) + ((flags >> 1) & 1);
     e.bytes(usize::from(bounds) * width).map(drop)
-}
-
-pub fn command_nodes<'a, 'o>(
-    c: &mut Cursor<'a, 'o>,
-    mut parser: impl FnMut(&mut Cursor<'a, 'o>) -> Result<(), TranslateError>,
-) -> Result<(), TranslateError> {
-    let nodes = c.var_int()?;
-    for _ in 0..nodes {
-        let [flags] = c.array()?;
-        let children = c.var_int()?;
-        for _ in 0..children {
-            c.var_int()?;
-        }
-        if flags & HAS_REDIRECT != 0 {
-            c.var_int()?;
-        }
-        let kind = flags & KIND_MASK;
-        if kind == KIND_LITERAL || kind == KIND_ARGUMENT {
-            c.string()?;
-        }
-        if kind == KIND_ARGUMENT {
-            parser(c)?;
-        }
-        if flags & HAS_SUGGESTIONS != 0 {
-            c.string()?;
-        }
-    }
-    Ok(())
-}
-
-pub fn argument_properties(c: &mut Cursor<'_, '_>, id: i32) -> Result<(), TranslateError> {
-    match id {
-        FLOAT | INTEGER => ranged(c, 4),
-        DOUBLE | LONG => ranged(c, 8),
-        STRING => c.var_int().map(drop),
-        ENTITY | SCORE_HOLDER => c.bytes(1).map(drop),
-        TIME => c.bytes(4).map(drop),
-        _ => Ok(()),
-    }
-}
-
-fn ranged(c: &mut Cursor<'_, '_>, width: usize) -> Result<(), TranslateError> {
-    let [flags] = c.array()?;
-    let bounds = (flags & 1) + ((flags >> 1) & 1);
-    c.bytes(usize::from(bounds) * width).map(drop)
 }

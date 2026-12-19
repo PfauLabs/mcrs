@@ -57,11 +57,15 @@ type Walk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateErro
 fn walked(remaps: &Remaps, walk: Walk, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
     let mut dropped = 0;
     let mut out = Vec::new();
-    Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
+    let written = Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
         walk(&mut Stacks::new(remaps, &[], &mut dropped), e)?;
         assert!(e.rest().is_empty());
         Ok(())
-    })?;
+    });
+    if written.is_err() {
+        assert!(out.is_empty());
+    }
+    written?;
     Ok((out.split_off(5), dropped))
 }
 

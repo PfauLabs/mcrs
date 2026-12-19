@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_translation_775::{down, up};
 use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Frame, HolderId, HopContext, Phase, Records, Schema, SessionState, Settings,
+    Editor, Edits, Frame, HolderId, HopContext, Phase, Records, Schema, SessionState, Settings,
     TranslateError,
 };
 
@@ -140,18 +140,21 @@ fn run(
     hop: &HopContext,
     holders: &[HolderId],
     input: &[u8],
-    walk: fn(&mut Stacks<'_>, &mut Cursor<'_, '_>) -> Result<(), TranslateError>,
+    walk: fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>,
     remaps: fn(&HopContext) -> &mcrs_minecraft_protocol_translation_core::Remaps,
 ) -> (Result<Vec<u8>, TranslateError>, u64) {
     let mut dropped = 0;
     let mut out = Vec::new();
     let mut stacks = Stacks::new(remaps(hop), holders, &mut dropped);
-    let mut cursor = Cursor::new(input, &mut out);
-    let result = walk(&mut stacks, &mut cursor).map(|()| {
-        cursor.mark();
-        assert!(cursor.rest().is_empty());
+    let result = Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
+        walk(&mut stacks, e)?;
+        assert!(e.rest().is_empty());
+        Ok(())
     });
-    (result.map(|()| out), dropped)
+    (
+        result.map(|()| out.get(5..).unwrap_or_default().to_vec()),
+        dropped,
+    )
 }
 
 fn stack_down(input: &[u8], holders: &[HolderId]) -> (Vec<u8>, u64) {

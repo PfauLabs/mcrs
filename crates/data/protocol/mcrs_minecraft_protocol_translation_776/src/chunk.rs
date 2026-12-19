@@ -11,7 +11,7 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Domain, Editor, HopContext, Malformed, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
-    TranslateError, copy_biomes, map_block_states, take,
+    TranslateError, copy_biomes, map_block_states,
 };
 
 use crate::block_entity;
@@ -112,7 +112,11 @@ fn level_chunk(
     let mut input = *data.value();
     sections.clear();
     while !input.is_empty() {
-        sections.extend_from_slice(take(&mut input, SECTION_COUNTS_BYTES)?);
+        let (counts, rest) = input
+            .split_at_checked(SECTION_COUNTS_BYTES)
+            .ok_or_else(malformed)?;
+        input = rest;
+        sections.extend_from_slice(counts);
         block_states(&mut input, sections, states, width)?;
         copy_biomes(&mut input, sections)?;
     }
@@ -149,13 +153,16 @@ fn direct_block_states(
     if declared > MAX_DIRECT_BITS {
         return Err(malformed());
     }
-    take(input, 1)?;
+    *input = input.get(1..).ok_or_else(malformed)?;
     let source_per_long = usize::try_from(u64::BITS / declared).map_err(|_| malformed())?;
     let longs = CELLS
         .checked_add(source_per_long.saturating_sub(1))
         .and_then(|cells| cells.checked_div(source_per_long))
         .ok_or_else(malformed)?;
-    let words = take(input, longs.checked_mul(WORD_BYTES).ok_or_else(malformed)?)?;
+    let (words, rest) = input
+        .split_at_checked(longs.checked_mul(WORD_BYTES).ok_or_else(malformed)?)
+        .ok_or_else(malformed)?;
+    *input = rest;
     let mask = (1u64 << declared) - 1;
     let target_per_long = usize::try_from(
         u64::BITS

@@ -3,13 +3,13 @@ use std::collections::{HashMap, HashSet};
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::bytes::BytesMut;
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{ConnectionState, PacketSide};
 
-use crate::cursor::{read_var_int, take};
 use crate::data::ids::v778::{
     configuration_clientbound, configuration_serverbound, login_clientbound, login_serverbound,
     play_clientbound, play_serverbound,
@@ -232,23 +232,22 @@ impl Dimensions {
     }
 
     pub fn enter_login(&mut self, body: &[u8]) -> Result<(), TranslateError> {
-        let mut input = body;
-        take(&mut input, LOGIN_HEAD_BYTES)?;
+        let mut input = body.get(LOGIN_HEAD_BYTES..).ok_or(MALFORMED)?;
         for _ in 0..length(&mut input)? {
             let name = length(&mut input)?;
-            take(&mut input, name)?;
+            input = input.get(name..).ok_or(MALFORMED)?;
         }
         for _ in 0..LOGIN_LIMITS {
-            read_var_int(&mut input)?;
+            VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
         }
-        take(&mut input, LOGIN_FLAGS)?;
-        self.enter(read_var_int(&mut input)?);
+        input = input.get(LOGIN_FLAGS..).ok_or(MALFORMED)?;
+        self.enter(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0);
         Ok(())
     }
 
     pub fn enter_respawn(&mut self, body: &[u8]) -> Result<(), TranslateError> {
         let mut input = body;
-        self.enter(read_var_int(&mut input)?);
+        self.enter(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0);
         Ok(())
     }
 
@@ -275,7 +274,7 @@ impl Dimensions {
 }
 
 fn length(input: &mut &[u8]) -> Result<usize, TranslateError> {
-    usize::try_from(read_var_int(input)?).map_err(|_| MALFORMED)
+    usize::try_from(VarInt::decode(input).map_err(|_| MALFORMED)?.0).map_err(|_| MALFORMED)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,12 +1,12 @@
 use alloc::vec::Vec;
 use core::mem;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
-    read_array, read_var_int,
+    Editor, Edits, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -79,29 +79,29 @@ fn burst_packets(
     excess: &mut usize,
 ) -> Result<(), TranslateError> {
     let mut input = edits.apply(body, particle_bytes, |e| {
-        edit_particle(stacks, e)?;
+        particle(stacks, e)?;
         let tail = e.read_to(&[])?;
         e.remove(&tail)?;
         Ok(tail.bytes())
     })?;
-    let [limiter, always] = read_array(&mut input)?;
+    let [limiter, always] = <[u8; 2]>::decode(&mut input).map_err(|_| MALFORMED)?;
     let at = [
-        f64::from_be_bytes(read_array(&mut input)?),
-        f64::from_be_bytes(read_array(&mut input)?),
-        f64::from_be_bytes(read_array(&mut input)?),
+        f64::decode(&mut input).map_err(|_| MALFORMED)?,
+        f64::decode(&mut input).map_err(|_| MALFORMED)?,
+        f64::decode(&mut input).map_err(|_| MALFORMED)?,
     ];
     let spread = [
-        f32::from_be_bytes(read_array(&mut input)?),
-        f32::from_be_bytes(read_array(&mut input)?),
-        f32::from_be_bytes(read_array(&mut input)?),
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
     ];
     let speeds = [
-        f32::from_be_bytes(read_array(&mut input)?),
-        f32::from_be_bytes(read_array(&mut input)?),
-        f32::from_be_bytes(read_array(&mut input)?),
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
+        f32::decode(&mut input).map_err(|_| MALFORMED)?,
     ];
-    let count = read_var_int(&mut input)?;
-    let mode = read_var_int(&mut input)?;
+    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let mode = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
@@ -163,33 +163,33 @@ pub enum ParticleOptions {
 }
 
 pub fn particle_options(
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     options: ParticleOptions,
 ) -> Result<(), TranslateError> {
     match options {
-        ParticleOptions::Fixed(len) => c.bytes(len).map(drop),
-        ParticleOptions::VarInt => c.var_int().map(drop),
+        ParticleOptions::Fixed(len) => e.bytes(len).map(drop),
+        ParticleOptions::VarInt => e.read::<VarInt>().map(drop),
         ParticleOptions::Vibration => {
-            match c.var_int()? {
+            match e.read::<VarInt>()?.value().0 {
                 0 => {
-                    c.bytes(8)?;
+                    e.bytes(8)?;
                 }
                 1 => {
-                    c.var_int()?;
-                    c.bytes(4)?;
+                    e.read::<VarInt>()?;
+                    e.bytes(4)?;
                 }
                 _ => return Err(MALFORMED),
             }
-            c.var_int().map(drop)
+            e.read::<VarInt>().map(drop)
         }
         ParticleOptions::Trail => {
-            c.bytes(28)?;
-            c.var_int().map(drop)
+            e.bytes(28)?;
+            e.read::<VarInt>().map(drop)
         }
     }
 }
 
-pub(crate) fn edit_particle(
+pub(crate) fn particle(
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
@@ -202,7 +202,7 @@ pub(crate) fn edit_particle(
         newer::YELLOW_POPLAR_LEAVES => YELLOW_POPLAR,
         _ => {
             e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
-            return edit_options(stacks, id, e);
+            return options(stacks, id, e);
         }
     };
     let tinted = i32::try_from(older::TINTED_LEAVES).map_err(|_| TranslateError::Internal)?;
@@ -210,11 +210,7 @@ pub(crate) fn edit_particle(
     e.insert(&read, &RawBytes(&colour.to_be_bytes()))
 }
 
-fn edit_options(
-    stacks: &mut Stacks<'_>,
-    id: u32,
-    e: &mut Editor<'_, '_>,
-) -> Result<(), TranslateError> {
+fn options(stacks: &mut Stacks<'_>, id: u32, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let down = stacks.remaps();
     match id {
         newer::BLOCK
@@ -229,31 +225,16 @@ fn edit_options(
         | newer::ENTITY_EFFECT
         | newer::TINTED_LEAVES
         | newer::FLASH
-        | newer::SCULK_CHARGE => e.bytes(4).map(drop),
+        | newer::SCULK_CHARGE => particle_options(e, ParticleOptions::Fixed(4)),
         newer::GEYSER_BASE
         | newer::GEYSER_POOF
         | newer::DUST
         | newer::EFFECT
-        | newer::INSTANT_EFFECT => e.bytes(8).map(drop),
-        newer::DUST_COLOR_TRANSITION => e.bytes(12).map(drop),
-        newer::SHRIEK => e.read::<VarInt>().map(drop),
-        newer::VIBRATION => {
-            match e.read::<VarInt>()?.value().0 {
-                0 => {
-                    e.bytes(8)?;
-                }
-                1 => {
-                    e.read::<VarInt>()?;
-                    e.bytes(4)?;
-                }
-                _ => return Err(MALFORMED),
-            }
-            e.read::<VarInt>().map(drop)
-        }
-        newer::TRAIL => {
-            e.bytes(28)?;
-            e.read::<VarInt>().map(drop)
-        }
+        | newer::INSTANT_EFFECT => particle_options(e, ParticleOptions::Fixed(8)),
+        newer::DUST_COLOR_TRANSITION => particle_options(e, ParticleOptions::Fixed(12)),
+        newer::SHRIEK => particle_options(e, ParticleOptions::VarInt),
+        newer::VIBRATION => particle_options(e, ParticleOptions::Vibration),
+        newer::TRAIL => particle_options(e, ParticleOptions::Trail),
         _ => Ok(()),
     }
 }

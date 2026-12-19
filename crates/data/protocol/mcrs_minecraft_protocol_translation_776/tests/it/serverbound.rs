@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_protocol::frame::Translated;
-use mcrs_minecraft_protocol::{Encode, VarInt};
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_layout::{LAYOUTS_778, Walker};
 use mcrs_minecraft_protocol_translation::Hop;
 use mcrs_minecraft_protocol_translation_776::up;
@@ -62,7 +62,7 @@ impl Inbound {
             let (mut packet, tail) =
                 tail.split_at(usize::try_from(u32::from_be_bytes(*length)).unwrap());
             rest = tail;
-            let id = mcrs_minecraft_protocol_translation_core::read_var_int(&mut packet).unwrap();
+            let id = VarInt::decode(&mut packet).unwrap().0;
             packets.push((id, packet.to_vec()));
         }
         Ok(packets)
@@ -114,7 +114,7 @@ fn every_serverbound_record_of_the_capture_translates_and_decodes() {
             continue;
         }
         let mut body = packet;
-        let id = mcrs_minecraft_protocol_translation_core::read_var_int(&mut body).unwrap();
+        let id = VarInt::decode(&mut body).unwrap().0;
         let out = inbound.send(id, body).unwrap();
         seen += 1;
         merged += usize::from(out.is_empty());

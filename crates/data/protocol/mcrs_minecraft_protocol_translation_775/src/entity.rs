@@ -1,12 +1,13 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::SHAPES_776;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Domain, HopContext, MALFORMED, Records, Registry, Remap, Remaps, Schema, SessionState,
-    TranslateError, read_var_int,
+    Domain, Edits, HopContext, MALFORMED, Records, Registry, Remap, Remaps, Schema, SessionState,
+    TranslateError,
 };
 
 use crate::body::HOVERS;
@@ -27,27 +28,30 @@ const MINECART_FUSE: u8 = 10;
 
 pub(crate) fn add_entity(
     down: &Remaps,
+    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.rewrite(target::ADD_ENTITY, body, |c| {
-        c.var_int()?;
-        c.bytes(16)?;
-        let at = c.at();
-        let kind = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-        c.cut(at)?;
-        c.put_encoded(&VarInt(down.entity_type.wire(kind)?))?;
-        c.bytes(POSITION)?;
-        let [low] = c.array()?;
+    out.edit(edits, target::ADD_ENTITY, body, |e| {
+        e.read::<VarInt>()?;
+        e.bytes(16)?;
+        let source = e.read::<VarInt>()?;
+        let kind = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
+        let mapped = down.entity_type.wire(kind)?;
+        if mapped != source.value().0 {
+            e.replace(&source, &VarInt(mapped))?;
+        }
+        e.bytes(POSITION)?;
+        let low = *e.read::<u8>()?.value();
         if low != 0 {
-            c.bytes(5)?;
+            e.bytes(5)?;
             if low & 4 != 0 {
-                c.var_int()?;
+                e.read::<VarInt>()?;
             }
         }
-        c.bytes(3)?;
+        e.bytes(3)?;
         if kind == newer::FALLING_BLOCK {
-            c.map_var_int(&down.block_state)?;
+            e.map_var_int(&down.block_state)?;
         }
         Ok(())
     })
@@ -60,7 +64,8 @@ pub(crate) fn entity_data(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let kind = entity_type(hop, session, read_var_int(&mut input)?)?;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let kind = entity_type(hop, session, entity)?;
     let cube = kind.is_some_and(|kind| CUBE_MOBS.contains(&kind));
     let mut degraded = 0u64;
     let mut untyped_high = false;
@@ -69,51 +74,57 @@ pub(crate) fn entity_data(
     let start = out.buf.len();
     let mut seen = 0usize;
     let mut kept = 0usize;
-    out.rewrite(target::SET_ENTITY_DATA, body, |c| {
-        c.var_int()?;
+    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
+        e.read::<VarInt>()?;
         loop {
-            let mark = c.mark();
-            let at = c.at();
-            let [index] = c.array()?;
-            if index == ENTITY_DATA_END {
-                return Ok(());
-            }
-            if kind.is_none() && index >= SIZE {
-                untyped_high = true;
-                return Ok(());
-            }
-            seen = seen.saturating_add(1);
-            if cube && index == CUBE_SIZE {
-                c.cut(at)?;
-                c.put(&[SIZE])?;
-            }
-            let serializer = c.var_int()?;
-            let lost = entity_value(c, serializer, &HOVERS, |c, value| match value {
-                IdValue::Stack => stack::down(&mut stacks, c),
-                IdValue::Profile => {
-                    let mut rest = c.rest();
-                    SHAPES_776
-                        .check(ComponentType(PROFILE), &mut rest, 0)
-                        .map_err(|_| MALFORMED)?;
-                    c.seek(rest)
+            let entry = e.span(|e| {
+                let index_field = e.read::<u8>()?;
+                let index = *index_field.value();
+                if index == ENTITY_DATA_END {
+                    return Ok(None);
                 }
-                IdValue::BlockState => c.map_var_int(&down.block_state).map(drop),
-                IdValue::OptionalBlockState => {
-                    let at = c.at();
-                    let state = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-                    let mapped = if state == 0 {
-                        0
-                    } else {
-                        down.block_state.wire(state)?
-                    };
-                    c.cut(at)?;
-                    c.put_encoded(&VarInt(mapped))
+                if kind.is_none() && index >= SIZE {
+                    untyped_high = true;
+                    return Ok(None);
                 }
-                IdValue::Particle => particle(&mut stacks, c),
+                seen = seen.saturating_add(1);
+                if cube && index == CUBE_SIZE {
+                    e.replace(&index_field, &SIZE)?;
+                }
+                let serializer = e.read::<VarInt>()?.value().0;
+                let lost = entity_value(e, serializer, &HOVERS, |e, value| match value {
+                    IdValue::Stack => stack::down(&mut stacks, e),
+                    IdValue::Profile => {
+                        let mut rest = e.rest();
+                        SHAPES_776
+                            .check(ComponentType(PROFILE), &mut rest, 0)
+                            .map_err(|_| MALFORMED)?;
+                        e.read_to(rest).map(drop)
+                    }
+                    IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
+                    IdValue::OptionalBlockState => {
+                        let source = e.read::<VarInt>()?;
+                        let state = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
+                        let mapped = if state == 0 {
+                            0
+                        } else {
+                            down.block_state.wire(state)?
+                        };
+                        if mapped != source.value().0 {
+                            e.replace(&source, &VarInt(mapped))?;
+                        }
+                        Ok(())
+                    }
+                    IdValue::Particle => particle(&mut stacks, e),
+                })?;
+                stacks.count_drops(lost);
+                Ok(Some(index))
             })?;
-            stacks.count_drops(lost);
+            let Some(index) = *entry.value() else {
+                return Ok(());
+            };
             if cube && CUBE_REMOVED.contains(&index) {
-                c.discard(mark)?;
+                e.remove(&entry)?;
             } else {
                 kept = kept.saturating_add(1);
             }
@@ -142,10 +153,13 @@ pub(crate) fn entity_event(
     }
     match entity_type(hop, session, i32::from_be_bytes([*a, *b, *c, *d]))? {
         None => session.count_drop(),
-        Some(newer::TNT_MINECART) => out.packet(target::ENTITY_EVENT, |buf| {
-            buf.put(&[*a, *b, *c, *d, MINECART_FUSE])?;
-            Ok(())
-        })?,
+        Some(newer::TNT_MINECART) => {
+            out.edit(&mut session.edits, target::ENTITY_EVENT, body, |e| {
+                e.bytes(4)?;
+                let event = e.read::<u8>()?;
+                e.replace(&event, &MINECART_FUSE)
+            })?;
+        }
         Some(_) => return Ok(false),
     }
     Ok(true)

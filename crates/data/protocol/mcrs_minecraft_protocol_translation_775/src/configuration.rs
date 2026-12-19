@@ -10,8 +10,8 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_protocol_translation_776::DefaultValue;
 use mcrs_minecraft_protocol_translation_core::HolderId;
 use mcrs_minecraft_protocol_translation_core::ids::{v775, v776};
-use mcrs_minecraft_protocol_translation_core::{Cursor, MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{Domain, Fluids, HopContext, Registry, TagJoin};
+use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
 
 use crate::body;
@@ -34,13 +34,14 @@ pub(crate) fn down(
     }
     if id == v776::configuration_clientbound::UPDATE_TAGS {
         let target = v775::configuration_clientbound::UPDATE_TAGS;
-        out.packet(target, |bytes| tags(hop, session, body, bytes))?;
+        tags(hop, session, target, body, out)?;
         return Ok(true);
     }
     let Some((target, layout)) = text_packet(id) else {
         return Ok(false);
     };
-    let Some(degraded) = body::HOVERS.rewrite(out, target, layout, body)? else {
+    let Some(degraded) = body::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
+    else {
         return Ok(false);
     };
     session.count_degraded(degraded);
@@ -79,7 +80,7 @@ pub(crate) fn play_down(
 ) -> Result<bool, TranslateError> {
     if id == v776::play_clientbound::UPDATE_TAGS {
         let target = v775::play_clientbound::UPDATE_TAGS;
-        out.packet(target, |bytes| tags(hop, session, body, bytes))?;
+        tags(hop, session, target, body, out)?;
         return Ok(true);
     }
     Ok(false)
@@ -108,8 +109,10 @@ fn registry_data(
         let data = entry.data.as_mut().ok_or(TranslateError::Unsupported)?;
         session.count_degraded(body::down(&registry, data.to_mut()));
     }
-    out.packet(v775::configuration_clientbound::REGISTRY_DATA, |bytes| {
-        bytes.put_encoded(&packet)
+    let target = v775::configuration_clientbound::REGISTRY_DATA;
+    out.edit(&mut session.edits, target, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &packet)
     })
 }
 
@@ -145,8 +148,9 @@ fn record_holders(session: &mut SessionState, registry: &str, entries: &[Entry<'
 fn tags(
     hop: &HopContext,
     session: &mut SessionState,
+    target: i32,
     body: &[u8],
-    out: &mut Cursor<'_, '_>,
+    out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
     let packet = ClientboundUpdateTags::decode(&mut input).map_err(|_| MALFORMED)?;
@@ -185,5 +189,9 @@ fn tags(
         }
         registries.push(RegistryTags { registry, tags });
     }
-    out.put_encoded(&ClientboundUpdateTags { registries })
+    let packet = ClientboundUpdateTags { registries };
+    out.edit(&mut session.edits, target, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &packet)
+    })
 }

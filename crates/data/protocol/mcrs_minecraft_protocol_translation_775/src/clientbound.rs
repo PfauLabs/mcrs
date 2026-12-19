@@ -1,5 +1,8 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol_translation_776::map_sound;
@@ -7,8 +10,8 @@ use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Domain, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
-    SessionState, TextPacket, TranslateError, read_var_int,
+    Domain, Editor, Edits, FilterMask, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
+    SessionState, TextPacket, TranslateError,
 };
 
 use crate::body::HOVERS;
@@ -34,31 +37,46 @@ pub(crate) fn down(
 ) -> Result<bool, TranslateError> {
     let down = &hop.down;
     let written = match id {
-        source::LOGIN => login(body, out),
-        source::SOUND => out.rewrite(target::SOUND, body, |c| map_sound(c, &down.sound_event)),
-        source::SOUND_ENTITY => out.rewrite(target::SOUND_ENTITY, body, |c| {
-            map_sound(c, &down.sound_event)
+        source::LOGIN => login(&mut session.edits, body, out),
+        source::SOUND => out.edit(&mut session.edits, target::SOUND, body, |e| {
+            map_sound(e, &down.sound_event)
+        }),
+        source::SOUND_ENTITY => out.edit(&mut session.edits, target::SOUND_ENTITY, body, |e| {
+            map_sound(e, &down.sound_event)
         }),
         source::EXPLODE => {
-            let mut stacks = stacks(hop, session);
-            out.rewrite(target::EXPLODE, body, |c| explosion(&mut stacks, c))
+            let mut stacks = Stacks::new(
+                &hop.down,
+                &session.holder_ids,
+                &mut session.counters.degraded,
+            );
+            out.edit(&mut session.edits, target::EXPLODE, body, |e| {
+                explosion(&mut stacks, e)
+            })
         }
         source::SET_PLAYER_TEAM => {
             let mut degraded = 0u64;
-            out.rewrite(target::SET_PLAYER_TEAM, body, |c| {
-                degraded = team(c)?;
+            out.edit(&mut session.edits, target::SET_PLAYER_TEAM, body, |e| {
+                degraded = team(e)?;
                 Ok(())
             })?;
             session.count_degraded(degraded);
             Ok(())
         }
         source::UPDATE_ATTRIBUTES => attributes(hop, session, body, out),
-        source::AWARD_STATS => award_stats(down, body, out),
+        source::AWARD_STATS => award_stats(down, &mut session.edits, body, out),
         source::COMMANDS => commands::down(hop, session, body, out),
-        source::ADD_ENTITY => entity::add_entity(down, body, out),
+        source::ADD_ENTITY => entity::add_entity(down, &mut session.edits, body, out),
         source::SET_ENTITY_DATA => entity::entity_data(hop, session, body, out),
         source::ENTITY_EVENT => return entity::entity_event(hop, session, body, out),
-        source::LEVEL_PARTICLES => particle::level_particles(&mut stacks(hop, session), body, out),
+        source::LEVEL_PARTICLES => {
+            let mut stacks = Stacks::new(
+                &hop.down,
+                &session.holder_ids,
+                &mut session.counters.degraded,
+            );
+            particle::level_particles(&mut stacks, &mut session.edits, body, out)
+        }
         source::DEBUG_BLOCK_VALUE
         | source::DEBUG_CHUNK_VALUE
         | source::DEBUG_ENTITY_VALUE
@@ -70,7 +88,8 @@ pub(crate) fn down(
             let Some((target, layout)) = text_packet(id) else {
                 return Ok(false);
             };
-            let Some(degraded) = HOVERS.rewrite(out, target, layout, body)? else {
+            let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
+            else {
                 return Ok(false);
             };
             session.count_degraded(degraded);
@@ -115,69 +134,67 @@ fn text_packet(id: i32) -> Option<(i32, TextPacket)> {
     Some(packet)
 }
 
-fn stacks<'s>(hop: &'s HopContext, session: &'s mut SessionState) -> Stacks<'s> {
-    Stacks::new(
-        &hop.down,
-        &session.holder_ids,
-        &mut session.counters.degraded,
-    )
-}
-
-fn login(body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
-    let (secure_chat, rest) = body.split_last().ok_or(MALFORMED)?;
-    let (_, head) = rest.split_last().ok_or(MALFORMED)?;
-    out.packet(target::LOGIN, |buf| {
-        buf.put(head)?;
-        buf.put(&[*secure_chat])?;
-        Ok(())
+fn login(edits: &mut Edits, body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
+    let head = body.len().checked_sub(2).ok_or(MALFORMED)?;
+    out.edit(edits, target::LOGIN, body, |e| {
+        e.bytes(head)?;
+        let removed = e.bytes(1)?;
+        e.remove(&removed)
     })
 }
 
-fn explosion(stacks: &mut Stacks<'_>, c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
+fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let down = stacks.remaps();
-    c.bytes(32)?;
-    if c.array::<1>()? != [0] {
-        c.bytes(24)?;
+    e.bytes(32)?;
+    if *e.read::<u8>()?.value() != 0 {
+        e.bytes(24)?;
     }
-    particle::particle(stacks, c)?;
-    map_sound(c, &down.sound_event)?;
-    let block_particles = c.var_int()?;
+    particle::particle(stacks, e)?;
+    map_sound(e, &down.sound_event)?;
+    let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        particle::particle(stacks, c)?;
-        c.bytes(8)?;
-        c.var_int()?;
+        particle::particle(stacks, e)?;
+        e.bytes(8)?;
+        e.read::<VarInt>()?;
     }
-    if !c.rest().is_empty() {
+    if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
     Ok(())
 }
 
-fn team(c: &mut Cursor<'_, '_>) -> Result<u64, TranslateError> {
-    c.string()?;
-    let [method] = c.array()?;
+fn team(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    e.read::<&[u8]>()?;
+    let method = *e.read::<u8>()?.value();
     if method != TEAM_ADD && method != TEAM_CHANGE {
         return Ok(0);
     }
-    let mut dropped = HOVERS.text(c)?;
-    let affixes = c.mark();
-    dropped = dropped.saturating_add(HOVERS.text(c)?);
-    dropped = dropped.saturating_add(HOVERS.text(c)?);
-    let rules = c.mark();
-    c.var_int()?;
-    c.var_int()?;
-    let at = c.at();
-    let colour = if c.array::<1>()? == [0] {
-        NO_COLOUR
-    } else {
-        c.var_int()?
-    };
-    c.cut(at)?;
-    c.put_encoded(&VarInt(colour))?;
-    let options = c.mark();
-    c.bytes(1)?;
-    c.insert(rules, options)?;
-    c.insert(affixes, rules)?;
+    let name = e.read::<WireNbt>()?;
+    let mut dropped = HOVERS.text(e, &name)?;
+    let affixes = e.here();
+    let prefix = e.read::<WireNbt>()?;
+    dropped = dropped.saturating_add(HOVERS.text(e, &prefix)?);
+    let suffix = e.read::<WireNbt>()?;
+    dropped = dropped.saturating_add(HOVERS.text(e, &suffix)?);
+    let tail = e.span(|e| {
+        let rules = e.span(|e| {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>().map(drop)
+        })?;
+        let colour = if *e.read::<u8>()?.value() == 0 {
+            NO_COLOUR
+        } else {
+            e.read::<VarInt>()?.value().0
+        };
+        let options = e.bytes(1)?;
+        Ok((rules.bytes(), colour, *options.value()))
+    })?;
+    let (rules, colour, options) = *tail.value();
+    e.insert(
+        &affixes,
+        &(RawBytes(options), RawBytes(rules), VarInt(colour)),
+    )?;
+    e.remove(&tail)?;
     Ok(dropped)
 }
 
@@ -193,35 +210,37 @@ fn attributes(
     let start = out.buf.len();
     let mut removed = 0u64;
     let mut kept = 0u32;
-    out.rewrite(target::UPDATE_ATTRIBUTES, body, |c| {
-        c.var_int()?;
-        let count_at = c.mark();
-        let count = c.var_int()?;
-        for _ in 0..count {
-            let at = c.at();
-            let id = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-            let mapped = attribute.get(id);
-            if let Some(mapped) = mapped {
-                c.cut(at)?;
-                c.put_encoded(&VarInt(
-                    i32::try_from(mapped).map_err(|_| TranslateError::Internal)?,
-                ))?;
-            }
-            c.bytes(8)?;
-            let modifiers = c.var_int()?;
-            for _ in 0..modifiers {
-                c.string()?;
-                c.bytes(8)?;
-                c.var_int()?;
-            }
-            if mapped.is_some() {
+    out.edit(&mut session.edits, target::UPDATE_ATTRIBUTES, body, |e| {
+        e.read::<VarInt>()?;
+        let count = e.read::<VarInt>()?;
+        for _ in 0..count.value().0 {
+            let entry = e.span(|e| {
+                let field = e.read::<VarInt>()?;
+                let id = u32::try_from(field.value().0).map_err(|_| MALFORMED)?;
+                let mapped = attribute.get(id);
+                if let Some(mapped) = mapped {
+                    let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+                    if mapped != field.value().0 {
+                        e.replace(&field, &VarInt(mapped))?;
+                    }
+                }
+                e.bytes(8)?;
+                let modifiers = e.read::<VarInt>()?.value().0;
+                for _ in 0..modifiers {
+                    e.read::<&[u8]>()?;
+                    e.bytes(8)?;
+                    e.read::<VarInt>()?;
+                }
+                Ok(mapped.is_some())
+            })?;
+            if *entry.value() {
                 kept = kept.saturating_add(1);
             } else {
-                c.cut(at)?;
+                e.remove(&entry)?;
                 removed = removed.saturating_add(1);
             }
         }
-        c.set_var_int(count_at, kept)
+        e.recount(&count, kept)
     })?;
     if removed > 0 && kept == 0 {
         out.buf.truncate(start);
@@ -232,14 +251,20 @@ fn attributes(
     Ok(())
 }
 
-fn award_stats(down: &Remaps, body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
+fn award_stats(
+    down: &Remaps,
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
     let mut input = body;
-    let entries = read_var_int(&mut input)?;
+    let entries = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     let mut kept: Vec<Stat> = Vec::new();
     for _ in 0..entries {
-        let kind = read_var_int(&mut input)?;
-        let value = u32::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
-        let amount = read_var_int(&mut input)?;
+        let kind = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+        let value = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
+            .map_err(|_| MALFORMED)?;
+        let amount = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
         let stat_type = u16::try_from(kind)
             .ok()
             .and_then(StatType::from_protocol_id)
@@ -266,16 +291,13 @@ fn award_stats(down: &Remaps, body: &[u8], out: &mut Records<'_>) -> Result<(), 
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.packet(target::AWARD_STATS, |buf| {
-        buf.put_encoded(&VarInt(
-            i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?,
-        ))?;
+    out.edit(edits, target::AWARD_STATS, &[], |e| {
+        let here = e.here();
+        let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
+        e.insert(&here, &VarInt(entries))?;
         for stat in &kept {
-            buf.put_encoded(&VarInt(stat.kind))?;
-            buf.put_encoded(&VarInt(
-                i32::try_from(stat.id).map_err(|_| TranslateError::Internal)?,
-            ))?;
-            buf.put_encoded(&VarInt(stat.amount))?;
+            let id = i32::try_from(stat.id).map_err(|_| TranslateError::Internal)?;
+            e.insert(&here, &(VarInt(stat.kind), VarInt(id), VarInt(stat.amount)))?;
         }
         Ok(())
     })

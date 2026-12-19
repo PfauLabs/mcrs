@@ -4,7 +4,7 @@ use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    Frame, HopContext, Malformed, Phase, Plan, Records, SessionState, TranslateError, read_i32,
+    Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState, TranslateError,
 };
 
 const BODY_ARENA: usize = 4096;
@@ -59,7 +59,7 @@ pub fn down(
     let phase = state.phase;
     state.phase = state.source_down.next(phase, id);
     if state.source_down.is_login(phase, id) {
-        state.player = Some(read_i32(&mut &*body)?);
+        state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
     }
     let start = records.len();
     let written = if session_scope(route, &state.hops, phase, id) {
@@ -100,7 +100,7 @@ pub fn session_down(
     if id >= 0 {
         state.phase = state.target_down.next(phase, id);
         if state.target_down.is_login(phase, id) {
-            state.player = Some(read_i32(&mut &*body)?);
+            state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
         }
         return Ok(Translated::Unchanged);
     }

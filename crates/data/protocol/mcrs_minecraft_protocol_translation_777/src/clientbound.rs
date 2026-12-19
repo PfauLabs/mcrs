@@ -222,7 +222,8 @@ pub(crate) fn down(
             let Some((target, layout)) = text_packet(id) else {
                 return Ok(false);
             };
-            let Some(degraded) = HOVERS.edit(out, &mut session.edits, target, layout, body)? else {
+            let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
+            else {
                 return Ok(false);
             };
             session.count_degraded(degraded);
@@ -1048,7 +1049,7 @@ fn entity_value(
         }
         Value::Text => *degraded = degraded.saturating_add(text(e)?),
         Value::OptionalText => {
-            *degraded = degraded.saturating_add(HOVERS.edit_optional_text(e)?);
+            *degraded = degraded.saturating_add(HOVERS.optional_text(e)?);
         }
         Value::Stack => stack_down(down, e, degraded)?,
         Value::BlockState => {
@@ -1091,7 +1092,7 @@ fn entity_value(
 
 fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
     let text = e.read::<WireNbt>()?;
-    HOVERS.edit_text(e, &text)
+    HOVERS.text(e, &text)
 }
 
 fn byte(input: &mut &[u8]) -> Result<u8, TranslateError> {

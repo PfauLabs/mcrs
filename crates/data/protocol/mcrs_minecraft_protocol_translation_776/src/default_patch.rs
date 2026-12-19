@@ -1,8 +1,6 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_core::Cursor;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
-use mcrs_minecraft_protocol_translation_core::Mark;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
@@ -69,7 +67,6 @@ enum Header<M> {
 struct Counts<M> {
     values: M,
     removals: M,
-    body: M,
     kept: Option<u32>,
     removed: Option<u32>,
 }
@@ -108,13 +105,12 @@ impl<M: Copy + PartialEq> Defaults<M> {
         }
     }
 
-    pub fn hold(&mut self, count: M, body: M) {
+    pub fn hold(&mut self, count: M) {
         self.header = match self.header {
             Header::Unseen => Header::Values(count),
             Header::Values(values) => Header::Held(Counts {
                 values,
                 removals: count,
-                body,
                 kept: None,
                 removed: None,
             }),
@@ -185,43 +181,6 @@ impl<M: Copy + PartialEq> Defaults<M> {
             sets: u32::try_from(sets).map_err(|_| TranslateError::Internal)?,
             removals: u32::try_from(removals).map_err(|_| TranslateError::Internal)?,
         }))
-    }
-}
-
-impl Defaults<Mark> {
-    pub fn close(
-        &mut self,
-        cursor: &mut Cursor<'_, '_>,
-        holders: &[HolderId],
-    ) -> Result<(), TranslateError> {
-        let Some(Pending {
-            counts,
-            sets,
-            removals,
-        }) = self.pending(holders)?
-        else {
-            return Ok(());
-        };
-        for (component, value) in self.rows(holders) {
-            if value.is_none() {
-                cursor.put_encoded(&VarInt(i32::from(component)))?;
-            }
-        }
-        if sets > 0 {
-            let from = cursor.mark();
-            for (component, value) in self.rows(holders) {
-                if let Some(value) = value {
-                    cursor.put_encoded(&VarInt(i32::from(component)))?;
-                    let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
-                    cursor.put_encoded(&VarInt(value))?;
-                }
-            }
-            cursor.insert(counts.body, from)?;
-        }
-        let removed = counts.removed.unwrap_or(0).saturating_add(removals);
-        cursor.set_var_int(counts.removals, removed)?;
-        let kept = counts.kept.unwrap_or(0).saturating_add(sets);
-        cursor.set_var_int(counts.values, kept)
     }
 }
 

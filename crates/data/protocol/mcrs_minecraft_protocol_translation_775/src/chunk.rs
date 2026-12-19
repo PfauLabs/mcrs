@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol::{Decode, VarLong};
@@ -6,9 +7,8 @@ use mcrs_voxel::{LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
-    TranslateError, copy_biomes, map_block_states, map_section_updates, read_i32, read_var_int,
-    take,
+    Dimensions, Edits, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
+    TranslateError, copy_biomes, map_block_states, map_section_updates,
 };
 
 use crate::block_entity;
@@ -59,12 +59,16 @@ pub(crate) fn down(
         source::play_clientbound::BLOCK_ENTITY_DATA => {
             block_entity::data(hop, session, body, out).map(|()| true)
         }
-        source::play_clientbound::BLOCK_UPDATE => block_update(hop, body, out).map(|()| true),
+        source::play_clientbound::BLOCK_UPDATE => {
+            block_update(hop, &mut session.edits, body, out).map(|()| true)
+        }
         source::play_clientbound::SECTION_BLOCKS_UPDATE => {
-            section_blocks_update(hop, body, out).map(|()| true)
+            section_blocks_update(hop, &mut session.edits, body, out).map(|()| true)
         }
         source::play_clientbound::BLOCK_EVENT => block_event(hop, session, body, out),
-        source::play_clientbound::LEVEL_EVENT => level_event(hop, body, out).map(|()| true),
+        source::play_clientbound::LEVEL_EVENT => {
+            level_event(hop, &mut session.edits, body, out).map(|()| true)
+        }
         _ => Ok(false),
     }
 }
@@ -81,27 +85,27 @@ fn level_chunk(
         .ok_or(TranslateError::Internal)?;
     let types = block_entity::types(hop)?;
     let mut scratch = core::mem::take(&mut session.scratch);
-    let written = out.rewrite(
+    let degraded = &mut session.counters.degraded;
+    let written = out.edit(
+        &mut session.edits,
         target::play_clientbound::LEVEL_CHUNK_WITH_LIGHT,
         body,
-        |c| {
-            c.bytes(2 * size_of::<i32>())?;
-            for _ in 0..c.length()? {
-                c.var_int()?;
-                let longs = c.length()?;
-                c.bytes(longs.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
+        |e| {
+            e.bytes(2 * size_of::<i32>())?;
+            for _ in 0..*e.length()?.value() {
+                e.read::<VarInt>()?;
+                let longs = *e.length()?.value();
+                e.bytes(longs.checked_mul(size_of::<i64>()).ok_or(MALFORMED)?)?;
             }
-            let at = c.at();
-            let data_len = c.length()?;
-            let data = c.bytes(data_len)?;
-            c.cut(at)?;
+            let data = e.span(|e| {
+                let len = *e.length()?.value();
+                e.bytes(len).map(|data| *data.value())
+            })?;
             scratch.clear();
-            sections(data, &mut scratch, &hop.down.block_state)?;
-            c.put_encoded(&VarInt(
-                i32::try_from(scratch.len()).map_err(|_| MALFORMED)?,
-            ))?;
-            c.put(&scratch)?;
-            block_entity::entries(c, &types, data, min_y, session)
+            sections(data.value(), &mut scratch, &hop.down.block_state)?;
+            let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
+            e.replace(&data, &(VarInt(len), RawBytes(&scratch)))?;
+            block_entity::entries(e, &types, data.value(), min_y, degraded)
         },
     );
     session.scratch = scratch;
@@ -111,7 +115,11 @@ fn level_chunk(
 fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), TranslateError> {
     let mut input = data;
     while !input.is_empty() {
-        out.extend_from_slice(take(&mut input, SECTION_COUNTS_BYTES)?);
+        let (counts, rest) = input
+            .split_at_checked(SECTION_COUNTS_BYTES)
+            .ok_or(MALFORMED)?;
+        input = rest;
+        out.extend_from_slice(counts);
         map_block_states(&mut input, out, states)?;
         copy_biomes(&mut input, out)?;
     }
@@ -120,34 +128,40 @@ fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), Transl
 
 fn block_update(
     hop: &HopContext,
+    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    let mut input = body;
-    let mut head = take(&mut input, POSITION_BYTES)?;
-    let state = u32::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
-    out.rewrite(target::play_clientbound::BLOCK_UPDATE, body, |c| {
-        c.bytes(POSITION_BYTES)?;
-        c.map_var_int(&hop.down.block_state).map(drop)
+    let (mut head, mut input) = body.split_at_checked(POSITION_BYTES).ok_or(MALFORMED)?;
+    let state = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
+        .map_err(|_| MALFORMED)?;
+    out.edit(edits, target::play_clientbound::BLOCK_UPDATE, body, |e| {
+        e.bytes(POSITION_BYTES)?;
+        e.map_var_int(&hop.down.block_state).map(drop)
     })?;
     if block_entity::is_bed(state) {
         let position = mcrs_voxel::BlockPos::decode(&mut head).map_err(|_| MALFORMED)?;
-        block_entity::bed_data(out, position)?;
+        block_entity::bed_data(edits, out, position)?;
     }
     Ok(())
 }
 
 fn section_blocks_update(
     hop: &HopContext,
+    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.rewrite(target::play_clientbound::SECTION_BLOCKS_UPDATE, body, |c| {
-        map_section_updates(c, &hop.down.block_state)
-    })?;
+    out.edit(
+        edits,
+        target::play_clientbound::SECTION_BLOCKS_UPDATE,
+        body,
+        |e| map_section_updates(e, &hop.down.block_state),
+    )?;
     let mut input = body;
     let section = SectionPos::decode(&mut input).map_err(|_| MALFORMED)?;
-    let entries = usize::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
+    let entries = usize::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
+        .map_err(|_| MALFORMED)?;
     for _ in 0..entries {
         let VarLong(entry) = VarLong::decode(&mut input).map_err(|_| MALFORMED)?;
         let state = u32::try_from(entry >> SECTION_LOCAL_BITS).map_err(|_| MALFORMED)?;
@@ -155,7 +169,7 @@ fn section_blocks_update(
             continue;
         }
         let [x, y, z] = [8, 0, 4].map(|shift| ((entry >> shift) & 15) as u8);
-        block_entity::bed_data(out, section.block_at(LocalPos::new(x, y, z)))?;
+        block_entity::bed_data(edits, out, section.block_at(LocalPos::new(x, y, z)))?;
     }
     Ok(())
 }
@@ -166,25 +180,35 @@ fn block_event(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let mut input = body;
-    take(&mut input, BLOCK_EVENT_HEAD)?;
-    let block = u32::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
+    let mut input = body.get(BLOCK_EVENT_HEAD..).ok_or(MALFORMED)?;
+    let block = u32::try_from(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0)
+        .map_err(|_| MALFORMED)?;
     if SOURCE_ONLY_ENTITY_BLOCKS.binary_search(&block).is_ok() {
         session.count_drop();
         return Ok(true);
     }
-    out.rewrite(target::play_clientbound::BLOCK_EVENT, body, |c| {
-        c.bytes(BLOCK_EVENT_HEAD)?;
-        c.map_var_int(&hop.down.block).map(drop)
-    })?;
+    out.edit(
+        &mut session.edits,
+        target::play_clientbound::BLOCK_EVENT,
+        body,
+        |e| {
+            e.bytes(BLOCK_EVENT_HEAD)?;
+            e.map_var_int(&hop.down.block).map(drop)
+        },
+    )?;
     Ok(true)
 }
 
-fn level_event(hop: &HopContext, body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
+fn level_event(
+    hop: &HopContext,
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
     let mut input = body;
-    let event = read_i32(&mut input)?;
-    let position = take(&mut input, POSITION_BYTES)?;
-    let data = read_i32(&mut input)?;
+    let event = i32::decode(&mut input).map_err(|_| MALFORMED)?;
+    let (position, mut input) = input.split_at_checked(POSITION_BYTES).ok_or(MALFORMED)?;
+    let data = i32::decode(&mut input).map_err(|_| MALFORMED)?;
     let mapped = if event == SULFUR_SPIKE_LANDS {
         POINTED_DRIPSTONE_LANDS
     } else {
@@ -196,11 +220,8 @@ fn level_event(hop: &HopContext, body: &[u8], out: &mut Records<'_>) -> Result<(
     } else {
         data
     };
-    out.packet(target::play_clientbound::LEVEL_EVENT, |buf| {
-        buf.put(&mapped.to_be_bytes())?;
-        buf.put(position)?;
-        buf.put(&data.to_be_bytes())?;
-        buf.put(input)?;
-        Ok(())
+    out.edit(edits, target::play_clientbound::LEVEL_EVENT, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &(mapped, RawBytes(position), data, RawBytes(input)))
     })
 }

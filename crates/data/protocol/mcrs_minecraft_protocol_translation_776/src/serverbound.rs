@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
     Editor, Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState,
-    TranslateError, edit_map_claim_with, entry_count, hashed_extent, read_var_int, take,
+    TranslateError, entry_count, hashed_extent, map_claim_with,
 };
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
@@ -51,7 +51,7 @@ pub(crate) fn up(
     match frame.id {
         v776::play_serverbound::ACCEPT_TELEPORTATION => {
             let mut input = body;
-            let teleport = read_var_int(&mut input)?;
+            let teleport = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
             if !input.is_empty() {
                 return Err(malformed());
             }
@@ -132,7 +132,7 @@ fn player_action(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let action = read_var_int(&mut input)?;
+    let action = VarInt::decode(&mut input).map_err(|_| malformed())?.0;
     if !(0..=LAST_ACTION).contains(&action) {
         return Err(malformed());
     }
@@ -186,8 +186,8 @@ fn creative_slot(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut peek = body;
-    take(&mut peek, SLOT_LEN)?;
-    let count = read_var_int(&mut peek)?;
+    peek = peek.get(SLOT_LEN..).ok_or_else(malformed)?;
+    let count = VarInt::decode(&mut peek).map_err(|_| malformed())?.0;
     if count < 0 {
         return Err(malformed());
     }
@@ -260,18 +260,21 @@ fn claim(
     e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let mut rest = e.rest();
-    match take(&mut rest, 1)? {
-        [ABSENT] => return e.read::<u8>().map(drop),
-        [PRESENT] => {}
+    let (present, after) = rest.split_first().ok_or_else(malformed)?;
+    rest = after;
+    match *present {
+        ABSENT => return e.read::<u8>().map(drop),
+        PRESENT => {}
         _ => return Err(malformed()),
     }
     let extent = hashed_extent(&mut rest)?;
     if !never_matches(extent)? {
-        return edit_map_claim_with(e, remaps, |id| component(remaps, id));
+        return map_claim_with(e, remaps, |id| component(remaps, id));
     }
     let field = e.read_to(rest)?;
     let mut extent = extent;
-    let item = u32::try_from(read_var_int(&mut extent)?).map_err(|_| malformed())?;
+    let item = u32::try_from(VarInt::decode(&mut extent).map_err(|_| malformed())?.0)
+        .map_err(|_| malformed())?;
     let present = VarInt(PRESENT.into());
     let item = VarInt(native_item(remaps, item)?);
     let empty = (VarInt(0), VarInt(0), VarInt(0));
@@ -281,12 +284,12 @@ fn claim(
 }
 
 fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
-    read_var_int(&mut claim)?;
-    read_var_int(&mut claim)?;
+    VarInt::decode(&mut claim).map_err(|_| malformed())?;
+    VarInt::decode(&mut claim).map_err(|_| malformed())?;
     let mut never = false;
     for _ in 0..entry_count(&mut claim)? {
-        let component = read_var_int(&mut claim)?;
-        take(&mut claim, 4)?;
+        let component = VarInt::decode(&mut claim).map_err(|_| malformed())?.0;
+        claim = claim.get(4..).ok_or_else(malformed)?;
         never |= is_component(component, older::data_component_type::MAP_COLOR)
             || is_component(component, older::data_component_type::TRIM)
             || is_component(component, older::data_component_type::INSTRUMENT)
@@ -295,7 +298,7 @@ fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
             || is_component(component, older::data_component_type::BUCKET_ENTITY_DATA);
     }
     for _ in 0..entry_count(&mut claim)? {
-        let component = read_var_int(&mut claim)?;
+        let component = VarInt::decode(&mut claim).map_err(|_| malformed())?.0;
         never |= is_component(component, older::data_component_type::MAP_COLOR);
     }
     Ok(never)

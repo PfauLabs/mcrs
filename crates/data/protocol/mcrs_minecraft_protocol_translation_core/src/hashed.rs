@@ -1,6 +1,6 @@
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 
-use crate::cursor::{Cursor, read_var_int, take};
 use crate::editor::Editor;
 use crate::remap::Remaps;
 use crate::translate_error::{MALFORMED, Malformed, TranslateError};
@@ -13,14 +13,14 @@ pub const MAX_HASHED_ENTRIES: i32 = 256;
 
 pub fn hashed_extent<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateError> {
     let start = *input;
-    read_var_int(input)?;
-    read_var_int(input)?;
+    VarInt::decode(input).map_err(|_| MALFORMED)?;
+    VarInt::decode(input).map_err(|_| MALFORMED)?;
     for _ in 0..entry_count(input)? {
-        read_var_int(input)?;
-        take(input, 4)?;
+        VarInt::decode(input).map_err(|_| MALFORMED)?;
+        *input = input.get(HASH_LEN..).ok_or(MALFORMED)?;
     }
     for _ in 0..entry_count(input)? {
-        read_var_int(input)?;
+        VarInt::decode(input).map_err(|_| MALFORMED)?;
     }
     start
         .get(..start.len().saturating_sub(input.len()))
@@ -28,7 +28,7 @@ pub fn hashed_extent<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], TranslateErro
 }
 
 pub fn entry_count(input: &mut &[u8]) -> Result<i32, TranslateError> {
-    bounded(read_var_int(input)?)
+    bounded(VarInt::decode(input).map_err(|_| MALFORMED)?.0)
 }
 
 fn bounded(count: i32) -> Result<i32, TranslateError> {
@@ -38,48 +38,7 @@ fn bounded(count: i32) -> Result<i32, TranslateError> {
     }
 }
 
-pub fn map_claim(c: &mut Cursor<'_, '_>, remaps: &Remaps) -> Result<(), TranslateError> {
-    map_claim_with(c, remaps, |id| remaps.data_component_type.wire(id))
-}
-
-fn map_claim_with(
-    c: &mut Cursor<'_, '_>,
-    remaps: &Remaps,
-    component: impl Fn(u32) -> Result<i32, TranslateError>,
-) -> Result<(), TranslateError> {
-    match c.array()? {
-        [ABSENT] => return Ok(()),
-        [PRESENT] => {}
-        _ => return Err(MALFORMED),
-    }
-    c.map_var_int(&remaps.item)?;
-    c.var_int()?;
-    for _ in 0..bounded(c.var_int()?)? {
-        map_component(c, &component)?;
-        c.bytes(HASH_LEN)?;
-    }
-    for _ in 0..bounded(c.var_int()?)? {
-        map_component(c, &component)?;
-    }
-    Ok(())
-}
-
-fn map_component(
-    c: &mut Cursor<'_, '_>,
-    component: &impl Fn(u32) -> Result<i32, TranslateError>,
-) -> Result<(), TranslateError> {
-    let at = c.at();
-    let id = c.var_int()?;
-    let source = u32::try_from(id).map_err(|_| MALFORMED)?;
-    let target = component(source)?;
-    if target != id {
-        c.cut(at)?;
-        c.put_encoded(&VarInt(target))?;
-    }
-    Ok(())
-}
-
-pub fn edit_map_claim_with(
+pub fn map_claim_with(
     e: &mut Editor<'_, '_>,
     remaps: &Remaps,
     component: impl Fn(u32) -> Result<i32, TranslateError>,
@@ -92,16 +51,16 @@ pub fn edit_map_claim_with(
     e.map_var_int(&remaps.item)?;
     e.read::<VarInt>()?;
     for _ in 0..bounded(e.read::<VarInt>()?.value().0)? {
-        edit_component(e, &component)?;
+        map_component(e, &component)?;
         e.bytes(HASH_LEN)?;
     }
     for _ in 0..bounded(e.read::<VarInt>()?.value().0)? {
-        edit_component(e, &component)?;
+        map_component(e, &component)?;
     }
     Ok(())
 }
 
-fn edit_component(
+fn map_component(
     e: &mut Editor<'_, '_>,
     component: &impl Fn(u32) -> Result<i32, TranslateError>,
 ) -> Result<(), TranslateError> {

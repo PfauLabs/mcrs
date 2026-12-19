@@ -95,7 +95,8 @@ pub(crate) fn down(
     let Some((target, layout)) = text_packet(id) else {
         return Ok(false);
     };
-    let Some(degraded) = body::HOVERS.edit(out, &mut session.edits, target, layout, body)? else {
+    let Some(degraded) = body::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
+    else {
         return Ok(false);
     };
     session.count_degraded(degraded);

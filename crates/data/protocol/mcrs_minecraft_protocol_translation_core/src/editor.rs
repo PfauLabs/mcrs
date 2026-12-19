@@ -11,13 +11,13 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::WireNbt;
 
-use crate::cursor::stack_malformed;
-use crate::cursor::table_remap;
-use crate::cursor::wire_id;
 use crate::remap::Remap;
 use crate::remap::Remaps;
+use crate::schema::Domain;
+use crate::schema::Registry;
 use crate::sound_holder::sound_holder;
 use crate::translate_error::MALFORMED;
+use crate::translate_error::Malformed;
 use crate::translate_error::TranslateError;
 
 #[derive(Clone, Debug, Default)]
@@ -515,7 +515,7 @@ fn inside(edit: &Edit, start: usize, end: usize) -> bool {
     }
 }
 
-pub fn edit_entry<'a>(
+pub fn entry<'a>(
     editor: &mut Editor<'a, '_>,
     remaps: &Remaps,
     table: NameTable,
@@ -544,4 +544,44 @@ pub fn edit_entry<'a>(
     };
     replaced.map_err(|error| editor.stash(error))?;
     Ok(id)
+}
+
+fn table_remap(remaps: &Remaps, table: NameTable) -> Result<Option<Remap>, TranslateError> {
+    let known = match table {
+        NameTable::Item => Some(remaps.item),
+        NameTable::Block => Some(remaps.block),
+        NameTable::EntityType => Some(remaps.entity_type),
+        NameTable::DataComponentType => Some(remaps.data_component_type),
+        NameTable::SoundEvent => Some(remaps.sound_event),
+        NameTable::MobEffect => Some(remaps.mob_effect),
+        NameTable::Potion => Some(remaps.potion),
+        _ => None,
+    };
+    if known.is_some() {
+        return Ok(known);
+    }
+    let Some(registry) = Registry::all().find(|registry| table.registry() == registry.name())
+    else {
+        return Ok(None);
+    };
+    let (from, to) = (remaps.item.from(), remaps.item.to());
+    let domain = Domain::Registry(registry);
+    match (from.domain_len(domain), to.domain_len(domain)) {
+        (None, None) => Ok(None),
+        (Some(_), Some(_)) => Remap::new(from, to, domain)
+            .map(Some)
+            .map_err(|_| TranslateError::Unsupported),
+        _ => Err(TranslateError::Unsupported),
+    }
+}
+
+fn wire_id(form: IdForm, target: u32) -> Option<u32> {
+    match form {
+        IdForm::Plain => Some(target),
+        IdForm::Holder => target.checked_add(1),
+    }
+}
+
+const fn stack_malformed() -> TranslateError {
+    TranslateError::Malformed(Malformed::Stack)
 }

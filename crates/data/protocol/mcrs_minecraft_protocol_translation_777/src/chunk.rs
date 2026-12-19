@@ -11,8 +11,8 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, Editor, HopContext, Records, SECTION_COUNTS_BYTES, SessionState,
-    edit_section_updates, map_block_states,
+    Dimensions, Editor, HopContext, Records, SECTION_COUNTS_BYTES, SessionState, map_block_states,
+    map_section_updates,
 };
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
 
@@ -114,7 +114,7 @@ pub(crate) fn down(
                 &mut session.edits,
                 v777::play_clientbound::SECTION_BLOCKS_UPDATE,
                 body,
-                |e| edit_section_updates(e, &states),
+                |e| map_section_updates(e, &states),
             )?;
             Ok(true)
         }

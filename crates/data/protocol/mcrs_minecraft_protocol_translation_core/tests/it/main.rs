@@ -2,7 +2,7 @@
 
 mod allocation;
 mod assets;
-mod cursor;
+mod editor;
 mod layouts;
 mod packet_names;
 mod packets;

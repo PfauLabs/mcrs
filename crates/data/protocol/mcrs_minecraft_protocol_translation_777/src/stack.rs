@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::edit_entry;
+use mcrs_minecraft_protocol_translation_core::entry;
 
 use crate::configuration::HOVERS;
 
@@ -426,7 +426,7 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        edit_entry(self.editor, self.remaps, table, id, form, token)
+        entry(self.editor, self.remaps, table, id, form, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
@@ -492,7 +492,7 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
         }
         let field = self.field(token.at, token.rest)?;
         let removed = HOVERS
-            .edit_text(self.editor, &field)
+            .text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
         self.degrade(removed);
         Ok(())

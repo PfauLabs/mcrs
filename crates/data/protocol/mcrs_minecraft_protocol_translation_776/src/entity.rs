@@ -7,12 +7,11 @@ use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Editor, Edits, HopContext, Hovers, MALFORMED, Records, Remaps, SessionState,
-    TranslateError, read_array, read_var_int, take,
+    Editor, Edits, HopContext, Hovers, MALFORMED, Records, Remaps, SessionState, TranslateError,
 };
 
 use crate::body::HOVERS;
-use crate::particle::edit_particle;
+use crate::particle::particle;
 use crate::registry_ids::v776::entity_type as older;
 use crate::registry_ids::v777::data_component_type::PROFILE;
 use crate::registry_ids::v777::entity_type as newer;
@@ -44,15 +43,15 @@ pub(crate) fn position_sync(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = read_var_int(&mut input)?;
-    let position = match read_var_int(&mut input)? {
-        0 => Some(read_array::<POSITION>(&mut input)?),
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let position = match VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0 {
+        0 => Some(<[u8; POSITION]>::decode(&mut input).map_err(|_| MALFORMED)?),
         1 => {
-            let steps = read_var_int(&mut input)?;
+            let steps = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             let mut last = None;
             for _ in 0..steps {
-                last = Some(read_array::<POSITION>(&mut input)?);
-                read_var_int(&mut input)?;
+                last = Some(<[u8; POSITION]>::decode(&mut input).map_err(|_| MALFORMED)?);
+                VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
             }
             last
         }
@@ -62,7 +61,8 @@ pub(crate) fn position_sync(
         session.count_drop();
         return Ok(true);
     };
-    let tail = take(&mut input, 9)?;
+    let (tail, rest) = input.split_at_checked(9).ok_or(MALFORMED)?;
+    input = rest;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
@@ -81,18 +81,18 @@ pub(crate) fn relative_move(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = read_var_int(&mut input)?;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
     match kind {
         Move::Rot => {
-            let [on_ground] = read_array(&mut input)?;
-            let angles = read_array::<2>(&mut input)?;
+            let on_ground = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+            let angles = <[u8; 2]>::decode(&mut input).map_err(|_| MALFORMED)?;
             out.edit(edits, target::MOVE_ENTITY_ROT, &[], |e| {
                 let here = e.here();
                 e.insert(&here, &(VarInt(entity), angles, on_ground))
             })?;
         }
         Move::Pos | Move::PosRot => {
-            let properties = read_var_int(&mut input)?;
+            let properties = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             let on_ground = u8::from(properties & STEP_ON_GROUND != 0);
             let steps = u32::try_from(properties >> 1).map_err(|_| MALFORMED)?;
             let mut ahead = input;
@@ -100,7 +100,7 @@ pub(crate) fn relative_move(
                 step(&mut ahead, steps)?;
             }
             let angles = match kind {
-                Move::PosRot => Some(read_array::<2>(&mut ahead)?),
+                Move::PosRot => Some(<[u8; 2]>::decode(&mut ahead).map_err(|_| MALFORMED)?),
                 _ => None,
             };
             if !ahead.is_empty() {
@@ -130,11 +130,11 @@ pub(crate) fn relative_move(
 
 fn step(input: &mut &[u8], steps: u32) -> Result<[i16; 3], TranslateError> {
     if steps > 0 {
-        read_var_int(input)?;
+        VarInt::decode(input).map_err(|_| MALFORMED)?;
     }
-    let x = i16::from_be_bytes(read_array(input)?);
-    let y = i16::from_be_bytes(read_array(input)?);
-    let z = i16::from_be_bytes(read_array(input)?);
+    let x = i16::decode(input).map_err(|_| MALFORMED)?;
+    let y = i16::decode(input).map_err(|_| MALFORMED)?;
+    let z = i16::decode(input).map_err(|_| MALFORMED)?;
     Ok([x, y, z])
 }
 
@@ -215,9 +215,10 @@ pub(crate) fn add_entity(
 
 fn is_cushion(body: &[u8]) -> Result<bool, TranslateError> {
     let mut input = body;
-    read_var_int(&mut input)?;
-    take(&mut input, 16)?;
-    Ok(read_var_int(&mut input)? == i32::try_from(newer::CUSHION).map_err(|_| MALFORMED)?)
+    VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
+    input = input.get(16..).ok_or(MALFORMED)?;
+    Ok(VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0
+        == i32::try_from(newer::CUSHION).map_err(|_| MALFORMED)?)
 }
 
 fn cushion_value(index: u8, serializer: i32) -> (u8, VarInt) {
@@ -277,7 +278,7 @@ fn entity_data_value(
         e.read::<VarInt>()?;
         return Ok(None);
     }
-    edit_entity_value(e, serializer, |e, value| match value {
+    entity_value(e, serializer, &HOVERS, |e, value| match value {
         IdValue::Stack => stack_edit::down(stacks, e),
         IdValue::Profile => {
             let mut rest = e.rest();
@@ -300,14 +301,15 @@ fn entity_data_value(
             }
             Ok(())
         }
-        IdValue::Particle => edit_particle(stacks, e),
+        IdValue::Particle => particle(stacks, e),
     })
     .map(Some)
 }
 
-fn edit_entity_value<'a>(
+pub fn entity_value<'a>(
     e: &mut Editor<'a, '_>,
     serializer: i32,
+    hovers: &Hovers,
     mut ids: impl FnMut(&mut Editor<'a, '_>, IdValue) -> Result<(), TranslateError>,
 ) -> Result<u64, TranslateError> {
     match *serializer_value(serializer)? {
@@ -324,9 +326,9 @@ fn edit_entity_value<'a>(
         Value::String => e.read::<&[u8]>().map(drop),
         Value::Text => {
             let text = e.read::<WireNbt>()?;
-            return HOVERS.edit_text(e, &text);
+            return hovers.text(e, &text);
         }
-        Value::OptionalText => return HOVERS.edit_optional_text(e),
+        Value::OptionalText => return hovers.optional_text(e),
         Value::Particles => {
             let count = e.read::<VarInt>()?.value().0;
             (0..count).try_for_each(|_| ids(e, IdValue::Particle))
@@ -419,43 +421,3 @@ static ENTITY_DATA_SERIALIZERS: [Value; 43] = [
     Value::Id(IdValue::Profile),
     Value::VarInt,
 ];
-
-pub fn entity_value<'a, 'o>(
-    c: &mut Cursor<'a, 'o>,
-    serializer: i32,
-    hovers: &Hovers,
-    mut ids: impl FnMut(&mut Cursor<'a, 'o>, IdValue) -> Result<(), TranslateError>,
-) -> Result<u64, TranslateError> {
-    match *serializer_value(serializer)? {
-        Value::Fixed(len) => c.bytes(len).map(drop),
-        Value::OptionalFixed(len) => {
-            if c.array::<1>()? != [0] {
-                c.bytes(len)?;
-            }
-            Ok(())
-        }
-        Value::VarInt => c.var_int().map(drop),
-        Value::VarInts(count) => (0..count).try_for_each(|_| c.var_int().map(drop)),
-        Value::VarLong => {
-            let mut rest = c.rest();
-            VarLong::decode(&mut rest).map_err(|_| MALFORMED)?;
-            c.seek(rest)
-        }
-        Value::String => c.string().map(drop),
-        Value::Text => return hovers.text(c),
-        Value::OptionalText => return hovers.optional_text(c),
-        Value::Particles => {
-            let count = c.var_int()?;
-            (0..count).try_for_each(|_| ids(c, IdValue::Particle))
-        }
-        Value::OptionalGlobalPos => {
-            if c.array::<1>()? != [0] {
-                c.string()?;
-                c.bytes(8)?;
-            }
-            Ok(())
-        }
-        Value::Id(id) => ids(c, id),
-    }
-    .map(|()| 0)
-}

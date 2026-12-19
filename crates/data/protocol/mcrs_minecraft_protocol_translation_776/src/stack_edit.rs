@@ -27,11 +27,12 @@ use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::HolderId;
+use mcrs_minecraft_protocol_translation_core::Hovers;
+use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::edit_entry;
-use mcrs_minecraft_protocol_translation_core::read_var_int;
+use mcrs_minecraft_protocol_translation_core::entry;
 
 use crate::block_entity;
 use crate::body;
@@ -42,6 +43,7 @@ use crate::data::registry_ids::v777 as newer;
 use crate::default_patch::DefaultPatch;
 use crate::default_patch::Defaults;
 use crate::default_patch::RemovedDefault;
+use crate::stack::AdvancementPosition;
 use crate::stack::DARKER_TRIM_ASSETS;
 use crate::stack::Hop;
 use crate::stack::MIN_USE_SECONDS;
@@ -55,7 +57,9 @@ use crate::stack::PotionPredicate;
 use crate::stack::STACK_COMPONENTS_LEVEL;
 use crate::stack::Special;
 use crate::stack::StackForm;
+use crate::stack::StackRules;
 use crate::stack::Stacks;
+use crate::stack::TagForm;
 use crate::stack::component_down;
 use crate::stack::effect_cases;
 use crate::stack::holder_count;
@@ -66,10 +70,18 @@ use crate::stack::potions;
 use crate::stack::special;
 use crate::stack::stack_var_int;
 
-type Mark<'a> = Part<'a, ()>;
-
 const POT_SIDES: usize = 4;
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
+
+pub static RULES_776: StackRules = StackRules {
+    stack: down,
+    template: template_down,
+    required,
+    component: component_down,
+    tags: TagForm::HolderSet,
+    advancement: AdvancementPosition::AfterRequirements,
+    hovers: &body::HOVERS,
+};
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     let mut probe = editor.rest();
@@ -90,10 +102,37 @@ pub fn up(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), Tr
     editor.check(&stack, whole_stack)
 }
 
-pub(crate) fn required(
+fn required(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
     scratch: &mut Vec<u8>,
+) -> Result<(), TranslateError> {
+    splice_required(
+        stacks,
+        &DEFAULT_PATCHES,
+        &SHAPES_777,
+        editor,
+        scratch,
+        |core, input| {
+            SHAPES_777.patch(
+                input,
+                STACK_COMPONENTS_LEVEL,
+                &mut Splice::new(Hop::Down, core),
+            )
+        },
+    )
+}
+
+pub fn splice_required(
+    stacks: &mut Stacks<'_>,
+    table: &'static [DefaultPatch],
+    shapes: &ShapeTable<'_>,
+    editor: &mut Editor<'_, '_>,
+    scratch: &mut Vec<u8>,
+    patch: impl for<'c, 'a, 'e> FnOnce(
+        &mut StackSplice<'c, 'a, 'e>,
+        &mut &'a [u8],
+    ) -> Result<(), ShapeError>,
 ) -> Result<(), TranslateError> {
     let listed = editor.span(|e| {
         let listed = stack_part(e)?.value().0;
@@ -103,7 +142,7 @@ pub(crate) fn required(
                 .map(ComponentType)
                 .map_err(|_| malformed())?;
             let mut rest = e.rest();
-            SHAPES_777
+            shapes
                 .check(
                     component,
                     &mut rest,
@@ -126,12 +165,8 @@ pub(crate) fn required(
     let input = scratch.as_slice();
     editor.replace_source(&listed, input, |source| {
         let mut rest = input;
-        let mut core = StackEdit::new(Hop::Down, stacks, source, input);
-        let walked = SHAPES_777.patch(
-            &mut rest,
-            STACK_COMPONENTS_LEVEL,
-            &mut Splice::new(&mut core),
-        );
+        let mut core = StackSplice::new(stacks, table, source, input);
+        let walked = patch(&mut core, &mut rest);
         core.finish(walked, rest)?;
         let marker = input
             .get(prefix..)
@@ -148,9 +183,15 @@ fn walk(
     stacks: &mut Stacks<'_>,
     editor: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
+    let table: &'static [DefaultPatch] = match hop {
+        Hop::Down => &DEFAULT_PATCHES,
+        Hop::Up => &[],
+    };
     let mut rest = editor.rest();
-    let mut core = StackEdit::new(hop, stacks, editor, rest);
-    splice_stack(&mut core, form, STACK_COMPONENTS_LEVEL, &mut rest)?;
+    let mut core = StackSplice::new(stacks, table, editor, rest);
+    splice_stack(&mut core, form, &mut rest, |core, input| {
+        shapes(hop).patch(input, STACK_COMPONENTS_LEVEL, &mut Splice::new(hop, core))
+    })?;
     editor.read_to(rest).map(drop)
 }
 
@@ -175,11 +216,11 @@ const fn shapes(hop: Hop) -> &'static ShapeTable<'static> {
     }
 }
 
-fn splice_stack<'a>(
-    splice: &mut StackEdit<'_, 'a, '_>,
+pub fn splice_stack<'c, 'a, 'e>(
+    splice: &mut StackSplice<'c, 'a, 'e>,
     form: StackForm,
-    level: u32,
     input: &mut &'a [u8],
+    patch: impl FnOnce(&mut StackSplice<'c, 'a, 'e>, &mut &'a [u8]) -> Result<(), ShapeError>,
 ) -> Result<(), TranslateError> {
     let count = match form {
         StackForm::Stack => stack_var_int(input)?,
@@ -203,13 +244,12 @@ fn splice_stack<'a>(
                     .map(drop)
                     .map_err(|_| ShapeError::Malformed),
             })
-            .and_then(|()| shapes(splice.hop).patch(input, level, &mut Splice::new(splice)));
+            .and_then(|()| patch(splice, input));
     }
     splice.finish(walked, input)
 }
 
-struct StackEdit<'c, 'a, 'e> {
-    hop: Hop,
+pub struct StackSplice<'c, 'a, 'e> {
     editor: &'c mut Editor<'a, 'e>,
     remaps: &'c Remaps,
     holders: &'c [HolderId],
@@ -217,22 +257,18 @@ struct StackEdit<'c, 'a, 'e> {
     table: &'static [DefaultPatch],
     source: &'a [u8],
     item: Option<u32>,
-    defaults: Defaults<Mark<'a>>,
+    defaults: Defaults<Part<'a, ()>>,
 }
 
-impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
-    fn new(
-        hop: Hop,
+impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
+    #[must_use]
+    pub fn new(
         stacks: &'c mut Stacks<'_>,
+        table: &'static [DefaultPatch],
         editor: &'c mut Editor<'a, 'e>,
         source: &'a [u8],
     ) -> Self {
-        let table: &'static [DefaultPatch] = match hop {
-            Hop::Down => &DEFAULT_PATCHES,
-            Hop::Up => &[],
-        };
         Self {
-            hop,
             editor,
             remaps: stacks.remaps,
             holders: stacks.holders,
@@ -244,44 +280,50 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
         }
     }
 
-    fn count_drops(&mut self, count: u64) {
+    #[must_use]
+    pub fn remaps(&self) -> &'c Remaps {
+        self.remaps
+    }
+
+    pub fn count_drops(&mut self, count: u64) {
         *self.dropped = self.dropped.saturating_add(count);
     }
 
-    fn has_default(&self, component: u16) -> bool {
+    #[must_use]
+    pub fn has_default(&self, component: u16) -> bool {
         self.item
             .is_some_and(|item| RemovedDefault::has(&REMOVED_DEFAULTS, component, item))
     }
 
-    fn fail(&mut self, error: TranslateError) -> ShapeError {
+    pub fn fail(&mut self, error: TranslateError) -> ShapeError {
         self.editor.stash(error)
     }
 
-    fn field(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<Mark<'a>, ShapeError> {
+    pub fn field(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<Part<'a, ()>, ShapeError> {
         self.editor
             .between(at, rest)
             .map_err(|error| self.fail(error))
     }
 
-    fn replace(
+    pub fn replace(
         &mut self,
         at: &'a [u8],
         rest: &'a [u8],
         value: &impl Encode,
-    ) -> Result<Mark<'a>, ShapeError> {
+    ) -> Result<Part<'a, ()>, ShapeError> {
         let field = self.field(at, rest)?;
         let replaced = self.editor.replace(&field, value);
         replaced.map_err(|error| self.fail(error))?;
         Ok(field)
     }
 
-    fn remove(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
+    pub fn remove(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
         let field = self.field(at, rest)?;
         let removed = self.editor.remove(&field);
         removed.map_err(|error| self.fail(error))
     }
 
-    fn insert(&mut self, after: &Mark<'a>, value: &impl Encode) -> Result<(), ShapeError> {
+    pub fn insert(&mut self, after: &Part<'a, ()>, value: &impl Encode) -> Result<(), ShapeError> {
         let inserted = self.editor.insert(after, value);
         inserted.map_err(|error| self.fail(error))
     }
@@ -292,17 +334,26 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
             .map_err(|_| self.fail(TranslateError::Internal))
     }
 
-    fn entry(
+    pub fn entry(
         &mut self,
         table: NameTable,
         id: i32,
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        edit_entry(self.editor, self.remaps, table, id, form, token)
+        entry(self.editor, self.remaps, table, id, form, token)
     }
 
-    fn retarget(&mut self, source: u32, target: u32, token: Token<'a>) -> Result<(), ShapeError> {
+    pub fn mention(&mut self, component: u32) {
+        self.defaults.mention(component);
+    }
+
+    pub fn retarget(
+        &mut self,
+        source: u32,
+        target: u32,
+        token: Token<'a>,
+    ) -> Result<(), ShapeError> {
         if target != source {
             let target = self.var_int(target)?;
             self.replace(token.at, token.rest, &target)?;
@@ -310,13 +361,13 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
         Ok(())
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Mark<'a>, ShapeError> {
+    pub fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         let field = self.field(count.at, count.rest)?;
-        self.defaults.hold(field, field);
+        self.defaults.hold(field);
         Ok(field)
     }
 
-    fn recount(&mut self, mark: Mark<'a>, count: u32) -> Result<(), ShapeError> {
+    pub fn recount(&mut self, mark: Part<'a, ()>, count: u32) -> Result<(), ShapeError> {
         if self.defaults.recount(mark, count) {
             return Ok(());
         }
@@ -325,7 +376,7 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
             .map_err(|error| self.fail(error))
     }
 
-    fn rewrite_nbt(
+    pub fn rewrite_nbt(
         &mut self,
         walk: WireCheck<'_>,
         root: NodeId,
@@ -335,7 +386,7 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
     ) -> Result<(), ShapeError> {
         if let Some(Shape::TypedNbt(table)) = walk.node(root) {
             let at = *input;
-            let id = read_var_int(input).map_err(|error| self.fail(error))?;
+            let id = VarInt::decode(input).map_err(|_| self.fail(MALFORMED))?.0;
             self.entry(*table, id, IdForm::Plain, Token { at, rest: input })?;
         }
         let at = *input;
@@ -350,33 +401,38 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
         self.replace(at, input, &compound).map(drop)
     }
 
-    fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
+    pub fn text(&mut self, token: Token<'a>, hovers: &Hovers) -> Result<(), ShapeError> {
         let field = self.field(token.at, token.rest)?;
-        let dropped = body::HOVERS
-            .edit_text(self.editor, &field)
+        let dropped = hovers
+            .text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
         self.count_drops(dropped);
         Ok(())
     }
 
-    fn holder(
+    pub fn holder(
         &mut self,
         walk: WireCheck<'_>,
         root: NodeId,
         input: &mut &'a [u8],
         level: u32,
+        mut patch: impl FnMut(
+            &mut StackSplice<'_, 'a, 'e>,
+            &mut &'a [u8],
+            u32,
+        ) -> Result<(), ShapeError>,
     ) -> Result<(), ShapeError> {
         let mut checked = *input;
         walk.value(root, &mut checked, level, &mut CheckOnly)?;
         match walk.node(root) {
-            Some(Shape::Stack) => self.nested(input, level),
+            Some(Shape::Stack) => self.nested(input, level, &mut patch),
             Some(Shape::List { single, .. }) => {
                 let count = holder_count(input)?;
                 let stack = match single {
                     Single::Bare if count == 1 => level,
                     Single::Bare | Single::List => level.saturating_add(1),
                 };
-                (0..count).try_for_each(|_| self.nested(input, stack))
+                (0..count).try_for_each(|_| self.nested(input, stack, &mut patch))
             }
             Some(Shape::Slots { .. }) => {
                 let count = holder_count(input)?;
@@ -385,7 +441,7 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
                     let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
                     *input = rest;
                     if *present != 0 {
-                        self.nested(input, stack)?;
+                        self.nested(input, stack, &mut patch)?;
                     }
                 }
                 Ok(())
@@ -394,9 +450,17 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
         }
     }
 
-    fn nested(&mut self, input: &mut &'a [u8], level: u32) -> Result<(), ShapeError> {
-        let mut inner = StackEdit {
-            hop: self.hop,
+    fn nested(
+        &mut self,
+        input: &mut &'a [u8],
+        level: u32,
+        patch: &mut impl FnMut(
+            &mut StackSplice<'_, 'a, 'e>,
+            &mut &'a [u8],
+            u32,
+        ) -> Result<(), ShapeError>,
+    ) -> Result<(), ShapeError> {
+        let mut inner = StackSplice {
             editor: &mut *self.editor,
             remaps: self.remaps,
             holders: self.holders,
@@ -406,12 +470,9 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
             item: None,
             defaults: Defaults::default(),
         };
-        let spliced = splice_stack(
-            &mut inner,
-            StackForm::Template,
-            level.saturating_add(1),
-            input,
-        );
+        let spliced = splice_stack(&mut inner, StackForm::Template, input, |core, input| {
+            patch(core, input, level.saturating_add(1))
+        });
         spliced.map_err(|error| self.fail(error))
     }
 
@@ -434,19 +495,21 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
 }
 
 struct Splice<'s, 'c, 'a, 'e> {
-    core: &'s mut StackEdit<'c, 'a, 'e>,
+    core: &'s mut StackSplice<'c, 'a, 'e>,
+    hop: Hop,
     cut_predicates: u32,
 }
 
 impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
-    fn new(core: &'s mut StackEdit<'c, 'a, 'e>) -> Self {
+    fn new(hop: Hop, core: &'s mut StackSplice<'c, 'a, 'e>) -> Self {
         Self {
             core,
+            hop,
             cut_predicates: 0,
         }
     }
 
-    fn insert_text(&mut self, after: &Mark<'a>, parts: &[&str]) -> Result<(), ShapeError> {
+    fn insert_text(&mut self, after: &Part<'a, ()>, parts: &[&str]) -> Result<(), ShapeError> {
         let length = parts.iter().map(|part| part.len()).sum::<usize>();
         let length = u32::try_from(length).map_err(|_| self.core.fail(TranslateError::Internal))?;
         let length = self.core.var_int(length)?;
@@ -458,7 +521,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn read_text(&mut self, input: &mut &'a [u8]) -> Result<&'a str, ShapeError> {
-        let length = read_var_int(input).map_err(|error| self.core.fail(error))?;
+        let length = VarInt::decode(input)
+            .map_err(|_| self.core.fail(MALFORMED))?
+            .0;
         let length = usize::try_from(length).map_err(|_| self.core.fail(malformed()))?;
         let (text, rest) = input
             .split_at_checked(length)
@@ -468,7 +533,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn read_count(&mut self, input: &mut &'a [u8]) -> Result<u32, ShapeError> {
-        let count = read_var_int(input).map_err(|error| self.core.fail(error))?;
+        let count = VarInt::decode(input)
+            .map_err(|_| self.core.fail(MALFORMED))?
+            .0;
         u32::try_from(count).map_err(|_| self.core.fail(malformed()))
     }
 
@@ -501,7 +568,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 continue;
             }
             let mut peek = *input;
-            let item = read_var_int(&mut peek).map_err(|error| self.core.fail(error))?;
+            let item = VarInt::decode(&mut peek)
+                .map_err(|_| self.core.fail(MALFORMED))?
+                .0;
             let remap = self.core.remaps.item;
             let target = u32::try_from(item)
                 .map_err(|_| self.core.fail(malformed()))
@@ -578,7 +647,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn trim_material(&mut self, at: &'a [u8], input: &mut &'a [u8]) -> Result<(), ShapeError> {
-        if self.core.hop == Hop::Up {
+        if self.hop == Hop::Up {
             return self.trim_material_up(at, input);
         }
         let palette = self.read_text(input)?;
@@ -635,7 +704,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             return walk.value(root, input, level, self);
         }
         *input = peek;
-        match (self.core.hop, fields) {
+        match (self.hop, fields) {
             (Hop::Down, [sound, _, range, damage, description]) => {
                 walk.fields(core::slice::from_ref(sound), input, level, self)?;
                 self.floor_use_duration(input)?;
@@ -643,7 +712,11 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 let at = *input;
                 walk.fields(core::slice::from_ref(damage), input, level, &mut CheckOnly)?;
                 let mut removed = at;
-                if read_var_int(&mut removed).map_err(|error| self.core.fail(error))? != 0 {
+                if VarInt::decode(&mut removed)
+                    .map_err(|_| self.core.fail(MALFORMED))?
+                    .0
+                    != 0
+                {
                     self.core.count_drops(1);
                 }
                 self.core.remove(at, input)?;
@@ -707,7 +780,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        if self.core.hop == Hop::Up {
+        if self.hop == Hop::Up {
             let at = *input;
             walk.fields(fields, input, level, &mut CheckOnly)?;
             let teleport = self.core.field(at, input)?;
@@ -732,7 +805,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let mut after = token.rest;
         let span =
             mcrs_minecraft_nbt::split_wire(&mut after).map_err(|_| self.core.fail(malformed()))?;
-        if self.core.hop == Hop::Up {
+        if self.hop == Hop::Up {
             let (tag, payload) = match span.split_first() {
                 Some((&tag, payload)) if tag == NBT_STRING || tag == NBT_LIST => (tag, payload),
                 _ => return Err(self.core.fail(malformed())),
@@ -794,7 +867,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
 }
 
 impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
-    type Mark = Mark<'a>;
+    type Mark = Part<'a, ()>;
 
     fn entry(
         &mut self,
@@ -803,7 +876,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        let potions = match self.core.hop {
+        let potions = match self.hop {
             Hop::Down => newer::data_component_predicate_type::POTION_CONTENTS,
             Hop::Up => older::data_component_predicate_type::POTION_CONTENTS,
         };
@@ -818,15 +891,15 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         let Ok(source) = u32::try_from(raw) else {
             return Ok(Patch::Keep(raw));
         };
-        let mapped = match self.core.hop {
+        let mapped = match self.hop {
             Hop::Down => component_down(self.core.remaps, source),
             Hop::Up => (source == u32::from(older::data_component_type::SWING_ANIMATION))
                 .then_some(u32::from(newer::data_component_type::ATTACK_ANIMATION))
                 .or_else(|| self.core.remaps.data_component_type.get(source)),
         };
         let Some(target) = mapped else {
-            let removable = self.core.hop == Hop::Down
-                || source == u32::from(older::data_component_type::MAP_COLOR);
+            let removable =
+                self.hop == Hop::Down || source == u32::from(older::data_component_type::MAP_COLOR);
             return if removable {
                 Ok(Patch::Drop(raw))
             } else {
@@ -836,7 +909,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 }))
             };
         };
-        if self.core.hop == Hop::Down {
+        if self.hop == Hop::Down {
             self.core.defaults.mention(target);
         }
         self.core.retarget(source, target, token)?;
@@ -844,7 +917,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn takes(&self, component: ComponentType) -> bool {
-        special(self.core.hop, component).is_some()
+        special(self.hop, component).is_some()
     }
 
     fn value(
@@ -855,7 +928,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
         input: &mut &'a [u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        let hop = self.core.hop;
+        let hop = self.hop;
         match (special(hop, component), hop) {
             (Some(Special::PotDecorations), Hop::Down) => self.pots(walk, root, input, level),
             (Some(Special::PotDecorations), Hop::Up) => self.pots_up(input),
@@ -879,16 +952,21 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                 self.core.count_drops(dropped);
                 Ok(())
             }
-            (Some(Special::Holder), _) => self.core.holder(walk, root, input, level),
+            (Some(Special::Holder), _) => {
+                self.core
+                    .holder(walk, root, input, level, |core, input, level| {
+                        shapes(hop).patch(input, level, &mut Splice::new(hop, core))
+                    })
+            }
             (None, _) => walk.value(root, input, level, self),
         }
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Mark<'a>, ShapeError> {
+    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
         self.core.hold(count)
     }
 
-    fn recount(&mut self, mark: Mark<'a>, count: u32) -> Result<(), ShapeError> {
+    fn recount(&mut self, mark: Part<'a, ()>, count: u32) -> Result<(), ShapeError> {
         let cut = core::mem::take(&mut self.cut_predicates);
         let count = count
             .checked_sub(cut)
@@ -897,7 +975,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
-        let counted = match (kind, self.core.hop) {
+        let counted = match (kind, self.hop) {
             (Cut::Removal(ComponentType(component)), Hop::Down) => self.core.has_default(component),
             _ => true,
         };
@@ -908,8 +986,8 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
-        match self.core.hop {
-            Hop::Down => self.core.text(token),
+        match self.hop {
+            Hop::Down => self.core.text(token, &body::HOVERS),
             Hop::Up => Ok(()),
         }
     }
