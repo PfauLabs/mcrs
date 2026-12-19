@@ -10,6 +10,7 @@ use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 
+use crate::apply_give::apply_give;
 use crate::apply_inventory_action::apply_inventory_action;
 use crate::close_menu_moves::close_menu_moves;
 use crate::drop_swing::swing_on_hand_drop;
@@ -60,6 +61,7 @@ impl Plugin for VanillaInventoryPlugin {
             ),
         )
         .add_observer(close_menu_moves)
-        .add_observer(apply_inventory_action);
+        .add_observer(apply_inventory_action)
+        .add_observer(apply_give);
     }
 }

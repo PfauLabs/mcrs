@@ -6,6 +6,9 @@ use crate::{
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_command_effects::{AppCommandsExt, report_registration};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_vanilla_command_set::{
+    apply_clear, apply_give, build_clear, build_give, run_clear, run_give,
+};
 
 pub struct VanillaCommandsPlugin;
 
@@ -17,7 +20,9 @@ impl Plugin for VanillaCommandsPlugin {
             .add_command_effect(summon::apply_item)
             .add_command_effect(damage::apply)
             .add_command_effect(kill::apply)
-            .add_command_effect(attribute::apply);
+            .add_command_effect(attribute::apply)
+            .add_command_effect(apply_give)
+            .add_command_effect(apply_clear);
         report_registration(
             "execute",
             app.add_modifying_command(execute::build, execute::run, execute::modify),
@@ -41,6 +46,8 @@ impl Plugin for VanillaCommandsPlugin {
             "forceload",
             app.add_command(forceload::build, forceload::run),
         );
+        report_registration("give", app.add_command(build_give, run_give));
+        report_registration("clear", app.add_command(build_clear, run_clear));
         app.add_dimension_plugin(ForcedColumnsPlugin);
     }
 }

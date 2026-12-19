@@ -1,0 +1,3100 @@
+{
+  "differences": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "That position is not loaded",
+            "Teleported clearalpha to 0.500000, 100.000000, 0.500000",
+            "Teleported clearbravo to 2.500000, 100.000000, 0.500000",
+            "Teleported clearcharlie to -1.500000, 100.000000, 0.500000",
+            "Set clearalpha's game mode to Survival Mode",
+            "Set clearbravo's game mode to Survival Mode",
+            "Set clearcharlie's game mode to Survival Mode",
+            "No items were found on 3 players"
+          ],
+          "chat": [
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      },
+                      "2.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearcharlie",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearcharlie "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1127762504,
+                            287457196,
+                            -1438119360,
+                            -1383966063
+                          ],
+                          "name": "clearcharlie"
+                        },
+                        "insertion": "clearcharlie"
+                      },
+                      "-1.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.survival"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearcharlie",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearcharlie "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1127762504,
+                            287457196,
+                            -1438119360,
+                            -1383966063
+                          ],
+                          "name": "clearcharlie"
+                        },
+                        "insertion": "clearcharlie"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      },
+                      "0.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      },
+                      "2.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "clearcharlie",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearcharlie "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1127762504,
+                            287457196,
+                            -1438119360,
+                            -1383966063
+                          ],
+                          "name": "clearcharlie"
+                        },
+                        "insertion": "clearcharlie"
+                      },
+                      "-1.500000",
+                      "100.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.survival"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "clearcharlie",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearcharlie "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1127762504,
+                            287457196,
+                            -1438119360,
+                            -1383966063
+                          ],
+                          "name": "clearcharlie"
+                        },
+                        "insertion": "clearcharlie"
+                      },
+                      {
+                        "translate": "gameMode.survival"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearcharlie",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.survival"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "fill -3 99 -3 3 99 3 stone",
+            "execute in minecraft:overworld run tp clearalpha 0 100 0",
+            "execute in minecraft:overworld run tp clearbravo 2 100 0",
+            "execute in minecraft:overworld run tp clearcharlie -2 100 0",
+            "gamemode survival @a",
+            "clear @a"
+          ]
+        }
+      },
+      "reason": "mcrs has no difficulty and scoreboard commands, so the run drops their lines. The embedded server generates no terrain, so the fill finds no loaded position. The embedded server reports a change for each gamemode line. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "no-permission",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "command.unknown.command",
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "clear",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "fill-holders",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Gave 1 [Iron Helmet] to clearalpha",
+            "Gave 80 [Stone] to clearalpha"
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 2,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 5,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 4,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 64,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 16,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 16,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 15,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 9,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 14,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 10,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 13,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 11,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 4,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 12,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 12,
+          "slot": 45,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 5,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 11,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 13,
+          "slot": 1,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 10,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 14,
+          "slot": 1,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 9,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 15,
+          "slot": 1,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 8,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 16,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 7,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 17,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 6,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 18,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 5,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 19,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 4,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 4,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 20,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 5,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 3,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 21,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 6,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "command_trees": [],
+      "action": {
+        "sequence": {
+          "steps": [
+            {
+              "console": {
+                "lines": [
+                  "give clearalpha minecraft:iron_helmet"
+                ]
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 36,
+                "button": 0,
+                "mode": "quick_move"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "console": {
+                "lines": [
+                  "give clearalpha minecraft:stone 80"
+                ]
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 0,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 45,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 45,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 45,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 45,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 45,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 1,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 1,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 1,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            },
+            {
+              "click": {
+                "client": "clearalpha",
+                "slot": 37,
+                "button": 1,
+                "mode": "pickup"
+              }
+            },
+            {
+              "wait": {
+                "ms": 150
+              }
+            }
+          ]
+        }
+      },
+      "reason": "mcrs has no item command, so the run fills the head, the off hand, the craft grid and the cursor with give and clicks. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "limit-main",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.clear.success.single",
+              "with": [
+                66,
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "clearalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell clearalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1952337944,
+                        1900228658,
+                        -1639915602,
+                        782026961
+                      ],
+                      "name": "clearalpha"
+                    },
+                    "insertion": "clearalpha"
+                  },
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      66,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 22,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 23,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 4,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "command_trees": [],
+      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "limit-order",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.clear.success.single",
+              "with": [
+                10,
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "clearalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell clearalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1952337944,
+                        1900228658,
+                        -1639915602,
+                        782026961
+                      ],
+                      "name": "clearalpha"
+                    },
+                    "insertion": "clearalpha"
+                  },
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      10,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 24,
+          "slot": 1,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 2,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 25,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 26,
+          "slot": 45,
+          "stack": null
+        }
+      ],
+      "command_trees": [],
+      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "after-order",
+      "observed": {
+        "console": {
+          "output": [
+            "clearalpha has the following entity data: []",
+            "clearalpha has the following entity data: {head: {id: \"minecraft:iron_helmet\", count: 1}}",
+            "Found 4 matching item(s) on player clearalpha"
+          ],
+          "chat": [
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "data get entity clearalpha Inventory",
+            "data get entity clearalpha equipment",
+            "clear clearalpha stone 0"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the query without the store of its result. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The data command prints the fields of a stack in the order id, count."
+    },
+    {
+      "id": "tag",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.clear.success.single",
+              "with": [
+                1,
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "clearalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell clearalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1952337944,
+                        1900228658,
+                        -1639915602,
+                        782026961
+                      ],
+                      "name": "clearalpha"
+                    },
+                    "insertion": "clearalpha"
+                  },
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      1,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 27,
+          "slot": 5,
+          "stack": null
+        }
+      ],
+      "command_trees": [],
+      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "any-query",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.clear.test.single",
+              "with": [
+                4,
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "clearalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell clearalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1952337944,
+                        1900228658,
+                        -1639915602,
+                        782026961
+                      ],
+                      "name": "clearalpha"
+                    },
+                    "insertion": "clearalpha"
+                  },
+                  {
+                    "translate": "commands.clear.test.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted."
+    },
+    {
+      "id": "all",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.clear.success.single",
+              "with": [
+                4,
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "clearalpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell clearalpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1952337944,
+                        1900228658,
+                        -1639915602,
+                        782026961
+                      ],
+                      "name": "clearalpha"
+                    },
+                    "insertion": "clearalpha"
+                  },
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "clearalpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 28,
+          "slot": 1,
+          "stack": null
+        },
+        {
+          "client": "clearalpha",
+          "kind": "set_cursor_item",
+          "stack": null
+        }
+      ],
+      "command_trees": [],
+      "reason": "mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "none-single",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "clear.failed.single",
+              "with": [
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "none-query",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "clear.failed.single",
+              "with": [
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
+    },
+    {
+      "id": "none-multiple",
+      "observed": {
+        "console": {
+          "output": [
+            "No items were found on 3 players"
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "clear @a stone"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run drops the store and the read of the score. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "one-non-zero",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 3 [Stone] to clearbravo",
+            "Found 3 matching item(s) on player clearbravo",
+            "Removed 3 item(s) from player clearbravo"
+          ],
+          "chat": [
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      3,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      3,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      3,
+                      {
+                        "text": "clearbravo",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearbravo "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1062517005,
+                            957559617,
+                            -2032648386,
+                            -241526445
+                          ],
+                          "name": "clearbravo"
+                        },
+                        "insertion": "clearbravo"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "multiple",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 2 [Stone] to 3 players",
+            "Found 6 matching item(s) on 3 players",
+            "Removed 3 item(s) from 3 players",
+            "Removed 3 item(s) from 3 players"
+          ],
+          "chat": [
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.multiple",
+                    "with": [
+                      2,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.multiple",
+                    "with": [
+                      6,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      3,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      3,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.multiple",
+                    "with": [
+                      2,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      },
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.test.multiple",
+                    "with": [
+                      6,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      3,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.multiple",
+                    "with": [
+                      3,
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "give @a minecraft:stone 2",
+            "clear @a stone 0",
+            "clear @a stone 1",
+            "clear @a stone"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the last clear without the store of its result. The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "id-ignores-components",
+      "observed": {
+        "console": {
+          "output": [
+            "Gave 2 [x] to clearalpha",
+            "Removed 2 item(s) from player clearalpha"
+          ],
+          "chat": [
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      2,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              "x"
+                            ],
+                            "italic": true
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone",
+                          "components": {
+                            "minecraft:custom_name": "x"
+                          }
+                        }
+                      },
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearalpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      2,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.give.success.single",
+                    "with": [
+                      2,
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              "x"
+                            ],
+                            "italic": true
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone",
+                          "components": {
+                            "minecraft:custom_name": "x"
+                          }
+                        }
+                      },
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "clearbravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      2,
+                      {
+                        "text": "clearalpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell clearalpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1952337944,
+                            1900228658,
+                            -1639915602,
+                            782026961
+                          ],
+                          "name": "clearalpha"
+                        },
+                        "insertion": "clearalpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "air",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "clear.failed.single",
+              "with": [
+                {
+                  "text": "clearalpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell clearalpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1952337944,
+                      1900228658,
+                      -1639915602,
+                      782026961
+                    ],
+                    "name": "clearalpha"
+                  },
+                  "insertion": "clearalpha"
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    },
+    {
+      "id": "unknown-item",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "argument.item.id.invalid",
+              "with": [
+                "minecraft:nope"
+              ],
+              "color": "red"
+            },
+            {
+              "text": "...craft:nope",
+              "extra": [
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s minecraft:nope"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "unknown-tag",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "arguments.item.tag.unknown",
+              "with": [
+                "minecraft:nope"
+              ],
+              "color": "red"
+            },
+            {
+              "text": "...craft:nope",
+              "extra": [
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s #minecraft:nope"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "unknown-item-position",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "argument.item.id.invalid",
+              "with": [
+                "minecraft:nope"
+              ],
+              "color": "red"
+            },
+            {
+              "text": "...ar @s nope",
+              "extra": [
+                {
+                  "text": " 1",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s nope 1"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "unknown-tag-position",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "arguments.item.tag.unknown",
+              "with": [
+                "minecraft:nope"
+              ],
+              "color": "red"
+            },
+            {
+              "text": "...r @s #nope",
+              "extra": [
+                {
+                  "text": " 1",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s #nope 1"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "negative-count",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "argument.integer.low",
+              "with": [
+                0,
+                -1
+              ],
+              "color": "red"
+            },
+            {
+              "text": "... @s stone ",
+              "extra": [
+                {
+                  "text": "-1",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s stone -1"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "not-players",
+      "deviation": "ARG-ENT-DEV-002",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "argument.player.entities",
+              "color": "red"
+            },
+            {
+              "text": "clear ",
+              "extra": [
+                {
+                  "text": "@e",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @e"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms. mcrs reports the check of the player argument at the start of the argument (ARG-ENT-DEV-002)."
+    },
+    {
+      "id": "no-match",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "argument.entity.notfound.player",
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
+    },
+    {
+      "id": "trailing",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "command.unknown.argument",
+              "color": "red"
+            },
+            {
+              "text": "...s stone 1 ",
+              "extra": [
+                {
+                  "text": "x",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s stone 1 x"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "no-space-after-item",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "command.expected.separator",
+              "color": "red"
+            },
+            {
+              "text": "...r @s stone",
+              "extra": [
+                {
+                  "text": ",1",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s stone,1"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "id": "components",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "command.expected.separator",
+              "color": "red"
+            },
+            {
+              "text": "...r @s stone",
+              "extra": [
+                {
+                  "text": "[damage=0]",
+                  "color": "red",
+                  "underlined": true
+                },
+                {
+                  "translate": "command.context.here",
+                  "color": "red",
+                  "italic": true
+                }
+              ],
+              "color": "gray",
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/clear @s stone[damage=0]"
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [],
+      "command_trees": [],
+      "reason": "mcrs does not parse the conditions in brackets of an item predicate yet, so the parse stops at the bracket. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+    }
+  ],
+  "skipped": []
+}

@@ -9,10 +9,12 @@ use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, Player};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
-use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
+use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, ItemLookup};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundCommandSuggestion;
@@ -90,6 +92,7 @@ pub struct Chat {
 
 pub struct ClientLookup<'a> {
     registries: RegistryLookup<'a>,
+    items: Option<&'a ItemTable>,
     players: &'a OnlinePlayers,
     dimensions: &'a [ResourceKeyBuf<Dimension>],
 }
@@ -145,6 +148,12 @@ impl BlockLookup for ClientLookup<'_> {
     }
 }
 
+impl ItemLookup for ClientLookup<'_> {
+    fn item_names(&self) -> Option<RegistryNames<'_>> {
+        Some(RegistryNames::new(self.registries.registries?, self.items?))
+    }
+}
+
 impl TimeLookup for ClientLookup<'_> {
     fn suggested_time_markers(
         &self,
@@ -166,6 +175,7 @@ pub struct CommandWorld<'w, 's> {
     tree: Res<'w, CommandTree>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
+    items: Option<Res<'w, ItemTable>>,
     players: Res<'w, OnlinePlayers>,
     joined: Query<'w, 's, &'static JoinedGame>,
     level: Query<'w, 's, &'static PermissionLevel, With<Player>>,
@@ -184,6 +194,7 @@ impl CommandWorld<'_, '_> {
                     .next()
                     .map(|current| current.dimension_type),
             },
+            items: self.items.as_deref(),
             players: &self.players,
             dimensions: self
                 .joined

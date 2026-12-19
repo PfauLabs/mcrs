@@ -9,7 +9,9 @@ use bevy_math::DVec3;
 use mcrs_minecraft_block::{block_schema::BlockProperty, definition::Blocks};
 use mcrs_minecraft_command::{Lookup, LootCheck, LootDefinition, LootFault};
 use mcrs_minecraft_command_argument::TimeLookup;
-use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
+use mcrs_minecraft_command_argument_vanilla::{
+    ArgumentError, BlockLookup, ItemLookup, VanillaArgument,
+};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_damage::Vitals;
@@ -23,6 +25,8 @@ use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
 use mcrs_minecraft_environment::WorldClocks;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -37,6 +41,7 @@ impl CommandSet for VanillaCommands {
     const ROOT_ORDER: &'static [&'static str] = &[
         "attribute",
         "execute",
+        "clear",
         "damage",
         "data",
         "me",
@@ -44,6 +49,7 @@ impl CommandSet for VanillaCommands {
         "forceload",
         "gamemode",
         "gamerule",
+        "give",
         "kick",
         "kill",
         "list",
@@ -77,6 +83,7 @@ pub struct VanillaWorld<'w, 's> {
     bans: Option<Res<'w, BanList>>,
     registries: Option<Res<'w, CurrentRegistries>>,
     blocks: Option<Res<'w, Blocks>>,
+    items: Option<Res<'w, ItemTable>>,
     loot: Option<Res<'w, BakedLoot>>,
     dimension_type: Query<'w, 's, &'static DimensionTypeId>,
     bodies: Query<'w, 's, BodyItem>,
@@ -258,6 +265,13 @@ impl BlockLookup for VanillaWorld<'_, '_> {
 
     fn has_block_entity(&self, block: ResourceLocation<'_>) -> bool {
         self.registry_lookup().has_block_entity(block)
+    }
+}
+
+impl ItemLookup for VanillaWorld<'_, '_> {
+    fn item_names(&self) -> Option<RegistryNames<'_>> {
+        let registries = self.registries.as_deref()?;
+        Some(RegistryNames::new(registries, self.items.as_deref()?))
     }
 }
 

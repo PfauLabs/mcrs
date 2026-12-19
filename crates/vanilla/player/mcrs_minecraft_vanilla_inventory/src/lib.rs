@@ -1,4 +1,5 @@
 mod apply_creative_set;
+mod apply_give;
 mod apply_inventory_action;
 mod apply_pick_item;
 mod close_inventory_menu;

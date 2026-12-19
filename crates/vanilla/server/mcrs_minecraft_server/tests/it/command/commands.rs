@@ -310,6 +310,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         literals,
         [
             "attribute",
+            "clear",
             "damage",
             "data",
             "echo",
@@ -319,6 +320,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "forceload",
             "gamemode",
             "gamerule",
+            "give",
             "kill",
             "list",
             "locate",
@@ -1900,6 +1902,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         [
             "attribute",
             "execute",
+            "clear",
             "damage",
             "data",
             "me",
@@ -1907,6 +1910,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "forceload",
             "gamemode",
             "gamerule",
+            "give",
             "kick",
             "kill",
             "list",

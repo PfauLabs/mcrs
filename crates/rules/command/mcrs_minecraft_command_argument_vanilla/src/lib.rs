@@ -2,6 +2,8 @@ mod block;
 mod client;
 mod entity;
 mod error;
+mod item_predicate_argument;
+mod item_stack_argument;
 mod loot_argument;
 mod message_argument;
 mod nbt_compound_argument;
@@ -19,6 +21,8 @@ pub use entity::{
     Candidate, EntityArgument, EntityBounds, EntityError, Selector, SelectorKind, Target,
 };
 pub use error::{ArgumentError, CommandSyntaxError};
+pub use item_predicate_argument::{ItemPredicate, ItemPredicateArgument};
+pub use item_stack_argument::{ItemError, ItemInput, ItemLookup, ItemStackArgument};
 pub use loot_argument::{LootArgument, LootError, LootText, LootValue};
 pub use message_argument::{
     MAX_MESSAGE_LENGTH, MessageArgument, MessageError, MessagePart, MessageText,

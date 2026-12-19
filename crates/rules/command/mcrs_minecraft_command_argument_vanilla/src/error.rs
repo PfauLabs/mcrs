@@ -1,5 +1,6 @@
 use crate::block::BlockError;
 use crate::entity::EntityError;
+use crate::item_stack_argument::ItemError;
 use crate::loot_argument::LootError;
 use crate::message_argument::MessageError;
 use core::fmt;
@@ -20,6 +21,7 @@ pub enum ArgumentError {
     Coordinates(CoordinatesError),
     Entity(EntityError),
     Block(BlockError),
+    Item(ItemError),
     Time(TimeError),
     Nbt(SnbtError),
     NbtPath(NbtPathError),
@@ -35,6 +37,7 @@ impl fmt::Display for ArgumentError {
             ArgumentError::Coordinates(error) => fmt::Display::fmt(error, f),
             ArgumentError::Entity(error) => fmt::Display::fmt(error, f),
             ArgumentError::Block(error) => fmt::Display::fmt(error, f),
+            ArgumentError::Item(error) => fmt::Display::fmt(error, f),
             ArgumentError::Time(error) => fmt::Display::fmt(error, f),
             ArgumentError::Nbt(error) => fmt::Display::fmt(error, f),
             ArgumentError::NbtPath(error) => fmt::Display::fmt(error, f),
@@ -90,6 +93,16 @@ impl From<BlockError> for ArgumentError {
     }
 }
 
+impl From<ItemError> for ArgumentError {
+    fn from(error: ItemError) -> Self {
+        match error {
+            ItemError::Resource(error) => ArgumentError::Resource(error),
+            ItemError::Nbt(error) => ArgumentError::Nbt(error),
+            error => ArgumentError::Item(error),
+        }
+    }
+}
+
 impl From<SnbtError> for ArgumentError {
     fn from(error: SnbtError) -> Self {
         ArgumentError::Nbt(error)
@@ -134,6 +147,7 @@ impl ErrorText for ArgumentError {
             ArgumentError::Coordinates(error) => Text::translate(error.translation_key(), vec![]),
             ArgumentError::Entity(error) => error.text(input),
             ArgumentError::Block(error) => error.text(input),
+            ArgumentError::Item(error) => error.text(input),
             ArgumentError::Time(error) => error.text(input),
             ArgumentError::Nbt(error) => snbt_text(input, *error),
             ArgumentError::NbtPath(error) => error.to_string().into_text(),

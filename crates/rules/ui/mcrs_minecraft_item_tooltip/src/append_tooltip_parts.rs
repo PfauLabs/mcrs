@@ -144,6 +144,17 @@ pub(crate) fn name_part(stack: &ItemStack, items: &ItemTable) -> Text {
     }
 }
 
+#[must_use]
+pub fn bracketed_name(stack: &ItemStack, items: &ItemTable) -> Text {
+    let view = StackWithTable::new(stack, items);
+    let name = Text::default().add_child(item_name(stack, items).unwrap_or_default());
+    let name = match view.value(CUSTOM_NAME) {
+        Some(_) => name.italic(),
+        None => name,
+    };
+    Text::translate("chat.square_brackets", vec![name]).color(rarity_color(view))
+}
+
 fn rarity_color(view: StackWithTable<'_, ItemTable>) -> Color {
     let rarity = match view.value(RARITY).map(ValueView::of) {
         Some(Ok(ValueView::Leaf(Leaf::Word(word)))) => word.id,

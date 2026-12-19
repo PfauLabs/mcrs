@@ -1,5 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
@@ -9,6 +10,7 @@ use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item_stack::ItemTemplate;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -23,6 +25,7 @@ pub enum PlayerOrder {
     Teleport(TeleportOrder),
     SetGameMode(GameMode),
     Swing(SwingOrder),
+    Give(GiveOrder),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +45,20 @@ impl SwingOrder {
             duration,
         }
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GiveOrder {
+    pub item: ItemTemplate,
+    pub count: u16,
+}
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct GiveRequested {
+    #[event_target]
+    pub player: Entity,
+    pub item: ItemTemplate,
+    pub count: u16,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -100,6 +117,7 @@ pub fn obey(
         PlayerOrder::Teleport(order) => teleport(world, player, order),
         PlayerOrder::SetGameMode(mode) => set_game_mode(world, player, mode),
         PlayerOrder::Swing(order) => swing(world, player, order),
+        PlayerOrder::Give(order) => give(world, player, order),
     }
 }
 
@@ -167,6 +185,22 @@ pub fn set_game_mode(
         .get_mut::<PlayerGameMode>(player)
         .ok_or(DimensionChangeError::NoPlayer)?;
     current.set_if_neq(PlayerGameMode(mode));
+    Ok(())
+}
+
+pub fn give(
+    world: &mut World,
+    player: Entity,
+    GiveOrder { item, count }: GiveOrder,
+) -> Result<(), DimensionChangeError> {
+    if world.get_entity(player).is_err() {
+        return Err(DimensionChangeError::NoPlayer);
+    }
+    world.trigger(GiveRequested {
+        player,
+        item,
+        count,
+    });
     Ok(())
 }
 

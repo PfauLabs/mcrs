@@ -1,5 +1,7 @@
 use crate::block::{BlockLookup, BlockPredicateArgument, BlockStateArgument};
 use crate::entity::EntityArgument;
+use crate::item_predicate_argument::ItemPredicateArgument;
+use crate::item_stack_argument::{ItemLookup, ItemStackArgument};
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::loot_argument::LootArgument;
 use crate::message_argument::MessageArgument;
@@ -98,6 +100,8 @@ vanilla_arguments! {
     Swizzle(SwizzleArgument)
     Heightmap(HeightmapArgument)
     BlockPredicate(BlockPredicateArgument)
+    ItemStack(ItemStackArgument)
+    ItemPredicate(ItemPredicateArgument)
     Time(TimeArgument)
     Resource(ResourceArgument)
     TimeMarker(TimeMarkerArgument)
@@ -176,6 +180,8 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             | VanillaArgument::ColumnPos(_)
             | VanillaArgument::NbtCompound(_)
             | VanillaArgument::NbtPath(_)
+            | VanillaArgument::ItemStack(_)
+            | VanillaArgument::ItemPredicate(_)
             | VanillaArgument::Message(_) => {}
         }
     }
@@ -191,7 +197,7 @@ fn limits<T: Copy>(range: &NumberRange<T>, any: (T, T)) -> (T, T) {
     (range.min.unwrap_or(any.0), range.max.unwrap_or(any.1))
 }
 
-const UNIT_ARGUMENTS: [VanillaArgument; 14] = [
+const UNIT_ARGUMENTS: [VanillaArgument; 16] = [
     VanillaArgument::Rotation(RotationArgument),
     VanillaArgument::ResourceLocationBuf(ResourceLocationArgument),
     VanillaArgument::EntityAnchor(EntityAnchorArgument),
@@ -203,6 +209,8 @@ const UNIT_ARGUMENTS: [VanillaArgument; 14] = [
     VanillaArgument::Swizzle(SwizzleArgument),
     VanillaArgument::Heightmap(HeightmapArgument),
     VanillaArgument::BlockPredicate(BlockPredicateArgument),
+    VanillaArgument::ItemStack(ItemStackArgument),
+    VanillaArgument::ItemPredicate(ItemPredicateArgument),
     VanillaArgument::NbtCompound(NbtCompoundArgument),
     VanillaArgument::NbtPath(NbtPathArgument),
     VanillaArgument::Message(MessageArgument),
@@ -416,6 +424,8 @@ impl WireArgument for VanillaArgument {
             VanillaArgument::Swizzle(_) => (parser::SWIZZLE, ParserProperties::None),
             VanillaArgument::Heightmap(_) => (parser::HEIGHTMAP, ParserProperties::None),
             VanillaArgument::BlockPredicate(_) => (parser::BLOCK_PREDICATE, ParserProperties::None),
+            VanillaArgument::ItemStack(_) => (parser::ITEM_STACK, ParserProperties::None),
+            VanillaArgument::ItemPredicate(_) => (parser::ITEM_PREDICATE, ParserProperties::None),
             VanillaArgument::Time(argument) => (
                 parser::TIME,
                 ParserProperties::Time(NumberRange {
@@ -450,9 +460,9 @@ impl WireArgument for VanillaArgument {
     }
 }
 
-pub trait VanillaLookup: Lookup + BlockLookup + TimeLookup {}
+pub trait VanillaLookup: Lookup + BlockLookup + ItemLookup + TimeLookup {}
 
-impl<T: Lookup + BlockLookup + TimeLookup> VanillaLookup for T {}
+impl<T: Lookup + BlockLookup + ItemLookup + TimeLookup> VanillaLookup for T {}
 
 #[cfg(test)]
 mod tests {
@@ -632,6 +642,8 @@ mod tests {
             "minecraft:swizzle",
             "minecraft:heightmap",
             "minecraft:block_predicate",
+            "minecraft:item_stack",
+            "minecraft:item_predicate",
             "minecraft:nbt_compound_tag",
             "minecraft:nbt_path",
             "minecraft:message",

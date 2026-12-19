@@ -26,6 +26,12 @@ mcrs_minecraft_command_argument.workspace = true
 mcrs_minecraft_command_coordinate.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_registries.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_snbt.workspace = true
@@ -39,6 +45,10 @@ glam = { workspace = true, features = ["std"] }
 uuid.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_command_registry.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_test_alloc.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol.workspace = true

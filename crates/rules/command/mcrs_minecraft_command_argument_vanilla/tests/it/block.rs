@@ -7,8 +7,9 @@ use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source, error_message};
 use mcrs_minecraft_command_argument::ResourceOrTag;
 use mcrs_minecraft_command_argument_vanilla::{
-    BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument,
+    BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument, ItemLookup,
 };
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_voxel::BlockStateId;
@@ -89,6 +90,12 @@ impl Lookup for Blocks {
         (tag == "minecraft:logs")
             .then_some("minecraft:oak_log")
             .into_iter()
+    }
+}
+
+impl ItemLookup for Blocks {
+    fn item_names(&self) -> Option<RegistryNames<'_>> {
+        None
     }
 }
 

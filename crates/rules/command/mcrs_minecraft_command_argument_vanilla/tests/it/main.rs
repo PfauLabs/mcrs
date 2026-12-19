@@ -5,6 +5,7 @@ mod block_alloc_free;
 mod entity;
 mod entity_alloc_free;
 mod feedback;
+mod item;
 mod message;
 mod tree;
 

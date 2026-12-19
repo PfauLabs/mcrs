@@ -8,7 +8,8 @@ use mcrs_minecraft_block::block_schema::BlockProperty;
 use mcrs_minecraft_chat_client::{ChatAbilities, Context};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
-use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, client_tree};
+use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph, ItemLookup, client_tree};
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_command_tree::{
     ArgumentParser, CommandNode, CommandNodeKind, ParserProperties, SuggestionType,
 };
@@ -52,6 +53,12 @@ impl Lookup for Players {
 
     fn dimensions(&self) -> impl Iterator<Item = &str> {
         std::iter::empty()
+    }
+}
+
+impl ItemLookup for Players {
+    fn item_names(&self) -> Option<RegistryNames<'_>> {
+        None
     }
 }
 
