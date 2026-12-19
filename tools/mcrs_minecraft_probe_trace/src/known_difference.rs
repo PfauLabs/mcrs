@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use crate::{Action, Scenario, StepTrace, Trace, TreeNode, TreeNodeKind};
+use crate::{Action, MenuEvent, MenuPacket, Scenario, StepTrace, Trace, TreeNode, TreeNodeKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -165,11 +165,71 @@ impl<'a> Compared<'a> {
         Self {
             step: StepTrace {
                 command_trees: None,
+                inventory: step.inventory.as_deref().map(menu_events),
                 ..step.clone()
             },
             command_trees: trees,
         }
     }
+}
+
+const INVENTORY_MENU: i32 = 0;
+const CRAFT_RESULT: i16 = 0;
+
+fn menu_events(events: &[MenuEvent]) -> Vec<MenuEvent> {
+    let mut compared: Vec<MenuEvent> = events
+        .iter()
+        .filter(|event| !is_craft_result(&event.packet))
+        .cloned()
+        .map(|mut event| {
+            match &mut event.packet {
+                MenuPacket::ContainerSetSlot { state_id, .. } => *state_id = 0,
+                MenuPacket::ContainerSetContent {
+                    container,
+                    state_id,
+                    slots,
+                    ..
+                } => {
+                    *state_id = 0;
+                    if *container == INVENTORY_MENU
+                        && let Some(result) = slots.first_mut()
+                    {
+                        *result = None;
+                    }
+                }
+                _ => {}
+            }
+            event
+        })
+        .collect();
+    for run in compared.chunk_by_mut(|left, right| is_set_slot(left) && is_set_slot(right)) {
+        run.sort_by(|left, right| slot_key(left).cmp(&slot_key(right)));
+    }
+    compared
+}
+
+fn is_craft_result(packet: &MenuPacket) -> bool {
+    matches!(
+        packet,
+        MenuPacket::ContainerSetSlot {
+            container: INVENTORY_MENU,
+            slot: CRAFT_RESULT,
+            ..
+        }
+    )
+}
+
+fn slot_key(event: &MenuEvent) -> (&str, i32, i16) {
+    match event.packet {
+        MenuPacket::ContainerSetSlot {
+            container, slot, ..
+        } => (&event.client, container, slot),
+        _ => (&event.client, 0, 0),
+    }
+}
+
+fn is_set_slot(event: &MenuEvent) -> bool {
+    matches!(event.packet, MenuPacket::ContainerSetSlot { .. })
 }
 
 fn node_name(node: &TreeNode) -> Option<&str> {

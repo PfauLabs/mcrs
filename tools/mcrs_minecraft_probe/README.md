@@ -177,6 +177,16 @@ unspecified (`commands-packet.md`, CMDP-TREE-003). The test compares a `redirect
 node as the path of names from the root to that node. It compares any other `redirect` as a
 number.
 
+The test compares the menu packets of `inventory` with three changes:
+
+- It does not compare a state id. It removes each `container_set_slot` for slot 0 of container 0,
+  and it compares the slot 0 of a `container_set_content` for container 0 as the empty stack.
+  That slot is the craft result (`inventory.md`, INV-SLT-008; `command-clear.md`, CLR-009).
+- It sorts each run of consecutive `container_set_slot` packets by the client, the container and
+  the slot. The number of comparisons in one tick is unspecified, so the order of the slots is
+  also unspecified (`inventory.md`, INV-SYN-003).
+- It keeps the number of packets for each slot.
+
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.
 
