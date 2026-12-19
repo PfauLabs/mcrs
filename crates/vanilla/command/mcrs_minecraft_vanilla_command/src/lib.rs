@@ -3,7 +3,6 @@
 mod attribute;
 mod damage;
 mod data;
-mod entity_view;
 mod environment_attribute;
 mod execute;
 mod fill;
@@ -11,7 +10,6 @@ mod forceload;
 mod gamemode;
 mod kill;
 mod plugin;
-mod select;
 mod summon;
 mod teleport;
 
