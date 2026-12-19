@@ -420,8 +420,9 @@ wire. Confidence: high.
   These are the registries of TR773-CFG-002 with no form in 773 and the static registries of
   TR773-GEN-003 with no form in 773.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
-  The down hop removes an entry whose key the client of 773 does not know: an entry of a static
-  registry that has a substitute, for example a block or an item that only 774 has. It does not
+  The down hop removes an entry when the client of 773 does not know its key. Such an entry is
+  an entry of a static registry that has a substitute, for example a block or an item that only
+  774 has. It does not
   put the substitute in the tag.
 - **Kept entries:** a source-only entry of a synchronized registry stays in the session
   (TR773-CFG-002). Thus it stays in each tag that holds it, with its id. `minecraft:lunge` stays in

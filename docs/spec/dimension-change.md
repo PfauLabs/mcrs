@@ -58,18 +58,21 @@ entity.
 
 - **Behavior:** before the server sends the packets of DIM-CHG-003:
   1. A player that sleeps wakes up.
-  2. The camera of the player becomes the player. The player receives `set_camera` with its
-     own network id before `respawn`.
+  2. When the camera of the player is another entity, the camera becomes the player. Before
+     `respawn`, the player then receives `player_position` with a new teleport id and its own
+     position in the old dimension. Next it receives `set_camera` with its own network id. When the
+     camera of the player is the player, the server sends neither packet.
   3. The player leaves its vehicle. The vehicle stays in the old dimension.
   4. Each passenger of the player dismounts. The passengers stay in the old dimension.
 
-Provenance: `source_suggested_black_box_confirmed` for items 2 and 3. Kind: semantic.
-Confidence: high. Experiment DIM-CHG-E1, part 5: the boat stays in the Overworld with no
-passenger, and the player is in the Nether. Experiment DIM-CHG-E2, part 3: the spectator mover
-receives `set_camera` with the pig, and later `set_camera` with its own id directly before
-`respawn`. Items 1 and 4 are `design`: a bed and a passenger do not move with the player. A
-command cannot put a passenger on a player (`ride` fails with
-`commands.ride.mount.failure.cant_ride_players`).
+Provenance: `source_suggested_black_box_confirmed` for items 2 and 3. Kind: semantic. Confidence:
+high. Experiment DIM-CHG-E1, part 5: the boat stays in the Overworld with no passenger, and the
+player is in the Nether. Experiment DIM-CHG-E2, part 3: the spectator mover receives `set_camera`
+with the pig. Directly before `respawn`, it later receives `player_position` at its own position
+and `set_camera` with its own id. The moves of parts 1 and 2, with the player as the camera, have
+no `set_camera` and no `player_position` before `respawn`. Items 1 and 4 are `design`: a bed and a
+passenger do not move with the player. A command cannot put a passenger on a player (`ride` fails
+with `commands.ride.mount.failure.cant_ride_players`).
 
 ### DIM-CHG-003: Packets to the player, in order
 
@@ -99,14 +102,15 @@ command cannot put a passenger on a player (`ride` fails with
 - Step 2 carries the fields of `difficulty.md`, DIFF-WIRE-001.
 - **Postconditions:**
   - Between step 4 and step 5, the mover can receive `remove_entities` for the entities of the
-    old dimension (DIM-CHG-007) and `waypoint` packets that untrack the waypoints of the old
-    dimension.
+    old dimension (DIM-CHG-007). It can also receive `waypoint` packets that untrack the
+    waypoints of the old dimension.
   - Between step 6 and step 7, the mover can receive `waypoint` packets that track the waypoints
-    of the new dimension, and the `system_chat` of an advancement that the change completes
-    (DIM-CHG-005).
-  - After step 18, in the same tick, the mover receives the feedback of the command, then the
-    chunks of the new dimension (DIM-CHG-007), then the spawn packets of the entities of the new
-    dimension.
+    of the new dimension. It can also receive the `system_chat` of an advancement that the change
+    completes (DIM-CHG-005).
+  - After step 18, in the same tick, the mover receives the feedback of the command when the mover
+    gets one. Then it receives the chunks of the new dimension (DIM-CHG-007), and then the spawn
+    packets of the entities of the new dimension. A change without a command, or a command whose
+    feedback does not go to the mover, sends no feedback there.
   - On its next tick, the mover receives `set_health` and `set_experience`, also when the
     values did not change. The server sends them because a dimension change marks the sent
     values as unknown. The mover also receives `update_advancements`.
@@ -117,8 +121,8 @@ command cannot put a passenger on a player (`ride` fails with
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
 DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in this order in one tick, with one
-`update_mob_effect` for the effect `speed`. Step 2 is `03 00`, step 3 is the event 28 for the
-permission level 4, step 13 is the rate 20.0 and not frozen, and step 14 is 0. Part 4 adds the
+`update_mob_effect` for the effect `speed`. Step 2 is `03 00`. Step 3 is the event 28 for the
+permission level 4. Step 13 is the rate 20.0 and not frozen, and step 14 is 0. Part 4 adds the
 three `game_event` packets of step 11 in the rain. The groups of the postconditions arrive at
 the stated places, and no `forget_level_chunk` arrives. Experiment DIM-CHG-E2: with no effect,
 step 17 is absent.
@@ -150,10 +154,10 @@ step 17 is absent.
   the spawn information of the `login` packet of the PLAY state.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
-DIM-CHG-E1: the Nether `respawn` has the dimension type 3, `minecraft:the_nether`, the game
-mode 1, the previous game mode 0, flat true, no death location, the cooldown 0, the sea level
-32 and the data to keep 3. The Overworld `respawn` has the type 0 and the sea level -63. The
-spectator of part 5 receives the game mode 3 and the previous game mode 2.
+DIM-CHG-E1: the Nether `respawn` has the dimension type 3 and `minecraft:the_nether`. It has the
+game mode 1, the previous game mode 0, flat true and no death location. It has the cooldown 0, the
+sea level 32 and the data to keep 3. The Overworld `respawn` has the type 0 and the sea level -63.
+The spectator of part 5 receives the game mode 3 and the previous game mode 2.
 
 ### DIM-CHG-005: State that the dimension change sets
 
@@ -177,9 +181,9 @@ spectator of part 5 receives the game mode 3 and the previous game mode 2.
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIM-CHG-E1, part 1: `minecraft:story/enter_the_nether` becomes done. Experiment
 DIM-CHG-E2: part 1 shows the end of the use of a shield and the head yaw 90 in the spawn of the
-mover. Part 2 shows the Nether entry position: a return through the End to the Overworld
-7100 blocks away gives no `minecraft:nether/fast_travel`, and a return after a direct entry
-gives it. The wait for `player_loaded` is `design`: the bot of the experiment never sends that
+mover. Part 2 shows the Nether entry position. A return through the End to the Overworld
+7100 blocks away gives no `minecraft:nether/fast_travel`. A return after a direct entry gives
+it. The wait for `player_loaded` is `design`: the bot of the experiment never sends that
 packet, and the server sends the packets of DIM-CHG-003 to it.
 
 ### DIM-CHG-006: What observers see
@@ -261,8 +265,8 @@ ends at `0.5 64 0.5`.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIM-CHG-E1, part 3: the pig in the Nether has the same UUID and a new network id.
-Experiment DIM-CHG-E2, part 4: the chicken that rides a pig is in the Nether after the move,
-it rides the pig there, and no chicken stays in the Overworld. The failure for a type that
+Experiment DIM-CHG-E2, part 4: after the move, the chicken that rides a pig is in the Nether,
+and it rides the pig there. No chicken stays in the Overworld. The failure for a type that
 cannot exist in the new dimension and the rule for a command that holds the mover are
 `design`.
 

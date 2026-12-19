@@ -45,9 +45,11 @@ Provenance: `source_suggested`. Kind: wire. Confidence: high. Experiment: run `d
 - `kill <targets>` kills each entity that the selector finds, in the order of the selector. If it
   finds none, the command fails with `argument.entity.notfound.entity` (ARG-ENT-016).
 
-A kill does not remove a living entity at once. It stays in the dying state
-(`entity-damage.md`, DMG-DTH-004) and stays a candidate of a selector (`argument-entity.md`,
-ARG-ENT-022). Thus the selector type decides if a second `kill` finds it:
+The kill of a living entity is a lethal hit (CMD-KILL-003). The hit does not remove the entity
+at once. The entity stays in the dying state (`entity-damage.md`, DMG-DTH-004) and stays a
+candidate of a selector (`argument-entity.md`, ARG-ENT-022). An armor stand is the one living
+entity whose kill is a removal at once (CMD-KILL-004). Thus, for each other living entity, the
+selector type decides if a second `kill` finds it:
 
 - `@e` and `@n` do not find a living entity in the dying state, because only they have the
   alive test (ARG-ENT-023). Thus a second `kill @e[type=minecraft:pig]` in the 20 ticks after the
@@ -55,8 +57,9 @@ ARG-ENT-022). Thus the selector type decides if a second `kill` finds it:
 - A UUID selector, a name selector, `@a`, `@p`, `@r` and `@s` find it. `kill` counts it as a
   victim and reports it (CMD-KILL-005), and the entity stays in the dying state. Thus a second
   `kill` with the UUID of the pig succeeds, and a second `kill B` of a dead player `B` succeeds.
-- A kill removes an entity that is not a living entity at once (CMD-KILL-004). No selector
-  finds it after that, so a second `kill` of it fails with `argument.entity.notfound.entity`.
+- A kill removes an armor stand and an entity that is not a living entity at once
+  (CMD-KILL-004). No selector finds it after that, so a second `kill` of it fails with
+  `argument.entity.notfound.entity`.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment: `argument-entity.md`, experiment ARG-ENT-E4. Its step `console-no-entity` runs `kill`
@@ -65,8 +68,8 @@ each item of the list.
 
 ### CMD-KILL-003: Kill a living entity
 
-- **Behavior:** the kill of a living entity is one hit (`entity-damage.md`, section 3) with these
-  values:
+- **Behavior:** the kill of a living entity other than an armor stand is one hit
+  (`entity-damage.md`, section 3) with these values:
   - the damage type `minecraft:generic_kill`, with no causing entity, no direct entity and no
     source position;
   - the amount `3.4028235E38`, the largest finite f32 value.
@@ -98,20 +101,27 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: su
 entity event 3, and `remove_entities` 20 ticks later. With `mob_drops` true, 1 to 3 `porkchop`
 items appear.
 
-### CMD-KILL-004: Kill an entity that is not a living entity
+### CMD-KILL-004: Kill an armor stand or an entity that is not a living entity
 
 - **Behavior:** the command removes the victim at once, with the reason "killed". The victim does
-  not take a hit.
+  not take a hit. This rule applies to each entity that is not a living entity, and to an armor
+  stand. An armor stand is a living entity, but its kill is a removal, not the hit of
+  CMD-KILL-003.
 - **Postconditions:** the server removes the row in the same tick as the command. The tracker
   sends `remove_entities` to each viewer (`entity-tracking.md`, TRK-REM-001).
-- **Edge cases:** a victim with an inventory, for example a chest minecart, drops its contents at
-  the removal. No document states that drop yet.
+- **Edge cases:**
+  - A victim with an inventory, for example a chest minecart, drops its contents at the removal.
+    No document states that drop yet.
+  - An armor stand drops no loot and no equipment, and plays no sound. It does not die, so it
+    has no dying state, no entity event 3 and no `damage_event`.
 
-An item entity, an experience orb and a primed TNT are examples. The kill of an armor stand is
-also a removal at once, although it is a living entity.
+An item entity, an experience orb and a primed TNT are examples of an entity that is not a
+living entity.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: drop an item, and
-run `kill @e[type=item]`. The item disappears in the same tick.
+run `kill @e[type=item]`. The item disappears in the same tick. Summon an armor stand with a
+helmet, and run `kill @e[type=armor_stand]`. The server sends `remove_entities` in the same tick,
+and sends no `damage_event` and no entity event 3. No item entity appears.
 
 ### CMD-KILL-005: Feedback and result
 

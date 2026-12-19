@@ -2,9 +2,9 @@
 
 Version: see `assets/minecraft/version.json`.
 
-This document states the command `kick`: the tree, the parse of the targets and of the reason,
-the disconnect, the feedback, the result and the departure of a kicked player. It does not
-prescribe an architecture.
+This document states the command `kick`. It states the tree, the parse of the targets and of
+the reason, and the disconnect. It also states the feedback, the result and the departure of a
+kicked player. It does not prescribe an architecture.
 
 ## 0. Conventions
 

@@ -372,8 +372,9 @@ Confidence: medium.
   effect `minecraft:post_attack` gives no such entity. Pack 4 for 1.21.10 declares the format 88
   with `min_format` and `max_format` 88, as `registry.md`, REG-PACK, asks for a format above 81.
   The server then logs no pack metadata error, and the registry error above stops the load. With
-  `pack_format` 88 alone, the server logs a pack metadata error for the missing `min_format` and
-  `max_format`, loads the pack (REG-PACK-005), and stops at the same registry error.
+  `pack_format` 88 alone, the server logs a pack metadata error because `min_format` and
+  `max_format` are absent. It loads the pack (REG-PACK-005), and stops at the same registry
+  error.
 - **Experiment, client join:** the client of 1.21.8 accepts the direct form of a sound key that
   only 773 has, and the tag of pack 5.
 
@@ -983,8 +984,8 @@ rule. Kind: wire. Confidence: high.
 - **Change of the profile:** a new value at index 17 removes the NPC and spawns it again. The hop
   sends `remove_entities`, `player_info_remove`, and then steps 1 to 3 of the spawn. It then sends
   the last value of each entity data index and of each equipment slot that it keeps for the NPC.
-- **Position of a new spawn:** the `add_entity` of step 3 after a change of the profile has the
-  position, the yaw, the pitch and the head yaw that the client of 772 has for the NPC at that
+- **Position of a new spawn:** a change of the profile sends a new `add_entity` in step 3. It
+  has the position, the yaw, the pitch and the head yaw of the NPC on the client of 772 at that
   time. The hop takes them from the `add_entity` and from each later packet of the server that
   moves or turns the entity: `move_entity_pos`, `move_entity_pos_rot`, `move_entity_rot`,
   `entity_position_sync`, `teleport_entity` and `rotate_head`. A relative move adds its delta to

@@ -569,9 +569,12 @@ entry.
 - One `,` after the last entry is valid before `]`. Thus `stone[damage=1,]` and
   `stone[damage=1 , ]` are equal to `stone[damage=1]`.
 - A `,` at the end of the input is an error: `arguments.item.component.expected`, at the end.
-- A `,` or whitespace directly after `[`, before an entry, is an error. `stone[,]` and
-  `stone[ ]` fail with `arguments.item.component.unknown` with `minecraft:`: the parser reads
-  an empty component type there.
+- Whitespace before an entry is valid, also directly after `[`. Thus
+  `stone[ damage = 1 , !food ]` is valid.
+- `[` with optional whitespace and then `]` or `,` is an error. Only `[]`, with no character
+  between the brackets, is the empty patch. After `[` and the whitespace, the parser reads an
+  empty component type at the `]` or the `,`. Thus `stone[ ]` and `stone[,]` fail with
+  `arguments.item.component.unknown` with `minecraft:`, at that `]` or `,`.
 - Two entries without a `,` between them are an error: `parsing.expected` with `]`.
 
 The `give` command and the `item replace … with` command read the form with the same rules.

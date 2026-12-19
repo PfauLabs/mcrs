@@ -7,9 +7,9 @@
 | Parser ids | `minecraft:block_pos` (`1`), `minecraft:entity` (`12`), `minecraft:integer` (`24`), `minecraft:item_stack` (`28`), `minecraft:loot_modifier` (`30`), `minecraft:slot_source` (`50`) ([registries.json](../../assets/mcrs/reports/registries.json)) |
 | Clientbound packets | `command_suggestions` (`16`), `commands` (`17`), `container_set_slot` (`21`), `set_cursor_item` (`99`), `sound` (`120`), `system_chat` (`125`) ([packets.json](../../assets/mcrs/reports/packets.json)) |
 
-This document states the command `item`: the tree, the slot argument, the slots of each holder,
-the four modes, the count of changed slots, the messages and the result. It does not prescribe an
-architecture.
+This document states the command `item`. It states the tree, the slot argument and the slots of
+each holder. It also states the four modes, the count of changed slots, the messages and the
+result. It does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -112,9 +112,10 @@ high.
 - **Behavior:** the vanilla client sends a suggestion request for the nodes `slots`,
   `sourceSlots` and `modifier` (`argument-loot.md`, ARG-LOOT-006; `commands-packet.md`,
   CMDP-SUG-001).
-  1. For a slot argument, the suggestions are each name of the table of CMD-ITEM-006 that passes
-     the filter of `command-parser.md`, CMD-SUG-008, and the suggestions of ARG-LOOT-006 with the
-     registry `minecraft:slot_source`. The range starts at the start of the argument.
+  1. For a slot argument, the suggestions are of two kinds. The first kind is each name of the
+     table of CMD-ITEM-006 that passes the filter of `command-parser.md`, CMD-SUG-008. The second
+     kind follows ARG-LOOT-006 with the registry `minecraft:slot_source`. The range starts at the
+     start of the argument.
   2. For `modifier`, the suggestions follow ARG-LOOT-006 with the registry
      `minecraft:item_modifier`.
   3. `command-parser.md`, CMD-SUG-006, sets the final order.
@@ -344,8 +345,8 @@ fireball and the block display). Kind: semantic. Confidence: high.
   1. The main hand, the off hand and the head accept each stack.
   2. The chest, the legs, the feet, the body and the saddle accept the empty stack. They accept a
      stack that is not empty when the **slot for the stack** of that entity is that slot.
-  3. The slot for a stack is the slot of the component `equippable` of the stack, when the stack
-     has that component and the entity can use that slot (table below). Else it is the main hand.
+  3. When the stack has the component `equippable`, and the entity can use the slot of that
+     component (table below), that slot is the slot for the stack. Else it is the main hand.
      The field `allowed_entities` of the component has no effect here.
   4. Exception: for a sulfur cube, the slot for a stack of the item tag
      `minecraft:sulfur_cube_swallowable` is the body. This does not depend on the table below.
@@ -514,8 +515,9 @@ Provenance: `black_box_confirmed` (`from-block`, `from-block-modifier`, `from-mo
      - `fill`: the stacks in order, again and again, with no end.
      - `override`: the stacks in order, then the empty stack with no end.
   2. Go through the selected slots in order. Stop when the sequence has no more stack. Else, take
-     the next stack of the sequence and write it into the slot. The slot takes the stack also
-     when the holder refuses the write.
+     the next stack of the sequence and write it into the slot. A write that the holder refuses
+     still uses its stack: the slot keeps its old stack, and the next slot gets the next stack of
+     the sequence.
   3. The count of the target is the number of its changed slots.
 - **Edge cases:**
   - `item replace entity @s hotbar.* with stone` changes 1 slot.
@@ -524,16 +526,20 @@ Provenance: `black_box_confirmed` (`from-block`, `from-block-modifier`, `from-mo
     stack into `hotbar.1` to `hotbar.8`. It changes 9 slots.
   - `item fill entity @s armor.* with stone` on a player changes 1 slot: only the head accepts
     stone.
-  - `item fill entity @s hotbar.* from entity @e[tag=cow,sort=nearest] weapon.mainhand` with two cows writes
-    the two stacks one after the other into the 9 slots.
+  - `item fill entity @s hotbar.* from entity @e[tag=cow,sort=nearest] weapon.mainhand` with two
+    cows writes the two stacks one after the other into the 9 slots.
   - `item override entity @s armor.* with air` changes 5 slots.
 
 Provenance: `black_box_confirmed` (`range-replace-one`, `range-fill-one`, `range-fill-read`,
 `range-override-one`, `range-override-read`, `range-armor-replace`, `range-weapon-fill`,
 `range-armor-fill-stone`, `range-armor-read`, `range-armor-override-air`,
 `range-armor-override-read`, `block-barrel-range`, `block-barrel-fill`, `block-barrel-override`,
-`from-fill`, `from-fill-read`, `multi-fill-range`; E2: the lines with `itemprobe:first_two`). Kind:
-semantic. Confidence: high.
+`from-fill`, `from-fill-read`, `multi-fill-range`; E2: the lines with `itemprobe:first_two`). The
+use of a stack by a refused write is `source_suggested`. Experiment: put `iron_helmet`,
+`iron_chestplate`, `stone`, `iron_leggings` and `iron_boots` in `hotbar.0` to `hotbar.4` of a
+player with no armor. Run `item replace entity @s armor.* from entity @s hotbar.*`. The legs
+refuse the stone, so the leggings go to the feet and the boots go to the body. The reply counts 2
+slots, and the legs and the feet stay empty. Kind: semantic. Confidence: high.
 
 ### CMD-ITEM-017: `modify`
 
@@ -664,10 +670,16 @@ Provenance: `black_box_confirmed` (`result`). Kind: semantic. Confidence: high.
   `inventory.md`, INV-SYN-003 and INV-SYN-004, state it. The run of the command is a cause of a
   change as each other cause.
 - **Postconditions:**
-  - A slot of the inventory menu gives `container_set_slot` with the index of that menu: the hotbar
-    `0` to `8` is index 36 to 44, the main inventory is index 9 to 35, the head, the chest, the
-    legs and the feet are index 5 to 8, the off hand is index 45, and the crafting grid is index 1
-    to 4.
+  - A slot of the inventory menu gives `container_set_slot` with the index of that menu:
+
+    | Slots | Index |
+    |-------|-------|
+    | the hotbar `0` to `8` | 36 to 44 |
+    | the main inventory | 9 to 35 |
+    | the head, the chest, the legs and the feet | 5 to 8 |
+    | the off hand | 45 |
+    | the crafting grid | 1 to 4 |
+
   - A change of the crafting grid also changes the result slot, index 0, as for each other change
     of the grid.
   - The cursor gives `set_cursor_item`.
@@ -693,8 +705,8 @@ client agreement. Confidence: high.
   - the new stack has the component `equippable`, and the slot of that component is the slot of
     the write.
 - The sound is the `equip_sound` of the component `equippable`. The server plays it at the
-  position of the entity, in the sound category of the entity, with the volume 1 and the pitch 1,
-  to each player in range, also to the entity when it is a player.
+  position of the entity, in the sound category of the entity, with the volume 1 and the pitch 1.
+  Each player in range gets it, also the entity when it is a player.
 - **Edge cases:**
   - `iron_chestplate` into `armor.chest` of a player gives `item.armor.equip_iron` in the category
     `player` (7). The same write again gives no sound.
@@ -733,7 +745,7 @@ offline mode.
 - **Reference**: the argument is a plain string of the count and the identifier of the stack,
   for example `1 minecraft:stone`. A success message of the same command has the item text.
 - **Reason**: the plain string is a debug form of the stack, not a text for a player. mcrs sends
-  the item text of CMD-ITEM-020, as each other message of the command.
+  the item text of CMD-ITEM-020. Each other message of the command also has that text.
 - **Visible to the client**: yes. The chat line shows `[Stone]` in place of `1 minecraft:stone`.
 - **Bug reference**: none.
 - **Test**: a differential test compares the translation key of the error, and not its argument.
@@ -741,8 +753,9 @@ offline mode.
 ### CMD-ITEM-DEV-002: A chiseled bookshelf refuses an item that is not a book
 
 - **Rule**: CMD-ITEM-012.
-- **Reference**: a write of a stack that is not in the item tag `minecraft:bookshelf_books` into
-  a slot of a chiseled bookshelf keeps the slot as it was, but the slot counts as a changed slot.
+- **Reference**: a write into a slot of a chiseled bookshelf can have a stack that is not in the
+  item tag `minecraft:bookshelf_books`. Such a write keeps the slot as it was, but the slot counts
+  as a changed slot.
   `item replace block <bookshelf> container.0 with stone` reports 1 slot, and the slot stays
   empty.
 - **Reason**: the reply must agree with the state of the world. In mcrs a slot of a chiseled
@@ -770,17 +783,17 @@ offline mode.
 
 ## Unresolved
 
-- **U1**: CMD-ITEM-013. A write into the slots of `contents` with the component
-  `minecraft:bundle_contents` or `minecraft:charged_projectiles` has extra rules: the weight of a
-  bundle, the merge of equal stacks, and the limit of new entries. `item-stack.md`, STK-SHP-051,
+- **U1**: CMD-ITEM-013. A write into the slots of `contents` has extra rules for the components
+  `minecraft:bundle_contents` and `minecraft:charged_projectiles`. These rules are the weight of
+  a bundle, the merge of equal stacks, and the limit of new entries. `item-stack.md`, STK-SHP-051,
   names a document for bundles that does not exist. That document, or `loot.md`, must state these
-  writes, and the read of LOOT-EVL-013 then needs a matching write rule.
-- **U2**: CMD-ITEM-023. An accepted write into an equipment slot has more effects than the sound:
-  the game events `equip` and `unequip`, and the saddle sound of the entity in place of the
-  default saddle sound. No document owns the effects of a change of equipment. `dispenser.md`,
-  DSP-BHV-006, also uses "a slot that the entity can use" with no definition. A document of the
-  equipment of a living entity must own CMD-ITEM-010 and these effects, and this document then
-  cites it.
+  writes. The read of LOOT-EVL-013 then needs a write rule for the same slots.
+- **U2**: CMD-ITEM-023. An accepted write into an equipment slot has more effects than the sound.
+  It emits the game events `equip` and `unequip`. A saddle plays the saddle sound of the entity in
+  place of the default saddle sound. No document owns the effects of a change of equipment.
+  `dispenser.md`, DSP-BHV-006, also uses "a slot that the entity can use" with no definition. A
+  document of the equipment of a living entity must own CMD-ITEM-010 and these effects, and this
+  document then cites it.
 - **U3**: CMD-ITEM-022. The trace observes the packets of the player that runs the command only.
   The `set_equipment` packet that other players get for a change of the equipment of a living
   entity has no rule here. The owner of U2 states it.

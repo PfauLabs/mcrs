@@ -108,6 +108,8 @@ Kind: semantic. Confidence: high.
      - a `score`, `selector` or `nbt` content: TELLRAW-RES-002 to TELLRAW-RES-004;
      - a `translatable` content: the key and the fallback stay. Each argument that is a text is
        resolved at the depth `d + 1`;
+     - an `object` content with a `fallback`: the fallback is resolved at the depth `d + 1`,
+       and the content keeps the resolved fallback;
      - another content stays as it is.
   3. Each child is resolved at the depth `d + 1`, and is added to the result in order.
   4. The style stays. When the style has a hover event `show_text`, its text is resolved at
@@ -116,7 +118,8 @@ Kind: semantic. Confidence: high.
   at the depth 101 reaches the client unresolved.
 
 Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E2: `depth-100`, `depth-101`,
-`hover-show-text`; TELLRAW-E1: `tellraw-gm-translate-args`). Kind: semantic. Confidence: high.
+`hover-show-text`; TELLRAW-E1: `tellraw-gm-translate-args`). The rule for an `object` content
+is `source_suggested`. Kind: semantic. Confidence: high.
 
 ### TELLRAW-RES-002: `score`
 
@@ -129,13 +132,21 @@ Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E2: `depth-100`, `de
        name text itself.
      - Otherwise the holder is the name text.
   2. When the objective exists and the holder has a score in it, the result is the score in
-     the number format of the objective. Otherwise the result is an empty text.
-- **Postconditions:** the result never fails for a missing objective or a missing score.
+     the first number format of this list that exists:
+     1. the number format of the score of the holder;
+     2. the number format of the objective;
+     3. the plain number, as a text with no style.
+
+     Otherwise the result is an empty text.
+- **Postconditions:** the result is never an error. When the objective or the score does not
+  exist, the result is an empty text.
 
 Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-score-star`,
 `tellraw-gm-score-self`, `tellraw-gm-score-many`, `tellraw-gm-score-no-entity`,
 `tellraw-gm-score-missing-objective`, `tellraw-gm-score-missing-score`; TELLRAW-E2:
-`score-number-format`). Kind: semantic. Confidence: high.
+`score-number-format`). The number format of the score of a holder is `source_suggested`. Run
+`scoreboard players display numberformat` for the holder. The reply then uses that format, not
+the format of the objective. Kind: semantic. Confidence: high.
 
 ### TELLRAW-RES-003: `selector`
 
@@ -158,20 +169,30 @@ Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-sele
 ### TELLRAW-RES-004: `nbt`
 
 - **Behavior:**
-  1. When the resolve step of this run has resolved 65536 `nbt` contents, the result is an
-     empty text.
+  1. The resolve step for one recipient counts the `nbt` contents that it resolves. The count
+     starts at 0 for each recipient. When the count is more than 65536, the result is an empty
+     text, and the count does not change. Otherwise the count increases by 1. Thus 65537 `nbt`
+     contents resolve for each recipient.
   2. The source of the content gives the tags:
-     - `entity`: the entities that the selector finds for the source, each as its saved data;
-     - `block`: the block entity at the position, relative to the source, when it exists;
+     - `entity`: the entities that the selector finds for the source. Each tag is the entity
+       data of `command-data.md`, CMD-DATA-002, so it has no key `id`, and the data of a
+       player has `SelectedItem`.
+     - `block`: the position is relative to the source. When the position is loaded in the source
+       dimension and has a block entity, the tag is the block entity data of `command-data.md`,
+       CMD-DATA-003. It has the keys `id`, `x`, `y`, `z` and `components`. An unloaded position,
+       or a position with no block entity, gives no tag and no error.
      - `storage`: the command storage with that identifier, when it exists.
   3. The NBT path (`loot-functions.md`, section 6) selects elements in each tag, in order. A
      path that fails for a tag selects nothing in that tag.
   4. Without `interpret`, each element becomes its text form (`snbt.md`, SNBT-PRINT-004 and
      SNBT-PRINT-005). With `plain` true, the text form has no style.
   5. With `interpret` true, each element is read as a text with the saved form of
-     `text-component.md`, section 3, and is resolved at the depth `d + 1`, where `d` is the
-     depth of the `nbt` content. An element that is not a valid text gives no part.
-  6. The result joins the parts with the separator. With no part, the result is an empty text.
+     `text-component.md`, section 3. Let `d` be the depth of the `nbt` content. The text is
+     resolved at the depth `d + 1`. An element that is not a valid text gives no part.
+  6. With no part, the result is an empty text. Otherwise the first part is the result. Each
+     later part adds two children after the children of the first part, in order: the separator
+     and then that part. A later part keeps its own children
+     inside it.
 - **Postconditions:** the separator is the `separator` of the content, resolved at the depth
   `d + 1`. With no `separator`, it is the text `, ` with no style.
 
@@ -179,8 +200,10 @@ Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-nbt-
 `tellraw-gm-nbt-list`, `tellraw-gm-nbt-list-separator`, `tellraw-gm-nbt-interpret`,
 `tellraw-gm-nbt-interpret-fail`, `tellraw-gm-nbt-missing`, `tellraw-gm-nbt-entity`;
 TELLRAW-E2: `nbt-plain`, `nbt-interpret-list`, `nbt-entity-many`). The limit of step 1 is
-`design`: it keeps the value of the reference, and no command line can reach it. Kind:
-semantic. Confidence: high.
+`design`: it keeps the value of the reference, and no command line can reach it. The tree of
+step 6 is in the step `tellraw-gm-nbt-list`. The reply is the first part, an empty text with the
+child `1`. Its next children are `, `, the second part, `, ` and the third part. Kind: semantic.
+Confidence: high.
 
 ---
 

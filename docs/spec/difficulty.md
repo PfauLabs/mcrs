@@ -30,6 +30,10 @@ prescribe an architecture.
   world difficulty (DIFF-REQ-001).
 - **Hardcore flag**: a Boolean of the world.
 - **Difficulty setting**: a setting of the server configuration. It is not a part of the world.
+- **Dedicated server**: a server that runs with a server configuration and without a client in
+  the same process.
+- **Integrated server**: a server that a client runs for a singleplayer world. Its **owner** is
+  the player of that client. An integrated server has no difficulty setting.
 - **Gamemaster**: a player whose permissions include the command level `gamemasters`
   (`command-permissions.md`, section 3).
 - **Tree**, **source**, **error**: as `command-parser.md` defines them.
@@ -54,7 +58,7 @@ Experiment DIFF-E1: the lock is true at the stop of start 1. After start 2, the 
 
 ### DIFF-VAL-002: The difficulty setting
 
-- **Behavior:**
+- **Behavior:** this rule applies to a dedicated server.
   - The default of the difficulty setting is `easy`.
   - The setting accepts a name or an id of the table of section 0.
 - **Postconditions:** a server configuration that does not give the setting gives `easy`.
@@ -66,9 +70,9 @@ Experiment DIFF-E1: `server.properties` has no `difficulty` line. After the join
 
 ### DIFF-VAL-003: The value at each start
 
-- **Behavior:** at each start of the server, after the server loads or makes the world and
-  before the first tick, the server sets the world difficulty to the difficulty setting. It
-  ignores the lock. The rule of DIFF-VAL-004 applies.
+- **Behavior:** a dedicated server sets the world difficulty to the difficulty setting at each
+  start. It does this after it loads or makes the world, and before the first tick. It ignores
+  the lock. The rule of DIFF-VAL-004 applies.
 - **Postconditions:**
   - A change of the world difficulty by a command or a request lasts until the next start.
   - The start does not change the lock.
@@ -89,6 +93,20 @@ Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: 
 Experiment DIFF-E1, start 3: a new world with `difficulty=peaceful` and `hardcore=true`. The
 first `change_difficulty` packet has the id 3, and `difficulty` replies with
 `options.difficulty.hard`. For the reply of `difficulty easy` in this world, see DIFF-DEV-001.
+
+### DIFF-VAL-005: The start of an integrated server
+
+- **Behavior:** at the start of an integrated server, the server does not set the world
+  difficulty. The world difficulty and the lock are the values that the load reads
+  (DIFF-VAL-001). The rule of DIFF-VAL-004 applies to each later set.
+- **Postconditions:** a change of the world difficulty on an integrated server lasts over a stop
+  and a start, because the save writes it.
+- **Edge cases:** the client gives the world difficulty of a new world when it makes the world.
+  The screen that makes a world is out of scope of this document.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment DIFF-E2: in a
+singleplayer world, set `hard` in the options screen, quit to the title screen and open the
+world again. The first `change_difficulty` packet has the id 3.
 
 ---
 
@@ -147,31 +165,35 @@ DIFF-REQ-002. The rule for an unknown id is `design` (DIFF-DEV-002).
 ### DIFF-REQ-001: A request to change the difficulty
 
 - **Behavior:** the server receives `change_difficulty` from a player.
-  - When the player is not a gamemaster, the server ignores the request. It logs a warning
-    with the name of the player and the requested difficulty.
-  - When the player is a gamemaster and the lock is true, the server ignores the request. It
-    logs nothing.
+  - When the player is not a gamemaster and not the owner of an integrated server, the server
+    ignores the request. It logs a warning with the name of the player and the requested
+    difficulty.
+  - When the player is a gamemaster or the owner, and the lock is true, the server ignores the
+    request. It logs nothing.
   - Otherwise the server sets the world difficulty to the requested value (DIFF-VAL-004).
 - **Postconditions:** the server sends no reply to the player that it ignores.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIFF-E1: the request `03` of `Obs` changes nothing and logs one warning. The request
 `02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the lock true changes
-nothing, and the log has no line for it.
+nothing, and the log has no line for it. The rule for the owner of an integrated server is
+`source_suggested` (DIFF-E2).
 
 ### DIFF-REQ-002: A request to set the lock
 
 - **Behavior:** the server receives `lock_difficulty` from a player.
-  - When the player is not a gamemaster, the server ignores the request. It logs nothing.
-  - Otherwise the server sets the lock to the value of the request. A gamemaster can set the
-    lock to false.
+  - When the player is not a gamemaster and not the owner of an integrated server, the server
+    ignores the request. It logs nothing.
+  - Otherwise the server sets the lock to the value of the request. A gamemaster or the owner
+    can set the lock to false.
 - **Edge cases** (kind: client agreement): the vanilla client sends `change_difficulty` and
-  `lock_difficulty` only from the options screen of a single-player world. A dedicated server
+  `lock_difficulty` only from the options screen of a singleplayer world. A dedicated server
   receives them only from another client.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIFF-E1: `lock_difficulty` false from `Obs` changes nothing and logs nothing. From
-`Bot`, true, false and true each take effect.
+`Bot`, true, false and true each take effect. The rule for the owner of an integrated server is
+`source_suggested` (DIFF-E2).
 
 ---
 
@@ -255,6 +277,7 @@ Provenance: `design`. Kind: deviation. Confidence: high.
 | Id | Tool | Inputs | Covers |
 |----|------|--------|--------|
 | DIFF-E1 | `tools/vanilla-server/experiments/difficulty/run.sh` | `actions-obs.txt`, `actions-bot.txt`, the console lines of `run.sh` | DIFF-VAL-001 to 004, DIFF-WIRE-001 to 003, DIFF-REQ-001 and 002, DIFF-CMD-001 to 003, DIFF-DEV-001 |
+| DIFF-E2 | the vanilla client with a singleplayer world | the options screen sets `hard` and the lock; the world closes and opens again | DIFF-VAL-005, DIFF-REQ-001 and 002 for the owner |
 
 The README of the tool states the three starts and the steps of each.
 

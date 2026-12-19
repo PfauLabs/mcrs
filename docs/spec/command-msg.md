@@ -3,8 +3,8 @@
 Version: see `assets/minecraft/version.json`.
 
 This document states the private message commands `msg`, `tell` and `w`, and the emote command
-`me`: the trees, the parse of the targets and of the message, the packets, the result and the
-console output. It does not prescribe an architecture.
+`me`. It states the trees, the parse of the targets and of the message, and the packets. It also
+states the result and the console output. It does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -17,6 +17,9 @@ console output. It does not prescribe an architecture.
   it. The server console holds it.
 - **Message content**: the text component that the command makes from the message text
   (MSG-004).
+- **Outgoing message**: a message with the chat type `minecraft:msg_command_outgoing`. The
+  source of the command gets it. **Incoming message**: a message with the chat type
+  `minecraft:msg_command_incoming`. A target gets it. Both are technical names.
 - **Chat type reference**: a reference to an entry of the synced registry `minecraft:chat_type`,
   as `command-say.md`, CMD-SAY-007, states it for `minecraft:say_command`.
 - Provenance labels: `registry.md`, section 0.3. ID prefix: `MSG`. The experiments are in
@@ -118,16 +121,15 @@ Kind: semantic. Confidence: high.
 
 - **Inputs:** the source, the targets in the order of the search, the message content.
 - **Behavior:** for each target `t`, in order:
-  1. The source gets the outgoing message: the chat type `minecraft:msg_command_outgoing`, the
-     sender name of the source (`command-say.md`, CMD-SAY-006), and the target name of the
-     display name of `t`.
-  2. Then `t` gets the incoming message: the chat type `minecraft:msg_command_incoming`, the
-     sender name of the source, and no target name.
+  1. The source gets the outgoing message. It has the sender name of the source
+     (`command-say.md`, CMD-SAY-006). Its target name is the display name of `t`.
+  2. Then `t` gets the incoming message. It has the sender name of the source and no target
+     name.
 - **Form of a message:**
   - In a player run (`command-say.md`, CMD-SAY-007, step 1), each message is a `player_chat`
     packet with the fields of table A of CMD-SAY-007. Only the chat type and the target name
     differ.
-  - In each other run, a message to a player is a `disguised_chat` packet with the fields of
+  - In each other run, a message to a player is a `disguised_chat` packet. It has the fields of
     table B of CMD-SAY-007, with the chat type and the target name of this rule.
   - When the source is the server console, the console prints the outgoing message as one
     line: the decoration of the chat type as plain text. With the vanilla chat type, the line
