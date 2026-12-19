@@ -611,7 +611,7 @@ is a translation key of the game. The parse stops at the first error, from left 
 | the identifier does not name an item | `argument.item.id.invalid` | the identifier | before the identifier |
 | the input ends after `[` and whitespace, after `!`, or after `,` and optional whitespace | `arguments.item.component.expected` | none | the end |
 | `type` does not name a component type of the form | `arguments.item.component.unknown` | the identifier | before the identifier |
-| one component type occurs in two entries, of each kind | `arguments.item.component.repeated` | the identifier of the type | none |
+| `type` names a component type of an earlier entry, of each kind | `arguments.item.component.repeated` | the identifier of the type | none |
 | the tag of `value` does not decode | `arguments.item.component.malformed` | the identifier of the type, and a message | before `value` |
 | a `=` or a `]` is missing, also when the input ends directly after `[` | `parsing.expected` | the missing character | as `command-give.md`, CMD-GIVE-014, shows |
 | the text of `value` is not a valid tag | the error of `snbt.md` | as `snbt.md` states | as `snbt.md` states |
@@ -619,6 +619,20 @@ is a translation key of the game. The parse stops at the first error, from left 
 An error with a position is a parse error with a context (`commands-packet.md`, CMDP-EXEC-003).
 The error `arguments.item.component.repeated` has no context, so it gives one red message. The
 text of the message of `arguments.item.component.malformed` is of the kind unspecified.
+
+The parser does the check for a repeated type directly after it reads `type`. It does the check
+before it reads `=`, and before it reads `value`. Thus a repeated type gives
+`arguments.item.component.repeated` also when the rest of its entry is invalid or absent. An
+error in an earlier entry comes first, because the parse stops at that error:
+
+| Text | Error |
+|------|-------|
+| `stone[damage=1,damage=x]` | `arguments.item.component.repeated` with `minecraft:damage` |
+| `stone[damage=1,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
+| `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
+| `stone[damage=1,damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
+| `stone[damage=1,damage` | `arguments.item.component.repeated` with `minecraft:damage` |
+| `stone[damage=x,damage=1]` | `arguments.item.component.malformed` with `minecraft:damage`, before `x` |
 
 **STK-CMD-005** (`source_suggested_black_box_confirmed`, semantic). The component patch of the
 result is in normal form (STK-PAT-005). Thus a patch entry that the prototype already gives is
@@ -687,7 +701,9 @@ Provenance of STK-CMD-001 to STK-CMD-004 and STK-CMD-007: the probe scenario
 `give_item_form.json`. Its steps cover each row of CMD-GIVE-014 for `give`. The steps
 `item-comma-before-close` and `item-comma-at-end` give the same results for `item replace`. The
 step `empty-patch` accepts `stone[]`. The step `air-form` runs the rows of the table of
-STK-CMD-007 from the console. The position of `arguments.item.component.malformed` and the
+STK-CMD-007 from the console. The steps `repeated-before-value`, `repeated-value-removal`,
+`repeated-no-equals`, `repeated-at-end` and `malformed-before-repeated` give the rows of the table
+of repeated types in STK-CMD-004. The position of `arguments.item.component.malformed` and the
 absence of suggestion data are `source_suggested`.
 
 

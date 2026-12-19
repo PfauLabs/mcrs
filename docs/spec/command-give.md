@@ -213,6 +213,11 @@ A row with no position gives one red `system_chat` packet and no `command.contex
 | `stone[damage=1,damage=2]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
 | `stone[!damage,damage=1]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
 | `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage=x]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=1,damage` | `arguments.item.component.repeated` with `minecraft:damage` | none |
+| `stone[damage=x,damage=1]` | `arguments.item.component.malformed` with `minecraft:damage` | `stone[damage=` |
 | `Stone` | `argument.item.id.invalid` with `minecraft:` | before `Stone` |
 | `minecraft:` | `argument.item.id.invalid` with `minecraft:` | before `minecraft:` |
 | `Minecraft:stone` | `argument.item.id.invalid` with `minecraft:` | before `Minecraft:stone` |
@@ -232,7 +237,7 @@ identifier before it is empty or ends with `:`, its path is empty, and no item h
 identifier. When the identifier before it names an item, the item argument ends there, and the
 next character is not a separator.
 
-- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`; `identifier_case.json`: `namespace-upper-first`, `path-upper-after-namespace`, `path-upper-after-prefix`, `namespaced-path-upper-after-prefix`, `component-upper-after-prefix`).
+- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `repeated-before-value`, `repeated-value-removal`, `repeated-no-equals`, `repeated-at-end`, `malformed-before-repeated`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`; `identifier_case.json`: `namespace-upper-first`, `path-upper-after-namespace`, `path-upper-after-prefix`, `namespaced-path-upper-after-prefix`, `component-upper-after-prefix`).
 - **Kind**: `client agreement`.
 - **Confidence**: high.
 
