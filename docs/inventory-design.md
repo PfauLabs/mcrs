@@ -78,8 +78,8 @@ the death drop, the `set_equipment` packet. Each has a later specification.
 Cost models of the materialized things:
 
 - `HolderMenus` maps each holder to the menus that show it. `MenuParts` is immutable, so the
-  index changes only when a menu opens or closes. Its cost is one map entry for each holder of an
-  open menu.
+  index changes only when a menu opens or closes. Its cost is one map entry for each holder of each
+  menu, open or not.
 
 `SlotChanged` is a change list, not a second copy of state. Equipment broadcast, analytics, a
 comparator and a save mark read it. The server sync also reads it: it finds the menu entries to
@@ -532,8 +532,10 @@ marked entries in a reused buffer, sorts them and removes repeats. For each entr
 
 A menu that gets a resend gets one content packet and no slot packet in that tick.
 
-A write in place that does not write `SlotChanged` is not found. Thus each writer of a slotted
-stack obeys section 6.3.
+A write in place that does not write `SlotChanged` is not found, and the client keeps the old
+stack until the next change of that slot. Thus each writer of a slotted stack, also a plugin
+outside this repository, writes through the stack commands of section 6.3, and never through a
+`Query<&mut Count>` or a `Query<&mut Patch>`.
 
 The comparison reads only the open menu (INV-SYN-006). When a menu closes, the edge copies the
 client view of each shared slot to the first menu of the viewer (INV-SYN-007). It finds the shared

@@ -39,7 +39,8 @@ const FROZEN_CODE: u16 = 1;
 
 /// Locks the slot 8 of the player inventory from [`EnterGame`] to [`LeaveGame`], and denies each
 /// request of a [`Frozen`] player with the source in [`ArenaRules`] and the code 1. Each denial of
-/// that source adds one to [`Frozen::denied`] of the player.
+/// that source adds one to [`Frozen::denied`] of the player. The count runs in `FixedUpdate`, so
+/// an app without a fixed loop keeps [`Frozen::denied`] at zero.
 ///
 /// The plugin allocates its request source in `build`. When the world has no free source, the
 /// plugin adds nothing.
