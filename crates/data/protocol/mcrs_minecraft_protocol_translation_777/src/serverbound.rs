@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::configuration::ServerboundSelectKnownPacks;
 use crate::stack::{hashed_stack_up, stack_up};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Frame, HopContext, Phase, Records, SessionState, read_var_int, take,
+    Counters, Editor, Edits, Frame, HopContext, Phase, Records, SessionState,
 };
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{Remaps, entry_count, hashed_extent};
@@ -36,119 +36,133 @@ pub(crate) fn up(
         if frame.id != v777::configuration_serverbound::SELECT_KNOWN_PACKS {
             return Ok(false);
         }
-        no_known_packs(body, out)?;
+        no_known_packs(&mut session.edits, body, out)?;
         return Ok(true);
     }
     if phase != Phase::Game {
         return Ok(false);
     }
     match frame.id {
-        v777::play_serverbound::PLAYER_ACTION => player_action(body, out),
+        v777::play_serverbound::PLAYER_ACTION => player_action(&mut session.edits, body, out),
         v777::play_serverbound::SET_CREATIVE_MODE_SLOT => out
-            .rewrite(v778::play_serverbound::SET_CREATIVE_MODE_SLOT, body, |c| {
-                c.bytes(2)?;
-                stack_up(&hop.up, c)
-            })
+            .edit(
+                &mut session.edits,
+                v778::play_serverbound::SET_CREATIVE_MODE_SLOT,
+                body,
+                |e| {
+                    e.bytes(2)?;
+                    stack_up(&hop.up, e)
+                },
+            )
             .map(|()| true),
-        v777::play_serverbound::CONTAINER_CLICK => out
-            .rewrite(v778::play_serverbound::CONTAINER_CLICK, body, |c| {
-                container_click(&hop.up, session, c)
-            })
-            .map(|()| true),
+        v777::play_serverbound::CONTAINER_CLICK => {
+            let counters = &mut session.counters;
+            out.edit(
+                &mut session.edits,
+                v778::play_serverbound::CONTAINER_CLICK,
+                body,
+                |e| container_click(&hop.up, counters, e),
+            )
+            .map(|()| true)
+        }
         _ => Ok(false),
     }
 }
 
-fn no_known_packs(body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
+fn no_known_packs(
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
     let mut input = body;
     ServerboundSelectKnownPacks::decode(&mut input).map_err(|_| MALFORMED)?;
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.packet(v778::configuration_serverbound::SELECT_KNOWN_PACKS, |buf| {
-        buf.put_encoded(&VarInt(0))
-    })
+    out.edit(
+        edits,
+        v778::configuration_serverbound::SELECT_KNOWN_PACKS,
+        &[],
+        |e| e.insert(&e.here(), &VarInt(0)),
+    )
 }
 
-fn player_action(body: &[u8], out: &mut Records<'_>) -> Result<bool, TranslateError> {
-    let action = match read_var_int(&mut &*body)? {
+fn player_action(
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let action = match VarInt::decode(&mut &*body).map_err(|_| MALFORMED)?.0 {
         0..SWAP_ITEM_WITH_OFFHAND_777 => return Ok(false),
         SWAP_ITEM_WITH_OFFHAND_777 => SWAP_ITEM_WITH_OFFHAND_778,
         STAB_777 => STAB_778,
         _ => return Err(MALFORMED),
     };
-    out.rewrite(v778::play_serverbound::PLAYER_ACTION, body, |c| {
-        let at = c.at();
-        c.var_int()?;
-        c.cut(at)?;
-        c.put_encoded(&VarInt(action))
+    out.edit(edits, v778::play_serverbound::PLAYER_ACTION, body, |e| {
+        let read = e.read::<VarInt>()?;
+        e.replace(&read, &VarInt(action))
     })?;
     Ok(true)
 }
 
 fn container_click(
     remaps: &Remaps,
-    session: &mut SessionState,
-    c: &mut Cursor<'_, '_>,
+    counters: &mut Counters,
+    e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    c.var_int()?;
-    c.var_int()?;
-    c.bytes(3)?;
-    c.var_int()?;
-    let changed = c.var_int()?;
+    e.read::<VarInt>()?;
+    e.read::<VarInt>()?;
+    e.bytes(3)?;
+    e.read::<VarInt>()?;
+    let changed = e.read::<VarInt>()?.value().0;
     if changed < 0 {
         return Err(MALFORMED);
     }
     for _ in 0..changed {
-        c.bytes(2)?;
-        hashed_claim(session, remaps, c)?;
+        e.bytes(2)?;
+        hashed_claim(counters, remaps, e)?;
     }
-    hashed_claim(session, remaps, c)
+    hashed_claim(counters, remaps, e)
 }
 
 fn hashed_claim(
-    session: &mut SessionState,
+    counters: &mut Counters,
     remaps: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    match c.array()? {
-        [ABSENT] => return Ok(()),
-        [PRESENT] => {}
+    match *e.read::<u8>()?.value() {
+        ABSENT => return Ok(()),
+        PRESENT => {}
         _ => return Err(MALFORMED),
     }
-    let at = c.at();
-    let mut rest = c.rest();
+    let mut rest = e.rest();
     let claim = hashed_extent(&mut rest)?;
-    c.seek(rest)?;
-    c.cut(at)?;
     if !has_unsafe_value(remaps, claim)? {
-        let mut rest = claim;
-        hashed_stack_up(remaps, &mut rest, c)?;
-        if !rest.is_empty() {
+        hashed_stack_up(remaps, e)?;
+        if e.rest().len() != rest.len() {
             return Err(MALFORMED);
         }
         return Ok(());
     }
-    c.put_encoded(&VarInt(never_match_item(remaps, claim)?))?;
-    c.put_encoded(&VarInt(0))?;
-    c.put_encoded(&VarInt(0))?;
-    c.put_encoded(&VarInt(0))?;
-    session.counters.resynced = session.counters.resynced.saturating_add(1);
+    let field = e.read_to(rest)?;
+    let never = VarInt(never_match_item(remaps, claim)?);
+    e.replace(&field, &(never, VarInt(0), VarInt(0), VarInt(0)))?;
+    counters.resynced = counters.resynced.saturating_add(1);
     Ok(())
 }
 
 fn never_match_item(remaps: &Remaps, mut claim: &[u8]) -> Result<i32, TranslateError> {
-    let item = u32::try_from(read_var_int(&mut claim)?).map_err(|_| MALFORMED)?;
+    let item = u32::try_from(var_int(&mut claim)?).map_err(|_| MALFORMED)?;
     let native = remaps.item.map(item)?;
     i32::try_from(native).map_err(|_| TranslateError::Internal)
 }
 
 fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, TranslateError> {
-    read_var_int(&mut claim)?;
-    read_var_int(&mut claim)?;
+    var_int(&mut claim)?;
+    var_int(&mut claim)?;
     for _ in 0..entry_count(&mut claim)? {
-        let component = u32::try_from(read_var_int(&mut claim)?).ok();
-        take(&mut claim, 4)?;
+        let component = u32::try_from(var_int(&mut claim)?).ok();
+        <[u8; 4]>::decode(&mut claim).map_err(|_| MALFORMED)?;
         let native = component.and_then(|component| remaps.data_component_type.get(component));
         if UNSAFE_VALUES
             .iter()
@@ -158,4 +172,10 @@ fn has_unsafe_value(remaps: &Remaps, mut claim: &[u8]) -> Result<bool, Translate
         }
     }
     Ok(false)
+}
+
+fn var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
+    VarInt::decode(input)
+        .map(|value| value.0)
+        .map_err(|_| MALFORMED)
 }

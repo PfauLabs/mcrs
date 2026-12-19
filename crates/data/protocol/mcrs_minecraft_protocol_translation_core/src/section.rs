@@ -5,6 +5,7 @@ use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer};
 use mcrs_minecraft_protocol::{Decode, VarLong};
 
 use crate::cursor::Cursor;
+use crate::editor::Editor;
 use crate::remap::Remap;
 use crate::translate_error::{MALFORMED, TranslateError};
 
@@ -51,6 +52,25 @@ pub fn map_section_updates(c: &mut Cursor<'_, '_>, states: &Remap) -> Result<(),
         let state = u32::try_from(entry >> LOCAL_BITS).map_err(|_| MALFORMED)?;
         let state = i64::from(states.map(state)?);
         c.put_encoded(&VarLong((state << LOCAL_BITS) | (entry & LOCAL_MASK)))?;
+    }
+    Ok(())
+}
+
+pub fn edit_section_updates(e: &mut Editor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {
+    e.bytes(size_of::<i64>())?;
+    let entries = e.length()?;
+    for _ in 0..*entries.value() {
+        let entry = e.read::<VarLong>()?;
+        let VarLong(value) = *entry.value();
+        let source = u32::try_from(value >> LOCAL_BITS).map_err(|_| MALFORMED)?;
+        let target = states.map(source)?;
+        if target != source {
+            let state = i64::from(target);
+            e.replace(
+                &entry,
+                &VarLong((state << LOCAL_BITS) | (value & LOCAL_MASK)),
+            )?;
+        }
     }
     Ok(())
 }

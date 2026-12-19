@@ -5,6 +5,7 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
+use mcrs_minecraft_protocol::nbt::WireNbt;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
@@ -16,7 +17,7 @@ use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{BudgetKind, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, FilterMask, HopContext, Records, SessionState, TextPacket, read_array, read_var_int,
+    Editor, Edits, FilterMask, HopContext, Part, Records, SessionState, TextPacket, sound_holder,
 };
 
 use crate::configuration::{HOVERS, transfer};
@@ -119,10 +120,10 @@ fn lossy(
     out: &mut Records<'_>,
     target: i32,
     body: &[u8],
-    rule: impl FnOnce(&mut Cursor<'_, '_>, &mut u64) -> Result<(), TranslateError>,
+    rule: impl FnOnce(&mut Editor<'_, '_>, &mut u64) -> Result<(), TranslateError>,
 ) -> Result<bool, TranslateError> {
     let degraded = &mut session.counters.degraded;
-    out.rewrite(target, body, |c| rule(c, degraded))
+    out.edit(&mut session.edits, target, body, |e| rule(e, degraded))
         .map(|()| true)
 }
 
@@ -136,25 +137,37 @@ pub(crate) fn down(
     let down = hop.down;
     match id {
         source::LOGIN => login(session, body, out),
-        source::RESPAWN => out
-            .rewrite(target::RESPAWN, body, |c| {
-                spawn_info(session.hashed_seed.unwrap_or(0), c)
+        source::RESPAWN => {
+            let seed = session.hashed_seed.unwrap_or(0);
+            out.edit(&mut session.edits, target::RESPAWN, body, |e| {
+                spawn_info(seed, e)
             })
-            .map(|()| true),
-        source::ENTITY_POSITION_SYNC => position_sync(body, out),
-        source::MOVE_ENTITY_POS => relative_move(target::MOVE_ENTITY_POS, body, out),
-        source::MOVE_ENTITY_POS_ROT => relative_move(target::MOVE_ENTITY_POS_ROT, body, out),
+            .map(|()| true)
+        }
+        source::ENTITY_POSITION_SYNC => position_sync(&mut session.edits, body, out),
+        source::MOVE_ENTITY_POS => {
+            relative_move(&mut session.edits, target::MOVE_ENTITY_POS, body, out)
+        }
+        source::MOVE_ENTITY_POS_ROT => {
+            relative_move(&mut session.edits, target::MOVE_ENTITY_POS_ROT, body, out)
+        }
         source::EXPLODE => lossy(session, out, target::EXPLODE, body, |c, lost| {
             explosion(&down, c, lost)
         }),
         source::TRANSFER => transfer(session, target::TRANSFER, body, out),
-        source::UPDATE_MOB_EFFECT => mob_effect(&down, target::UPDATE_MOB_EFFECT, body, out),
-        source::REMOVE_MOB_EFFECT => mob_effect(&down, target::REMOVE_MOB_EFFECT, body, out),
+        source::UPDATE_MOB_EFFECT => {
+            mob_effect(session, &down, target::UPDATE_MOB_EFFECT, body, out)
+        }
+        source::REMOVE_MOB_EFFECT => {
+            mob_effect(session, &down, target::REMOVE_MOB_EFFECT, body, out)
+        }
         source::SOUND => out
-            .rewrite(target::SOUND, body, |c| sound(&down, c))
+            .edit(&mut session.edits, target::SOUND, body, |e| sound(&down, e))
             .map(|()| true),
         source::SOUND_ENTITY => out
-            .rewrite(target::SOUND_ENTITY, body, |c| sound(&down, c))
+            .edit(&mut session.edits, target::SOUND_ENTITY, body, |e| {
+                sound(&down, e)
+            })
             .map(|()| true),
         source::LEVEL_PARTICLES => lossy(session, out, target::LEVEL_PARTICLES, body, |c, lost| {
             particle(&down, c, lost)
@@ -167,9 +180,9 @@ pub(crate) fn down(
             out,
             target::SET_PLAYER_INVENTORY,
             body,
-            |c, lost| {
-                c.var_int()?;
-                stack_down(&down, c, lost)
+            |e, lost| {
+                e.read::<VarInt>()?;
+                stack_down(&down, e, lost)
             },
         ),
         source::SET_EQUIPMENT => lossy(session, out, target::SET_EQUIPMENT, body, |c, lost| {
@@ -193,9 +206,9 @@ pub(crate) fn down(
         ),
         source::AWARD_STATS => award_stats(hop, session, body, out),
         source::PLACE_GHOST_RECIPE => {
-            lossy(session, out, target::PLACE_GHOST_RECIPE, body, |c, lost| {
-                c.var_int()?;
-                recipe_display(&down, c, lost)
+            lossy(session, out, target::PLACE_GHOST_RECIPE, body, |e, lost| {
+                e.read::<VarInt>()?;
+                recipe_display(&down, e, lost)
             })
         }
         source::DEBUG_BLOCK_VALUE
@@ -279,8 +292,8 @@ pub(crate) fn session(
         source::ADD_ENTITY => {
             let down = hop.down;
             let mut spawned = (0, 0);
-            out.rewrite(target::ADD_ENTITY, body, |c| {
-                spawned = add_entity(&down, c)?;
+            out.edit(&mut session.edits, target::ADD_ENTITY, body, |e| {
+                spawned = add_entity(&down, e)?;
                 Ok(())
             })?;
             track_entity(session, spawned)?;
@@ -294,9 +307,9 @@ pub(crate) fn session(
         source::CONTAINER_CLOSE => container(hop, session, Container::Close, body, out),
         source::REMOVE_ENTITIES => {
             let mut input = body;
-            let count = read_var_int(&mut input)?;
+            let count = var_int(&mut input)?;
             for _ in 0..count {
-                let entity = read_var_int(&mut input)?;
+                let entity = var_int(&mut input)?;
                 session.entities.remove(&entity);
             }
             Ok(false)
@@ -312,59 +325,60 @@ fn login(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let seed = session.hashed_seed.unwrap_or(0);
-    out.rewrite(target::LOGIN, body, |c| {
-        c.bytes(5)?;
-        let dimensions = c.var_int()?;
+    out.edit(&mut session.edits, target::LOGIN, body, |e| {
+        e.bytes(5)?;
+        let dimensions = e.read::<VarInt>()?.value().0;
         for _ in 0..dimensions {
-            c.string()?;
+            e.read::<&[u8]>()?;
         }
         for _ in 0..3 {
-            c.var_int()?;
+            e.read::<VarInt>()?;
         }
-        c.bytes(3)?;
-        spawn_info(seed, c)
+        e.bytes(3)?;
+        spawn_info(seed, e)
     })
     .map(|()| true)
 }
 
-fn spawn_info(seed: i64, c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    c.var_int()?;
-    c.string()?;
-    c.put(&seed.to_be_bytes())?;
-    c.bytes(2)?;
-    c.put(&[u8::from(false)])
+fn spawn_info(seed: i64, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    let dimension = e.read::<&[u8]>()?;
+    e.insert(&dimension, &seed)?;
+    let modes = e.bytes(2)?;
+    e.insert(&modes, &0u8)
 }
 
-fn position_sync(body: &[u8], out: &mut Records<'_>) -> Result<bool, TranslateError> {
+fn position_sync(
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
     let mut entity = 0;
     let mut head_yaw = 0.0;
-    out.rewrite(target::ENTITY_POSITION_SYNC, body, |c| {
-        entity = c.var_int()?;
-        match c.var_int()? {
+    out.edit(edits, target::ENTITY_POSITION_SYNC, body, |e| {
+        entity = e.read::<VarInt>()?.value().0;
+        match e.read::<VarInt>()?.value().0 {
             0 => {
-                c.bytes(24)?;
+                e.bytes(24)?;
             }
             1 => {
-                let steps = c.var_int()?;
+                let steps = e.read::<VarInt>()?.value().0;
                 for _ in 0..steps {
-                    c.bytes(24)?;
-                    c.var_int()?;
+                    e.bytes(24)?;
+                    e.read::<VarInt>()?;
                 }
-                let at = c.at();
-                c.bytes(1)?;
-                c.cut(at)?;
+                let on_ground = e.bytes(1)?;
+                e.remove(&on_ground)?;
             }
             _ => return Err(MALFORMED),
         }
-        c.bytes(8)?;
-        let at = c.at();
-        head_yaw = f32::from_be_bytes(c.array()?);
-        c.cut(at)
+        e.bytes(8)?;
+        let yaw = e.read::<f32>()?;
+        head_yaw = *yaw.value();
+        e.remove(&yaw)
     })?;
-    out.packet(target::ROTATE_HEAD, |buf| {
-        buf.put_encoded(&VarInt(entity))?;
-        buf.put(&[packed_angle(head_yaw)])?;
-        Ok(())
+    out.edit(edits, target::ROTATE_HEAD, &[], |e| {
+        e.insert(&e.here(), &(VarInt(entity), packed_angle(head_yaw)))
     })?;
     Ok(true)
 }
@@ -373,57 +387,59 @@ fn packed_angle(degrees: f32) -> u8 {
     (degrees * 256.0 / 360.0).floor() as i32 as u8
 }
 
-fn relative_move(id: i32, body: &[u8], out: &mut Records<'_>) -> Result<bool, TranslateError> {
+fn relative_move(
+    edits: &mut Edits,
+    id: i32,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
     let mut input = body;
-    read_var_int(&mut input)?;
-    let properties = read_var_int(&mut input)?;
+    var_int(&mut input)?;
+    let properties = var_int(&mut input)?;
     if (properties as u32 >> 1) as i32 <= 0 {
         return Ok(false);
     }
-    out.rewrite(id, body, |c| {
-        c.var_int()?;
-        c.var_int()?;
-        let at = c.at();
-        c.bytes(1)?;
-        c.cut(at)
+    out.edit(edits, id, body, |e| {
+        e.read::<VarInt>()?;
+        e.read::<VarInt>()?;
+        let flags = e.bytes(1)?;
+        e.remove(&flags)
     })
     .map(|()| true)
 }
 
 fn explosion(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    c.bytes(32)?;
-    c.put(&[u8::from(false)])?;
-    let at = c.at();
-    let [particle_flag] = c.array()?;
-    c.cut(at)?;
-    if particle_flag != 0 {
-        particle(down, c, degraded)?;
+    let center = e.bytes(32)?;
+    e.insert(&center, &0u8)?;
+    let particle_flag = e.read::<u8>()?;
+    e.remove(&particle_flag)?;
+    if *particle_flag.value() != 0 {
+        particle(down, e, degraded)?;
     } else {
-        empty_particle(down, c)?;
+        empty_particle(down, e, &particle_flag)?;
     }
-    let at = c.at();
-    let [sound_flag] = c.array()?;
-    c.cut(at)?;
-    let sound_present = sound_flag != 0;
+    let sound_flag = e.read::<u8>()?;
+    e.remove(&sound_flag)?;
+    let sound_present = *sound_flag.value() != 0;
     if sound_present {
-        sound(down, c)?;
+        sound(down, e)?;
     } else {
-        c.put_encoded(&VarInt(INTENTIONALLY_EMPTY_777 + 1))?;
+        e.insert(&sound_flag, &VarInt(INTENTIONALLY_EMPTY_777 + 1))?;
     }
-    let block_particles = c.var_int()?;
+    let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        particle(down, c, degraded)?;
-        c.bytes(8)?;
-        c.var_int()?;
+        particle(down, e, degraded)?;
+        e.bytes(8)?;
+        e.read::<VarInt>()?;
     }
-    if !c.rest().is_empty() {
+    if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
-    c.put(&[u8::from(sound_present)])
+    e.insert(&e.here(), &u8::from(sound_present))
 }
 
 fn knockback(
@@ -433,53 +449,45 @@ fn knockback(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = read_var_int(&mut input)?;
+    let entity = var_int(&mut input)?;
     if session.player != Some(entity) {
         session.count_drop();
         return Ok(true);
     }
     let knockback = lp_vec3(&mut input)?;
     let down = hop.down;
-    out.packet(target::EXPLODE, |buf| {
-        for value in KNOCKBACK_CENTER {
-            buf.put(&value.to_be_bytes())?;
-        }
-        buf.put(&0.0f32.to_be_bytes())?;
-        buf.put(&0i32.to_be_bytes())?;
-        buf.put(&[u8::from(true)])?;
-        for value in knockback {
-            buf.put(&value.to_be_bytes())?;
-        }
-        empty_particle(&down, buf)?;
-        buf.put_encoded(&VarInt(INTENTIONALLY_EMPTY_777 + 1))?;
-        buf.put_encoded(&VarInt(0))?;
-        buf.put(&[u8::from(false)])?;
-        Ok(())
+    out.edit(&mut session.edits, target::EXPLODE, &[], |e| {
+        let at = e.here();
+        e.insert(&at, &(KNOCKBACK_CENTER, 0.0f32, 0i32, 1u8))?;
+        e.insert(&at, &knockback)?;
+        empty_particle(&down, e, &at)?;
+        e.insert(&at, &(VarInt(INTENTIONALLY_EMPTY_777 + 1), VarInt(0), 0u8))
     })?;
     session.count_emulation();
     Ok(true)
 }
 
-fn empty_particle(down: &Remaps, out: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    out.put_encoded(&VarInt(
-        down.particle_type.wire(registry::particle_type::BLOCK)?,
-    ))?;
-    out.put_encoded(&VarInt(down.block_state.wire(AIR_STATE)?))
+fn empty_particle<'a, T>(
+    down: &Remaps,
+    e: &mut Editor<'a, '_>,
+    after: &Part<'a, T>,
+) -> Result<(), TranslateError> {
+    let particle = VarInt(down.particle_type.wire(registry::particle_type::BLOCK)?);
+    let air = VarInt(down.block_state.wire(AIR_STATE)?);
+    e.insert(after, &(particle, air))
 }
 
 fn lp_vec3(input: &mut &[u8]) -> Result<[f64; 3], TranslateError> {
-    let [low] = read_array(input)?;
-    let low = u64::from(low);
+    let low = u64::from(byte(input)?);
     if low == 0 {
         return Ok([0.0; 3]);
     }
-    let [middle] = read_array(input)?;
-    let middle = u64::from(middle);
-    let high = u64::from(u32::from_be_bytes(read_array(input)?));
+    let middle = u64::from(byte(input)?);
+    let high = u64::from(u32::decode(input).map_err(|_| MALFORMED)?);
     let packed = high << 16 | middle << 8 | low;
     let mut scale = low & 3;
     if low & 4 != 0 {
-        scale |= u64::from(read_var_int(input)? as u32) << 2;
+        scale |= u64::from(var_int(input)? as u32) << 2;
     }
     let scale = scale as f64;
     Ok([3, 18, 33].map(|shift| {
@@ -488,55 +496,56 @@ fn lp_vec3(input: &mut &[u8]) -> Result<[f64; 3], TranslateError> {
     }))
 }
 
-fn skip_lp_vec3(c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    let [low] = c.array()?;
+fn skip_lp_vec3(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let low = *e.read::<u8>()?.value();
     if low == 0 {
         return Ok(());
     }
-    c.bytes(5)?;
+    e.bytes(5)?;
     if low & 4 != 0 {
-        c.var_int()?;
+        e.read::<VarInt>()?;
     }
     Ok(())
 }
 
 fn mob_effect(
+    session: &mut SessionState,
     down: &Remaps,
     id: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    out.rewrite(id, body, |c| {
-        c.var_int()?;
-        c.map_var_int(&down.mob_effect).map(drop)
+    out.edit(&mut session.edits, id, body, |e| {
+        e.read::<VarInt>()?;
+        e.map_var_int(&down.mob_effect).map(drop)
     })
     .map(|()| true)
 }
 
-fn sound(down: &Remaps, c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    let at = c.at();
-    let holder = c.var_int()?;
-    if holder == 0 {
-        c.string()?;
-        if c.array::<1>()? != [0] {
-            c.bytes(4)?;
+fn sound(down: &Remaps, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let holder = e.read::<VarInt>()?;
+    if holder.value().0 == 0 {
+        e.read::<&[u8]>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            e.bytes(4)?;
         }
         return Ok(());
     }
-    c.cut(at)?;
-    let id = u32::try_from(holder.wrapping_sub(1)).map_err(|_| MALFORMED)?;
-    c.put_sound_holder(&down.sound_event, id)
+    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
+    e.replace(&holder, &sound_holder(&down.sound_event, id)?)
 }
 
 fn particle(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let at = c.at();
-    let id = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-    c.cut(at)?;
-    c.put_encoded(&VarInt(down.particle_type.wire(id)?))?;
+    let read = e.read::<VarInt>()?;
+    let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
+    let target = down.particle_type.wire(id)?;
+    if target != read.value().0 {
+        e.replace(&read, &VarInt(target))?;
+    }
     let kind = u16::try_from(id)
         .ok()
         .and_then(ParticleType::from_protocol_id)
@@ -546,12 +555,11 @@ fn particle(
         | ParticleType::BlockMarker
         | ParticleType::FallingDust
         | ParticleType::DustPillar
-        | ParticleType::BlockCrumble => c.map_var_int(&down.block_state).map(drop),
-        ParticleType::Item => stack_down(down, c, degraded),
+        | ParticleType::BlockCrumble => e.map_var_int(&down.block_state).map(drop),
+        ParticleType::Item => stack_down(down, e, degraded),
         ParticleType::CurrentDown | ParticleType::BubbleColumnUp => {
-            let at = c.at();
-            c.bytes(4)?;
-            c.cut(at)
+            let removed = e.bytes(4)?;
+            e.remove(&removed)
         }
         ParticleType::Geyser
         | ParticleType::GeyserPlume
@@ -559,30 +567,30 @@ fn particle(
         | ParticleType::EntityEffect
         | ParticleType::TintedLeaves
         | ParticleType::Flash
-        | ParticleType::SculkCharge => c.bytes(4).map(drop),
+        | ParticleType::SculkCharge => e.bytes(4).map(drop),
         ParticleType::GeyserBase
         | ParticleType::GeyserPoof
         | ParticleType::Dust
         | ParticleType::Effect
-        | ParticleType::InstantEffect => c.bytes(8).map(drop),
-        ParticleType::DustColorTransition => c.bytes(12).map(drop),
-        ParticleType::Shriek => c.var_int().map(drop),
+        | ParticleType::InstantEffect => e.bytes(8).map(drop),
+        ParticleType::DustColorTransition => e.bytes(12).map(drop),
+        ParticleType::Shriek => e.read::<VarInt>().map(drop),
         ParticleType::Vibration => {
-            match c.var_int()? {
+            match e.read::<VarInt>()?.value().0 {
                 0 => {
-                    c.bytes(8)?;
+                    e.bytes(8)?;
                 }
                 1 => {
-                    c.var_int()?;
-                    c.bytes(4)?;
+                    e.read::<VarInt>()?;
+                    e.bytes(4)?;
                 }
                 _ => return Err(MALFORMED),
             }
-            c.var_int().map(drop)
+            e.read::<VarInt>().map(drop)
         }
         ParticleType::Trail => {
-            c.bytes(28)?;
-            c.var_int().map(drop)
+            e.bytes(28)?;
+            e.read::<VarInt>().map(drop)
         }
         _ => Ok(()),
     }
@@ -596,51 +604,56 @@ fn award_stats(
 ) -> Result<bool, TranslateError> {
     let (down, up) = (hop.down, hop.up);
     let mut removed = 0u64;
-    out.packet(target::AWARD_STATS, |buf| {
-        let mut input = body;
-        let entries = read_var_int(&mut input)?;
-        let mark = buf.mark();
-        buf.put_encoded(&VarInt(0))?;
+    out.edit(&mut session.edits, target::AWARD_STATS, body, |e| {
+        let entries = e.read::<VarInt>()?;
         let mut count = 0u32;
-        for _ in 0..entries {
-            let stat_type = read_var_int(&mut input)?;
-            let value = u32::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
-            let amount = read_var_int(&mut input)?;
-            let kind = u16::try_from(stat_type)
-                .ok()
-                .and_then(StatType::from_protocol_id)
-                .ok_or(MALFORMED)?;
-            let remaps = match kind {
-                StatType::Mined => Some((down.block, up.block)),
-                StatType::Crafted
-                | StatType::Used
-                | StatType::Broken
-                | StatType::PickedUp
-                | StatType::Dropped => Some((down.item, up.item)),
-                StatType::Killed | StatType::KilledBy => Some((down.entity_type, up.entity_type)),
-                StatType::Custom => None,
-            };
-            let mapped = match remaps {
-                None => Some(value),
-                Some((down, up)) => down
-                    .get(value)
-                    .filter(|target| up.get(*target) == Some(value)),
-            };
-            let Some(mapped) = mapped else {
+        for _ in 0..entries.value().0 {
+            let entry = e.span(|e| {
+                let stat_type = e.read::<VarInt>()?.value().0;
+                let read = e.read::<VarInt>()?;
+                let value = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
+                e.read::<VarInt>()?;
+                let kind = u16::try_from(stat_type)
+                    .ok()
+                    .and_then(StatType::from_protocol_id)
+                    .ok_or(MALFORMED)?;
+                let remaps = match kind {
+                    StatType::Mined => Some((down.block, up.block)),
+                    StatType::Crafted
+                    | StatType::Used
+                    | StatType::Broken
+                    | StatType::PickedUp
+                    | StatType::Dropped => Some((down.item, up.item)),
+                    StatType::Killed | StatType::KilledBy => {
+                        Some((down.entity_type, up.entity_type))
+                    }
+                    StatType::Custom => None,
+                };
+                let mapped = match remaps {
+                    None => Some(value),
+                    Some((down, up)) => down
+                        .get(value)
+                        .filter(|target| up.get(*target) == Some(value)),
+                };
+                if let Some(mapped) = mapped
+                    && mapped != value
+                {
+                    let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+                    e.replace(&read, &VarInt(mapped))?;
+                }
+                Ok(mapped.is_some())
+            })?;
+            if *entry.value() {
+                count = count.saturating_add(1);
+            } else {
                 removed = removed.saturating_add(1);
-                continue;
-            };
-            buf.put_encoded(&VarInt(stat_type))?;
-            buf.put_encoded(&VarInt(
-                i32::try_from(mapped).map_err(|_| TranslateError::Internal)?,
-            ))?;
-            buf.put_encoded(&VarInt(amount))?;
-            count = count.saturating_add(1);
+                e.remove(&entry)?;
+            }
         }
-        if !input.is_empty() {
+        if !e.rest().is_empty() {
             return Err(MALFORMED);
         }
-        buf.set_var_int(mark, count)
+        e.recount(&entries, count)
     })?;
     session.count_degraded(removed);
     Ok(true)
@@ -653,8 +666,8 @@ fn open_screen(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let window = read_var_int(&mut input)?;
-    let menu = u32::try_from(read_var_int(&mut input)?).map_err(|_| MALFORMED)?;
+    let window = var_int(&mut input)?;
+    let menu = u32::try_from(var_int(&mut input)?).map_err(|_| MALFORMED)?;
     let Some(mapped) = hop.down.menu.get(menu) else {
         if !session.jukebox_windows.contains(&window) {
             session.jukebox_windows.push(window);
@@ -664,15 +677,14 @@ fn open_screen(
     };
     session.jukebox_windows.retain(|open| *open != window);
     let mut degraded = 0u64;
-    out.rewrite(target::OPEN_SCREEN, body, |c| {
-        c.var_int()?;
-        let at = c.at();
-        c.var_int()?;
-        c.cut(at)?;
-        c.put_encoded(&VarInt(
-            i32::try_from(mapped).map_err(|_| TranslateError::Internal)?,
-        ))?;
-        degraded = HOVERS.text(c)?;
+    out.edit(&mut session.edits, target::OPEN_SCREEN, body, |e| {
+        e.read::<VarInt>()?;
+        let menu = e.read::<VarInt>()?;
+        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+        if mapped != menu.value().0 {
+            e.replace(&menu, &VarInt(mapped))?;
+        }
+        degraded = text(e)?;
         Ok(())
     })?;
     session.count_degraded(degraded);
@@ -686,7 +698,7 @@ fn container(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    let window = read_var_int(&mut &body[..])?;
+    let window = var_int(&mut &body[..])?;
     if session.jukebox_windows.contains(&window) {
         if let Container::Close = kind {
             session.jukebox_windows.retain(|open| *open != window);
@@ -696,24 +708,25 @@ fn container(
     }
     let down = hop.down;
     let degraded = &mut session.counters.degraded;
+    let edits = &mut session.edits;
     match kind {
         Container::Content => out
-            .rewrite(target::CONTAINER_SET_CONTENT, body, |c| {
-                c.var_int()?;
-                c.var_int()?;
-                let slots = c.var_int()?;
+            .edit(edits, target::CONTAINER_SET_CONTENT, body, |e| {
+                e.read::<VarInt>()?;
+                e.read::<VarInt>()?;
+                let slots = e.read::<VarInt>()?.value().0;
                 for _ in 0..slots {
-                    stack_down(&down, c, degraded)?;
+                    stack_down(&down, e, degraded)?;
                 }
-                stack_down(&down, c, degraded)
+                stack_down(&down, e, degraded)
             })
             .map(|()| true),
         Container::Slot => out
-            .rewrite(target::CONTAINER_SET_SLOT, body, |c| {
-                c.var_int()?;
-                c.var_int()?;
-                c.bytes(2)?;
-                stack_down(&down, c, degraded)
+            .edit(edits, target::CONTAINER_SET_SLOT, body, |e| {
+                e.read::<VarInt>()?;
+                e.read::<VarInt>()?;
+                e.bytes(2)?;
+                stack_down(&down, e, degraded)
             })
             .map(|()| true),
         Container::Data | Container::Close => Ok(false),
@@ -722,208 +735,205 @@ fn container(
 
 fn equipment(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    c.var_int()?;
+    e.read::<VarInt>()?;
     loop {
-        let [slot] = c.array()?;
-        stack_down(down, c, degraded)?;
+        let slot = *e.read::<u8>()?.value();
+        stack_down(down, e, degraded)?;
         if slot & MORE_EQUIPMENT == 0 {
             return Ok(());
         }
     }
 }
 
-fn add_entity(down: &Remaps, c: &mut Cursor<'_, '_>) -> Result<(i32, u32), TranslateError> {
-    let entity = c.var_int()?;
-    c.bytes(16)?;
-    let at = c.at();
-    let kind = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
+fn add_entity(down: &Remaps, e: &mut Editor<'_, '_>) -> Result<(i32, u32), TranslateError> {
+    let entity = e.read::<VarInt>()?.value().0;
+    e.bytes(16)?;
+    let read = e.read::<VarInt>()?;
+    let kind = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
     let mapped = down.entity_type.wire(kind)?;
-    c.cut(at)?;
-    c.put_encoded(&VarInt(mapped))?;
-    c.bytes(24)?;
-    skip_lp_vec3(c)?;
-    c.bytes(3)?;
+    if mapped != read.value().0 {
+        e.replace(&read, &VarInt(mapped))?;
+    }
+    e.bytes(24)?;
+    skip_lp_vec3(e)?;
+    e.bytes(3)?;
     if kind == registry::entity_type::FALLING_BLOCK {
-        c.map_var_int(&down.block_state)?;
+        e.map_var_int(&down.block_state)?;
     }
     Ok((entity, kind))
 }
 
 fn merchant_offers(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    c.var_int()?;
-    let offers = c.var_int()?;
+    e.read::<VarInt>()?;
+    let offers = e.read::<VarInt>()?.value().0;
     for _ in 0..offers {
-        cost_down(down, c, degraded)?;
-        stack_down(down, c, degraded)?;
-        if c.array::<1>()? != [0] {
-            cost_down(down, c, degraded)?;
+        cost_down(down, e, degraded)?;
+        stack_down(down, e, degraded)?;
+        if *e.read::<u8>()?.value() != 0 {
+            cost_down(down, e, degraded)?;
         }
-        c.bytes(MERCHANT_OFFER_TAIL)?;
+        e.bytes(MERCHANT_OFFER_TAIL)?;
     }
     Ok(())
 }
 
 fn recipes(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let sets = c.var_int()?;
+    let sets = e.read::<VarInt>()?.value().0;
     for _ in 0..sets {
-        c.string()?;
-        let items = c.var_int()?;
+        e.read::<&[u8]>()?;
+        let items = e.read::<VarInt>()?.value().0;
         for _ in 0..items {
-            c.map_var_int(&down.item)?;
+            e.map_var_int(&down.item)?;
         }
     }
-    let recipes = c.var_int()?;
+    let recipes = e.read::<VarInt>()?.value().0;
     for _ in 0..recipes {
-        c.holder_set(&down.item)?;
-        slot_display(down, c, degraded, MAX_NESTING)?;
+        e.holder_set(&down.item)?;
+        slot_display(down, e, degraded, MAX_NESTING)?;
     }
     Ok(())
 }
 
 fn recipe_book_add(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let entries = c.var_int()?;
+    let entries = e.read::<VarInt>()?.value().0;
     for _ in 0..entries {
-        c.var_int()?;
-        recipe_display(down, c, degraded)?;
-        c.var_int()?;
-        c.var_int()?;
-        if c.array::<1>()? != [0] {
-            let ingredients = c.var_int()?;
+        e.read::<VarInt>()?;
+        recipe_display(down, e, degraded)?;
+        e.read::<VarInt>()?;
+        e.read::<VarInt>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            let ingredients = e.read::<VarInt>()?.value().0;
             for _ in 0..ingredients {
-                c.holder_set(&down.item)?;
+                e.holder_set(&down.item)?;
             }
         }
-        c.bytes(1)?;
+        e.bytes(1)?;
     }
     Ok(())
 }
 
 fn recipe_display(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let kind = u16::try_from(c.var_int()?)
+    let kind = u16::try_from(e.read::<VarInt>()?.value().0)
         .ok()
         .and_then(RecipeDisplayType::from_protocol_id)
         .ok_or(MALFORMED)?;
     let slots = match kind {
-        RecipeDisplayType::CraftingShapeless => c.var_int()?.saturating_add(2),
+        RecipeDisplayType::CraftingShapeless => e.read::<VarInt>()?.value().0.saturating_add(2),
         RecipeDisplayType::CraftingShaped => {
-            c.var_int()?;
-            c.var_int()?;
-            c.var_int()?.saturating_add(2)
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?.value().0.saturating_add(2)
         }
         RecipeDisplayType::Furnace => 4,
         RecipeDisplayType::Stonecutter => 3,
         RecipeDisplayType::Smithing => 5,
     };
     for _ in 0..slots {
-        slot_display(down, c, degraded, MAX_NESTING)?;
+        slot_display(down, e, degraded, MAX_NESTING)?;
     }
     if kind == RecipeDisplayType::Furnace {
-        c.var_int()?;
-        c.bytes(4)?;
+        e.read::<VarInt>()?;
+        e.bytes(4)?;
     }
     Ok(())
 }
 
 fn slot_display(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
     depth: u32,
 ) -> Result<(), TranslateError> {
     let depth = depth
         .checked_sub(1)
         .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let at = c.at();
-    let raw = c.var_int()?;
-    let kind = u16::try_from(raw)
+    let display = e.read::<VarInt>()?;
+    let kind = u16::try_from(display.value().0)
         .ok()
         .and_then(SlotDisplayType::from_protocol_id)
         .ok_or(MALFORMED)?;
     if kind == SlotDisplayType::OnlyWithComponent {
-        c.cut(at)?;
-        let start = c.mark();
-        slot_display(down, c, degraded, depth)?;
-        let at = c.at();
-        let component = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-        c.cut(at)?;
+        slot_display(down, e, degraded, depth)?;
+        let read = e.read::<VarInt>()?;
+        let component = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
         let Some(mapped) = down.data_component_type.get(component) else {
             *degraded = degraded.saturating_add(1);
-            return Ok(());
+            e.remove(&display)?;
+            return e.remove(&read);
         };
-        let from = c.mark();
-        c.put_encoded(&VarInt(raw))?;
-        c.insert(start, from)?;
-        return c.put_encoded(&VarInt(
-            i32::try_from(mapped).map_err(|_| TranslateError::Internal)?,
-        ));
+        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+        if mapped != read.value().0 {
+            e.replace(&read, &VarInt(mapped))?;
+        }
+        return Ok(());
     }
     let nested = match kind {
         SlotDisplayType::Empty | SlotDisplayType::AnyFuel => 0,
         SlotDisplayType::WithAnyPotion | SlotDisplayType::OnlyWithComponent => 1,
-        SlotDisplayType::Item => return c.map_var_int(&down.item).map(drop),
-        SlotDisplayType::ItemStack => return template_down(down, c, degraded),
-        SlotDisplayType::Tag => return c.holder_set(&down.item),
+        SlotDisplayType::Item => return e.map_var_int(&down.item).map(drop),
+        SlotDisplayType::ItemStack => return template_down(down, e, degraded),
+        SlotDisplayType::Tag => return e.holder_set(&down.item),
         SlotDisplayType::Dyed | SlotDisplayType::SmithingTrim | SlotDisplayType::WithRemainder => 2,
-        SlotDisplayType::Composite => c.var_int()?,
+        SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
     };
     for _ in 0..nested {
-        slot_display(down, c, degraded, depth)?;
+        slot_display(down, e, degraded, depth)?;
     }
     match kind {
-        SlotDisplayType::SmithingTrim => c.trim_pattern_holder(),
+        SlotDisplayType::SmithingTrim => e.trim_pattern_holder(),
         _ => Ok(()),
     }
 }
 
 fn advancements(
     down: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    c.bytes(1)?;
-    let added = c.var_int()?;
+    e.bytes(1)?;
+    let added = e.read::<VarInt>()?.value().0;
     for _ in 0..added {
-        c.string()?;
-        if c.array::<1>()? != [0] {
-            c.string()?;
+        e.read::<&[u8]>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            e.read::<&[u8]>()?;
         }
-        if c.array::<1>()? != [0] {
-            *degraded = degraded.saturating_add(HOVERS.text(c)?);
-            *degraded = degraded.saturating_add(HOVERS.text(c)?);
-            template_down(down, c, degraded)?;
-            c.var_int()?;
-            let flags = i32::from_be_bytes(c.array()?);
+        if *e.read::<u8>()?.value() != 0 {
+            *degraded = degraded.saturating_add(text(e)?);
+            *degraded = degraded.saturating_add(text(e)?);
+            template_down(down, e, degraded)?;
+            e.read::<VarInt>()?;
+            let flags = *e.read::<i32>()?.value();
             if flags & ADVANCEMENT_BACKGROUND != 0 {
-                c.string()?;
+                e.read::<&[u8]>()?;
             }
         }
-        let requirements = c.var_int()?;
+        let requirements = e.read::<VarInt>()?.value().0;
         for _ in 0..requirements {
-            let alternatives = c.var_int()?;
+            let alternatives = e.read::<VarInt>()?.value().0;
             for _ in 0..alternatives {
-                c.string()?;
+                e.read::<&[u8]>()?;
             }
         }
-        c.bytes(ADVANCEMENT_TAIL)?;
+        e.bytes(ADVANCEMENT_TAIL)?;
     }
     Ok(())
 }
@@ -947,50 +957,48 @@ fn entity_data(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut input = body;
-    let entity = read_var_int(&mut input)?;
+    let entity = var_int(&mut input)?;
     let kind = if session.player == Some(entity) {
         Some(registry::entity_type::PLAYER)
     } else {
         session.entities.get(&entity).copied()
     };
     let zombie = ZOMBIE_FAMILY.iter().any(|family| kind == Some(*family));
-    let removed = &mut session.scratch;
     let start = out.buf.len();
     let mut dropped = false;
     let mut degraded = 0u64;
-    out.rewrite(target::SET_ENTITY_DATA, body, |c| {
-        c.var_int()?;
+    out.edit(&mut session.edits, target::SET_ENTITY_DATA, body, |e| {
+        e.read::<VarInt>()?;
         let mut untyped_index = false;
         let mut kept = 0usize;
         let mut seen = 0usize;
         loop {
-            let at = c.at();
-            let [index] = c.array()?;
+            let index = *e.rest().first().ok_or(MALFORMED)?;
             if index == ENTITY_DATA_END {
+                e.bytes(1)?;
                 break;
             }
             seen = seen.saturating_add(1);
             untyped_index |= kind.is_none() && index >= FROSTBITE_CONVERSION_INDEX;
             if zombie && index == FROSTBITE_CONVERSION_INDEX {
-                let mut probe = c.rest();
-                read_var_int(&mut probe)?;
+                let mut probe = e.rest().get(1..).unwrap_or_default();
+                var_int(&mut probe)?;
                 if probe.first().is_some_and(|value| *value != 0) {
                     degraded = degraded.saturating_add(1);
                 }
-                removed.clear();
-                let mut value = Cursor::new(c.rest(), removed);
-                entity_value(hop, &mut value, &mut 0)?;
-                let rest = value.rest();
-                c.seek(rest)?;
-                c.cut(at)?;
+                let entry = e.span(|e| {
+                    e.bytes(1)?;
+                    entity_value(hop, e, &mut 0)
+                })?;
+                e.remove(&entry)?;
                 continue;
             }
             kept = kept.saturating_add(1);
+            let read = e.bytes(1)?;
             if zombie && index > FROSTBITE_CONVERSION_INDEX {
-                c.cut(at)?;
-                c.put(&[index - 1])?;
+                e.replace(&read, &(index - 1))?;
             }
-            entity_value(hop, c, &mut degraded)?;
+            entity_value(hop, e, &mut degraded)?;
         }
         dropped = untyped_index || (seen > 0 && kept == 0);
         Ok(())
@@ -1006,76 +1014,92 @@ fn entity_data(
 
 fn entity_value(
     hop: &HopContext,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
     let down = &hop.down;
-    let serializer = c.var_int()?;
+    let serializer = e.read::<VarInt>()?.value().0;
     let value = usize::try_from(serializer)
         .ok()
         .and_then(|index| ENTITY_DATA_SERIALIZERS.get(index))
         .ok_or(MALFORMED)?;
     match *value {
         Value::Fixed(len) => {
-            c.bytes(len)?;
+            e.bytes(len)?;
         }
         Value::OptionalFixed(len) => {
-            if c.array::<1>()? != [0] {
-                c.bytes(len)?;
+            if *e.read::<u8>()?.value() != 0 {
+                e.bytes(len)?;
             }
         }
         Value::VarInt => {
-            c.var_int()?;
+            e.read::<VarInt>()?;
         }
         Value::VarInts(count) => {
             for _ in 0..count {
-                c.var_int()?;
+                e.read::<VarInt>()?;
             }
         }
         Value::VarLong => {
-            let mut rest = c.rest();
-            VarLong::decode(&mut rest).map_err(|_| MALFORMED)?;
-            c.seek(rest)?;
+            e.read::<VarLong>()?;
         }
         Value::String => {
-            c.string()?;
+            e.read::<&[u8]>()?;
         }
-        Value::Text => *degraded = degraded.saturating_add(HOVERS.text(c)?),
-        Value::OptionalText => *degraded = degraded.saturating_add(HOVERS.optional_text(c)?),
-        Value::Stack => stack_down(down, c, degraded)?,
+        Value::Text => *degraded = degraded.saturating_add(text(e)?),
+        Value::OptionalText => {
+            *degraded = degraded.saturating_add(HOVERS.edit_optional_text(e)?);
+        }
+        Value::Stack => stack_down(down, e, degraded)?,
         Value::BlockState => {
-            c.map_var_int(&down.block_state)?;
+            e.map_var_int(&down.block_state)?;
         }
         Value::OptionalBlockState => {
-            let at = c.at();
-            let state = u32::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
+            let read = e.read::<VarInt>()?;
+            let state = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
             let mapped = if state == 0 {
                 0
             } else {
                 down.block_state.wire(state)?
             };
-            c.cut(at)?;
-            c.put_encoded(&VarInt(mapped))?;
+            if mapped != read.value().0 {
+                e.replace(&read, &VarInt(mapped))?;
+            }
         }
-        Value::Particle => particle(down, c, degraded)?,
+        Value::Particle => particle(down, e, degraded)?,
         Value::Particles => {
-            let count = c.var_int()?;
+            let count = e.read::<VarInt>()?.value().0;
             for _ in 0..count {
-                particle(down, c, degraded)?;
+                particle(down, e, degraded)?;
             }
         }
         Value::OptionalGlobalPos => {
-            if c.array::<1>()? != [0] {
-                c.string()?;
-                c.bytes(8)?;
+            if *e.read::<u8>()?.value() != 0 {
+                e.read::<&[u8]>()?;
+                e.bytes(8)?;
             }
         }
         Value::Profile => {
             let profile = ComponentType(registry::data_component_type::PROFILE);
-            let mut rest = c.rest();
+            let mut rest = e.rest();
             SHAPES.check(profile, &mut rest, 0).map_err(|_| MALFORMED)?;
-            c.seek(rest)?;
+            e.read_to(rest)?;
         }
     }
     Ok(())
+}
+
+fn text(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+    let text = e.read::<WireNbt>()?;
+    HOVERS.edit_text(e, &text)
+}
+
+fn byte(input: &mut &[u8]) -> Result<u8, TranslateError> {
+    u8::decode(input).map_err(|_| MALFORMED)
+}
+
+fn var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
+    VarInt::decode(input)
+        .map(|value| value.0)
+        .map_err(|_| MALFORMED)
 }

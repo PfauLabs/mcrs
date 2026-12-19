@@ -237,8 +237,35 @@ The agent built steps 1 and 2 with these changes. The maintainer decided points 
 8. **Wire crate.** The borrowed NBT type is `WireNbt` in `mcrs_minecraft_nbt`.
 9. **Open question 3.** `rest` stays a method of `Editor`. `entry` becomes the free function
    `edit_entry`. A text component is a field that the rule gives to `Hovers::edit_text`, which
-   replaces the field when a hover changes. So `nbt_strings` has no method form. The forms of
-   `holder_set`, `trim_pattern_holder` and `Records::packet` stay open until steps 3 and 4.
+   replaces the field when a hover changes. So `nbt_strings` has no method form. Step 3 gives the
+   forms of `holder_set`, `trim_pattern_holder` and `Records::packet` in point 10.
+
+The agent built step 3 with these additions. They answer open questions 1 and 3.
+
+10. **Reads of RFD 61.** `Editor::holder_set` and `Editor::trim_pattern_holder` read the same bytes
+    as the methods of `Cursor`. `holder_set` maps each listed id with `map_var_int`. A rule that
+    builds a body from values, with no input, uses `Records::edit` over the empty input. It inserts
+    each value after `here`. So `Records::packet` gets no field form, and step 5 deletes it.
+11. **Counts.** `Editor::recount(count, value)` replaces a count field only when its value changes.
+    The function `recount` of 776 moves to the core. A walker can hold a count that it never changes,
+    and a later edit of that field then gives no second edit.
+12. **Second source.** `Editor::replace_source(field, input, rule)` runs `rule` on a sub-editor over
+    a scratch input. The sub-editor adds its edits after the edits of the outer rule. Then
+    `replace_source` applies them into the replacement buffer, removes them from the edit list, and
+    replaces `field` with that range. A check in the sub-editor gives `Internal`. This answers open
+    question 1. The cost of an item in 777 uses it, because the walker needs a count of removals
+    that the cost does not have.
+13. **Check.** `Editor::check(field, test)` stores a `fn` pointer with the field. After the forward
+    pass, `finish` finds the output bytes of the field and runs `test` on them. The output bytes
+    start after the edits that start before the field, and end before the edits that start at its
+    end. So an insert at an end of the field is outside it, as for a replacement. A check whose end
+    is strictly inside an applied replacement gives `Internal`.
+14. **Text.** `Hovers::edit_text` takes a field of each value type, so a rule can give it the field of
+    a `WireNbt` read. `Hovers::edit_optional_text` reads the presence byte and the text.
+15. **Section updates.** `edit_section_updates` is the field form of `map_section_updates`. It
+    replaces an entry only when the state changes.
+16. **Text packets.** `Hovers::rewrite` still runs the positional cursor inside the core for each
+    hop. The hop crates call it with a body and no cursor. Step 4 or step 5 converts it.
 
 ## References
 

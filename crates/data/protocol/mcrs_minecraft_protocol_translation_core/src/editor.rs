@@ -9,6 +9,7 @@ use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use crate::cursor::stack_malformed;
 use crate::cursor::table_remap;
@@ -23,6 +24,20 @@ use crate::translate_error::TranslateError;
 pub struct Edits {
     list: Vec<Edit>,
     bytes: Vec<u8>,
+    checks: Vec<Check>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Check {
+    start: usize,
+    end: usize,
+    test: fn(&[u8]) -> Result<(), TranslateError>,
+}
+
+#[derive(Clone, Copy)]
+enum Piece<'i> {
+    Input(&'i [u8]),
+    Written { from: usize, to: usize },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -86,6 +101,7 @@ impl<'a, 'e> Editor<'a, 'e> {
     pub fn new(input: &'a [u8], edits: &'e mut Edits) -> Self {
         edits.list.clear();
         edits.bytes.clear();
+        edits.checks.clear();
         Self {
             input,
             read: 0,
@@ -202,6 +218,94 @@ impl<'a, 'e> Editor<'a, 'e> {
         u32::try_from(target).map_err(|_| TranslateError::Internal)
     }
 
+    pub fn holder_set(&mut self, remap: &Remap) -> Result<(), TranslateError> {
+        match self.read::<VarInt>()?.value.0 {
+            0 => self.read::<&[u8]>().map(drop),
+            listed if listed < 0 => Err(MALFORMED),
+            listed => (1..listed).try_for_each(|_| self.map_var_int(remap).map(drop)),
+        }
+    }
+
+    pub fn trim_pattern_holder(&mut self) -> Result<(), TranslateError> {
+        if self.read::<VarInt>()?.value.0 == 0 {
+            self.read::<&[u8]>()?;
+            self.read::<WireNbt>()?;
+            self.bytes(1)?;
+        }
+        Ok(())
+    }
+
+    pub fn recount<T>(&mut self, count: &Part<'a, T>, value: u32) -> Result<(), TranslateError> {
+        let mut old = count.bytes;
+        let unchanged = VarInt::decode(&mut old)
+            .ok()
+            .and_then(|old| u32::try_from(old.0).ok())
+            == Some(value);
+        if unchanged {
+            return Ok(());
+        }
+        let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
+        self.replace(count, &VarInt(value))
+    }
+
+    pub fn check<T>(
+        &mut self,
+        field: &Part<'a, T>,
+        test: fn(&[u8]) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
+        let end = self.owned(field)?;
+        self.edits.checks.push(Check {
+            start: field.start,
+            end,
+            test,
+        });
+        Ok(())
+    }
+
+    pub fn replace_source<'b, T, R>(
+        &mut self,
+        field: &Part<'a, T>,
+        input: &'b [u8],
+        rule: impl FnOnce(&mut Editor<'b, '_>) -> Result<R, TranslateError>,
+    ) -> Result<R, TranslateError> {
+        let end = self.owned(field)?;
+        let base = self.edits.list.len();
+        let checks = self.edits.checks.len();
+        let mut source = Editor {
+            input,
+            read: 0,
+            edits: &mut *self.edits,
+            failure: None,
+        };
+        let value = rule(&mut source)?;
+        let Edits {
+            list,
+            bytes,
+            checks: added,
+        } = &mut *self.edits;
+        if added.len() != checks {
+            return Err(TranslateError::Internal);
+        }
+        let from = bytes.len();
+        let inner = list.get_mut(base..).ok_or(TranslateError::Internal)?;
+        apply(input, inner, base, |piece| match piece {
+            Piece::Input(kept) => {
+                bytes.extend_from_slice(kept);
+                Ok(())
+            }
+            Piece::Written { from, to } => {
+                if from > to || to > bytes.len() {
+                    return Err(TranslateError::Internal);
+                }
+                bytes.extend_from_within(from..to);
+                Ok(())
+            }
+        })?;
+        list.truncate(base);
+        self.push(field.start, end, from, field.scope);
+        Ok(value)
+    }
+
     #[must_use]
     pub fn rest(&self) -> &'a [u8] {
         self.input.get(self.read..).unwrap_or_default()
@@ -221,49 +325,32 @@ impl<'a, 'e> Editor<'a, 'e> {
     }
 
     pub(crate) fn finish(self, out: &mut Vec<u8>) -> Result<(), TranslateError> {
-        let Edits { list, bytes } = self.edits;
-        for index in 0..list.len() {
-            let scope = list.get(index).ok_or(TranslateError::Internal)?.scope;
-            let inner = list
-                .get_mut(scope.from..scope.to)
-                .ok_or(TranslateError::Internal)?;
-            for edit in inner {
-                edit.absorbed = true;
-            }
-        }
-        list.sort_unstable_by_key(|edit| {
-            (
-                edit.start,
-                edit.start != edit.end,
-                Reverse(edit.end),
-                edit.added,
-            )
-        });
-        let mut copied = 0;
-        let mut cover: Option<(usize, usize)> = None;
-        for edit in list.iter().filter(|edit| !edit.absorbed) {
-            if cover.is_some_and(|(start, end)| inside(edit, start, end)) {
-                continue;
-            }
-            if edit.start < copied {
-                return Err(TranslateError::Internal);
-            }
-            let kept = self
-                .input
-                .get(copied..edit.start)
-                .ok_or(TranslateError::Internal)?;
-            out.extend_from_slice(kept);
-            let written = bytes
-                .get(edit.from..edit.to)
-                .ok_or(TranslateError::Internal)?;
+        let Edits {
+            list,
+            bytes,
+            checks,
+        } = self.edits;
+        let start = out.len();
+        apply(self.input, list, 0, |piece| {
+            let written = match piece {
+                Piece::Input(kept) => kept,
+                Piece::Written { from, to } => {
+                    bytes.get(from..to).ok_or(TranslateError::Internal)?
+                }
+            };
             out.extend_from_slice(written);
-            copied = edit.end;
-            if edit.start != edit.end {
-                cover = Some((edit.start, edit.end));
-            }
+            Ok(())
+        })?;
+        for check in checks.iter() {
+            let from = output_offset(list, check.start)?;
+            let to = output_offset(list, check.end)?;
+            let range = start
+                .checked_add(from)
+                .zip(start.checked_add(to))
+                .ok_or(TranslateError::Internal)?;
+            let written = out.get(range.0..range.1).ok_or(TranslateError::Internal)?;
+            (check.test)(written)?;
         }
-        let rest = self.input.get(copied..).ok_or(TranslateError::Internal)?;
-        out.extend_from_slice(rest);
         Ok(())
     }
 
@@ -324,6 +411,81 @@ impl<'a, 'e> Editor<'a, 'e> {
             absorbed: false,
         });
     }
+}
+
+fn apply<'i>(
+    input: &'i [u8],
+    list: &mut [Edit],
+    base: usize,
+    mut emit: impl FnMut(Piece<'i>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
+    for index in 0..list.len() {
+        let scope = list.get(index).ok_or(TranslateError::Internal)?.scope;
+        let from = scope.from.checked_sub(base);
+        let to = scope.to.checked_sub(base);
+        let inner = from
+            .zip(to)
+            .and_then(|(from, to)| list.get_mut(from..to))
+            .ok_or(TranslateError::Internal)?;
+        for edit in inner {
+            edit.absorbed = true;
+        }
+    }
+    list.sort_unstable_by_key(|edit| {
+        (
+            edit.start,
+            edit.start != edit.end,
+            Reverse(edit.end),
+            edit.added,
+        )
+    });
+    let mut copied = 0;
+    let mut cover: Option<(usize, usize)> = None;
+    for edit in list.iter_mut().filter(|edit| !edit.absorbed) {
+        if cover.is_some_and(|(start, end)| inside(edit, start, end)) {
+            edit.absorbed = true;
+            continue;
+        }
+        if edit.start < copied {
+            return Err(TranslateError::Internal);
+        }
+        let kept = input
+            .get(copied..edit.start)
+            .ok_or(TranslateError::Internal)?;
+        emit(Piece::Input(kept))?;
+        emit(Piece::Written {
+            from: edit.from,
+            to: edit.to,
+        })?;
+        copied = edit.end;
+        if edit.start != edit.end {
+            cover = Some((edit.start, edit.end));
+        }
+    }
+    let rest = input.get(copied..).ok_or(TranslateError::Internal)?;
+    emit(Piece::Input(rest))
+}
+
+fn output_offset(list: &[Edit], at: usize) -> Result<usize, TranslateError> {
+    let (mut added, mut removed) = (0usize, 0usize);
+    for edit in list.iter().filter(|edit| !edit.absorbed && edit.start < at) {
+        if at < edit.end {
+            return Err(TranslateError::Internal);
+        }
+        let written = edit
+            .to
+            .checked_sub(edit.from)
+            .ok_or(TranslateError::Internal)?;
+        let cut = edit
+            .end
+            .checked_sub(edit.start)
+            .ok_or(TranslateError::Internal)?;
+        added = added.checked_add(written).ok_or(TranslateError::Internal)?;
+        removed = removed.checked_add(cut).ok_or(TranslateError::Internal)?;
+    }
+    at.checked_add(added)
+        .and_then(|offset| offset.checked_sub(removed))
+        .ok_or(TranslateError::Internal)
 }
 
 fn inside(edit: &Edit, start: usize, end: usize) -> bool {

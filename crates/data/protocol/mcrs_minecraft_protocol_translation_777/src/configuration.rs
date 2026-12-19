@@ -20,8 +20,8 @@ use mcrs_minecraft_protocol_translation_core::{
     ComponentDefaults, Hovers, KeySubstitute, TextPacket, apply_block_rules, child_mut,
     direct_sound,
 };
-use mcrs_minecraft_protocol_translation_core::{Cursor, Records, SessionState, read_var_int};
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
+use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{Fluids, HopContext, Remap, TagJoin};
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
 
@@ -187,9 +187,13 @@ pub(crate) fn down(
     let flushed = !session.held.is_empty();
     release(session, None, out)?;
     if id == v778::configuration_clientbound::UPDATE_TAGS {
-        out.packet(v777::configuration_clientbound::UPDATE_TAGS, |bytes| {
-            tags(hop, session, body, bytes)
-        })?;
+        let packet = tags(hop, session, body)?;
+        out.edit(
+            &mut session.edits,
+            v777::configuration_clientbound::UPDATE_TAGS,
+            &[],
+            |e| put(e, &packet),
+        )?;
         return Ok(true);
     }
     if id == v778::configuration_clientbound::COMMANDS {
@@ -247,15 +251,22 @@ pub(crate) fn play_down(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     if id == v778::play_clientbound::UPDATE_TAGS {
-        out.packet(v777::play_clientbound::UPDATE_TAGS, |bytes| {
-            tags(hop, session, body, bytes)
-        })?;
+        let packet = tags(hop, session, body)?;
+        out.edit(
+            &mut session.edits,
+            v777::play_clientbound::UPDATE_TAGS,
+            &[],
+            |e| put(e, &packet),
+        )?;
         return Ok(true);
     }
     if id == v778::play_clientbound::COMMANDS {
-        out.packet(v777::play_clientbound::COMMANDS, |bytes| {
-            commands(hop, session, body, bytes)
-        })?;
+        let mut edits = core::mem::take(&mut session.edits);
+        let written = out.edit(&mut edits, v777::play_clientbound::COMMANDS, &[], |e| {
+            commands(hop, session, body, e)
+        });
+        session.edits = edits;
+        written?;
         return Ok(true);
     }
     Ok(false)
@@ -300,9 +311,12 @@ fn registry_data(
         .find(|pair| registry == pair.sound_variant);
     let held = SOUND_FIRST.iter().any(|pair| registry == pair.variant);
     if first.is_none() && !held {
-        return out.packet(v777::configuration_clientbound::REGISTRY_DATA, |c| {
-            c.put_encoded(&packet)
-        });
+        return out.edit(
+            &mut session.edits,
+            v777::configuration_clientbound::REGISTRY_DATA,
+            &[],
+            |e| put(e, &packet),
+        );
     }
     let mut bytes = Vec::new();
     VarInt(v777::configuration_clientbound::REGISTRY_DATA)
@@ -353,7 +367,7 @@ fn release(
 
 fn held_registry(packet: &[u8]) -> Option<&str> {
     let mut input = packet;
-    read_var_int(&mut input).ok()?;
+    VarInt::decode(&mut input).ok()?;
     <&str>::decode(&mut input).ok()
 }
 
@@ -426,13 +440,12 @@ pub(crate) fn transfer(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let mut entries = 0;
-    out.rewrite(id, body, |c| {
-        c.string()?;
-        c.var_int()?;
-        let tail = c.at();
-        entries = read_var_int(&mut c.rest())?;
-        c.seek(&[])?;
-        c.cut(tail)
+    out.edit(&mut session.edits, id, body, |e| {
+        e.read::<&[u8]>()?;
+        e.read::<VarInt>()?;
+        entries = VarInt::decode(&mut e.rest()).map_err(malformed)?.0;
+        let tail = e.read_to(&[])?;
+        e.remove(&tail)
     })?;
     if entries != 0 {
         session.count_degraded(1);
@@ -582,12 +595,11 @@ impl TagRemap {
     }
 }
 
-fn tags(
+fn tags<'b>(
     hop: &HopContext,
     session: &mut SessionState,
-    body: &[u8],
-    out: &mut Cursor<'_, '_>,
-) -> Result<(), TranslateError> {
+    body: &'b [u8],
+) -> Result<ClientboundUpdateTags<'b>, TranslateError> {
     let mut input = body;
     let packet = ClientboundUpdateTags::decode(&mut input).map_err(malformed)?;
     if !input.is_empty() {
@@ -617,7 +629,7 @@ fn tags(
         }
         registries.push(RegistryTags { registry, tags });
     }
-    out.put_encoded(&ClientboundUpdateTags { registries })
+    Ok(ClientboundUpdateTags { registries })
 }
 
 fn derive_tags(tags: &mut Vec<TagGroup<'_>>) {
@@ -653,17 +665,17 @@ fn commands(
     hop: &HopContext,
     session: &SessionState,
     body: &[u8],
-    out: &mut Cursor<'_, '_>,
+    out: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let mut input = body;
-    let count = read_var_int(&mut input)?;
-    out.put_encoded(&VarInt(count))?;
+    let count = VarInt::decode(&mut input).map_err(malformed)?.0;
+    put(out, &VarInt(count))?;
     for _ in 0..usize::try_from(count).map_err(malformed)? {
         let node = CommandNode::decode(&mut input).map_err(malformed)?;
         node_down(hop, session, &node, out)?;
     }
-    let root = read_var_int(&mut input)?;
-    out.put_encoded(&VarInt(root))?;
+    let root = VarInt::decode(&mut input).map_err(malformed)?;
+    put(out, &root)?;
     if !input.is_empty() {
         return Err(TranslateError::Malformed(Malformed::Body));
     }
@@ -674,7 +686,7 @@ fn node_down(
     hop: &HopContext,
     session: &SessionState,
     node: &CommandNode<'_>,
-    out: &mut Cursor<'_, '_>,
+    out: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let kind = match &node.kind {
         CommandNodeKind::Root => 0,
@@ -696,24 +708,24 @@ fn node_down(
             0
         }
         | if node.restricted { NODE_RESTRICTED } else { 0 };
-    out.put(&[flags])?;
-    out.put_encoded(&node.children)?;
+    put(out, &flags)?;
+    put(out, &node.children)?;
     if let Some(redirect) = node.redirect {
-        out.put_encoded(&redirect)?;
+        put(out, &redirect)?;
     }
     match &node.kind {
         CommandNodeKind::Root => Ok(()),
-        CommandNodeKind::Literal(name) => out.put_encoded(&name.as_ref()),
+        CommandNodeKind::Literal(name) => put(out, &name.as_ref()),
         CommandNodeKind::Argument {
             name,
             parser,
             suggestions,
         } => {
-            out.put_encoded(&name.as_ref())?;
+            put(out, &name.as_ref())?;
             parser_down(hop, session, parser, out)?;
             match suggestions {
-                Some(SuggestionType::Key(key)) => out.put_encoded(&key),
-                Some(SuggestionType::Literal(_)) => out.put_encoded(&suggestion::ASK_SERVER),
+                Some(SuggestionType::Key(key)) => put(out, &key),
+                Some(SuggestionType::Literal(_)) => put(out, &suggestion::ASK_SERVER),
                 None => Ok(()),
             }
         }
@@ -724,7 +736,7 @@ fn parser_down(
     hop: &HopContext,
     session: &SessionState,
     parser: &ArgumentParser<'_>,
-    out: &mut Cursor<'_, '_>,
+    out: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
     let remap = &hop.down.command_argument_type;
     let source = u32::try_from(parser.id.0).map_err(malformed)?;
@@ -748,7 +760,7 @@ fn parser_down(
     };
     if let Some(kind) = string_kind {
         write_target(out, remap, source)?;
-        return out.put_encoded(&VarInt(kind));
+        return put(out, &VarInt(kind));
     }
     if key == argument::TIME {
         write_target(out, remap, source)?;
@@ -756,7 +768,7 @@ fn parser_down(
             ParserProperties::Time(range) => range.min.unwrap_or(0),
             _ => 0,
         };
-        return out.put_encoded(&minimum);
+        return put(out, &minimum);
     }
     if is(&[
         argument::VEC2,
@@ -782,8 +794,8 @@ fn parser_down(
         match (hold, key_form) {
             (RegistryHold::Held, _) => {}
             (RegistryHold::InVersion, Some(target)) => {
-                out.put_encoded(&VarInt(i32::try_from(target).map_err(malformed)?))?;
-                return out.put_encoded(&parser.properties);
+                put(out, &VarInt(i32::try_from(target).map_err(malformed)?))?;
+                return put(out, &parser.properties);
             }
             _ => {
                 let location = argument::ENTRIES
@@ -796,12 +808,17 @@ fn parser_down(
         }
     }
     write_target(out, remap, source)?;
-    out.put_encoded(&parser.properties)
+    put(out, &parser.properties)
 }
 
-fn write_target(out: &mut Cursor<'_, '_>, remap: &Remap, id: u32) -> Result<(), TranslateError> {
+fn write_target(out: &mut Editor<'_, '_>, remap: &Remap, id: u32) -> Result<(), TranslateError> {
     let target = i32::try_from(remap.map(id)?).map_err(|_| TranslateError::Internal)?;
-    out.put_encoded(&VarInt(target))
+    put(out, &VarInt(target))
+}
+
+fn put(e: &mut Editor<'_, '_>, value: &impl Encode) -> Result<(), TranslateError> {
+    let here = e.here();
+    e.insert(&here, value)
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{WireString, split_wire_strings, without_nbt_budget};
+use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
@@ -197,10 +197,10 @@ impl Hovers {
         })
     }
 
-    pub fn edit_text<'a>(
+    pub fn edit_text<'a, T>(
         &self,
         e: &mut Editor<'a, '_>,
-        text: &Part<'a, ()>,
+        text: &Part<'a, T>,
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
         let mut rest = text.bytes();
@@ -214,6 +214,14 @@ impl Hovers {
         };
         e.replace(text, &mapped.tag)?;
         Ok(mapped.dropped)
+    }
+
+    pub fn edit_optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        if *e.read::<u8>()?.value() == 0 {
+            return Ok(0);
+        }
+        let text = e.read::<WireNbt>()?;
+        self.edit_text(e, &text)
     }
 
     fn mapped_nbt(

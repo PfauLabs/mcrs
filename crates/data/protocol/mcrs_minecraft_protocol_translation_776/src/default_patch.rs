@@ -1,4 +1,3 @@
-use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::Cursor;
 use mcrs_minecraft_protocol_translation_core::Editor;
@@ -254,25 +253,8 @@ impl<'a> Defaults<Part<'a, ()>> {
             }
         }
         let removed = counts.removed.unwrap_or(0).saturating_add(removals);
-        recount(editor, &counts.removals, removed)?;
+        editor.recount(&counts.removals, removed)?;
         let kept = counts.kept.unwrap_or(0).saturating_add(sets);
-        recount(editor, &counts.values, kept)
+        editor.recount(&counts.values, kept)
     }
-}
-
-pub(crate) fn recount<'a>(
-    editor: &mut Editor<'a, '_>,
-    count: &Part<'a, ()>,
-    value: u32,
-) -> Result<(), TranslateError> {
-    let mut old = count.bytes();
-    let unchanged = VarInt::decode(&mut old)
-        .ok()
-        .and_then(|old| u32::try_from(old.0).ok())
-        == Some(value);
-    if unchanged {
-        return Ok(());
-    }
-    let value = i32::try_from(value).map_err(|_| TranslateError::Internal)?;
-    editor.replace(count, &VarInt(value))
 }

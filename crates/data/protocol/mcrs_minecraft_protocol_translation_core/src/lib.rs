@@ -62,6 +62,7 @@ pub use schema::Schema;
 pub use schema::SchemaId;
 pub use section::SECTION_COUNTS_BYTES;
 pub use section::copy_biomes;
+pub use section::edit_section_updates;
 pub use section::map_block_states;
 pub use section::map_section_updates;
 pub use session::Counters;

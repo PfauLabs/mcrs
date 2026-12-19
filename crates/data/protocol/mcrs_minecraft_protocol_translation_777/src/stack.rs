@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 
@@ -20,19 +21,19 @@ use mcrs_minecraft_item_shape::WireSink;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
 use mcrs_minecraft_item_stack_wire::scan_wire;
 
-use mcrs_minecraft_protocol_translation_core::Cursor;
+use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MAX_HASHED_ENTRIES;
 use mcrs_minecraft_protocol_translation_core::Malformed;
-use mcrs_minecraft_protocol_translation_core::Mark;
+use mcrs_minecraft_protocol_translation_core::Part;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::Remaps;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
-use mcrs_minecraft_protocol_translation_core::entry;
-use mcrs_minecraft_protocol_translation_core::read_var_int;
+use mcrs_minecraft_protocol_translation_core::edit_entry;
 
 use crate::configuration::HOVERS;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
+const HASH_BYTES: usize = 4;
 const TOOLTIP_DISPLAY: ComponentType =
     ComponentType(registry::data_component_type::TOOLTIP_DISPLAY);
 const CONSUMABLE: ComponentType = ComponentType(registry::data_component_type::CONSUMABLE);
@@ -40,136 +41,90 @@ const EQUIPPABLE: ComponentType = ComponentType(registry::data_component_type::E
 
 pub(crate) fn stack_down(
     remaps: &Remaps,
-    cursor: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let mut probe = cursor.rest();
+    let mut probe = e.rest();
     scan_wire(&SHAPES, &mut probe, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
-    translate(Hop::Down, Layout::Stack, remaps, cursor, degraded)
+    translate(Hop::Down, Layout::Stack, remaps, e, degraded)
 }
 
 pub(crate) fn template_down(
     remaps: &Remaps,
-    cursor: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    translate(Hop::Down, Layout::Template, remaps, cursor, degraded)
+    translate(Hop::Down, Layout::Template, remaps, e, degraded)
 }
 
 pub(crate) fn cost_down(
     remaps: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let at = c.at();
-    let mut input = c.rest();
-    let id = u32::try_from(stack_var_int(&mut input)?).map_err(|_| malformed())?;
-    let mapped = i32::try_from(remaps.item.map(id)?).map_err(|_| TranslateError::Internal)?;
-    let count = stack_var_int(&mut input)?;
-    let listed = stack_var_int(&mut input)?;
-    let entries = input;
-    for _ in 0..u32::try_from(listed).map_err(|_| malformed())? {
-        let raw = stack_var_int(&mut input)?;
-        let component = u16::try_from(raw)
-            .map(ComponentType)
-            .map_err(|_| malformed())?;
-        SHAPES
-            .check(
-                component,
-                &mut input,
-                STACK_COMPONENTS_LEVEL.saturating_add(1),
-            )
-            .map_err(TranslateError::from)?;
+    let id = stack_part(e)?;
+    let source = u32::try_from(id.value().0).map_err(|_| malformed())?;
+    let mapped = remaps.item.wire(source)?;
+    if mapped != id.value().0 {
+        e.replace(&id, &VarInt(mapped))?;
     }
-    let span = entries
-        .len()
-        .checked_sub(input.len())
-        .and_then(|used| entries.get(..used))
-        .ok_or(TranslateError::Internal)?;
-    c.seek(input)?;
-    c.cut(at)?;
-    c.put_encoded(&VarInt(mapped))?;
-    c.put_encoded(&VarInt(count))?;
-    let mut patch = Vec::with_capacity(span.len().saturating_add(6));
-    VarInt(listed)
+    stack_part(e)?;
+    let listed = e.span(|e| {
+        let listed = stack_part(e)?.value().0;
+        for _ in 0..u32::try_from(listed).map_err(|_| malformed())? {
+            let raw = stack_part(e)?.value().0;
+            let component = u16::try_from(raw)
+                .map(ComponentType)
+                .map_err(|_| malformed())?;
+            let mut rest = e.rest();
+            SHAPES
+                .check(
+                    component,
+                    &mut rest,
+                    STACK_COMPONENTS_LEVEL.saturating_add(1),
+                )
+                .map_err(TranslateError::from)?;
+            e.read_to(rest)?;
+        }
+        Ok(listed)
+    })?;
+    let mut entries = listed.bytes();
+    let count = VarInt::decode(&mut entries).map_err(|_| TranslateError::Internal)?;
+    let mut patch = Vec::with_capacity(entries.len().saturating_add(6));
+    count
         .encode(&mut patch)
         .map_err(|_| TranslateError::Internal)?;
+    let prefix = patch.len();
     patch.push(0);
-    patch.extend_from_slice(span);
-    let mut rest = patch.as_slice();
-    let mut cursor = c.source(rest);
-    let values = cursor.mark();
-    let mut splice = Splice::new(Hop::Down, remaps, &mut cursor, degraded);
-    let walked = SHAPES.patch(&mut rest, STACK_COMPONENTS_LEVEL, &mut splice);
-    splice.finish(walked, rest)?;
-    cursor.remove_marker(values)
+    patch.extend_from_slice(entries);
+    let input = patch.as_slice();
+    e.replace_source(&listed, input, |source| {
+        let mut rest = input;
+        let mut splice = Splice::new(Hop::Down, remaps, source, degraded);
+        let walked = SHAPES.patch(&mut rest, STACK_COMPONENTS_LEVEL, &mut splice);
+        splice.finish(walked, rest)?;
+        let marker = input
+            .get(prefix..)
+            .zip(input.get(prefix.saturating_add(1)..))
+            .ok_or(TranslateError::Internal)?;
+        let marker = source.between(marker.0, marker.1)?;
+        source.remove(&marker)
+    })
 }
 
-pub(crate) fn stack_up(remaps: &Remaps, cursor: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    let start = cursor.mark();
-    translate(Hop::Up, Layout::Stack, remaps, cursor, &mut 0)?;
-    let mut rest = cursor.written_since(start);
+pub(crate) fn stack_up(remaps: &Remaps, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let stack = e.span(|e| translate(Hop::Up, Layout::Stack, remaps, e, &mut 0))?;
+    e.check(&stack, whole_stack)
+}
+
+fn whole_stack(bytes: &[u8]) -> Result<(), TranslateError> {
+    let mut rest = bytes;
     scan_wire(&SHAPES, &mut rest, &mut |_, _| {}, &mut |_| {}).map_err(TranslateError::from)?;
     if rest.is_empty() {
         Ok(())
     } else {
         Err(malformed())
     }
-}
-
-pub(crate) fn hashed_stack_up(
-    remaps: &Remaps,
-    input: &mut &[u8],
-    out: &mut Cursor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let start = out.mark();
-    let result = hashed(remaps, input, out);
-    if result.is_err() {
-        out.discard(start)?;
-    }
-    result
-}
-
-fn hashed(
-    remaps: &Remaps,
-    input: &mut &[u8],
-    out: &mut Cursor<'_, '_>,
-) -> Result<(), TranslateError> {
-    remap_var_int(&remaps.item, input, out)?;
-    let count = stack_var_int(input)?;
-    out.put_encoded(&VarInt(count))?;
-    for entries in [Entries::Hashed, Entries::Bare] {
-        let size = stack_var_int(input)?;
-        if !(0..=MAX_HASHED_ENTRIES).contains(&size) {
-            return Err(malformed());
-        }
-        out.put_encoded(&VarInt(size))?;
-        for _ in 0..size {
-            remap_var_int(&remaps.data_component_type, input, out)?;
-            if entries == Entries::Hashed {
-                let (hash, rest) = input.split_first_chunk::<4>().ok_or(malformed())?;
-                *input = rest;
-                out.put(hash)?;
-            }
-        }
-    }
-    Ok(())
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Entries {
-    Hashed,
-    Bare,
-}
-
-fn remap_var_int(
-    remap: &Remap,
-    input: &mut &[u8],
-    out: &mut Cursor<'_, '_>,
-) -> Result<(), TranslateError> {
-    let id = u32::try_from(stack_var_int(input)?).map_err(|_| malformed())?;
-    let mapped = i32::try_from(remap.map(id)?).map_err(|_| TranslateError::Internal)?;
-    out.put_encoded(&VarInt(mapped))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -188,16 +143,16 @@ fn translate(
     hop: Hop,
     layout: Layout,
     remaps: &Remaps,
-    cursor: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
     degraded: &mut u64,
 ) -> Result<(), TranslateError> {
-    let mut rest = cursor.rest();
+    let mut rest = e.rest();
     let input = &mut rest;
     let count = match layout {
         Layout::Stack => stack_var_int(input)?,
         Layout::Template => 1,
     };
-    let mut splice = Splice::new(hop, remaps, cursor, degraded);
+    let mut splice = Splice::new(hop, remaps, e, degraded);
     let source_shapes = match hop {
         Hop::Down => SHAPES,
         Hop::Up => SHAPES_777,
@@ -224,19 +179,56 @@ fn translate(
     splice.finish(walked, input)
 }
 
-struct Splice<'c, 'a, 'o> {
-    cursor: &'c mut Cursor<'a, 'o>,
+pub(crate) fn hashed_stack_up(
+    remaps: &Remaps,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    map_id(&remaps.item, e)?;
+    stack_part(e)?;
+    for entries in [Entries::Hashed, Entries::Bare] {
+        let size = stack_part(e)?.value().0;
+        if !(0..=MAX_HASHED_ENTRIES).contains(&size) {
+            return Err(malformed());
+        }
+        for _ in 0..size {
+            map_id(&remaps.data_component_type, e)?;
+            if entries == Entries::Hashed {
+                e.bytes(HASH_BYTES).map_err(|_| malformed())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Entries {
+    Hashed,
+    Bare,
+}
+
+fn map_id(remap: &Remap, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let id = stack_part(e)?;
+    let source = u32::try_from(id.value().0).map_err(|_| malformed())?;
+    let target = remap.wire(source)?;
+    if target != id.value().0 {
+        e.replace(&id, &VarInt(target))?;
+    }
+    Ok(())
+}
+
+struct Splice<'c, 'a, 'e> {
+    editor: &'c mut Editor<'a, 'e>,
     remaps: &'c Remaps,
     hop: Hop,
     empty_sound: Option<u32>,
     degraded: &'c mut u64,
 }
 
-impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
+impl<'c, 'a, 'e> Splice<'c, 'a, 'e> {
     fn new(
         hop: Hop,
         remaps: &'c Remaps,
-        cursor: &'c mut Cursor<'a, 'o>,
+        editor: &'c mut Editor<'a, 'e>,
         degraded: &'c mut u64,
     ) -> Self {
         let older = match hop {
@@ -244,7 +236,7 @@ impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
             Hop::Up => remaps.sound_event.from(),
         };
         Self {
-            cursor,
+            editor,
             remaps,
             hop,
             empty_sound: older.empty_sound(),
@@ -259,31 +251,47 @@ impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
     }
 
     fn finish(self, walked: Result<(), ShapeError>, rest: &'a [u8]) -> Result<(), TranslateError> {
-        self.cursor.settle(walked)?;
-        self.cursor.seek(rest)
+        self.editor.settle(walked)?;
+        self.editor.read_to(rest).map(drop)
     }
 
     fn fail(&mut self, error: TranslateError) -> ShapeError {
-        self.cursor.stash(error)
+        self.editor.stash(error)
     }
 
-    fn replace(&mut self, from: &'a [u8], to: &'a [u8], bytes: &[u8]) -> Result<(), ShapeError> {
-        let replaced = self.skip(from, to).and_then(|()| self.cursor.put(bytes));
+    fn field(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<Part<'a, ()>, ShapeError> {
+        self.editor
+            .between(at, rest)
+            .map_err(|error| self.fail(error))
+    }
+
+    fn replace(
+        &mut self,
+        at: &'a [u8],
+        rest: &'a [u8],
+        value: &impl Encode,
+    ) -> Result<(), ShapeError> {
+        let field = self.field(at, rest)?;
+        let replaced = self.editor.replace(&field, value);
         replaced.map_err(|error| self.fail(error))
     }
 
-    fn put(&mut self, value: u32) -> Result<(), ShapeError> {
-        let written = i32::try_from(value)
-            .map_err(|_| TranslateError::Internal)
-            .and_then(|value| self.cursor.put_encoded(&VarInt(value)));
-        written.map_err(|error| self.fail(error))
+    fn remove(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
+        let field = self.field(at, rest)?;
+        let removed = self.editor.remove(&field);
+        removed.map_err(|error| self.fail(error))
     }
 
-    fn skip(&mut self, from: &'a [u8], to: &'a [u8]) -> Result<(), TranslateError> {
-        self.cursor.seek(from)?;
-        let at = self.cursor.at();
-        self.cursor.seek(to)?;
-        self.cursor.cut(at)
+    fn insert(&mut self, at: &'a [u8], value: &impl Encode) -> Result<(), ShapeError> {
+        let field = self.field(at, at)?;
+        let inserted = self.editor.insert(&field, value);
+        inserted.map_err(|error| self.fail(error))
+    }
+
+    fn var_int(&mut self, value: u32) -> Result<VarInt, ShapeError> {
+        i32::try_from(value)
+            .map(VarInt)
+            .map_err(|_| self.fail(TranslateError::Internal))
     }
 
     fn native(&self, component: ComponentType) -> Option<ComponentType> {
@@ -323,11 +331,11 @@ impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
                 if at.first() == Some(&0) {
                     self.degrade(1);
                 }
-                self.replace(at, input, &[])?;
+                self.remove(at, input)?;
                 walk.fields(rest, input, level, self)
             }
             Hop::Up => {
-                self.replace(at, at, &[1])?;
+                self.insert(at, &1u8)?;
                 walk.fields(fields, input, level, self)
             }
         }
@@ -388,19 +396,20 @@ impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
             Hop::Down => {
                 let (present, rest) = at.split_first().ok_or(ShapeError::UnexpectedEnd)?;
                 *input = rest;
-                self.replace(at, rest, &[])?;
                 if *present == 0 {
-                    return self.put(holder);
+                    let holder = self.var_int(holder)?;
+                    return self.replace(at, rest, &holder);
                 }
+                self.remove(at, rest)?;
             }
             Hop::Up => {
                 let mut rest = at;
-                let raw = read_var_int(&mut rest).map_err(|_| ShapeError::Malformed)?;
-                if u32::try_from(raw).ok() == Some(holder) {
+                let raw = VarInt::decode(&mut rest).map_err(|_| ShapeError::Malformed)?;
+                if u32::try_from(raw.0).ok() == Some(holder) {
                     *input = rest;
-                    return self.replace(at, rest, &[0]);
+                    return self.replace(at, rest, &0u8);
                 }
-                self.replace(at, at, &[1])?;
+                self.insert(at, &1u8)?;
             }
         }
         walk.value(sound, input, level, self)
@@ -408,7 +417,7 @@ impl<'c, 'a, 'o> Splice<'c, 'a, 'o> {
 }
 
 impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
-    type Mark = Mark;
+    type Mark = Part<'a, ()>;
 
     fn entry(
         &mut self,
@@ -417,7 +426,7 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
         form: IdForm,
         token: Token<'a>,
     ) -> Result<i32, ShapeError> {
-        entry(self.cursor, self.remaps, table, id, form, token)
+        edit_entry(self.editor, self.remaps, table, id, form, token)
     }
 
     fn component(&mut self, raw: i32, token: Token<'a>) -> Result<Patch, ShapeError> {
@@ -434,9 +443,8 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
             };
         };
         if target != source {
-            self.skip(token.at, token.rest)
-                .map_err(|error| self.fail(error))?;
-            self.put(target)?;
+            let target = self.var_int(target)?;
+            self.replace(token.at, token.rest, &target)?;
         }
         Ok(Patch::Keep(raw))
     }
@@ -463,36 +471,28 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
         }
     }
 
-    fn hold(&mut self, count: Token<'a>) -> Result<Mark, ShapeError> {
-        self.cursor
-            .seek(count.at)
-            .map_err(|error| self.fail(error))?;
-        let mark = self.cursor.mark();
-        self.cursor
-            .seek(count.rest)
-            .map_err(|error| self.fail(error))?;
-        Ok(mark)
+    fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {
+        self.field(count.at, count.rest)
     }
 
-    fn recount(&mut self, mark: Mark, count: u32) -> Result<(), ShapeError> {
-        self.cursor
-            .set_var_int(mark, count)
+    fn recount(&mut self, mark: Part<'a, ()>, count: u32) -> Result<(), ShapeError> {
+        self.editor
+            .recount(&mark, count)
             .map_err(|error| self.fail(error))
     }
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], _kind: Cut) -> Result<(), ShapeError> {
         self.degrade(1);
-        self.replace(from, to, &[])
+        self.remove(from, to)
     }
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         if self.hop == Hop::Up {
             return Ok(());
         }
-        let removed = self
-            .cursor
-            .seek(token.at)
-            .and_then(|()| HOVERS.text(self.cursor))
+        let field = self.field(token.at, token.rest)?;
+        let removed = HOVERS
+            .edit_text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
         self.degrade(removed);
         Ok(())
@@ -500,7 +500,13 @@ impl<'a> WireSink<'a> for Splice<'_, 'a, '_> {
 }
 
 fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
-    read_var_int(input).map_err(|_| malformed())
+    VarInt::decode(input)
+        .map(|value| value.0)
+        .map_err(|_| malformed())
+}
+
+fn stack_part<'a>(e: &mut Editor<'a, '_>) -> Result<Part<'a, VarInt>, TranslateError> {
+    e.read::<VarInt>().map_err(|_| malformed())
 }
 
 const fn malformed() -> TranslateError {

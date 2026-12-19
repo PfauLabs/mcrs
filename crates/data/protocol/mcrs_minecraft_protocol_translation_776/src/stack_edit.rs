@@ -39,7 +39,6 @@ use crate::data::registry_ids::v777 as newer;
 use crate::default_patch::DefaultPatch;
 use crate::default_patch::Defaults;
 use crate::default_patch::RemovedDefault;
-use crate::default_patch::recount;
 use crate::stack::DARKER_TRIM_ASSETS;
 use crate::stack::Hop;
 use crate::stack::MIN_USE_SECONDS;
@@ -215,7 +214,9 @@ impl<'c, 'a, 'e> StackEdit<'c, 'a, 'e> {
         if self.defaults.recount(mark, count) {
             return Ok(());
         }
-        recount(self.editor, &mark, count).map_err(|error| self.fail(error))
+        self.editor
+            .recount(&mark, count)
+            .map_err(|error| self.fail(error))
     }
 
     fn rewrite_nbt(
