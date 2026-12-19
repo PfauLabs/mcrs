@@ -1,0 +1,84 @@
+{
+  "target": {
+    "operators": [
+      "kpadminprobe"
+    ],
+    "operator_levels": {
+      "kpadminprobe": 3
+    }
+  },
+  "observe": {
+    "commands": [
+      "kick"
+    ],
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-kpadminprobe",
+      "join": "kpadminprobe"
+    },
+    {
+      "id": "join-kpaprobe",
+      "join": "kpaprobe"
+    },
+    {
+      "id": "join-kpbprobe",
+      "join": "kpbprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "kill @e[type=!player]",
+          "summon minecraft:pig ~ ~ ~",
+          "scoreboard objectives add kp_r dummy"
+        ]
+      }
+    },
+    {
+      "id": "kick-empty-reason",
+      "command": {
+        "client": "kpadminprobe",
+        "line": "kick kpaprobe "
+      }
+    },
+    {
+      "id": "kick-reason-257",
+      "command": {
+        "client": "kpadminprobe",
+        "line": "kick kpaprobe rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+      }
+    },
+    {
+      "id": "kick-entities",
+      "command": {
+        "client": "kpadminprobe",
+        "line": "kick @e[type=minecraft:pig]"
+      }
+    },
+    {
+      "id": "kick-no-target",
+      "command": {
+        "client": "kpadminprobe",
+        "line": "kick"
+      }
+    },
+    {
+      "id": "kick-none-matched",
+      "command": {
+        "client": "kpadminprobe",
+        "line": "kick @a[name=nobodyprobe]"
+      }
+    },
+    {
+      "id": "kick-console-two",
+      "console": {
+        "lines": [
+          "execute store result score #k kp_r run kick @a[name=!kpadminprobe] two",
+          "scoreboard players get #k kp_r"
+        ]
+      }
+    }
+  ]
+}
