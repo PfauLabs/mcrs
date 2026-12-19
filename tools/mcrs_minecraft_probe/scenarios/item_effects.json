@@ -129,369 +129,161 @@
       "packet_order": true
     },
     {
-      "id": "saddle-pig.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000001 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-pig",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000001 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-pig.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000001 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000001 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000001 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-strider.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000002 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-strider",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000002 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-strider.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000002 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000002 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000002 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-camel.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000003 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-camel",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000003 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-camel.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000003 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000003 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000003 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-camel-husk.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000004 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-camel-husk",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-camel-husk.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000004 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000004 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000004 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-horse.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000005 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-horse",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000005 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-horse.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000005 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000005 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000005 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-llama.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000006 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-llama",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000006 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-llama.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000006 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000006 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000006 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-donkey.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000007 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-donkey",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000007 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-donkey.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000007 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000007 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000007 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-nautilus-dry.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000008 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-nautilus-dry",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000008 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-nautilus-dry.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000008 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000008 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000008 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-cow.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000009 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-cow",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000009 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-cow.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000009 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000009 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000009 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-happy-ghast.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-happy-ghast",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000e saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-happy-ghast.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000e saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:1b}"
-        ]
-      }
-    },
-    {
-      "id": "saddle-nautilus-under-water.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000f {Silent:0b}"
         ]
       }
     },
     {
       "id": "saddle-nautilus-under-water",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000f saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-nautilus-under-water.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000f {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000f saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-00000000000f {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-zombie-nautilus-dry.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-000000000010 {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-zombie-nautilus-dry",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-000000000010 saddle with saddle"
-      }
-    },
-    {
-      "id": "saddle-zombie-nautilus-dry.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-000000000010 {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-000000000010 saddle with saddle",
           "data merge entity 00000000-0000-0000-0000-000000000010 {Silent:1b}"
         ]
       }
     },
     {
-      "id": "harness-happy-ghast.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "harness-happy-ghast",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000e armor.body with white_harness"
-      }
-    },
-    {
-      "id": "harness-happy-ghast.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000e armor.body with white_harness",
           "data merge entity 00000000-0000-0000-0000-00000000000e {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-pig-own-sound.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000a {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-pig-own-sound",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000a saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"block.note_block.bell\"}]"
-      }
-    },
-    {
-      "id": "saddle-pig-own-sound.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000a {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000a saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"block.note_block.bell\"}]",
           "data merge entity 00000000-0000-0000-0000-00000000000a {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-pig-default-sound.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000b {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-pig-default-sound",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000b saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"entity.horse.saddle\"}]"
-      }
-    },
-    {
-      "id": "saddle-pig-default-sound.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000b {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000b saddle with saddle[equippable={slot:\"saddle\",equip_sound:\"entity.horse.saddle\"}]",
           "data merge entity 00000000-0000-0000-0000-00000000000b {Silent:1b}"
         ]
       }
     },
     {
-      "id": "saddle-pig-no-sound.loud",
-      "console": {
-        "lines": [
-          "data merge entity 00000000-0000-0000-0000-00000000000c {Silent:0b}"
-        ]
-      }
-    },
-    {
       "id": "saddle-pig-no-sound",
-      "command": {
-        "client": "itemfxalpha",
-        "line": "item replace entity 00000000-0000-0000-0000-00000000000c saddle with saddle[equippable={slot:\"saddle\"}]"
-      }
-    },
-    {
-      "id": "saddle-pig-no-sound.quiet",
       "console": {
         "lines": [
+          "data merge entity 00000000-0000-0000-0000-00000000000c {Silent:0b}",
+          "item replace entity 00000000-0000-0000-0000-00000000000c saddle with saddle[equippable={slot:\"saddle\"}]",
           "data merge entity 00000000-0000-0000-0000-00000000000c {Silent:1b}"
         ]
       }

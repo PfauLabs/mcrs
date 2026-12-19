@@ -330,7 +330,6 @@ The display item entity of the same part starts at the eye height minus `0.3` (h
 The server draws the pitch once for each sound event.
 Let `a` and `b` be two independent uniform values in `[0, 1)` from the random source of the target.
 Then `pitch = ((a - b) * 0.7 + 1) * 2`, with range `(0.6, 3.4)`.
-The captured pitch `2.3423` (`give.json`, step `default`) is in this range.
 
 The server draws the `seed` once for each sound event from the random source of the world.
 All viewers of that event get the same value.
