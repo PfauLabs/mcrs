@@ -70,7 +70,7 @@ def walk(node, order, field=None):
         return (COMPOUND, {name: walk(item, order, name) for name, item in value.items()})
     if kind == LIST:
         return (LIST, [walk(item, order, field) for item in value])
-    if kind == STRING and field in ("sound", "sound_event", "sound_id") or kind == STRING and value in SOUNDS:
+    if kind == STRING and field in ("sound", "sound_event") or kind == STRING and value in SOUNDS:
         return sound(node)
     return node
 

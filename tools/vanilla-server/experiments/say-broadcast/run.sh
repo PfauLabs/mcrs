@@ -46,7 +46,7 @@ await_log "Watcher joined" $watcher
 
 "$tee_bin" tee 127.0.0.1:$rport 127.0.0.1:$sport "$out/recorder.cap" >"$out/recorder-tee.out" 2>&1 & rtee=$!
 until grep -q "^connect the client" "$out/recorder-tee.out"; do sleep 1; done
-(cd "$root" && tools/vanilla-client/run.sh localhost:$rport "$here/recorder.txt" \
+(cd "$root" && VANILLA_CLIENT_NAME=Recorder tools/vanilla-client/run.sh localhost:$rport "$here/recorder.txt" \
     >"$out/recorder-client.out" 2>&1) & recorder=$!
 await_log "Recorder joined" $recorder
 sleep 3

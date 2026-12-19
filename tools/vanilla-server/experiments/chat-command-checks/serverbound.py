@@ -24,6 +24,8 @@ while i < len(data):
     micros, direction, state, _proto, n = struct.unpack('>QBBII', data[i:i + 18])
     i += 18
     p = data[i:i + n]
+    if len(p) != n:
+        sys.exit('truncated record at byte %d' % (i - 18))
     i += n
     if direction != 0 or state != 4:
         continue

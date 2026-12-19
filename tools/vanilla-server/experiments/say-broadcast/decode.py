@@ -150,6 +150,8 @@ def main():
         micros, direction, state, _proto, n = struct.unpack('>QBBII', data[i:i + 18])
         i += 18
         p = data[i:i + n]
+        if len(p) != n:
+            sys.exit('truncated record at byte %d' % (i - 18))
         i += n
         pid, j = varint(p, 0)
         if direction == 1 and state == 3 and conf.get(pid) == 'minecraft:registry_data':

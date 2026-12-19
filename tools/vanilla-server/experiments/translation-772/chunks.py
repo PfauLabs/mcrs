@@ -18,5 +18,5 @@ same = sum(1 for k in a if k in b and a[k] == b[k]); both = sum(1 for k in a if 
 print("chunks 772", len(a), "773", len(b), "both", both, "byte-equal", same)
 for k in a:
     if k in b and a[k] != b[k]:
-        print("heightmaps equal", a[k][1] == b[k][1]); x, y = a[k][2], b[k][2]; i = next(i for i in range(min(len(x), len(y))) if x[i] != y[i])
+        print("heightmaps equal", a[k][1] == b[k][1]); x, y = a[k][2], b[k][2]; i = next((i for i in range(min(len(x), len(y))) if x[i] != y[i]), min(len(x), len(y)))
         print("first diff at", i, len(x), len(y), x[i-8:i+16].hex(), y[i-8:i+16].hex())
