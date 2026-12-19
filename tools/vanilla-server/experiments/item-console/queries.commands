@@ -1,0 +1,42 @@
+datapack list enabled
+forceload add 0 0 31 15
+wait 5
+setblock 8 -60 8 minecraft:chest
+summon minecraft:armor_stand 10 -60 8 {UUID:[I;0,0,0,1]}
+summon minecraft:pillager 12 -60 8 {UUID:[I;0,0,0,2],NoAI:1b,Silent:1b,PersistenceRequired:1b}
+item replace block 8 -60 8 itemprobe:first_two with minecraft:stone
+item fill block 8 -60 8 itemprobe:first_two with minecraft:dirt
+item override block 8 -60 8 itemprobe:first_two with minecraft:granite
+item replace block 8 -60 8 itemprobe:none with minecraft:stone
+item replace block 8 -60 8 itemprobe:missing with minecraft:stone
+item replace block 8 -60 8 itemprobe:self with minecraft:stone
+item replace block 8 -60 8 container.5 from block 8 -60 8 itemprobe:none
+item replace entity 00000000-0000-0000-0000-000000000001 itemprobe:none with minecraft:stone
+item modify block 8 -60 8 container.0 itemprobe:three
+item modify block 8 -60 8 container.0 itemprobe:missing
+item modify block 8 -60 8 container.0 itemprobe:needs_attacker
+item replace block 8 -60 8 container.2 from block 8 -60 8 container.1 itemprobe:three
+execute as 00000000-0000-0000-0000-000000000001 run item replace block 8 -60 8 itemprobe:self with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000002 mob.inventory.4 with minecraft:arrow
+item replace entity 00000000-0000-0000-0000-000000000002 mob.inventory.5 with minecraft:arrow
+execute if entity @e[type=minecraft:sheep,limit=1] run item modify block 8 -60 8 container.0 itemprobe:needs_attacker
+item replace block 100000 0 100000 container.0 with minecraft:diamond_sword 2
+summon minecraft:hopper_minecart 14 -60 8 {UUID:[I;0,0,0,3]}
+summon minecraft:bamboo_chest_raft 16 -60 8 {UUID:[I;0,0,0,4]}
+summon minecraft:glow_item_frame 18 -60 8 {UUID:[I;0,0,0,5]}
+summon minecraft:spectral_arrow 20 -60 8 {UUID:[I;0,0,0,6],NoGravity:1b}
+summon minecraft:trident 22 -60 8 {UUID:[I;0,0,0,7],NoGravity:1b}
+summon minecraft:fireball 24 -58 8 {UUID:[I;0,0,0,8],acceleration_power:0d}
+summon minecraft:block_display 26 -60 8 {UUID:[I;0,0,0,9]}
+item replace entity 00000000-0000-0000-0000-000000000003 container.4 with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000003 container.5 with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000004 container.26 with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000004 container.27 with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000005 contents with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000006 contents with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000007 contents with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000008 contents with minecraft:stone
+item replace entity 00000000-0000-0000-0000-000000000009 contents with minecraft:stone
+data get entity 00000000-0000-0000-0000-000000000002 Inventory
+data get block 8 -60 8 Items
+data get entity 00000000-0000-0000-0000-000000000001 equipment

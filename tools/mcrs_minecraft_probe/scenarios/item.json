@@ -1,0 +1,2001 @@
+{
+  "target": {
+    "operators": [
+      "itemprobealpha",
+      "itemprobebravo"
+    ]
+  },
+  "observe": {
+    "inventory": true,
+    "chat": true,
+    "sound": true,
+    "commands": [
+      "item"
+    ]
+  },
+  "steps": [
+    {
+      "id": "join-alpha",
+      "join": "itemprobealpha"
+    },
+    {
+      "id": "join-bravo",
+      "join": "itemprobebravo"
+    },
+    {
+      "id": "join-charlie",
+      "join": "itemprobecharlie"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "gamerule spawn_mobs false",
+          "fill -10 99 -12 10 99 10 stone",
+          "fill -10 100 -12 10 104 10 air",
+          "execute in minecraft:overworld run tp itemprobealpha 0 100 0",
+          "execute in minecraft:overworld run tp itemprobebravo 0 100 2",
+          "execute in minecraft:overworld run tp itemprobecharlie -2 100 0",
+          "gamemode survival itemprobealpha",
+          "gamemode survival itemprobebravo",
+          "gamemode survival itemprobecharlie",
+          "clear @a",
+          "setblock 0 100 6 chest[facing=north]",
+          "setblock 2 100 6 chest[facing=north,type=left]",
+          "setblock 3 100 6 chest[facing=north,type=right]",
+          "setblock 5 100 6 stone",
+          "setblock -2 100 6 jukebox",
+          "setblock -4 100 6 decorated_pot",
+          "setblock -6 100 6 lectern",
+          "setblock -8 100 6 chiseled_bookshelf",
+          "setblock 7 100 6 furnace",
+          "setblock 9 100 6 brewing_stand",
+          "setblock 0 100 8 ender_chest",
+          "setblock 2 100 8 barrel",
+          "setblock 4 100 -11 stone",
+          "summon cow -6 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,1],Tags:[\"cow\",\"mix\"]}",
+          "summon cow -4 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,2],Tags:[\"cow\"]}",
+          "summon pig -2 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,3],Tags:[\"pig\"]}",
+          "summon pig 0 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,4],Tags:[\"pig\",\"baby\"],Age:-24000,AgeLocked:1b}",
+          "summon horse 2 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,5],Tame:1b}",
+          "summon horse 4 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,6]}",
+          "summon donkey 6 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,7],Tame:1b,ChestedHorse:1b}",
+          "summon donkey 8 100 -6 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,8]}",
+          "summon villager -6 100 -9 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,9]}",
+          "summon wolf -4 100 -9 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,10]}",
+          "summon armor_stand -2 100 -9 {Invulnerable:1b,UUID:[I;0,0,0,11]}",
+          "summon item 0 100 -9 {UUID:[I;0,0,0,12],NoGravity:1b,PickupDelay:32767,Age:-32768,Item:{id:\"minecraft:stone\",count:1}}",
+          "summon item_frame 4 100 -10 {UUID:[I;0,0,0,13],Facing:3b,Fixed:1b}",
+          "summon item_display 6 100 -9 {UUID:[I;0,0,0,14]}",
+          "summon chest_minecart 8 100 -9 {UUID:[I;0,0,0,15]}",
+          "summon marker -6 100 -11 {UUID:[I;0,0,0,16],Tags:[\"mix\"]}",
+          "summon arrow -4 100 -11 {UUID:[I;0,0,0,17],NoGravity:1b,pickup:1b}",
+          "summon armor_stand 6 100 -11 {Invulnerable:1b,UUID:[I;0,0,0,18],Tags:[\"loud\"]}",
+          "summon strider -10 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,19]}",
+          "summon strider -8 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,20],Age:-24000,AgeLocked:1b}",
+          "summon camel -6 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,21]}",
+          "summon camel -3 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,22],Tame:1b}",
+          "summon llama 0 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,23],Strength:1,Tame:1b,ChestedHorse:1b}",
+          "summon trader_llama 2 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,24],DespawnDelay:0}",
+          "summon skeleton_horse 4 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,25]}",
+          "summon zombie_horse 6 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,26]}",
+          "summon nautilus 8 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,27]}",
+          "summon nautilus 10 100 10 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,28],Owner:[I;1,2,3,4]}",
+          "summon zombie_nautilus 10 100 8 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,29]}",
+          "summon happy_ghast -8 101 2 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,30]}",
+          "summon happy_ghast -8 100 -2 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,31],Age:-24000,AgeLocked:1b}",
+          "summon sulfur_cube 8 100 2 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,32]}",
+          "summon sulfur_cube 8 100 4 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,33],Age:-24000,AgeLocked:1b}",
+          "summon armor_stand 8 100 -2 {Invulnerable:1b,UUID:[I;0,0,0,34],DisabledSlots:4144959}",
+          "summon oak_chest_boat 6 100 2 {UUID:[I;0,0,0,35]}",
+          "summon small_fireball 9 103 9 {UUID:[I;0,0,0,36],acceleration_power:0d,Motion:[0d,0d,0d],NoGravity:1b}",
+          "summon wandering_trader 4 100 2 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,37],DespawnDelay:0}",
+          "summon piglin 6 100 0 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,38],IsImmuneToZombification:1b}",
+          "summon allay 8 100 0 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,39]}",
+          "summon mule -10 100 -12 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,40]}",
+          "summon camel_husk -7 100 -12 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,41]}",
+          "summon camel -10 100 7 {NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,UUID:[I;0,0,0,42],Age:-24000,AgeLocked:1b}"
+        ]
+      }
+    },
+    {
+      "id": "perm-non-operator",
+      "command": {
+        "client": "itemprobecharlie",
+        "line": "item replace entity @s hotbar.0 with stone"
+      }
+    },
+    {
+      "id": "suggest-slots",
+      "suggest": {
+        "client": "itemprobealpha",
+        "line": "/item replace entity @s "
+      }
+    },
+    {
+      "id": "suggest-slots-armor",
+      "suggest": {
+        "client": "itemprobealpha",
+        "line": "/item replace entity @s armor."
+      }
+    },
+    {
+      "id": "suggest-modifier",
+      "suggest": {
+        "client": "itemprobealpha",
+        "line": "/item modify entity @s hotbar.0 "
+      }
+    },
+    {
+      "id": "player.setup",
+      "console": {
+        "lines": [
+          "clear @a",
+          "data modify entity itemprobealpha EnderItems set value []"
+        ]
+      }
+    },
+    {
+      "id": "player-container-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s container.0 with stone"
+      }
+    },
+    {
+      "id": "player-container-35",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s container.35 with dirt"
+      }
+    },
+    {
+      "id": "player-container-36",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s container.36 with stone"
+      }
+    },
+    {
+      "id": "player-hotbar-8",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.8 with granite"
+      }
+    },
+    {
+      "id": "player-inventory-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s inventory.0 with diorite"
+      }
+    },
+    {
+      "id": "player-inventory-26",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s inventory.26 with andesite"
+      }
+    },
+    {
+      "id": "player-enderchest-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s enderchest.0 with apple"
+      }
+    },
+    {
+      "id": "player-enderchest-26",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s enderchest.26 with bread"
+      }
+    },
+    {
+      "id": "player-weapon",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s weapon with stick"
+      }
+    },
+    {
+      "id": "player-weapon-mainhand",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s weapon.mainhand with stone 2"
+      }
+    },
+    {
+      "id": "player-weapon-offhand",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s weapon.offhand with torch"
+      }
+    },
+    {
+      "id": "player-armor-head-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.head with stone"
+      }
+    },
+    {
+      "id": "player-armor-chest-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with stone"
+      }
+    },
+    {
+      "id": "player-armor-chest-chestplate",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with iron_chestplate"
+      }
+    },
+    {
+      "id": "player-armor-legs",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.legs with iron_leggings"
+      }
+    },
+    {
+      "id": "player-armor-feet",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.feet with iron_boots"
+      }
+    },
+    {
+      "id": "player-armor-body-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.body with stone"
+      }
+    },
+    {
+      "id": "player-armor-body-wolf-armor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "player-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s saddle with saddle"
+      }
+    },
+    {
+      "id": "player-cursor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s player.cursor with stone"
+      }
+    },
+    {
+      "id": "player-crafting-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s player.crafting.0 with oak_planks"
+      }
+    },
+    {
+      "id": "player-crafting-3",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s player.crafting.3 with birch_planks"
+      }
+    },
+    {
+      "id": "player-horse-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s horse.0 with spruce_planks"
+      }
+    },
+    {
+      "id": "player-horse-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s horse.chest with cobblestone"
+      }
+    },
+    {
+      "id": "player-mob-inventory",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s mob.inventory.0 with stone"
+      }
+    },
+    {
+      "id": "player-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s contents with gold_ingot"
+      }
+    },
+    {
+      "id": "player-villager-name",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s villager.0 with stone"
+      }
+    },
+    {
+      "id": "player-unknown-name",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s nope with stone"
+      }
+    },
+    {
+      "id": "player-upper-name",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s Container.0 with stone"
+      }
+    },
+    {
+      "id": "player-container-54",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s container.54 with stone"
+      }
+    },
+    {
+      "id": "player-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory",
+          "data get entity itemprobealpha EnderItems",
+          "data get entity itemprobealpha equipment"
+        ]
+      }
+    },
+    {
+      "id": "range.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "range-replace-one",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.* with stone"
+      }
+    },
+    {
+      "id": "range-fill-one",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s hotbar.* with dirt 3"
+      }
+    },
+    {
+      "id": "range-fill-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "range-override-one",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item override entity @s hotbar.* with granite"
+      }
+    },
+    {
+      "id": "range-override-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "range-armor-replace",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.* with stone"
+      }
+    },
+    {
+      "id": "range-weapon-fill",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s weapon.* with torch"
+      }
+    },
+    {
+      "id": "range-armor-fill-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s armor.* with stone"
+      }
+    },
+    {
+      "id": "range-armor-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha equipment"
+        ]
+      }
+    },
+    {
+      "id": "range-armor-override-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item override entity @s armor.* with air"
+      }
+    },
+    {
+      "id": "range-armor-override-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha equipment"
+        ]
+      }
+    },
+    {
+      "id": "inline.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "inline-range",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"minecraft:slot_range\",slots:\"hotbar.2\"} with stone"
+      }
+    },
+    {
+      "id": "inline-this-on-block",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 {type:\"slot_range\",source:\"this\",slots:\"hotbar.3\"} with dirt"
+      }
+    },
+    {
+      "id": "inline-limit",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s {type:\"limit_slots\",slot_source:{type:\"slot_range\",slots:\"inventory.*\"},limit:2} with granite"
+      }
+    },
+    {
+      "id": "inline-group",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item override entity @s {type:\"group\",terms:[{type:\"slot_range\",slots:\"hotbar.7\"},{type:\"slot_range\",slots:\"hotbar.5\"}]} with diorite"
+      }
+    },
+    {
+      "id": "inline-empty",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"empty\"} with stone"
+      }
+    },
+    {
+      "id": "inline-filtered",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s {type:\"filtered\",slot_source:{type:\"slot_range\",slots:\"hotbar.*\"},item_filter:{items:\"minecraft:stone\"}} with apple"
+      }
+    },
+    {
+      "id": "inline-block-entity-key",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"slot_range\",source:\"block_entity\",slots:\"hotbar.0\"} with stone"
+      }
+    },
+    {
+      "id": "inline-bad-type",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"minecraft:nope\"} with stone"
+      }
+    },
+    {
+      "id": "id-missing",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s minecraft:nope with stone"
+      }
+    },
+    {
+      "id": "inline-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory",
+          "data get block 0 100 6 Items"
+        ]
+      }
+    },
+    {
+      "id": "contents.setup",
+      "console": {
+        "lines": [
+          "clear @a",
+          "item replace entity itemprobealpha hotbar.0 with shulker_box",
+          "item replace entity itemprobealpha hotbar.2 with stone"
+        ]
+      }
+    },
+    {
+      "id": "contents-replace",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s {type:\"contents\",component:\"container\",slot_source:{type:\"slot_range\",slots:\"hotbar.0\"}} with stone"
+      }
+    },
+    {
+      "id": "contents-bundle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.1\"}} with stone"
+      }
+    },
+    {
+      "id": "contents-no-component",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s {type:\"contents\",component:\"container\",slot_source:{type:\"slot_range\",slots:\"hotbar.2\"}} with dirt"
+      }
+    },
+    {
+      "id": "contents-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "count.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "count-64",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone 64"
+      }
+    },
+    {
+      "id": "count-65",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone 65"
+      }
+    },
+    {
+      "id": "count-99-patched",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone[max_stack_size=99] 99"
+      }
+    },
+    {
+      "id": "count-100",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone 100"
+      }
+    },
+    {
+      "id": "count-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone 0"
+      }
+    },
+    {
+      "id": "count-negative",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with stone -1"
+      }
+    },
+    {
+      "id": "count-sword-2",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with diamond_sword 2"
+      }
+    },
+    {
+      "id": "count-malformed",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with diamond_sword[damage=1561]"
+      }
+    },
+    {
+      "id": "count-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with air"
+      }
+    },
+    {
+      "id": "count-air-2",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 with air 2"
+      }
+    },
+    {
+      "id": "count-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "block.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "block-chest-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 container.0 with stone 5"
+      }
+    },
+    {
+      "id": "block-chest-26",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 container.26 with dirt"
+      }
+    },
+    {
+      "id": "block-chest-27",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 container.27 with stone"
+      }
+    },
+    {
+      "id": "block-chest-hotbar",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 hotbar.1 with granite"
+      }
+    },
+    {
+      "id": "block-chest-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 contents with diorite"
+      }
+    },
+    {
+      "id": "block-chest-weapon",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 weapon with stone"
+      }
+    },
+    {
+      "id": "block-double-27",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 2 100 6 container.27 with stone"
+      }
+    },
+    {
+      "id": "block-double-26",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 3 100 6 container.26 with stone"
+      }
+    },
+    {
+      "id": "block-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-lectern",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -6 100 6 container.0 with writable_book"
+      }
+    },
+    {
+      "id": "block-ender-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 8 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 1 101 1 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-unloaded",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 100000 100 100000 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-out-of-world",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 10000 0 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-jukebox-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -2 100 6 container.0 with stone 5"
+      }
+    },
+    {
+      "id": "block-jukebox-1",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -2 100 6 container.1 with stone"
+      }
+    },
+    {
+      "id": "block-pot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -4 100 6 container.0 with stone 64"
+      }
+    },
+    {
+      "id": "block-bookshelf-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -8 100 6 container.0 with stone"
+      }
+    },
+    {
+      "id": "block-bookshelf-book",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -8 100 6 container.1 with book 3"
+      }
+    },
+    {
+      "id": "block-furnace",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 7 100 6 container.0 with iron_ore 70"
+      }
+    },
+    {
+      "id": "block-brewing-fuel",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 9 100 6 container.4 with stone"
+      }
+    },
+    {
+      "id": "block-barrel-range",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 2 100 8 container.* with stone"
+      }
+    },
+    {
+      "id": "block-barrel-fill",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill block 2 100 8 container.* with dirt 2"
+      }
+    },
+    {
+      "id": "block-barrel-override",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item override block 2 100 8 hotbar.* with granite"
+      }
+    },
+    {
+      "id": "block-read",
+      "console": {
+        "lines": [
+          "data get block 0 100 6 Items",
+          "data get block -2 100 6",
+          "data get block -4 100 6 item",
+          "data get block -8 100 6 Items",
+          "data get block 7 100 6 Items",
+          "data get block 9 100 6 Items",
+          "data get block 2 100 8 Items",
+          "data get block 3 100 6 Items"
+        ]
+      }
+    },
+    {
+      "id": "block-modify",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify block 0 100 6 container.0 {type:\"set_count\",count:10}"
+      }
+    },
+    {
+      "id": "block-modify-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify block 5 100 6 container.0 {type:\"set_count\",count:10}"
+      }
+    },
+    {
+      "id": "entity-cow-mainhand",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 weapon.mainhand with stone"
+      }
+    },
+    {
+      "id": "entity-cow-chest-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 armor.chest with stone"
+      }
+    },
+    {
+      "id": "entity-cow-chest-plate",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 armor.chest with iron_chestplate"
+      }
+    },
+    {
+      "id": "entity-cow-head-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 armor.head with stone"
+      }
+    },
+    {
+      "id": "entity-cow-body-wolf-armor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "entity-cow-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-cow-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 container.0 with stone"
+      }
+    },
+    {
+      "id": "entity-cow-hotbar",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000001 hotbar.0 with stone"
+      }
+    },
+    {
+      "id": "entity-pig-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000003 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-baby-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-baby-saddle-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle with air"
+      }
+    },
+    {
+      "id": "entity-horse-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000005 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-wild-horse-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000006 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-horse-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000005 horse.0 with stone"
+      }
+    },
+    {
+      "id": "entity-horse-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000005 horse.chest with chest"
+      }
+    },
+    {
+      "id": "entity-horse-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000005 armor.body with iron_horse_armor"
+      }
+    },
+    {
+      "id": "entity-donkey-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-wild-donkey-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000008 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-donkey-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.0 with stone"
+      }
+    },
+    {
+      "id": "entity-donkey-14",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.14 with dirt"
+      }
+    },
+    {
+      "id": "entity-donkey-15",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.15 with dirt"
+      }
+    },
+    {
+      "id": "entity-donkey-chest-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.chest with stone"
+      }
+    },
+    {
+      "id": "entity-donkey-chest-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.chest with chest"
+      }
+    },
+    {
+      "id": "entity-donkey-cursor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 player.cursor with chest"
+      }
+    },
+    {
+      "id": "entity-donkey-crafting",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 player.crafting.0 with dirt"
+      }
+    },
+    {
+      "id": "entity-wild-donkey-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000008 horse.chest with chest"
+      }
+    },
+    {
+      "id": "entity-villager-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000009 mob.inventory.0 with stone"
+      }
+    },
+    {
+      "id": "entity-villager-7",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000009 mob.inventory.7 with dirt"
+      }
+    },
+    {
+      "id": "entity-villager-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000009 container.0 with stone"
+      }
+    },
+    {
+      "id": "entity-wolf-body-armor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000a armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "entity-wolf-body-plate",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000a armor.body with diamond_chestplate"
+      }
+    },
+    {
+      "id": "entity-stand-head",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000b armor.head with stone"
+      }
+    },
+    {
+      "id": "entity-stand-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000b armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "entity-stand-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000b saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-item-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000c contents with diamond 3"
+      }
+    },
+    {
+      "id": "entity-item-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000c container.0 with emerald"
+      }
+    },
+    {
+      "id": "entity-item-weapon",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000c weapon with stone"
+      }
+    },
+    {
+      "id": "entity-frame-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000d contents with diamond"
+      }
+    },
+    {
+      "id": "entity-display-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000e contents with diamond"
+      }
+    },
+    {
+      "id": "entity-arrow-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000011 contents with spectral_arrow"
+      }
+    },
+    {
+      "id": "entity-cart-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000f container.0 with stone"
+      }
+    },
+    {
+      "id": "entity-cart-27",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000f container.27 with stone"
+      }
+    },
+    {
+      "id": "entity-cart-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000f contents with dirt"
+      }
+    },
+    {
+      "id": "entity-marker",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000010 contents with stone"
+      }
+    },
+    {
+      "id": "entity-strider-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000013 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-baby-strider-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000014 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-wild-camel-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000015 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-camel-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000016 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-camel-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000016 horse.0 with stone"
+      }
+    },
+    {
+      "id": "entity-baby-camel-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000002a saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-camel-husk-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000029 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-wild-mule-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000028 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-llama-2",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000017 horse.2 with stone"
+      }
+    },
+    {
+      "id": "entity-llama-3",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000017 horse.3 with stone"
+      }
+    },
+    {
+      "id": "entity-llama-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000017 armor.body with white_carpet"
+      }
+    },
+    {
+      "id": "entity-trader-llama-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000018 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-skeleton-horse-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000019 saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-zombie-horse-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001a saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-wild-nautilus-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001b saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-nautilus-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001c saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-nautilus-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001c armor.body with iron_nautilus_armor"
+      }
+    },
+    {
+      "id": "entity-nautilus-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001c horse.0 with stone"
+      }
+    },
+    {
+      "id": "entity-wild-zombie-nautilus-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001d saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-happy-ghast-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001e armor.body with white_harness"
+      }
+    },
+    {
+      "id": "entity-happy-ghast-saddle",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001e saddle with saddle"
+      }
+    },
+    {
+      "id": "entity-baby-happy-ghast-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000001f armor.body with white_harness"
+      }
+    },
+    {
+      "id": "entity-sulfur-cube-body-dirt",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.body with dirt"
+      }
+    },
+    {
+      "id": "entity-sulfur-cube-body-plate",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.body with diamond_chestplate"
+      }
+    },
+    {
+      "id": "entity-baby-sulfur-cube-body",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000021 armor.body with dirt"
+      }
+    },
+    {
+      "id": "entity-sulfur-cube-body-armor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000020 armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "entity-baby-sulfur-cube-body-armor",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000021 armor.body with wolf_armor"
+      }
+    },
+    {
+      "id": "entity-stand-disabled-head",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000022 armor.head with stone"
+      }
+    },
+    {
+      "id": "entity-boat-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000023 container.0 with stone"
+      }
+    },
+    {
+      "id": "entity-boat-27",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000023 container.27 with stone"
+      }
+    },
+    {
+      "id": "entity-fireball-contents",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000024 contents with diamond"
+      }
+    },
+    {
+      "id": "entity-trader-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000025 mob.inventory.7 with stone"
+      }
+    },
+    {
+      "id": "entity-piglin-7",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000026 mob.inventory.7 with gold_ingot"
+      }
+    },
+    {
+      "id": "entity-allay-0",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000027 mob.inventory.0 with stone"
+      }
+    },
+    {
+      "id": "entity-read",
+      "console": {
+        "lines": [
+          "data get entity 00000000-0000-0000-0000-000000000001 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000003 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000004 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000005 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000006 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000007",
+          "data get entity 00000000-0000-0000-0000-000000000008",
+          "data get entity 00000000-0000-0000-0000-000000000009 Inventory",
+          "data get entity 00000000-0000-0000-0000-00000000000a equipment",
+          "data get entity 00000000-0000-0000-0000-00000000000b equipment",
+          "data get entity 00000000-0000-0000-0000-00000000000c Item",
+          "data get entity 00000000-0000-0000-0000-00000000000d Item",
+          "data get entity 00000000-0000-0000-0000-00000000000e item",
+          "data get entity 00000000-0000-0000-0000-000000000011 item",
+          "data get entity 00000000-0000-0000-0000-00000000000f Items",
+          "data get entity 00000000-0000-0000-0000-000000000017 Items",
+          "data get entity 00000000-0000-0000-0000-000000000020 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000022 equipment",
+          "data get entity 00000000-0000-0000-0000-000000000023 Items",
+          "data get entity 00000000-0000-0000-0000-000000000024 Item",
+          "data get entity 00000000-0000-0000-0000-000000000026 Inventory"
+        ]
+      }
+    },
+    {
+      "id": "entity-donkey-chest-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000007 horse.chest with air"
+      }
+    },
+    {
+      "id": "entity-donkey-chest-air-read",
+      "console": {
+        "lines": [
+          "data get entity 00000000-0000-0000-0000-000000000007"
+        ]
+      }
+    },
+    {
+      "id": "entity-item-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-00000000000c contents with air"
+      }
+    },
+    {
+      "id": "entity-item-air-read",
+      "console": {
+        "lines": [
+          "data get entity 00000000-0000-0000-0000-00000000000c"
+        ]
+      }
+    },
+    {
+      "id": "multi-all-accept",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[tag=cow] weapon with stone"
+      }
+    },
+    {
+      "id": "multi-one-accepts",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[tag=pig] saddle with saddle"
+      }
+    },
+    {
+      "id": "multi-none-accepts",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[tag=baby] saddle with saddle"
+      }
+    },
+    {
+      "id": "multi-one-has-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[tag=mix] weapon with dirt"
+      }
+    },
+    {
+      "id": "multi-no-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[type=marker] weapon with stone"
+      }
+    },
+    {
+      "id": "multi-fill-range",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @e[tag=cow] armor.* with stone"
+      }
+    },
+    {
+      "id": "multi-not-found",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[type=sheep] weapon with stone"
+      }
+    },
+    {
+      "id": "prec-not-found-overstack",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[type=sheep] weapon with diamond_sword 2"
+      }
+    },
+    {
+      "id": "prec-overstack-not-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 container.0 with diamond_sword 2"
+      }
+    },
+    {
+      "id": "prec-not-container-no-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 mob.inventory.0 with stone"
+      }
+    },
+    {
+      "id": "prec-no-slot-failed",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[tag=mix] armor.chest with stone"
+      }
+    },
+    {
+      "id": "from.setup",
+      "console": {
+        "lines": [
+          "clear @a",
+          "data merge block 0 100 6 {Items:[{Slot:0b,id:\"minecraft:stone\",count:5},{Slot:1b,id:\"minecraft:dirt\",count:7}]}",
+          "item replace entity 00000000-0000-0000-0000-000000000001 weapon.mainhand with iron_sword",
+          "item replace entity 00000000-0000-0000-0000-000000000002 weapon.mainhand with golden_sword"
+        ]
+      }
+    },
+    {
+      "id": "from-block",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from block 0 100 6 container.0"
+      }
+    },
+    {
+      "id": "from-block-modifier",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.1 from block 0 100 6 container.1 {type:\"set_count\",count:3}"
+      }
+    },
+    {
+      "id": "from-modifier-over-max",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.2 from block 0 100 6 container.0 {type:\"set_count\",count:100}"
+      }
+    },
+    {
+      "id": "from-modifier-id-missing",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.2 from block 0 100 6 container.0 minecraft:nope"
+      }
+    },
+    {
+      "id": "from-range-replace",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s inventory.* from block 0 100 6 container.*"
+      }
+    },
+    {
+      "id": "from-read-1",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory",
+          "data get block 0 100 6 Items"
+        ]
+      }
+    },
+    {
+      "id": "from-empty-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from block 0 100 6 container.5"
+      }
+    },
+    {
+      "id": "from-entities",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 0 100 6 container.* from entity @e[tag=cow,sort=nearest] weapon.mainhand"
+      }
+    },
+    {
+      "id": "from-entities-read",
+      "console": {
+        "lines": [
+          "data get block 0 100 6 Items"
+        ]
+      }
+    },
+    {
+      "id": "from-fill",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item fill entity @s hotbar.* from entity @e[tag=cow,sort=nearest] weapon.mainhand"
+      }
+    },
+    {
+      "id": "from-fill-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "from-source-no-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from entity @e[type=marker] contents"
+      }
+    },
+    {
+      "id": "from-source-no-slot-unnamed",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from block 0 100 6 {type:\"empty\"}"
+      }
+    },
+    {
+      "id": "from-override-no-source-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item override entity @s hotbar.* from entity @e[type=marker] contents"
+      }
+    },
+    {
+      "id": "from-override-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "from-source-not-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from block 5 100 6 container.0"
+      }
+    },
+    {
+      "id": "from-both-not-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block -6 100 6 container.0 from block 5 100 6 container.0"
+      }
+    },
+    {
+      "id": "from-target-not-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 container.0 from block 0 100 6 container.0"
+      }
+    },
+    {
+      "id": "from-target-not-container-no-source-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 container.0 from block 0 100 6 {type:\"empty\"}"
+      }
+    },
+    {
+      "id": "from-source-not-found",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.0 from entity @e[type=sheep] weapon"
+      }
+    },
+    {
+      "id": "from-both-not-found",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @e[type=goat] hotbar.0 from entity @e[type=sheep] weapon"
+      }
+    },
+    {
+      "id": "from-refused",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000004 saddle from block 0 100 6 container.0"
+      }
+    },
+    {
+      "id": "from-no-target-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000010 weapon from block 0 100 6 container.0"
+      }
+    },
+    {
+      "id": "modify.setup",
+      "console": {
+        "lines": [
+          "clear @a",
+          "item replace entity itemprobealpha hotbar.0 with stone 10"
+        ]
+      }
+    },
+    {
+      "id": "modify-inline",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 {type:\"set_count\",count:5}"
+      }
+    },
+    {
+      "id": "modify-list",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 [{type:\"set_count\",count:2},{type:\"set_name\",name:\"Probe\"}]"
+      }
+    },
+    {
+      "id": "modify-empty-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.5 {type:\"set_count\",count:4}"
+      }
+    },
+    {
+      "id": "modify-no-change",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 {type:\"set_count\",count:2}"
+      }
+    },
+    {
+      "id": "modify-over-max",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 {type:\"set_count\",count:100}"
+      }
+    },
+    {
+      "id": "modify-range",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.* {type:\"set_count\",count:1,add:true}"
+      }
+    },
+    {
+      "id": "modify-read",
+      "console": {
+        "lines": [
+          "data get entity itemprobealpha Inventory"
+        ]
+      }
+    },
+    {
+      "id": "modify-id-missing",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 minecraft:nope"
+      }
+    },
+    {
+      "id": "modify-invalid-key",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 {type:\"copy_name\",source:\"attacker\"}"
+      }
+    },
+    {
+      "id": "modify-multiple",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @e[tag=cow] weapon.mainhand {type:\"set_damage\",damage:0.5}"
+      }
+    },
+    {
+      "id": "modify-no-slot",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @e[type=marker] weapon {type:\"set_count\",count:1}"
+      }
+    },
+    {
+      "id": "modify-refused",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity 00000000-0000-0000-0000-000000000001 armor.chest {type:\"set_item\",item:\"minecraft:stone\"}"
+      }
+    },
+    {
+      "id": "modify-this-entity",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @s hotbar.0 {type:\"set_name\",entity:\"this\",name:{score:{name:\"@s\",objective:\"nope\"}}}"
+      }
+    },
+    {
+      "id": "result",
+      "console": {
+        "lines": [
+          "scoreboard objectives add itemresult dummy",
+          "execute as itemprobealpha store result storage probe:item fill int 1 run item fill entity @s hotbar.* with stone",
+          "execute as itemprobealpha store result storage probe:item one int 1 run item replace entity @e[tag=cow] weapon with stone",
+          "execute as itemprobealpha store result storage probe:item mod int 1 run item modify entity @s inventory.* {type:\"set_count\",count:1}",
+          "data get storage probe:item",
+          "scoreboard players set #r itemresult 7",
+          "execute store result score #r itemresult run item replace entity @e[type=marker] weapon with stone",
+          "scoreboard players get #r itemresult",
+          "scoreboard players set #s itemresult 7",
+          "execute store success score #s itemresult run item replace entity @e[tag=baby] saddle with saddle",
+          "scoreboard players get #s itemresult"
+        ]
+      }
+    },
+    {
+      "id": "sound.setup",
+      "console": {
+        "lines": [
+          "item replace entity itemprobealpha armor.chest with air",
+          "item replace entity itemprobealpha armor.head with air"
+        ]
+      }
+    },
+    {
+      "id": "sound-player-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with iron_chestplate"
+      }
+    },
+    {
+      "id": "sound-player-same",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with iron_chestplate"
+      }
+    },
+    {
+      "id": "sound-player-head-stone",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.head with stone"
+      }
+    },
+    {
+      "id": "sound-player-mainhand-plate",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s weapon.mainhand with iron_chestplate"
+      }
+    },
+    {
+      "id": "sound-loud-stand-head",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000012 armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "sound-silent-cow-head",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity 00000000-0000-0000-0000-000000000002 armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "sound-player-chest-air",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with air"
+      }
+    },
+    {
+      "id": "sound-spectator.setup",
+      "console": {
+        "lines": [
+          "gamemode spectator itemprobealpha"
+        ]
+      }
+    },
+    {
+      "id": "sound-spectator-chest",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s armor.chest with golden_chestplate"
+      }
+    },
+    {
+      "id": "sound-spectator.restore",
+      "console": {
+        "lines": [
+          "gamemode survival itemprobealpha",
+          "item replace entity itemprobealpha armor.chest with air"
+        ]
+      }
+    },
+    {
+      "id": "sound-first-tick",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "execute positioned 6 100 -12 summon armor_stand run item replace entity @s armor.head with diamond_helmet"
+      }
+    },
+    {
+      "id": "check-execute-modifier",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "execute if entity @e[type=minecraft:sheep,limit=1] run item modify block 0 100 6 container.0 {type:\"minecraft:copy_name\",source:\"attacker\"}"
+      }
+    },
+    {
+      "id": "check-execute-slots",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "execute if entity @e[type=minecraft:sheep,limit=1] run item replace entity @s {type:\"slot_range\",source:\"block_entity\",slots:\"hotbar.0\"} with stone"
+      }
+    },
+    {
+      "id": "check-slots-not-container",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace block 5 100 6 {type:\"slot_range\",source:\"block_entity\",slots:\"container.0\"} with stone"
+      }
+    },
+    {
+      "id": "check-modifier-no-target",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item modify entity @e[type=minecraft:sheep,limit=1] hotbar.0 {type:\"minecraft:copy_name\",source:\"attacker\"}"
+      }
+    },
+    {
+      "id": "feedback-console.setup",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "clear @s"
+      }
+    },
+    {
+      "id": "feedback-console",
+      "console": {
+        "lines": [
+          "item replace entity itemprobealpha hotbar.0 with stone",
+          "item replace block 0 100 6 container.0 with stone",
+          "item modify entity itemprobealpha hotbar.0 {type:\"set_count\",count:2}"
+        ]
+      }
+    },
+    {
+      "id": "feedback-off.setup",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback false"
+        ]
+      }
+    },
+    {
+      "id": "feedback-off",
+      "command": {
+        "client": "itemprobealpha",
+        "line": "item replace entity @s hotbar.1 with stone"
+      }
+    },
+    {
+      "id": "feedback-off-console",
+      "console": {
+        "lines": [
+          "item replace entity itemprobealpha hotbar.2 with stone"
+        ]
+      }
+    },
+    {
+      "id": "feedback-restore",
+      "console": {
+        "lines": [
+          "gamerule send_command_feedback true"
+        ]
+      }
+    }
+  ]
+}
