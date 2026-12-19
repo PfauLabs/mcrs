@@ -13,6 +13,10 @@ pub trait WireArgument {
     fn wire(&self) -> Result<ArgumentParser<'static>, Self::WireError>;
 
     fn suggestion_type(&self) -> Option<SuggestionType<'static>>;
+
+    fn is_signed(&self) -> bool {
+        false
+    }
 }
 
 const MAX_SUGGESTIONS: usize = 1000;
