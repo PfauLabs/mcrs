@@ -1010,6 +1010,7 @@
     },
     {
       "id": "bundle-refused-on-stone",
+      "deviation": "CMD-ITEM-DEV-004",
       "console": {
         "lines": [
           "item replace entity itemfxalpha {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"hotbar.1\"}} with shulker_box",

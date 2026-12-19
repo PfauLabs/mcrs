@@ -1991,19 +1991,6 @@
       ],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 3090867899999959361
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -2014,7 +2001,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3090867899999959361
+          "seed": 1444512085365210113
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 1444512085365210113
         }
       ],
       "packets": [
@@ -2579,21 +2579,7 @@
         }
       },
       "inventory": [],
-      "sounds": [
-        {
-          "client": "itemfxalpha",
-          "sound": "minecraft:entity.pig.ambient",
-          "source": 6,
-          "position": [
-            -92,
-            800,
-            -52
-          ],
-          "volume": 1.0,
-          "pitch": 0.8927565,
-          "seed": 885226571733069348
-        }
-      ]
+      "sounds": []
     },
     {
       "id": "saddle-pig",
@@ -2658,7 +2644,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1846507773170713362
+          "seed": 3596157891516673605
         }
       ]
     },
@@ -2885,7 +2871,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5053203004098911594
+          "seed": -686683865248972084
         },
         {
           "client": "itemfxalpha",
@@ -2898,7 +2884,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 5053203004098911594
+          "seed": -686683865248972084
         }
       ]
     },
@@ -3125,7 +3111,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -3516571376354445179
+          "seed": -2895262983503275880
         },
         {
           "client": "itemfxalpha",
@@ -3138,7 +3124,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -3516571376354445179
+          "seed": -2895262983503275880
         }
       ]
     },
@@ -3355,19 +3341,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:entity.camel_husk.saddle",
-          "source": 6,
-          "position": [
-            -20,
-            800,
-            -52
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -7400204388508174229
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:entity.camel_husk.saddle",
           "source": 6,
@@ -3378,20 +3351,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -7400204388508174229
+          "seed": -8888415086704806560
         },
         {
           "client": "itemfxbravo",
-          "sound": "minecraft:entity.camel_husk.ambient",
+          "sound": "minecraft:entity.camel_husk.saddle",
           "source": 6,
           "position": [
             -20,
             800,
             -52
           ],
-          "volume": 0.8,
-          "pitch": 1.0822434,
-          "seed": 3642846530915871260
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -8888415086704806560
         },
         {
           "client": "itemfxalpha",
@@ -3403,8 +3376,21 @@
             -52
           ],
           "volume": 0.8,
-          "pitch": 1.0822434,
-          "seed": 3642846530915871260
+          "pitch": 0.8316469,
+          "seed": -749839827662845734
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:entity.camel_husk.ambient",
+          "source": 6,
+          "position": [
+            -20,
+            800,
+            -52
+          ],
+          "volume": 0.8,
+          "pitch": 0.8316469,
+          "seed": -749839827662845734
         }
       ]
     },
@@ -3621,19 +3607,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxalpha",
-          "sound": "minecraft:entity.horse.saddle",
-          "source": 6,
-          "position": [
-            4,
-            800,
-            -52
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 2124254661616013395
-        },
-        {
           "client": "itemfxbravo",
           "sound": "minecraft:entity.horse.saddle",
           "source": 6,
@@ -3644,7 +3617,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2124254661616013395
+          "seed": -3059639993215129468
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:entity.horse.saddle",
+          "source": 6,
+          "position": [
+            4,
+            800,
+            -52
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -3059639993215129468
         }
       ]
     },
@@ -3861,19 +3847,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxalpha",
-          "sound": "minecraft:entity.horse.saddle",
-          "source": 6,
-          "position": [
-            28,
-            800,
-            -52
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 6738021907672350097
-        },
-        {
           "client": "itemfxbravo",
           "sound": "minecraft:entity.horse.saddle",
           "source": 6,
@@ -3884,7 +3857,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6738021907672350097
+          "seed": -5013947285303260671
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:entity.horse.saddle",
+          "source": 6,
+          "position": [
+            28,
+            800,
+            -52
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -5013947285303260671
         }
       ]
     },
@@ -4111,7 +4097,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1801899375622213800
+          "seed": 4144582475340537934
         },
         {
           "client": "itemfxbravo",
@@ -4124,7 +4110,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1801899375622213800
+          "seed": 4144582475340537934
         }
       ]
     },
@@ -4351,7 +4337,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -9076961815095652457
+          "seed": -8556605838470114845
         },
         {
           "client": "itemfxalpha",
@@ -4364,7 +4350,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -9076961815095652457
+          "seed": -8556605838470114845
         }
       ]
     },
@@ -4591,7 +4577,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1856167347621599412
+          "seed": 5602887214731581762
         }
       ]
     },
@@ -4753,34 +4739,7 @@
         }
       },
       "inventory": [],
-      "sounds": [
-        {
-          "client": "itemfxalpha",
-          "sound": "minecraft:entity.happy_ghast.ambient",
-          "source": 6,
-          "position": [
-            -76,
-            800,
-            76
-          ],
-          "volume": 4.0,
-          "pitch": 1.0,
-          "seed": 7672460307266036385
-        },
-        {
-          "client": "itemfxbravo",
-          "sound": "minecraft:entity.happy_ghast.ambient",
-          "source": 6,
-          "position": [
-            -76,
-            800,
-            76
-          ],
-          "volume": 4.0,
-          "pitch": 1.0,
-          "seed": 7672460307266036385
-        }
-      ]
+      "sounds": []
     },
     {
       "id": "saddle-happy-ghast",
@@ -4845,7 +4804,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -493701744876321035
+          "seed": -3349971076394538220
         },
         {
           "client": "itemfxalpha",
@@ -4858,7 +4817,33 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -493701744876321035
+          "seed": -3349971076394538220
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:entity.happy_ghast.ambient",
+          "source": 6,
+          "position": [
+            -76,
+            800,
+            76
+          ],
+          "volume": 4.0,
+          "pitch": 1.0,
+          "seed": 2221955891695588956
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:entity.happy_ghast.ambient",
+          "source": 6,
+          "position": [
+            -76,
+            800,
+            76
+          ],
+          "volume": 4.0,
+          "pitch": 1.0,
+          "seed": 2221955891695588956
         }
       ]
     },
@@ -5075,19 +5060,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:item.nautilus_saddle_underwater_equip",
-          "source": 6,
-          "position": [
-            84,
-            800,
-            84
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 4549861745225805648
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:item.nautilus_saddle_underwater_equip",
           "source": 6,
@@ -5098,7 +5070,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4549861745225805648
+          "seed": 8833774671121980547
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:item.nautilus_saddle_underwater_equip",
+          "source": 6,
+          "position": [
+            84,
+            800,
+            84
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 8833774671121980547
         }
       ]
     },
@@ -5325,7 +5310,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -8019430854060712962
+          "seed": 6294881306053962732
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:entity.zombie_nautilus.ambient_land",
+          "source": 6,
+          "position": [
+            52,
+            800,
+            -84
+          ],
+          "volume": 1.0,
+          "pitch": 1.0673968,
+          "seed": 7706141449067453511
         }
       ]
     },
@@ -5542,19 +5540,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:entity.happy_ghast.equip",
-          "source": 6,
-          "position": [
-            -76,
-            800,
-            76
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 2995834892005957581
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:entity.happy_ghast.equip",
           "source": 6,
@@ -5565,7 +5550,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 2995834892005957581
+          "seed": -1398469953001087598
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:entity.happy_ghast.equip",
+          "source": 6,
+          "position": [
+            -76,
+            800,
+            76
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1398469953001087598
         }
       ]
     },
@@ -5798,7 +5796,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4234724694303582213
+          "seed": 3905939812827183580
         },
         {
           "client": "itemfxbravo",
@@ -5811,7 +5809,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4234724694303582213
+          "seed": 3905939812827183580
         }
       ]
     },
@@ -5973,7 +5971,21 @@
         }
       },
       "inventory": [],
-      "sounds": []
+      "sounds": [
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:entity.pig.ambient",
+          "source": 6,
+          "position": [
+            -68,
+            800,
+            -84
+          ],
+          "volume": 1.0,
+          "pitch": 0.962846,
+          "seed": 7033895959807096260
+        }
+      ]
     },
     {
       "id": "saddle-pig-default-sound",
@@ -6044,7 +6056,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 364114076169744067
+          "seed": -6078950462416477555
         }
       ]
     },
@@ -6746,19 +6758,6 @@
       ],
       "sounds": [
         {
-          "client": "itemfxalpha",
-          "sound": "minecraft:block.note_block.bell",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -2840446851261432432
-        },
-        {
           "client": "itemfxbravo",
           "sound": "minecraft:block.note_block.bell",
           "source": 7,
@@ -6769,7 +6768,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -2840446851261432432
+          "seed": 8154524272628197991
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:block.note_block.bell",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 8154524272628197991
         }
       ]
     },
@@ -7137,7 +7149,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 7937325624347058174
+          "seed": -4972230052735066620
         },
         {
           "client": "itemfxalpha",
@@ -7150,20 +7162,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 7937325624347058174
-        },
-        {
-          "client": "itemfxalpha",
-          "sound": "minecraft:block.sculk_sensor.clicking",
-          "source": 4,
-          "position": [
-            -76,
-            804,
-            12
-          ],
-          "volume": 1.0,
-          "pitch": 0.88188756,
-          "seed": 725203838191194303
+          "seed": -4972230052735066620
         },
         {
           "client": "itemfxbravo",
@@ -7175,8 +7174,21 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.88188756,
-          "seed": 725203838191194303
+          "pitch": 0.84374386,
+          "seed": -8476214795928408443
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:block.sculk_sensor.clicking",
+          "source": 4,
+          "position": [
+            -76,
+            804,
+            12
+          ],
+          "volume": 1.0,
+          "pitch": 0.84374386,
+          "seed": -8476214795928408443
         }
       ]
     },
@@ -7190,19 +7202,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:block.sculk_sensor.clicking_stop",
-          "source": 4,
-          "position": [
-            -76,
-            804,
-            12
-          ],
-          "volume": 1.0,
-          "pitch": 0.8661752,
-          "seed": -2214598340120376610
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:block.sculk_sensor.clicking_stop",
           "source": 4,
@@ -7212,8 +7211,21 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8661752,
-          "seed": -2214598340120376610
+          "pitch": 0.8224793,
+          "seed": -1389640290927715837
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:block.sculk_sensor.clicking_stop",
+          "source": 4,
+          "position": [
+            -76,
+            804,
+            12
+          ],
+          "volume": 1.0,
+          "pitch": 0.8224793,
+          "seed": -1389640290927715837
         }
       ]
     },
@@ -7390,8 +7402,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8482225,
-          "seed": -1485056285615951305
+          "pitch": 0.9489349,
+          "seed": -7534473972172032368
         },
         {
           "client": "itemfxbravo",
@@ -7403,8 +7415,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8482225,
-          "seed": -1485056285615951305
+          "pitch": 0.9489349,
+          "seed": -7534473972172032368
         }
       ]
     },
@@ -7427,8 +7439,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8857361,
-          "seed": -2227590904373553981
+          "pitch": 0.82715553,
+          "seed": -6334497980975190907
         },
         {
           "client": "itemfxalpha",
@@ -7440,8 +7452,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8857361,
-          "seed": -2227590904373553981
+          "pitch": 0.82715553,
+          "seed": -6334497980975190907
         }
       ]
     },
@@ -7623,8 +7635,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.94215375,
-          "seed": -4445832445472266966
+          "pitch": 0.8774332,
+          "seed": 4689145179615441991
         },
         {
           "client": "itemfxbravo",
@@ -7636,8 +7648,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.94215375,
-          "seed": -4445832445472266966
+          "pitch": 0.8774332,
+          "seed": 4689145179615441991
         }
       ]
     },
@@ -7651,19 +7663,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:block.sculk_sensor.clicking_stop",
-          "source": 4,
-          "position": [
-            -76,
-            804,
-            12
-          ],
-          "volume": 1.0,
-          "pitch": 0.8805281,
-          "seed": 4674580201592527213
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:block.sculk_sensor.clicking_stop",
           "source": 4,
@@ -7673,8 +7672,21 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8805281,
-          "seed": 4674580201592527213
+          "pitch": 0.8837997,
+          "seed": -3104010786799676924
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:block.sculk_sensor.clicking_stop",
+          "source": 4,
+          "position": [
+            -76,
+            804,
+            12
+          ],
+          "volume": 1.0,
+          "pitch": 0.8837997,
+          "seed": -3104010786799676924
         }
       ]
     },
@@ -7856,8 +7868,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.9806016,
-          "seed": -6727571535288982934
+          "pitch": 0.9996621,
+          "seed": 3222048558048031823
         },
         {
           "client": "itemfxalpha",
@@ -7869,8 +7881,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.9806016,
-          "seed": -6727571535288982934
+          "pitch": 0.9996621,
+          "seed": 3222048558048031823
         }
       ]
     },
@@ -7893,8 +7905,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.84306145,
-          "seed": 2687791015737020775
+          "pitch": 0.8064672,
+          "seed": 2772868853034281737
         },
         {
           "client": "itemfxalpha",
@@ -7906,8 +7918,8 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.84306145,
-          "seed": 2687791015737020775
+          "pitch": 0.8064672,
+          "seed": 2772868853034281737
         }
       ]
     },
@@ -8080,19 +8092,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:block.sculk_sensor.clicking",
-          "source": 4,
-          "position": [
-            84,
-            804,
-            12
-          ],
-          "volume": 1.0,
-          "pitch": 0.8117007,
-          "seed": 8340089788583589445
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:block.sculk_sensor.clicking",
           "source": 4,
@@ -8102,8 +8101,21 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8117007,
-          "seed": 8340089788583589445
+          "pitch": 0.96095836,
+          "seed": -1378878639763575241
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:block.sculk_sensor.clicking",
+          "source": 4,
+          "position": [
+            84,
+            804,
+            12
+          ],
+          "volume": 1.0,
+          "pitch": 0.96095836,
+          "seed": -1378878639763575241
         }
       ]
     },
@@ -8117,19 +8129,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxalpha",
-          "sound": "minecraft:block.sculk_sensor.clicking_stop",
-          "source": 4,
-          "position": [
-            84,
-            804,
-            12
-          ],
-          "volume": 1.0,
-          "pitch": 0.8672359,
-          "seed": -3555781045753948137
-        },
-        {
           "client": "itemfxbravo",
           "sound": "minecraft:block.sculk_sensor.clicking_stop",
           "source": 4,
@@ -8139,8 +8138,21 @@
             12
           ],
           "volume": 1.0,
-          "pitch": 0.8672359,
-          "seed": -3555781045753948137
+          "pitch": 0.81499857,
+          "seed": 1897676391027169459
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:block.sculk_sensor.clicking_stop",
+          "source": 4,
+          "position": [
+            84,
+            804,
+            12
+          ],
+          "volume": 1.0,
+          "pitch": 0.81499857,
+          "seed": 1897676391027169459
         }
       ]
     },
@@ -8709,19 +8721,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:item.armor.equip_wolf",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -5071327144900376292
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:item.armor.equip_wolf",
           "source": 7,
@@ -8732,7 +8731,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -5071327144900376292
+          "seed": -5273281118107996756
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:item.armor.equip_wolf",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -5273281118107996756
         }
       ]
     },
@@ -8979,19 +8991,6 @@
       ],
       "sounds": [
         {
-          "client": "itemfxalpha",
-          "sound": "minecraft:item.armor.equip_diamond",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 1436331901580911691
-        },
-        {
           "client": "itemfxbravo",
           "sound": "minecraft:item.armor.equip_diamond",
           "source": 7,
@@ -9002,7 +9001,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 1436331901580911691
+          "seed": 1793032810860557257
+        },
+        {
+          "client": "itemfxalpha",
+          "sound": "minecraft:item.armor.equip_diamond",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 1793032810860557257
         },
         {
           "client": "itemfxalpha",
@@ -9014,8 +9026,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.950243,
-          "seed": 4031901514461770524
+          "pitch": 0.805823,
+          "seed": 6109312920143241436
         },
         {
           "client": "itemfxbravo",
@@ -9027,8 +9039,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.950243,
-          "seed": 4031901514461770524
+          "pitch": 0.805823,
+          "seed": 6109312920143241436
         }
       ]
     },
@@ -9051,8 +9063,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.9559639,
-          "seed": 2877717103425745530
+          "pitch": 0.97971964,
+          "seed": 9072930289209280950
         },
         {
           "client": "itemfxalpha",
@@ -9064,8 +9076,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.9559639,
-          "seed": 2877717103425745530
+          "pitch": 0.97971964,
+          "seed": 9072930289209280950
         }
       ]
     },
@@ -9253,8 +9265,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.95293397,
-          "seed": 621084422718028082
+          "pitch": 0.98971504,
+          "seed": 6321456092546978063
         },
         {
           "client": "itemfxalpha",
@@ -9266,8 +9278,8 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.95293397,
-          "seed": 621084422718028082
+          "pitch": 0.98971504,
+          "seed": 6321456092546978063
         }
       ]
     },
@@ -9281,19 +9293,6 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemfxbravo",
-          "sound": "minecraft:block.sculk_sensor.clicking_stop",
-          "source": 4,
-          "position": [
-            4,
-            804,
-            -20
-          ],
-          "volume": 1.0,
-          "pitch": 0.84175813,
-          "seed": -5418928861733221101
-        },
-        {
           "client": "itemfxalpha",
           "sound": "minecraft:block.sculk_sensor.clicking_stop",
           "source": 4,
@@ -9303,8 +9302,21 @@
             -20
           ],
           "volume": 1.0,
-          "pitch": 0.84175813,
-          "seed": -5418928861733221101
+          "pitch": 0.80385184,
+          "seed": -762061074293402714
+        },
+        {
+          "client": "itemfxbravo",
+          "sound": "minecraft:block.sculk_sensor.clicking_stop",
+          "source": 4,
+          "position": [
+            4,
+            804,
+            -20
+          ],
+          "volume": 1.0,
+          "pitch": 0.80385184,
+          "seed": -762061074293402714
         }
       ]
     },
@@ -11297,6 +11309,7 @@
     },
     {
       "id": "bundle-refused-on-stone",
+      "deviation": "CMD-ITEM-DEV-004",
       "observed": {
         "console": {
           "output": [

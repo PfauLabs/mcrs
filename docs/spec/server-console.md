@@ -49,7 +49,7 @@ the line of a login or of a lost connection, is out of scope.
      - the leave message `multiplayer.player.left`;
      - the death message of a player, when all players receive it (`player-death.md`,
        PLD-MSG-006);
-     - the advancement message of a player, when `announce_advancements` is true;
+     - the advancement message of a player, when the game rule `show_advancement_messages` is true;
      - the result of `random roll` with the announcement to all players.
   4. **Chat broadcast.** The console receives the decoration of the chat type around the
      content, as `command-say.md`, CMD-SAY-010, states it.

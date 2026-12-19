@@ -398,9 +398,10 @@ confirm the four fields.
 
 - **Observer:** the vanilla client and a modified client: the run, the broadcast, the error
   message and the disconnect reason.
-- **Inputs:** a `chat_command_signed` packet from a player. The rule applies when the server
-  sent no `player_chat` with a signature on the connection. This is the case of each player of
-  an offline server.
+- **Inputs:** a `chat_command_signed` packet from a player with no chat session (CHAT-SES-002).
+  The rule applies when the server sent no `player_chat` with a signature on the connection.
+  This is the case of each player of an offline server. CHAT-CHK-003 states the case of a player
+  with a chat session.
 - **Behavior:** the server applies these checks in this order. The first check that fails
   stops the packet, and the command does not run.
   1. **Last seen messages.** The server accepts the fields only when all of these conditions
