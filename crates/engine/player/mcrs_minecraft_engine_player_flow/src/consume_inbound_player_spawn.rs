@@ -33,7 +33,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
-use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode, flies};
+use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -234,7 +234,7 @@ fn join_flight(
     flying: bool,
 ) -> ClientboundPlayerAbilities {
     let mode = persistence::saved_game_mode(snapshot).unwrap_or(default_mode.0);
-    let abilities = ClientboundPlayerAbilities::new(Abilities::new(mode), flies(mode, flying));
+    let abilities = ClientboundPlayerAbilities::new(mode, flying);
     if flying {
         commands
             .entity(player)

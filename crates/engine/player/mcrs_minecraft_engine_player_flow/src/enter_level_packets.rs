@@ -1,11 +1,11 @@
 use crate::op_level::op_level_packet;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_player_state::level_load_start;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PlayerOpLevel, ticking_state, ticking_step};
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundGameEvent, ClientboundPlayerAbilities, ClientboundPlayerPosition,
+    ClientboundPlayerAbilities, ClientboundPlayerPosition,
 };
 
 pub fn enter_level_packets(
@@ -21,12 +21,7 @@ pub fn enter_level_packets(
     push(to(session, PacketPayload::PlayerPosition(position)));
     push(to(session, PacketPayload::PlayerAbilities(abilities)));
     push(to(session, time));
-    push(to(
-        session,
-        PacketPayload::GameEvent(ClientboundGameEvent {
-            game_event: GameEventKind::LevelChunksLoadStart,
-        }),
-    ));
+    push(to(session, level_load_start()));
     if let Some(pace) = pace {
         push(to(session, ticking_state(pace)));
         push(to(session, ticking_step(pace.steps())));

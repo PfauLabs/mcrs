@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_shared::DimInboxDrain;
-use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet};
+use mcrs_minecraft_engine_tick::{CommandSettle, SettleSet, TickSet, messages_pending};
 use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos, ServerboundMovePlayerPosRot,
     ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly, ServerboundMoveVehicle,
@@ -19,9 +19,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use serde::{Deserialize, Serialize};
 
 use crate::loaded_client::{LoadedClientTickSet, UnloadedClient};
-use crate::player_request::{
-    PlayerMotionSet, PlayerRequest, apply_player_requests, has_player_requests,
-};
+use crate::player_request::{PlayerMotionSet, PlayerRequest, apply_player_requests};
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportSync, landing, position_packet, teleport_to,
 };
@@ -68,7 +66,7 @@ impl Plugin for MovementPlugin {
         app.add_systems(
             FixedPreUpdate,
             apply_player_requests
-                .run_if(has_player_requests)
+                .run_if(messages_pending::<PlayerRequest>)
                 .in_set(PlayerMotionSet::OrderRequests),
         );
         app.add_systems(
@@ -78,17 +76,17 @@ impl Plugin for MovementPlugin {
                     .run_if(on_message::<PlayerMovement>)
                     .in_set(PlayerMotionSet::Movement),
                 apply_player_requests
-                    .run_if(has_player_requests)
+                    .run_if(messages_pending::<PlayerRequest>)
                     .in_set(PlayerMotionSet::PacketRequests),
                 apply_player_requests
-                    .run_if(has_player_requests)
+                    .run_if(messages_pending::<PlayerRequest>)
                     .in_set(PlayerMotionSet::Requests),
             ),
         );
         app.add_systems(
             CommandSettle,
             apply_player_requests
-                .run_if(has_player_requests)
+                .run_if(messages_pending::<PlayerRequest>)
                 .in_set(SettleSet::Player),
         );
         app.add_systems(FixedPostUpdate, teleport.in_set(PlayerMotionSet::Teleport));

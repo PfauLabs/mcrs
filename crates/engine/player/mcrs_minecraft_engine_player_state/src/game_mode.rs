@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, AnswerOpLevel, PlayerFlying, PlayerOpLevel};
-use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode, flies};
+use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundGameEvent, ClientboundPlayerAbilities,
@@ -93,8 +93,7 @@ fn send_game_mode(
         {
             continue;
         }
-        let abilities =
-            ClientboundPlayerAbilities::new(Abilities::new(mode.0), flies(mode.0, flying.0));
+        let abilities = ClientboundPlayerAbilities::new(mode.0, flying.0);
         flying.set_if_neq(PlayerFlying(abilities.flying));
         writer.write(to(
             session,

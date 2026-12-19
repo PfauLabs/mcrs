@@ -14,8 +14,8 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_engine_player_state::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{Arrival, LevelLoad};
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::Orientation;
@@ -435,6 +435,7 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
             target,
             entity,
         }),
+        level_load: LevelLoad::Kept,
     };
     if let Err(error) = worlds.teleport(player, destination, arrival) {
         tracing::error!(?player, "a teleport did not move its victim: {error}");

@@ -361,10 +361,7 @@ fn capture_abilities(
         return Ok(None);
     };
     let read = world.get::<ReadAbilities>(player).copied();
-    let derived = ClientboundPlayerAbilities::new(
-        mcrs_minecraft_game_mode::Abilities::new(mode.0),
-        mcrs_minecraft_game_mode::flies(mode.0, flying.0),
-    );
+    let derived = ClientboundPlayerAbilities::new(mode.0, flying.0);
     let read_abilities = read.map_or_else(Abilities::default, |read| read.abilities);
     let mayfly = match read {
         Some(read) if read.mode == Some(mode.0) => read_abilities.mayfly || derived.may_fly,

@@ -36,6 +36,14 @@ pub struct Arrival {
     pub look: Look,
     pub flags: PositionFlags,
     pub look_at: Option<ClientboundPlayerLookAt>,
+    pub level_load: LevelLoad,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LevelLoad {
+    #[default]
+    Kept,
+    Starts,
 }
 
 impl Arrival {
@@ -46,6 +54,7 @@ impl Arrival {
             look: transform.rotation.into(),
             flags: PositionFlags::default(),
             look_at: None,
+            level_load: LevelLoad::Kept,
         }
     }
 
