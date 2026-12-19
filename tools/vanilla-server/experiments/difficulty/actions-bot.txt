@@ -1,0 +1,5 @@
+8 change_difficulty 02
+10 lock_difficulty 01
+12 change_difficulty 03
+26 lock_difficulty 00
+28 lock_difficulty 01

@@ -1,0 +1,413 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join-a",
+      "observed": "joined"
+    },
+    {
+      "id": "join-b",
+      "observed": "joined"
+    },
+    {
+      "id": "console-no-entity",
+      "observed": {
+        "console": {
+          "output": [
+            "An entity is required to run this command here"
+          ]
+        }
+      }
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Killed 3 entities",
+            "Game rule immediate_respawn is already set to false",
+            "Summoned new Pig",
+            "Summoned new Marker"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.difficulty.success",
+                    "with": [
+                      {
+                        "translate": "options.difficulty.peaceful"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.multiple",
+                    "with": [
+                      3
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.marker",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:marker",
+                          "uuid": [
+                            5,
+                            6,
+                            7,
+                            8
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.marker"
+                          }
+                        },
+                        "insertion": "00000005-0000-0006-0000-000700000008"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pig-twice",
+      "observed": {
+        "console": {
+          "output": [
+            "Killed Pig",
+            "No entity was found",
+            "Killed Pig",
+            "Test passed. Count: 1"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "marker-twice",
+      "observed": {
+        "console": {
+          "output": [
+            "Killed Marker",
+            "No entity was found",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.marker",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:marker",
+                          "uuid": [
+                            5,
+                            6,
+                            7,
+                            8
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.marker"
+                          }
+                        },
+                        "insertion": "00000005-0000-0006-0000-000700000008"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dead-player",
+      "observed": {
+        "console": {
+          "output": [
+            "killbprobe was killed",
+            "Killed killbprobe",
+            "Test passed. Count: 2",
+            "Test passed. Count: 1",
+            "Killed killbprobe",
+            "No entity was found"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "death.attack.genericKill",
+                "with": [
+                  {
+                    "text": "killbprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell killbprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        893274195,
+                        -2069678993,
+                        -1821484266,
+                        -1065696320
+                      ],
+                      "name": "killbprobe"
+                    },
+                    "insertion": "killbprobe"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "text": "killbprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell killbprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            893274195,
+                            -2069678993,
+                            -1821484266,
+                            -1065696320
+                          ],
+                          "name": "killbprobe"
+                        },
+                        "insertion": "killbprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "text": "killbprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell killbprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            893274195,
+                            -2069678993,
+                            -1821484266,
+                            -1065696320
+                          ],
+                          "name": "killbprobe"
+                        },
+                        "insertion": "killbprobe"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killbprobe",
+              "text": {
+                "translate": "death.attack.genericKill",
+                "with": [
+                  {
+                    "text": "killbprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell killbprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        893274195,
+                        -2069678993,
+                        -1821484266,
+                        -1065696320
+                      ],
+                      "name": "killbprobe"
+                    },
+                    "insertion": "killbprobe"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

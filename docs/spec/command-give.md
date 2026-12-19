@@ -215,15 +215,24 @@ A row with no position gives one red `system_chat` packet and no `command.contex
 | `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` | none |
 | `Stone` | `argument.item.id.invalid` with `minecraft:` | before `Stone` |
 | `minecraft:` | `argument.item.id.invalid` with `minecraft:` | before `minecraft:` |
+| `Minecraft:stone` | `argument.item.id.invalid` with `minecraft:` | before `Minecraft:stone` |
+| `minecraft:Stone` | `argument.item.id.invalid` with `minecraft:` | before `minecraft:Stone` |
+| `stoneX` | `command.expected.separator` | `stone` |
+| `minecraft:stoneX` | `command.expected.separator` | `minecraft:stone` |
+| `stone[damageX=1]` | `parsing.expected` with `=` | `stone[damage` |
 | `stone [damage=1]` | `parsing.int.expected`: `[` starts the `<count>` argument | `stone ` |
 | `stone[damage=1]x` | `command.expected.separator` | `stone[damage=1]` |
 | `stone[damage=1]]` | `command.expected.separator` | `stone[damage=1]` |
 
 A component type that the saved form does not have is an unknown component, also in a removal entry.
 `minecraft:creative_slot_lock` and `minecraft:map_post_processing` are two such types.
-An identifier with an upper-case letter ends before that letter, so its path is empty.
+An identifier ends before the first character that is not an identifier character
+(`argument-resource.md`, ARG-RES-001). An upper-case letter is such a character. When the
+identifier before it is empty or ends with `:`, its path is empty, and no item has that
+identifier. When the identifier before it names an item, the item argument ends there, and the
+next character is not a separator.
 
-- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`).
+- **Provenance**: `black_box_confirmed` (`give_item_form.json`, one step for each row: `open-bracket`, `no-equals`, `no-value`, `no-close`, `comma-at-end`, `comma-before-close`, `comma-space-before-close`, `spaces`, `removal-absent`, `only-comma`, `only-space`, `upper-component`, `removal-unknown`, `transient`, `transient-removal`, `no-comma`, `repeated-value`, `repeated-mixed`, `repeated-removal`, `upper-item`, `empty-path`, `space-before-bracket`, `trailing-text`, `double-close`; `identifier_case.json`: `namespace-upper-first`, `path-upper-after-namespace`, `path-upper-after-prefix`, `namespaced-path-upper-after-prefix`, `component-upper-after-prefix`).
 - **Kind**: `client agreement`.
 - **Confidence**: high.
 

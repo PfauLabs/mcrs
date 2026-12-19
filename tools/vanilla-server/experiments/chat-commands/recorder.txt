@@ -1,0 +1,14 @@
+auto 20
+0 none 0 0
+chat 400 /msg Watcher hello
+chat 460 /tell Watcher via tell
+chat 520 /w Watcher via w
+chat 580 /msg Watcher x @e[ y
+chat 640 /me waves
+chat 700 /me sees @a
+chat 760 /msg Recorder self
+chat 1100 /msg Watcher hi @s
+chat 1160 /me sees @a
+chat 1220 /msg @a to all
+chat 1280 /execute as Watcher run msg Recorder via execute
+1500 leave

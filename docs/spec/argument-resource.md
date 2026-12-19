@@ -51,17 +51,24 @@ The labels of `registry.md`, section 0.3, apply.
 | Text at cursor | Result |
 |----------------|--------|
 | `stone` | `minecraft:stone` |
+| `stoneX` | `minecraft:stone`, cursor before `X`: `X` is not an identifier character |
 | `Stone` | `minecraft:` with an empty path: `S` is not an identifier character, so the run is empty |
 | `a:b:c` | `argument.id.invalid` at the start |
 | `:x` | `minecraft:x` |
 | `stone[x]` | `minecraft:stone`, cursor before `[` |
 
   An empty run is the valid identifier `minecraft:` with an empty path. The next step of the
-  parser then decides: `Stone` fails with `dispatcher_expected_argument_separator`.
+  parser then decides. For the identifier argument of `bossbar add`, the next step expects a
+  separator. Thus `bossbar add abX "X"` fails with `command.expected.separator` before `X`, and
+  `bossbar add Ab "X"` fails with `command.expected.separator` before `A`. The item argument
+  checks the identifier against the item registry (`command-give.md`, CMD-GIVE-014).
 
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
-operator, send `bossbar add a:b:c "X"`. The reply has `argument.id.invalid`, with the context at
-`a`. Send `bossbar add :x "X"`, then `bossbar list`: the list has `minecraft:x`.
+Provenance: `source_suggested_black_box_confirmed`. Kind: client agreement. Confidence: high.
+Experiment: the probe scenario `identifier_case.json`. As an operator, the steps send
+`bossbar add abX "X"`, `bossbar add Ab "X"`, `bossbar add a:b:c "X"` and `bossbar add :x "X"`,
+then `bossbar list`. The replies are `command.expected.separator` before `X`,
+`command.expected.separator` before `A`, `argument.id.invalid` before `a`, and
+`commands.bossbar.create.success`. The list has one bar, the bar of `:x`.
 
 ### ARG-RES-002: Suggest identifiers
 

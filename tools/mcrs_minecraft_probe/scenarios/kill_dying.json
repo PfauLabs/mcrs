@@ -1,0 +1,70 @@
+{
+  "target": {
+    "operators": [
+      "killaprobe"
+    ]
+  },
+  "steps": [
+    {
+      "id": "join-a",
+      "join": "killaprobe"
+    },
+    {
+      "id": "join-b",
+      "join": "killbprobe"
+    },
+    {
+      "id": "console-no-entity",
+      "console": {
+        "lines": [
+          "kill"
+        ]
+      }
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "kill @e[type=!player]",
+          "gamerule immediate_respawn false",
+          "summon minecraft:pig ~ ~ ~ {NoAI:1b,UUID:[I;1,2,3,4]}",
+          "summon minecraft:marker ~ ~ ~ {UUID:[I;5,6,7,8]}"
+        ]
+      }
+    },
+    {
+      "id": "pig-twice",
+      "console": {
+        "lines": [
+          "kill @e[type=minecraft:pig]",
+          "kill @e[type=minecraft:pig]",
+          "kill 00000001-0000-0002-0000-000300000004",
+          "execute if entity 00000001-0000-0002-0000-000300000004"
+        ]
+      }
+    },
+    {
+      "id": "marker-twice",
+      "console": {
+        "lines": [
+          "kill 00000005-0000-0006-0000-000700000008",
+          "kill 00000005-0000-0006-0000-000700000008",
+          "kill @e[type=minecraft:marker]"
+        ]
+      }
+    },
+    {
+      "id": "dead-player",
+      "console": {
+        "lines": [
+          "kill killbprobe",
+          "execute if entity @a",
+          "execute if entity @e[type=minecraft:player]",
+          "kill killbprobe",
+          "kill @e[type=minecraft:player,name=killbprobe]"
+        ]
+      }
+    }
+  ]
+}

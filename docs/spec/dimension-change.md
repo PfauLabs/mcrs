@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Packets | PLAY, clientbound: `respawn` 85, `change_difficulty` 11, `entity_event` 35, `commands` 17, `player_position` 74, `set_chunk_cache_center` 97, `player_abilities` 66, `initialize_border` 45, `set_time` 116, `set_default_spawn_position` 100, `game_event` 40, `ticking_state` 131, `ticking_step` 132, `container_set_content` 19, `set_held_slot` 108, `update_mob_effect` 136, `post_effects` 84, `set_health` 107, `set_experience` 106, `remove_entities` 79 |
+| Packets | PLAY, clientbound: `respawn` 85, `change_difficulty` 11, `entity_event` 35, `commands` 17, `player_position` 74, `set_chunk_cache_center` 97, `player_abilities` 66, `initialize_border` 45, `set_time` 116, `set_default_spawn_position` 100, `game_event` 40, `ticking_state` 131, `ticking_step` 132, `container_set_content` 19, `set_held_slot` 108, `update_mob_effect` 136, `post_effects` 84, `set_health` 107, `set_experience` 106, `remove_entities` 79, `waypoint` 142, `system_chat` 125, `chunk_batch_start` 13, `add_entity` 1, `set_entity_data` 102, `set_camera` 96, `update_advancements` 134 |
 
 Version: see `assets/minecraft/version.json`. Source of the packet ids:
 `assets/mcrs/reports/packets.json`.
@@ -28,8 +28,8 @@ prescribe an architecture.
 - **Camera**: the entity through which a player sees the world. A spectator can take another
   entity as its camera.
 - **Network id**: the integer id of an entity on the wire.
-- Provenance labels: `registry.md`, section 0.3. ID prefix: `DIM-CHG`. None of the experiments
-  has been run.
+- Provenance labels: `registry.md`, section 0.3. ID prefix: `DIM-CHG`. The experiments are in
+  section 3.
 
 ---
 
@@ -47,21 +47,29 @@ prescribe an architecture.
     (`argument-entity.md`, ARG-ENT-DEV-007). It is no longer in the list of the old dimension.
   - A command that holds the mover as its source entity still holds it after the change.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator
-in the Overworld, run `execute in minecraft:the_end run tp @s 0 100 0`. Then run
-`execute in minecraft:the_end if entity @a[distance=..5]`. The reply is
-`commands.execute.conditional.pass`. Run `list`: the order of the names does not change.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1: after the move, `entity_event` of DIM-CHG-003 carries the network id of
+the login. `list` gives the same order before and after. In the Nether, `@a` gives the mover
+first and `Obs`, which arrives later, after it; after `Obs` leaves and arrives again, the order
+is the same. The rule for a command that holds the mover is `design`: the mover is the same
+entity.
 
 ### DIM-CHG-002: Changes before the packets
 
 - **Behavior:** before the server sends the packets of DIM-CHG-003:
   1. A player that sleeps wakes up.
-  2. The camera of the player becomes the player.
-  3. The player leaves its vehicle.
+  2. The camera of the player becomes the player. The player receives `set_camera` with its
+     own network id before `respawn`.
+  3. The player leaves its vehicle. The vehicle stays in the old dimension.
+  4. Each passenger of the player dismounts. The passengers stay in the old dimension.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put a player in
-a boat. Run `execute in minecraft:the_nether run tp <player> 0 64 0`. The boat stays in the
-Overworld, and the player is in the Nether without a vehicle.
+Provenance: `source_suggested_black_box_confirmed` for items 2 and 3. Kind: semantic.
+Confidence: high. Experiment DIM-CHG-E1, part 5: the boat stays in the Overworld with no
+passenger, and the player is in the Nether. Experiment DIM-CHG-E2, part 3: the spectator mover
+receives `set_camera` with the pig, and later `set_camera` with its own id directly before
+`respawn`. Items 1 and 4 are `design`: a bed and a passenger do not move with the player. A
+command cannot put a passenger on a player (`ride` fails with
+`commands.ride.mount.failure.cant_ride_players`).
 
 ### DIM-CHG-003: Packets to the player, in order
 
@@ -88,19 +96,32 @@ Overworld, and the player is in the Nether without a vehicle.
 | 17 | `update_mob_effect` × n | one packet for each active effect of the player, without the blend flag |
 | 18 | `post_effects` | the list of post effects of the player |
 
+- Step 2 carries the fields of `difficulty.md`, DIFF-WIRE-001.
 - **Postconditions:**
-  - The packets of DIM-CHG-007 (chunks and entities) can come between step 6 and step 18 and
-    after step 18. Their position against steps 7 to 18 is free.
+  - Between step 4 and step 5, the mover can receive `remove_entities` for the entities of the
+    old dimension (DIM-CHG-007) and `waypoint` packets that untrack the waypoints of the old
+    dimension.
+  - Between step 6 and step 7, the mover can receive `waypoint` packets that track the waypoints
+    of the new dimension, and the `system_chat` of an advancement that the change completes
+    (DIM-CHG-005).
+  - After step 18, in the same tick, the mover receives the feedback of the command, then the
+    chunks of the new dimension (DIM-CHG-007), then the spawn packets of the entities of the new
+    dimension.
   - On its next tick, the mover receives `set_health` and `set_experience`, also when the
     values did not change. The server sends them because a dimension change marks the sent
-    values as unknown.
+    values as unknown. The mover also receives `update_advancements`.
   - The server does not send `forget_level_chunk` for the chunks of the old dimension. The
     client drops them when it reads `respawn`.
+  - The packets of these postconditions are of the kind unspecified for their count. A parity
+    test compares steps 1 to 18, and the position of each group against these steps.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: as an operator in
-the Overworld with the effect `speed`, capture the packets of
-`execute in minecraft:the_nether run tp @s 0 64 0`. Compare the order with the table. Confirm
-that one `update_mob_effect` arrives and that no `forget_level_chunk` arrives.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
+DIM-CHG-E1, parts 1, 4 and 5: steps 1 to 18 arrive in this order in one tick, with one
+`update_mob_effect` for the effect `speed`. Step 2 is `03 00`, step 3 is the event 28 for the
+permission level 4, step 13 is the rate 20.0 and not frozen, and step 14 is 0. Part 4 adds the
+three `game_event` packets of step 11 in the rain. The groups of the postconditions arrive at
+the stated places, and no `forget_level_chunk` arrives. Experiment DIM-CHG-E2: with no effect,
+step 17 is absent.
 
 ### DIM-CHG-004: The `respawn` packet
 
@@ -128,14 +149,18 @@ that one `update_mob_effect` arrives and that no `forget_level_chunk` arrives.
 - **Edge cases:** the fields before the data to keep are the same fields, in the same order, as
   the spawn information of the `login` packet of the PLAY state.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: capture the
-`respawn` packet of the experiment of DIM-CHG-003. Decode it with the table. The dimension is
-`minecraft:the_nether`, and the data to keep is 3.
+Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high. Experiment
+DIM-CHG-E1: the Nether `respawn` has the dimension type 3, `minecraft:the_nether`, the game
+mode 1, the previous game mode 0, flat true, no death location, the cooldown 0, the sea level
+32 and the data to keep 3. The Overworld `respawn` has the type 0 and the sea level -63. The
+spectator of part 5 receives the game mode 3 and the previous game mode 2.
 
 ### DIM-CHG-005: State that the dimension change sets
 
 - **Behavior:**
-  - The player stops the use of its item.
+  - The player stops the use of its item. On the next tick, the mover and the observers in the
+    new dimension receive `set_entity_data` that clears the use. A spawn packet of the change
+    tick can still carry the use; that value is of the kind unspecified.
   - When the old dimension is `minecraft:overworld` and the new dimension is
     `minecraft:the_nether`, the server notes the old position as the Nether entry position.
   - The criterion trigger `minecraft:changed_dimension` fires with the old and the new
@@ -149,9 +174,13 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: capt
 - **Postconditions:** a teleport does not start a new wait for the client to load. The server
   does not wait for the `player_loaded` packet after a dimension change by teleport.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in a new world,
-as an operator, run `execute in minecraft:the_nether run tp @s 0 64 0`. The advancement
-`minecraft:story/enter_the_nether` becomes done.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1, part 1: `minecraft:story/enter_the_nether` becomes done. Experiment
+DIM-CHG-E2: part 1 shows the end of the use of a shield and the head yaw 90 in the spawn of the
+mover. Part 2 shows the Nether entry position: a return through the End to the Overworld
+7100 blocks away gives no `minecraft:nether/fast_travel`, and a return after a direct entry
+gives it. The wait for `player_loaded` is `design`: the bot of the experiment never sends that
+packet, and the server sends the packets of DIM-CHG-003 to it.
 
 ### DIM-CHG-006: What observers see
 
@@ -165,10 +194,10 @@ as an operator, run `execute in minecraft:the_nether run tp @s 0 64 0`. The adva
 - **Postconditions:** the server moves the mover from the entity tracking of the old dimension
   to that of the new dimension in the same tick.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with the players
-`A` and `B` near each other in the Overworld, run
-`execute in minecraft:the_nether run tp A 0 64 0`. `B` receives `remove_entities` with the id of
-`A`. `B` still sees `A` in the tab list.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1, part 1: `Obs` in the Overworld receives `remove_entities` with the id of
+the mover and no `player_info_update`. Experiment DIM-CHG-E2, part 1: `Obs` in the Nether
+receives `add_entity` of the mover in the change tick.
 
 ### DIM-CHG-007: Chunks and entities of the new dimension
 
@@ -187,12 +216,13 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
     `respawn`. These packets are of the kind unspecified: an implementation can send them or
     not, and a parity test must not compare them.
   - The client shows its load screen after event 13 of `game_event`. It hides the screen when
-    it has the chunk at its position.
+    it has the chunk at its position (`client-title-screen.md`).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in the
-Overworld, run `execute in minecraft:the_end run tp @s 5000 100 5000`, where no chunk exists.
-The player arrives at once, the load screen shows, and the chunks arrive in batches. The command
-result is 1.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1: the chunks arrive in a batch after step 18, and the spawn packets of
+the Nether pig follow. Experiment DIM-CHG-E2, part 2: the first move to the End, which no
+player has loaded, succeeds at once, and its chunks arrive in the same way. The screen of the
+client is a client agreement of `client-title-screen.md`.
 
 ### DIM-CHG-008: Spectators that watch the mover
 
@@ -200,9 +230,10 @@ result is 1.
   mover gets the same teleport. That player changes dimension with these rules. Then its camera
   becomes itself.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: player `B` in
-spectator mode takes `A` as its camera. Run `execute in minecraft:the_nether run tp A 0 64 0`.
-`B` also moves to the Nether at `0.5 64 0.5`, and `B` no longer spectates `A`.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1, part 5: `Obs` spectates the mover. `Obs` receives the packets of
+DIM-CHG-003 for the Nether, a second `player_position`, and `set_camera` with its own id. It
+ends at `0.5 64 0.5`.
 
 ---
 
@@ -228,18 +259,25 @@ spectator mode takes `A` as its camera. Run `execute in minecraft:the_nether run
   - A command that holds the mover as its source entity still holds the removed mover, not the
     new entity.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: summon a pig
-with the tag `p` in the Overworld. Run
-`execute in minecraft:the_nether run tp @e[tag=p,limit=1] 0 64 0`. A pig with the same UUID is
-in the Nether, and its network id differs.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIM-CHG-E1, part 3: the pig in the Nether has the same UUID and a new network id.
+Experiment DIM-CHG-E2, part 4: the chicken that rides a pig is in the Nether after the move,
+it rides the pig there, and no chicken stays in the Overworld. The failure for a type that
+cannot exist in the new dimension and the rule for a command that holds the mover are
+`design`.
 
 ---
 
-## 3. Unresolved
+## 3. Experiments
 
-- DIM-CHG-003: the position of the spawn packets of entities of the new dimension against steps
-  7 to 18 is not measured. Experiment: capture the packets of the experiment of DIM-CHG-003 with
-  a pig near the destination. Record where `add_entity` of the pig arrives.
-- DIM-CHG-001: the passengers of a player that changes dimension. These rules do not state
-  them. Experiment: put an entity on a player with a data pack or a mod, move the player to the
-  Nether, and record where the entity is.
+| Id | Tool | Inputs | Covers |
+|----|------|--------|--------|
+| DIM-CHG-E1 | `tools/vanilla-server/experiments/translation-776/run.sh` | `tools/vanilla-server/experiments/dimension-change/commands.txt` | DIM-CHG-001 to DIM-CHG-009 |
+| DIM-CHG-E2 | the same | `commands-2.txt` and `actions-2.txt` of the same folder | DIM-CHG-002, DIM-CHG-003, DIM-CHG-005 to DIM-CHG-007, DIM-CHG-009 |
+
+The README of `tools/vanilla-server/experiments/dimension-change/` states the parts of each
+experiment and the command line.
+
+## 4. Unresolved
+
+None.

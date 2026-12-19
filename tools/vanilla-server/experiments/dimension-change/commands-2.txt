@@ -1,0 +1,44 @@
+# Console lines for ../translation-776/run.sh 26.4 with OBSERVER=60, BOT_SECONDS=50 and the
+# actions of actions-2.txt. The observer "Obs" waits in the Nether. The bot "Bot" joins as an
+# operator with a shield and starts to use it 7 seconds after its login.
+forceload add -16 -16 16 16
+execute in minecraft:the_nether run forceload add -16 -16 16 16
+execute in minecraft:the_nether run fill -4 63 -4 4 70 4 minecraft:air
+summon minecraft:pig 2 -60 2 {NoAI:1b,Tags:["s"]}
+summon minecraft:pig 4 -60 4 {NoAI:1b,Tags:["r"],Passengers:[{id:"minecraft:chicken",NoAI:1b,Tags:["c"]}]}
+execute in minecraft:the_nether run tp Obs 2 64 2
+WAIT 3
+JOIN
+op Bot
+give Bot minecraft:shield
+WAIT 8
+# 1. Bot uses its shield and moves to the Nether with the yaw 90.
+execute in minecraft:the_nether run tp Bot 0 64 0 90 0
+WAIT 3
+# 2. The Nether entry position. A move to the End clears it, so the first return to the
+#    Overworld 7100 blocks away gives no advancement. The second return does.
+execute in minecraft:the_end run tp Bot 0 100 0
+WAIT 2
+execute in minecraft:the_nether run tp Bot 0 64 0
+WAIT 2
+execute in minecraft:overworld run tp Bot 7100 -60 0
+WAIT 2
+execute if entity @a[name=Bot,advancements={minecraft:nether/fast_travel=true}]
+execute in minecraft:the_nether run tp Bot 0 64 0
+WAIT 2
+execute in minecraft:overworld run tp Bot 0 -60 0
+WAIT 2
+execute if entity @a[name=Bot,advancements={minecraft:nether/fast_travel=true}]
+# 3. Bot is a spectator with the pig as its camera, and moves to the Nether.
+gamemode spectator Bot
+spectate @e[type=minecraft:pig,tag=s,limit=1] Bot
+WAIT 2
+execute in minecraft:the_nether run tp Bot 0 64 0
+WAIT 3
+# 4. A pig with a chicken as its passenger moves to the Nether.
+execute in minecraft:the_nether run tp @e[type=minecraft:pig,tag=r,limit=1] 0 64 3
+WAIT 2
+execute in minecraft:the_nether if entity @e[tag=c,distance=0..]
+execute in minecraft:the_nether run data get entity @e[tag=r,limit=1,distance=0..] Passengers[0].id
+execute in minecraft:overworld if entity @e[tag=c,distance=0..]
+WAIT 2

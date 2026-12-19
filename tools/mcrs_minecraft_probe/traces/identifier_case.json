@@ -1,0 +1,499 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "join",
+      "observed": "joined"
+    },
+    {
+      "id": "path-upper-after-prefix",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.expected.separator"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "e @s stone",
+                    {
+                      "text": "X",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s stoneX"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "namespaced-path-upper-after-prefix",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.expected.separator"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "raft:stone",
+                    {
+                      "text": "X",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s minecraft:stoneX"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "path-upper-first",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.item.id.invalid",
+                  "with": [
+                    "minecraft:"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "give @s ",
+                    {
+                      "text": "Stone",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s Stone"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "namespace-upper-first",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.item.id.invalid",
+                  "with": [
+                    "minecraft:"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "give @s ",
+                    {
+                      "text": "Minecraft:stone",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s Minecraft:stone"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "path-upper-after-namespace",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.item.id.invalid",
+                  "with": [
+                    "minecraft:"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "give @s ",
+                    {
+                      "text": "minecraft:Stone",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s minecraft:Stone"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "component-upper-after-prefix",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "parsing.expected",
+                  "with": [
+                    "="
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "one[damage",
+                    {
+                      "text": "X=1]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s stone[damageX=1]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "bossbar-upper-after-prefix",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.expected.separator"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "bar add ab",
+                    {
+                      "text": "X \"X\"",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/bossbar add abX \"X\""
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "bossbar-upper-first",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.expected.separator"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ssbar add ",
+                    {
+                      "text": "Ab \"X\"",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/bossbar add Ab \"X\""
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "bossbar-two-separators",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.id.invalid"
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ssbar add ",
+                    {
+                      "text": "a:b:c \"X\"",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/bossbar add a:b:c \"X\""
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "bossbar-empty-namespace",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.bossbar.create.success",
+              "with": [
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    "X"
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_text",
+                    "value": "minecraft:x"
+                  },
+                  "insertion": "minecraft:x"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "bossbar-list",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.bossbar.list.bars.some",
+              "with": [
+                1,
+                {
+                  "translate": "chat.square_brackets",
+                  "with": [
+                    "X"
+                  ],
+                  "color": "white",
+                  "hover_event": {
+                    "action": "show_text",
+                    "value": "minecraft:x"
+                  },
+                  "insertion": "minecraft:x"
+                }
+              ]
+            }
+          ],
+          "disconnects": []
+        }
+      }
+    }
+  ]
+}

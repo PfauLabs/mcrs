@@ -1,0 +1,90 @@
+{
+  "target": {
+    "operators": [
+      "idcaseprobe"
+    ]
+  },
+  "steps": [
+    {
+      "id": "join",
+      "join": "idcaseprobe"
+    },
+    {
+      "id": "path-upper-after-prefix",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s stoneX"
+      }
+    },
+    {
+      "id": "namespaced-path-upper-after-prefix",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s minecraft:stoneX"
+      }
+    },
+    {
+      "id": "path-upper-first",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s Stone"
+      }
+    },
+    {
+      "id": "namespace-upper-first",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s Minecraft:stone"
+      }
+    },
+    {
+      "id": "path-upper-after-namespace",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s minecraft:Stone"
+      }
+    },
+    {
+      "id": "component-upper-after-prefix",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "give @s stone[damageX=1]"
+      }
+    },
+    {
+      "id": "bossbar-upper-after-prefix",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "bossbar add abX \"X\""
+      }
+    },
+    {
+      "id": "bossbar-upper-first",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "bossbar add Ab \"X\""
+      }
+    },
+    {
+      "id": "bossbar-two-separators",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "bossbar add a:b:c \"X\""
+      }
+    },
+    {
+      "id": "bossbar-empty-namespace",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "bossbar add :x \"X\""
+      }
+    },
+    {
+      "id": "bossbar-list",
+      "command": {
+        "client": "idcaseprobe",
+        "line": "bossbar list"
+      }
+    }
+  ]
+}

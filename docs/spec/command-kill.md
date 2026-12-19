@@ -32,7 +32,7 @@ kill                                     require command_level gamemasters; exec
 └── <targets: minecraft:entity>          executable; entities (0x00)
 ```
 
-The permission is PERM-LEVEL-001, level `gamemasters`. `ARG-ENT-001` to `ARG-ENT-021` state the
+The permission is PERM-LEVEL-001, level `gamemasters`. `ARG-ENT-001` to `ARG-ENT-023` state the
 argument.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: high. Experiment: run `dumpReports`
@@ -45,13 +45,23 @@ Provenance: `source_suggested`. Kind: wire. Confidence: high. Experiment: run `d
 - `kill <targets>` kills each entity that the selector finds, in the order of the selector. If it
   finds none, the command fails with `argument.entity.notfound.entity` (ARG-ENT-016).
 
-An entity selector does not find an entity in the dying state (`entity-damage.md`, DMG-DTH-004).
-Thus a second `kill @e[type=pig]` in the 20 ticks after the first finds no pig, and fails.
+A kill does not remove a living entity at once. It stays in the dying state
+(`entity-damage.md`, DMG-DTH-004) and stays a candidate of a selector (`argument-entity.md`,
+ARG-ENT-022). Thus the selector type decides if a second `kill` finds it:
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: from the server
-console, run `kill`. It fails with `permissions.requires.entity`. Then run
-`kill @e[type=pig]` two times in the same tick. The second fails with
-`argument.entity.notfound.entity`.
+- `@e` and `@n` do not find a living entity in the dying state, because only they have the
+  alive test (ARG-ENT-023). Thus a second `kill @e[type=minecraft:pig]` in the 20 ticks after the
+  first finds no pig, and fails with `argument.entity.notfound.entity`.
+- A UUID selector, a name selector, `@a`, `@p`, `@r` and `@s` find it. `kill` counts it as a
+  victim and reports it (CMD-KILL-005), and the entity stays in the dying state. Thus a second
+  `kill` with the UUID of the pig succeeds, and a second `kill B` of a dead player `B` succeeds.
+- A kill removes an entity that is not a living entity at once (CMD-KILL-004). No selector
+  finds it after that, so a second `kill` of it fails with `argument.entity.notfound.entity`.
+
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment: `argument-entity.md`, experiment ARG-ENT-E4. Its step `console-no-entity` runs `kill`
+from the server console, and the reply is `permissions.requires.entity`. Its other steps show
+each item of the list.
 
 ### CMD-KILL-003: Kill a living entity
 

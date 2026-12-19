@@ -1,0 +1,54 @@
+# Console lines for ../translation-776/run.sh 26.4 with OBSERVER=80 and BOT_SECONDS=70. The
+# observer "Obs" joins first, then the bot "Bot" joins as an operator with one effect. The
+# answers of the console are in server/server.log, the packets in session.cap and observer.cap.
+difficulty hard
+forceload add -16 -16 16 16
+execute in minecraft:the_nether run forceload add -16 -16 16 16
+execute in minecraft:the_nether run fill -4 63 -4 4 70 4 minecraft:air
+execute in minecraft:the_nether run summon minecraft:pig 2 64 2 {NoAI:1b,Tags:["dimchg"]}
+summon minecraft:pig 1 -60 1 {NoAI:1b,Tags:["p"]}
+summon minecraft:oak_boat 0 -60 3 {Tags:["b"]}
+WAIT 3
+JOIN
+op Bot
+effect give Bot minecraft:speed 1000 0
+WAIT 3
+# 1. Bot moves to the Nether. Obs stays in the Overworld near the old position.
+execute in minecraft:the_nether run tp Bot 0 64 0
+WAIT 3
+execute if entity @a[name=Bot,advancements={minecraft:story/enter_the_nether=true}]
+list
+# 2. The player list of the Nether: Obs arrives after Bot, leaves, and arrives again.
+execute in minecraft:the_nether run tp Obs 1 64 0
+WAIT 2
+execute in minecraft:the_nether positioned 0 64 0 run say A @a[distance=..50]
+execute in minecraft:overworld run tp Obs 0 -60 0
+WAIT 2
+execute in minecraft:the_nether run tp Obs 1 64 0
+WAIT 2
+execute in minecraft:the_nether positioned 0 64 0 run say B @a[distance=..50]
+list
+# 3. A pig changes dimension.
+data get entity @e[tag=p,limit=1] UUID
+execute in minecraft:the_nether run tp @e[tag=p,limit=1] 0 64 1
+WAIT 2
+data get entity @e[tag=p,limit=1] UUID
+execute in minecraft:the_nether if entity @e[tag=p,distance=0..]
+# 4. Bot moves back to the Overworld while it rains there.
+weather rain
+WAIT 2
+execute in minecraft:overworld run tp Bot 4 -60 4
+WAIT 3
+# 5. Bot rides a boat, and Obs spectates Bot. Bot moves to the Nether.
+execute in minecraft:overworld run tp Obs 0 -60 0
+ride Bot mount @e[type=minecraft:oak_boat,tag=b,limit=1]
+gamemode spectator Obs
+spectate Bot Obs
+WAIT 3
+execute in minecraft:the_nether run tp Bot 0 64 0
+WAIT 3
+data get entity @e[type=minecraft:oak_boat,tag=b,limit=1] Passengers
+execute in minecraft:overworld if entity @e[type=minecraft:oak_boat,tag=b,distance=0..]
+execute in minecraft:the_nether if entity @a[name=Obs,distance=0..]
+execute in minecraft:the_nether if entity @a[name=Bot,distance=0..]
+WAIT 3

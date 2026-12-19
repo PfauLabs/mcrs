@@ -1,0 +1,486 @@
+{
+  "target": {
+    "operators": [
+      "chatownerprobe",
+      "chatadminprobe",
+      "chatgmprobe"
+    ],
+    "operator_levels": {
+      "chatownerprobe": 4,
+      "chatadminprobe": 3,
+      "chatgmprobe": 2
+    }
+  },
+  "observe": {
+    "commands": [
+      "msg",
+      "tell",
+      "w",
+      "me",
+      "tellraw",
+      "kick",
+      "stop"
+    ],
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-chatownerprobe",
+      "join": "chatownerprobe"
+    },
+    {
+      "id": "join-chatadminprobe",
+      "join": "chatadminprobe"
+    },
+    {
+      "id": "join-chatgmprobe",
+      "join": "chatgmprobe"
+    },
+    {
+      "id": "join-chatplainprobe",
+      "join": "chatplainprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "difficulty peaceful",
+          "kill @e[type=!player]",
+          "scoreboard objectives add chat_r dummy",
+          "scoreboard objectives add chat_s dummy",
+          "scoreboard players set chatgmprobe chat_r 5",
+          "scoreboard players set chatplainprobe chat_r 7",
+          "data modify storage mcrs:chat v set value {a:1,b:\"x\"}",
+          "data modify storage mcrs:chat t set value {text:\"inner\",color:\"red\"}",
+          "data modify storage mcrs:chat l set value [1,2,3]"
+        ]
+      }
+    },
+    {
+      "id": "msg-plain",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg chatgmprobe hello"
+      }
+    },
+    {
+      "id": "tell-plain",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "tell chatgmprobe hello"
+      }
+    },
+    {
+      "id": "w-plain",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "w chatgmprobe hello"
+      }
+    },
+    {
+      "id": "msg-plain-selector-text",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg chatgmprobe x @e[ y"
+      }
+    },
+    {
+      "id": "msg-plain-selector-target",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg @a hello"
+      }
+    },
+    {
+      "id": "msg-plain-unknown-target",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg nobodyprobe hello"
+      }
+    },
+    {
+      "id": "msg-plain-no-message",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg chatgmprobe"
+      }
+    },
+    {
+      "id": "msg-plain-self",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg chatplainprobe me"
+      }
+    },
+    {
+      "id": "msg-plain-too-long",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "msg chatgmprobe aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "msg-gm-selector-target",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "msg @a hello"
+      }
+    },
+    {
+      "id": "msg-gm-entities",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "msg @e hello"
+      }
+    },
+    {
+      "id": "msg-gm-selector-text",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "msg chatplainprobe hi @s"
+      }
+    },
+    {
+      "id": "msg-gm-selector-error",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "msg chatplainprobe hi @e[type=minecraft:nope]"
+      }
+    },
+    {
+      "id": "msg-gm-no-match",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "msg @a[name=nobodyprobe] hello"
+      }
+    },
+    {
+      "id": "msg-console",
+      "console": {
+        "lines": [
+          "msg chatplainprobe from console",
+          "execute store result score #m chat_r store success score #m chat_s run msg @a counted",
+          "scoreboard players get #m chat_r",
+          "scoreboard players get #m chat_s"
+        ]
+      }
+    },
+    {
+      "id": "me-plain",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "me waves"
+      }
+    },
+    {
+      "id": "me-plain-selector-text",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "me x @e[ y"
+      }
+    },
+    {
+      "id": "me-plain-no-action",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "me"
+      }
+    },
+    {
+      "id": "me-plain-too-long",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "me aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "me-gm-selector-text",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "me sees @a"
+      }
+    },
+    {
+      "id": "me-console",
+      "console": {
+        "lines": [
+          "me from console",
+          "execute store result score #me chat_r store success score #me chat_s run me counted",
+          "scoreboard players get #me chat_r",
+          "scoreboard players get #me chat_s"
+        ]
+      }
+    },
+    {
+      "id": "tellraw-plain-denied",
+      "command": {
+        "client": "chatplainprobe",
+        "line": "tellraw @s \"hi\""
+      }
+    },
+    {
+      "id": "tellraw-gm-string",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s \"hi\""
+      }
+    },
+    {
+      "id": "tellraw-gm-compound",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {text:\"a\",color:\"red\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-json-compound",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {\"text\":\"a\",\"bold\":true}"
+      }
+    },
+    {
+      "id": "tellraw-gm-list",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"a\",{text:\"b\"}]"
+      }
+    },
+    {
+      "id": "tellraw-gm-invalid-field",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {color:1}"
+      }
+    },
+    {
+      "id": "tellraw-gm-not-text",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s 1b"
+      }
+    },
+    {
+      "id": "tellraw-gm-bad-snbt",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {"
+      }
+    },
+    {
+      "id": "tellraw-gm-no-message",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s"
+      }
+    },
+    {
+      "id": "tellraw-gm-selector-all",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @a {selector:\"@s\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-selector-many",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {selector:\"@a[name=!chatownerprobe]\",separator:\" + \"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-selector-none",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{selector:\"@e[type=minecraft:warden]\"},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-star",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @a {score:{name:\"*\",objective:\"chat_r\"}}"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-self",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {score:{name:\"@s\",objective:\"chat_r\"}}"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-many",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {score:{name:\"@a\",objective:\"chat_r\"}}"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-no-entity",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{score:{name:\"@e[type=minecraft:warden]\",objective:\"chat_r\"}},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-missing-objective",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{score:{name:\"@s\",objective:\"nope\"}},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-score-missing-score",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{score:{name:\"#none\",objective:\"chat_r\"}},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-compound",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {nbt:\"v\",storage:\"mcrs:chat\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-list",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {nbt:\"l[]\",storage:\"mcrs:chat\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-list-separator",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {nbt:\"l[]\",storage:\"mcrs:chat\",separator:\"|\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-interpret",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {nbt:\"t\",storage:\"mcrs:chat\",interpret:true}"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-interpret-fail",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{nbt:\"v.a\",storage:\"mcrs:chat\",interpret:true},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-missing",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s [\"<\",{nbt:\"nope\",storage:\"mcrs:chat\"},\">\"]"
+      }
+    },
+    {
+      "id": "tellraw-gm-nbt-entity",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {nbt:\"Health\",entity:\"@s\"}"
+      }
+    },
+    {
+      "id": "tellraw-gm-translate-args",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @s {translate:\"chat.type.text\",with:[{selector:\"@s\"},{score:{name:\"@s\",objective:\"chat_r\"}}]}"
+      }
+    },
+    {
+      "id": "tellraw-gm-no-target",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @a[name=nobodyprobe] \"x\""
+      }
+    },
+    {
+      "id": "tellraw-gm-entities",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "tellraw @e \"x\""
+      }
+    },
+    {
+      "id": "tellraw-console",
+      "console": {
+        "lines": [
+          "tellraw @a {selector:\"@s\"}",
+          "tellraw @a [\"<\",{score:{name:\"*\",objective:\"chat_r\"}},\">\"]",
+          "execute store result score #t chat_r store success score #t chat_s run tellraw @a \"counted\"",
+          "scoreboard players get #t chat_r",
+          "scoreboard players get #t chat_s",
+          "execute store result score #t0 chat_r store success score #t0 chat_s run tellraw @a[name=nobodyprobe] \"none\"",
+          "scoreboard players get #t0 chat_r",
+          "scoreboard players get #t0 chat_s"
+        ]
+      }
+    },
+    {
+      "id": "kick-gm-denied",
+      "command": {
+        "client": "chatgmprobe",
+        "line": "kick chatplainprobe"
+      }
+    },
+    {
+      "id": "stop-admin-denied",
+      "command": {
+        "client": "chatadminprobe",
+        "line": "stop"
+      }
+    },
+    {
+      "id": "kick-admin-no-target",
+      "command": {
+        "client": "chatadminprobe",
+        "line": "kick nobodyprobe"
+      }
+    },
+    {
+      "id": "kick-admin-reason",
+      "command": {
+        "client": "chatadminprobe",
+        "line": "kick chatplainprobe go @s now"
+      }
+    },
+    {
+      "id": "rejoin-plain",
+      "join": "chatplainprobe"
+    },
+    {
+      "id": "kick-admin-default",
+      "command": {
+        "client": "chatadminprobe",
+        "line": "kick chatplainprobe"
+      }
+    },
+    {
+      "id": "rejoin-plain-2",
+      "join": "chatplainprobe"
+    },
+    {
+      "id": "kick-console",
+      "console": {
+        "lines": [
+          "execute store result score #k chat_r store success score #k chat_s run kick chatplainprobe from console",
+          "scoreboard players get #k chat_r",
+          "scoreboard players get #k chat_s"
+        ]
+      }
+    },
+    {
+      "id": "kick-admin-self",
+      "command": {
+        "client": "chatadminprobe",
+        "line": "kick @s bye"
+      }
+    }
+  ]
+}

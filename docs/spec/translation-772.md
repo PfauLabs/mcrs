@@ -369,7 +369,11 @@ Confidence: medium.
     `#minecraft:lightning_rods`. 772 has no tag of this name.
 - **Experiment, pack load:** the server of 1.21.8 loads pack 3. It rejects pack 4 with an unknown
   element name `target_entity`. The server of 1.21.10 knows the name. It rejects pack 4 because the
-  effect `minecraft:post_attack` gives no such entity.
+  effect `minecraft:post_attack` gives no such entity. Pack 4 for 1.21.10 declares the format 88
+  with `min_format` and `max_format` 88, as `registry.md`, REG-PACK, asks for a format above 81.
+  The server then logs no pack metadata error, and the registry error above stops the load. With
+  `pack_format` 88 alone, the server logs a pack metadata error for the missing `min_format` and
+  `max_format`, loads the pack (REG-PACK-005), and stops at the same registry error.
 - **Experiment, client join:** the client of 1.21.8 accepts the direct form of a sound key that
   only 773 has, and the tag of pack 5.
 
@@ -966,7 +970,8 @@ rule. Kind: wire. Confidence: high.
   2. `set_player_team` that adds the name of the NPC to the team of TR772-EMU-003.
   3. `add_entity` with the type `minecraft:player`, the UUID of the mannequin and the other fields
      of the source packet.
-  4. each held packet, in the order of the server, with the entity data of this rule.
+  4. each held packet other than that `add_entity`, in the order of the server, with the entity
+     data of this rule. The client thus receives one `add_entity` for the NPC.
 - **Profile of the NPC:** the id is the UUID of the mannequin. The name is `npc-` and the entity
   id in 8 lowercase hexadecimal digits. The properties are those of the profile of index 17.
 - **Name:** the character `-` is not valid in the name of an account. Thus no real player has the
@@ -976,14 +981,22 @@ rule. Kind: wire. Confidence: high.
 - **Same profile:** a value at index 17 that is equal to the kept profile changes nothing. A server
   of 773 sends the entity data of a new mannequin a second time, with the same profile.
 - **Change of the profile:** a new value at index 17 removes the NPC and spawns it again. The hop
-  sends `remove_entities`, `player_info_remove`, and then the spawn of this rule. It then sends
+  sends `remove_entities`, `player_info_remove`, and then steps 1 to 3 of the spawn. It then sends
   the last value of each entity data index and of each equipment slot that it keeps for the NPC.
+- **Position of a new spawn:** the `add_entity` of step 3 after a change of the profile has the
+  position, the yaw, the pitch and the head yaw that the client of 772 has for the NPC at that
+  time. The hop takes them from the `add_entity` and from each later packet of the server that
+  moves or turns the entity: `move_entity_pos`, `move_entity_pos_rot`, `move_entity_rot`,
+  `entity_position_sync`, `teleport_entity` and `rotate_head`. A relative move adds its delta to
+  the position that the hop keeps. The velocity of the new `add_entity` is zero. The other
+  fields are those of the source packet.
 - **Removal:** after `remove_entities` for the mannequin, the hop sends `player_info_remove` for
   the NPC. The entry of the player list stays until the entity is removed, because the client of
   772 takes the skin from it.
 - **Skin:** the client of 772 shows the skin of the textures property only when the property has a
   valid signature. Otherwise it shows the default skin of the UUID.
 - **Lost values:** the skin overrides of the profile, the description and the flag "immovable".
+  After a change of the profile, the velocity of the NPC until the next `set_entity_motion`.
 - **Experiment, server capture:** the mannequin of 1.21.10 has these values. Index 15 is the Byte
   0, the left hand. Index 16 is the Byte `0x7E`, with the cape hidden. Index 17 has the serializer
   36: a partial profile with the name `Steve`, no UUID, no properties and no skin overrides. Index
@@ -993,8 +1006,8 @@ rule. Kind: wire. Confidence: high.
   and the NPC has no delay.
 
 Provenance: `black_box_confirmed` (server capture) for the layouts, the partial profile and the
-bundle, `source_suggested` (TQ-05) for the skin, `design` for the emulation and for the partial
-profile. Reason: an owner decision shows a mannequin below 773 as a player NPC. A hop that waits
+bundle, `source_suggested` (TQ-05) for the skin, `design` for the emulation, for the partial
+profile, for the single `add_entity` and for the position of a new spawn. Reason: an owner decision shows a mannequin below 773 as a player NPC. A hop that waits
 for a service cannot keep the order of the packets, so it resolves no partial profile. Kind: semantic. Confidence: medium.
 
 ### TR772-EMU-003: Team of the NPCs

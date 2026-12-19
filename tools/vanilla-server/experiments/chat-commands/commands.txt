@@ -1,0 +1,13 @@
+difficulty peaceful
+gamerule spawn_mobs false
+kill @e[type=!minecraft:player]
+WAIT 2
+msg Recorder from console
+tell Recorder tell from console
+me from console
+execute as Watcher run msg Recorder as watcher
+execute as Watcher run me as watcher
+msg @a to all
+WAIT 30
+op Recorder
+WAIT 50

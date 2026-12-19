@@ -545,11 +545,12 @@ variant for SNBT. In SNBT, the saved stack is the same map in the syntax of `snb
 
 ### 6.2 The command form
 
-**STK-CMD-001** (`source_suggested`, client agreement). The command form states an item and a
-component patch. It has no count and no form for the empty stack. Its grammar is:
+**STK-CMD-001** (`source_suggested_black_box_confirmed`, client agreement). The command form
+states an item and a component patch. It has no count and no form for the empty stack. Its
+grammar is:
 
 ```
-form     = item [ "[" [ entry { "," entry } ] "]" ]
+form     = item [ "[" [ entry { "," entry } [ "," ] ] "]" ]
 entry    = type "=" value | "!" type
 ```
 
@@ -557,13 +558,26 @@ entry    = type "=" value | "!" type
 SNBT of the saved form of the component, as `snbt.md` states it. Whitespace can occur before and
 after each `entry`, `=` and `,`.
 
-**STK-CMD-002** (`source_suggested`, client agreement). An identifier without a namespace gets the
+**STK-CMD-002** (`source_suggested_black_box_confirmed`, client agreement). An identifier without a namespace gets the
 namespace `minecraft`. A `type "=" value` entry is a value entry. A `"!" type` entry is a removal
 entry.
 
-**STK-CMD-003** (`source_suggested`, client agreement). A `,` with no entry after it is an error.
+**STK-CMD-003** (`source_suggested_black_box_confirmed`, client agreement). The brackets and the
+`,` obey these rules:
 
-**STK-CMD-004** (`source_suggested`, client agreement). The parser gives these errors. Each error
+- `[]` is valid. It is the empty patch, so `stone[]` is equal to `stone`.
+- One `,` after the last entry is valid before `]`. Thus `stone[damage=1,]` and
+  `stone[damage=1 , ]` are equal to `stone[damage=1]`.
+- A `,` at the end of the input is an error: `arguments.item.component.expected`, at the end.
+- A `,` or whitespace directly after `[`, before an entry, is an error. `stone[,]` and
+  `stone[ ]` fail with `arguments.item.component.unknown` with `minecraft:`: the parser reads
+  an empty component type there.
+- Two entries without a `,` between them are an error: `parsing.expected` with `]`.
+
+The `give` command and the `item replace … with` command read the form with the same rules.
+`command-give.md`, CMD-GIVE-014, has the table of the texts, the errors and the positions.
+
+**STK-CMD-004** (`source_suggested_black_box_confirmed`, client agreement). The parser gives these errors. Each error
 is a translation key of the game.
 
 | Condition | Translation key |
@@ -584,6 +598,30 @@ command form does these checks, in this order:
 1. If `n` is larger than the maximum stack size of the result, the error is
    `arguments.item.overstacked`.
 2. If strict validation rejects the result, the error is `arguments.item.malformed`.
+
+**STK-CMD-007** (`source_suggested_black_box_confirmed`, semantic). The item `minecraft:air` is a
+valid `item` of the command form. The parser reads its patch with the rules of STK-CMD-001 to
+STK-CMD-004, so an unknown or malformed component is an error. The result is the empty stack
+(STK-EMP-001), with each patch entry dropped. The checks of STK-CMD-006 then apply to the empty
+stack:
+
+| Text, count | Result |
+|-------------|--------|
+| `minecraft:air`, 1 | the empty stack |
+| `minecraft:air[custom_name="x"]`, 1 | the empty stack; the slot that gets it becomes empty |
+| `minecraft:air`, 2 | `arguments.item.overstacked` with `minecraft:air` and 1 |
+| `minecraft:air[max_stack_size=5]`, 2 | `arguments.item.overstacked` with `minecraft:air` and 1 |
+| `minecraft:air[max_damage=10,max_stack_size=5]`, 1 | the empty stack; strict validation does not reject it |
+| `minecraft:air[damage=-1]`, 1 | `arguments.item.component.malformed` |
+| `minecraft:air[foo=1]`, 1 | `arguments.item.component.unknown` with `minecraft:foo` |
+
+`command-give.md`, CMD-GIVE-007, states what `give` does with the empty stack.
+
+Provenance of STK-CMD-001 to STK-CMD-004 and STK-CMD-007: the probe scenario
+`give_item_form.json`. Its steps cover each row of CMD-GIVE-014 for `give`. The steps
+`item-comma-before-close` and `item-comma-at-end` give the same results for `item replace`. The
+step `empty-patch` accepts `stone[]`. The step `air-form` runs the rows of the table of
+STK-CMD-007 from the console.
 
 
 ### 6.3 The wire stack
@@ -3908,8 +3946,6 @@ component. Most of them have the key `minecraft:default`.
   applies to both.
 - **Q9**: STK-SHP-002. The four integer component types are signed 32-bit integers in the game.
   Does this project keep 32 bits, or use a smaller type with a deviation as D3?
-- **U2**: STK-CMD-003. If `[]` is valid in the command form.
-- **U3**: the command form with the item `minecraft:air`.
 - **U4**: STK-SHP-042. What the vanilla client does with a hidden effect in the wire form of
   `minecraft:potion_contents`: it keeps the effect, drops it or fails.
 - **U5**: STK-TPL-009. A file holds a stack below its own root, for example in the inventory of a

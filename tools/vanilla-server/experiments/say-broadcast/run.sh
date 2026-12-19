@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+inputs=$(cd "${INPUTS:-$here}" && pwd)
 root=$(cd "$here/../../../.." && pwd)
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 [ "${MINECRAFT_EULA:-}" = true ] || { echo "set MINECRAFT_EULA=true" >&2; exit 3; }
-sport=25741 rport=25742 wport=25743
+base=${PORT_BASE:-25741}
+sport=$base rport=$((base + 1)) wport=$((base + 2))
 tee_bin="$root/target/release/mcrs_minecraft_client_recorder"
 [ -x "$tee_bin" ] || (cd "$root" && cargo build --release -p mcrs_minecraft_client_recorder)
 jar=$("$root/tools/vanilla-server/run.sh" fetch)
@@ -41,20 +43,20 @@ await_log "Done (" $server
 
 "$tee_bin" tee 127.0.0.1:$wport 127.0.0.1:$sport "$out/watcher.cap" >"$out/watcher-tee.out" 2>&1 & wtee=$!
 until grep -q "^connect the client" "$out/watcher-tee.out"; do sleep 1; done
-(cd "$root" && VANILLA_CLIENT_NAME=Watcher tools/vanilla-client/run.sh localhost:$wport "$here/watcher.txt" \
+(cd "$root" && VANILLA_CLIENT_NAME=Watcher tools/vanilla-client/run.sh localhost:$wport "$inputs/watcher.txt" \
     >"$out/watcher-client.out" 2>&1) & watcher=$!
 await_log "Watcher joined" $watcher
 
 "$tee_bin" tee 127.0.0.1:$rport 127.0.0.1:$sport "$out/recorder.cap" >"$out/recorder-tee.out" 2>&1 & rtee=$!
 until grep -q "^connect the client" "$out/recorder-tee.out"; do sleep 1; done
-(cd "$root" && VANILLA_CLIENT_NAME=Recorder tools/vanilla-client/run.sh localhost:$rport "$here/recorder.txt" \
+(cd "$root" && VANILLA_CLIENT_NAME=Recorder tools/vanilla-client/run.sh localhost:$rport "$inputs/recorder.txt" \
     >"$out/recorder-client.out" 2>&1) & recorder=$!
 await_log "Recorder joined" $recorder
 sleep 3
 
 while IFS= read -r c; do
     case "$c" in WAIT*) sleep "${c#WAIT }" ;; *) echo "$c" >in; sleep 1 ;; esac
-done <"$here/commands.txt"
+done <"$inputs/commands.txt"
 
 await_log "Recorder left the game" $recorder
 wait $rtee || true

@@ -420,7 +420,12 @@ wire. Confidence: high.
   These are the registries of TR773-CFG-002 with no form in 773 and the static registries of
   TR773-GEN-003 with no form in 773.
 - **Behavior:** each tag of each other registry keeps its name. Each entry maps by a join by key.
-  The down hop removes an entry with a source-only key. It does not put the substitute in the tag.
+  The down hop removes an entry whose key the client of 773 does not know: an entry of a static
+  registry that has a substitute, for example a block or an item that only 774 has. It does not
+  put the substitute in the tag.
+- **Kept entries:** a source-only entry of a synchronized registry stays in the session
+  (TR773-CFG-002). Thus it stays in each tag that holds it, with its id. `minecraft:lunge` stays in
+  the enchantment tags, and `minecraft:spear` stays in the damage type tags.
 - **Order:** the entries of a tag keep their order.
 - **Both states:** the rule applies to the update tags packet in CONFIGURATION and in PLAY.
 - **Names of 774:** the down hop keeps a tag name that 773 does not have, for example the item tag
@@ -443,7 +448,9 @@ wire. Confidence: high.
   these tags.
 
 Provenance: `black_box_confirmed` (server capture, body comparison) for the tags of each version
-and for the attributes. `design` for the entries and the added tags. Reason: the client of 773
+and for the attributes. `black_box_confirmed` (client decode) for the kept entries: the client of
+773 accepts `minecraft:lunge` in two enchantment tags and stays connected. `design` for the
+entries and the added tags. Reason: the client of 773
 predicts with the tags of its own entries, so a substitute must not change them. The names of the
 two added tags state a behaviour of the client: the water fog and the music. Kind: wire.
 Confidence: medium.
