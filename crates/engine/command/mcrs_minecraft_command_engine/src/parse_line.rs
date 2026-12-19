@@ -73,7 +73,9 @@ pub(crate) fn parse_line<S: CommandSet>(
             let entries = &signed.signed_arguments;
             let arguments = || signed_arguments_of::<S, _>(graph, &parse, stages);
             let entries_match = entries.is_empty()
-                || (entries.iter().all(|name| arguments().any(|argument| argument == name))
+                || (entries
+                    .iter()
+                    .all(|name| arguments().any(|argument| argument == name))
                     && arguments().all(|argument| entries.iter().any(|name| name == argument)));
             if !entries_match {
                 let refusal = Text::translate("chat.disabled.invalid_command_signature", vec![])

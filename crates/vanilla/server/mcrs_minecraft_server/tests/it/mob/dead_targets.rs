@@ -11,7 +11,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
 };
-use mcrs_minecraft_text::{Color, IntoText, TranslateArg};
+use mcrs_minecraft_text::{IntoText, TranslateArg};
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;

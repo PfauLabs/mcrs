@@ -45,7 +45,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientInformation,
 };
 use mcrs_minecraft_server::VanillaChatPlugin;
-use mcrs_minecraft_text::{Color, IntoText};
+use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
