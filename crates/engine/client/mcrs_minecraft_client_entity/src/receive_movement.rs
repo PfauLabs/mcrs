@@ -1,10 +1,11 @@
 use bevy_ecs::change_detection::{DetectChangesMut, Mut};
 use bevy_ecs::prelude::*;
 use bevy_ecs::query::QueryData;
+use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_engine_entity_motion::{OrbPlacement, OrbTarget};
+use mcrs_minecraft_engine_entity_motion::{OrbPlacement, OrbTarget, PendingBodies};
 use mcrs_minecraft_engine_entity_motion_state::{
     BodyRequest, BodyTeleport, BodyWrite, MotionState, RequestAttempt,
 };
@@ -45,7 +46,7 @@ fn relative_move(
     on_ground: bool,
     entities: &NetworkEntities,
     mut query: Query<'_, '_, MovedEntity>,
-    bodies: &mut MessageWriter<BodyRequest>,
+    bodies: &mut BodyRequests,
 ) {
     let Some(entity) = entities.get(network_id) else {
         return;
@@ -67,7 +68,7 @@ fn on_move_entity_pos(
     event: On<Received<ClientboundMoveEntityPos>>,
     entities: Res<NetworkEntities>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     if let Some(packet) = event.packet() {
         relative_move(
@@ -86,7 +87,7 @@ fn on_move_entity_pos_rot(
     event: On<Received<ClientboundMoveEntityPosRot>>,
     entities: Res<NetworkEntities>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     if let Some(packet) = event.packet() {
         let rotation = Rotation {
@@ -109,7 +110,7 @@ fn on_move_entity_rot(
     event: On<Received<ClientboundMoveEntityRot>>,
     entities: Res<NetworkEntities>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     if let Some(packet) = event.packet() {
         let rotation = Rotation {
@@ -139,7 +140,7 @@ fn on_position_sync(
     connections: Query<&JoinedGame>,
     mut living: Query<&mut Living>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -167,7 +168,7 @@ fn on_position_sync(
         yaw: packet.look.yaw,
         pitch: packet.look.pitch,
     };
-    let current = moved.current().position;
+    let current = moved.current(&bodies).position;
     if !in_ticking_area(columns.as_deref(), current) || snaps(current, end) {
         moved.snap(
             Placement::new(end, rotation.yaw, rotation.pitch),
@@ -185,7 +186,7 @@ fn on_teleport_entity(
     event: On<Received<ClientboundTeleportEntity>>,
     entities: Res<NetworkEntities>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -196,8 +197,8 @@ fn on_teleport_entity(
     let Ok(mut moved) = query.get_mut(entity) else {
         return;
     };
-    let current = moved.current();
-    let reference = moved.reference();
+    let current = moved.current(&bodies);
+    let reference = moved.reference(&bodies);
     let mut state = PlayerState::default();
     state.body.position = reference.position;
     state.body.velocity = moved.velocity();
@@ -249,7 +250,7 @@ fn on_set_entity_motion(
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     if let Some(packet) = event.packet() {
         apply_motion(
@@ -269,7 +270,7 @@ fn on_add_entity_motion(
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
     mut query: Query<MovedEntity>,
-    mut bodies: MessageWriter<BodyRequest>,
+    mut bodies: BodyRequests,
 ) {
     if let Some(packet) = event.packet() {
         apply_motion(
@@ -297,7 +298,7 @@ fn apply_motion(
     entities: &NetworkEntities,
     connections: &Query<&JoinedGame>,
     mut query: Query<MovedEntity>,
-    bodies: &mut MessageWriter<BodyRequest>,
+    bodies: &mut BodyRequests,
 ) {
     let Some(entity) = entities.get(network_id) else {
         return;
@@ -336,7 +337,7 @@ pub(crate) struct MovedEntity {
     entity: Entity,
     pub(crate) client: &'static ClientEntity,
     pub(crate) motion: &'static mut Motion,
-    simulated: Has<MotionState>,
+    body: Option<&'static MotionState>,
     orb: Option<&'static mut OrbTarget>,
     velocity: Option<&'static mut TrackedVelocity>,
 }
@@ -361,13 +362,22 @@ fn placement(orb: OrbPlacement) -> Placement {
     Placement::new(orb.position, orb.yaw, orb.pitch)
 }
 
+#[derive(SystemParam)]
+pub(crate) struct BodyRequests<'w> {
+    messages: MessageWriter<'w, BodyRequest>,
+    pending: ResMut<'w, PendingBodies>,
+}
+
 impl MovedEntityItem<'_, '_> {
     fn is_simulated(&self) -> bool {
-        self.simulated
+        self.body.is_some()
     }
 
-    fn request(&self, write: BodyWrite, bodies: &mut MessageWriter<BodyRequest>) {
-        bodies.write(BodyRequest {
+    fn request(&self, write: BodyWrite, bodies: &mut BodyRequests) {
+        if let Some(MotionState(state)) = self.body {
+            bodies.pending.push(self.entity, state.body, write);
+        }
+        bodies.messages.write(BodyRequest {
             target: self.entity,
             order: RequestOrder::Arrival,
             write,
@@ -375,35 +385,25 @@ impl MovedEntityItem<'_, '_> {
         });
     }
 
-    fn move_body(
-        &mut self,
-        position: DVec3,
-        write: BodyWrite,
-        bodies: &mut MessageWriter<BodyRequest>,
-    ) {
-        self.request(write, bodies);
-        set_field(
-            self.motion.reborrow(),
-            |motion| &mut motion.current.position,
-            position,
-        );
+    pub(crate) fn current(&self, bodies: &BodyRequests) -> Placement {
+        let current = self.motion.current;
+        self.body.map_or(current, |MotionState(state)| {
+            let body = bodies.pending.body(self.entity, state.body);
+            Placement::new(body.position, current.yaw, current.pitch)
+        })
     }
 
-    pub(crate) fn current(&self) -> Placement {
-        self.motion.current
-    }
-
-    pub(crate) fn reference(&self) -> Placement {
-        let current = self.current();
-        match (self.simulated, &self.orb) {
+    pub(crate) fn reference(&self, bodies: &BodyRequests) -> Placement {
+        let current = self.current(bodies);
+        match (self.is_simulated(), &self.orb) {
             (true, Some(orb)) => placement(orb.reference(orb_placement(current))),
             (true, None) => current,
             (false, _) => self.motion.interpolation.reference(current),
         }
     }
 
-    fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Rotation>) {
-        let current = orb_placement(self.current());
+    fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Rotation>, bodies: &BodyRequests) {
+        let current = orb_placement(self.current(bodies));
         if let Some(orb) = self.orb.as_mut() {
             let reference = orb.reference(current);
             let target = OrbPlacement {
@@ -432,14 +432,14 @@ impl MovedEntityItem<'_, '_> {
         &mut self,
         path: Option<PacketPath>,
         rotation: Option<Rotation>,
-        bodies: &mut MessageWriter<BodyRequest>,
+        bodies: &mut BodyRequests,
     ) {
         let end = path.as_ref().and_then(PacketPath::end);
-        match (self.simulated, self.orb.is_some()) {
-            (true, true) => self.start_orb(end, rotation),
+        match (self.is_simulated(), self.orb.is_some()) {
+            (true, true) => self.start_orb(end, rotation, bodies),
             (true, false) => {
                 if let Some(end) = end {
-                    self.move_body(end, BodyWrite::Position(end), bodies);
+                    self.request(BodyWrite::Position(end), bodies);
                 }
                 if let Some(rotation) = rotation {
                     self.set_rotation(rotation);
@@ -456,15 +456,15 @@ impl MovedEntityItem<'_, '_> {
         &mut self,
         placement: Placement,
         request: BodyTeleport,
-        bodies: &mut MessageWriter<BodyRequest>,
+        bodies: &mut BodyRequests,
     ) {
-        match (self.simulated, self.orb.is_some()) {
+        match (self.is_simulated(), self.orb.is_some()) {
             (true, true) => {
-                self.start_orb(Some(placement.position), Some(placement.rotation()));
+                self.start_orb(Some(placement.position), Some(placement.rotation()), bodies);
                 self.request(teleport_velocity(request), bodies);
             }
             (true, false) => {
-                self.move_body(placement.position, BodyWrite::Teleport(request), bodies);
+                self.request(BodyWrite::Teleport(request), bodies);
                 self.set_rotation(placement.rotation());
             }
             (false, _) => {
@@ -483,10 +483,10 @@ impl MovedEntityItem<'_, '_> {
         placement: Placement,
         previous_position: DVec3,
         body: BodyWrite,
-        bodies: &mut MessageWriter<BodyRequest>,
+        bodies: &mut BodyRequests,
     ) {
-        if self.simulated {
-            self.move_body(placement.position, body, bodies);
+        if self.is_simulated() {
+            self.request(body, bodies);
             self.set_rotation(placement.rotation());
         } else {
             set_field(
@@ -502,12 +502,8 @@ impl MovedEntityItem<'_, '_> {
         );
     }
 
-    pub(crate) fn set_on_ground(
-        &mut self,
-        on_ground: bool,
-        bodies: &mut MessageWriter<BodyRequest>,
-    ) {
-        if self.simulated {
+    pub(crate) fn set_on_ground(&mut self, on_ground: bool, bodies: &mut BodyRequests) {
+        if self.is_simulated() {
             self.request(BodyWrite::OnGround(on_ground), bodies);
         } else {
             set_field(

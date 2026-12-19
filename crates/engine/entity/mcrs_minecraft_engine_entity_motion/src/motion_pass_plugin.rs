@@ -20,12 +20,15 @@ use mcrs_minecraft_engine_tick::messages_pending;
 
 use crate::CrowdCandidates;
 use crate::Expired;
+use crate::PendingBodies;
 use crate::StirredTiles;
 use crate::body_grid_rebuild::rebuild_body_grid;
 use crate::body_grid_rebuild::rebuild_pending;
 use crate::body_requests::apply_body_requests;
 use crate::body_requests::apply_early_body_requests;
+use crate::body_requests::bodies_pending;
 use crate::body_requests::clear_movers;
+use crate::body_requests::clear_pending_bodies;
 use crate::body_requests::movers_listed;
 use crate::body_requests::sort_movers;
 use crate::motion_collection::MoverQueues;
@@ -122,11 +125,15 @@ pub struct BodyRequestPlugin;
 impl Plugin for BodyRequestPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Movers>();
+        app.init_resource::<PendingBodies>();
         app.add_message::<BodyRequest>();
         app.add_systems(
             Update,
-            apply_body_requests
-                .run_if(messages_pending::<BodyRequest>)
+            (
+                apply_body_requests.run_if(messages_pending::<BodyRequest>),
+                clear_pending_bodies.run_if(bodies_pending),
+            )
+                .chain()
                 .in_set(BodySet::ReceivedRequests),
         );
     }

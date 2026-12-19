@@ -10,6 +10,8 @@ mod orb_target;
 mod pass_queue;
 mod stirred_tiles;
 
+pub use body_requests::PendingBodies;
+pub use body_requests::pending_body;
 pub use crowd_candidates::CrowdCandidate;
 pub use crowd_candidates::CrowdCandidates;
 pub use expired::Expired;

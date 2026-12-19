@@ -1,4 +1,7 @@
+use bevy_ecs::entity::Entity;
+use bevy_ecs::entity::EntityHashMap;
 use bevy_ecs::message::Messages;
+use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
@@ -13,6 +16,7 @@ use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::apply_teleport;
 
@@ -88,27 +92,71 @@ fn apply_requests(
 }
 
 fn apply(state: &mut EntityState, orb: Option<&OrbTarget>, write: BodyWrite) {
-    match write {
-        BodyWrite::Position(position) => state.body.position = position,
-        BodyWrite::Velocity(velocity) => state.body.velocity = velocity,
-        BodyWrite::OnGround(on_ground) => state.body.flags.on_ground = on_ground,
-        BodyWrite::NoGravity(no_gravity) => state.no_gravity = no_gravity,
-        BodyWrite::Impulse(impulse) => state.body.velocity += impulse,
-        BodyWrite::Teleport(teleport) => {
+    match (write, orb) {
+        (BodyWrite::NoGravity(no_gravity), _) => state.no_gravity = no_gravity,
+        (BodyWrite::Teleport(teleport), Some(orb)) => {
             let current = OrbPlacement {
                 position: state.body.position,
                 ..OrbPlacement::default()
             };
-            let base = orb.map_or(current, |orb| orb.reference(current)).position;
+            let base = orb.reference(current).position;
             let moved = teleported(base, state.body.velocity, &teleport);
             state.body.position = moved.position;
             state.body.velocity = moved.velocity;
         }
+        (write, _) => state.body = pending_body(state.body, [write]),
+    }
+}
+
+#[must_use]
+pub fn pending_body(body: BodyState, writes: impl IntoIterator<Item = BodyWrite>) -> BodyState {
+    writes.into_iter().fold(body, written)
+}
+
+fn written(mut body: BodyState, write: BodyWrite) -> BodyState {
+    match write {
+        BodyWrite::Position(position) => body.position = position,
+        BodyWrite::Velocity(velocity) => body.velocity = velocity,
+        BodyWrite::OnGround(on_ground) => body.flags.on_ground = on_ground,
+        BodyWrite::NoGravity(_) => {}
+        BodyWrite::Impulse(impulse) => body.velocity += impulse,
+        BodyWrite::Teleport(teleport) => {
+            let moved = teleported(body.position, body.velocity, &teleport);
+            body.position = moved.position;
+            body.velocity = moved.velocity;
+        }
         BodyWrite::TeleportVelocity(teleport) => {
-            state.body.velocity =
-                teleported(state.body.position, state.body.velocity, &teleport).velocity;
+            body.velocity = teleported(body.position, body.velocity, &teleport).velocity;
         }
     }
+    body
+}
+
+#[derive(Resource, Debug, Default)]
+pub struct PendingBodies(EntityHashMap<BodyState>);
+
+impl PendingBodies {
+    #[must_use]
+    pub fn body(&self, target: Entity, stored: BodyState) -> BodyState {
+        self.0.get(&target).copied().unwrap_or(stored)
+    }
+
+    pub fn push(&mut self, target: Entity, stored: BodyState, write: BodyWrite) {
+        let body = pending_body(self.body(target, stored), [write]);
+        self.0.insert(target, body);
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+pub(crate) fn bodies_pending(pending: Res<PendingBodies>) -> bool {
+    !pending.is_empty()
+}
+
+pub(crate) fn clear_pending_bodies(mut pending: ResMut<PendingBodies>) {
+    pending.0.clear();
 }
 
 struct Teleported {
