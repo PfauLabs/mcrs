@@ -74,7 +74,7 @@ step 5 of #1114.
 |---|---|---|
 | `SwingAnimationKind` | 14: `protocol_clientbound`, `replication`, `replication_codec`, `engine_edge`, `engine_mob`, `engine_physics`, `engine_player`, `engine_player_flow`, `engine_player_swing`, `engine_entity_motion_replication`, `probe_trace`, `server`, `vanilla_block_place`, `vanilla_swing` | open question 2 |
 | `EquipmentSlot`, `EquipmentSlotGroup` | `client`, `entity_visual`, `entity_view`, `enchantment`, `predicate`, `loot_condition`, `loot_table`, `protocol_clientbound` | `item_equipment` of RFD 30, step 7 |
-| `MinMaxBounds` | `predicate`, `worldgen_structure` | `value_provider`. `item` only re-exports it today |
+| `NumericRange` | `predicate`, `worldgen_structure` | `value_provider`. `item` only re-exports it today |
 | `InstrumentValue`, `JukeboxSong` | `game_registries`, `registry_fixtures`, `client` | `instrument` |
 | `TrimMaterial`, `TrimPattern`, `TrimPatternRef` | `game_registries`, `item_model`, `protocol_clientbound` | `trim` |
 | `PaintingVariantValue` | `game_registries`, `registry_fixtures`, `creative_content` | `item`, as the flat file `painting_variant_value.rs` |

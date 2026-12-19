@@ -26,14 +26,15 @@ The maintainer decided these points on 2026-12-19:
 - A new layer 2 crate `mcrs_minecraft_selector` holds the parse of a selector. The selection of
   entities stays in layer 4. The permission check of a selector leaves the parse. The command
   argument does it.
-- `MinMaxBounds` moves to a home in layer 2. `mcrs_minecraft_entity_type_key` and
+- The range type of the data pack moves to `mcrs_minecraft_selector` in layer 2, with the name
+  `NumericRange`. `mcrs_minecraft_entity_type_key` and
   `mcrs_minecraft_static_registry` move to layer 2 for the check of `type=`.
 - The work has three pull requests, in the order of section "Migration".
 
 The text marks each other choice as "proposed". The agent made these choices:
 
 - the directories;
-- the home of `MinMaxBounds` and of the resource location token;
+- the home of `NumericRange` and of the resource location token;
 - the home of `pair_list`, and no move of `by_name`;
 - the public surface of the selector crate and the split of the error type.
 
@@ -83,7 +84,7 @@ Each statement says how it is known. The author read the code at commit `6145177
   - `read_identifier`, `SpannedIdentifier` and `ResourceError` of `mcrs_minecraft_command`;
   - `by_name` of `mcrs_minecraft_command_argument`, at one call;
   - the private module `pair_list.rs`;
-  - `MinMaxBounds` of `mcrs_minecraft_value_provider`, `EntityType`, `GameMode`,
+  - the range type of `mcrs_minecraft_value_provider`, `EntityType`, `GameMode`,
     `check_compound` of `mcrs_minecraft_snbt`, and `uuid`.
 
   Read in `crates/rules/command/mcrs_minecraft_command_argument_vanilla/src/entity/`.
@@ -105,9 +106,10 @@ Each statement says how it is known. The author read the code at commit `6145177
   `src/error.rs`.
 - `pair_list.rs` uses only the command reader and `mcrs_command_syntax`. The selector parse and
   the block argument use it. Read in the code.
-- `bounds.rs` of `mcrs_minecraft_value_provider` uses only `std`, `serde` and
-  `mcrs_minecraft_codec`. 16 files use `MinMaxBounds`. They are in 5 crates of layer 4 and in
-  the argument crate. Read with `grep -rln MinMaxBounds crates`.
+- `bounds.rs` of `mcrs_minecraft_value_provider` uses `std`, `serde`, `mcrs_minecraft_codec`
+  and `java_double` of `mcrs_minecraft_snbt`. `java_double` writes the bounds into the error
+  text of swapped bounds. 16 files use the range type. They are in 5 crates of layer 4 and in
+  the argument crate. Read with `grep -rln NumericRange crates`.
 - `mcrs_minecraft_codec`, `mcrs_minecraft_snbt`, `mcrs_minecraft_game_mode` and
   `mcrs_minecraft_entity_type_key` use `std`. Read in each `lib.rs`.
 - The block position parse is `BlockPosArgument`. It is generic over the source of a command.
@@ -276,15 +278,20 @@ Proposed, a home in layer 2 or layer 1 for each small item that the selector par
 
 | Item | Home before | Home after |
 |---|---|---|
-| `MinMaxBounds` and its codec, `bounds.rs` | `mcrs_minecraft_value_provider`, layer 4 | `mcrs_minecraft_codec`, layer 2 |
+| the range type and its codec, `bounds.rs`, as `NumericRange` in `numeric_range.rs` | `mcrs_minecraft_value_provider`, layer 4 | `mcrs_minecraft_selector`, layer 2 |
 | the list grammar `pair_list.rs` | `mcrs_minecraft_command_argument_vanilla`, private | the command reader, layer 2, public |
 | the character set of a resource location, and the read of the longest resource location at the start of a string | `mcrs_minecraft_command`, layer 4 | `mcrs_minecraft_resource`, layer 1 |
 
 The reasons:
 
-- `bounds.rs` uses only codec and serde. Codec already holds the numbers of the data pack, and its
-  `src/` goes from 13 to 14 entries. With the selector crate as the home, five crates of layer 4
-  depend on a grammar for a range of numbers.
+- `bounds.rs` uses codec, serde and `java_double` of snbt. Codec is below snbt, so codec cannot
+  hold the range type. The selector crate already uses snbt for `nbt=` and uses the range type.
+  Five crates of layer 4 then depend on the selector crate for a range of numbers.
+- `java_double`, `java_float` and `write_java_number` stay in snbt. The two first functions call
+  the third. A move to `mcrs_minecraft_numeric` gives snbt a dependency for one item, and
+  `mcrs_minecraft_vanilla_command` a dependency on snbt for one item.
+- The old name of the range type is the name of a class of the game. The new name is
+  `NumericRange`. `NumberRange` is already a type of the command tree and of the loot conditions.
 - `pair_list.rs` uses only the command reader and the syntax crate. The selector crate and the
   block argument use it, so it can no longer be private to one crate. This amends determination
   18 of RFD 15.
