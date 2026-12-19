@@ -504,9 +504,12 @@ writer must not write a value key and a removal key for one component type.
 
 
 **STK-SAV-006** (`source_suggested`, semantic). When a key of the patch is an error, the reader
-reports the error. The reader of a world file then gives the stack with the patch entries that
-decode. A reader that has no partial result gives no stack. A design note states which reader each
-caller uses.
+reports the error. The reader then does one of these:
+
+- A reader of a world file, such as a chunk, an entity file or the data of a player, gives the
+  stack with the patch entries that decode. It logs each error.
+- Each other reader, such as a command argument, a field of a data pack or a packet, refuses the
+  stack.
 
 **STK-SAV-007** (`source_suggested`, semantic). The reader of the saved stack does not do strict
 validation. The reader accepts a count larger than the maximum stack size, and a damage value
@@ -1315,7 +1318,9 @@ of the stack can change `a` or cancel the damage before step 1. Another document
 
 **STK-DMG-006** (`source_suggested`, semantic). When a stack breaks, its count decreases by 1. The
 operation reports that the stack broke, and reports the item. A stack with the count 1 thus
-becomes the empty stack.
+becomes the empty stack. When a stack with a count larger than 1 breaks, the remainder keeps its
+damage value. That value is equal to the maximum damage or larger, so the remainder is broken
+(STK-DMG-004). Thus each later damage amount above 0 breaks one more item (STK-DMG-005).
 
 **STK-DMG-007** (`source_suggested`, semantic). A second operation applies damage and never
 breaks the stack. It limits the new damage value to the range from 0 to the maximum damage minus
@@ -4008,11 +4013,6 @@ component. Most of them have the key `minecraft:default`.
 
 ## 10. Unresolved
 
-- **Q1**: STK-SAV-006. Which callers keep a stack whose patch has a bad key, and which drop the
-  stack? The owner decides if this project copies the reference for each caller.
-- **Q2**: STK-DMG-006. A stack with a count larger than 1 that breaks keeps a damage value equal
-  to the maximum damage. Strict validation prevents such a stack, but the saved reader does not.
-  Does this project copy the reference, or does the remainder get the damage value 0?
 - **Q10**: STK-SHP-062 and STK-SHP-069. The two component types have an inline case on the wire and
   no inline case in the saved form. The reader of `minecraft:painting/variant` gives a decode error
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,
