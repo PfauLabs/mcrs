@@ -23,7 +23,7 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn accept(listener: &TcpListener) -> anyhow::Result<Self> {
+    fn accept(listener: &TcpListener) -> anyhow::Result<Self> {
         let (stream, _) = listener.accept()?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         Ok(Self {
@@ -76,7 +76,7 @@ impl Server {
         }
     }
 
-    pub fn send(&mut self, packet: &(impl Encode + Packet)) -> anyhow::Result<()> {
+    fn send(&mut self, packet: &(impl Encode + Packet)) -> anyhow::Result<()> {
         let mut encoder = PacketEncoder::new();
         encoder.append_packet(packet, CompressionThreshold::default())?;
         self.stream.write_all(&encoder.take())?;

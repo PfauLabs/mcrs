@@ -963,16 +963,6 @@
     },
     {
       "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_fixtures::server::Server::accept",
-      "fingerprint": "e67191568ac47687"
-    },
-    {
-      "rule": "pub-without-workspace-user",
-      "key": "mcrs_minecraft_client_fixtures::server::Server::send",
-      "fingerprint": "3b412eed65ab6415"
-    },
-    {
-      "rule": "pub-without-workspace-user",
       "key": "mcrs_minecraft_client_ticks::error::ParseError",
       "fingerprint": "7246dea7bd1c2f62"
     },
