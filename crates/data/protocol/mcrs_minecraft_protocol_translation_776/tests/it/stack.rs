@@ -216,42 +216,44 @@ fn sherds_of_block_entity_data_go_up_as_four_present_id_only_sides() {
 #[test]
 fn a_trim_material_is_named_by_an_asset_in_776_and_by_a_palette_in_777() {
     let apple = |protocol| item(protocol, "minecraft:apple");
-    let pattern = var(1);
-    let material_776 = |asset: &str, map: Vec<u8>| {
-        [vec![0], text(asset), map, description(), pattern.clone()].concat()
-    };
-    let material_777 =
-        |palette: &str| [vec![0], text(palette), description(), pattern.clone()].concat();
     let darker = [var(1), text("minecraft:iron"), text("iron_darker")].concat();
-    for (asset, map) in [("iron", darker), ("amethyst", var(0))] {
-        let palette = format!("minecraft:trim/{asset}");
-        assert_eq!(
-            up(&stack_of(
-                apple(776),
-                &[(
-                    older::data_component_type::TRIM,
-                    material_776(asset, map.clone())
-                )],
-                &[]
-            )),
-            stack_of(
-                apple(777),
-                &[(newer::data_component_type::TRIM, material_777(&palette))],
-                &[]
-            )
-        );
-        assert_eq!(
-            down(&stack_of(
-                apple(777),
-                &[(newer::data_component_type::TRIM, material_777(&palette))],
-                &[]
-            )),
-            stack_of(
-                apple(776),
-                &[(older::data_component_type::TRIM, material_776(asset, map))],
-                &[]
-            )
-        );
+    let holders = [
+        (
+            older::data_component_type::TRIM,
+            newer::data_component_type::TRIM,
+            var(1),
+        ),
+        (
+            older::data_component_type::PROVIDES_TRIM_MATERIAL,
+            newer::data_component_type::PROVIDES_TRIM_MATERIAL,
+            Vec::new(),
+        ),
+    ];
+    for (older_type, newer_type, tail) in holders {
+        let material_776 = |asset: &str, map: Vec<u8>| {
+            [vec![0], text(asset), map, description(), tail.clone()].concat()
+        };
+        let material_777 =
+            |palette: &str| [vec![0], text(palette), description(), tail.clone()].concat();
+        for (asset, map) in [("iron", darker.clone()), ("amethyst", var(0))] {
+            let palette = format!("minecraft:trim/{asset}");
+            assert_eq!(
+                up(&stack_of(
+                    apple(776),
+                    &[(older_type, material_776(asset, map.clone()))],
+                    &[]
+                )),
+                stack_of(apple(777), &[(newer_type, material_777(&palette))], &[])
+            );
+            assert_eq!(
+                down(&stack_of(
+                    apple(777),
+                    &[(newer_type, material_777(&palette))],
+                    &[]
+                )),
+                stack_of(apple(776), &[(older_type, material_776(asset, map))], &[])
+            );
+        }
     }
 }
 

@@ -292,6 +292,10 @@ fn never_matches(mut claim: &[u8]) -> Result<bool, TranslateError> {
         claim = claim.get(4..).ok_or_else(malformed)?;
         never |= is_component(component, older::data_component_type::MAP_COLOR)
             || is_component(component, older::data_component_type::TRIM)
+            || is_component(
+                component,
+                older::data_component_type::PROVIDES_TRIM_MATERIAL,
+            )
             || is_component(component, older::data_component_type::INSTRUMENT)
             || is_component(component, older::data_component_type::BLOCK_ENTITY_DATA)
             || is_component(component, older::data_component_type::ENTITY_DATA)

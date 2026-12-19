@@ -313,6 +313,36 @@
         }
       ]
     },
+    "minecraft:provides_trim_material": {
+      "entry_or_inline": {
+        "registry": "trim_material",
+        "inline": {
+          "record": [
+            {
+              "name": "asset_name",
+              "shape": {
+                "string": {}
+              }
+            },
+            {
+              "name": "override_armor_assets",
+              "shape": {
+                "map": {
+                  "key": "name",
+                  "value": {
+                    "string": {}
+                  }
+                }
+              }
+            },
+            {
+              "name": "description",
+              "shape": "text"
+            }
+          ]
+        }
+      }
+    },
     "minecraft:pot_decorations": {
       "list": {
         "item": {

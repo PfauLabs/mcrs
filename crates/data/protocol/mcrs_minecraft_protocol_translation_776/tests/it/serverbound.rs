@@ -335,6 +335,11 @@ fn claims_map_by_key_and_unsafe_types_never_match() {
             1,
         ),
         (
+            claim(apple, &[(component(776, "provides_trim_material"), 4)], &[]),
+            never.clone(),
+            1,
+        ),
+        (
             claim(apple, &[(component(776, "instrument"), 4)], &[]),
             never.clone(),
             1,

@@ -143,6 +143,7 @@ pub(crate) enum Hop {
 pub(crate) enum Special {
     PotDecorations,
     Trim,
+    TrimMaterial,
     Instrument,
     ConsumeEffects,
     MapDecorations,
@@ -159,10 +160,11 @@ pub(crate) const HOLDERS: [u16; 5] = [
 ];
 
 pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
-    let (pots, trim, instrument, nbt) = match hop {
+    let (pots, trim, material, instrument, nbt) = match hop {
         Hop::Down => (
             newer::data_component_type::POT_DECORATIONS,
             newer::data_component_type::TRIM,
+            newer::data_component_type::PROVIDES_TRIM_MATERIAL,
             newer::data_component_type::INSTRUMENT,
             [
                 newer::data_component_type::ENTITY_DATA,
@@ -173,6 +175,7 @@ pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
         Hop::Up => (
             older::data_component_type::POT_DECORATIONS,
             older::data_component_type::TRIM,
+            older::data_component_type::PROVIDES_TRIM_MATERIAL,
             older::data_component_type::INSTRUMENT,
             [
                 older::data_component_type::ENTITY_DATA,
@@ -192,6 +195,8 @@ pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
         Some(Special::PotDecorations)
     } else if id == trim {
         Some(Special::Trim)
+    } else if id == material {
+        Some(Special::TrimMaterial)
     } else if id == instrument {
         Some(Special::Instrument)
     } else if id == older::data_component_type::CONSUMABLE
@@ -923,23 +928,50 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             walk.fields(core::slice::from_ref(material), input, level, self)?;
         } else {
             *input = peek;
-            let Some(Shape::EntryOrInline {
-                inline: Some(inline),
-                ..
-            }) = walk.node(material.shape)
-            else {
-                return Err(self.core.fail(TranslateError::Internal));
-            };
-            let Some(Shape::Record { fields, .. }) = walk.node(*inline) else {
-                return Err(self.core.fail(TranslateError::Internal));
-            };
-            let Some(description) = fields.last() else {
-                return Err(self.core.fail(TranslateError::Internal));
-            };
-            self.trim_material(at, input)?;
-            walk.fields(core::slice::from_ref(description), input, level, self)?;
+            self.direct_material(walk, material.shape, at, input, level)?;
         }
         walk.fields(rest, input, level, self)
+    }
+
+    fn provided_material(
+        &mut self,
+        walk: WireCheck<'_>,
+        root: NodeId,
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let at = *input;
+        let mut peek = *input;
+        if self.read_count(&mut peek)? != 0 {
+            return walk.value(root, input, level, self);
+        }
+        *input = peek;
+        self.direct_material(walk, root, at, input, level)
+    }
+
+    fn direct_material(
+        &mut self,
+        walk: WireCheck<'_>,
+        shape: NodeId,
+        at: &'a [u8],
+        input: &mut &'a [u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let Some(Shape::EntryOrInline {
+            inline: Some(inline),
+            ..
+        }) = walk.node(shape)
+        else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        let Some(Shape::Record { fields, .. }) = walk.node(*inline) else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        let Some(description) = fields.last() else {
+            return Err(self.core.fail(TranslateError::Internal));
+        };
+        self.trim_material(at, input)?;
+        walk.fields(core::slice::from_ref(description), input, level, self)
     }
 
     fn trim_material(&mut self, at: &'a [u8], input: &mut &'a [u8]) -> Result<(), ShapeError> {
@@ -1229,6 +1261,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             (Some(Special::PotDecorations), Hop::Down) => self.pots(walk, root, input, level),
             (Some(Special::PotDecorations), Hop::Up) => self.pots_up(input),
             (Some(Special::Trim), _) => self.trim(walk, root, input, level),
+            (Some(Special::TrimMaterial), _) => self.provided_material(walk, root, input, level),
             (Some(Special::Instrument), _) => self.instrument(walk, root, input, level),
             (Some(Special::ConsumeEffects), _) => self.consume_effects(walk, root, input, level),
             (Some(Special::MapDecorations), _) => {
