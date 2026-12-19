@@ -156,10 +156,10 @@ Kind: semantic. Confidence: high.
   - `tv` tracks the local player's eye, not the camera position. In third-person view, the player
     eye can be in air while the camera is under water, or under water while the camera is in air.
 
-Provenance: `source_suggested_black_box_confirmed` for dark initial entry, clearing over 30 s,
-partial retention after leaving water for 1.5 s (not resetting to initial darkness), and fast
-clearing in Spectator mode; `source_suggested` for exact tick rates and `tv = 600` cap. Kind:
-semantic. Confidence: high for direction, retention and Spectator speed.
+Provenance: `source_suggested_black_box_confirmed` for dark initial entry, `+1`/tick rise plateauing
+at `tv = 600` (`(35.7, 36.5, 207.6)` flat from `27.1 s` to `34.6 s`), Spectator `+10`/tick entry
+plateauing at `3.08 s` (`(28.1, 28.5, 242.1)`), and `-10`/tick exit decay returning to baseline at
+`3.0 s` (`(11.2, 11.8, 56.6)` at `3.0 s` and `3.5 s`). Kind: semantic. Confidence: high.
 
 ### CMFG-WATR-002: Underwater vision factor
 
@@ -179,10 +179,10 @@ semantic. Confidence: high for direction, retention and Spectator speed.
     value at the current `tv`.
   - In `f32`, `1 − 0.6` is `0.39999998`.
 
-Provenance: `source_suggested_black_box_confirmed` for faster brightening during the first 5 s
-(`(13, 21, 79) → (26, 39, 170)`) than during the next 26 s (`→ (35, 55, 213)`); `source_suggested`
-for the exact piecewise knee at `tv = 100` (`0.6`). Kind: semantic. Confidence: high for the
-two-phase slope, medium for exact `f32` knee.
+Provenance: `source_suggested_black_box_confirmed` for faster brightening before `tv = 100` and
+the piecewise knee at `tv = 100` (in Spectator `+10`/tick, sharp knee at `0.54 s` =
+`(17.2, 17.2, 172.6)` followed by linear ramp to `(28.1, 28.5, 242.1)` at `3.08 s`).
+Kind: semantic. Confidence: high.
 
 ### CMFG-WATR-003: Water fog colour
 
@@ -210,10 +210,12 @@ two-phase slope, medium for exact `f32` knee.
 
 Provenance: `source_suggested_black_box_confirmed` for the default and example biome colours
 (`ENVA-TYPE-006`, `swamp.json`, `mangrove_swamp.json`), brightening from dark navy to bright blue,
-swamp water fog turning yellow-olive (`(157, 166, 127)`), and underwater brightening at `y = −50`
-in a non-flat world (`(10, 10, 15) → (14, 14, 38)` over 31 s); `source_suggested` for exact
-`(1 − a)²` cancellation at `y ≤ min_y` and other-entity camera subjects. Kind: semantic.
-Confidence: high for colours and brightening, medium for exact void cancellation.
+swamp water fog turning yellow-olive (`(157, 166, 127)`), underwater brightening at `y = −50`
+in a non-flat world (`(10, 10, 15) → (14, 14, 38)` over 31 s), and non-local-player camera subjects
+showing immediate full brightness (`(28.2, 44.3, 166.1)` at `t = 0.18 s` vs `(11.3, 11.8, 60.4)`
+local); `source_suggested` for exact `(1 − a)²` cancellation at `y ≤ min_y` (a flat-world capture
+at `eye_y = −64.0` remained blue `(13.5, 13.8, 97.9)`). Kind: semantic. Confidence: high for
+colours, brightening and other-entity cameras, medium for `y ≤ min_y` void cancellation.
 
 ### CMFG-WATR-004: Water fog distances
 
@@ -244,9 +246,10 @@ Confidence: high for colours and brightening, medium for exact void cancellation
 Provenance: `source_suggested_black_box_confirmed` for the default distances, swamp multiplier
 (`ENVA-TYPE-006`, `data/minecraft/worldgen/biome/swamp.json`,
 `data/minecraft/worldgen/biome/mangrove_swamp.json`,
-`data/minecraft/dimension_type/overworld.json`) and the far wall turning visible after 30 s and in
-Spectator mode; `source_suggested` for the `0.25` floor and exact sky occluder angles. Kind:
-semantic. Confidence: high for data defaults and visibility increase, medium for exact curve.
+`data/minecraft/dimension_type/overworld.json`), the `0.25` floor (white wall at `d = 25` stays
+flat until `t ≈ 2.26 s`, then jumps `16.6 → 53.9` once `ee > 25`), and the underwater sky occluder
+angles `(40°, 20°)` (pitch sweep drops steadily from `−40°` `(50.5, 80.3, 191.0)` to `−20°`
+`(35.5, 56.7, 202.9)`). Kind: semantic. Confidence: high.
 
 ---
 
