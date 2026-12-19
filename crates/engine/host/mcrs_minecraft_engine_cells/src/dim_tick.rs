@@ -19,7 +19,8 @@ use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
 use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime};
 use mcrs_minecraft_engine_channel::{
-    ClientOutput, CommandHandoff, DimMail, ForeignPlayers, HeldJoins, RosterRow, ToDim,
+    ClientOutput, CommandCompleted, CommandHandoff, DimMail, ForeignPlayers, HeldJoins, RosterRow,
+    ToDim,
 };
 use mcrs_minecraft_engine_column_streams::ColumnRequests;
 use mcrs_minecraft_engine_columns::{
@@ -83,6 +84,7 @@ pub struct DimOutput {
     pub(crate) ban_edits: Vec<EditBans>,
     pub(crate) ops_edits: Vec<EditOps>,
     pub(crate) server_edits: Vec<ServerEdit>,
+    pub(crate) command_completions: Vec<CommandCompleted>,
     pub(crate) store_inputs: Vec<ColumnStoreInput>,
     pub(crate) generation_asks: Vec<GenerationWant>,
     pub(crate) player_save_failed: bool,
@@ -97,6 +99,7 @@ impl DimOutput {
         self.ban_edits.extend(other.ban_edits);
         self.ops_edits.extend(other.ops_edits);
         self.server_edits.extend(other.server_edits);
+        self.command_completions.extend(other.command_completions);
         self.player_save_failed |= other.player_save_failed;
     }
 }
@@ -275,6 +278,7 @@ fn take_output(world: &mut World) -> DimOutput {
         output.ban_edits = std::mem::take(&mut mail.ban_edits);
         output.ops_edits = std::mem::take(&mut mail.ops_edits);
         output.server_edits = std::mem::take(&mut mail.server_edits);
+        output.command_completions = std::mem::take(&mut mail.completions);
         output.client.handoffs = std::mem::take(&mut mail.handoffs);
     }
     drain_into(world, &mut output.client.views);
