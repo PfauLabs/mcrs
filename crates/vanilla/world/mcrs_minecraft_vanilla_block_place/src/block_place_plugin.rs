@@ -7,7 +7,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_block_support::{BlockConnections, BlockSupport};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{
@@ -110,6 +110,7 @@ fn place_blocks(
     world: WorldView,
     definitions: Option<Res<Blocks>>,
     support: Option<Res<BlockSupport>>,
+    connections: Option<Res<BlockConnections>>,
     items: Option<Res<Items>>,
     adventure: AdventureRules,
     mut packets: MessageWriter<OutboundPlayerPacket>,
@@ -223,18 +224,22 @@ fn place_blocks(
                 .filter(|(_, mode, ..)| mode.0 != GameMode::Spectator)
                 .map(|(transform, _, body)| body_of(transform, body.dimensions()));
             let spots = ((clicked, clicked_state), (adjacent, adjacent_state));
-            let can_stay = |pos, state| {
-                support.as_deref().is_none_or(|support| {
-                    let read = |at| block_at(&placed, at).unwrap_or(void_air);
-                    support.can_stay(state, pos, read)
-                })
+            let resolve = |pos, state| {
+                let mut read = |at| block_at(&placed, at).unwrap_or(void_air);
+                let state = connections
+                    .as_deref()
+                    .map_or(state, |c| c.initial_state(state, pos, &mut read));
+                support
+                    .as_deref()
+                    .is_none_or(|s| s.can_stay(state, pos, &mut read))
+                    .then_some(state)
             };
             place(
                 &definitions,
                 &placer,
                 &click,
                 spots,
-                can_stay,
+                resolve,
                 others,
                 heights,
             )
@@ -279,7 +284,7 @@ fn place(
     placer: &Placer,
     click: &Click,
     (clicked, adjacent): ((BlockPos, BlockStateId), (BlockPos, Option<BlockStateId>)),
-    can_stay: impl FnOnce(BlockPos, BlockStateId) -> bool,
+    resolve: impl FnOnce(BlockPos, BlockStateId) -> Option<BlockStateId>,
     mut others: impl Iterator<Item = Aabb>,
     (lowest, highest): (i32, i32),
 ) -> Option<(BlockPos, BlockStateId)> {
@@ -303,9 +308,7 @@ fn place(
         return None;
     }
     let state = placed_state(definitions, placer.held, click, replaced)?;
-    if !can_stay(target, state) {
-        return None;
-    }
+    let state = resolve(target, state)?;
     let origin = target.as_dvec3();
     let shape = definitions.shape(definitions.state(state).collision_shape);
     let overlaps = |body: &Aabb| {
@@ -438,7 +441,7 @@ mod tests {
             &placer,
             &click,
             spots,
-            |_, _| true,
+            |_, state| Some(state),
             std::iter::empty(),
             (-64, 320),
         )

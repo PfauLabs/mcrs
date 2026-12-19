@@ -27,18 +27,19 @@ use serde_json::{Value, json};
 use crate::host_app::{self, PlayServer};
 use crate::support::loot_registries;
 
-const P: BlockPos = BlockPos::new(10, 64, 8);
+pub(super) const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
 const ABOVE: BlockPos = BlockPos::new(10, 65, 8);
-const KEEP_SHAPE: BlockUpdateFlags = BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::KNOWN_SHAPE);
+pub(super) const KEEP_SHAPE: BlockUpdateFlags =
+    BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::KNOWN_SHAPE);
 
-struct World {
+pub(super) struct World {
     server: PlayServer,
     dimension: Entity,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::start(None, KernelConfig::default().chain_limit)
     }
 
@@ -92,7 +93,7 @@ impl World {
         }
     }
 
-    fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
+    pub(super) fn state(&mut self, block: &str, values: &[(&str, &str)]) -> BlockStateId {
         let blocks = self.server.world().resource::<Blocks>();
         let entry = blocks.block(block).unwrap();
         values
@@ -102,7 +103,7 @@ impl World {
             })
     }
 
-    fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
+    pub(super) fn set(&mut self, pos: BlockPos, state: BlockStateId, flags: BlockUpdateFlags) {
         let dimension = self.dimension;
         self.server
             .world()
@@ -123,7 +124,7 @@ impl World {
         }
     }
 
-    fn block_at(&mut self, pos: BlockPos) -> BlockStateId {
+    pub(super) fn block_at(&mut self, pos: BlockPos) -> BlockStateId {
         let index = self
             .server
             .world()

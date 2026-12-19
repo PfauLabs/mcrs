@@ -173,7 +173,7 @@ fn move_to(server: &mut PlayServer, placer: &Placer, to: DVec3) {
     ticks(server, 2);
 }
 
-fn use_on(pos: BlockPos, face: Direction, sequence: i32) -> ServerboundUseItemOn {
+pub(super) fn use_on(pos: BlockPos, face: Direction, sequence: i32) -> ServerboundUseItemOn {
     let cursor = Vec3::splat(0.5) + face.normal().as_vec3() * 0.5;
     ServerboundUseItemOn {
         hand: Hand::Main,

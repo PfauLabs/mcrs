@@ -4,13 +4,9 @@ use mcrs_minecraft_voxel_shape::Aabb;
 
 const EPSILON: f32 = 1.0e-4;
 
-type Rect = [f32; 4];
+pub(crate) type Rect = [f32; 4];
 
 pub fn passes(shape: &[Aabb], direction: Direction, test: FaceTest) -> bool {
-    let area: Vec<Rect> = shape
-        .iter()
-        .filter_map(|aabb| face_rect(aabb, direction))
-        .collect();
     let regions: &[Rect] = match test {
         FaceTest::Full => &[[0.0, 0.0, 16.0, 16.0]],
         FaceTest::Center => &[[7.0, 7.0, 9.0, 9.0]],
@@ -21,7 +17,25 @@ pub fn passes(shape: &[Aabb], direction: Direction, test: FaceTest) -> bool {
             [14.0, 2.0, 16.0, 14.0],
         ],
     };
-    regions.iter().all(|region| covers(&area, region))
+    let expected = (1u32 << regions.len()) - 1;
+    covered_mask(shape, direction, regions) == expected
+}
+
+pub(crate) fn covered_mask(shape: &[Aabb], direction: Direction, regions: &[Rect]) -> u32 {
+    let area: Vec<Rect> = shape
+        .iter()
+        .filter_map(|aabb| face_rect(aabb, direction))
+        .collect();
+    regions
+        .iter()
+        .enumerate()
+        .fold(0u32, |mask, (index, region)| {
+            if covers(&area, region) {
+                mask | (1u32 << index)
+            } else {
+                mask
+            }
+        })
 }
 
 fn face_rect(aabb: &Aabb, direction: Direction) -> Option<Rect> {

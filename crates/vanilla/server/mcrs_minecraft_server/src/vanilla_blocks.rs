@@ -2,7 +2,7 @@ use bevy_app::{App, FixedFirst, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Res, resource_changed};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_block_support::{BlockConnections, BlockSupport, SupportAndConnections};
 use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_block::{
     BlockDropRules, BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules, InertBlocks,
@@ -110,7 +110,15 @@ fn add_loot_rules(sub_app: &mut SubApp) {
     for issue in &issues {
         tracing::warn!("{issue}");
     }
+    let connections = BlockConnections::bake(blocks, registries);
     sub_app.world_mut().insert_resource(baked.loot);
     sub_app.world_mut().insert_resource(support.clone());
-    sub_app.add_plugins(BlockSimulationPlugin::new(support, baked.drops));
+    sub_app.world_mut().insert_resource(connections.clone());
+    sub_app.add_plugins(BlockSimulationPlugin::new(
+        SupportAndConnections {
+            support,
+            connections,
+        },
+        baked.drops,
+    ));
 }
