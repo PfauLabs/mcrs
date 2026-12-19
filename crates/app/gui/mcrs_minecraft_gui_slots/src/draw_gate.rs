@@ -1,8 +1,8 @@
 use bevy::ecs::system::{StaticSystemParam, SystemParam, SystemParamItem};
 use bevy::prelude::*;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, MenuTitle, Menus};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{SlotChanged, Slots};
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_stack::{Count, Kind, Patch};
@@ -19,7 +19,7 @@ type HolderChanged = Or<(
     Changed<PlayerHolders>,
     Changed<Menus>,
     Changed<Abilities>,
-    Changed<AttributeInstances>,
+    Changed<Attributes>,
     Changed<Slots>,
 )>;
 
@@ -43,7 +43,7 @@ pub fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(any_component_removed::<Menus>)
         .or_else(any_component_removed::<PlayerHolders>)
         .or_else(any_component_removed::<Abilities>)
-        .or_else(any_component_removed::<AttributeInstances>)
+        .or_else(any_component_removed::<Attributes>)
         .or_else(on_message::<SlotChanged>)
         .or_else(ItemIcons::changed())
 }

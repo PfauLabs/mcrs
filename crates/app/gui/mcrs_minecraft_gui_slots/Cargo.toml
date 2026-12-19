@@ -17,7 +17,7 @@ mcrs_minecraft_container_gesture.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_slots.workspace = true
-mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_item_icon.workspace = true

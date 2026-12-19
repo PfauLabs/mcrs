@@ -11,14 +11,13 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
+use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,
 };
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
-};
+use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::game::ClientboundBundleDelimiter;
@@ -144,7 +143,7 @@ fn a_sprint_stop_without_a_sprint_sends_nothing_and_changes_nothing() {
         server
             .world()
             .entity(player)
-            .get_ref::<AttributeInstances>()
+            .get_ref::<Attributes>()
             .unwrap()
             .last_changed()
     };
@@ -369,11 +368,11 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
             ModifierKind::Permanent,
         )
     };
-    let _ = server
-        .world()
-        .get_mut::<AttributeInstances>(player)
-        .unwrap()
-        .apply(Attribute::MovementSpeed, &InstanceEdit::Put(boost()));
+    server.world().write_message(AttributeEdit::instance(
+        player,
+        Attribute::MovementSpeed,
+        InstanceEdit::Put(boost()),
+    ));
     server.ticks(anchor, 1);
     server
         .world_in(overworld)
@@ -390,8 +389,9 @@ fn a_modifier_of_a_player_holds_after_a_change_of_dimension() {
     let arrived = server.player_in(end, anchor).expect("the player arrived");
     let instance = server
         .world_in(end)
-        .get::<AttributeInstances>(arrived)
+        .get::<Attributes>(arrived)
         .unwrap()
+        .instances()
         .set()
         .instance(Attribute::MovementSpeed)
         .cloned()
@@ -478,16 +478,24 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
             ModifierKind::Permanent,
         )
     };
-    let edited = {
-        let mut instances = server
-            .world()
-            .get_mut::<AttributeInstances>(player)
-            .unwrap();
-        let _ = instances.apply(Attribute::MaxHealth, &InstanceEdit::SetBase(30.0));
-        let _ = instances.apply(Attribute::Luck, &InstanceEdit::Put(lucky()));
-        instances.clone()
-    };
+    let world = server.world();
+    world.write_message(AttributeEdit::instance(
+        player,
+        Attribute::MaxHealth,
+        InstanceEdit::SetBase(30.0),
+    ));
+    world.write_message(AttributeEdit::instance(
+        player,
+        Attribute::Luck,
+        InstanceEdit::Put(lucky()),
+    ));
     server.ticks(anchor, 1);
+    let edited = server
+        .world()
+        .get::<Attributes>(player)
+        .unwrap()
+        .instances()
+        .clone();
 
     let dat = leave_and_read_file(&mut server, anchor, uuid);
     let registry = server.app.world().resource::<PersistedRegistry>();
@@ -502,7 +510,10 @@ fn a_player_that_leaves_and_joins_again_keeps_its_base_and_permanent_modifier() 
     server.ticks(anchor, 3);
     let player = server.player(anchor);
     assert_eq!(
-        server.world().get::<AttributeInstances>(player),
+        server
+            .world()
+            .get::<Attributes>(player)
+            .map(Attributes::instances),
         Some(&edited)
     );
 }

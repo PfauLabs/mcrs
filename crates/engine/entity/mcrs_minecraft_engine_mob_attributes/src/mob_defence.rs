@@ -16,9 +16,17 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::Registered;
 
 use crate::attribute_changed::AttributeChanged;
-use crate::mob_attributes::MobAttributes;
+use crate::attributes::Attributes;
 
-type Defended<'w, 's> = Query<'w, 's, (&'static Mob, &'static MobAttributes, &'static mut Defence)>;
+type Defended<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static Mob,
+        Option<&'static Attributes>,
+        &'static mut Defence,
+    ),
+>;
 
 pub(crate) fn fill_defence(
     add: On<Add<Mob>>,
@@ -47,11 +55,14 @@ pub(crate) fn project_defence(mut changed: MessageReader<AttributeChanged>, mut 
 }
 
 fn refresh_defence(entity: Entity, mut mobs: Defended<'_, '_>) {
-    let Ok((mob, attributes, mut defence)) = mobs.get_mut(entity) else {
+    let Ok((_, attributes, mut defence)) = mobs.get_mut(entity) else {
         return;
     };
-    let entity_type = mob.kind.entity_type;
-    let value = |attribute| attributes.value(entity_type, attribute).unwrap_or(0.0) as f32;
+    let value = |attribute| {
+        attributes
+            .and_then(|attributes| attributes.instances().value(attribute))
+            .unwrap_or(0.0) as f32
+    };
     let next = Defence::new(
         value(Attribute::Armor),
         value(Attribute::ArmorToughness),

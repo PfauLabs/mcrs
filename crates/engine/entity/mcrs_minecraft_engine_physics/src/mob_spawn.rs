@@ -20,8 +20,10 @@ use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobIndex;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
@@ -110,7 +112,11 @@ pub(crate) fn spawn_mob_entities(
             custom_name: request.extras.custom_name,
             tags: request.extras.tags,
         };
-        let mut spawned = commands.spawn((
+        let mut spawned = commands.spawn_empty();
+        if let Some(bases) = request.kind.attribute_bases() {
+            spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
+        }
+        spawned.insert((
             MotionState(state),
             MotionKind(row),
             MotionId(id),

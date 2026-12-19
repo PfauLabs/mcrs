@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity::{EntityTypeData, SPRINT_MODIFIER};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
@@ -134,11 +135,11 @@ impl LocalMotion {
 
 pub fn write_motion_inputs(
     mut players: Populated<
-        (&mut LocalMotion, &AttributeInstances, &Sprint, &Abilities),
+        (&mut LocalMotion, &Attributes, &Sprint, &Abilities),
         (
             With<Player>,
             Or<(
-                Changed<AttributeInstances>,
+                Changed<Attributes>,
                 Changed<Sprint>,
                 Changed<Abilities>,
                 Added<LocalMotion>,
@@ -146,7 +147,8 @@ pub fn write_motion_inputs(
         ),
     >,
 ) {
-    for (mut motion, instances, sprint, abilities) in &mut players {
+    for (mut motion, attributes, sprint, abilities) in &mut players {
+        let instances = attributes.instances();
         let mut next = motion.0;
         let speeds = speeds(instances, *sprint).unwrap_or(Speeds {
             walking: next.attributes.movement_speed,

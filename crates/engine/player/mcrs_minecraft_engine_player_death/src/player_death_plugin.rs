@@ -17,11 +17,11 @@ use mcrs_minecraft_engine_damage::{
     DamagePlugin, DamageSet, Damaged, Died, InitialHealth, RespawnRequest, spawn_health,
 };
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_flow::max_health;
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerDeathPlugin;
@@ -107,7 +107,7 @@ impl Plugin for PlayerDeathPlugin {
 
 fn give_spawned_player_health(
     add: On<Add<Player>>,
-    attributes: Query<&AttributeInstances>,
+    attributes: Query<&Attributes>,
     mut commands: Commands,
 ) {
     let player = add.event().entity;

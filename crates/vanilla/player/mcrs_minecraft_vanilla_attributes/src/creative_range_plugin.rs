@@ -1,13 +1,13 @@
 use bevy_app::{App, FixedUpdate, Plugin};
-use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::query::Changed;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier, ModifierKind,
-};
+use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
+use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
@@ -48,9 +48,10 @@ impl Plugin for CreativeRangePlugin {
 }
 
 fn give_creative_ranges(
-    mut players: Populated<(&PlayerGameMode, &mut AttributeInstances), Changed<PlayerGameMode>>,
+    players: Populated<(Entity, &PlayerGameMode), (With<Attributes>, Changed<PlayerGameMode>)>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
-    for (mode, mut instances) in &mut players {
+    for (player, mode) in &players {
         for range in &CREATIVE_RANGES {
             let edit = if mode.0 == GameMode::Creative {
                 InstanceEdit::Put(InstanceModifier::new(
@@ -62,18 +63,7 @@ fn give_creative_ranges(
             } else {
                 InstanceEdit::Remove(range.id.to_buf())
             };
-            match instances
-                .bypass_change_detection()
-                .apply(range.attribute, &edit)
-            {
-                Ok(InstanceChange::Changed) => instances.set_changed(),
-                Ok(_) => {}
-                Err(error) => tracing::warn!(
-                    attribute = ?range.attribute,
-                    %error,
-                    "a creative range edit failed and the instance is unchanged",
-                ),
-            }
+            edits.write(AttributeEdit::instance(player, range.attribute, edit));
         }
     }
 }

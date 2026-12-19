@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
-use mcrs_minecraft_engine_mob_attributes::MobAttributes;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_death::{DeathMessage, PlayerDeathSet};
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -404,15 +404,17 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
             .filter(|seen| matches!(seen, Seen::Attributes { .. }))
             .collect()
     };
-    let slow = |attribute| AttributeEdit {
-        target: entity,
-        attribute,
-        edit: InstanceEdit::Put(InstanceModifier::new(
-            "test:slow".parse().unwrap(),
-            -0.5,
-            ModifierOperation::AddMultipliedTotal,
-            ModifierKind::Permanent,
-        )),
+    let slow = |attribute| {
+        AttributeEdit::instance(
+            entity,
+            attribute,
+            InstanceEdit::Put(InstanceModifier::new(
+                "test:slow".parse().unwrap(),
+                -0.5,
+                ModifierOperation::AddMultipliedTotal,
+                ModifierKind::Permanent,
+            )),
+        )
     };
     assert_eq!(
         attribute_updates(&mut viewer),
@@ -442,8 +444,8 @@ fn atr_net_003_a_changed_instance_of_a_tracked_mob_reaches_its_viewer_once() {
     assert_eq!(
         server
             .world()
-            .get::<MobAttributes>(entity)
-            .map(|attributes| attributes.set().instances().count()),
+            .get::<Attributes>(entity)
+            .map(|attributes| attributes.instances().set().instances().count()),
         Some(2),
         "the edit of follow_range applies"
     );

@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -351,7 +352,7 @@ pub(crate) fn break_blocks(
         };
         let pos = request.block_pos;
         let eye = eye_position(transform.translation, body.dimensions());
-        let limit = reach(body.attributes);
+        let limit = reach(body.attributes.map(Attributes::instances));
         if !limit.is_some_and(|limit| in_reach(eye, pos, limit)) {
             let aborts = request.action == PlayerAction::AbortDestroyBlock;
             if mode.0 == GameMode::Survival && aborts && digging.dig.is_some() {

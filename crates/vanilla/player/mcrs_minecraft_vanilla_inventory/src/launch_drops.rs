@@ -7,9 +7,9 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item_commit::RequestDrop;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::player_dimensions;
 use mcrs_minecraft_engine_shared::GameProfile;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
@@ -28,7 +28,7 @@ pub(crate) fn launch_drops(
         (
             Option<&Transform>,
             Option<&Pose>,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             Option<&GameProfile>,
         ),
         With<PlayerHolders>,
@@ -68,7 +68,7 @@ pub(crate) fn launch_drops(
     }
 }
 
-pub fn eye_height_of(pose: Option<&Pose>, attributes: Option<&AttributeInstances>) -> f32 {
+pub fn eye_height_of(pose: Option<&Pose>, attributes: Option<&Attributes>) -> f32 {
     player_dimensions(pose.copied().unwrap_or_default(), attributes).eye_height
 }
 

@@ -9,11 +9,11 @@ use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob::PhysicsTables;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_state::{ShiftKey, player_scale};
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_shared::PlayerFlying;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_player_tick::{PoseInputs, select_pose};
@@ -43,7 +43,7 @@ fn select_player_poses(
             &ShiftKey,
             &PlayerFlying,
             &PlayerGameMode,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             &mut Pose,
         ),
         With<Player>,

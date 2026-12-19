@@ -1,78 +1,80 @@
+use core::fmt::Display;
+use core::mem;
+
 use bevy_ecs::change_detection::{DetectChangesMut, Mut};
-use bevy_ecs::message::MessageReader;
-use bevy_ecs::message::MessageWriter;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::system::Query;
-use mcrs_minecraft_engine_mob::Mob;
-use mcrs_minecraft_entity_attribute::{AttributeError, AttributeInstances, InstanceChange};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
 
 use crate::attribute_changed::AttributeChanged;
-use crate::attribute_edit::AttributeEdit;
-use crate::mob_attributes::MobAttributes;
+use crate::attribute_edit::{AttributeEdit, AttributeEditKind};
+use crate::attributes::Attributes;
 
 pub(crate) fn apply_attribute_edits(
     mut edits: MessageReader<AttributeEdit>,
     mut changed: MessageWriter<AttributeChanged>,
-    mut mobs: Query<(&Mob, &mut MobAttributes)>,
-    mut instances: Query<&mut AttributeInstances>,
+    mut targets: Query<&mut Attributes>,
 ) {
     for edit in edits.read() {
-        let result = if let Ok((mob, attributes)) = mobs.get_mut(edit.target) {
-            edit_mob(mob, attributes, edit)
-        } else if let Ok(target) = instances.get_mut(edit.target) {
-            edit_instances(target, edit)
-        } else {
+        let Ok(attributes) = targets.get_mut(edit.target) else {
             continue;
         };
-        let change = match result {
-            Ok(change) => change,
-            Err(error) => {
-                tracing::warn!(
-                    target = ?edit.target,
-                    attribute = ?edit.attribute,
-                    %error,
-                    "an attribute edit failed and the instance is unchanged",
-                );
-                continue;
+        apply(attributes, edit, &mut changed);
+    }
+}
+
+fn apply(
+    mut attributes: Mut<Attributes>,
+    edit: &AttributeEdit,
+    changed: &mut MessageWriter<AttributeChanged>,
+) {
+    let target = edit.target;
+    let instances = &mut attributes.bypass_change_detection().instances;
+    let mut change = InstanceChange::Unchanged;
+    let mut report = |attribute: Attribute| {
+        change = InstanceChange::Changed;
+        changed.write(AttributeChanged { target, attribute });
+    };
+    match &edit.kind {
+        AttributeEditKind::Instance { attribute, edit } => {
+            match instances.apply(*attribute, edit) {
+                Ok(InstanceChange::Changed) => report(*attribute),
+                Ok(InstanceChange::Unchanged) => {}
+                Err(error) => warn_failed(target, *attribute, &error),
             }
-        };
-        if change == InstanceChange::Changed {
-            changed.write(AttributeChanged {
-                target: edit.target,
-                attribute: edit.attribute,
-            });
+        }
+        AttributeEditKind::Replace(received) => {
+            if instances.replace(received) == InstanceChange::Changed {
+                report(received.attribute());
+            }
+        }
+        AttributeEditKind::ClearModifiers => {
+            for attribute in instances.bases().attributes() {
+                if instances.clear_modifiers(attribute) == Ok(InstanceChange::Changed) {
+                    report(attribute);
+                }
+            }
+        }
+        AttributeEditKind::Reset => {
+            let bases = instances.bases();
+            let old = mem::replace(instances, AttributeInstances::new(bases));
+            for instance in old.set().instances() {
+                report(instance.attribute());
+            }
         }
     }
-}
-
-fn edit_mob(
-    mob: &Mob,
-    attributes: Mut<MobAttributes>,
-    edit: &AttributeEdit,
-) -> Result<InstanceChange, AttributeError> {
-    let Some(bases) = mcrs_minecraft_entity::attribute_bases(mob.kind.entity_type) else {
-        return Err(AttributeError::NotInSet);
-    };
-    apply_marking_change(attributes, |attributes| {
-        edit.edit.apply(&mut attributes.0, bases, edit.attribute)
-    })
-}
-
-fn edit_instances(
-    instances: Mut<AttributeInstances>,
-    edit: &AttributeEdit,
-) -> Result<InstanceChange, AttributeError> {
-    apply_marking_change(instances, |instances| {
-        instances.apply(edit.attribute, &edit.edit)
-    })
-}
-
-fn apply_marking_change<T>(
-    mut target: Mut<T>,
-    apply: impl FnOnce(&mut T) -> Result<InstanceChange, AttributeError>,
-) -> Result<InstanceChange, AttributeError> {
-    let change = apply(target.bypass_change_detection())?;
     if change == InstanceChange::Changed {
-        target.set_changed();
+        attributes.set_changed();
     }
-    Ok(change)
+}
+
+fn warn_failed(target: Entity, attribute: Attribute, error: &impl Display) {
+    tracing::warn!(
+        ?target,
+        ?attribute,
+        %error,
+        "an attribute edit failed and the instance is unchanged",
+    );
 }

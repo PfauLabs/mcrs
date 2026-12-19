@@ -2,20 +2,21 @@ use bevy_app::{App, FixedUpdate, Plugin, PostUpdate, Update};
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::SystemCondition;
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-use mcrs_minecraft_client_connection::ConnectionEnded;
+use mcrs_minecraft_client_connection::{ClientNetworkSystems, ConnectionEnded};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::{MotionPass, MotionState};
 use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEditPlugin, AttributeEdits};
 use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion, ServerTicking};
 
 use crate::fuse::burn_fuses;
 use crate::motion_tick::{MotionTick, advance_motion_tick};
 use crate::network_entities::{NetworkEntities, clear_network_entities};
 use crate::orb_interpolation::step_orb_interpolations;
-use crate::receive::{self, EntityDamaged};
+use crate::receive::{self, EntityDamaged, sync_scale};
 use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{
     hold_entities_that_do_not_step, step_simulated_entities, stir_changed_blocks, tiles_stirred,
@@ -31,6 +32,9 @@ impl Plugin for ClientEntityPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MotionPassPlugin>() {
             app.add_plugins(MotionPassPlugin);
+        }
+        if !app.is_plugin_added::<AttributeEditPlugin>() {
+            app.add_plugins(AttributeEditPlugin);
         }
         app.add_message::<ConnectionEnded>()
             .init_resource::<NetworkEntities>()
@@ -78,6 +82,13 @@ impl Plugin for ClientEntityPlugin {
             .add_systems(
                 PostUpdate,
                 project_simulated_positions.in_set(ClientEntityMotion),
+            )
+            .configure_sets(Update, AttributeEdits.after(ClientNetworkSystems::Receive))
+            .add_systems(
+                Update,
+                sync_scale
+                    .after(AttributeEdits)
+                    .run_if(on_message::<AttributeChanged>),
             )
             .add_systems(
                 Update,

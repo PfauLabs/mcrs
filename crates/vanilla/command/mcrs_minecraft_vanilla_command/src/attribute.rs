@@ -12,8 +12,8 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, MobAttributes};
-use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSet, InstanceEdit};
+use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
+use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceEdit};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::{Text, TranslateArg};
@@ -104,8 +104,7 @@ pub(crate) fn run(
     context: VanillaContext,
     mut output: CommandOutput,
     mut edits: ResMut<EffectQueue<AttributeEdit>>,
-    mobs: Query<&MobAttributes>,
-    players: Query<&AttributeInstances>,
+    attributes: Query<&Attributes>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
     let command = call.command;
@@ -121,7 +120,7 @@ pub(crate) fn run(
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
         let name = view.display_name();
-        let Some(holder) = holder(view, &mobs, &players) else {
+        let Some(holder) = holder(view, &attributes) else {
             return Err(CommandFailure::translate(
                 "commands.attribute.failed.entity",
                 vec![TranslateArg::Text(name)],
@@ -180,15 +179,11 @@ pub(crate) fn run(
     })
 }
 
-fn holder<'a>(
-    view: EntityView<'_>,
-    mobs: &'a Query<&MobAttributes>,
-    players: &'a Query<&AttributeInstances>,
-) -> Option<Holder<'a>> {
+fn holder<'a>(view: EntityView<'_>, attributes: &'a Query<&Attributes>) -> Option<Holder<'a>> {
     match view {
         EntityView::Player(player) => {
             let entity = player.entity?;
-            let instances = players.get(entity).ok()?;
+            let instances = attributes.get(entity).ok()?.instances();
             Some(Holder {
                 entity,
                 bases: instances.bases(),
@@ -198,19 +193,15 @@ fn holder<'a>(
         EntityView::Body { view, .. } => Some(Holder {
             entity: view.entity,
             bases: mcrs_minecraft_entity::attribute_bases(view.entity_type())?,
-            set: mobs
+            set: attributes
                 .get(view.entity)
-                .map_or(&NO_INSTANCES, MobAttributes::set),
+                .map_or(&NO_INSTANCES, |attributes| attributes.instances().set()),
         }),
     }
 }
 
 fn edit(target: Entity, attribute: Attribute, base: f64) -> AttributeEdit {
-    AttributeEdit {
-        target,
-        attribute,
-        edit: InstanceEdit::SetBase(base),
-    }
+    AttributeEdit::instance(target, attribute, InstanceEdit::SetBase(base))
 }
 
 fn scaled(number: f64, scale: f64) -> i32 {

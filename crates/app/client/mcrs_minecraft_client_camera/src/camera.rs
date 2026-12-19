@@ -16,7 +16,7 @@ use mcrs_minecraft_client_session::{
 };
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_visual::{Living, SyncedData};
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_numeric::lerp;
@@ -353,7 +353,7 @@ fn place_camera(
             Option<&LocalMotion>,
             Option<&Abilities>,
             &Sprint,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             &mut Transform,
         ),
         With<Player>,
@@ -398,7 +398,7 @@ fn place_camera(
             _ => 1.0,
         };
         let offset = camera_distance::corner_offset(fov_degrees, options.fov, aspect_ratio);
-        let distance = third_person.distance(instances, view, offset);
+        let distance = third_person.distance(instances.map(Attributes::instances), view, offset);
         eye - direction * f64::from(distance)
     };
     let placed = Transform {

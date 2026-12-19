@@ -24,8 +24,9 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_chat_message.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_slots.workspace = true
+mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["wire"] }
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

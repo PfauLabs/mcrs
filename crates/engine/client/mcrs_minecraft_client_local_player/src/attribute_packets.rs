@@ -1,7 +1,7 @@
 use bevy::prelude::*;
+use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, AttributeEditKind};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_attribute::ReceivedInstance;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
@@ -12,7 +12,7 @@ use mcrs_minecraft_client_session::{JoinedGame, Player};
 pub(crate) fn on_login(
     _event: On<Received<ClientboundLogin>>,
     mut player: Query<(Entity, Option<&mut Sprint>), With<Player>>,
-    mut commands: Commands,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
     let Ok((player, sprint)) = player.single_mut() else {
         return;
@@ -20,38 +20,39 @@ pub(crate) fn on_login(
     if let Some(mut sprint) = sprint {
         sprint.set_if_neq(Sprint::default());
     }
-    if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Player) {
-        commands
-            .entity(player)
-            .insert(AttributeInstances::new(bases));
-    }
+    edits.write(AttributeEdit {
+        target: player,
+        kind: AttributeEditKind::Reset,
+    });
 }
 
 pub(crate) fn on_respawn(
     event: On<Received<ClientboundRespawn>>,
-    mut player: Query<(Option<&mut AttributeInstances>, Option<&mut Sprint>), With<Player>>,
+    mut player: Query<(Entity, Option<&mut Sprint>), With<Player>>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
     let Some(packet) = event.packet() else {
         return;
     };
-    let Ok((instances, sprint)) = player.single_mut() else {
+    let Ok((player, sprint)) = player.single_mut() else {
         return;
     };
     if let Some(mut sprint) = sprint {
         sprint.set_if_neq(Sprint::default());
     }
-    if packet.data_to_keep & ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS == 0
-        && let Some(mut instances) = instances
-        && instances.bypass_change_detection().clear_modifiers() == InstanceChange::Changed
-    {
-        instances.set_changed();
+    if packet.data_to_keep & ClientboundRespawn::KEEP_ATTRIBUTE_MODIFIERS == 0 {
+        edits.write(AttributeEdit {
+            target: player,
+            kind: AttributeEditKind::ClearModifiers,
+        });
     }
 }
 
 pub(crate) fn on_update_attributes(
     event: On<Received<ClientboundUpdateAttributes<'static>>>,
     connections: Query<&JoinedGame>,
-    mut player: Query<&mut AttributeInstances, With<Player>>,
+    player: Query<Entity, With<Player>>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -62,20 +63,20 @@ pub(crate) fn on_update_attributes(
     if !own {
         return;
     }
-    let Ok(mut instances) = player.single_mut() else {
+    let Ok(player) = player.single() else {
         return;
     };
-    let mut change = InstanceChange::Unchanged;
     for entry in &packet.attributes {
-        match instances.bypass_change_detection().receive(entry) {
-            Ok(InstanceChange::Changed) => change = InstanceChange::Changed,
-            Ok(InstanceChange::Unchanged) => {}
+        match ReceivedInstance::of(entry) {
+            Ok(received) => {
+                edits.write(AttributeEdit {
+                    target: player,
+                    kind: AttributeEditKind::Replace(received),
+                });
+            }
             Err(error) => {
                 warn!(%error, "the server sent an attribute entry that the client skips");
             }
         }
-    }
-    if change == InstanceChange::Changed {
-        instances.set_changed();
     }
 }

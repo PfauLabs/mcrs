@@ -12,10 +12,11 @@ use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::{MotionState, Movers};
 use mcrs_minecraft_engine_host::BirthClockPlugin;
+use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_tick::{BirthClock, PaceEdit, TickPace};
-use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
+use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_network::Instant;
@@ -628,13 +629,18 @@ fn velocity_after_two_hits(other_pig: OtherPig) -> DVec3 {
         .get_mut::<Transform>(arena.alice_player)
         .unwrap()
         .translation = DVec3::new(5.5, 64.0, 10.5);
-    let mut attributes = arena
-        .server
-        .world()
-        .get_mut::<AttributeInstances>(arena.bob_player)
-        .unwrap();
-    let _ = attributes.apply(Attribute::AttackDamage, &InstanceEdit::SetBase(5.0));
-    let _ = attributes.apply(Attribute::AttackKnockback, &InstanceEdit::SetBase(1.0));
+    let bob = arena.bob_player;
+    let world = arena.server.world();
+    world.write_message(AttributeEdit::instance(
+        bob,
+        Attribute::AttackDamage,
+        InstanceEdit::SetBase(5.0),
+    ));
+    world.write_message(AttributeEdit::instance(
+        bob,
+        Attribute::AttackKnockback,
+        InstanceEdit::SetBase(1.0),
+    ));
     let (pig, pig_id) = arena.summon_pig(DVec3::new(7.0, 64.0, 10.5), Summoned::NoAiOnGround);
     let (_, other_id) = arena.summon_pig(DVec3::new(7.0, 64.0, 12.5), Summoned::NoAiOnGround);
     let _ = arena.server.ticks_all(10);

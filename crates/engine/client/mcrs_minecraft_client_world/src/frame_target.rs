@@ -4,7 +4,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable};
@@ -76,7 +76,7 @@ pub(crate) fn aim_frame(
         (
             &PhysicsTransform,
             Option<&LocalMotion>,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             &mut FrameTarget,
         ),
         With<Player>,
@@ -85,8 +85,11 @@ pub(crate) fn aim_frame(
     store: Option<Res<ColumnStore>>,
     targets: Query<Targets, Pickable>,
 ) {
-    let (transform, motion, instances, mut frame) = player.into_inner();
-    let target = match (instances.and_then(Reach::from_instances), blocks, store) {
+    let (transform, motion, attributes, mut frame) = player.into_inner();
+    let reach = attributes
+        .map(Attributes::instances)
+        .and_then(Reach::from_instances);
+    let target = match (reach, blocks, store) {
         (Some(reach), Some(blocks), Some(store)) => {
             pick(transform, motion, reach, &blocks.0, &store, &targets)
         }
@@ -103,7 +106,9 @@ mod tests {
     use mcrs_minecraft_block::definition::build_block_definitions;
     use mcrs_minecraft_engine_entity::Rotation;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_entity::attribute_bases;
+    use mcrs_minecraft_entity_attribute::AttributeInstances;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::{ClientEntity, Motion, Placement, SyncedData};
     use mcrs_minecraft_protocol::uuid::Uuid;
@@ -121,12 +126,13 @@ mod tests {
             .init_resource::<ColumnStore>();
         let player = app
             .world_mut()
-            .spawn((
-                Player,
-                PhysicsTransform::from_translation(DVec3::ZERO),
-                AttributeInstances::new(attribute_bases(EntityType::Player).unwrap()),
-            ))
+            .spawn((Player, PhysicsTransform::from_translation(DVec3::ZERO)))
             .id();
+        spawn_attributes(
+            app.world_mut().commands().entity(player),
+            AttributeInstances::new(attribute_bases(EntityType::Player).unwrap()),
+        );
+        app.world_mut().flush();
         let host = host_living_entity(
             EntityType::Player,
             Uuid::from_u128(2),
@@ -147,12 +153,13 @@ mod tests {
             .init_resource::<ColumnStore>();
         let player = app
             .world_mut()
-            .spawn((
-                Player,
-                PhysicsTransform::from_translation(DVec3::ZERO),
-                AttributeInstances::new(attribute_bases(EntityType::Player).unwrap()),
-            ))
+            .spawn((Player, PhysicsTransform::from_translation(DVec3::ZERO)))
             .id();
+        spawn_attributes(
+            app.world_mut().commands().entity(player),
+            AttributeInstances::new(attribute_bases(EntityType::Player).unwrap()),
+        );
+        app.world_mut().flush();
         let pig = app
             .world_mut()
             .spawn((

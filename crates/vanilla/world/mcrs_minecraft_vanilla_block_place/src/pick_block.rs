@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_block::in_reach;
 use mcrs_minecraft_engine_block::reach;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_game_mode::GameMode;
@@ -59,7 +60,9 @@ pub(crate) fn pick_blocks(
             continue;
         }
         let eye = eye_position(transform.translation, body.dimensions());
-        if !reach(body.attributes).is_some_and(|limit| in_reach(eye, request.pos, limit)) {
+        if !reach(body.attributes.map(Attributes::instances))
+            .is_some_and(|limit| in_reach(eye, request.pos, limit))
+        {
             continue;
         }
         let Some(state) = world

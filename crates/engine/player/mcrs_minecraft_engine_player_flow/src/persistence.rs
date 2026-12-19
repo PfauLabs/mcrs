@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_damage::{
 };
 use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
 use mcrs_minecraft_engine_session::{PlayerSession, PlayerViewDistance};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, SavedAttributes};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -99,13 +100,17 @@ impl Plugin for PlayerPersistencePlugin {
                 PersistScope::TravelOnly,
             )
             .register_persisted::<TeleportSync>(TELEPORT_KEYS, PersistScope::TravelOnly)
-            .register_persisted_as::<AttributeInstances, SavedPlayerAttributes>(
+            .register_persisted_codec(
                 SAVED_ATTRIBUTES_KEYS,
                 PersistScope::Persisted,
+                capture_attributes::<SavedPlayerAttributes>,
+                apply_attributes::<SavedPlayerAttributes>,
             )
-            .register_persisted_as::<AttributeInstances, CarriedAttributes>(
+            .register_persisted_codec(
                 CARRIED_ATTRIBUTES_KEYS,
                 PersistScope::TravelOnly,
+                capture_attributes::<CarriedAttributes>,
+                apply_attributes::<CarriedAttributes>,
             )
             .register_persisted_codec(
                 HEALTH_KEYS,
@@ -225,9 +230,46 @@ fn capture_health(
     })
 }
 
+fn capture_attributes<F: PersistedForm<AttributeInstances>>(
+    world: &World,
+    player: Entity,
+    _: CaptureCause,
+) -> Result<Option<NbtTag>, PersistedError> {
+    let Some(attributes) = world.get::<Attributes>(player) else {
+        return Ok(None);
+    };
+    mcrs_minecraft_nbt_serde::tag_serializer::to_nbt_tag(&F::from_value(attributes.instances()))
+        .map(Some)
+        .map_err(|source| PersistedError::Encode {
+            key: core::any::type_name::<F>(),
+            source,
+        })
+}
+
+fn apply_attributes<F: PersistedForm<AttributeInstances>>(
+    world: &mut World,
+    player: Entity,
+    tag: &NbtTag,
+) -> Result<(), PersistedError> {
+    let key = core::any::type_name::<F>();
+    let form: F = decode(key, tag)?;
+    let instances = form
+        .into_value()
+        .map_err(|message| PersistedError::Decode {
+            key,
+            source: mcrs_minecraft_nbt::Error::SerdeError(message),
+        })?;
+    if world.get_entity(player).is_err() {
+        return Err(PersistedError::NoEntity(player));
+    }
+    spawn_attributes(world.commands().entity(player), instances);
+    world.flush();
+    Ok(())
+}
+
 fn apply_health(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), PersistedError> {
     let saved: SavedHealth = decode(HEALTH_KEY, tag)?;
-    let max_health = max_health(world.get::<AttributeInstances>(player));
+    let max_health = max_health(world.get::<Attributes>(player));
     if world.get_entity(player).is_err() {
         return Err(PersistedError::NoEntity(player));
     }
@@ -1459,8 +1501,9 @@ mod tests {
                 )),
             )
             .unwrap();
-        let traveller = app.world_mut().spawn((test_profile(), attributes)).id();
+        let traveller = app.world_mut().spawn(test_profile()).id();
         let world = app.world_mut();
+        spawn_attributes(world.commands().entity(traveller), attributes);
         spawn_health(world.commands().entity(traveller), InitialHealth::new(30.0));
         world.flush();
         let registry = app

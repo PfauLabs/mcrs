@@ -252,15 +252,17 @@ fn a_changed_syncable_instance_of_a_mob_is_published_once() {
     let mut scene = scene();
     let pig = summon(&mut scene, DVec3::new(4.5, f64::from(FLOOR), 4.5));
     ticks(&mut scene, 5);
-    let slow = |attribute| AttributeEdit {
-        target: pig,
-        attribute,
-        edit: InstanceEdit::Put(InstanceModifier::new(
-            "test:slow".parse().expect("a key"),
-            -0.5,
-            ModifierOperation::AddMultipliedTotal,
-            ModifierKind::Permanent,
-        )),
+    let slow = |attribute| {
+        AttributeEdit::instance(
+            pig,
+            attribute,
+            InstanceEdit::Put(InstanceModifier::new(
+                "test:slow".parse().expect("a key"),
+                -0.5,
+                ModifierOperation::AddMultipliedTotal,
+                ModifierKind::Permanent,
+            )),
+        )
     };
     let attributes = |seen: Vec<Seen>| -> Vec<Seen> {
         seen.into_iter()

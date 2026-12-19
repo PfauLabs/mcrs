@@ -3,11 +3,10 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_mob_attributes::MobAttributes;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::fixture::{edit, scene, spawn_pig, tick};
@@ -25,13 +24,14 @@ fn add_four() -> InstanceEdit {
     ))
 }
 
-fn attributes(scene: &TestScene, pig: Entity) -> Option<&MobAttributes> {
-    scene.app.world().get::<MobAttributes>(pig)
+fn attributes(scene: &TestScene, pig: Entity) -> Option<&Attributes> {
+    scene.app.world().get::<Attributes>(pig)
 }
 
 fn edited(scene: &TestScene, pig: Entity) -> bool {
     attributes(scene, pig)
         .expect("a mob has attributes")
+        .instances()
         .set()
         .instances()
         .next()
@@ -44,7 +44,7 @@ fn a_mob_holds_its_attributes_from_spawn_until_it_leaves_the_world() {
     let pig = spawn_pig(&mut scene, 7);
     let speed = |scene: &TestScene| {
         attributes(scene, pig)
-            .and_then(|attributes| attributes.value(EntityType::Pig, Attribute::MovementSpeed))
+            .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
     };
     tick(&mut scene);
     assert!(!edited(&scene, pig));

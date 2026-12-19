@@ -13,8 +13,8 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -82,7 +82,7 @@ impl Plugin for CrosshairPlugin {
                                     Or<(
                                         Changed<PlayerGameMode>,
                                         Changed<AttackCounter>,
-                                        Changed<AttributeInstances>,
+                                        Changed<Attributes>,
                                     )>,
                                 )>,
                             )
@@ -90,7 +90,7 @@ impl Plugin for CrosshairPlugin {
                             .or_else(any_component_removed::<Player>)
                             .or_else(any_component_removed::<PlayerGameMode>)
                             .or_else(any_component_removed::<AttackCounter>)
-                            .or_else(any_component_removed::<AttributeInstances>),
+                            .or_else(any_component_removed::<Attributes>),
                     )
                     .after(aim_crosshair)
                     .in_set(GuiPhase::Draw),
@@ -273,14 +273,7 @@ fn push_crosshair(size: GuiSize, indicator: Indicator, quads: &mut impl QuadSink
 }
 
 fn draw_crosshair(
-    player: Query<
-        (
-            &PlayerGameMode,
-            Option<&AttackCounter>,
-            Option<&AttributeInstances>,
-        ),
-        With<Player>,
-    >,
+    player: Query<(&PlayerGameMode, Option<&AttackCounter>, Option<&Attributes>), With<Player>>,
     tick: Option<Res<GuiTick>>,
     aim: Res<CrosshairAim>,
     hides_hud: Query<(), With<HidesHud>>,
@@ -305,7 +298,11 @@ fn draw_crosshair(
     if !crosshair_shows(view) {
         return;
     }
-    let attack = AttackCharge::of(counter, attributes, tick.as_deref());
+    let attack = AttackCharge::of(
+        counter,
+        attributes.map(Attributes::instances),
+        tick.as_deref(),
+    );
     let indicator = attack_indicator(attack, aim.aim);
     push_crosshair(*size, indicator, &mut out);
 }
@@ -315,8 +312,9 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
     use mcrs_minecraft_entity::attribute_bases;
-    use mcrs_minecraft_entity_attribute::InstanceEdit;
+    use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::Placement;
 
@@ -425,9 +423,11 @@ mod tests {
                 AttackCounter::default(),
                 PlayerGameMode(GameMode::Survival),
                 PhysicsTransform::from_translation(DVec3::ZERO),
-                attributes,
             ))
             .id();
+        let world = app.world_mut();
+        spawn_attributes(world.commands().entity(player), attributes);
+        world.flush();
         (app, player)
     }
 

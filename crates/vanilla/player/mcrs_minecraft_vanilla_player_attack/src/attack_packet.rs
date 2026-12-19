@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
 use mcrs_minecraft_engine_entity_motion_state::{MotionKind, MotionState};
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerSprinting, UnloadedClient};
 use mcrs_minecraft_engine_session::Owner;
@@ -46,7 +47,7 @@ type Attackers<'w, 's> = Query<
         &'static EntityUuid,
         &'static Owner,
         &'static PlayerGameMode,
-        &'static AttributeInstances,
+        &'static Attributes,
         &'static mut AttackCounter,
         &'static Transform,
         PlayerBody,
@@ -185,6 +186,7 @@ pub(crate) fn on_attack(
     else {
         return;
     };
+    let attributes = attributes.instances();
     let eye = eye_position(transform.translation, body.dimensions());
     let range = attributes.value(Attribute::EntityInteractionRange);
     if !range.is_some_and(|range| in_attack_reach(eye, target.bounds, range)) {

@@ -56,11 +56,10 @@ pub fn edit(
     attribute: Attribute,
     edit: InstanceEdit,
 ) -> Vec<AttributeChanged> {
-    scene.app.world_mut().write_message(AttributeEdit {
-        target,
-        attribute,
-        edit,
-    });
+    scene
+        .app
+        .world_mut()
+        .write_message(AttributeEdit::instance(target, attribute, edit));
     tick(scene)
 }
 

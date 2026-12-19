@@ -13,6 +13,7 @@ use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_flow::check_departure;
 use mcrs_minecraft_engine_player_flow::is_own_dimension;
@@ -20,7 +21,6 @@ use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -42,7 +42,7 @@ type DepartingPlayer = (
     Option<&'static PlayerHolders>,
     Option<&'static Transform>,
     Option<&'static Pose>,
-    Option<&'static AttributeInstances>,
+    Option<&'static Attributes>,
     Option<&'static GameProfile>,
 );
 

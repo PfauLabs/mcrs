@@ -26,8 +26,8 @@ use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::Selected;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion};
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_gui_screen::ScreenStack;
@@ -53,7 +53,7 @@ pub(crate) const MAX_ENTITIES: usize = 32;
 pub(crate) struct OwnPlayer {
     transform: &'static mut Transform,
     motion: Option<&'static LocalMotion>,
-    attributes: Option<&'static AttributeInstances>,
+    attributes: Option<&'static Attributes>,
     health: Option<&'static Health>,
     food: Option<&'static FoodLevel>,
     mode: Option<&'static PlayerGameMode>,
@@ -174,7 +174,10 @@ impl ControlledClient<'_, '_> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
         let position = player.transform.translation;
         let pick = match (
-            player.attributes.and_then(Reach::from_instances),
+            player
+                .attributes
+                .map(Attributes::instances)
+                .and_then(Reach::from_instances),
             self.blocks.as_deref(),
             self.columns.as_deref(),
         ) {

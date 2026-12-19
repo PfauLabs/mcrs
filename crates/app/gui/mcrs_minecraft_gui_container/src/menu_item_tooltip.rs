@@ -2,9 +2,9 @@ use bevy::prelude::*;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{SlotRef, Slots};
 use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect, TOOLTIP_WRAP_WIDTH};
 use mcrs_minecraft_inventory_menu::MenuLayout;
@@ -279,7 +279,7 @@ fn hovered_entry<'a>(
 
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(12))]
 pub(crate) fn request_menu_item_tooltip(
-    player: Query<(&PlayerHolders, &Menus, Option<&AttributeInstances>)>,
+    player: Query<(&PlayerHolders, &Menus, Option<&Attributes>)>,
     menus: Query<(&MenuLayout, &MenuParts)>,
     holders: Query<&Slots>,
     mut stacks: Stacks,
@@ -313,7 +313,7 @@ pub(crate) fn request_menu_item_tooltip(
     let pointer = pointer.point();
     let player = player.single().ok();
     let attack = AttackBases::of(
-        player.and_then(|(_, _, instances)| instances),
+        player.and_then(|(_, _, attributes)| attributes.map(Attributes::instances)),
         attribute_bases(EntityType::Player),
     );
     let hovered = player.and_then(|(player, player_menus, _)| {
@@ -353,7 +353,8 @@ mod tests {
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
-    use mcrs_minecraft_entity_attribute::InstanceEdit;
+    use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
+    use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceEdit};
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_item_shape::NameLookup;
     use mcrs_minecraft_item_shape::NameTable;
@@ -538,7 +539,7 @@ mod tests {
             .slot(first)
             .unwrap()
             .holder;
-        world.entity_mut(player).insert(instances);
+        spawn_attributes(world.commands().entity(player), instances);
         world.commands().spawn_stack(sword).put_at(chest, 3);
         world.flush();
         hover(&mut app, 3);

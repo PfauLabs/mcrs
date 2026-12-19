@@ -15,11 +15,11 @@ use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
 use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_engine_item_request::RequestPurpose;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_engine_slots::SlotRef;
 use mcrs_minecraft_engine_slots::Slots;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_file::PlayerItems;
@@ -160,7 +160,7 @@ fn apply_creative_drop(
             Option<&PlayerGameMode>,
             Option<&Transform>,
             Option<&Pose>,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             Option<&GameProfile>,
         ),
         With<PlayerHolders>,

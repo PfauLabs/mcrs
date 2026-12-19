@@ -1,3 +1,4 @@
+use bevy_app::Update;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{Changed, With};
 use bevy_ecs::system::Query;
@@ -7,10 +8,12 @@ use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOpera
 use mcrs_minecraft_client_local_player::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
+use mcrs_minecraft_engine_mob_attributes::{Attributes, spawn_attributes};
+use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
@@ -57,9 +60,17 @@ fn entry(
     }
 }
 
+fn deliver<P: Packet + Encode>(client: &mut Client, packet: P) {
+    client.receive(packet);
+    client.app.world_mut().run_schedule(Update);
+}
+
 fn pig() -> Client {
     let mut client = Client::new();
-    client.receive(add_entity(PIG, EntityType::Pig, DVec3::ZERO, 0.0, 0.0));
+    deliver(
+        &mut client,
+        add_entity(PIG, EntityType::Pig, DVec3::ZERO, 0.0, 0.0),
+    );
     client
 }
 
@@ -67,8 +78,9 @@ fn instances(client: &Client, entity: Entity) -> &AttributeInstances {
     client
         .app
         .world()
-        .get::<AttributeInstances>(entity)
+        .get::<Attributes>(entity)
         .expect("a living entity has its attribute instances")
+        .instances()
 }
 
 fn modifier_ids(instances: &AttributeInstances, attribute: Attribute) -> Vec<String> {
@@ -88,17 +100,23 @@ fn modifier_ids(instances: &AttributeInstances, attribute: Attribute) -> Vec<Str
 #[test]
 fn the_scale_of_an_entity_follows_its_entries() {
     let mut client = pig();
-    client.receive(update(
-        PIG,
-        vec![entry(
-            Attribute::Scale,
-            2.0,
-            vec![modifier("test:grow", 1.0, ModifierOperation::AddValue)],
-        )],
-    ));
+    deliver(
+        &mut client,
+        update(
+            PIG,
+            vec![entry(
+                Attribute::Scale,
+                2.0,
+                vec![modifier("test:grow", 1.0, ModifierOperation::AddValue)],
+            )],
+        ),
+    );
     assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 3.0);
 
-    client.receive(update(PIG, vec![entry(Attribute::Scale, 0.5, Vec::new())]));
+    deliver(
+        &mut client,
+        update(PIG, vec![entry(Attribute::Scale, 0.5, Vec::new())]),
+    );
     assert_eq!(client.inputs(PIG, |inputs| inputs.data.scale), 0.5);
 }
 
@@ -113,25 +131,35 @@ fn spawn_info() -> PlayerSpawnInfo {
 fn logged_in() -> Client {
     let mut client = Client::new();
     client.app.add_plugins(LocalPlayerPlugin);
-    client.app.world_mut().spawn(Player);
+    let world = client.app.world_mut();
+    let player = world.spawn(Player).id();
+    let bases = attribute_bases(EntityType::Player).expect("a player has attribute bases");
+    spawn_attributes(
+        world.commands().entity(player),
+        AttributeInstances::new(bases),
+    );
+    world.flush();
     client.join(JoinedGame {
         player_id: OWN_PLAYER,
         dimensions: Vec::new(),
     });
-    client.receive(ClientboundLogin {
-        player_id: OWN_PLAYER,
-        hardcore: false,
-        dimensions: Vec::new(),
-        max_players: VarInt(20),
-        chunk_radius: VarInt(8),
-        simulation_distance: VarInt(8),
-        reduced_debug_info: false,
-        show_death_screen: true,
-        do_limited_crafting: false,
-        player_spawn_info: spawn_info(),
-        online_mode: false,
-        enforces_secure_chat: false,
-    });
+    deliver(
+        &mut client,
+        ClientboundLogin {
+            player_id: OWN_PLAYER,
+            hardcore: false,
+            dimensions: Vec::new(),
+            max_players: VarInt(20),
+            chunk_radius: VarInt(8),
+            simulation_distance: VarInt(8),
+            reduced_debug_info: false,
+            show_death_screen: true,
+            do_limited_crafting: false,
+            player_spawn_info: spawn_info(),
+            online_mode: false,
+            enforces_secure_chat: false,
+        },
+    );
     client
 }
 
@@ -154,21 +182,27 @@ fn a_respawn_keeps_the_bases_and_keeps_the_modifiers_only_by_its_bit() {
             Some(f64::from(0.1_f32)),
             "the login gives the bases of the type"
         );
-        client.receive(update(
-            OWN_PLAYER,
-            vec![
-                entry(Attribute::MaxHealth, 30.0, Vec::new()),
-                entry(
-                    Attribute::Luck,
-                    0.0,
-                    vec![modifier("test:a", 1.0, ModifierOperation::AddValue)],
-                ),
-            ],
-        ));
-        client.receive(ClientboundRespawn {
-            player_spawn_info: spawn_info(),
-            data_to_keep,
-        });
+        deliver(
+            &mut client,
+            update(
+                OWN_PLAYER,
+                vec![
+                    entry(Attribute::MaxHealth, 30.0, Vec::new()),
+                    entry(
+                        Attribute::Luck,
+                        0.0,
+                        vec![modifier("test:a", 1.0, ModifierOperation::AddValue)],
+                    ),
+                ],
+            ),
+        );
+        deliver(
+            &mut client,
+            ClientboundRespawn {
+                player_spawn_info: spawn_info(),
+                data_to_keep,
+            },
+        );
         let respawned = instances(&client, player);
         assert_eq!(
             respawned.value(Attribute::MaxHealth),
@@ -200,22 +234,25 @@ fn an_unknown_attribute_id_skips_only_its_entry() {
             let entity = player(&mut client);
             (client, entity, OWN_PLAYER)
         };
-        client.receive(update(
-            id,
-            vec![entry(Attribute::MaxHealth, 30.0, Vec::new())],
-        ));
-        client.receive(update(
-            id,
-            vec![
-                entry(Attribute::Armor, 2.0, Vec::new()),
-                unknown.clone(),
-                entry(
-                    Attribute::MovementSpeed,
-                    0.25,
-                    vec![modifier("test:a", 0.5, ModifierOperation::AddValue)],
-                ),
-            ],
-        ));
+        deliver(
+            &mut client,
+            update(id, vec![entry(Attribute::MaxHealth, 30.0, Vec::new())]),
+        );
+        deliver(
+            &mut client,
+            update(
+                id,
+                vec![
+                    entry(Attribute::Armor, 2.0, Vec::new()),
+                    unknown.clone(),
+                    entry(
+                        Attribute::MovementSpeed,
+                        0.25,
+                        vec![modifier("test:a", 0.5, ModifierOperation::AddValue)],
+                    ),
+                ],
+            ),
+        );
         let received = instances(&client, entity);
         assert_eq!(received.value(Attribute::Armor), Some(2.0), "{target}");
         assert_eq!(
@@ -236,7 +273,7 @@ fn an_unknown_attribute_id_skips_only_its_entry() {
     }
 }
 
-fn changed(entities: Query<Entity, Changed<AttributeInstances>>) -> Vec<Entity> {
+fn changed(entities: Query<Entity, Changed<Attributes>>) -> Vec<Entity> {
     entities.iter().collect()
 }
 
@@ -263,9 +300,9 @@ fn an_entry_that_changes_nothing_leaves_the_instances_unchanged() {
         };
 
         let _since_spawn = run(&mut client);
-        client.receive(armor());
+        deliver(&mut client, armor());
         assert_eq!(run(&mut client), [entity], "{target}: a new base");
-        client.receive(armor());
+        deliver(&mut client, armor());
         assert_eq!(
             run(&mut client),
             [],

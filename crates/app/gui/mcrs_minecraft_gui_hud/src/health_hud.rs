@@ -5,7 +5,7 @@ use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_engine_damage::Health;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -50,7 +50,7 @@ impl Plugin for HealthHudPlugin {
                                     Changed<PlayerGameMode>,
                                     Changed<Health>,
                                     Changed<FoodLevel>,
-                                    Changed<AttributeInstances>,
+                                    Changed<Attributes>,
                                     Changed<HardcoreMode>,
                                 )>,
                             )>,
@@ -59,7 +59,7 @@ impl Plugin for HealthHudPlugin {
                         .or_else(any_component_removed::<PlayerGameMode>)
                         .or_else(any_component_removed::<Health>)
                         .or_else(any_component_removed::<FoodLevel>)
-                        .or_else(any_component_removed::<AttributeInstances>)
+                        .or_else(any_component_removed::<Attributes>)
                         .or_else(any_component_removed::<HardcoreMode>),
                 )
                 .in_set(GuiPhase::Draw),
@@ -103,7 +103,7 @@ fn draw_health_hud(
             &PlayerGameMode,
             &Health,
             &FoodLevel,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             Option<&HardcoreMode>,
         ),
         With<Player>,
@@ -127,7 +127,7 @@ fn draw_health_hud(
     let hearts = Hearts {
         health: health.state().health,
         max_health: attributes
-            .and_then(|attributes| attributes.value(Attribute::MaxHealth))
+            .and_then(|attributes| attributes.instances().value(Attribute::MaxHealth))
             .unwrap_or(Attribute::MaxHealth.definition().default) as f32,
         hardcore: hardcore.copied().unwrap_or_default(),
         tick: ticks.0,

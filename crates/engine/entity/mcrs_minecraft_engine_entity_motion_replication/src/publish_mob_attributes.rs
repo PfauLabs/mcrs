@@ -1,11 +1,13 @@
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
-use mcrs_minecraft_engine_mob_attributes::MobAttributes;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_replication::AttributeState;
 use mcrs_minecraft_replication::MobReport;
@@ -23,7 +25,7 @@ pub(crate) struct Touched {
 pub(crate) fn publish_mob_attributes(
     mut changed: MessageReader<AttributeChanged>,
     ids: Query<&MotionId>,
-    mobs: Query<(&PublishedTile, &MobAttributes)>,
+    mobs: Query<(&PublishedTile, &Attributes), With<Mob>>,
     mut events: ResMut<TileEvents>,
     mut touched: Local<Vec<Touched>>,
 ) {
@@ -50,7 +52,11 @@ pub(crate) fn publish_mob_attributes(
         let Some(tile) = published.tile() else {
             continue;
         };
-        let instance = attributes.set().instance(touched.attribute).cloned();
+        let instance = attributes
+            .instances()
+            .set()
+            .instance(touched.attribute)
+            .cloned();
         events.push(
             tile,
             subject.id,

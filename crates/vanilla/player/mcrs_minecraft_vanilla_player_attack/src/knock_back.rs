@@ -10,10 +10,10 @@ use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, MotionState};
 use mcrs_minecraft_engine_mob::Mob;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, RequestOrder};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
@@ -36,7 +36,7 @@ type Players<'w, 's> = Query<
         &'static Owner,
         &'static Transform,
         Option<&'static ClientOnGround>,
-        Option<&'static AttributeInstances>,
+        Option<&'static Attributes>,
     ),
 >;
 
@@ -91,7 +91,9 @@ pub(crate) fn knock_back(
                     DVec3::ZERO,
                     Some(transform.translation),
                     attributes
-                        .and_then(|attributes| attributes.value(Attribute::KnockbackResistance))
+                        .and_then(|attributes| {
+                            attributes.instances().value(Attribute::KnockbackResistance)
+                        })
                         .unwrap_or(0.0),
                     footing(on_ground.is_some_and(|ground| ground.0)),
                     &KeyedStream::new(uuid, tick),

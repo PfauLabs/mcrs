@@ -4,9 +4,9 @@ use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_creative_geometry::{CreativeHit, CreativeTabKind};
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{SlotRef, Slots};
 use mcrs_minecraft_entity::attribute_bases;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_inventory_menu::MenuLayout;
@@ -41,7 +41,7 @@ enum AddedParts {
 
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(13))]
 pub(crate) fn request_creative_item_tooltip(
-    player: Query<(&PlayerHolders, &Menus, Option<&AttributeInstances>), With<Player>>,
+    player: Query<(&PlayerHolders, &Menus, Option<&Attributes>), With<Player>>,
     menus: Query<(&MenuLayout, &MenuParts)>,
     holders: Query<&Slots>,
     mut stacks: Stacks,
@@ -62,7 +62,7 @@ pub(crate) fn request_creative_item_tooltip(
         Some(atlas),
         Some(font),
         Some(registries),
-        Ok((player, player_menus, instances)),
+        Ok((player, player_menus, attributes)),
     ) = (language, atlas, font, registries, player.single())
     else {
         return;
@@ -134,7 +134,10 @@ pub(crate) fn request_creative_item_tooltip(
     let style = TooltipStyle {
         view,
         detail: menu_item_tooltip::tooltip_detail(&config),
-        attack: AttackBases::of(instances, attribute_bases(EntityType::Player)),
+        attack: AttackBases::of(
+            attributes.map(Attributes::instances),
+            attribute_bases(EntityType::Player),
+        ),
     };
     let sources = LineSources {
         items: &items,

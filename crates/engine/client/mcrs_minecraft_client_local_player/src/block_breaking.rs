@@ -9,8 +9,8 @@ use mcrs_minecraft_client_connection::ClientConnection;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_slots::{Selected, Slots};
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -335,7 +335,7 @@ fn attack(
         (
             &PhysicsTransform,
             Option<&mut LocalMotion>,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             Option<&PlayerGameMode>,
             Option<&PermissionLevel>,
             Option<&mut AttackCounter>,
@@ -354,7 +354,7 @@ fn attack(
     targets: Query<Targets, Pickable>,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, instances, mode, permission, counter, slots, selected, synced) =
+    let (transform, motion, attributes, mode, permission, counter, slots, selected, synced) =
         player.into_inner();
     let (
         Some(reach),
@@ -364,7 +364,9 @@ fn attack(
         Some(mut store),
         Some(mut predictions),
     ) = (
-        instances.and_then(Reach::from_instances),
+        attributes
+            .map(Attributes::instances)
+            .and_then(Reach::from_instances),
         connection,
         mode,
         blocks,
@@ -386,8 +388,8 @@ fn attack(
         &store,
         &targets,
     );
-    let attack_knockback = instances
-        .and_then(|instances| instances.value(Attribute::AttackKnockback))
+    let attack_knockback = attributes
+        .and_then(|attributes| attributes.instances().value(Attribute::AttackKnockback))
         .unwrap_or(0.0) as f32;
     let mut world = ClientWorld {
         targets: &targets,

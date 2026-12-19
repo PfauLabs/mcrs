@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -20,7 +19,6 @@ serde = { workspace = true, optional = true }
 
 [features]
 default = []
-bevy = ["dep:bevy_ecs"]
 serde = ["dep:serde", "mcrs_minecraft_attribute_key/serde"]
 std = ["mcrs_minecraft_attribute_key/std"]
 wire = ["dep:mcrs_minecraft_wire", "mcrs_minecraft_attribute_key/wire"]

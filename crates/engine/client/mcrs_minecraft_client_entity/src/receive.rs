@@ -5,8 +5,11 @@ use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob_attributes::{
+    AttributeChanged, AttributeEdit, AttributeEditKind, Attributes, spawn_attributes,
+};
 use mcrs_minecraft_engine_packet_events::Received;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, InstanceChange};
+use mcrs_minecraft_entity_attribute::{AttributeInstances, ReceivedInstance};
 use mcrs_minecraft_entity_key::{Cause, EntityUuid};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -127,7 +130,7 @@ fn on_add_entity(
                 Equipment::default(),
             ));
             if let Some(bases) = data.attribute_bases() {
-                spawned.insert(AttributeInstances::new(bases));
+                spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
             }
         }
         Some(_) => {}
@@ -267,7 +270,8 @@ fn on_update_attributes(
     event: On<Received<ClientboundUpdateAttributes<'static>>>,
     entities: Res<NetworkEntities>,
     connections: Query<&JoinedGame>,
-    mut living: Query<(&mut AttributeInstances, Option<&mut SyncedData>)>,
+    living: Query<(), With<Attributes>>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
     let Some(packet) = event.packet() else {
         return;
@@ -282,26 +286,38 @@ fn on_update_attributes(
     let Some(entity) = entities.get(network_id) else {
         return;
     };
-    let Ok((mut instances, data)) = living.get_mut(entity) else {
+    if !living.contains(entity) {
         return;
-    };
-    let mut change = InstanceChange::Unchanged;
+    }
     for entry in &packet.attributes {
-        match instances.bypass_change_detection().receive(entry) {
-            Ok(InstanceChange::Changed) => change = InstanceChange::Changed,
-            Ok(InstanceChange::Unchanged) => {}
+        match ReceivedInstance::of(entry) {
+            Ok(received) => {
+                edits.write(AttributeEdit {
+                    target: entity,
+                    kind: AttributeEditKind::Replace(received),
+                });
+            }
             Err(error) => {
                 tracing::warn!(%error, "the server sent an attribute entry that the client skips");
             }
         }
     }
-    if change == InstanceChange::Changed {
-        instances.set_changed();
-    }
-    if let Some(data) = data
-        && let Some(scale) = instances.value(Attribute::Scale)
-    {
-        data.map_unchanged(|data| &mut data.scale).set_if_neq(scale);
+}
+
+pub(crate) fn sync_scale(
+    mut changes: MessageReader<AttributeChanged>,
+    mut entities: Query<(&Attributes, &mut SyncedData), Without<Player>>,
+) {
+    for change in changes.read() {
+        if change.attribute != Attribute::Scale {
+            continue;
+        }
+        let Ok((attributes, data)) = entities.get_mut(change.target) else {
+            continue;
+        };
+        if let Some(scale) = attributes.instances().value(Attribute::Scale) {
+            data.map_unchanged(|data| &mut data.scale).set_if_neq(scale);
+        }
     }
 }
 

@@ -7,8 +7,9 @@ use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session_fixtures::{
     FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info,
 };
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -30,8 +31,8 @@ fn a_held_sprint_key_sprints_again_after_a_respawn_and_a_login() {
         session
             .app
             .world()
-            .get::<AttributeInstances>(session.player)
-            .and_then(|instances| instances.value(Attribute::MovementSpeed))
+            .get::<Attributes>(session.player)
+            .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
             .map(f64::to_bits)
     };
 
@@ -99,6 +100,7 @@ fn after_two_ticks(
         session.receive(respawn).ok()?;
         session.insert(PlayerLoad::Loaded);
     }
+    session.app.world_mut().run_schedule(Update);
     session.ticks(input, 1);
     Some(session.component::<LocalMotion>()?.0)
 }

@@ -52,6 +52,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let loaded = SavedAttributes::from_instances(&instances);
+    let mut changed = Vec::new();
     for edit in &edits {
         if bases.base(edit.attribute).is_none() {
             bail!(
@@ -59,11 +60,15 @@ fn main() -> anyhow::Result<()> {
                 edit.attribute.as_static_str()
             );
         }
-        let _change: InstanceChange = instances
+        let change = instances
             .apply(edit.attribute, &InstanceEdit::SetBase(edit.base))
             .with_context(|| edit.attribute.as_static_str())?;
+        if change == InstanceChange::Changed {
+            changed.push(edit.attribute);
+        }
     }
-    let changed = instances.take_dirty();
+    changed.sort_unstable();
+    changed.dedup();
     let edited = SavedAttributes::from_instances(&instances);
     if edited == loaded {
         println!("no change; the file is not written");
@@ -76,7 +81,7 @@ fn main() -> anyhow::Result<()> {
     dat.root.put(ATTRIBUTES, written);
     write_atomic(path, &to_gzip_bytes_vec(&dat)?).with_context(|| format!("{}", path.display()))?;
     print_header();
-    for attribute in changed.iter() {
+    for &attribute in &changed {
         print_row(&instances, bases, attribute);
     }
     Ok(())

@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobPublish;
-use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, AttributeEdits};
 use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
@@ -56,6 +56,7 @@ impl Plugin for EntityMotionReplicationPlugin {
             MotionPublish.in_set(TickSet::Project).after(MobPublish),
         );
         app.configure_sets(FixedUpdate, OwnAttributesSet.before(MobPublish));
+        app.configure_sets(FixedUpdate, MobPublish.after(AttributeEdits));
         app.add_systems(
             FixedUpdate,
             assign_ids

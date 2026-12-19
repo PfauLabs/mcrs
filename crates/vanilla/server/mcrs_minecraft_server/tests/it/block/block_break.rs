@@ -17,6 +17,7 @@ use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
+use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::{RegistrySnapshot, install_item_table};
@@ -24,9 +25,7 @@ use mcrs_minecraft_engine_section::{
     BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, Ticking, air_section,
 };
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
-};
+use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -376,19 +375,16 @@ fn brk_srv_012_range_modifier_allows_break_beyond_base_reach() {
         .translation = DVec3::new(f64::from(NEAR.x) - 6.5, eye_level, f64::from(NEAR.z) + 0.5);
 
     let refused = send(&mut server, &breaker, &start_action(NEAR, 5));
-    let _ = server
-        .world()
-        .get_mut::<AttributeInstances>(player)
-        .unwrap()
-        .apply(
-            Attribute::BlockInteractionRange,
-            &InstanceEdit::Put(InstanceModifier::new(
-                "test:reach".parse().unwrap(),
-                2.0,
-                ModifierOperation::AddValue,
-                ModifierKind::Transient,
-            )),
-        );
+    server.world().write_message(AttributeEdit::instance(
+        player,
+        Attribute::BlockInteractionRange,
+        InstanceEdit::Put(InstanceModifier::new(
+            "test:reach".parse().unwrap(),
+            2.0,
+            ModifierOperation::AddValue,
+            ModifierKind::Transient,
+        )),
+    ));
     ticks(&mut server, 1);
     let broken = send(&mut server, &breaker, &start_action(NEAR, 6));
 

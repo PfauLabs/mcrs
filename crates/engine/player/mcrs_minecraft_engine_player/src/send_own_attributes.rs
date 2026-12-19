@@ -1,12 +1,13 @@
-use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut};
+use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::query::Changed;
-use bevy_ecs::system::{Local, Populated, Query, ResMut};
+use bevy_ecs::system::{Local, Query, ResMut};
+use bevy_ecs::world::Ref;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_mob_attributes::{AttributeChanged, Attributes};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
+use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_replication::{AttributeState, PlayerData};
@@ -15,36 +16,43 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_shared::{OpLevelAnnounced, Replicated, TileEvents};
 
+type OwnPlayers<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Ref<'static, Attributes>,
+        &'static Owner,
+        Option<&'static Replicated>,
+    ),
+>;
+
 pub(crate) fn send_own_attributes(
+    mut changes: MessageReader<AttributeChanged>,
     mut announced: MessageReader<OpLevelAnnounced>,
-    mut players: Populated<
-        (Entity, &mut AttributeInstances, &Owner, Option<&Replicated>),
-        Changed<AttributeInstances>,
-    >,
+    players: OwnPlayers,
     mut writer: MessageWriter<OutboundPlayerPacket>,
     mut events: Option<ResMut<TileEvents>>,
     mut owed: Local<Vec<(Entity, Attribute)>>,
 ) {
     owed.clear();
-    for (player, mut attributes, ..) in &mut players {
-        for attribute in attributes.bypass_change_detection().take_dirty().iter() {
-            if attribute.definition().syncable {
-                owed.push((player, attribute));
-            }
+    for change in changes.read() {
+        if change.attribute.definition().syncable && players.contains(change.target) {
+            owed.push((change.target, change.attribute));
         }
     }
     owed.sort_unstable();
+    owed.dedup();
     if let Some(events) = events.as_deref_mut() {
         publish_changes(&owed, &players, events);
     }
     for announcement in announced.read() {
-        let Ok((_, attributes, ..)) = players.get_mut(announcement.player) else {
+        let Ok((attributes, ..)) = players.get(announcement.player) else {
             continue;
         };
         if !attributes.is_added() {
             continue;
         }
-        for instance in attributes.set().instances() {
+        for instance in attributes.instances().set().instances() {
             if instance.attribute().definition().syncable {
                 owed.push((announcement.player, instance.attribute()));
             }
@@ -56,12 +64,13 @@ pub(crate) fn send_own_attributes(
         let Some(&(player, _)) = entries.first() else {
             continue;
         };
-        let Ok((_, attributes, &Owner(session), _)) = players.get(player) else {
+        let Ok((attributes, &Owner(session), _)) = players.get(player) else {
             continue;
         };
+        let instances = attributes.instances();
         let snapshots: Vec<AttributeSnapshot<'_>> = entries
             .iter()
-            .filter_map(|&(_, attribute)| attributes.snapshot(attribute))
+            .filter_map(|&(_, attribute)| instances.snapshot(attribute))
             .collect();
         if snapshots.is_empty() {
             continue;
@@ -74,19 +83,12 @@ pub(crate) fn send_own_attributes(
     }
 }
 
-fn publish_changes(
-    owed: &[(Entity, Attribute)],
-    players: &Query<
-        (Entity, &mut AttributeInstances, &Owner, Option<&Replicated>),
-        Changed<AttributeInstances>,
-    >,
-    events: &mut TileEvents,
-) {
+fn publish_changes(owed: &[(Entity, Attribute)], players: &OwnPlayers, events: &mut TileEvents) {
     for &(player, attribute) in owed {
-        let Ok((_, attributes, _, Some(replicated))) = players.get(player) else {
+        let Ok((attributes, _, Some(replicated))) = players.get(player) else {
             continue;
         };
-        let instance = attributes.set().instance(attribute).cloned();
+        let instance = attributes.instances().set().instance(attribute).cloned();
         events.push(
             replicated.tile,
             replicated.id,

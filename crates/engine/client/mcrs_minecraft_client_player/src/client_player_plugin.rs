@@ -9,6 +9,7 @@ use crate::respawn_screen;
 use mcrs_minecraft_client_connection::ClientNetworkSystems;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_engine_damage::{DamageSet, HealthRequestPlugin};
+use mcrs_minecraft_engine_mob_attributes::{AttributeEditPlugin, AttributeEdits};
 
 pub struct ClientPlayerPlugin;
 
@@ -19,9 +20,12 @@ impl Plugin for ClientPlayerPlugin {
         if !app.is_plugin_added::<HealthRequestPlugin>() {
             app.add_plugins(HealthRequestPlugin);
         }
+        if !app.is_plugin_added::<AttributeEditPlugin>() {
+            app.add_plugins(AttributeEditPlugin);
+        }
         app.configure_sets(
             Update,
-            DamageSet::FrameRequests.after(ClientNetworkSystems::Receive),
+            (DamageSet::FrameRequests, AttributeEdits).after(ClientNetworkSystems::Receive),
         );
         app.init_resource::<MovementInput>()
             .add_observer(health_packets::on_set_health)

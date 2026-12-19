@@ -5,6 +5,7 @@ use mcrs_minecraft_attack_cooldown::attack_delay;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -68,11 +69,16 @@ impl AttackCharge {
 }
 
 pub(crate) fn charging(
-    players: Query<(Option<&AttackCounter>, Option<&AttributeInstances>), With<Player>>,
+    players: Query<(Option<&AttackCounter>, Option<&Attributes>), With<Player>>,
     tick: Option<Res<GuiTick>>,
 ) -> bool {
     players.iter().any(|(counter, attributes)| {
-        !AttackCharge::of(counter, attributes, tick.as_deref()).charged_a_tick_ago()
+        !AttackCharge::of(
+            counter,
+            attributes.map(Attributes::instances),
+            tick.as_deref(),
+        )
+        .charged_a_tick_ago()
     })
 }
 

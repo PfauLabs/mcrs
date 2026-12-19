@@ -2,10 +2,11 @@ use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_connection::{ClientConnection, ClientNetworkSystems};
 use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velocity};
-use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier,
+use mcrs_minecraft_engine_mob_attributes::{
+    AttributeEdit, AttributeEditPlugin, AttributeEdits, Attributes,
 };
+use mcrs_minecraft_entity::SPRINT_MODIFIER;
+use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol::ConnectionState;
@@ -40,6 +41,10 @@ impl Plugin for LocalPlayerPlugin {
         if !app.is_plugin_added::<PlayerViewPlugin>() {
             app.add_plugins(PlayerViewPlugin);
         }
+        if !app.is_plugin_added::<AttributeEditPlugin>() {
+            app.add_plugins(AttributeEditPlugin);
+        }
+        app.configure_sets(FixedUpdate, AttributeEdits.after(LocalPlayerTick));
         app.init_resource::<MovementInput>()
             .init_resource::<ScriptedInput>()
             .add_observer(attribute_packets::on_login)
@@ -218,24 +223,20 @@ fn input_flags(input: MovementInput) -> PlayerInputFlags {
 }
 
 fn give_sprint_modifier(
-    mut players: Populated<(&Sprint, &mut AttributeInstances), (With<Player>, Changed<Sprint>)>,
+    players: Populated<(Entity, &Sprint), (With<Player>, With<Attributes>, Changed<Sprint>)>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
-    for (sprint, mut instances) in &mut players {
+    for (player, sprint) in &players {
         let edit = if sprint.active {
             InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
         } else {
             InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
         };
-        match instances
-            .bypass_change_detection()
-            .apply(Attribute::MovementSpeed, &edit)
-        {
-            Ok(InstanceChange::Changed) => instances.set_changed(),
-            Ok(_) => {}
-            Err(error) => {
-                warn!(%error, "a sprint modifier edit failed and the instance is unchanged");
-            }
-        }
+        edits.write(AttributeEdit::instance(
+            player,
+            Attribute::MovementSpeed,
+            edit,
+        ));
     }
 }
 
@@ -244,7 +245,10 @@ mod tests {
     use super::*;
     use bevy::math::DVec3;
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_entity_attribute::AttributeSnapshot;
+    use mcrs_minecraft_engine_mob_attributes::{AttributeEditKind, spawn_attributes};
+    use mcrs_minecraft_entity_attribute::{
+        AttributeInstances, AttributeSnapshot, ReceivedInstance,
+    };
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_clientbound::PositionFlag;
 
@@ -275,17 +279,20 @@ mod tests {
         let base = f64::from(0.1_f32);
         let sprinting = base * (1.0 + f64::from(0.3_f32));
         let mut app = App::new();
-        app.add_systems(Update, give_sprint_modifier);
+        app.add_plugins(AttributeEditPlugin);
+        app.add_systems(Update, give_sprint_modifier.before(AttributeEdits));
         let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player)
             .expect("a player has attributes");
-        let player = app
-            .world_mut()
-            .spawn((Player, Sprint::default(), AttributeInstances::new(bases)))
-            .id();
+        let player = app.world_mut().spawn((Player, Sprint::default())).id();
+        spawn_attributes(
+            app.world_mut().commands().entity(player),
+            AttributeInstances::new(bases),
+        );
+        app.world_mut().flush();
         let speed = |app: &App| {
             app.world()
-                .get::<AttributeInstances>(player)
-                .and_then(|instances| instances.value(Attribute::MovementSpeed))
+                .get::<Attributes>(player)
+                .and_then(|attributes| attributes.instances().value(Attribute::MovementSpeed))
                 .map(f64::to_bits)
         };
         let set_sprint = |app: &mut App, active: bool| {
@@ -300,16 +307,17 @@ mod tests {
         set_sprint(&mut app, true);
         assert_eq!(speed(&app), Some(sprinting.to_bits()));
 
-        let _change = app
-            .world_mut()
-            .get_mut::<AttributeInstances>(player)
-            .expect("the player has instances")
-            .receive(&AttributeSnapshot {
-                attribute: Attribute::MovementSpeed.into(),
-                base,
-                modifiers: Vec::new(),
-            })
-            .expect("movement_speed is in the registry");
+        app.world_mut().write_message(AttributeEdit {
+            target: player,
+            kind: AttributeEditKind::Replace(
+                ReceivedInstance::of(&AttributeSnapshot {
+                    attribute: Attribute::MovementSpeed.into(),
+                    base,
+                    modifiers: Vec::new(),
+                })
+                .expect("movement speed is a known attribute"),
+            ),
+        });
         app.update();
         assert_eq!(
             speed(&app),

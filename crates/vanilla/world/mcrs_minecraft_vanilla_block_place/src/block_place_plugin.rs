@@ -18,6 +18,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_item::{StackCommandsExt, Stacks};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
@@ -138,7 +139,7 @@ fn place_blocks(
         let clicked = request.block_pos;
         let dimensions = body.dimensions();
         let eye = eye_position(transform.translation, dimensions);
-        let limit = reach(body.attributes);
+        let limit = reach(body.attributes.map(Attributes::instances));
         if !limit.is_some_and(|limit| in_reach(eye, clicked, limit))
             || !cursor_in_range(request.cursor.to_array())
         {

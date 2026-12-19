@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_flow::max_health;
 use mcrs_minecraft_engine_player_state::{
@@ -16,7 +17,6 @@ use mcrs_minecraft_engine_player_state::{
     UnloadedClient, respawn_packet,
 };
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::RequestRun;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 
@@ -31,7 +31,7 @@ type RespawnedPlayer<'a> = (
     &'a mut PlayerFileState,
     &'a PlayerGameMode,
     &'a Owner,
-    Option<&'a AttributeInstances>,
+    Option<&'a Attributes>,
     Option<&'a mut UnloadedClient>,
     Option<Ref<'a, PlayerSprinting>>,
     Option<&'a mut ShiftKey>,

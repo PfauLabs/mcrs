@@ -1,12 +1,12 @@
 use bevy_ecs::query::QueryData;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 
 #[derive(QueryData)]
 pub struct PlayerBody {
     pub pose: &'static Pose,
-    pub attributes: Option<&'static AttributeInstances>,
+    pub attributes: Option<&'static Attributes>,
 }
 
 impl PlayerBodyItem<'_, '_> {
@@ -17,13 +17,13 @@ impl PlayerBodyItem<'_, '_> {
 }
 
 #[must_use]
-pub fn player_dimensions(pose: Pose, attributes: Option<&AttributeInstances>) -> Dimensions {
+pub fn player_dimensions(pose: Pose, attributes: Option<&Attributes>) -> Dimensions {
     pose.player_dimensions().scaled(player_scale(attributes))
 }
 
 #[must_use]
-pub fn player_scale(attributes: Option<&AttributeInstances>) -> f32 {
+pub fn player_scale(attributes: Option<&Attributes>) -> f32 {
     attributes
-        .and_then(|attributes| attributes.value(Attribute::Scale))
+        .and_then(|attributes| attributes.instances().value(Attribute::Scale))
         .unwrap_or(1.0) as f32
 }

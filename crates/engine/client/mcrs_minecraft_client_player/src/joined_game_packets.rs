@@ -22,6 +22,7 @@ use crate::player_at::player_at;
 use crate::player_load::{LoadProgress, PlayerLoad};
 use crate::respawn_screen::RespawnScreen;
 use mcrs_minecraft_client_session::{CurrentDimension, InSession, JoinedGame, Player};
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_inventory_file::PlayerItems;
@@ -109,7 +110,7 @@ fn on_login(
                     PreviousGameMode(login.player_spawn_info.prev_game_mode.0),
                 ));
                 if let Some(bases) = mcrs_minecraft_entity::attribute_bases(EntityType::Player) {
-                    player.insert(AttributeInstances::new(bases));
+                    spawn_attributes(player.reborrow(), AttributeInstances::new(bases));
                 }
                 let player = player.id();
                 commands.run_system_cached_with(restore_holders, (player, PlayerItems::default()));

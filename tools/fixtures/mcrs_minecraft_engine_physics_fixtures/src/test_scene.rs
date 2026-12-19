@@ -35,12 +35,14 @@ use mcrs_minecraft_random::WorldSeed;
 
 use crate::still_ai::still_ai;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
+use mcrs_minecraft_engine_mob_attributes::spawn_attributes;
 use mcrs_minecraft_engine_physics::mob_body;
 use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
@@ -246,16 +248,18 @@ impl TestScene {
             custom_name: None,
             tags: Vec::new(),
         };
-        let entity = world
-            .spawn((MotionState(state), MotionKind(motion), MotionId(id), mob))
-            .id();
-        if state.living.is_some() {
-            let mut commands = world.commands();
-            let mut living = commands.entity(entity);
-            living.insert(MobIntent::default());
-            spawn_health(living, InitialHealth::new(health.health));
-            world.flush();
+        let mut commands = world.commands();
+        let mut spawned = commands.spawn_empty();
+        if let Some(bases) = kind.attribute_bases() {
+            spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
+        spawned.insert((MotionState(state), MotionKind(motion), MotionId(id), mob));
+        if state.living.is_some() {
+            spawned.insert(MobIntent::default());
+            spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
+        }
+        let entity = spawned.id();
+        world.flush();
         entity
     }
 
@@ -546,11 +550,7 @@ impl TestScene {
         let world = self.app.world_mut();
         for &target in pigs {
             for (attribute, edit) in &edits {
-                world.write_message(AttributeEdit {
-                    target,
-                    attribute: *attribute,
-                    edit: edit.clone(),
-                });
+                world.write_message(AttributeEdit::instance(target, *attribute, edit.clone()));
             }
         }
         self.step();

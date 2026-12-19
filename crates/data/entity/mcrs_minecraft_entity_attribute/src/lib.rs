@@ -15,6 +15,8 @@ mod instance_change;
 mod instance_edit;
 mod instance_modifier;
 mod modifier_kind;
+#[cfg(feature = "wire")]
+mod received_instance;
 #[cfg(feature = "serde")]
 mod saved_attribute;
 #[cfg(feature = "serde")]
@@ -34,6 +36,8 @@ pub use instance_change::InstanceChange;
 pub use instance_edit::InstanceEdit;
 pub use instance_modifier::InstanceModifier;
 pub use modifier_kind::ModifierKind;
+#[cfg(feature = "wire")]
+pub use received_instance::ReceivedInstance;
 #[cfg(feature = "serde")]
 pub use saved_attribute::SavedAttribute;
 #[cfg(feature = "serde")]

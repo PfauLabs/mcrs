@@ -1,6 +1,6 @@
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -30,8 +30,9 @@ fn atr_src_002_the_sprint_state_moves_movement_speed_and_its_end_restores_it() {
         );
         server
             .world()
-            .get::<AttributeInstances>(player)
+            .get::<Attributes>(player)
             .unwrap()
+            .instances()
             .value(Attribute::MovementSpeed)
             .unwrap()
     };

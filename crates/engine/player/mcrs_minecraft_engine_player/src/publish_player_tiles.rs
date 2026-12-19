@@ -9,8 +9,8 @@ use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
@@ -65,7 +65,7 @@ pub fn publish_player_tiles(
             Option<&GameProfile>,
             Option<&ListedGameMode>,
             Has<AnnounceJoin>,
-            Option<&AttributeInstances>,
+            Option<&Attributes>,
             (
                 &mcrs_minecraft_pose::Pose,
                 &ShiftKey,
@@ -195,8 +195,9 @@ fn publish_visibility(
     events.push(tile, id, EntityEvent::Data(data.into()));
 }
 
-fn stored_attributes(attributes: &AttributeInstances) -> Vec<AttributeState> {
+fn stored_attributes(attributes: &Attributes) -> Vec<AttributeState> {
     attributes
+        .instances()
         .set()
         .instances()
         .filter(|instance| instance.attribute().definition().syncable)

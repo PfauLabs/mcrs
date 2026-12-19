@@ -1,14 +1,14 @@
 use bevy_app::{App, FixedUpdate, Plugin};
-use bevy_ecs::change_detection::DetectChangesMut;
-use bevy_ecs::query::Changed;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageWriter;
+use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, Attributes};
 use mcrs_minecraft_engine_player_state::PlayerSprinting;
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier,
-};
+use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
 
 use crate::attribute_sources::{AttributeSources, configure_attribute_sources};
 
@@ -28,24 +28,19 @@ impl Plugin for SprintAttributePlugin {
 }
 
 fn give_sprint_modifier(
-    mut players: Populated<(&PlayerSprinting, &mut AttributeInstances), Changed<PlayerSprinting>>,
+    players: Populated<(Entity, &PlayerSprinting), (With<Attributes>, Changed<PlayerSprinting>)>,
+    mut edits: MessageWriter<AttributeEdit>,
 ) {
-    for (sprinting, mut instances) in &mut players {
+    for (player, sprinting) in &players {
         let edit = if sprinting.is_sprinting() {
             InstanceEdit::Put(InstanceModifier::transient(&SPRINT_MODIFIER))
         } else {
             InstanceEdit::Remove(SPRINT_MODIFIER.id.to_buf())
         };
-        match instances
-            .bypass_change_detection()
-            .apply(Attribute::MovementSpeed, &edit)
-        {
-            Ok(InstanceChange::Changed) => instances.set_changed(),
-            Ok(_) => {}
-            Err(error) => tracing::warn!(
-                %error,
-                "a sprint modifier edit failed and the instance is unchanged",
-            ),
-        }
+        edits.write(AttributeEdit::instance(
+            player,
+            Attribute::MovementSpeed,
+            edit,
+        ));
     }
 }
