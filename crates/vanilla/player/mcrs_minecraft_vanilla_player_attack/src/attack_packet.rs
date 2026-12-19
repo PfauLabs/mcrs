@@ -145,6 +145,21 @@ fn attack_knockback(attributes: &AttributeInstances, sprint: bool) -> f32 {
     }
 }
 
+fn attack_source(
+    registries: Option<&CurrentRegistries>,
+    attacker: EntityUuid,
+    mode: GameMode,
+) -> Option<DamageSource> {
+    let damage_type = registries?.id_of(DAMAGE_TYPE.location(), PLAYER_ATTACK.location())?;
+    let mut source = DamageSource::of(u32::from(damage_type));
+    source.cause = Cause {
+        causing: Some(attacker),
+        direct: Some(attacker),
+    };
+    source.by_creative_player = mode == GameMode::Creative;
+    Some(source)
+}
+
 pub(crate) fn on_attack(
     received: On<Received<ServerboundAttack>>,
     mut attackers: Attackers,
@@ -225,18 +240,9 @@ pub(crate) fn on_attack(
     let Some(amount) = attack_amount(damage, strength) else {
         return;
     };
-    let Some(damage_type) = registries
-        .and_then(|registries| registries.id_of(DAMAGE_TYPE.location(), PLAYER_ATTACK.location()))
-        .map(u32::from)
-    else {
+    let Some(source) = attack_source(registries.as_deref(), *uuid, mode.0) else {
         return;
     };
-    let mut source = DamageSource::of(damage_type);
-    source.cause = Cause {
-        causing: Some(*uuid),
-        direct: Some(*uuid),
-    };
-    source.by_creative_player = mode.0 == GameMode::Creative;
     pending.push(
         target.entity,
         target.position,
