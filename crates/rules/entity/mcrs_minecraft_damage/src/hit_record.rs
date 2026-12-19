@@ -1,14 +1,13 @@
 const NO_HIT: u16 = u16::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
-pub struct HitRecord {
+pub struct HitRecordState {
     last_tick: u32,
     last_damage_type: u16,
     strikes: u16,
 }
 
-const _: () = assert!(size_of::<HitRecord>() <= 8);
+const _: () = assert!(size_of::<HitRecordState>() <= 8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LastHit {
@@ -16,7 +15,7 @@ pub struct LastHit {
     pub damage_type: u16,
 }
 
-impl Default for HitRecord {
+impl Default for HitRecordState {
     fn default() -> Self {
         Self {
             last_tick: 0,
@@ -26,7 +25,7 @@ impl Default for HitRecord {
     }
 }
 
-impl HitRecord {
+impl HitRecordState {
     #[must_use]
     pub fn last(&self) -> Option<LastHit> {
         (self.last_damage_type != NO_HIT).then_some(LastHit {

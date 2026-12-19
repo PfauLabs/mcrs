@@ -54,16 +54,17 @@ impl<'w> Worlds<'w> {
             .players
             .get_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
-        entry.dimension = destination;
-        entry.transform = arrival.transform;
+        let transform = arrival.transform;
         let order = TeleportOrder { to, arrival };
         if let Some(entity) = entry.entity {
             mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order)
-                .map_err(PlayerChangeError::Change)
+                .map_err(PlayerChangeError::Change)?;
         } else {
             send(self.world, player, PlayerOrder::Teleport(order));
-            Ok(())
         }
+        entry.dimension = destination;
+        entry.transform = transform;
+        Ok(())
     }
 
     pub fn set_game_mode(

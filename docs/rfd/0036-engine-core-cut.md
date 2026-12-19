@@ -62,7 +62,7 @@ users come from `grep -rlE '^<crate>\b' --include=Cargo.toml crates tools exampl
 | Crate | Crates above it | Direct users |
 |---|---|---|
 | `engine_shared` | 31 | 24: 11 vanilla crates, 10 engine crates, `console`, `inventory_server`, `client` (feature `singleplayer`) |
-| `replication` | 32 | 9: `engine_shared`, `engine_host`, `engine_edge`, `engine_player`, `engine_player_vitals`, `engine_entity_motion_replication`, `vanilla_item_entity`, `vanilla_falling_block`, `mcrs_minecraft_server` |
+| `replication` | 32 | 9: `engine_shared`, `engine_host`, `engine_edge`, `engine_player`, `engine_player_death`, `engine_entity_motion_replication`, `vanilla_item_entity`, `vanilla_falling_block`, `mcrs_minecraft_server` |
 | `engine_host` | 12 | 9: `engine_edge`, `engine_server`, `command_engine`, `console`, `vanilla_worldgen`, `vanilla_command`, `vanilla_command_set`, `vanilla_respawn`, `mcrs_minecraft_server` |
 | `engine_edge` | 6 | 4: `engine_server`, `console`, `vanilla_command`, `mcrs_minecraft_server` |
 | `engine_server` | 4 | 3: `mcrs_minecraft_server`, `vanilla_command`, `client` (feature `singleplayer`) |
@@ -219,7 +219,7 @@ of `bus.rs`), `default_game_mode`, `dim_inbox_drain`, `game_profile`, `ops`,
 | `engine_access`, no edge to `engine_shared` | `engine_player` builds with `engine_shared` and without `engine_access` | `engine_access` only |
 | `engine_dimensions`, no edge to `engine_shared` | `engine_player` builds with `engine_shared` and without `engine_dimensions` | `engine_dimensions` only |
 | `engine_bus` against `engine_access` and `engine_dimensions` | `engine_columns` | the two crates |
-| `engine_access` against `engine_dimensions` | `engine_player_vitals` names `RunningDimensions` and no list | `engine_access` only |
+| `engine_access` against `engine_dimensions` | `engine_player_death` names `RunningDimensions` and no list | `engine_access` only |
 
 The first row is the cut that pays. The other rows pass the own-user test of RFD 14
 (determination 14). They remove no external dependency from a tree: `time` and `serde_json`
@@ -276,7 +276,7 @@ migration is the placement pass for them. It can only lower the count.
 | `wire_id`, `record` | `wire_id.rs`, `encode.rs` | `mob_signal.rs` | 22 |
 
 The witness is each crate that takes `replication` without the codec (determination 13 of RFD
-14): `engine_shared`, `engine_host`, `engine_player`, `engine_player_vitals`,
+14): `engine_shared`, `engine_host`, `engine_player`, `engine_player_death`,
 `engine_entity_motion_replication`, `vanilla_item_entity`, `vanilla_falling_block`, and each
 crate above them that is not above `engine_edge`. `replication` holds 334 lines after the cut.
 The witnesses stop paying for the 4,765 lines of the 13 codec files. No external dependency

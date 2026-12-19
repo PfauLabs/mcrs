@@ -1,8 +1,9 @@
 use core::fmt;
 
+use crate::pass_queue::PassQueue;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use bevy_utils::Parallel;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,7 +21,7 @@ pub enum ExpiryCause {
 
 #[derive(Resource, Default)]
 pub struct Expired {
-    pub(crate) queues: Parallel<Vec<Expiry>>,
+    pub(crate) queues: PassQueue<Vec<Expiry>>,
     sorted: Vec<Expiry>,
 }
 
@@ -33,7 +34,7 @@ impl Expired {
     pub(crate) fn collect(&mut self) {
         let Self { queues, sorted } = self;
         sorted.clear();
-        queues.drain_into(sorted);
+        sorted.extend(queues.drain());
         sorted.sort_unstable_by_key(|expiry| expiry.key);
     }
 }

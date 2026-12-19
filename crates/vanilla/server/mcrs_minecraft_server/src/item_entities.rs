@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With, World};
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
 use mcrs_minecraft_engine_item::ItemPlugin;
@@ -65,7 +65,7 @@ type CollectorParts<'a> = (
     PlayerBody,
     Option<&'a PlayerGameMode>,
     Option<&'a GameProfile>,
-    Option<&'a Vitals>,
+    Option<&'a Health>,
     Option<&'a mut ItemCollector>,
 );
 
@@ -73,8 +73,8 @@ fn track_collectors(
     mut commands: Commands,
     mut players: Populated<CollectorParts<'static>, With<Player>>,
 ) {
-    for (player, owner, transform, body, game_mode, profile, vitals, collector) in &mut players {
-        let alive = vitals.is_none_or(Vitals::has_health);
+    for (player, owner, transform, body, game_mode, profile, health, collector) in &mut players {
+        let alive = health.is_none_or(Health::has_health);
         let mode = match game_mode.map_or(GameMode::Survival, |mode| mode.0) {
             GameMode::Survival | GameMode::Adventure if alive => Collect::Survival,
             GameMode::Creative if alive => Collect::Creative,

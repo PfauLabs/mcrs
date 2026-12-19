@@ -425,7 +425,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
-- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass
+- `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the movers of a tick and the sets of the motion pass
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, the ticking area, the host entity and the camera mode
 - `mcrs_minecraft_engine_generation`: The plugin point of a column generator: the column requests and answers of a dimension, its claim, the routing and the delivery systems, and the stored form of a generated column
 - `mcrs_minecraft_engine_host`: The server-wide state of the host: the coordinator plugin, world state, the birth clock, and the host plugins of the game pause, the world clock, the server state and the op list
@@ -441,10 +441,10 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_packet_events`: The packet events and the dispatch table: the received packet event, its trigger, the packet dispatcher, the play table, the counts of each table and the malformed frame
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
 - `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player
+- `mcrs_minecraft_engine_player_death`: The health state of the players of a dimension world: each player gets its health, hit record and defence when it spawns
 - `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
 - `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
-- `mcrs_minecraft_engine_player_vitals`: The health state of the players of a dimension world: each player gets its vitals, hit record and defence when it spawns
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
 - `mcrs_minecraft_engine_server`: The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop

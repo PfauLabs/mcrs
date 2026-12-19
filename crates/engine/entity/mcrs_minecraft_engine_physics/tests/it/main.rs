@@ -8,4 +8,5 @@ mod fixture;
 mod mobs;
 mod motion;
 mod pass;
+mod scenes;
 mod vanilla_parity;

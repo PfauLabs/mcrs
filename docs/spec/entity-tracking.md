@@ -150,13 +150,12 @@ the farm have these values.
 | `minecraft:chicken` | 26 | walker | `0.4F × 0.7F`, scalable | `0.644F` | 10 | 3 |
 | `minecraft:cat` | 21 | walker | `0.6F × 0.7F`, scalable | `0.35F` | 8 | 3 |
 
-The player is not summonable. The motion row of the zombified piglin is
-`MotionRow::living(Category::Walker, ..)` with these dimensions; its step height is the default
-0.6. A baby zombified piglin has the dimensions `0.49F × 0.98F` and the
+The player is not summonable. The zombified piglin is a walker with these dimensions. Its step
+height is the attribute `step_height` with the base of the type, 0.6 (PHY-STP-001). A baby zombified piglin has the dimensions `0.49F × 0.98F` and the
 eye height `0.78F`. G1 makes no baby (TRK-DEV-001).
 
-The four farm animals are summonable and are not fire immune. Their step height is the default
-0.6, and their base `armor` is 0. A baby animal has the dimensions of `mob-animals.md`,
+The four farm animals are summonable and are not fire immune. Their step height is the attribute
+`step_height` with the base of the type, 0.6 (PHY-STP-001), and their base `armor` is 0. A baby animal has the dimensions of `mob-animals.md`,
 ANIM-TYPE-001, not the adult dimensions times an age scale. The type artefact
 (`crates/render/model/mcrs_minecraft_block_model/tests/fixtures/vanilla/entity_types.json`) confirms the width, the
 height, the eye height, the range and the interval of the four types. The wire ids come from
@@ -186,10 +185,9 @@ attribute defaults, and these values:
 
 The attributes of a living entity are the common set of ATR-BASE-002 of `attributes.md`, with
 the attribute defaults of ATR-DEF-001. The client has the same defaults for each type. Thus the client agrees on
-each attribute that the server does not send. The walker tick reads the attributes of
-`MotionAttributes`; of the fields of `MotionAttributes`, only `movement_speed` of a zombified
-piglin differs from the attribute
-default (0.7). In this document, "the base of the type" is the value of this table, and "the
+each attribute that the server does not send. The walker tick reads the attributes of PHY-ATT-001
+of `entity-physics.md`. Of those attributes, only `movement_speed` of a zombified piglin differs
+from the attribute default (0.7). In this document, "the base of the type" is the value of this table, and "the
 attribute default" is the default of the attribute itself.
 
 `attributes.md` owns these values. ATR-BASE-002 states the list of a living entity, and
@@ -249,7 +247,8 @@ the range and the interval; `assets/mcrs/reports/registries.json` gives the wire
 **TRK-LIFE-001** (`source_suggested`, semantic, confidence: high). A mob is a row of the entity
 pass of its dimension world. The row has:
 
-- the motion row of the type: the category, the dimensions and the step height of TRK-TYPE-001;
+- the category and the dimensions of TRK-TYPE-001. The step height is the attribute `step_height`
+  with the base of the type (PHY-STP-001), not a value of the category;
 - the living state with the default attributes of TRK-TYPE-003;
 - the UUID of PHY-CMP-013, which is also its order key;
 - a network id from the ids of the dimension world;
@@ -917,7 +916,7 @@ can put more ids in one packet; the client removes each id of the list.
 ends, the viewer receives `remove_entities` with the network id of the subject. A pairing ends
 when TRK-RNG-002 or TRK-RNG-003 ends it, when the subject leaves the world (TRK-LIFE-004), or when
 the subject leaves the dimension. The removal of a killed
-zombified piglin comes 20 ticks after its death, after `entity_event` 60.
+zombified piglin comes in the tick of DMG-DTH-003, after `entity_event` 60.
 
 ## 10. Client behaviour
 

@@ -1,8 +1,9 @@
+use alloc::vec::Vec;
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
-use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_damage::RespawnRequest;
+use bevy_ecs::system::{Commands, Local, Query};
+use mcrs_minecraft_engine_damage::{Health, RespawnRequest};
 use mcrs_minecraft_engine_entity::Player;
 
 use crate::pending_spawn_search::PendingSpawnSearch;
@@ -11,16 +12,21 @@ use crate::spawn_site::{SpawnSearch, SpawnSite};
 
 pub(crate) fn request_respawns(
     mut commands: MessageReader<RespawnCommand>,
-    players: Query<&Vitals, With<Player>>,
+    players: Query<&Health, With<Player>>,
     site: SpawnSite,
     mut requests: MessageWriter<RespawnRequest>,
     mut placements: Commands,
+    mut requested: Local<Vec<Entity>>,
 ) {
+    requested.clear();
     for command in commands.read() {
-        let Ok(vitals) = players.get(command.player) else {
+        if requested.contains(&command.player) {
+            continue;
+        }
+        let Ok(health) = players.get(command.player) else {
             continue;
         };
-        if vitals.has_health() {
+        if health.has_health() {
             continue;
         }
         let Some(respawn) = site.world_spawn() else {
@@ -35,6 +41,7 @@ pub(crate) fn request_respawns(
                 .entity(command.player)
                 .try_insert(PendingSpawnSearch);
         }
+        requested.push(command.player);
         requests.write(RespawnRequest {
             player: command.player,
             dimension: respawn.dimension,

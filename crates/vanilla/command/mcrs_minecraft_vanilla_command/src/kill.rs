@@ -80,6 +80,7 @@ pub(crate) fn run(
                 &mut hits,
                 HitMob {
                     target,
+                    position: victim.position(),
                     hit: Hit::new(f32::MAX, DamageSource::of(damage_type)),
                 },
             );

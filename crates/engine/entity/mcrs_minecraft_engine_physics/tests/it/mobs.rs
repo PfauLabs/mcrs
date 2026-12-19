@@ -1,6 +1,7 @@
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
@@ -9,11 +10,11 @@ use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
+use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
@@ -25,13 +26,17 @@ use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob::MobSpawnRequest;
 use mcrs_minecraft_engine_mob::SpawnSetup;
 use mcrs_minecraft_engine_mob::Spawned;
+use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_physics::mob_row;
-use mcrs_minecraft_engine_physics::mob_vitals;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
+use mcrs_minecraft_engine_tick::PaceEdit;
+use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 
@@ -39,19 +44,104 @@ fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let row = mob_row(&EntityTypeData::PIG);
     let key = EntityUuid::from_u128(u128::from(id));
     let state = mob_body(&EntityTypeData::PIG, &row, key, position);
-    let vitals = mob_vitals(&EntityTypeData::PIG);
-    scene.spawn_with_vitals(EntityId(id), state, row, vitals)
+    let health = mob_health(&EntityTypeData::PIG).health;
+    scene.spawn_with_health(EntityId(id), state, row, health)
 }
 
 fn position(scene: &TestScene, entity: Entity) -> DVec3 {
     scene.state(entity).expect("the pig stays").body.position
 }
 
-fn steer(scene: &mut TestScene, entity: Entity, intent: MobIntent) {
+fn turn(scene: &mut TestScene, entity: Entity, intent: MobIntent) {
     let world = scene.app.world_mut();
     *world
         .get_mut::<MobIntent>(entity)
         .expect("a mob takes intents") = intent;
+}
+
+fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
+    scene.app.world_mut().entity_mut(entity).insert(steering);
+}
+
+#[derive(Clone, Copy, Debug)]
+enum DecayCase {
+    NoAi,
+    Frozen,
+    Held,
+    StillAi,
+}
+
+#[test]
+fn the_input_of_a_mob_decays_in_each_tick_in_which_the_mob_ticks() {
+    const DECAY: f32 = 0.98;
+    let full = MoveInput {
+        sideways: 0.5,
+        vertical: 0.25,
+        forward: 0.75,
+    };
+    let cases = [
+        (
+            DecayCase::NoAi,
+            full,
+            MoveInput {
+                sideways: 0.5 * DECAY,
+                vertical: 0.25,
+                forward: 0.75 * DECAY,
+            },
+        ),
+        (DecayCase::Frozen, full, full),
+        (DecayCase::Held, full, full),
+        (
+            DecayCase::StillAi,
+            MoveInput {
+                sideways: 0.5,
+                ..MoveInput::default()
+            },
+            MoveInput {
+                sideways: 0.5 * DECAY,
+                ..MoveInput::default()
+            },
+        ),
+    ];
+    for (case, start, decayed) in cases {
+        let mut scene = TestScene::at_rest_with_input(1, 1, 3);
+        let world = scene.app.world_mut();
+        let mob = world
+            .query_filtered::<Entity, With<AiBody>>()
+            .single(world)
+            .expect("the scene has one mob with an AI");
+        world.entity_mut(mob).insert(Steering {
+            input: start,
+            ..Steering::default()
+        });
+        match case {
+            DecayCase::NoAi => {
+                let mut entity = world.entity_mut(mob);
+                entity.remove::<AiBody>();
+                if let Some(mut mob) = entity.get_mut::<Mob>() {
+                    mob.looks.no_ai = true;
+                }
+            }
+            DecayCase::Frozen => {
+                let mut pace = TickPace::new(20);
+                pace.edit(PaceEdit::Freeze);
+                pace.begin_tick();
+                world.insert_resource(pace);
+            }
+            DecayCase::Held => {
+                world.entity_mut(mob).insert(MotionHold);
+            }
+            DecayCase::StillAi => {}
+        }
+        scene.step();
+        let steering = scene
+            .app
+            .world()
+            .get::<Steering>(mob)
+            .copied()
+            .expect("the mob keeps its input");
+        assert_eq!(steering.input, decayed, "{case:?}");
+    }
 }
 
 fn walker(scene: &mut TestScene, key: u128) -> Entity {
@@ -61,6 +151,45 @@ fn walker(scene: &mut TestScene, key: u128) -> Entity {
         .map(|(entity, _)| entity)
         .next()
         .expect("the walker is in the scene")
+}
+
+#[test]
+fn spawn_gives_each_mob_the_step_height_and_jump_strength_of_its_type() {
+    const JUMP: f64 = 0.42_f32 as f64;
+    let cases = [
+        (EntityType::Pig, 0.6, JUMP),
+        (EntityType::ArmorStand, 0.0, JUMP),
+        (EntityType::Turtle, 1.0, JUMP),
+        (EntityType::Frog, 1.0, JUMP),
+        (EntityType::Axolotl, 1.0, JUMP),
+        (EntityType::IronGolem, 1.0, JUMP),
+        (EntityType::CopperGolem, 1.0, JUMP),
+        (EntityType::Enderman, 1.0, JUMP),
+        (EntityType::Ravager, 1.0, JUMP),
+        (EntityType::Drowned, 1.0, JUMP),
+        (EntityType::Horse, 1.0, 0.7),
+        (EntityType::Donkey, 1.0, 0.5),
+        (EntityType::Mule, 1.0, 0.5),
+        (EntityType::Llama, 1.0, 0.5),
+        (EntityType::TraderLlama, 1.0, 0.5),
+        (EntityType::SkeletonHorse, 1.0, 0.7),
+        (EntityType::ZombieHorse, 1.0, 0.7),
+        (EntityType::Creaking, 1.0625, JUMP),
+        (EntityType::Camel, 1.5, JUMP),
+        (EntityType::CamelHusk, 1.5, JUMP),
+    ];
+    for (entity_type, step_height, jump_strength) in cases {
+        let mut kind = EntityTypeData::PIG;
+        kind.entity_type = entity_type;
+        let row = mob_row(&kind);
+        let state = mob_body(&kind, &row, EntityUuid::from_u128(1), DVec3::ZERO);
+        let attributes = state.living.expect("a mob is living").attributes;
+        assert_eq!(
+            (attributes.step_height, attributes.jump_strength),
+            (step_height, jump_strength),
+            "{entity_type:?} spawns with the bases of its type"
+        );
+    }
 }
 
 #[test]
@@ -87,7 +216,7 @@ fn psh_two_pigs_in_one_point_push_each_other_apart_on_the_floor() {
 }
 
 #[test]
-fn an_intent_steers_a_pig_before_its_step() {
+fn steering_moves_a_pig_in_its_step() {
     let mut scene = TestScene::new(1, 0, 0, 1);
     let start = DVec3::new(5.5, f64::from(FLOOR), 5.5);
     let pig = pig(&mut scene, 2, start);
@@ -102,11 +231,11 @@ fn an_intent_steers_a_pig_before_its_step() {
 
     for _ in 0..20 {
         let intent = MobIntent {
-            steering: Some(forward),
             yaw: Some(0.0),
             ..MobIntent::default()
         };
-        steer(&mut scene, pig, intent);
+        turn(&mut scene, pig, intent);
+        steer(&mut scene, pig, forward);
         scene.step();
     }
 
@@ -118,25 +247,22 @@ fn an_intent_steers_a_pig_before_its_step() {
 }
 
 #[test]
-fn an_intent_that_steers_a_resting_walker_wakes_it() {
+fn steering_wakes_a_resting_walker() {
     let mut scene = TestScene::new(1, 2, 0, 7);
     let standing = walker(&mut scene, 1);
     for _ in 0..60 {
         scene.step();
     }
     let start = position(&scene, standing);
-    let intent = MobIntent {
-        steering: Some(Steering {
-            input: MoveInput {
-                forward: 1.0,
-                ..MoveInput::default()
-            },
-            jump: false,
-            speed: 0.1,
-        }),
-        ..MobIntent::default()
+    let steering = Steering {
+        input: MoveInput {
+            forward: 1.0,
+            ..MoveInput::default()
+        },
+        jump: false,
+        speed: 0.1,
     };
-    steer(&mut scene, standing, intent);
+    steer(&mut scene, standing, steering);
     for _ in 0..5 {
         scene.step();
     }
@@ -163,7 +289,7 @@ fn an_intent_that_only_turns_the_head_publishes_a_move() {
         head_yaw: Some(45.0),
         ..MobIntent::default()
     };
-    steer(&mut scene, standing, intent);
+    turn(&mut scene, standing, intent);
     scene.step();
     assert!(moved(&scene), "the turn of the head reaches the viewers");
 }
@@ -228,17 +354,21 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
     );
 
     let tick = scene.tick;
-    scene
-        .app
-        .world_mut()
-        .resource_mut::<PendingHits>()
-        .push(DamageRequest::new(
-            first,
-            Hit::new(100.0, DamageSource::of(0)),
-            WriterKey::Command { sequence: 0 },
-            tick,
-            0,
-        ));
+    let world = scene.app.world_mut();
+    let position = world
+        .get::<MotionState>(first)
+        .expect("a body")
+        .0
+        .body
+        .position;
+    world.resource_mut::<PendingHits>().push(
+        first,
+        position,
+        WriterKey::Command { sequence: 0 },
+        tick,
+        Hit::new(100.0, DamageSource::of(0)),
+        None,
+    );
     scene.step();
     let outcome = (scene.app.world().resource::<Messages<Damaged>>())
         .iter_current_update_messages()

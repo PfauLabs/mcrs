@@ -1,6 +1,8 @@
 use bevy_app::App;
 use bevy_app::FixedUpdate;
+use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::ResMut;
@@ -15,11 +17,11 @@ use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_damage::DamagePlugin;
-use mcrs_minecraft_engine_damage::DamageRequest;
+use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::spawn_health_now;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::Expired;
@@ -32,6 +34,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
+use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -39,8 +42,12 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::Travel;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 
 #[derive(Resource)]
@@ -69,7 +76,7 @@ fn drive(mut ground: ResMut<Ground>, mut step: MotionStep) {
 fn grid_app() -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);
     let mut app = App::new();
-    app.add_plugins(MotionPassPlugin);
+    app.add_plugins((MotionPassPlugin, DamagePlugin));
     app
 }
 
@@ -96,9 +103,12 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
     );
     state.no_gravity = true;
     let id = MotionId(EntityId(u64::from(index)));
-    let vitals = Vitals::default();
-    let entity = (app.world_mut()).spawn((MotionState(state), MotionKind(motion), id, vitals));
-    entity.id()
+    let world = app.world_mut();
+    let entity = world
+        .spawn((MotionState(state), MotionKind(motion), id))
+        .id();
+    spawn_health_now(&mut world.entity_mut(entity), InitialHealth::new(20.0));
+    entity
 }
 
 fn tick(app: &mut App) {
@@ -112,11 +122,6 @@ fn state(app: &App, entity: Entity) -> EntityState {
 fn edit(app: &mut App, entity: Entity, change: impl FnOnce(&mut EntityState)) {
     let mut state = (app.world_mut().get_mut::<MotionState>(entity)).expect("a mob");
     change(&mut state.0);
-}
-
-fn die(app: &mut App, entity: Entity) {
-    let mut vitals = (app.world_mut().get_mut::<Vitals>(entity)).expect("a mob");
-    vitals.death_time = Some(0);
 }
 
 #[test]
@@ -146,7 +151,7 @@ fn the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn() {
         panic!("five mobs");
     };
     edit(&mut app, first, |state| state.body.position.x = 70.0);
-    die(&mut app, second);
+    kill(&mut app, second);
     app.world_mut().despawn(third);
     app.world_mut().entity_mut(fourth).remove::<MotionId>();
     app.world_mut().entity_mut(fifth).remove::<MotionKind>();
@@ -185,18 +190,17 @@ fn assert_grid_rebuilt(app: &mut App) {
 
 fn rebuilt_tiles(app: &mut App) -> Vec<Vec<GridRow>> {
     let world = app.world_mut();
-    let rows: Vec<GridRow> = (world
-        .query::<(&MotionState, &MotionKind, &MotionId, Option<&Vitals>)>())
-    .iter(world)
-    .filter_map(|(state, kind, id, vitals)| {
-        let flags = if vitals.is_none_or(Vitals::is_alive) {
-            GridFlags::PUSHABLE
-        } else {
-            GridFlags::empty()
-        };
-        grid_row(&state.0, &kind.0, id.0, flags)
-    })
-    .collect();
+    let rows: Vec<GridRow> = (world.query::<(&MotionState, &MotionKind, &MotionId, Has<Dying>)>())
+        .iter(world)
+        .filter_map(|(state, kind, id, dying)| {
+            let flags = if dying {
+                GridFlags::empty()
+            } else {
+                GridFlags::PUSHABLE
+            };
+            grid_row(&state.0, &kind.0, id.0, flags)
+        })
+        .collect();
     let rebuild = |tile: TileKey| {
         let inside: Vec<GridRow> = (rows.iter())
             .filter(|row| TileKey::at(row.position) == tile)
@@ -239,30 +243,37 @@ fn an_intent_turns_a_mob_once() {
 }
 
 fn kill(app: &mut App, entity: Entity) {
-    app.world_mut()
-        .entity_mut(entity)
-        .insert(HitRecord::default());
-    app.world_mut()
-        .resource_mut::<PendingHits>()
-        .push(DamageRequest::new(
-            entity,
-            Hit::new(f32::MAX, DamageSource::of(0)),
-            WriterKey::Command { sequence: 0 },
-            0,
-            0,
-        ));
+    let position = state(app, entity).body.position;
+    app.world_mut().resource_mut::<PendingHits>().push(
+        entity,
+        position,
+        WriterKey::Command { sequence: 0 },
+        0,
+        Hit::new(f32::MAX, DamageSource::of(0)),
+        None,
+    );
 }
 
 #[test]
-fn a_dying_mob_expires_on_the_twentieth_tick() {
+fn dying_mobs_do_not_step_at_the_twentieth_tick_and_expire_in_key_order() {
     let mut app = app(Crowding::default());
-    app.add_plugins(DamagePlugin);
-    let zombie = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
-    kill(&mut app, zombie);
+    let mobs: Vec<Entity> = (1..=3)
+        .rev()
+        .map(|index| {
+            mob(
+                &mut app,
+                index,
+                DVec3::new(f64::from(index) * 4.0, 64.0, 0.5),
+            )
+        })
+        .collect();
+    for &mob in &mobs {
+        kill(&mut app, mob);
+    }
     tick(&mut app);
-    let vitals = app.world().get::<Vitals>(zombie).copied();
+    let dying = app.world().get::<Dying>(mobs[0]);
     assert_eq!(
-        vitals.and_then(|vitals| vitals.death_time),
+        dying.map(|dying| dying.state().death_time),
         Some(1),
         "the hit kills the mob before its step, which counts the death"
     );
@@ -270,17 +281,102 @@ fn a_dying_mob_expires_on_the_twentieth_tick() {
         tick(&mut app);
         assert_eq!(app.world().resource::<Expired>().entries(), []);
     }
-    tick(&mut app);
-    let expected = Expiry {
-        entity: zombie,
-        key: EntityUuid::from_u128(1),
-        cause: ExpiryCause::Death,
+    let bodies = |app: &App| {
+        mobs.iter()
+            .map(|&mob| state(app, mob).body)
+            .collect::<Vec<_>>()
     };
-    assert_eq!(app.world().resource::<Expired>().entries(), [expected]);
+    let before = bodies(&app);
+    assert!(
+        before.iter().all(|body| body.position.y < 64.0),
+        "a dying body falls: {before:?}"
+    );
+    tick(&mut app);
+    assert_eq!(bodies(&app), before, "no step at a death time of 20");
+    let expected: Vec<Expiry> = (1..=3)
+        .map(|index| Expiry {
+            entity: mobs[3 - index],
+            key: EntityUuid::from_u128(index as u128),
+            cause: ExpiryCause::Death,
+        })
+        .collect();
+    assert_eq!(app.world().resource::<Expired>().entries(), expected);
 }
 
 #[test]
-fn crowd_candidates_come_out_in_uuid_order() {
+fn a_dying_body_falls_as_a_walker_without_input() {
+    let bee = MotionRow {
+        category: Category::Omnidirectional,
+        ..MotionRow::zombie()
+    };
+    let walker = [-0.0784000015258789, -0.1552320045166016];
+    let omnidirectional = [-0.0728000020980835, -0.13904800591659552];
+    let steering = Steering {
+        input: MoveInput {
+            sideways: 1.0,
+            vertical: 1.0,
+            forward: 1.0,
+        },
+        jump: true,
+        speed: 0.3,
+    };
+    let cases = [
+        (
+            "no gravity flag",
+            MotionRow::zombie(),
+            Travel::Open,
+            None,
+            walker,
+        ),
+        (
+            "travel closed",
+            MotionRow::zombie(),
+            Travel::Closed,
+            None,
+            walker,
+        ),
+        (
+            "with input",
+            MotionRow::zombie(),
+            Travel::Open,
+            Some(steering),
+            walker,
+        ),
+        (
+            "omnidirectional",
+            bee,
+            Travel::Open,
+            Some(steering),
+            omnidirectional,
+        ),
+    ];
+    for (name, row, travel, steering, expected) in cases {
+        let mut app = app(Crowding::default());
+        let entity = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+        let mut spawned = app.world_mut().entity_mut(entity);
+        spawned.insert(MotionKind(row));
+        if let Some(steering) = steering {
+            spawned.insert(steering);
+        }
+        edit(&mut app, entity, |state| {
+            if let Some(living) = state.living.as_mut() {
+                living.travel = travel;
+            }
+        });
+        kill(&mut app, entity);
+        let velocities: Vec<DVec3> = (0..2)
+            .map(|_| {
+                tick(&mut app);
+                state(&app, entity).body.velocity
+            })
+            .collect();
+        let expected: Vec<DVec3> = expected.map(|y| DVec3::new(0.0, y, 0.0)).into();
+        assert_eq!(velocities, expected, "{name}");
+    }
+}
+
+#[test]
+fn crowd_candidates_come_out_in_uuid_order_and_list_only_lower_keys_alive_at_the_start() {
     let crowding = Crowding {
         rules: PushRules {
             max_entity_cramming: 3,
@@ -289,18 +385,67 @@ fn crowd_candidates_come_out_in_uuid_order() {
         damage_type: Some(0),
     };
     let mut app = app(crowding);
-    for index in (1..=8).rev() {
-        mob(&mut app, index, DVec3::new(0.5, 64.0, 0.5));
-    }
+    let mobs: Vec<Entity> = (1..=8)
+        .rev()
+        .map(|index| mob(&mut app, index, DVec3::new(0.5, 64.0, 0.5)))
+        .collect();
     let mut most = 0;
-    for _ in 0..20 {
+    let mut listed_before = 0;
+    let mut listed_after = 0;
+    for step in 0..20 {
+        if step == 10
+            && let Some(&lowest) = mobs.last()
+        {
+            kill(&mut app, lowest);
+            tick(&mut app);
+        }
         tick(&mut app);
-        let keys: Vec<EntityUuid> = (app.world().resource::<CrowdCandidates>().entries())
+        let crowds = app.world().resource::<CrowdCandidates>();
+        let keys: Vec<EntityUuid> = crowds
+            .entries()
             .iter()
-            .map(|candidate| candidate.own.key)
+            .map(|candidate| candidate.key)
             .collect();
         assert!(keys.is_sorted(), "{keys:?}");
         most = most.max(keys.len());
+        for candidate in crowds.entries() {
+            for member in crowds.members(candidate) {
+                assert!(member.key < candidate.key, "{member:?} of {candidate:?}");
+                let lowest = member.key == EntityUuid::from_u128(1);
+                if step < 10 {
+                    listed_before += usize::from(lowest);
+                } else {
+                    assert!(
+                        !lowest,
+                        "a body that is dying at the start of the tick is no candidate"
+                    );
+                    listed_after += 1;
+                }
+            }
+        }
     }
     assert!(most >= 2, "a crowded tick has two candidates or more");
+    assert!(
+        listed_before > 0 && listed_after > 0,
+        "the lowest key is listed while it lives, and a crowd lists members after its death: {listed_before} {listed_after}"
+    );
+}
+
+#[test]
+fn the_mover_collection_stays_off_once_its_queue_is_empty() {
+    let mut app = app(Crowding::default());
+    let mobs =
+        [(1, 0.5), (2, 0.7)].map(|(index, x)| mob(&mut app, index, DVec3::new(x, 64.0, 0.5)));
+    tick(&mut app);
+    tick(&mut app);
+    assert!(!app.world().resource::<Movers>().entities().is_empty());
+    for entity in mobs {
+        app.world_mut().despawn(entity);
+    }
+    tick(&mut app);
+    tick(&mut app);
+    let changed = |app: &App| app.world().resource_ref::<Movers>().last_changed();
+    let before = changed(&app);
+    tick(&mut app);
+    assert_eq!(changed(&app), before);
 }

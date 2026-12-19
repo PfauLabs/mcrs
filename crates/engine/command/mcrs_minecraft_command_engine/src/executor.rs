@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
-use bevy_ecs::prelude::In;
-use bevy_ecs::system::SystemId;
+use bevy_ecs::prelude::{In, With};
+use bevy_ecs::system::{Query, ResMut, SystemId};
 use bevy_ecs::world::World;
 use mcrs_command::{Executor, Failure};
 use mcrs_minecraft_command_context::{
@@ -11,7 +11,10 @@ use mcrs_minecraft_command_context::{
 use mcrs_minecraft_command_effects::{CommandHandlers, CommandOutbox, ModifierHandlers, Worlds};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
-use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_engine_damage::Health;
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_text::Text;
 use std::mem;
 
@@ -100,6 +103,11 @@ pub(crate) fn settle(world: &mut World) {
             apply(&mut worlds);
         }
         world.insert_resource(targets);
+        if world.try_run_schedule(CommandSettle).is_ok()
+            && let Err(error) = world.run_system_cached(refresh_players)
+        {
+            tracing::error!("the player entries of the commands did not refresh: {error}");
+        }
     }
     let Some(mut outbox) = world.get_resource_mut::<CommandOutbox>() else {
         return;
@@ -111,6 +119,24 @@ pub(crate) fn settle(world: &mut World) {
     }
     for broadcast in broadcasts {
         world.trigger(broadcast);
+    }
+}
+
+pub(crate) fn has_health(health: Option<&Health>) -> bool {
+    health.is_none_or(Health::has_health)
+}
+
+fn refresh_players(
+    mut targets: ResMut<CommandTargets>,
+    players: Query<(Entity, &Owner, Option<&Health>), With<Player>>,
+) {
+    for (entity, &Owner(session), health) in &players {
+        let Some(entry) = targets.players.get_mut(session) else {
+            continue;
+        };
+        if entry.entity == Some(entity) {
+            entry.has_health = has_health(health);
+        }
     }
 }
 

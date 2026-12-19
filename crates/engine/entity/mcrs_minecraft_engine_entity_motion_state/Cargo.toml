@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_entity_motion_state"
-description = "The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass"
+description = "The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the movers of a tick and the sets of the motion pass"
 version.workspace = true
 edition.workspace = true
 
@@ -14,7 +14,6 @@ workspace = true
 [dependencies]
 bevy_ecs.workspace = true
 glam.workspace = true
-mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_motion_state.workspace = true

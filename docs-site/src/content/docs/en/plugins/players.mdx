@@ -32,18 +32,18 @@ sources:
   - issue:158
   - issue:159
   - crates/vanilla/player/mcrs_minecraft_vanilla_chat/src/chat_plugin.rs
-  - crates/rules/entity/mcrs_minecraft_damage/src/vitals.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/health_state.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/send_health.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/hide_dead_players.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/death_message.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/hide_dead_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/respawn_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/death_message.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/request_respawns.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
@@ -66,9 +66,9 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
   - pr:1064
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/signal_hits.rs
   - crates/engine/client/mcrs_minecraft_client_entity/src/receive.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/plugin.rs
   - crates/engine/command/mcrs_minecraft_command_engine/src/executor.rs

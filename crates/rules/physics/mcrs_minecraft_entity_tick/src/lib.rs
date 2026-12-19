@@ -30,6 +30,8 @@ pub use piston_limit::limit_piston;
 pub use rest::Rest;
 pub use rest::same_bits;
 pub use side::Side;
+pub use tick_entity::Liveness;
+pub use tick_entity::Moving;
 pub use tick_entity::TickOutcome;
 pub use tick_entity::applied_dy;
 pub use tick_entity::jump;

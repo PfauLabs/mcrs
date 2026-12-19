@@ -3,8 +3,7 @@ use bevy_ecs::system::ResMut;
 use mcrs_minecraft_body_grid::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_engine_damage::CrowdCount;
-use mcrs_minecraft_engine_damage::DamageRequest;
+use mcrs_minecraft_engine_damage::Crowd;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion::CrowdCandidates;
@@ -34,20 +33,24 @@ pub(crate) fn hit_crowds(
     let limit = i64::from(push_rules(rules.as_deref()).max_entity_cramming) - 1;
     let gone = expired.entries();
     for candidate in crowds.entries() {
-        let own = candidate.own;
         if gone
-            .binary_search_by_key(&own.key, |expiry| expiry.key)
+            .binary_search_by_key(&candidate.key, |expiry| expiry.key)
             .is_ok()
         {
             continue;
         }
-        let writer = WriterKey::Entity { key: own.key };
-        let crowd = CrowdCount {
-            own,
-            candidates: candidate.candidates,
-            free: candidate.free,
+        let crowd = Crowd {
+            members: crowds.members(candidate),
+            counts: candidate.counts,
             limit,
         };
-        pending.push(DamageRequest::new(candidate.entity, hit, writer, clock.0, 0).in_crowd(crowd));
+        pending.push(
+            candidate.entity,
+            candidate.position,
+            WriterKey::Entity { key: candidate.key },
+            clock.0,
+            hit,
+            Some(crowd),
+        );
     }
 }

@@ -8,7 +8,6 @@ use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Direction, Look};
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{BlockActionAck, PacketPayload};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_dimension::GameRules;
@@ -43,6 +42,7 @@ const PLAYER: Uuid = Uuid::from_u128(1);
 struct Case {
     name: &'static str,
     killed: bool,
+    requests: usize,
 }
 
 #[test]
@@ -51,10 +51,17 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
         Case {
             name: "dead",
             killed: true,
+            requests: 1,
+        },
+        Case {
+            name: "dead, two requests in one tick",
+            killed: true,
+            requests: 2,
         },
         Case {
             name: "alive",
             killed: false,
+            requests: 1,
         },
     ] {
         let mut app = host_app::make_host_app();
@@ -80,27 +87,38 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             );
             let _ = server.ticks_all(2);
         }
-        let before = *server.world().get::<Vitals>(player).unwrap();
+        let before = host_app::health_view(server.world(), player).unwrap();
         let from = server.world().get::<Transform>(player).unwrap().translation;
 
-        server.queue(
-            anchor,
-            &ServerboundClientCommand {
-                action: ClientCommandAction::PerformRespawn,
-            },
-        );
+        for _ in 0..case.requests {
+            server.queue(
+                anchor,
+                &ServerboundClientCommand {
+                    action: ClientCommandAction::PerformRespawn,
+                },
+            );
+        }
         let sent = sent_to(session, server.ticks_all(2));
         let respawns = sent
             .iter()
             .filter(|packet| matches!(packet, PacketPayload::Respawn(_)))
             .count();
-        let vitals = *server.world().get::<Vitals>(player).unwrap();
+        let health = host_app::health_view(server.world(), player).unwrap();
         let at = server.world().get::<Transform>(player).unwrap().translation;
 
         if case.killed {
-            assert_eq!(before.health, 0.0, "{}: the player is dead", case.name);
+            assert_eq!(
+                before.health.health, 0.0,
+                "{}: the player is dead",
+                case.name
+            );
             assert_eq!(respawns, 1, "{}: PLD-NET-001 sends one respawn", case.name);
-            assert_eq!(vitals, Vitals::new(20.0), "{}: alive again", case.name);
+            assert_eq!(
+                health,
+                host_app::HealthView::alive(20.0),
+                "{}: alive again",
+                case.name
+            );
             let offset = at - DVec3::new(0.5, 64.0, 0.5);
             assert!(
                 offset.x.abs() <= 10.0 && offset.z.abs() <= 10.0 && offset.y == 0.0,
@@ -109,7 +127,7 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
             );
         } else {
             assert_eq!(
-                (respawns, vitals, at),
+                (respawns, health, at),
                 (0, before, from),
                 "{}: PLD-RSP-001 ignores the request of a living player",
                 case.name
@@ -438,7 +456,10 @@ fn a_dead_player_cannot_act_until_its_respawn_and_the_load_window_after_it() {
         let anchor = join_dying(&mut server, dying);
         let player = server.player(anchor);
         assert_eq!(
-            server.world().get::<Vitals>(player).unwrap().health,
+            host_app::health_view(server.world(), player)
+                .unwrap()
+                .health
+                .health,
             0.0,
             "{dying:?}: the player is dead"
         );
@@ -556,7 +577,7 @@ fn loaded_alive(server: &mut PlayServer, dims: [Entity; 2], anchor: Entity) -> b
             return false;
         };
         let world = server.world_in(dim);
-        world.get::<Vitals>(player).is_some_and(Vitals::is_alive)
+        host_app::health_view(world, player).is_some_and(|view| view.death_time.is_none())
             && world.get::<UnloadedClient>(player).is_none()
     })
 }

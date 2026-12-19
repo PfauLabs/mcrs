@@ -36,6 +36,7 @@ use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_motion_state::Travel;
 
 const DRAG: f32 = 0.98;
@@ -45,15 +46,33 @@ const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
 
+pub struct Moving<'a> {
+    pub kind: &'a MotionRow,
+    pub state: &'a mut EntityState,
+    pub steering: Option<&'a Steering>,
+    pub liveness: Liveness,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Liveness {
+    Alive,
+    Dying,
+}
+
 pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     side: Side,
-    row: &MotionRow,
-    entity: &mut EntityState,
+    moving: Moving<'_>,
     wake: bool,
     actions: &mut Vec<BlockAction>,
     scratch: &mut Scratch,
 ) -> TickOutcome {
+    let Moving {
+        kind: row,
+        state: entity,
+        steering,
+        liveness,
+    } = moving;
     let cycle = row.category != Category::Item || item_moves(entity);
     if wake {
         entity.rest = Rest::Awake;
@@ -66,7 +85,13 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     let first_action = actions.len();
     let outcome = match row.category {
         Category::Walker | Category::Omnidirectional => {
-            tick_living(view, side, row, entity, actions, scratch)
+            let moving = Moving {
+                kind: row,
+                state: entity,
+                steering,
+                liveness,
+            };
+            tick_living(view, side, moving, actions, scratch)
         }
         Category::Item | Category::FallingBlock | Category::PrimedTnt | Category::ExperienceOrb => {
             tick_other(view, side, row, entity, actions, scratch)
@@ -75,7 +100,9 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     if cycle {
         let quiet = actions.len() == first_action
             && entity.body.stuck == DVec3::ZERO
-            && entity.living.is_none_or(|living| is_idle(&living));
+            && entity
+                .living
+                .is_none_or(|living| is_idle(&living, steering));
         let reference = match (row.category, entity.rest) {
             (Category::Item, Rest::Candidate(state) | Rest::Resting(state)) => Some(state),
             (Category::Item, Rest::Awake) => None,
@@ -93,23 +120,25 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     outcome
 }
 
-fn is_idle(living: &Living) -> bool {
-    living.input.length_squared() < 1.0e-7
-        && !living.jump
-        && living.jump_delay == 0
-        && living
-            .steering
+fn is_idle(living: &Living, steering: Option<&Steering>) -> bool {
+    living.jump_delay == 0
+        && steering
             .is_none_or(|steering| steering.input.length_squared() < 1.0e-7 && !steering.jump)
 }
 
 fn tick_living<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     side: Side,
-    row: &MotionRow,
-    entity: &mut EntityState,
+    moving: Moving<'_>,
     actions: &mut Vec<BlockAction>,
     scratch: &mut Scratch,
 ) -> TickOutcome {
+    let Moving {
+        kind: row,
+        state: entity,
+        steering,
+        liveness,
+    } = moving;
     let Some(mut living) = entity.living else {
         return TickOutcome::default();
     };
@@ -124,13 +153,7 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
             *component = 0.0;
         }
     }
-    living.input.sideways *= DRAG;
-    living.input.forward *= DRAG;
-    if let Some(steering) = living.steering {
-        living.input = steering.input;
-        living.jump = steering.jump;
-        living.speed = steering.speed;
-    }
+    let steering = steering.copied().unwrap_or_default();
     let attributes = living.attributes;
     let dimensions = row.dimensions.scaled(attributes.scale as f32);
     let omnidirectional = row.category == Category::Omnidirectional;
@@ -141,7 +164,7 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
         travel::modifier(DRAG, air_drag)
     };
     let mut mover = living_mover(entity.key, side, row, &living, vertical_drag, dimensions);
-    if !living.jump {
+    if !steering.jump {
         living.jump_delay = 0;
     } else if body.flags.on_ground && living.jump_delay == 0 {
         let attributes = &living.attributes;
@@ -160,8 +183,9 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
     }
     let start = body.position;
     let mut dy = 0.0;
-    if living.travel == Travel::Open {
-        mover.gravity = if entity.no_gravity {
+    let dying = liveness == Liveness::Dying;
+    if dying || living.travel == Travel::Open {
+        mover.gravity = if entity.no_gravity && !dying {
             0.0
         } else {
             attributes.gravity
@@ -170,11 +194,11 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
             mover: &mover,
             attributes: &attributes,
             effects: &effects,
-            input: living.input,
-            speed: living.speed,
+            input: steering.input,
+            speed: steering.speed,
             air_speed: AIR_SPEED,
             yaw: living.orientation.yaw,
-            jump: living.jump,
+            jump: steering.jump,
             omnidirectional,
             climbs_powder_snow: living.in_powder_snow && living.walks_on_powder_snow,
             player: false,

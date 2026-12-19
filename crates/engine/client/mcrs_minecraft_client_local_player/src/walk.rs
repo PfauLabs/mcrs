@@ -1,7 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
@@ -38,17 +38,17 @@ pub(crate) fn walk(
             &mut Sprint,
             Option<&PlayerGameMode>,
             &SyncedData,
-            Option<&Vitals>,
+            Option<&Health>,
         ),
         With<Player>,
     >,
 ) {
-    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, vitals) =
+    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, health) =
         player.into_inner();
     let tables = tables.tables();
     let world = ClientBlocks::new(&*columns, tables);
     let player_input = PlayerInput {
-        keys: keys(held(input.or(scripted.movement), vitals)),
+        keys: keys(held(input.or(scripted.movement), health)),
         rotation: Orientation::facing(transform.rotation.yaw(), transform.rotation.pitch()),
         facts: PlayerFacts {
             spectator: game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
@@ -84,8 +84,8 @@ pub(crate) fn walk(
     });
 }
 
-fn held(input: MovementInput, vitals: Option<&Vitals>) -> MovementInput {
-    if vitals.is_none_or(Vitals::has_health) {
+fn held(input: MovementInput, health: Option<&Health>) -> MovementInput {
+    if health.is_none_or(Health::has_health) {
         return input;
     }
     MovementInput {

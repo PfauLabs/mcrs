@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_inventory_click::MenuClickError;
 use mcrs_minecraft_engine_inventory_click::MenuClicker;
 use mcrs_minecraft_engine_inventory_click::MenuClicks;
@@ -83,7 +83,7 @@ fn plan_click(
             &PlayerHolders,
             &Selected,
             Option<&PlayerGameMode>,
-            Option<&Vitals>,
+            Option<&Health>,
             &Menus,
         ),
         With<Slots>,
@@ -101,14 +101,14 @@ fn plan_click(
     else {
         return None;
     };
-    let (player_holders, selected, game_mode, vitals, player_menus) = players.get(player).ok()?;
+    let (player_holders, selected, game_mode, health, player_menus) = players.get(player).ok()?;
     let menu = player_menus.open()?;
     let (layout, buttons, &ContainerId(menu_container_id)) = menus.get(menu).ok()?;
     if container_id != i32::from(menu_container_id) {
         return None;
     }
     let game_mode = game_mode.map_or(GameMode::Survival, |game_mode| game_mode.0);
-    let alive = vitals.is_none_or(Vitals::has_health);
+    let alive = health.is_none_or(Health::has_health);
     let mode = match game_mode {
         GameMode::Creative if alive => PlayerMode::Creative,
         GameMode::Survival | GameMode::Adventure if alive => PlayerMode::NotCreative,

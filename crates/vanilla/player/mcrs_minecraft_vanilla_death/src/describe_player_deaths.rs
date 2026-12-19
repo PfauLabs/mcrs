@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::MobIndex;
-use mcrs_minecraft_engine_player_vitals::DeathMessage;
+use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity_key::EntityUuid;

@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_protocol_field::Hand;
@@ -30,13 +30,13 @@ impl MobChanges {
         entity: Entity,
         id: EntityId,
         start: EntityState,
-        vitals: Vitals,
+        health: HealthState,
     ) {
         self.spawned.push(Spawned {
             entity,
             id,
             start,
-            vitals,
+            health,
         });
     }
 
@@ -62,7 +62,7 @@ pub struct Spawned {
     pub entity: Entity,
     pub id: EntityId,
     pub start: EntityState,
-    pub vitals: Vitals,
+    pub health: HealthState,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

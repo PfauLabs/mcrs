@@ -6,7 +6,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Commands, Query};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
@@ -49,32 +49,28 @@ impl UnloadedClient {
 
 fn on_player_loaded(
     received: On<Received<ServerboundPlayerLoaded>>,
-    players: Query<Option<&Vitals>, (With<Owner>, With<UnloadedClient>)>,
+    players: Query<Option<&Health>, (With<Owner>, With<UnloadedClient>)>,
     mut commands: Commands,
 ) {
     if received.packet().is_none() {
         return;
     }
-    if let Ok(vitals) = players.get(received.entity)
-        && alive(vitals)
+    if let Ok(health) = players.get(received.entity)
+        && health.is_none_or(Health::has_health)
     {
         commands.entity(received.entity).remove::<UnloadedClient>();
     }
 }
 
 fn tick_loaded_clients(
-    mut players: Query<(Entity, &mut UnloadedClient, Option<&Vitals>), With<Owner>>,
+    mut players: Query<(Entity, &mut UnloadedClient, Option<&Health>), With<Owner>>,
     mut commands: Commands,
 ) {
-    for (entity, mut unloaded, vitals) in &mut players {
-        if alive(vitals) && unloaded.tick() {
+    for (entity, mut unloaded, health) in &mut players {
+        if health.is_none_or(Health::has_health) && unloaded.tick() {
             commands.entity(entity).remove::<UnloadedClient>();
         }
     }
-}
-
-fn alive(vitals: Option<&Vitals>) -> bool {
-    vitals.is_none_or(Vitals::has_health)
 }
 
 #[cfg(test)]

@@ -24,8 +24,8 @@ sources:
   - issue:282
   - crates/vanilla/server/mcrs_minecraft_server/src/minecraft_server_plugins.rs
   - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/respawn_plugin.rs
   - pr:1064
@@ -95,7 +95,7 @@ The group exposes these members separately:
 | `VanillaSwingPlugin` | punch and piercing-weapon stab inputs | write `SwingPlayer`; accepted placements and hand drops have their own producers |
 | `VanillaPlayerAttackPlugin` | attack packets becoming damage and knockback | supply your own attack policy[^pr1106] |
 
-Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerVitalsPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system writes them.[^pr1064]
+Player vitals remain in `VanillaEntityAttributesPlugin`, which installs `PlayerDeathPlugin` alongside the attribute plugins. Replacing the respawn policy keeps health, death packets and the engine's restore mechanism.[^pr1082] Death drops and messages are independent members.[^pr1084] Swing requests use the engine cooldown and observer replication even when your own system writes them.[^pr1064]
 
 [Handle damage, death and respawn](/docs/en/plugins/damage-and-death/) explains the damage filters and respawn limits. [Inventory](/docs/en/plugins/inventory/#inventory-on-death) lists what the drop policy does.
 

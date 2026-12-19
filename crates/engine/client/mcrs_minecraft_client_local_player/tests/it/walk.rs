@@ -5,7 +5,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session_fixtures::{FLOOR_TOP, OWN_PLAYER, TestSession, login, receive};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_game_mode::GameMode;
@@ -93,6 +93,7 @@ fn a_player_with_no_health_ignores_the_move_and_jump_keys_until_it_heals() {
         ..FORWARD
     };
     session.receive(health(0.0)).unwrap();
+    session.app.world_mut().run_schedule(Update);
     let start = session.position().unwrap();
     session.ticks(held, 10);
     assert_eq!(
@@ -102,6 +103,7 @@ fn a_player_with_no_health_ignores_the_move_and_jump_keys_until_it_heals() {
     );
 
     session.receive(health(20.0)).unwrap();
+    session.app.world_mut().run_schedule(Update);
     session.ticks(FORWARD, 1);
     assert!(
         session.position().unwrap().z > start.z,
@@ -111,14 +113,14 @@ fn a_player_with_no_health_ignores_the_move_and_jump_keys_until_it_heals() {
 }
 
 #[test]
-fn a_player_without_vitals_walks() {
+fn a_player_without_health_walks() {
     let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
     session.ticks(MovementInput::EMPTY, 3);
     session
         .app
         .world_mut()
         .entity_mut(session.player)
-        .remove::<Vitals>();
+        .remove::<Health>();
     let start = session.position().unwrap();
     session.ticks(FORWARD, 1);
     assert!(

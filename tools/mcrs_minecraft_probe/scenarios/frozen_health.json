@@ -1,0 +1,51 @@
+{
+  "target": { "operators": ["frzalice", "frzbob"] },
+  "observe": { "animate": true },
+  "steps": [
+    { "id": "prepare", "console": { "lines": [
+      "difficulty easy",
+      "gamerule spawn_mobs false",
+      "gamerule natural_health_regeneration false"
+    ] } },
+    { "id": "join_alice", "join": "frzalice" },
+    { "id": "join_bob", "join": "frzbob" },
+    { "id": "place", "console": { "lines": [
+      "kill @e[type=!minecraft:player]",
+      "gamemode survival frzbob",
+      "gamemode creative frzalice",
+      "tp frzalice 0.5 -60 4.5",
+      "tp frzbob 0.5 -60 0.5",
+      "summon minecraft:pig 2.5 -60 0.5 {NoAI:1b,UUID:[I;1,2,3,4]}",
+      "tick freeze"
+    ] } },
+    { "id": "sync_alice", "sync_position": "frzalice" },
+    { "id": "sync_bob", "sync_position": "frzbob" },
+    { "id": "settle", "wait": { "ms": 1500 } },
+    { "id": "hit1", "console": { "lines": [
+      "damage frzbob 2 minecraft:generic",
+      "damage 00000001-0000-0002-0000-000300000004 2 minecraft:generic",
+      "data get entity frzbob Health",
+      "data get entity frzbob HurtTime",
+      "data get entity 00000001-0000-0002-0000-000300000004 Health",
+      "data get entity 00000001-0000-0002-0000-000300000004 HurtTime"
+    ] } },
+    { "id": "frozen_wait", "wait": { "ms": 2500 } },
+    { "id": "hit2", "console": { "lines": [
+      "data get entity frzbob HurtTime",
+      "data get entity 00000001-0000-0002-0000-000300000004 HurtTime",
+      "damage frzbob 2 minecraft:generic",
+      "damage 00000001-0000-0002-0000-000300000004 2 minecraft:generic",
+      "data get entity frzbob Health",
+      "data get entity 00000001-0000-0002-0000-000300000004 Health"
+    ] } },
+    { "id": "kill_and_await", "sequence": { "steps": [
+      { "console": { "lines": ["kill frzbob", "kill 00000001-0000-0002-0000-000300000004"] } },
+      { "await_packet": { "client": "frzalice", "packet": { "remove_entity": { "subject": "frzbob" } } } }
+    ] } },
+    { "id": "frozen_wait2", "wait": { "ms": 2500 } },
+    { "id": "after_death", "console": { "lines": [
+      "data get entity 00000001-0000-0002-0000-000300000004 DeathTime",
+      "data get entity 00000001-0000-0002-0000-000300000004 Health"
+    ] } }
+  ]
+}

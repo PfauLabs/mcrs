@@ -5,7 +5,7 @@ use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_damage::{Defence, Vitals};
+use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_damage::{DamageSet, PendingHits};
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, GameRules};
@@ -36,7 +36,7 @@ use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
-use crate::host_app::{self, PlayServer, replicated, sent_to};
+use crate::host_app::{self, HealthView, PlayServer, replicated, sent_to};
 use crate::mob::mob_replication::mob_entities;
 
 const ALICE: Uuid = Uuid::from_u128(111);
@@ -156,7 +156,7 @@ impl Arena {
             Target::Pig(summoned) => self.summon_pig(near, summoned),
             Target::DyingPig => {
                 let pig = self.summon_pig(near, Summoned::NoAi);
-                self.server.world().get_mut::<Vitals>(pig.0).unwrap().health = 1.0;
+                host_app::set_health(self.server.world(), pig.0, 1.0);
                 pig
             }
             Target::FarPig => self.summon_pig(DVec3::new(14.5, 64.0, 15.5), Summoned::NoAi),
@@ -179,7 +179,10 @@ impl Arena {
     }
 
     fn health(&mut self, entity: Entity) -> f32 {
-        self.server.world().get::<Vitals>(entity).unwrap().health
+        host_app::health_view(self.server.world(), entity)
+            .unwrap()
+            .health
+            .health
     }
 
     fn attack(&mut self, target: Entity, id: i32) -> Attack {
@@ -190,13 +193,13 @@ impl Arena {
             },
         );
         let session = self.server.session_of(self.bob).unwrap();
-        let before = *self.server.world().get::<Vitals>(target).unwrap();
+        let before = host_app::health_view(self.server.world(), target).unwrap();
         let mut packets = Vec::new();
         let mut after_hit = None;
         for _ in 0..3 {
             packets.extend(self.server.ticks_all(1));
-            let now = *self.server.world().get::<Vitals>(target).unwrap();
-            if after_hit.is_none() && now.health != before.health {
+            let now = host_app::health_view(self.server.world(), target).unwrap();
+            if after_hit.is_none() && now.health.health != before.health.health {
                 after_hit = Some(now);
             }
         }
@@ -234,7 +237,7 @@ impl Arena {
 
 struct Attack {
     seen: Vec<PacketPayload>,
-    after_hit: Option<Vitals>,
+    after_hit: Option<HealthView>,
 }
 
 fn decoded<P: Packet + for<'a> Decode<'a>>(packets: &[PacketPayload]) -> Vec<P> {
@@ -428,22 +431,22 @@ const CASES: [Case; 14] = [
     },
 ];
 
-fn assert_ends(case: &Case, after_hit: Option<Vitals>) {
+fn assert_ends(case: &Case, after_hit: Option<HealthView>) {
     match case.ends {
         Ends::Unchecked => {}
         Ends::Hurt => {
-            let vitals = after_hit.expect("the hit changes the health");
+            let changed = after_hit.expect("the hit changes the health");
             assert_eq!(
-                (vitals.hurt_time, vitals.damage_cooldown),
+                (changed.timers.hurt_time, changed.timers.damage_cooldown),
                 (9, 19),
                 "{}: ATK-ORD-005 counts the hit down in its tick",
                 case.name
             );
         }
         Ends::Dying => {
-            let vitals = after_hit.expect("the hit changes the health");
+            let changed = after_hit.expect("the hit changes the health");
             assert_eq!(
-                vitals.death_time,
+                changed.death_time,
                 Some(1),
                 "{}: ATK-ORD-005 counts the death in its tick",
                 case.name

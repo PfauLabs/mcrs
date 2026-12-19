@@ -8,7 +8,7 @@ use bevy_ecs::world::World;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use bytes::Bytes;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::{InitialHealth, spawn_health};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::PlayerFileState;
@@ -126,10 +126,9 @@ fn punch_requires_loaded_alive_non_spectator_and_reads_attack_animation() {
     );
 
     let dead = spawn_player(app.world_mut(), true, GameMode::Survival);
-    app.world_mut().entity_mut(dead).insert(Vitals {
-        death_time: Some(0),
-        ..Vitals::new(0.0)
-    });
+    let world = app.world_mut();
+    spawn_health(world.commands().entity(dead), InitialHealth::new(0.0));
+    world.flush();
     punch(app.world_mut(), dead);
     app.update();
     assert_eq!(

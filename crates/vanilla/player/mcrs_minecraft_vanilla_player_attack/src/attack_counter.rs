@@ -5,7 +5,7 @@ use bevy_ecs::query::Has;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_tick::BirthClock;
@@ -33,17 +33,17 @@ pub(crate) fn reset_on_punch(
     mut players: Query<(
         &mut AttackCounter,
         &PlayerGameMode,
-        Option<&Vitals>,
+        Has<Dying>,
         Has<UnloadedClient>,
     )>,
 ) {
     if received.packet().is_none() {
         return;
     }
-    let Ok((mut counter, mode, vitals, unloaded)) = players.get_mut(received.entity) else {
+    let Ok((mut counter, mode, dying, unloaded)) = players.get_mut(received.entity) else {
         return;
     };
-    if ignores_attacks(unloaded, mode, vitals) {
+    if ignores_attacks(unloaded, mode, dying) {
         return;
     }
     counter.set_if_neq(AttackCounter {

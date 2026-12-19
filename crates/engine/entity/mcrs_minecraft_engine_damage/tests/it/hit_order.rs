@@ -1,5 +1,6 @@
 use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::{HealthState, HurtTimersState};
+use mcrs_minecraft_engine_damage::{Health, HurtTimers};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 
@@ -25,7 +26,9 @@ enum Order {
     Reverse,
 }
 
-fn run(order: Order, executor: Executor) -> (Vec<(EntityUuid, Vitals)>, Vec<Seen>) {
+type HealthAndTimers = (HealthState, HurtTimersState);
+
+fn run(order: Order, executor: Executor) -> (Vec<(EntityUuid, HealthAndTimers)>, Vec<Seen>) {
     let mut app = scene::app(executor);
     let mut spawn = [(9, 20.0), (5, 20.0)];
     if order == Order::Reverse {
@@ -47,31 +50,38 @@ fn run(order: Order, executor: Executor) -> (Vec<(EntityUuid, Vitals)>, Vec<Seen
         key: EntityUuid::from_u128(key),
     };
     let command = WriterKey::Command { sequence: 0 };
-    let mut requests = vec![
+    let struck_hits = [
         scene::request(struck, 6.0, LARGE, entity(20)),
         scene::request(struck, 2.0, SMALL, entity(3)),
-        {
-            let mut second = scene::request(commanded, 5.0, SECOND_COMMAND, command);
-            second.sequence = 1;
-            second
-        },
-        scene::request(commanded, 1.0, FIRST_COMMAND, command),
     ];
-    if order == Order::Reverse {
-        requests.reverse();
-    }
+    let command_hits = [
+        scene::request(commanded, 1.0, FIRST_COMMAND, command),
+        scene::request(commanded, 5.0, SECOND_COMMAND, command),
+    ];
+    let requests: Vec<_> = match order {
+        Order::Forward => struck_hits.into_iter().chain(command_hits).collect(),
+        Order::Reverse => command_hits
+            .into_iter()
+            .chain(struck_hits.into_iter().rev())
+            .collect(),
+    };
     for request in requests {
         scene::push_in_pass(&mut app, request);
     }
     scene::tick(&mut app);
-    let mut vitals: Vec<(EntityUuid, Vitals)> = targets
+    let mut states: Vec<(EntityUuid, HealthAndTimers)> = targets
         .iter()
         .map(|&entity| {
-            let vitals = app.world().get::<Vitals>(entity).copied();
-            (scene::uuid(&app, entity), vitals.expect("a living entity"))
+            let world = app.world();
+            let health = world.get::<Health>(entity).expect("a living entity");
+            let timers = world.get::<HurtTimers>(entity).expect("a living entity");
+            (
+                scene::uuid(&app, entity),
+                (*health.state(), *timers.state()),
+            )
         })
         .collect();
-    vitals.sort_by_key(|(uuid, _)| *uuid);
+    states.sort_by_key(|(uuid, _)| *uuid);
     let seen = scene::damaged(&app)
         .into_iter()
         .map(|damaged| Seen {
@@ -81,12 +91,12 @@ fn run(order: Order, executor: Executor) -> (Vec<(EntityUuid, Vitals)>, Vec<Seen
             health: damaged.report.health,
         })
         .collect();
-    (vitals, seen)
+    (states, seen)
 }
 
 #[test]
 fn the_hit_order_depends_on_neither_the_spawn_order_nor_the_thread_count() {
-    let (vitals, seen) = run(Order::Forward, Executor::Single);
+    let (states, seen) = run(Order::Forward, Executor::Single);
     let expected = [
         (5, SMALL, HitOutcome::Full, 2.0),
         (5, LARGE, HitOutcome::Partial, 4.0),
@@ -101,7 +111,7 @@ fn the_hit_order_depends_on_neither_the_spawn_order_nor_the_thread_count() {
     });
     assert_eq!(
         seen, expected,
-        "the lower writer key and then the lower sequence give the full hit, targets in UUID order"
+        "the lower writer key and then the earlier push of one writer give the full hit, targets in UUID order"
     );
     for (order, executor) in [
         (Order::Reverse, Executor::Single),
@@ -110,7 +120,7 @@ fn the_hit_order_depends_on_neither_the_spawn_order_nor_the_thread_count() {
     ] {
         assert_eq!(
             run(order, executor),
-            (vitals.clone(), seen.clone()),
+            (states.clone(), seen.clone()),
             "{order:?} at {executor:?}"
         );
     }

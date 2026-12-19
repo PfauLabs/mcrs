@@ -199,7 +199,8 @@ true, the hit is rejected and the procedure stops.
 4. The damage type has the tag `is_fall` and the entity type is in `fall_damage_immune`.
 5. For a player, a test of DMG-PLR-001 is true. Two of these tests read the causing entity: the
    game rule `pvp` and the friendly fire of a team (`player-attack.md`, ATK-TGT-004).
-6. The entity is in the dying state (section 8).
+6. The entity is in the dying state (section 8). This includes an entity with the health 0 that
+   no hit killed (DMG-DTH-006).
 7. The damage type has the tag `is_fire` and the entity has the effect `fire_resistance`.
 
 Provenance: `source_suggested_black_box_confirmed`; step 5 as DMG-PLR-001. Kind: semantic.
@@ -262,9 +263,9 @@ through the entity data.
 
 **DMG-HIT-006** (`black_box_confirmed`, semantic, confidence: high). In each tick, the base entity
 tick of a living entity decreases the hurt time by 1 when it is more than 0. Then it decreases the
-damage cooldown by 1 when it is more than 0. A player does the second decrease in its server
-part instead (DMG-PLR-002). Thus a full hit in tick `T` lets the next full hit occur in tick
-`T + 10` at the earliest. The save keeps the hurt time. It does not keep the damage cooldown or the
+damage cooldown by 1 when it is more than 0. A player does the second decrease in another part
+of its tick instead (DMG-PLR-002). Thus, on an entity that is not a player, a full hit in tick `T`
+lets the next full hit occur in tick `T + 10` at the earliest. The save keeps the hurt time. It does not keep the damage cooldown or the
 last amount, so a loaded entity has a damage cooldown of 0.
 
 **DMG-KB-001** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The default
@@ -530,28 +531,36 @@ from the save and a `gamerule` command are hooks.
 entity from the count of each later entity of its crowd in the same tick. This rule states that
 effect without the order of the reference:
 
-1. In one tick, the entities of one crowd do their crowd step in the order of their order keys
+1. The count reads each entity in its state at the start of the tick (PHY-CMP-012). The box of
+   the counting entity and the box of each candidate are the boxes of that state. The count never
+   reads a position from later in the tick. It also does not read the position after the own move.
+2. An entity that is in the dying state at the start of the tick is a candidate of no entity. Its
+   order key has no effect. Such a death comes from an earlier tick, from a hit of a client packet
+   (ATK-ORD-002) or from a hit of a command (DMG-ORD-004).
+3. In one tick, the entities of one crowd do their crowd step in the order of their order keys
    (PHY-CMP-013). The lowest key is first.
-2. The count of PHY-PSH-007 steps 2 and 4 leaves out each candidate with a lower order key that
-   died in this tick. The death can come from each hit of the tick: its fall action, its step
-   action, its crowd hit or a hit from another entity.
-3. A candidate with a higher order key stays in the count, also when it dies later in the tick.
+4. The count of PHY-PSH-007 steps 2 and 4 leaves out each candidate with a lower order key that
+   died in the pass or in the apply step of this tick. The death can come from a hit of its base
+   entity tick, its step action, its fall action, its crowd hit or a hit from another entity.
+5. A candidate with a higher order key stays in the count, also when it dies later in the tick.
 
-Only the count leaves out these deaths. The pushes use the values at the start of the tick
-(PHY-CMP-012). Thus a death reaches the flag `pushable` of the push in the next tick.
+Only the count leaves out the deaths of step 4. The pushes use the values at the start of
+the tick (PHY-CMP-012). Thus such a death reaches the flag `pushable` of the push in the next tick.
 
 The pass applies the rule through the sorted queue (DMG-ORD-002):
 
-1. The tick of each entity keeps the counts of PHY-PSH-007 steps 2 and 4, its neighbour list and
-   its draw of step 3. It does not apply a crowd hit.
+1. The tick of each entity keeps the counts of PHY-PSH-007 steps 2 and 4, its candidate list and
+   its draw of step 3. The candidate list holds each entity that the step 2 count counts, with
+   its order key and its passenger state. The tick does not apply a crowd hit.
 2. When the step 2 count is more than `n - 1` and the draw is 0, the entity adds a crowd hit to
-   the sorted queue. The crowd hit holds both counts and the neighbour list.
+   the sorted queue. The crowd hit holds both counts and the candidate list.
 3. The apply step takes the crowd hit at its place in the sorted queue. It finds each entity of
-   the neighbour list that died in this tick and has a lower order key. An entity counts only when
-   it was a candidate: `pushes(own, dead)`, and the boxes intersect. The apply step subtracts each
-   such entity from the step 2 count. It subtracts it from the step 4 count only when that count
-   contains it, thus only when the entity was not a passenger.
-   The apply step does no second query of the entities.
+   the candidate list that died in the pass or in the apply step of this tick and has a lower
+   order key. The apply step subtracts each such entity from the step 2 count. It subtracts it from the
+   step 4 count only when that count contains it, thus only when the entity was not a passenger.
+   The apply step does no second query of the entities, and it reads no position and no box.
+   The target of the crowd hit can be at another position in the apply step. That position does
+   not change the counts.
 4. When the step 4 count is still more than `n - 1`, the apply step applies the crowd hit. A death
    from that hit joins the deaths that step 3 subtracts for the later entities.
 
@@ -569,9 +578,10 @@ Thus a crowd of `n + 1` loses at most one entity to crowd damage in one tick. Wh
 
 Without this rule, each of the 25 entities with 5 health dies with the chance 1 in 4 in the first
 tick. The crowd then loses about 6 entities, not 1. Section 13 records the difference in the order
-as DMG-DEV-001.
+as DMG-DEV-001. Experiment D15 shows step 2: a crowd of 25 with one entity that a command
+killed before the first step takes no crowd hit while the dead entity stays in the world.
 
-Provenance: `black_box_confirmed`. Kind: deviation (DMG-DEV-001). Confidence: high.
+Provenance: `black_box_confirmed` (D6, D7, D15). Kind: deviation (DMG-DEV-001). Confidence: high.
 
 **DMG-CRW-003** (`black_box_confirmed`, semantic, confidence: high). The rate of crowd hits follows
 from PHY-PSH-007 step 3 and from the cooldown. While the count stays more than `n - 1`:
@@ -602,33 +612,67 @@ at 0, the entity dies. The death occurs one time for each entity. It does these 
 6. Set the pose to `dying` (DMG-NET-002).
 
 **DMG-DTH-002** (`source_suggested`, semantic, confidence: medium). The death event is a fact that
-other systems can read. It has the entity, its type, its position, the damage source of the death
-and the last player hit (`player-attack.md`). The game event `entity_die` occurs at the position of
-the entity. Game events are out of scope.
+a user of the library can read. It identifies the entity and its type. It has the damage source of
+the death, the kill credit and the last player hit (`player-attack.md`). The game event
+`entity_die` occurs at the death position. Game events are out of scope.
 
-**DMG-DTH-003** In each tick in the dying state, the base entity tick increases the death time
-by 1, after the decreases of DMG-HIT-006.
-When the death time reaches 20, the server sends the entity event 60 to the tracking players and
-removes the entity. Thus the entity stays in the world for 20 ticks after the tick of its death.
-It is not in the world in the 20th tick after its death.
+The death position is the position of the entity when the hit that kills it applies. Each effect
+of the death that has a position uses this position: the loot, the experience
+(XP-DRP-001) and the game event. The death event holds this position, so a user of the library
+that reads the event gets it. A move of the entity after the hit does not change it. Example: an entity dies from
+a hit of its base entity tick and then does its travel step in the same tick (DMG-DTH-004). Its
+loot appears at the position before that travel step.
+
+**DMG-DTH-003** The death time counts the base entity ticks that the entity does in the dying
+state. Each such base entity tick increases the death time by 1, after the decreases of
+DMG-HIT-006. In the base entity tick in which the death time reaches 20, the server sends the
+entity event 60 to the tracking players and removes the entity. Thus the server removes the
+entity in its 20th base entity tick in the dying state. A tick in which the entity does no base
+entity tick, for example a frozen tick, does not count. A player does its base entity tick also
+in a frozen tick (`command-tick.md`, CMD-TICK-012).
+
+Let `D` be the tick in which the hit that kills the entity applies. Let the entity do a base
+entity tick in each tick from `D` on. The place of the hit in tick `D` then sets the tick of the
+removal:
+
+| Place of the hit in tick `D` | First base entity tick in the dying state | Removal | Death time at the end of tick `D` |
+|------------------------------|-------------------------------------------|---------|-----------------------------------|
+| before the base entity tick of the target: a hit of a client packet (ATK-ORD-002), a hit of a command (DMG-ORD-004) | `D` | `D + 19` | 1 |
+| in the base entity tick of the target, before its death time step (ENV-ORD-001 step 1) | `D` | `D + 19` | 1 |
+| in the apply step after the pass (DMG-ORD-001, DMG-ORD-002): an own hit of step 8 or later, a crowd hit, a hit from another entity | `D + 1` | `D + 20` | 0 |
+
+In the reference, a hit from an entity that ticks before the target in tick `D` gives the removal
+in `D + 19`. In mcrs, that hit applies in the apply step and gives `D + 20` (PHY-DEV-005).
+
+A player does its base entity tick in its server part (PHY-ORD-010 step 6). The server part of
+each player comes after the apply step of the pass. In the reference, it comes after the tick of
+each entity of the dimension. Thus each hit of tick `D` that kills a player gives the removal in
+`D + 19`. A hit of the entity pass on a player is also
+such a hit. `player-death.md`, PLD-DTH-002, states the rest of the removal of a player.
 
 The removal occurs in the same tick, on the same path as the removal of an item that reached its
 lifetime. The removal is not a request of the life cycle and not a claim. The tracker sends
 `remove_entities` in the same tick (TRK-LIFE-004).
 
 An entity whose hurt time or damage cooldown is more than 0, or that is in the dying state, does
-not rest. Thus these counters run in each tick (PHY-SKIP-004). A death changes no body. The pushes
-of the next tick read the flag `pushable` of the dead entity as false (PHY-CMP-012).
+not rest. Thus these counters run in each tick (PHY-SKIP-004). A death changes no body. An entity
+that is in the dying state at the start of the tick is not pushable in the pushes of that tick.
+After a death in the apply step, the pushes of the next tick read the flag `pushable` of the dead
+entity as false (PHY-CMP-012).
 
-Provenance: `black_box_confirmed`. Kind: semantic. Confidence: high.
+Provenance: `black_box_confirmed` (D4, D14); `source_suggested` for a player. Kind: semantic;
+deviation (PHY-DEV-005). Confidence: high; medium for a player.
 
 **DMG-DTH-004** An entity in the dying state:
 
 - rejects each hit (DMG-HIT-001 step 6);
 - is not pushable (PHY-ORD-012), so it is not a candidate of a push or of a crowd count;
 - is not selected by an entity selector of a command, for example `@e`;
-- has an AI step with no input: no input vector, no jump input and no AI decision;
-- still does its travel step and its block effects step, so it can fall and move. A dead player
+- has an AI step with no AI decision: the input is 0 on each axis, and the jump input is false
+  (`entity-physics.md`, PHY-ORD-019);
+- still does its travel step and its block effects step, so it can fall and move. A dying entity
+  that is not a player always falls: it does a travel step with gravity, also with
+  `NoAI` or `NoGravity` true (`entity-physics.md`, PHY-ORD-019, PHY-DEV-016). A dead player
   does no block effects step (`player-death.md`, PLD-DTH-006);
 - still pushes the other entities in its push step (PHY-PSH-001). A dead player pushes no entity
   (`player-death.md`, PLD-DTH-006);
@@ -641,10 +685,26 @@ Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: 
 
 **DMG-DTH-005** (`design`, semantic, confidence: medium). The state that the physics step reads
 is the only authority for the health and the dying state. This state holds the health, the
-absorption, the last amount, the damage cooldown, the hurt time and the death time. No second copy
+absorption, the last amount, the damage cooldown, the hurt time, the death time, and the fact that
+the entity died (DMG-DTH-001). No second copy
 of the health or of the pose exists. The tracker reads the entity data entries 6 (pose) and 9
-(health) from this state. The pose `dying` follows from the dying state. The grid tests the alive
+(health) from this state. The pose `dying` follows from the death of DMG-DTH-001, not from the
+health 0 alone (DMG-DTH-006). The grid tests the alive
 state for the flag `pushable`.
+
+**DMG-DTH-006** (`source_suggested_black_box_confirmed`, semantic, confidence: high). A living
+entity with the health 0 is in the dying state, also when no hit killed it. An example is an
+entity that a command summons with `Health:0f`. Such an entity:
+
+- rejects each hit, also before its first tick (DMG-HIT-001 step 6). The rejected hit changes no
+  health, no idle time, no damage cooldown, no hurt time and no record. It sends no packet and
+  plays no sound;
+- does none of the steps of DMG-DTH-001. It gives no kill credit, sends no death event, drops no
+  loot and no experience, and sends no entity event 3. Its pose does not change to `dying`;
+- counts its death time and is removed as DMG-DTH-003 states.
+
+Observer: the reply of `/damage`, the health, the hurt time, the packets of the entity and the
+item entities after the removal. Experiment D18.
 
 ## 9. Packets that a client sees
 
@@ -678,7 +738,7 @@ events:
 | Event | When | Client effect |
 |-------|------|---------------|
 | 3 | the death (DMG-DTH-001 step 5) | the death sound; a mob starts the death animation |
-| 60 | the removal after 20 ticks (DMG-DTH-003) | the smoke particles of the death |
+| 60 | the removal in the 20th base entity tick in the dying state (DMG-DTH-003) | the smoke particles of the death |
 | 54 | each fall action on `honey_block` (DMG-FALL-004) | the particles of the honey |
 
 The server sends `remove_entities` (play clientbound 79) in the update of the tick of the
@@ -790,9 +850,38 @@ A hit with the amount 0 after this step is rejected. The three damage types of t
 the scaling `when_caused_by_living_non_player`. Their sources have no causing entity, so they do
 not scale. The damage types `explosion` and `player_explosion` have the scaling `always`.
 
-**DMG-PLR-002** (`source_suggested`, semantic, confidence: medium). The damage cooldown of a player
-decreases in the server part of the player (PHY-ORD-010 step 6), not in its base entity tick. The
-server part runs in each server tick, also when the client sends no move.
+**DMG-PLR-002** A player does its tick in two parts in each server tick:
+
+1. In the tick list of its dimension (PHY-ORD-010 step 4), the damage cooldown of the player
+   decreases by 1 when it is more than 0.
+2. In the server part of the player (PHY-ORD-010 step 6), the player does its base entity tick.
+   That tick decreases the hurt time and advances the death time (DMG-HIT-006, DMG-DTH-003). It
+   does not decrease the damage cooldown.
+
+Both parts run in each server tick, also when the client sends no move. Both parts also run in a
+frozen tick (`command-tick.md`, CMD-TICK-012). Thus, in one server tick, the decrease of the
+damage cooldown comes after the hits of the packet phase. It comes before each own hit of the
+server part. Examples are the hits of the base entity tick (`environment-damage.md`, ENV-ORD-001),
+the block effects and the hunger. In mcrs, the decrease also comes after each hit of another
+entity on the player (`player-attack.md`, ATK-DEV-007). Such a hit thus has the place of a hit of
+the packet phase in the intervals below.
+
+Let a full hit of the packet phase occur in tick `T`. Then an own hit of the server part can be a
+full hit in tick `T + 9`. Let a full own hit of the server part occur in tick `T`. Then a hit of
+the packet phase can be a full hit in tick `T + 11` at the earliest. Two full hits of the same
+part are 10 ticks apart at the least.
+
+The intervals of 9 and 11 ticks are the behaviour of the game, and mcrs keeps them. They follow
+from the two parts of the tick of a player, so they are not a deviation.
+
+Experiment D17 shows both intervals. In D17, a hit of a tick function has the place of a hit of
+the packet phase: it comes before both parts of the tick of the player (DMG-ORD-004). A mob in the
+same experiment shows the interval 10 in both directions (DMG-HIT-006).
+
+Provenance: `source_suggested_black_box_confirmed` (D17); `black_box_confirmed` for a frozen tick
+(D16, the probe scenario `tools/mcrs_minecraft_probe/scenarios/frozen_health.json`). Kind:
+semantic; deviation for a hit of another entity (`player-attack.md`, ATK-DEV-007). Confidence:
+high.
 
 ## 11. The place of damage in the tick
 
@@ -815,7 +904,9 @@ states the place of a hit of a command.
 In the pass, a hit from another entity applies in the apply step of the tick that wrote it
 (PHY-CMP-015, AIT-RFX-006). That apply step comes after the tick of each entity of the pass, and
 before the server sends the changes of the tick. Thus the target does its own tick with the health
-from before such a hit. The update of the same tick sends the new health.
+from before such a hit. The update of the same tick sends the new health. On a player, that apply
+step comes before the decrease of the damage cooldown of DMG-PLR-002 (`player-attack.md`,
+ATK-DEV-007).
 
 The order is visible. An entity that lands on magma takes the `hot_floor` hit first, as a full
 hit. The fall hit of the same tick is then a partial hit, so the damage event names `hot_floor`.
@@ -876,13 +967,15 @@ order then changes the health. Example: the health is 20, a hit of 2 has that ta
 does not. The order "2, then 5" gives 15. The order "5, then 2" gives 13. In the corpus the tag has
 only the type `generic_kill` of the command `kill`.
 
-**DMG-ORD-004** A hit of a command, for example of `damage` or `kill`, applies when the command
-runs (`command-damage.md`, CMD-DMG-003; `command-kill.md`, CMD-KILL-006). A later command sees the
-hit. The source of the command sets its place in the tick:
+**DMG-ORD-004** A hit of a command, for example of `damage` or `kill`, takes effect when the command
+runs (`command-damage.md`, CMD-DMG-003; `command-kill.md`, CMD-KILL-006). The hit applies before
+the next command, so each later command of the same tick reads the target after the hit.
+`command-damage.md`, CMD-DMG-005, states how two hits of commands on one target in one tick
+compose. The source of the command sets its place in the tick:
 
 | Source of the command | When the command runs | First entity pass that sees the hit |
 |-----------------------|-----------------------|-------------------------------------|
-| a client | in the packet phase, in the order of its packet (PHY-ORD-018) | the pass of the same tick |
+| a client | in the packet phase, before the other packets of the clients, in the order of arrival (PHY-ORD-018) | the pass of the same tick |
 | the server console, the remote console | in the packet phase, before the packets of the clients, in the order of arrival | the pass of the same tick |
 | a function of the tag `#minecraft:tick` | after the packet phase, before the dimensions tick | the pass of the same tick |
 | a function that `schedule` starts | in the time step of the overworld (PHY-ORD-010 step 3) | the pass of the same tick |
@@ -899,17 +992,14 @@ An observer also does not know when a console command arrives relative to the ti
 places give the same result to an observer. In both, the mob moves in the next entity pass after
 the command runs.
 
-A command of a client also sees the hits of the earlier attack packets of the same tick
-(PHY-ORD-018). In mcrs, it reads the state from before these hits (`player-attack.md`,
-ATK-DEV-006).
+A command of a client runs before the attack packets of the same packet phase (PHY-ORD-018). Thus
+it does not see their hits, also when the client sent the attack first.
 
 A user of the library can change or cancel each hit of a command before it applies. The user gets
-the hits of a command together with the other hits of the same apply step, not one command at a
-time.
+the hit of one command before the next command runs.
 
-Provenance: `source_suggested`; `design` for the change of a hit by a user of the library and for
-the order of a command of a client (PHY-DEV-015). Kind: semantic; deviation (ATK-DEV-006).
-Confidence: medium.
+Provenance: `source_suggested`; `design` for the change of a hit by a user of the library.
+Kind: semantic. Confidence: medium.
 
 ## 12. Out of scope
 
@@ -1006,8 +1096,10 @@ Confidence: medium.
   on the order of the births and the loads. The writer key is total and fixed.
   Thus, for the writes that reach the same apply step, the result does not depend on the thread
   count.
-  In the reference, a hit from an entity that ticks before the target sees the damage cooldown
-  before the decrease of DMG-HIT-006. In mcrs, it sees the cooldown after that decrease. Example:
+  For a target that is not a player, a hit from an entity that ticks before the target sees the
+  damage cooldown before the decrease of DMG-HIT-006 in the reference. In mcrs, it sees the
+  cooldown after that decrease. `player-attack.md`, ATK-DEV-007, states the case of a player
+  target. Example:
   the cooldown is 11 and the last amount is 10. In the reference, an external hit of 5 is rejected,
   and the own hit of 2 is then full: the health changes by 2. In mcrs, both hits see the cooldown
   10: the health changes by 5.
@@ -1037,7 +1129,10 @@ Confidence: medium.
 
 ## 15. Experiments
 
-The experiments ran on a vanilla dedicated server through its console. The rules cite them as D1 to D13.
+The experiments ran on a vanilla dedicated server. D1 to D15 ran through its console. D16 ran in
+a probe scenario with two clients. D17 and D18 ran through the console, with one offline client
+that answers only the keep-alive. D17 also used a data pack with a tick function. The rules cite
+the experiments as D1 to D18.
 
 | Id | Steps | Rules |
 |----|-------|-------|
@@ -1054,3 +1149,8 @@ The experiments ran on a vanilla dedicated server through its console. The rules
 | D11 | Hit the player of D9 with `/damage Probe 1 minecraft:mob_attack by <piglin>`. Record the packets. | DMG-NET-001, DMG-NET-006 |
 | D12 | Drop a zombified piglin 10 and 24 blocks onto a bed, `slime_block`, `powder_snow`, `pointed_dripstone` and `icicle` with the tip up, and `shelf_mushroom`. Read `Health` after 6 seconds. | DMG-FALL-004, DMG-FALL-005 |
 | D13 | With the client of D9, hit a zombified piglin with `cramming` 6, then kill it with `cramming` 100. Decode each `sound` packet by the registry `minecraft:sound_event`. | DMG-NET-003, DMG-NET-007 |
+| D14 | Freeze the tick. Kill a pig with `/damage … 100 minecraft:generic`. Put a pig with `Health:1f` on `magma_block` in a cell of 1 × 1 blocks, and summon a pig with `Health:1f` inside `stone`. Step one tick at a time. Read `Health` and `DeathTime` by UUID. The pig of the command has the death time 1 after the first step and is gone after the 20th step. The pig on magma dies in the second step with the death time 0, has 1 after the third step and is gone after the 22nd step. The pig in the stone dies in the first step with the death time 1. | DMG-DTH-003 |
+| D15 | Freeze the tick. Summon 25 pigs into each of two cells of 1 × 1 blocks on `honey_block`, with `max_entity_cramming` 24. Kill one pig of the first cell with `/damage … 100 minecraft:generic`. Step 18 ticks. Read `Health` of each pig. In the first cell, each of the 24 live pigs keeps 10 health. In the second cell, each pig took at least one crowd hit. | DMG-CRW-002 |
+| D16 | Join two clients A and B, and put B in survival mode. Set `natural_health_regeneration` to false. Summon a pig with `NoAI`. Freeze the tick. Hit B and the pig with `/damage … 2 minecraft:generic`. Wait 2.5 seconds, read `HurtTime`, and hit both again. Then kill both. Wait for `remove_entities` for B at A, then wait 2.5 seconds more. Read the pig by UUID. The hurt time of B is 0, and the second hit on B is accepted. The hurt time of the pig stays 10, and the second hit on the pig is rejected. A receives `remove_entities` for B. The pig stays in the world with health 0 and the death time 0. The scenario is `tools/mcrs_minecraft_probe/scenarios/frozen_health.json`, and the trace is `tools/mcrs_minecraft_probe/traces/frozen_health.json`. | DMG-PLR-002, DMG-DTH-003, `command-tick.md` CMD-TICK-012 |
+| D17 | Join a client P in survival mode, set `natural_health_regeneration` to false, and summon a pig with `NoAI` near P. Add a data pack whose tick function counts the ticks, then reads `Health` and `HurtTime` of P and of the pig, then acts at set counts. In tick 20, fill the two blocks of P and the block of the pig with stone. Both blocks of P keep its pose, so its eye stays in the stone. In tick 21, clear the blocks, and from tick 21 to 40 hit P and the pig with `/damage … 1 minecraft:generic` in each tick. In tick 60, hit both with `/damage … 2 minecraft:generic`, then fill the blocks with stone until tick 72. P takes the wall hit in tick 20 and the first accepted function hit in tick 31. The pig takes them in tick 20 and in tick 30. After the function hit in tick 60, P takes the first accepted wall hit in tick 69, and the pig in tick 70. | DMG-PLR-002, DMG-HIT-006 |
+| D18 | After D17, summon a pig with `NoAI` and `Health:0f`. In the same console batch, hit it with `/damage … 2 minecraft:generic`, and read `Health`, `HurtTime` and `DeathTime`. After 0.4 seconds, read `DeathTime` and hit it again. After 2 seconds, test for the pig and for item entities. Record the packets of the pig at the client of D17. Both hits fail with the reply of an invulnerable target. The health and the hurt time stay 0, and the death time counts. The client gets no `damage_event`, no entity event 3 and no change of the pose. It gets the entity event 60 and `remove_entities` about 1 second after the summon. No item entity exists. | DMG-DTH-006, DMG-HIT-001 |

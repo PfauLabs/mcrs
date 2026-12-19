@@ -2,20 +2,22 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Has;
 use bevy_ecs::prelude::With;
+use bevy_ecs::prelude::Without;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use bevy_ecs::world::Mut;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::Dying;
+use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion::takes_step;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob::PhysicsTables;
 use mcrs_minecraft_engine_section::DimensionView;
 use mcrs_minecraft_engine_section::WorldView;
@@ -23,6 +25,7 @@ use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_mob_ai::Turn;
 use mcrs_minecraft_mob_ai::is_full_evaluation;
 use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_random::WorldSeed;
 
 use crate::AiBody;
@@ -42,11 +45,12 @@ type Thinkers<'w, 's, A> = Query<
     (
         &'static MotionId,
         &'static MotionState,
-        Option<&'static Vitals>,
+        Has<Dying>,
         Option<&'static HitRecord>,
         Has<MotionHold>,
         &'static mut AiBody,
         &'static mut MobIntent,
+        &'static mut Steering,
         &'static mut MobAiState<A>,
     ),
 >;
@@ -54,11 +58,12 @@ type Thinkers<'w, 's, A> = Query<
 type Thinker<'a, A> = (
     &'a MotionId,
     &'a MotionState,
-    Option<&'a Vitals>,
+    bool,
     Option<&'a HitRecord>,
     bool,
     Mut<'a, AiBody>,
     Mut<'a, MobIntent>,
+    Mut<'a, Steering>,
     Mut<'a, MobAiState<A>>,
 );
 
@@ -69,6 +74,24 @@ struct ThinkPass<'a, A: 'static> {
     world: BlockGoalWorld<'a, DimensionView<'a>>,
     sections: SightBlocks<'a, DimensionView<'a>>,
     panic_causes: &'a AiPanicCauses<A>,
+}
+
+pub(crate) fn decay_steering(
+    dimension: Single<Entity, With<Dimension>>,
+    world: WorldView,
+    mut mobs: Query<(&MotionState, Has<MotionHold>, &mut Steering), (With<Mob>, Without<Dying>)>,
+) {
+    let Some(blocks) = world.get(*dimension) else {
+        return;
+    };
+    let sections = SightBlocks(&blocks);
+    mobs.par_iter_mut().for_each(|(state, held, mut steering)| {
+        if takes_step(&sections, state.0.body.position, held) {
+            let mut next = *steering;
+            next.decay();
+            steering.set_if_neq(next);
+        }
+    });
 }
 
 pub(crate) fn think_mobs<A>(
@@ -118,11 +141,11 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn think(&self, thinker: Thinker<'_, A>) {
-        let (id, state, vitals, hits, held, body, mut intent, mob_ai) = thinker;
+        let (id, state, dying, hits, held, body, mut intent, mut steering, mob_ai) = thinker;
         let sensed = Sensed {
             state: &state.0,
-            vitals,
-            hits,
+            dying,
+            hits: hits.map(HitRecord::state),
         };
         let step = if takes_step(&self.sections, state.0.body.position, held) {
             AiStep::Run {
@@ -155,8 +178,12 @@ where
             mob_ai.into_inner().0.evaluate(&turn, &mut intents);
             body.apply(&intents, sensed.state);
         }
-        if let Some(steered) = body.steer(&self.world, self.tick, sensed) {
-            intent.set_if_neq(steered);
+        if matches!(observed.step, AiStep::Run { .. }) {
+            let mut next = *steering;
+            if let Some(steered) = body.steer(&self.world, self.tick, sensed, &mut next) {
+                intent.set_if_neq(steered);
+            }
+            steering.set_if_neq(next);
         }
     }
 }

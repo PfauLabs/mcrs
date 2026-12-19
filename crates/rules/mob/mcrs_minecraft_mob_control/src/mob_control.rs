@@ -24,8 +24,6 @@ pub struct MobControl {
     body: BodyRotation,
 }
 
-const DECAY: f32 = 0.98;
-
 impl MobControl {
     #[must_use]
     pub fn new(defaults: LookDefaults) -> Self {
@@ -77,7 +75,7 @@ impl MobControl {
         );
         ControlOutput {
             steering: Some(ControlSteering {
-                sideways: input.sideways * DECAY,
+                sideways: input.sideways,
                 vertical: 0.0,
                 forward: moved.forward,
                 jump: moved.jump,

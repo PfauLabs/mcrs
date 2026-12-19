@@ -5,7 +5,7 @@ use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::player_killed::PlayerKilled;
 use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::{DamageSet, Health};
 use mcrs_minecraft_gui_scene::{GuiPhase, GuiPointerSystems};
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::close_top_screen;
@@ -48,14 +48,15 @@ impl Plugin for DeathScreenPlugin {
                     open_death_screen.run_if(on_message::<PlayerKilled>),
                     open_death_screen_for_dead_player.run_if(
                         resource_changed::<ScreenStack>
-                            .or_else(any_match_filter::<(With<Player>, Changed<Vitals>)>),
+                            .or_else(any_match_filter::<(With<Player>, Changed<Health>)>),
                     ),
                     close_death_screen.run_if(
-                        any_match_filter::<(With<Player>, Changed<Vitals>)>
+                        any_match_filter::<(With<Player>, Changed<Health>)>
                             .and_then(any_with_component::<DeathScreen>),
                     ),
                 )
                     .chain()
+                    .after(DamageSet::FrameRequests)
                     .before(close_top_screen),
             )
             .add_systems(
@@ -89,7 +90,7 @@ fn open_death_screen(
 }
 
 fn open_death_screen_for_dead_player(
-    player: Query<(&Vitals, Option<&RespawnScreen>), With<Player>>,
+    player: Query<(&Health, Option<&RespawnScreen>), With<Player>>,
     stack: Res<ScreenStack>,
     cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
     mut respawn: MessageWriter<RequestRespawn>,
@@ -98,10 +99,10 @@ fn open_death_screen_for_dead_player(
     if !stack.is_empty() {
         return;
     }
-    let Ok((vitals, respawn_screen)) = player.single() else {
+    let Ok((health, respawn_screen)) = player.single() else {
         return;
     };
-    if vitals.has_health() {
+    if health.has_health() {
         return;
     }
     if respawn_screen.copied().unwrap_or_default() == RespawnScreen::Immediate {
@@ -115,12 +116,12 @@ fn open_death_screen_for_dead_player(
 }
 
 fn close_death_screen(
-    player: Query<&Vitals, With<Player>>,
+    player: Query<&Health, With<Player>>,
     screens: Query<Entity, With<DeathScreen>>,
     cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
     mut commands: Commands,
 ) {
-    if !player.single().is_ok_and(Vitals::has_health) {
+    if !player.single().is_ok_and(Health::has_health) {
         return;
     }
     for screen in &screens {
@@ -182,27 +183,37 @@ mod tests {
     use super::*;
     use crate::in_world_test_app::{Stacked, add_backdrop, backdrop_quads, in_world_app, stacked};
     use crate::pause_screen::PauseScreen;
+    use mcrs_minecraft_engine_damage::{
+        HealthRequest, HealthRequestPlugin, InitialHealth, spawn_health,
+    };
     use mcrs_minecraft_gui_primitives::gui_test_app::{caption, click, drained, tap_escape};
     use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenReplace};
 
     const RESPAWN_BUTTON: (i32, i32) = (200, 140);
 
+    fn give_health(app: &mut App, player: Entity, health: f32) {
+        let world = app.world_mut();
+        spawn_health(world.commands().entity(player), InitialHealth::new(health));
+        world.flush();
+    }
+
+    fn set_health(app: &mut App, player: Entity, health: f32) {
+        app.world_mut()
+            .write_message(HealthRequest::set(player, health));
+    }
+
     #[test]
     fn the_respawn_button_waits_twenty_ticks_and_the_screen_closes_when_the_player_lives() {
         let mut app = in_world_app();
-        app.add_plugins(DeathScreenPlugin);
+        app.add_plugins((DeathScreenPlugin, HealthRequestPlugin));
         add_backdrop(&mut app);
         let player = app
             .world_mut()
             .query_filtered::<Entity, With<Player>>()
             .single(app.world())
             .unwrap();
-        app.world_mut().entity_mut(player).insert(Vitals {
-            health: 0.0,
-            death_time: Some(0),
-            ..Vitals::default()
-        });
+        give_health(&mut app, player, 0.0);
         app.world_mut().write_message(PlayerKilled {
             message: Text::text("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
@@ -239,10 +250,7 @@ mod tests {
 
         tap_escape(&mut app);
         assert_eq!(stacked(&app), [Stacked::Death]);
-        app.world_mut().entity_mut(player).insert(Vitals {
-            health: 20.0,
-            ..Vitals::default()
-        });
+        set_health(&mut app, player, 20.0);
         app.update();
         assert!(
             app.world().resource::<ScreenStack>().is_empty(),
@@ -253,7 +261,7 @@ mod tests {
     #[test]
     fn a_kill_and_a_living_player_in_one_frame_leave_no_death_screen() {
         let mut app = in_world_app();
-        app.add_plugins(DeathScreenPlugin);
+        app.add_plugins((DeathScreenPlugin, HealthRequestPlugin));
         let player = app
             .world_mut()
             .query_filtered::<Entity, With<Player>>()
@@ -263,7 +271,7 @@ mod tests {
             message: Text::text("Steve fell from a high place"),
             respawn_screen: RespawnScreen::Shown,
         });
-        app.world_mut().entity_mut(player).insert(Vitals::new(20.0));
+        give_health(&mut app, player, 20.0);
         app.update();
         app.update();
         assert!(stacked(&app).is_empty());
@@ -275,7 +283,7 @@ mod tests {
     #[test]
     fn escape_in_the_frame_of_a_kill_opens_only_the_death_screen() {
         let mut app = in_world_app();
-        app.add_plugins(DeathScreenPlugin)
+        app.add_plugins((DeathScreenPlugin, HealthRequestPlugin))
             .init_resource::<PausesOpened>()
             .add_observer(
                 |_: On<Add<PauseScreen>>, mut opened: ResMut<PausesOpened>| opened.0 += 1,
@@ -314,27 +322,26 @@ mod tests {
 
     fn dead_player_app(respawn_screen: RespawnScreen) -> App {
         let mut app = in_world_app();
-        app.add_plugins(DeathScreenPlugin);
+        app.add_plugins((DeathScreenPlugin, HealthRequestPlugin));
         let player = app
             .world_mut()
             .query_filtered::<Entity, With<Player>>()
             .single(app.world())
             .unwrap();
-        app.world_mut()
-            .entity_mut(player)
-            .insert((Vitals::new(0.0), respawn_screen));
+        app.world_mut().entity_mut(player).insert(respawn_screen);
+        give_health(&mut app, player, 0.0);
         app.update();
         app.update();
         app
     }
 
-    fn touch_vitals(app: &mut App) {
-        let mut vitals = app
+    fn touch_health(app: &mut App) {
+        let player = app
             .world_mut()
-            .query_filtered::<&mut Vitals, With<Player>>()
-            .single_mut(app.world_mut())
+            .query_filtered::<Entity, With<Player>>()
+            .single(app.world())
             .unwrap();
-        vitals.hurt_time = 1;
+        set_health(app, player, -1.0);
     }
 
     #[test]
@@ -342,7 +349,7 @@ mod tests {
         let mut app = dead_player_app(RespawnScreen::Shown);
         assert_eq!(stacked(&app), [Stacked::Death]);
         assert_eq!(caption(&app, death_screen::MESSAGE), "");
-        touch_vitals(&mut app);
+        touch_health(&mut app);
         app.update();
         assert_eq!(stacked(&app), [Stacked::Death]);
 

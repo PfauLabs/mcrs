@@ -19,12 +19,14 @@ use bevy_time::{Fixed, Time, TimePlugin};
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_damage::{HealthState, HurtTimersState};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bridge::{
     DimInputs, DimInputsPlugin, HostAnchorRef, SessionBundle, SessionConnection,
 };
 use mcrs_minecraft_engine_cells::{DimCells, DimCellsPlugin, DimSubAppHandle};
 use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested, ToDim};
+use mcrs_minecraft_engine_damage::{Dying, Health, HealthRequest, HurtTimers};
 use mcrs_minecraft_engine_dimension::{
     DimDespawnQueue, DimSpawnQueue, DimSpawnRequest, LevelEntropy,
 };
@@ -502,4 +504,35 @@ pub fn sent_to(session: PlayerSession, packets: Vec<OutboundPlayerPacket>) -> Ve
         })
         .map(|packet| packet.data)
         .collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HealthView {
+    pub health: HealthState,
+    pub timers: HurtTimersState,
+    pub death_time: Option<u8>,
+}
+
+impl HealthView {
+    pub fn alive(health: f32) -> Self {
+        Self {
+            health: HealthState::new(health),
+            timers: HurtTimersState::default(),
+            death_time: None,
+        }
+    }
+}
+
+pub fn health_view(world: &World, entity: Entity) -> Option<HealthView> {
+    Some(HealthView {
+        health: *world.get::<Health>(entity)?.state(),
+        timers: *world.get::<HurtTimers>(entity)?.state(),
+        death_time: world
+            .get::<Dying>(entity)
+            .map(|dying| dying.state().death_time),
+    })
+}
+
+pub fn set_health(world: &mut World, entity: Entity, health: f32) {
+    world.write_message(HealthRequest::set(entity, health));
 }

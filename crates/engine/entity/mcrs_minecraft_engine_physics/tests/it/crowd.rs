@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
+use bevy_ecs::query::Has;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Query;
@@ -10,10 +11,9 @@ use bevy_ecs::system::ResMut;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_damage::DamageRequest;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -168,20 +168,15 @@ fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> E
         ..Body::default()
     };
     let state = EntityState::new(EntityUuid::from_u128(u128::from(index)), body, Some(living));
-    scene.spawn_with_vitals(
-        EntityId(u64::from(index)),
-        state,
-        motion,
-        Vitals::new(health),
-    )
+    scene.spawn_with_health(EntityId(u64::from(index)), state, motion, health)
 }
 
 fn alive(scene: &mut TestScene) -> usize {
     let world = scene.app.world_mut();
-    let mut query = world.query::<(&MotionState, &Vitals)>();
+    let mut query = world.query::<(&MotionState, Has<Dying>)>();
     query
         .iter(world)
-        .filter(|(state, vitals)| state.0.living.is_some() && vitals.is_alive())
+        .filter(|(state, dying)| state.0.living.is_some() && !dying)
         .count()
 }
 
@@ -284,19 +279,20 @@ fn strike_the_first_pig_outside_the_crowd(
     let first = (pending.requests().iter())
         .filter_map(|request| Some((states.get(request.target).ok()?.0.key, request)))
         .min_by_key(|(key, _)| *key)
-        .map(|(_, request)| (request.target, request.tick));
-    let Some((victim, tick)) = first else {
+        .map(|(_, request)| (request.target, request.position, request.tick));
+    let Some((victim, position, tick)) = first else {
         return;
     };
     pending.retain(|request| request.target != victim);
     let hit = Hit::new(100.0, DamageSource::of(*CRAMMING));
-    pending.push(DamageRequest::new(
+    pending.push(
         victim,
-        hit,
+        position,
         WriterKey::Command { sequence: 0 },
         tick,
-        0,
-    ));
+        hit,
+        None,
+    );
 }
 
 const VICTIM: EntityUuid = EntityUuid::from_u128(2);

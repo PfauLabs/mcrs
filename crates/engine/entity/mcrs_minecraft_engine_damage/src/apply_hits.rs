@@ -1,31 +1,28 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::message::MessageWriter;
-use bevy_ecs::query::{Or, With};
+use bevy_ecs::query::{Has, Or, With};
+use bevy_ecs::system::Commands;
 use bevy_ecs::system::InMut;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use glam::DVec3;
-use mcrs_minecraft_collision_query::GridRow;
+use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitOutcome;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::GridSlot;
+use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode};
 
-use crate::DamageRequest;
 use crate::Damaged;
 use crate::Died;
 use crate::PendingHits;
-use crate::vitals_countdown::VitalsWork;
+use crate::health::TimerWork;
+use crate::health::{Dying, Health, HitRecord, HurtTimers, follow_health};
+use crate::pending_hits::CommandHits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct HitOrder {
@@ -41,29 +38,30 @@ type Targets<'w, 's> = Query<
     's,
     (
         Place<'static>,
-        &'static mut Vitals,
+        &'static mut Health,
+        &'static mut HurtTimers,
         &'static mut HitRecord,
+        Option<&'static Dying>,
+        Has<Player>,
         Option<&'static Defence>,
-        Option<&'static GridSlot>,
-        Option<&'static StepOutcome>,
+        Option<&'static PlayerGameMode>,
     ),
     Or<(With<MotionState>, (With<EntityUuid>, With<Transform>))>,
 >;
 
-type Place<'a> = (
-    Option<&'a MotionState>,
-    Option<&'a EntityUuid>,
-    Option<&'a Transform>,
-);
-
-fn key((motion, uuid, _): Place) -> Option<EntityUuid> {
-    motion.map(|motion| motion.0.key).or(uuid.copied())
+#[must_use]
+pub fn current_defence(defence: Option<&Defence>, mode: Option<&PlayerGameMode>) -> Defence {
+    let mut current = defence.copied().unwrap_or_default();
+    if let Some(mode) = mode {
+        current.ability_invulnerable = Abilities::new(mode.0).invulnerable;
+    }
+    current
 }
 
-fn position((motion, _, transform): Place) -> Option<DVec3> {
-    motion
-        .map(|motion| motion.0.body.position)
-        .or(transform.map(|transform| transform.translation))
+type Place<'a> = (Option<&'a MotionState>, Option<&'a EntityUuid>);
+
+fn key((motion, uuid): Place) -> Option<EntityUuid> {
+    motion.map(|motion| motion.0.key).or(uuid.copied())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,150 +70,152 @@ pub(crate) enum ApplyOrder {
     Target,
 }
 
+impl ApplyOrder {
+    fn fill(
+        self,
+        pending: &PendingHits,
+        targets: &Targets,
+        order: &mut Vec<HitOrder>,
+        indices: &mut Vec<usize>,
+    ) {
+        order.clear();
+        indices.clear();
+        match self {
+            Self::Queue => indices.extend(0..pending.requests().len()),
+            Self::Target => {
+                for (index, request) in pending.requests().iter().enumerate() {
+                    let Some(target) = targets
+                        .get(request.target)
+                        .ok()
+                        .and_then(|(place, ..)| key(place))
+                    else {
+                        continue;
+                    };
+                    order.push(HitOrder {
+                        target,
+                        writer: request.writer,
+                        tick: request.tick,
+                        sequence: request.sequence,
+                        index,
+                    });
+                }
+                order.sort_unstable();
+                indices.extend(order.iter().map(|order| order.index));
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ApplyScratch {
     order: Vec<HitOrder>,
-    dead: Vec<GridRow>,
+    indices: Vec<usize>,
+    dead: Vec<EntityUuid>,
 }
 
-pub(crate) struct Reports<'a, 'd, 'e> {
-    damaged: MessageWriter<'d, Damaged>,
-    died: MessageWriter<'e, Died>,
-    work: &'a mut VitalsWork,
+#[derive(SystemParam)]
+pub(crate) struct HitApply<'w, 's> {
+    types: Res<'w, DamageTypeRules>,
+    targets: Targets<'w, 's>,
+    damaged: MessageWriter<'w, Damaged>,
+    died: MessageWriter<'w, Died>,
+    work: ResMut<'w, TimerWork>,
+    scratch: Local<'s, ApplyScratch>,
+    commands: Commands<'w, 's>,
 }
 
 pub(crate) fn apply_hits(
     InMut(apply_order): InMut<ApplyOrder>,
     mut pending: ResMut<PendingHits>,
-    types: Res<DamageTypeRules>,
-    clock: Option<Res<BirthClock>>,
-    mut targets: Targets,
-    damaged: MessageWriter<Damaged>,
-    died: MessageWriter<Died>,
-    mut work: ResMut<VitalsWork>,
-    mut scratch: Local<ApplyScratch>,
+    apply: HitApply,
 ) {
-    let tick = clock.map(|clock| clock.0);
-    let ApplyScratch { order, dead } = &mut *scratch;
-    order.clear();
-    dead.clear();
-    for (index, request) in pending.requests.iter().enumerate() {
-        let Some(target) = targets
-            .get(request.target)
-            .ok()
-            .and_then(|(place, ..)| key(place))
-        else {
-            continue;
-        };
-        order.push(HitOrder {
-            target,
-            writer: request.writer,
-            tick: request.tick,
-            sequence: request.sequence,
-            index,
-        });
-    }
-    if *apply_order == ApplyOrder::Target {
-        order.sort_unstable();
-    }
-    let mut reports = Reports {
-        damaged,
-        died,
-        work: &mut work,
-    };
-    for group in order.chunk_by(|left, right| left.target == right.target) {
-        apply_group(
-            group,
-            &pending.requests,
-            &types,
-            tick,
-            targets.reborrow(),
-            dead,
-            &mut reports,
-        );
-    }
-    let work = &mut reports.work.0;
-    work.sort_unstable();
-    work.dedup();
-    pending.requests.clear();
+    apply.apply(&mut pending, *apply_order);
 }
 
-fn apply_group(
-    group: &[HitOrder],
-    requests: &[DamageRequest],
-    types: &DamageTypeRules,
-    tick: Option<u64>,
-    mut targets: Targets<'_, '_>,
-    dead: &mut Vec<GridRow>,
-    reports: &mut Reports<'_, '_, '_>,
-) {
-    let crowd_row = group
-        .iter()
-        .filter_map(|order| requests.get(order.index))
-        .find_map(|request| request.crowd.map(|crowd| crowd.own));
-    for order in group {
-        let Some(request) = requests.get(order.index) else {
-            continue;
-        };
-        if request.crowd.is_some_and(|crowd| !crowd.overcrowded(dead)) {
-            continue;
-        }
-        let Ok((place, mut vitals, mut record, defence, slot, outcome)) =
-            targets.get_mut(request.target)
-        else {
-            continue;
-        };
-        let Some(position) = position(place) else {
-            continue;
-        };
-        let mut next_vitals = *vitals;
-        let mut next_record = *record;
-        let report = mcrs_minecraft_damage::hurt(
-            &mut next_vitals,
-            &mut next_record,
-            &defence.copied().unwrap_or_default(),
+pub(crate) fn apply_command_hits(mut hits: ResMut<CommandHits>, apply: HitApply) {
+    apply.apply(&mut hits.0, ApplyOrder::Queue);
+}
+
+impl HitApply<'_, '_> {
+    fn apply(self, pending: &mut PendingHits, apply_order: ApplyOrder) {
+        let HitApply {
             types,
-            request.hit,
-            request.tick,
-        );
-        vitals.set_if_neq(next_vitals);
-        record.set_if_neq(next_record);
-        if report.outcome == HitOutcome::Rejected {
-            continue;
-        }
-        let source = request.hit.source;
-        reports.damaged.write(Damaged {
-            target: request.target,
-            source,
-            report,
-        });
-        if report.died {
-            reports.died.write(Died {
+            mut targets,
+            mut damaged,
+            mut died,
+            mut work,
+            mut scratch,
+            mut commands,
+        } = self;
+        let ApplyScratch {
+            order,
+            indices,
+            dead,
+        } = &mut *scratch;
+        dead.clear();
+        let mut dead_sorted = true;
+        apply_order.fill(pending, &targets, order, indices);
+        for &index in indices.iter() {
+            let Some(request) = pending.requests().get(index) else {
+                continue;
+            };
+            if request.crowd.is_some() && !dead_sorted {
+                dead.sort_unstable();
+                dead_sorted = true;
+            }
+            if pending.spared_by_crowd(request, dead) {
+                continue;
+            }
+            let Ok((place, mut health, mut timers, mut record, dying, player, defence, mode)) =
+                targets.get_mut(request.target)
+            else {
+                continue;
+            };
+            let mut next_health = *health.state();
+            let mut next_timers = *timers.state();
+            let mut next_record = *record.state();
+            let report = mcrs_minecraft_damage::hurt(
+                &mut next_health,
+                &mut next_timers,
+                &mut next_record,
+                &current_defence(defence, mode),
+                &types,
+                request.hit,
+                request.tick,
+            );
+            health.set_if_neq(Health::new(next_health));
+            timers.set_if_neq(HurtTimers::new(next_timers));
+            record.set_if_neq(HitRecord::new(next_record));
+            if report.outcome == HitOutcome::Rejected {
+                continue;
+            }
+            follow_health(
+                commands.reborrow(),
+                Some(&mut work),
+                request.target,
+                player,
+                &next_health,
+                &next_timers,
+                dying,
+            );
+            let source = request.hit.source;
+            damaged.write(Damaged {
                 target: request.target,
-                position,
                 source,
+                report,
             });
-            if let Some(row) = crowd_row.or_else(|| counted_row(slot, outcome, tick)) {
-                dead.push(row);
+            if report.died {
+                died.write(Died {
+                    target: request.target,
+                    position: request.position,
+                    source,
+                });
+                if let Some(target) = key(place) {
+                    dead.push(target);
+                    dead_sorted = false;
+                }
             }
         }
+        pending.clear();
     }
-    if let Some(first) = group.first().and_then(|order| requests.get(order.index)) {
-        reports.work.0.push(first.target);
-    }
-}
-
-fn counted_row(
-    slot: Option<&GridSlot>,
-    outcome: Option<&StepOutcome>,
-    tick: Option<u64>,
-) -> Option<GridRow> {
-    let row = slot?.0?;
-    Some(match outcome {
-        Some(outcome) if tick.is_some_and(|tick| outcome.is_of(tick)) => GridRow {
-            position: outcome.start,
-            ..row
-        },
-        _ => row,
-    })
 }

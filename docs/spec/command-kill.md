@@ -80,8 +80,8 @@ each item of the list.
   - The amount is more than each possible last amount, so the damage cooldown never rejects the
     hit. Inside the cooldown, the hit is a partial hit. The applied damage is more than the
     health and the absorption, so the health becomes 0.
-  - The victim dies (DMG-DTH-001). It stays in the world in the dying state for 20 ticks, and
-    then the server removes it (DMG-DTH-003). In the dying state, it has no AI step
+  - The victim dies (DMG-DTH-001). It stays in the world in the dying state. The server removes
+    it in its 20th base entity tick in the dying state (DMG-DTH-003). In the dying state, it has no AI step
     (`mob-goals.md`, GOAL-FRM-009). It still pushes other entities (DMG-DTH-004).
   - A full hit sends `damage_event` with the type `generic_kill` and plays the death sound. The
     death sends the entity event 3 and the pose `dying` (`entity-damage.md`, section 9).
@@ -150,7 +150,8 @@ Confidence: high. Experiment: summon three pigs, and run `kill @e[type=pig]`. Th
 
 - **Behavior:**
   1. The command kills the victims one after the other, in the order of the selector.
-  2. Each kill applies when the command runs, before the next entity pass of the dimension.
+  2. Each kill applies when the command runs, before the next command of the same tick and
+     before the next entity pass of the dimension (`entity-damage.md`, DMG-ORD-004).
   3. After the last kill, the command sends the feedback of CMD-KILL-005.
 - **Postconditions:** a later command of the same tick sees each victim in the dying state or
   removed. The UUIDs of the victims do not change the result, because each kill writes only

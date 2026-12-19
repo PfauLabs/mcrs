@@ -358,14 +358,32 @@ interaction domain states that check. It is not in the scope of this document.
 
 ## 4. The pose on a client
 
-**POSE-CLI-001** (`source_suggested`, client agreement, confidence: medium). The local client
-selects the pose of its local player in each tick, by PHY-BOX-006, at step 17 of PHY-ORD-001. A
-pose that the server sends for the local player stays until that selection, which replaces it.
-The local client takes these inputs:
+**POSE-CLI-001** The local client selects the pose of its local player at the end of each
+client tick of the local player, by PHY-BOX-006, at step 17 of PHY-ORD-001. It also does this in
+the dying state. The pose of the local player has two sources, and the later write wins:
+
+1. A pose in index 6 of `set_entity_data` for the local player applies when the client handles
+   the packet. The box and the eye height change at once (POSE-SRV-010). A server that follows
+   CK-SET-003 never sends this entry. Another server can send it, for example the vanilla server
+   (`client-knowledge.md`, CK-DEV-006).
+2. The client handles the packets before its next tick. Thus the steps of that tick before step
+   17 use the received pose, for example the move of the tick and the target ray.
+3. The selection at step 17 of that tick then replaces the received pose. When step 2 of
+   PHY-BOX-006 keeps the pose, the received pose stays until a later selection changes it.
+   From a login or a respawn until the client is loaded, the local player does no client tick.
+   In that time, a received pose also stays.
+4. A pose that arrives after the selection replaces the selected pose until the next selection.
+
+The local client never sends the result of either source to the server (POSE-CLI-002).
+
+The local client takes these inputs for the selection:
 
 - the shift key state from the local input (PHY-INP-010), not from bit 1;
 - the swim state from its own world, by the rule of POSE-SRV-003;
 - fall flying, the spin attack and the sleeping position from the entity data of the server.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. The unresolved
+experiment E5 checks item 3.
 
 **POSE-CLI-002** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). The
 local client sends no pose. It sends these packets for the inputs of POSE-SRV-002:

@@ -5,7 +5,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::query::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_inventory_client_view::SlotView;
@@ -102,12 +102,12 @@ fn decode_hand_action(
 
 fn set_carried_item(
     received: On<Received<ServerboundSetCarriedItem>>,
-    vitals: Query<&Vitals>,
+    health: Query<&Health>,
     mut inputs: MessageWriter<InventoryInput>,
 ) {
-    if vitals
+    if health
         .get(received.entity)
-        .is_ok_and(|vitals| !vitals.has_health())
+        .is_ok_and(|health| !health.has_health())
     {
         return;
     }
@@ -124,12 +124,12 @@ fn set_creative_mode_slot(
     received: On<Received<ServerboundSetCreativeModeSlot>>,
     table: Res<ItemTable>,
     registries: Res<CurrentRegistries>,
-    vitals: Query<&Vitals>,
+    health: Query<&Health>,
     mut inputs: MessageWriter<InventoryInput>,
 ) {
-    if vitals
+    if health
         .get(received.entity)
-        .is_ok_and(|vitals| !vitals.has_health())
+        .is_ok_and(|health| !health.has_health())
     {
         return;
     }
@@ -159,13 +159,13 @@ fn set_creative_mode_slot(
 fn pick_item_from_block(
     received: On<Received<ServerboundPickItemFromBlock>>,
     unloaded: Query<(), With<UnloadedClient>>,
-    vitals: Query<&Vitals>,
+    health: Query<&Health>,
     mut requests: MessageWriter<PickBlockRequest>,
 ) {
     if unloaded.contains(received.entity)
-        || vitals
+        || health
             .get(received.entity)
-            .is_ok_and(|vitals| !vitals.has_health())
+            .is_ok_and(|health| !health.has_health())
     {
         return;
     }

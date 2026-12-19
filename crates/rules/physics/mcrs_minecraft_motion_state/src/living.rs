@@ -1,24 +1,20 @@
 use crate::{MotionAttributes, MotionRow, Orientation};
 
-pub const CORPSE_REMOVAL_TICKS: u8 = 20;
+const INPUT_DECAY: f32 = 0.98;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Living {
     pub attributes: MotionAttributes,
     pub effects: MotionEffects,
-    pub input: MoveInput,
-    pub jump: bool,
-    pub speed: f32,
     pub jump_delay: u8,
     pub orientation: Orientation,
     pub travel: Travel,
     pub in_powder_snow: bool,
     pub walks_on_powder_snow: bool,
-    pub steering: Option<Steering>,
 }
 
 const _: () = assert!(
-    size_of::<Living>() == 144,
+    size_of::<Living>() == 112,
     "a mob row pays nothing for its attribute instances: they live in a side table"
 );
 
@@ -30,6 +26,7 @@ pub struct MoveInput {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Steering {
     pub input: MoveInput,
     pub jump: bool,
@@ -49,6 +46,13 @@ impl Living {
         let mut living = Self::default();
         living.attributes.step_height = row.step_height;
         living
+    }
+}
+
+impl Steering {
+    pub fn decay(&mut self) {
+        self.input.sideways *= INPUT_DECAY;
+        self.input.forward *= INPUT_DECAY;
     }
 }
 

@@ -1,6 +1,7 @@
 use crate::select::{DeadPlayers, SelectionBuffers, select};
 use bevy_ecs::prelude::*;
 use bevy_ecs::world::World;
+use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -10,12 +11,11 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_damage::{
-    DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, Vitals, preview,
-};
-use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
+use mcrs_minecraft_damage::{DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, preview};
+use mcrs_minecraft_engine_damage::{CommandHits, Health, HurtTimers, current_defence};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -25,26 +25,34 @@ const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HitMob {
     pub target: Entity,
+    pub position: DVec3,
     pub hit: Hit,
 }
 
-pub(crate) fn apply(worlds: &mut Worlds, HitMob { target, hit }: HitMob) {
+pub(crate) fn apply(
+    worlds: &mut Worlds,
+    HitMob {
+        target,
+        position,
+        hit,
+    }: HitMob,
+) {
     let world: &mut World = worlds.world_mut();
     let tick = world
         .get_resource::<BirthClock>()
         .map_or(0, |clock| clock.0);
-    let Some(mut pending) = world.get_resource_mut::<PendingHits>() else {
+    let Some(mut hits) = world.get_resource_mut::<CommandHits>() else {
         tracing::debug!(?target, "a command hit finds no hit queue; it does nothing");
         return;
     };
-    let sequence = u32::try_from(pending.len()).unwrap_or(u32::MAX);
-    pending.push(DamageRequest::new(
+    hits.0.push(
         target,
-        hit,
+        position,
         WriterKey::Command { sequence: 0 },
         tick,
-        sequence,
-    ));
+        hit,
+        None,
+    );
 }
 
 #[derive(Clone, Copy)]
@@ -109,7 +117,12 @@ pub(crate) fn run(
     context: VanillaContext,
     mut output: CommandOutput,
     mut hits: ResMut<EffectQueue<HitMob>>,
-    living: Query<(&Vitals, Option<&Defence>)>,
+    living: Query<(
+        &Health,
+        &HurtTimers,
+        Option<&Defence>,
+        Option<&PlayerGameMode>,
+    )>,
     types: Option<Res<DamageTypeRules>>,
     mut found: Local<SelectionBuffers>,
 ) -> CommandResult {
@@ -130,14 +143,12 @@ pub(crate) fn run(
         let view = targets
             .first()
             .ok_or_else(|| CommandFailure::translate("argument.entity.notfound.entity", vec![]))?;
-        let Some((target, vitals, defence)) = view
-            .entity()
-            .filter(|_| view.alive())
-            .and_then(|entity| {
-                let (vitals, defence) = living.get(entity).ok()?;
-                Some((entity, vitals, defence.copied().unwrap_or_default()))
+        let Some((target, health, timers, defence)) =
+            view.entity().filter(|_| view.alive()).and_then(|entity| {
+                let (health, timers, defence, mode) = living.get(entity).ok()?;
+                let defence = current_defence(defence, mode);
+                Some((entity, health.state(), timers.state(), defence))
             })
-            .filter(|(_, vitals, _)| vitals.is_alive())
         else {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",
@@ -145,9 +156,18 @@ pub(crate) fn run(
             ));
         };
         let hit = Hit::new(amount, DamageSource::of(damage_type));
-        output.effect(&mut hits, HitMob { target, hit });
+        let position = view.position();
+        output.effect(
+            &mut hits,
+            HitMob {
+                target,
+                position,
+                hit,
+            },
+        );
         let no_rules = DamageTypeRules::default();
-        let report = preview(vitals, &defence, types.as_deref().unwrap_or(&no_rules), hit);
+        let types = types.as_deref().unwrap_or(&no_rules);
+        let report = preview(health, timers, &defence, types, hit);
         if report.outcome == HitOutcome::Rejected {
             return Err(CommandFailure::translate(
                 "commands.damage.invulnerable",

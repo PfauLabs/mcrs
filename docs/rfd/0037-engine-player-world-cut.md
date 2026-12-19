@@ -344,7 +344,7 @@ of this cut.
 - The feature `telemetry-tracy` has two users, `drain_player_despawn.rs` and
   `publish_player_tiles.rs`. Both stay in the remainder, so the feature stays on
   `engine_player`.
-- No open pull request touches `engine_player`, `engine_cells`, `engine_player_vitals` or
+- No open pull request touches `engine_player`, `engine_cells`, `engine_player_death` or
   `vanilla_inventory_persistence`.
 
 #### The rules of the cut line
@@ -374,7 +374,7 @@ of this cut.
      `own_attributes_set.rs` of the state crate. `engine_mob_attributes` names no other item
      of `engine_player`. `DimPlayerPlugin` still puts `send_own_attributes` into the set.
    - `PoseSystems` stays in the remainder. Each crate that orders against it holds the
-     remainder: `engine_player_vitals` and `server`.
+     remainder: `engine_player_death` and `server`.
    - The test `a_despawn_is_handled_after_a_spawn_drained_in_the_same_tick` stays in
      `dim_player_plugin.rs`, because that file sees each crate. It becomes one test over a
      table. A row is an order that must fail to build: the despawn before
@@ -422,7 +422,7 @@ of this cut.
    - Two crates share it in this step: `engine_player` and `vanilla_inventory_persistence`.
      The file `tests/it/player_item_file.rs` of the second crate holds a copy of each function
      with the same profile id. Step 8 changes the imports of that file, so it removes the two
-     copies. `tests/it/saved_health.rs` of `engine_player_vitals` makes the same directory by
+     copies. `tests/it/saved_health.rs` of `engine_player_death` makes the same directory by
      hand. Step 10 changes its imports, and the file then takes `temp_world_dir`.
    - `Marker` and `persistence_test_app` name the plugin. They go into the test module of
      `persistence.rs`, their one user after this step. The tests of `departure.rs` do not read
@@ -955,7 +955,7 @@ other step of this RFD is open at the same time.
 | 7 | `engine_columns` | Place nine files and `client_heightmaps`. Add `engine_column_streams` (5 files). Add `HeldColumns` and `ColumnProductionSet`. Move the hot ticket systems to `ColumnStreamPlugin`. Change the two tests of `column_streams.rs`. Remove the line. | 29 to 15; new 6 | `vanilla_light` | chain A |
 | 8 | `engine_player`, `engine_cells`, `vanilla_inventory_persistence`, `tools/fixtures`, the users of the state | Move `AnnounceJoin`. Place `player_bundle`. Add the fixtures crate (2 functions), and place `Marker` and `persistence_test_app`. Move the wait for the player file into `depart_players` and `cross_players`, with its test. Remove `PlayerSaveQueue::gated` and the feature `test-support`. Add `engine_player_state` (12 files moved, `own_attributes_set.rs` new). Add `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet`. Rename `Pose` to `SavedTransform`. Make the order test a table. | 40 to 26; new 14; fixtures 3 | `engine_brain`, `inventory_server`, `engine_mob_attributes`: the state without the remainder | chain A |
 | 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (5 files). Add `spawn_requested.rs`. Remove the line. | 19 to 15; new 6 | `vanilla_death` | chain B |
-| 10 | `engine_player`, `engine_player_vitals`, the users of the swing and the flow | Add `engine_player_swing` (1 file). Add `engine_player_flow` (13 files moved, `player_flow_plugin.rs` new). Add `publish_player_swings.rs` to the remainder. Move `InboundPlayerDespawnSet`. Move the swing tests that add the tracker. Use `temp_world_dir` in the tests of `engine_player_vitals`. Remove the line. | 26 to 13; new 2 and 15 | `vanilla_swing`, `vanilla_inventory`: the swing without the flow; `engine_channel`: the flow without the remainder | chain A |
+| 10 | `engine_player`, `engine_player_death`, the users of the swing and the flow | Add `engine_player_swing` (1 file). Add `engine_player_flow` (13 files moved, `player_flow_plugin.rs` new). Add `publish_player_swings.rs` to the remainder. Move `InboundPlayerDespawnSet`. Move the swing tests that add the tracker. Use `temp_world_dir` in the tests of `engine_player_death`. Remove the line. | 26 to 13; new 2 and 15 | `vanilla_swing`, `vanilla_inventory`: the swing without the flow; `engine_channel`: the flow without the remainder | chain A |
 | 11 | `vanilla_inventory`, `inventory_file` | Move `has_carried`. Place five functions. Add `vanilla_inventory_persistence` (10 files). Add the profile row. Remove the line. | 30 to 15; new 11 | the profile check | chain B |
 | 12 | `inventory_click`, `inventory_drag` | Place four functions. Move `drag.rs`. Remove the line. | 20 to 15; `inventory_drag` 6 to 7 | none: no cut | chain C |
 | 13 | `inventory_server` | Place `last_container_id`. | 32 to 31 | none | chain C |

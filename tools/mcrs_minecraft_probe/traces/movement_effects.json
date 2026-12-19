@@ -1,0 +1,613 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "prepare_peaceful",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty has been set to Peaceful",
+            "Game rule spawn_mobs is now set to false"
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "join",
+      "observed": "joined",
+      "swings": []
+    },
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "No entity was found",
+            "Set moveffprobe's game mode to Spectator Mode",
+            "Teleported moveffprobe to 0.500000, -45.000000, 0.500000",
+            "The game is frozen"
+          ],
+          "chat": [
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.spectator"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "moveffprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell moveffprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            1333683693,
+                            -161596303,
+                            -2054813448,
+                            222655152
+                          ],
+                          "name": "moveffprobe"
+                        },
+                        "insertion": "moveffprobe"
+                      },
+                      {
+                        "translate": "gameMode.spectator"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "moveffprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell moveffprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            1333683693,
+                            -161596303,
+                            -2054813448,
+                            222655152
+                          ],
+                          "name": "moveffprobe"
+                        },
+                        "insertion": "moveffprobe"
+                      },
+                      "0.500000",
+                      "-45.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.tick.status.frozen"
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "sync",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "summon",
+      "observed": {
+        "console": {
+          "output": [
+            "Summoned new Pig",
+            "Summoned new Pig",
+            "Summoned new Pig",
+            "Summoned new Pig",
+            "Summoned new Cow",
+            "Summoned new Allay",
+            "Applied 1 effect(s) to Pig",
+            "Applied 1 effect(s) to Pig",
+            "Applied 1 effect(s) to Pig",
+            "Killed Cow",
+            "Killed Allay"
+          ],
+          "chat": [
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            1
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000001"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            2
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000002"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            3
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000003"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.cow",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:cow",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            5
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.cow"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000005"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.allay",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:allay",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            6
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.allay"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000006"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.effect.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            2
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000002"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.effect.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            3
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000003"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.effect.give.success.single",
+                    "with": [
+                      1,
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.cow",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:cow",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            5
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.cow"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000005"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "moveffprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.allay",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:allay",
+                          "uuid": [
+                            1,
+                            0,
+                            0,
+                            6
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.allay"
+                          }
+                        },
+                        "insertion": "00000001-0000-0000-0000-000000000006"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "swings": []
+    },
+    {
+      "id": "t1",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Pig has the following entity data: -0.0784000015258789d",
+            "Pig has the following entity data: 0.009800000190734865d",
+            "Pig has the following entity data: -0.009800000190734863d",
+            "Pig has the following entity data: 0.009800000190734865d",
+            "Cow has the following entity data: -0.0784000015258789d",
+            "Allay has the following entity data: 0.0d",
+            "Allay has the following entity data: -40.0d",
+            "Cow has the following entity data: 1s"
+          ]
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Pig has the following entity data: -0.1552320045166016d",
+            "Pig has the following entity data: 0.017483200489807137d",
+            "Pig has the following entity data: -0.0194040005645752d",
+            "Pig has the following entity data: 0.017483200489807137d",
+            "Cow has the following entity data: -0.1552320045166016d",
+            "Allay has the following entity data: 0.0d",
+            "Allay has the following entity data: -40.0d"
+          ]
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "t10",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "Cow has the following entity data: -43.346270382411404d",
+            "Cow has the following entity data: 10s",
+            "Allay has the following entity data: -40.0d",
+            "Allay has the following entity data: 10s"
+          ]
+        }
+      },
+      "swings": [],
+      "checkpoints": [
+        {
+          "game_ticks": {
+            "ticks": 8
+          }
+        }
+      ]
+    }
+  ]
+}

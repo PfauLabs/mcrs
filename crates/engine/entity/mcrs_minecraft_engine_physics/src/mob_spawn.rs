@@ -7,8 +7,9 @@ use bevy_ecs::system::ResMut;
 use core::mem;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::HealthState;
+use mcrs_minecraft_engine_damage::InitialHealth;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -27,6 +28,7 @@ use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::Travel;
 use mcrs_minecraft_pose::Dimensions;
@@ -93,7 +95,7 @@ pub(crate) fn spawn_mob_entities(
         {
             living.travel = Travel::Closed;
         }
-        let vitals = mob_vitals(request.kind);
+        let health = mob_health(request.kind);
         let mut looks = match request.setup {
             SpawnSetup::First => {
                 first_looks(request.kind, &KeyedStream::new(&key, clock.0), registries)
@@ -108,18 +110,16 @@ pub(crate) fn spawn_mob_entities(
             custom_name: request.extras.custom_name,
             tags: request.extras.tags,
         };
-        let entity = commands
-            .spawn((
-                MotionState(state),
-                MotionKind(row),
-                MotionId(id),
-                MobIntent::default(),
-                vitals,
-                HitRecord::default(),
-                mob,
-            ))
-            .id();
-        changes.push_spawned(entity, id, state, vitals);
+        let mut spawned = commands.spawn((
+            MotionState(state),
+            MotionKind(row),
+            MotionId(id),
+            MobIntent::default(),
+            mob,
+        ));
+        let entity = spawned.id();
+        spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
+        changes.push_spawned(entity, id, state, health);
     }
 }
 
@@ -164,10 +164,14 @@ pub fn mob_body(
     position: DVec3,
 ) -> EntityState {
     let mut living = Living::of(row);
-    if let Some(bases) = kind.attribute_bases()
-        && let Some(movement_speed) = bases.base(Attribute::MovementSpeed)
-    {
-        living.attributes.movement_speed = movement_speed;
+    if let Some(bases) = kind.attribute_bases() {
+        for attribute in bases.attributes() {
+            if let Some(field) = MotionAttributes::field(attribute)
+                && let Some(base) = bases.base(attribute)
+            {
+                *field(&mut living.attributes) = base;
+            }
+        }
     }
     let body = Body {
         position,
@@ -179,10 +183,10 @@ pub fn mob_body(
 }
 
 #[must_use]
-pub fn mob_vitals(kind: &EntityTypeData) -> Vitals {
+pub fn mob_health(kind: &EntityTypeData) -> HealthState {
     let max_health = kind
         .attribute_bases()
         .and_then(|bases| bases.base(Attribute::MaxHealth))
         .unwrap_or_default();
-    Vitals::new(max_health as f32)
+    HealthState::new(max_health as f32)
 }

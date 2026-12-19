@@ -13,6 +13,8 @@ use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_tick::Liveness;
+use mcrs_minecraft_entity_tick::Moving;
 use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
@@ -55,8 +57,12 @@ fn tick_on(
     let outcome = tick_entity(
         View::new(&fixture.world, &NoBodies, &fixture.tables),
         side,
-        row,
-        entity,
+        Moving {
+            kind: row,
+            state: entity,
+            steering: None,
+            liveness: Liveness::Alive,
+        },
         wake,
         &mut fixture.actions,
         &mut fixture.scratch,
@@ -269,8 +275,12 @@ fn fall_004_a_block_acts_inside_a_masked_section_without_an_inside_action() {
         tick_entity(
             View::new(&world, &NoBodies, &tables),
             SERVER,
-            &MotionRow::item(),
-            &mut item,
+            Moving {
+                kind: &MotionRow::item(),
+                state: &mut item,
+                steering: None,
+                liveness: Liveness::Alive,
+            },
             true,
             &mut Vec::new(),
             &mut Scratch::new(),
@@ -486,8 +496,12 @@ fn the_open_air_path_equals_the_general_path() {
             tick_entity(
                 view,
                 SERVER,
-                &row,
-                state,
+                Moving {
+                    kind: &row,
+                    state,
+                    steering: None,
+                    liveness: Liveness::Alive,
+                },
                 false,
                 &mut fixture.actions,
                 &mut fixture.scratch,

@@ -11,7 +11,12 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_pose.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 mcrs_voxel.workspace = true
+
+[features]
+bevy = ["dep:bevy_ecs"]

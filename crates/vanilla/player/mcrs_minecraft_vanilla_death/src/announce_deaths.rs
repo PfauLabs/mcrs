@@ -1,7 +1,7 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_player_vitals::DeathMessage;
+use mcrs_minecraft_engine_player_death::DeathMessage;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_text::RawText;
 

@@ -78,10 +78,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 
 - **Behavior:**
   1. Do one hit on the target with the damage source of CMD-DMG-002 and the amount
-     (`entity-damage.md`, section 3). The hit occurs when the command runs, before the next
-     entity pass of the dimension.
+     (`entity-damage.md`, section 3). The hit applies when the command runs, before the next
+     command (CMD-DMG-005).
   2. If the hit is a rejected hit, fail with `commands.damage.invulnerable`. The command sends no
-     success message.
+     success message. The result is 0.
   3. Else send the success message of CMD-DMG-004. The result is 1.
 - **Postconditions:**
   - A hit is rejected by a test of DMG-HIT-001, or by the cooldown when the amount is not more
@@ -98,10 +98,66 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
     within 10 ticks is a rejected hit, because the amount 0 is not more than the last amount 0.
   - A hit that leaves the health at 0 kills the target (DMG-DTH-001).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: summon a pig. Run
-`damage @n[type=pig] 1 minecraft:cactus`, and record its position in each tick. The pig starts to
-run at 0.215 blocks in each tick within 3 ticks (`mob-goals.md`, E-G2). Run the same command again
-in the same tick. It fails with `commands.damage.invulnerable`.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiments:
+
+- Summon a pig. Run `damage @n[type=pig] 1 minecraft:cactus`, and record its position in each
+  tick. The pig starts to run at 0.215 blocks in each tick within 3 ticks (`mob-goals.md`, E-G2).
+- In a flat world, summon a pig with `NoAI` and the health 10, and freeze the tick. From the
+  console, run `damage @n[type=minecraft:pig] 1 minecraft:cactus` two times, then the same
+  command with the amount 3. Read `Health` after each command. The first run sends the success
+  message, and the health is 9. The second run fails with `commands.damage.invulnerable`, and the
+  health stays 9. The third run is a partial hit: it sends the success message with the amount
+  3.0, and the health is 7.
+
+### CMD-DMG-005: Two hits of commands on one target in one tick
+
+- **Behavior:**
+  1. The commands of one tick run one after the other, in the order of `entity-damage.md`,
+     DMG-ORD-004.
+  2. The hit of a `damage` applies when the command runs, before the next command.
+  3. The command sends its message and gives its result from the outcome of that hit
+     (CMD-DMG-003).
+- **Postconditions:**
+  - Each later command of the same tick reads the target after the hit. This state includes the
+    health, the damage cooldown, the last amount, the hurt time and the dying state.
+  - Thus a later `damage` does its hit against that state. `data get entity`, a selector with the
+    option `nbt` and the alive test of a selector (`argument-entity.md`, ARG-ENT-023) read it too.
+  - A later command of the same tick that writes the target writes after the hit. Example: a pig
+    has the health 10. `damage <pig> 5` and then `data merge entity <pig> {Health:10f}` run in
+    one tick. The health after the tick is 10.
+  - A user of the library can change or cancel the hit of a command before it applies
+    (DMG-ORD-004). The user gets the hit of one command before the next command runs. The result
+    of that command does not show the change (`entity-damage.md`, DMG-DEV-003). Each later command
+    reads the state after the changed hit.
+- **Edge cases:** a pig has the health 10 and no damage cooldown. These commands run in one tick,
+  in this order:
+  1. `damage <pig> 1 minecraft:cactus`: a full hit. The result is 1, with the success message.
+  2. `damage <pig> 1 minecraft:cactus`: a rejected hit by the cooldown, because the amount 1 is
+     not more than the last amount 1 (DMG-HIT-003). The command fails with
+     `commands.damage.invulnerable`, and the result is 0.
+  3. `damage <pig> 3 minecraft:cactus`: a partial hit of 2. The result is 1, with the success
+     message and the amount 3.0.
+  4. `damage <pig> 20 minecraft:cactus`: a partial hit that kills the pig.
+  5. `damage <uuid> 1 minecraft:cactus`, with the UUID of the pig: a rejected hit, because the pig
+     is in the dying state (DMG-HIT-001, test 6). The command fails with
+     `commands.damage.invulnerable`.
+  6. `damage @n[type=pig] 1 minecraft:cactus`: the alive test of the selector rejects the pig.
+     The command fails with `argument.entity.notfound.entity`.
+
+  After the tick, the health of the pig is 0.
+
+Provenance: `source_suggested_black_box_confirmed`; `design` for the change of a hit by a user of
+the library. Kind: semantic. Confidence: high. Experiments:
+
+- In a flat world, summon a pig with `NoAI` and the health 10, and two markers. Run
+  `execute as @e[tag=src] store success score @s t run damage @n[type=minecraft:pig] 1
+  minecraft:cactus` from the console, where the markers have the tag `src`. The two runs of
+  `damage` are in one tick. One marker gets the score 1 and the other gets 0. The console shows
+  one success message. The health of the pig is then 9.
+- Freeze the tick, and run from the console `damage @n[type=minecraft:pig] 20 minecraft:cactus`
+  on a pig with the health 7. Then run the same command with the amount 50. The first command
+  kills the pig. The second fails with `argument.entity.notfound.entity`.
 
 ### CMD-DMG-004: Feedback
 

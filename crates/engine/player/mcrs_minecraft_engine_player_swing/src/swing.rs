@@ -7,11 +7,11 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Query, Res, ResMut};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::DyingState;
+use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
 use mcrs_minecraft_replication::SwingRecipients;
@@ -137,20 +137,14 @@ impl PendingPlayerSwings {
 fn player_can_swing(
     eligibility: SwingEligibility,
     mode: Option<&PlayerGameMode>,
-    vitals: Option<&Vitals>,
+    dying: Option<&DyingState>,
 ) -> bool {
     match eligibility {
         SwingEligibility::AliveActor => {
             let spectator = mode.is_some_and(|mode| mode.0 == GameMode::Spectator);
-            let dead = vitals.is_some_and(|vitals| !vitals.is_alive());
-            !spectator && !dead
+            !spectator && dying.is_none()
         }
-        SwingEligibility::CommandTarget => {
-            let corpse_removed = vitals
-                .and_then(|vitals| vitals.death_time)
-                .is_some_and(|death_time| death_time >= CORPSE_REMOVAL_TICKS);
-            !corpse_removed
-        }
+        SwingEligibility::CommandTarget => !dying.is_some_and(DyingState::corpse_removed),
     }
 }
 
@@ -173,17 +167,17 @@ fn apply_player_swings(
     mut players: Query<(
         Option<&PlayerGameMode>,
         Option<&PlayerFileState>,
-        Option<&Vitals>,
+        Option<&Dying>,
         &mut PlayerSwing,
     )>,
     mut pending: Option<ResMut<PendingPlayerSwings>>,
 ) {
     let now = clock.map_or(0, |clock| clock.0);
     for &request in requests.read() {
-        let Ok((mode, file_state, vitals, mut swing)) = players.get_mut(request.player) else {
+        let Ok((mode, file_state, dying, mut swing)) = players.get_mut(request.player) else {
             continue;
         };
-        if !player_can_swing(request.eligibility, mode, vitals) {
+        if !player_can_swing(request.eligibility, mode, dying.map(Dying::state)) {
             continue;
         }
         if !swing.0.can_start(now) {
@@ -209,69 +203,64 @@ mod tests {
 
     #[test]
     fn player_can_swing_enforces_action_and_command_eligibility_matrix() {
-        let vitals = |health, death_time| Vitals {
-            death_time,
-            ..Vitals::new(health)
-        };
+        let dying = |death_time| DyingState { death_time };
         let cases = [
             (SwingEligibility::AliveActor, None, None, true),
             (
                 SwingEligibility::AliveActor,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(20.0, None)),
+                None,
                 true,
             ),
             (
                 SwingEligibility::AliveActor,
                 Some(PlayerGameMode(GameMode::Spectator)),
-                Some(vitals(20.0, None)),
+                None,
                 false,
             ),
             (
                 SwingEligibility::AliveActor,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(0.0, Some(0))),
+                Some(dying(0)),
                 false,
             ),
             (
                 SwingEligibility::AliveActor,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(0.0, Some(1))),
+                Some(dying(1)),
                 false,
             ),
             (SwingEligibility::CommandTarget, None, None, true),
             (
                 SwingEligibility::CommandTarget,
                 Some(PlayerGameMode(GameMode::Spectator)),
-                Some(vitals(20.0, None)),
+                None,
                 true,
             ),
             (
                 SwingEligibility::CommandTarget,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(0.0, Some(0))),
+                Some(dying(0)),
                 true,
             ),
             (
                 SwingEligibility::CommandTarget,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(0.0, Some(19))),
+                Some(dying(19)),
                 true,
             ),
             (
                 SwingEligibility::CommandTarget,
                 Some(PlayerGameMode(GameMode::Survival)),
-                Some(vitals(0.0, Some(20))),
+                Some(dying(20)),
                 false,
             ),
         ];
-        for (eligibility, mode, vitals, expected) in cases {
+        for (eligibility, mode, dying, expected) in cases {
             assert_eq!(
-                player_can_swing(eligibility, mode.as_ref(), vitals.as_ref()),
+                player_can_swing(eligibility, mode.as_ref(), dying.as_ref()),
                 expected,
-                "eligibility={eligibility:?} mode={mode:?} death_time={:?} health={:?}",
-                vitals.as_ref().and_then(|v| v.death_time),
-                vitals.as_ref().map(|v| v.health),
+                "eligibility={eligibility:?} mode={mode:?} dying={dying:?}",
             );
         }
     }

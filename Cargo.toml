@@ -360,7 +360,7 @@ mcrs_minecraft_engine_slot_gate = { path = "crates/engine/item/mcrs_minecraft_en
 mcrs_minecraft_engine_slots = { path = "crates/engine/item/mcrs_minecraft_engine_slots" }
 mcrs_minecraft_engine_inventory_menu = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_menu" }
 mcrs_minecraft_engine_inventory_click = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_click" }
-mcrs_minecraft_engine_player_vitals = { path = "crates/engine/player/mcrs_minecraft_engine_player_vitals" }
+mcrs_minecraft_engine_player_death = { path = "crates/engine/player/mcrs_minecraft_engine_player_death" }
 mcrs_minecraft_server = { path = "crates/vanilla/server/mcrs_minecraft_server" }
 mcrs_minecraft_client = { path = "crates/app/mcrs_minecraft_client", default-features = false }
 mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_client_world" }

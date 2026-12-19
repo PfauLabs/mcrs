@@ -2,7 +2,7 @@ use crate::body_view::BodyView;
 use crate::loot_check::LootChecker;
 use bevy_ecs::{
     entity::Entity,
-    prelude::{Query, Res},
+    prelude::{Has, Query, Res},
     system::SystemParam,
 };
 use bevy_math::DVec3;
@@ -12,9 +12,9 @@ use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, VanillaArgument};
 use mcrs_minecraft_command_context::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_channel::SourceMob;
+use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_state::{MotionId, MotionState};
@@ -83,17 +83,19 @@ type BodyItem = (
     Entity,
     &'static MotionId,
     &'static MotionState,
-    Option<&'static Vitals>,
+    Option<&'static Health>,
+    Has<Dying>,
     Option<&'static Mob>,
     Option<&'static Appearance>,
 );
 
 fn body_view<'a>(
-    (entity, id, state, vitals, mob, appearance): (
+    (entity, id, state, health, dying, mob, appearance): (
         Entity,
         &MotionId,
         &'a MotionState,
-        Option<&'a Vitals>,
+        Option<&'a Health>,
+        bool,
         Option<&'a Mob>,
         Option<&'a Appearance>,
     ),
@@ -105,7 +107,8 @@ fn body_view<'a>(
         entity,
         id: id.0,
         state: &state.0,
-        vitals,
+        health: health.map(Health::state),
+        dying,
         kind,
         mob,
     })

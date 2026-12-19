@@ -278,6 +278,13 @@ on a new server, run `tick step stop`. The reply is "No tick step in progress".
   No other entity ticks. Such an entity does not move or age by itself, and it does not despawn.
   The server continues to track it, and a client in range continues to see it.
 - **Postconditions:**
+  - A player does each part of its tick, also its base entity tick (`entity-damage.md`,
+    DMG-PLR-002). Thus its damage cooldown, its hurt time and its death time continue to count.
+    A hit on a player becomes a full hit again after the same ticks as in a tick that runs
+    normally. A player that dies in a frozen game disappears for the other players after 20 ticks
+    (DMG-DTH-003).
+  - The damage cooldown, the hurt time and the death time of an entity that does not tick do not
+    change. Thus such a mob that dies in a frozen game stays in the world with the death time 0.
   - A player does not push other entities.
   - The speed check of a move does not apply (`movement-checks.md`, MVC-VAN-009).
   - Commands continue to run. Their block changes have their full neighbor and shape updates.
@@ -286,8 +293,10 @@ on a new server, run `tick step stop`. The reply is "No tick step in progress".
     block events, block entities and the `#minecraft:tick` functions stop.
 - **Edge cases:** the client freezes the same entities (`client-entities.md`, CENTS-TIME-003).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment: see CMD-TICK-010.
-A pig that falls keeps its position while the game is frozen.
+Provenance: `source_suggested`; `black_box_confirmed` for the counters of a player and of a mob.
+Kind: semantic. Confidence: high. Experiment: see CMD-TICK-010. A pig that falls keeps its
+position while the game is frozen. Experiment D16 of `entity-damage.md` gives the counters, in the probe scenario
+`tools/mcrs_minecraft_probe/scenarios/frozen_health.json`.
 
 ### CMD-TICK-013: The tick state packets
 

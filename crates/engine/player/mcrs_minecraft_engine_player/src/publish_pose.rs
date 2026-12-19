@@ -4,7 +4,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Changed, Or};
 use bevy_ecs::system::{Populated, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
@@ -24,7 +24,7 @@ type PoseInputsChanged = Or<(
     Changed<Pose>,
     Changed<ShiftKey>,
     Changed<PlayerSprinting>,
-    Changed<Vitals>,
+    Changed<Health>,
 )>;
 
 pub(crate) fn publish_pose(
@@ -34,7 +34,8 @@ pub(crate) fn publish_pose(
             &Pose,
             &ShiftKey,
             &PlayerSprinting,
-            Option<&Vitals>,
+            Option<&Health>,
+            Option<&Dying>,
             &mut OwnPoseEntries,
             Option<&Replicated>,
         ),
@@ -43,8 +44,10 @@ pub(crate) fn publish_pose(
     mut writer: MessageWriter<OutboundPlayerPacket>,
     mut events: Option<ResMut<TileEvents>>,
 ) {
-    for (&Owner(session), &pose, &shift, &sprinting, vitals, mut own, replicated) in &mut players {
-        let entries = pose_entries(pose, shift, sprinting, vitals);
+    for (&Owner(session), &pose, &shift, &sprinting, health, dying, mut own, replicated) in
+        &mut players
+    {
+        let entries = pose_entries(pose, shift, sprinting, health, dying);
         let changed = entries.changed_from(&own.0);
         if changed.is_empty() {
             continue;
@@ -70,7 +73,8 @@ pub(crate) fn pose_entries(
     pose: Pose,
     shift: ShiftKey,
     sprinting: PlayerSprinting,
-    vitals: Option<&Vitals>,
+    health: Option<&Health>,
+    dying: Option<&Dying>,
 ) -> PlayerEntries {
     let mut entries = PlayerEntries {
         pose,
@@ -82,9 +86,9 @@ pub(crate) fn pose_entries(
     if sprinting.0 {
         entries.shared_flags |= SHARED_FLAG_SPRINT;
     }
-    if let Some(vitals) = vitals {
-        entries.health = vitals.health;
-        if !vitals.is_alive() {
+    if let Some(health) = health {
+        entries.health = health.state().health;
+        if dying.is_some_and(Dying::died) {
             entries.pose = Pose::Dying;
         }
     }

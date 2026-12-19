@@ -274,8 +274,8 @@ fn body_data(view: BodyView<'_>) -> NbtCompound {
         "Rotation",
         vec![NbtTag::Float(look.yaw), NbtTag::Float(look.pitch)],
     );
-    if let Some(vitals) = view.vitals {
-        data.put_float("Health", vitals.health);
+    if let Some(health) = view.health {
+        data.put_float("Health", health.health);
     }
     data
 }

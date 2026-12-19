@@ -345,6 +345,13 @@ the packet and the id is the id of its own player, it acts in one of two ways:
 
 The client ignores the packet when the id is not its own player.
 
+The packet does not change the health that the client holds for its own player. The entity
+event 3 (DMG-NET-003) also does not change the health of a player on the client. Until the
+`respawn` packet (PLD-NET-002), only `set_health` (DMG-NET-005) and the health in the entity data
+(DMG-NET-002) change that health. The vanilla server also sends the health 0 at each death (DMG-NET-002, DMG-NET-005). When a packet
+comes with a health above 0, the client shows the death screen, and the health stays as it is. When another
+screen then replaces the death screen and closes, PLD-SCR-006 opens no death screen.
+
 **PLD-SCR-003** (`source_suggested`, wire, confidence: high). The game rule `immediate_respawn`
 controls the death screen. The server tells the client in two ways:
 
@@ -811,10 +818,21 @@ values, whatever the game rules:
 | pose, sprint, sneak, the use of an item, the ride | the start values of a new player |
 | item cooldowns | none |
 | the combat record | empty |
+| the damage record (`mob-goals.md`) | empty |
+| the player record (`player-attack.md`) and the hurt-by record (`mob-combat-goals.md`), with their times | empty |
+| the last-hit record (`mob-combat-goals.md`), with its time | empty |
+| the last damage source (`entity-damage.md`, DMG-HIT-005 step 5), with its time | none |
+| the last amount, the damage cooldown, the hurt time and the death time (`entity-damage.md`) | 0 |
 | the portal cooldown | 0 |
 | the position and the rotation | PLD-RSP-002 |
 | the game mode and the previous game mode | those of the dead player (PLD-RST-005 for hardcore) |
 | the abilities | those that the game mode gives |
+
+Thus a hit before the death has no effect after the respawn. A later death of the respawned
+player gives no kill credit for that hit (`player-attack.md`, ATK-CRD-002). A tame mob of the
+player does not start an attack because of a hit before the death (`mob-combat-goals.md`,
+CGOAL-OWNER-001, CGOAL-OWNER-002). The first accepted hit after the respawn is a full hit
+(DMG-HIT-003). A heal of the player to its max health does not clear these records.
 
 **PLD-RST-003** (`source_suggested`, semantic, confidence: medium). The respawned player has the
 inventory, the experience level, the experience progress, the total experience and the score of

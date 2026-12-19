@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 use bevy_app::FixedUpdate;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_damage::InitialHealth;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::StackCommandsExt;
@@ -92,7 +93,8 @@ fn pld_dev_008_a_dead_player_selects_no_slot() {
     file.put(&["SelectedItemSlot"], &3)
         .expect("the selected slot");
     let player = restore(world, &file);
-    world.entity_mut(player).insert(Vitals::new(0.0));
+    spawn_health(world.commands().entity(player), InitialHealth::new(0.0));
+    world.flush();
     world.run_schedule(FixedUpdate);
     sent(world);
     let mut body = Vec::new();

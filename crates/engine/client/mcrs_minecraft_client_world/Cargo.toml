@@ -23,7 +23,6 @@ mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_chat_message.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_slots.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
@@ -59,6 +58,7 @@ bevy = { version = "0.20.1", default-features = false, features = ["web"] }
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
+mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_client_fixtures.workspace = true
 mcrs_minecraft_client_session_fixtures.workspace = true
 bytes.workspace = true

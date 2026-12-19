@@ -33,6 +33,7 @@ mod bridge {
 mod command {
     mod attribute_command;
     pub(crate) mod chat;
+    mod command_effects;
     pub(crate) mod commands;
     mod environment_attribute_command;
     mod hostile_commands;

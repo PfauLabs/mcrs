@@ -3,9 +3,9 @@ use bevy_ecs::{
     message::MessageReader, message::MessageWriter, system::Local, system::Query, system::Res,
     system::ResMut,
 };
-use glam::{DVec2, DVec3};
+use glam::DVec3;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome, knockback};
+use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::{Transform, Velocity};
@@ -19,12 +19,10 @@ use mcrs_minecraft_entity_key::{EntityUuid, KeyedStream, WriterKey};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use crate::attack_knockback::{AttackKnockback, AttackKnockbacks};
 use crate::birth_tick::birth_tick;
 
-const DEFAULT_STRENGTH: f64 = 0.4;
 const ATTACKER_SLOWDOWN: DVec3 = DVec3::new(0.6, 1.0, 0.6);
 
 #[derive(Clone, Copy, Debug)]
@@ -47,52 +45,12 @@ type Players<'w, 's> = Query<
     ),
 >;
 
-fn push(
-    velocity: DVec3,
-    away: Option<DVec2>,
-    attack: &AttackKnockback,
-    resistance: f64,
-    footing: Footing,
-    stream: &KeyedStream,
-) -> DVec3 {
-    let velocity = away.map_or(velocity, |away| {
-        knockback(
-            velocity,
-            away,
-            DEFAULT_STRENGTH,
-            resistance,
-            footing,
-            stream,
-        )
-    });
-    knockback(
-        velocity,
-        look(attack.yaw),
-        f64::from(attack.strength),
-        resistance,
-        footing,
-        stream,
-    )
-}
-
 fn footing(on_ground: bool) -> Footing {
     if on_ground {
         Footing::Ground
     } else {
         Footing::Air
     }
-}
-
-fn horizontal(vector: DVec3) -> DVec2 {
-    DVec2::new(vector.x, vector.z)
-}
-
-fn look(yaw: f32) -> DVec2 {
-    let radians = radians_from_degrees(yaw);
-    DVec2::new(
-        f64::from(Sine::Nearest.sin(radians)),
-        -f64::from(Sine::Nearest.cos(radians)),
-    )
 }
 
 fn take(knockbacks: &mut AttackKnockbacks, hit: &Damaged) -> Option<AttackKnockback> {
@@ -136,10 +94,9 @@ pub(crate) fn knock_back(
             players.get(hit.target)
         {
             if full {
-                let after = push(
+                let after = attack.knockback.push(
                     velocity.map_or(DVec3::ZERO, |velocity| velocity.0),
-                    Some(horizontal(attack.position - transform.translation)),
-                    &attack,
+                    Some(transform.translation),
                     attributes
                         .and_then(|attributes| attributes.value(Attribute::KnockbackResistance))
                         .unwrap_or(0.0),
@@ -159,10 +116,9 @@ pub(crate) fn knock_back(
             let before = earlier
                 .as_ref()
                 .map_or(state.body.velocity, |earlier| earlier.velocity);
-            let after = push(
+            let after = attack.knockback.push(
                 before,
-                full.then(|| horizontal(attack.position - state.body.position)),
-                &attack,
+                full.then_some(state.body.position),
                 mob.kind
                     .attribute_bases()
                     .and_then(|bases| bases.base(Attribute::KnockbackResistance))
@@ -191,7 +147,7 @@ pub(crate) fn knock_back(
                 sequence = sequence.wrapping_add(1);
             }
         }
-        if attack.strength <= 0.0 {
+        if attack.knockback.strength <= 0.0 {
             continue;
         }
         let Ok((_, _, _, velocity, mut sprinting, ..)) = players.get_mut(attack.attacker) else {
@@ -205,36 +161,4 @@ pub(crate) fn knock_back(
         }
     }
     knockbacks.0.clear();
-}
-
-#[cfg(test)]
-mod tests {
-    use bevy_ecs::change_detection::Tick;
-
-    use super::*;
-
-    #[test]
-    fn the_extra_knockback_moves_the_target_along_the_look_direction() {
-        let cases = [
-            (0.0, DVec3::new(0.0, 0.4, 0.5)),
-            (90.0, DVec3::new(-0.5, 0.4, 0.0)),
-        ];
-        let stream = KeyedStream::new(&EntityUuid::from_u128(1), 0);
-        for (yaw, expected) in cases {
-            let attack = AttackKnockback {
-                attacker: Entity::PLACEHOLDER,
-                attacker_uuid: EntityUuid::from_u128(1),
-                target: Entity::PLACEHOLDER,
-                strength: 0.5,
-                yaw,
-                position: DVec3::ZERO,
-                sprint_changed: Tick::new(0),
-            };
-            let pushed = push(DVec3::ZERO, None, &attack, 0.0, Footing::Ground, &stream);
-            assert!(
-                pushed.abs_diff_eq(expected, 1.0E-6),
-                "yaw {yaw}: {pushed} != {expected}"
-            );
-        }
-    }
 }

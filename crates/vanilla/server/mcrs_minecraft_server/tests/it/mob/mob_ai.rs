@@ -2,7 +2,8 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::InitialHealth;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::{AiBody, MobAiState};
@@ -264,10 +265,9 @@ fn pld_dth_006_a_player_without_health_resets_no_idle_time_of_a_pig() {
             "summon minecraft:pig 8 64 8 {PersistenceRequired:1b}",
         );
         let player = server.player(operator);
-        server
-            .world()
-            .entity_mut(player)
-            .insert(Vitals::new(health));
+        let world = server.world();
+        spawn_health(world.commands().entity(player), InitialHealth::new(health));
+        world.flush();
         server.ticks(operator, 40);
         let world = server.world();
         let idle: Vec<u32> = world

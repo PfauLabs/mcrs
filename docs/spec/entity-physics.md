@@ -169,6 +169,7 @@ Each rule has an ID with the prefix `PHY`. The second part names the section.
 | `PHY-FLG` | result flags and the supporting block |
 | `PHY-RST` | velocity after a collision |
 | `PHY-GRV` | gravity, drag and block effects |
+| `PHY-ATT` | the attributes and the effects that the motion reads |
 | `PHY-INP` | player input, jump, sneak and flight |
 | `PHY-FALL` | fall distance |
 | `PHY-ORD` | order of operations and entity categories |
@@ -721,6 +722,9 @@ for a type that does not give a base value. These types give a base value:
 
 A `sulfur_cube` that carries a block has a step height of 0.
 
+The AI of a mob reads the same step height (PHY-ATT-001). Thus the base of the type also changes
+the jump decisions and the paths of the mob.
+
 **PHY-STP-002** (`source_suggested`, client agreement, confidence: medium). Let `r` be the resolved
 displacement of PHY-COL-002, and let `h` be the step height. Let `G` be true when `r.y` differs
 from `d.y` and `d.y < 0`. A step-up occurs when all these conditions are true:
@@ -891,20 +895,39 @@ does not get an update from the bounce; its path gets a step (TRK-UPD-005, step 
 
 **PHY-GRV-001** (`source_suggested`, client agreement, confidence: medium). The gravity of an entity
 is 0 when its `NoGravity` flag is set. Else it is the gravity of its category (section 9). For a
-living entity, it is the `gravity` attribute (default 0.08).
+living entity, it is the `gravity` attribute (default 0.08). A living entity in the dying state
+that is not a player always has the gravity of its `gravity` attribute (PHY-ORD-019).
 
-**PHY-GRV-002** (`source_suggested`, client agreement, confidence: medium). The effective gravity of
-a living entity with the effect `slow_falling` is `min(gravity, 0.01)` when `v.y ≤ 0`. Else the
-effective gravity is the gravity.
+**PHY-GRV-002** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). The
+effective gravity of a living entity with the effect `slow_falling` is `min(gravity, 0.01)` when
+`v.y ≤ 0`. Else the effective gravity is the gravity. A mob in the air from rest with the default
+gravity and `slow_falling` has `v.y` `-0.009800000190734863` after one tick and
+`-0.0194040005645752` after two ticks (experiment PHY-E1).
 
 In the travel step (PHY-ORD-004, step 6), `v.y` is the velocity after the move procedure of step
 4. That value includes the changes of the move: the collision (PHY-RST-001 to PHY-RST-003) and the
 stuck multiplier. It is the value before the climb rule of step 5 sets `v.y` to 0.2. The test
 `v.y ≤ 0` is true for `-0.0`.
 
-**PHY-GRV-003** (`source_suggested`, client agreement, confidence: medium). The effect `levitation`
-with the amplifier `a` replaces gravity for a living entity. The vertical velocity after the move
-changes by `(0.05 × (a + 1) - v.y) × 0.2`, before drag.
+**PHY-GRV-003** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). The
+effect `levitation` with the amplifier `a` replaces gravity for a living entity. The vertical
+velocity after the move changes by `(0.05 × (a + 1) - v.y) × 0.2`, before drag.
+
+The rule applies also when the `NoGravity` flag is set. The flag sets the gravity to 0
+(PHY-GRV-001), but levitation does not read the gravity. The travel step of the flier category
+(PHY-ORD-005) reads neither `levitation` nor `slow_falling` (PHY-GRV-002). Thus these two effects
+do not change the motion of a `ghast`, a `phantom`, an `allay` or a `happy_ghast`. They still set
+the fall distance to 0 (step 6 of PHY-ORD-002). In the dying state, such a mob does not do the
+travel step of the flier category (PHY-ORD-019), so both effects change its motion.
+
+Postconditions, for a mob in the air from rest with the default gravity:
+
+- with `levitation` 0, `v.y` is `0.009800000190734865` after one tick and
+  `0.017483200489807137` after two ticks, also with `NoGravity` set;
+- with no effect, `v.y` is `-0.0784000015258789` after one tick and `-0.1552320045166016` after two
+  ticks.
+
+Experiment: PHY-E1. The rule for the flier category comes from the reference alone.
 
 **PHY-GRV-004** (`source_suggested`, client agreement, confidence: low). On the client, a living
 entity with local authority in a chunk that is not loaded does not use gravity. The chunk is the
@@ -979,8 +1002,8 @@ living entity adds its input acceleration to the velocity. The speed of this acc
 - not on the ground: the speed is the air speed of the entity.
 
 For a block with the friction `0.6F`, the comparison is true and the quotient is exactly 1.0. The
-`speed` of a player is `f32(movement_speed)`. The `speed` of another living entity is the speed
-that its AI sets.
+`speed` of a player is `f32(movement_speed)`. The `speed` of another living entity is the mob
+speed that its AI sets (PHY-ATT-002).
 
 **PHY-GRV-011** (`source_suggested`, client agreement, confidence: medium). The air speed of a
 living entity is `0.02F`. When a player controls it, the air speed is `f32(speed × 0.1F)`. The
@@ -1096,6 +1119,137 @@ a climbable block, the travel step changes:
 
 On a climbable block, the fall distance changes to 0 before the move.
 
+### 6.8 Attributes and effects of the motion
+
+**PHY-ATT-001** (`source_suggested`, client agreement, confidence: medium). The motion of a living
+entity reads these attributes. Each reader reads the value of the instance at the time of the read
+(ATR-VAL-001 to ATR-VAL-003 of `attributes.md`). No reader keeps a value from an earlier tick, so a
+change applies at the next read.
+
+| Attribute | Reader | Time of the read | Entities |
+|-----------|--------|------------------|----------|
+| `movement_speed` | PHY-GRV-010 | each travel step | player |
+| `movement_speed` | the move control (PHY-ATT-002) | each step of the move control that sets the mob speed | mob |
+| `flying_speed` | the flying move control and the flier travel (PHY-ATT-002) | each such step | the types with a base |
+| `step_height` | PHY-STP-001; PATH-MOV-002 step 5 and PATH-NOD-003 of `pathfinding.md` | each move procedure; each jump decision and each path search | both |
+| `jump_strength` | PHY-INP-005 | each jump | both |
+| `gravity` | PHY-GRV-001, PHY-GRV-002 | each travel step, except the flier category outside the dying state (PHY-ORD-019) | both |
+| `sneaking_speed` | PHY-INP-001 step 5 | each tick of the client | player |
+| `movement_efficiency` | PHY-GRV-012 | each move procedure | both |
+| `friction_modifier`, `air_drag_modifier` | PHY-GRV-005, PHY-GRV-006 | each travel step, except the flier category outside the dying state (PHY-ORD-019) | both |
+| `bounciness` | PHY-RST-001 | each collision below | both |
+| `scale` | PHY-BOX-003 | each change of the dimensions | both |
+| `safe_fall_distance`, `fall_damage_multiplier` | DMG-FALL-002 of `entity-damage.md` | each fall damage | both |
+| `water_movement_efficiency` | the fluid model (section 12) | | both |
+
+The base of each attribute is data of the entity type (ATR-BASE-003 of `attributes.md`). The
+attribute default applies only to a type that gives no base. A mob reads the base of its type, and
+the base of the type is also the base on the client (TRK-TYPE-003 of `entity-tracking.md`). These
+movement attributes have a base that differs from the attribute default for some types:
+
+| Attribute | Types and base values |
+|-----------|-----------------------|
+| `movement_speed` | most types. The fixture `attributes.json` of ATR-BASE-003 gives the base of each type |
+| `step_height` | the table of PHY-STP-001 |
+| `jump_strength` | `horse`, `skeleton_horse`, `zombie_horse`: 0.7; `donkey`, `mule`, `llama`, `trader_llama`: 0.5 |
+| `flying_speed` | `allay`: `0.1F`; `bee`, `wither`: `0.6F`; `parrot`: `0.4F`; `ghast`: 0.06; `happy_ghast`: 0.05 |
+| `safe_fall_distance` | the horse family, the llamas, `camel` and `camel_husk`: 6; `fox`: 5 |
+| `fall_damage_multiplier` | the horse family, the llamas, `camel` and `camel_husk`: 0.5 |
+
+The horse family is `horse`, `donkey`, `mule`, `skeleton_horse` and `zombie_horse`. The llamas are
+`llama` and `trader_llama`. Only the six types of the `flying_speed` row have that attribute. Only
+the player has `sneaking_speed`. Each other attribute of the first table of this rule has the
+attribute default for each living type. The spawn of a horse or a llama can replace the base with a random
+value (`mob-llama.md`, LLAMA-TYPE-002, for the llamas).
+
+**PHY-ATT-002** (`source_suggested`, semantic, confidence: medium). The mob speed of a mob is a
+value of the mob. Only its AI writes it, and the value stays until the next write:
+
+1. The move control writes the mob speed in the operations `move_to`, `jump` and `strafe`
+   (PATH-MOV-001 of `pathfinding.md`). The value is `f32(k × v)`, where `k` is the speed modifier
+   and `v` is the value of `movement_speed`. The operation `wait` does not write the mob speed. It
+   sets the forward input to 0.
+2. The flying move control of `allay`, `bee`, `parrot`, `wither` and `happy_ghast` does these steps
+   in the operation `move_to`:
+   - set the `NoGravity` flag;
+   - write the mob speed `f32(k × v)`, where `v` is the value of `flying_speed` when the on-ground
+     flag is false, else the value of `movement_speed`;
+   - set the vertical input to the mob speed when the wanted `y` is above the position, else to
+     the negative mob speed. This step occurs only when the vertical distance or the horizontal
+     distance to the wanted position is more than `1.0E-5F`.
+3. In each other operation, the flying move control sets the vertical input and the forward input
+   to 0. For `parrot` and `wither`, it also clears the `NoGravity` flag. The other three types keep
+   the flag.
+4. The move control of a `ghast` does not write an input. At intervals of 2 to 6 ticks, it adds a
+   vector to the velocity. The vector points to the wanted position, and its length is
+   `flying_speed × 5 / 3`, in f64.
+5. The travel step of a `happy_ghast` uses the air speed `f32(flying_speed) × 5.0F / 3.0F`, in f32.
+
+The `NoGravity` flag of steps 2 and 3 is the save field `NoGravity`. A mob has only this one flag.
+A command, a load of a save and the flying move control write the same flag, and the last write
+stays. Thus a `parrot` or a `wither` from a summon with `NoGravity` true falls after its first
+operation that is not `move_to`. The save and `/data get` show the flag of the last write.
+
+A mob in the dying state reads neither this flag nor this input (PHY-ORD-019, PHY-DEV-016).
+
+A mob with the sprint state on gets the sprint modifier of ATR-SRC-002 and the jump boost of
+PHY-INP-005, as a player does. The air speed of PHY-GRV-011 does not read the sprint state.
+
+**PHY-ATT-003** (`source_suggested`, semantic, confidence: medium). These sources change a movement
+attribute during the tick of the server. The tick of the mob reads the new value at its next read
+(PHY-ATT-001):
+
+| Source | Attribute | Time of the change |
+|--------|-----------|--------------------|
+| `player_command` with the action start sprint or stop sprint | `movement_speed` | the packet phase (PHY-ORD-018) |
+| the sprint state of a mob | `movement_speed` | when its AI changes the sprint state |
+| an effect with modifiers (EFX-ATT-002 of `status-effects.md`) | each attribute of the effect | the effect tick in the base entity tick, before the AI step, and each add or removal of an effect |
+| the frozen ticks (ENV-FRZ-005 of `environment-damage.md`) | `movement_speed` | after the block effects step and before the push step, on the server only |
+| a command, an item or an enchantment | each attribute | the time of that action |
+
+The modifier of the frozen ticks of one tick thus acts in the travel step of the next tick.
+ENV-FRZ-002 and ENV-FRZ-005 state the frozen ticks and the modifier.
+
+**PHY-ATT-004** (`source_suggested_black_box_confirmed`, client agreement, confidence: medium). The
+motion reads these effects. A mob and a player use the same rule for each effect, except where the
+column "Entities" names one of them:
+
+| Effect | Reader | Step | Entities |
+|--------|--------|------|----------|
+| `speed`, `slowness` | the modifiers of `movement_speed` (EFX-ATT-002) | as `movement_speed` in PHY-ATT-001 | both |
+| `slow_falling` | PHY-GRV-002, not in the flier category; the reset of the fall distance | step 6 of the travel step; step 12 of PHY-ORD-001 and step 6 of PHY-ORD-002 | both |
+| `levitation` | PHY-GRV-003, not in the flier category; the reset of the fall distance | as `slow_falling` | both |
+| `jump_boost` | PHY-INP-005; the modifier of `safe_fall_distance` (EFX-ATT-002) | each jump; each fall damage | both |
+| `weaving` | PHY-GRV-014 | the block effects step | both |
+| `blindness` | PHY-INP-008, PHY-INP-009 | step 6 of PHY-ORD-001 | player |
+| `freezing` | the frozen ticks (PHY-ATT-003) | after the block effects step | both |
+| `dolphins_grace` | the fluid model (section 12) | | both |
+
+The effects tick in the base entity tick (step 3 of PHY-ORD-001 and step 2 of PHY-ORD-002). Thus
+an effect that ends in a tick does not act in the travel step of that tick.
+
+The server does not send the effects of a mob to its viewers (EFX-NET-005 of `status-effects.md`).
+Only a player that rides the mob gets them (EFX-NET-006). Thus a client that does not ride a mob
+does not know its `levitation` or its `slow_falling`, and it does not predict them.
+
+Experiment: PHY-E1 shows the rows `slow_falling` and `levitation` for a mob. The other rows come
+from the reference alone.
+
+**PHY-ATT-005** (`source_suggested`, client agreement, confidence: medium). When a movement
+attribute of a mob changes, a client sees these results:
+
+1. The next update of the mob sends the entry of the attribute in `update_attributes`, when the
+   attribute is syncable (ATR-NET-003 of `attributes.md`). The attributes `follow_range`,
+   `tempt_range` and `knockback_resistance` are not syncable, so a client never sees them.
+2. The move packets of the mob do not change their form. A client without local authority for the
+   mob does not simulate the motion of the mob from its attributes. It moves the mob to the
+   positions of the packets (TRK-UPD-001 of `entity-tracking.md`).
+3. The client reads the attributes of a mob for its motion only when it has local authority for
+   the mob. An example is a ride in which its player controls the mob (section 12).
+
+Thus a viewer sees a change of the step height or of the speed of a mob only in the positions of
+the server.
+
 ## 7. Player input, jump, sneak and flight
 
 **PHY-INP-001** (`source_suggested`, client agreement, confidence: medium). The client makes the
@@ -1134,7 +1288,7 @@ Here `i.x` is the sideways component and `i.z` is the forward component.
 
 **PHY-INP-003** (`source_suggested`, client agreement, confidence: medium). In step 4 of
 PHY-ORD-002, a living entity that is not a player multiplies its sideways and forward input by
-`0.98F`. Its AI then can set new values.
+`0.98F`. Its AI then can set new values. PHY-INP-026 states the ticks in which this decay occurs.
 
 **PHY-INP-004** (`source_suggested`, client agreement, confidence: medium). A living entity has a
 jump delay. The jump delay decreases by 1 in step 9 of PHY-ORD-001 and step 3 of PHY-ORD-002, when
@@ -1192,8 +1346,10 @@ sprint state when all these conditions are true:
 
 - the sprint state is off, and the forward value of the input is more than `1.0E-5F`;
 - the player does not have the effect `blindness`;
-- the food level is more than 6, or the player has the fly permission. HNG-NET-004 of
-  `hunger.md` states the food level before the first `set_health`;
+- when the player is not a passenger: the food level is more than 6, or the player has the fly
+  permission. HNG-NET-004 of `hunger.md` states the food level before the first `set_health`;
+- when the player is a passenger: the vehicle is a `camel` or a `camel_husk`, and the client has
+  local authority for the vehicle. The food level does not count;
 - the player is not in shallow water, unless the flight state is on;
 - the player does not use an item that slows it;
 - the player is not in elytra flight and does not crouch or crawl, unless its eyes are in water;
@@ -1203,9 +1359,13 @@ sprint state when all these conditions are true:
 **PHY-INP-009** (`source_suggested`, client agreement, confidence: medium). The client stops the
 sprint state of a player on land in each of these cases:
 
-- a condition of PHY-INP-008 about effects, food and water is false;
+- a condition of PHY-INP-008 about effects, food, the vehicle and water is false;
 - the forward value is not more than `1.0E-5F`;
 - the horizontal collision flag is true and the minor collision flag is false.
+
+An item use does not stop the sprint state. An item use that slows the player only blocks the
+start (PHY-INP-008) and resets the sprint timer (PHY-INP-017). Thus a player who sprints and then
+starts to eat keeps the sprint state, and moves with the item multiplier of PHY-INP-001 step 4.
 
 The client sends each change of the sprint state to the server.
 
@@ -1319,7 +1479,7 @@ sprint state of its player only in step 6 of PHY-ORD-001, and in an attack (belo
 1. Let `fwd0` be true when the forward value of the previous tick was more than `1.0E-5F`. Let
    `shift0` be the shift key of the previous tick.
 2. Set the sprint timer to 0 when `shift0` is on or the back key is down. Also set it to 0 when
-   an item use slows the player (PHY-INP-019).
+   an item use slows the player (PHY-INP-019) and the player is not a passenger.
 3. Examine the start conditions of PHY-INP-008 without the last condition. If they are false, go to
    step 6.
 4. If `fwd0` is false and the sprint timer is more than 0, start the sprint state. If `fwd0` is
@@ -1366,8 +1526,8 @@ state. PHY-INP-001 step 4 applies the multiplier when the player is not a passen
 **PHY-INP-020** (`source_suggested`, client agreement, confidence: medium). The movement input of
 a living entity that is not a player decays in this way:
 
-1. At the start of each AI step, the entity multiplies its sideways and forward input by `0.98F`
-   (PHY-INP-003). The vertical input does not decay.
+1. At the start of step 4 of PHY-ORD-002, the entity multiplies its sideways and forward input by
+   `0.98F` (PHY-INP-003, PHY-INP-026). The vertical input does not decay.
 2. The AI then can set new values. A move control without a move target sets the forward input to
    exactly 0. It sets the sideways input only for a side step.
 3. A value that only decays never reaches exactly zero. The f32 product stops at a small
@@ -1377,6 +1537,38 @@ a living entity that is not a player decays in this way:
 
 The input is not in the saved data of the entity and the server does not send it. Thus its value
 below the limit of step 4 is not observable.
+
+**PHY-INP-026** (`source_suggested`, semantic, confidence: medium). The decay of PHY-INP-003 is a
+step of the tick of the entity. It is not a step of the AI. It occurs one time in each tick in
+which the entity ticks (PHY-ORD-011). It also occurs in these ticks:
+
+- a tick of a mob with `NoAI` true (PHY-ORD-016);
+- a tick in which the travel gate of the entity is closed (PHY-ORD-009);
+- a tick in which the AI of the mob computes no new decision (AIT-CDN-001).
+
+In the first two cases, no AI sets the input after the decay, and no travel step reads it. The
+input keeps the decayed value to the next tick.
+
+In a tick in which the entity does not tick, the input does not decay. Examples are a tick in
+which the chunk of the entity does not tick entities, and a tick that the tick command freezes.
+The input then keeps its value. PHY-SKIP-007 permits a skip of the physics part that keeps an input
+below the limit of PHY-INP-020. PHY-ORD-019 states the input of an entity in the dying state.
+
+Let a mob have the sideways input `x` at the end of a tick, after a side step of its move control.
+Let its AI set no new sideways input after that tick (PHY-INP-020, step 2). The next travel step of
+the mob then reads this sideways input:
+
+| Ticks between the side step and the next travel step | Sideways input of that travel step |
+|-------------------------------------------------------|------------------------------------|
+| none | `x × 0.98F` |
+| `n` ticks with `NoAI` true, then `NoAI` changes to false | `x`, multiplied `n + 1` times by `0.98F` |
+| `n` ticks that the tick command freezes | `x × 0.98F` |
+| `n` ticks in which the chunk of the mob does not tick entities | `x × 0.98F` |
+
+Each multiplication is in f32. The position of the mob after that travel step and its save field
+`Motion` show the input.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 **PHY-INP-021** (`source_suggested`, client agreement, confidence: medium). A block state causes
 suffocation (PHY-INP-011) in these cases:
@@ -1492,6 +1684,50 @@ Postconditions:
 - After a change of the game mode from spectator to creative and back, the flight speed is
   `0.05F` with a vanilla server. Also, the creative flight does not get the speed of the wheel.
 
+**PHY-INP-024** (`source_suggested`, semantic, confidence: medium). The `use_effects` component of
+an item gives the item multiplier and the sprint permission of PHY-INP-019. In vanilla, only the
+seven spears give a value: `can_sprint` true and `speed_multiplier` `1.0`. Each other item has the
+defaults. Thus a spear use does not slow the player and does not block the sprint state, and each
+other item use does both. The item corpus (`assets/mcrs/item_definition/`) gives the component of
+each item.
+
+**PHY-INP-025** (`source_suggested`, client agreement, confidence: medium). A server changes the
+motion of a player on its own client through these values, among others. The game mode, the
+vehicle and the tick state also change it. Each value of the table acts through the rule that the
+table names:
+
+| Value | Packet | Rule |
+|-------|--------|------|
+| an attribute of PHY-ATT-001 | `update_attributes` (ATR-NET-003 of `attributes.md`) | PHY-ATT-001 |
+| an effect of PHY-ATT-004 | `update_mob_effect` (EFX-NET-002 of `status-effects.md`) | PHY-ATT-004 |
+| the `use_effects` component of the used item | the packets that set the item of a slot | PHY-INP-019, PHY-INP-024 |
+| the food level | `set_health` (`hunger.md`) | PHY-INP-008 |
+| the fly permission, the flight state and the flight speed | `player_abilities` (MVC-PKT-024 of `movement-checks.md`) | PHY-INP-013 to PHY-INP-015 |
+| the position and the velocity | the teleport and the impulse packets (section 11.3) | section 11.3 |
+| the sprint state, the item use and the pose | `set_entity_data` for the own player | the list below |
+
+The client applies `set_entity_data` to its own player when it handles the packet:
+
+1. The sprint bit of the shared flags sets the sprint state that PHY-INP-005, PHY-INP-007 and
+   PHY-INP-017 read. It does not add or remove the sprint modifier (PHY-INP-006). In the next tick,
+   the stop conditions of PHY-INP-009 apply to that state. A state that changes there goes to the
+   server as a `player_command`.
+2. The item use bit of the living flags starts or stops an item use (PHY-INP-019).
+3. The pose entry sets the pose and the dimensions until the end of the next tick. Then the client
+   selects the pose again (PHY-BOX-006).
+
+These values are not levers of the server:
+
+1. The crouch state and the jump input. The client sets them in each tick from its keys
+   (PHY-INP-001, PHY-INP-010).
+2. The walking speed of `player_abilities`. It changes only the field of view (`client-camera.md`).
+   The walk speed is the attribute `movement_speed`. When the server loads a player, the base of
+   `movement_speed` becomes the value `walkSpeed` of the saved abilities (`persistence.md`).
+
+The server accepts the actions start sprint and stop sprint of `player_command` with no test of
+the conditions of PHY-INP-008. Thus the sprint modifier on the server follows the packets of the
+client. A jump with the sprint state on adds the exhaustion of HNG-EXH-003 of `hunger.md`.
+
 ## 8. Fall distance
 
 **PHY-FALL-001** (`source_suggested`, client agreement, confidence: medium). The side with local
@@ -1584,9 +1820,11 @@ authority, a living entity that is not a player does these steps in one tick:
 1. Keep the old position and rotation.
 2. Do the base entity tick.
 3. Decrease the jump delay. Set small velocity components to zero (PHY-GRV-008).
-4. Multiply the input by `0.98F` (PHY-INP-003). Run the AI, which can set the input, the jump input
+4. Multiply the input by `0.98F` (PHY-INP-003), also when the AI does not run (PHY-INP-026). Run
+   the AI, which can set the input, the jump input
    and the speed. When the travel gate of the entity type is closed (PHY-ORD-009), the entity
-   does not do the travel step. PHY-ORD-016 states the tick of a mob with `NoAI` true.
+   does not do the travel step. PHY-ORD-016 states the tick of a mob with `NoAI` true, and
+   PHY-ORD-019 states the tick of a mob in the dying state.
 5. Jump (PHY-INP-004).
 6. If the effect `slow_falling` or `levitation` is active, set the fall distance to 0.
 7. Do the travel step of its category (PHY-ORD-004 or the table of PHY-ORD-005).
@@ -1621,6 +1859,8 @@ the server, it does these steps of PHY-ORD-002 in each tick:
 - steps 1 and 2: it keeps the old position, and it does the base entity tick;
 - step 3: the jump delay decreases, and the small velocity components change to zero
   (PHY-GRV-008);
+- step 4, the decay only: the sideways and forward input decay (PHY-INP-026). The vertical input
+  keeps its value;
 - step 6: an effect `slow_falling` or `levitation` sets the fall distance to 0;
 - step 8: it applies the block effects, as in step 14 of PHY-ORD-001. The path of the blocks
   inside the box goes from the old position to the position;
@@ -1628,9 +1868,10 @@ the server, it does these steps of PHY-ORD-002 in each tick:
 
 It does not do these steps:
 
-- step 4: the AI does not run. No rule sets the input or the jump input, so step 5 gives no jump;
+- step 4, the AI: the AI does not run. No rule sets the input or the jump input, so step 5 gives
+  no jump;
 - step 7: the travel step. Thus there is no input acceleration, no move procedure, no gravity and
-  no drag.
+  no drag. The input has no effect on the motion.
 
 The mob does not fall, and it does not move by its velocity. The move procedure does not run, so
 the five result flags keep their values (PHY-ORD-017). An external impulse still changes the
@@ -1639,10 +1880,15 @@ velocity, for example a knockback (`entity-damage.md`, DMG-KB-001) or the push o
 field `Motion` and the `set_entity_motion` packets show that velocity.
 
 When the field `NoAI` changes to false, the next travel step of the mob starts from the kept
-velocity. The ride of a mob that a player controls is out of scope (section 12).
+velocity. In that tick, the kept input decays again, and then the AI can set new values
+(PHY-INP-026). The ride of a mob that a player controls is out of scope (section 12).
+
+This rule does not apply to a mob in the dying state. PHY-ORD-019 states its tick, also with
+`NoAI` true.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
-ATK-E9 of `player-attack.md`. The push and the last paragraph come from the reference alone.
+ATK-E9 of `player-attack.md`. The decay of step 4, the push and the last paragraph come from the
+reference alone.
 
 **PHY-ORD-017** The on-ground flag of a new entity is the value of the save field `OnGround`. When
 the data has no such field, the flag is false. This applies to each way of birth, for example a
@@ -1661,12 +1907,53 @@ block, with the velocity zero and no input, has these values:
 
 The value `-0.0784000015258789` is `-0.08 × 0.98F` in f64 (PHY-ORD-004). A mob with AI in the
 air gets the flag true in the tick of the move that collides below. A mob with `NoAI` true keeps
-the flag of its birth, because it does no move procedure (PHY-ORD-016). A move of another mover
-kind, for example the push of a piston, can change it. That move is out of scope.
+the flag of its birth, because it does no move procedure (PHY-ORD-016). In the dying state, it
+does the move procedure (PHY-ORD-019). A move of another mover kind, for example the push of a
+piston, can change it. That move is out of scope.
 
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
 ATK-E9 of `player-attack.md`. The rule of an entity type and the move of a piston come from the
 reference alone.
+
+**PHY-ORD-019** This rule applies to a living entity in the dying state (`entity-damage.md`,
+DMG-DTH-004) that is not a player. Until its removal, the entity does the steps of PHY-ORD-002 in
+each tick, with these changes:
+
+1. Step 2: the base entity tick increases the death time (DMG-DTH-003). In the tick in which the
+   death time reaches 20, the server removes the entity in this step. The entity does no other
+   step in that tick.
+2. Step 4: the AI does not run: no goal, no navigation, no move control, no look control and no
+   jump control. The input of the entity is 0 on each axis, and the jump input is false. The
+   travel step of item 4 reads this input, also for the vertical axis. No observer sees the
+   stored input of a dying entity, because the dying state ends only with the removal
+   (DMG-DTH-001, DMG-DTH-003). Thus an implementation can set the stored input to 0 or keep it.
+3. Step 5: the jump input is false, so the jump delay changes to 0 and the entity does not jump.
+4. Step 7: the entity does the travel step of PHY-ORD-004, after the model selection of
+   PHY-ORD-003. This applies also when its travel gate is closed (PHY-ORD-016) and to a type of
+   the flier category. The
+   gravity is the value of the `gravity` attribute, also when the `NoGravity` flag is set
+   (PHY-GRV-001). The drags are the drags of the row of the type in PHY-ORD-005. A type of the
+   flier category takes the drags of the walker row. Thus each dying entity falls.
+5. Steps 8 and 9 occur as in PHY-ORD-002.
+
+The dying state does not change the `NoGravity` flag and the `NoAI` flag. A save and `/data get`
+show their values. PHY-DEV-016 records the difference from the reference.
+
+The AI does not change the yaw and the head yaw. The rotation of the body still follows the head
+(`mob-goals.md`, GOAL-CTL-006).
+
+Postconditions, for an entity in the air at rest, with the default gravity and no effect, from the
+start of the dying state:
+
+- A dead `cow` falls as a living `pig` falls: `v.y` is `-0.0784000015258789` after one tick and
+  `-0.1552320045166016` after two ticks.
+- A dead `allay` and a dead `pig` with `NoAI` true have the same `v.y` as the dead `cow`.
+- A dead `bee` has `v.y` `-0.0728000020980835` after one tick and `-0.13904800591659552` after two
+  ticks, also when its `NoGravity` flag is set. Its vertical air drag is `0.91F` (PHY-GRV-005).
+
+Provenance: `source_suggested_black_box_confirmed` for steps 1, 3 and 5, `design` for steps 2
+and 4. Kind: semantic; deviation for steps 2 and 4 (PHY-DEV-016). Confidence: medium.
+Experiment: PHY-E1 for the dead `cow`. The rule for the rotation comes from the reference alone.
 
 ### 9.3 Entity categories
 
@@ -1823,8 +2110,8 @@ before its own tick in the same server tick. The exact-parity mode does not use 
 PHY-DEV-003.
 
 **PHY-ORD-018** The action of a client packet takes effect when the server handles that packet, in
-the packet phase. An attack, a block break, a block place, a click in a container and a command are
-such actions. The server handles the packets of one packet phase one after the other, in the order
+the packet phase. An attack, a block break, a block place and a click in a container are such
+actions. The server handles the packets of one packet phase one after the other, in the order
 of their arrival:
 
 - The packets of one connection come in the order in which the client sent them.
@@ -1844,11 +2131,16 @@ this order from the jitter of the arrival times, so it is not a deviation. A pla
 the order of arrival between connections. Thus a differential test does not compare a result that
 depends on that order.
 
-A command that a client sends runs in the order of its packet, as each other action does
-(PHY-DEV-015).
+A command that a client sends has another place. Let a packet phase handle the packets that
+arrived after the previous packet phase. The commands of the clients that arrived in the same
+interval run before these packets, in the order of their arrival. A command of the remote console
+has the same place. Thus a command can run before an earlier packet of the same client.
 
-Provenance: `source_suggested` for the order of the packets, `design` for the order of two packets
-with no order of arrival. Kind: semantic for the order of one connection, unspecified for the order
+Example: a client sends an attack on a mob, and then `damage` on the same mob, in one interval.
+The `damage` hit applies first.
+
+Provenance: `source_suggested` for the order of the packets and for the place of a command,
+`design` for the order of two packets with no order of arrival. Kind: semantic for the order of one connection, unspecified for the order
 between connections; deviation (`player-attack.md`, ATK-DEV-006). Confidence: high.
 
 **PHY-ORD-011** (`source_suggested`, semantic, confidence: medium). In the pass of step 4 of
@@ -2454,6 +2746,33 @@ that explosion. For the exact-parity mode, it must take the 1352 random values f
 of the rays. In the semantic mode, it can take each value from a stream. The stream is a function
 of the explosion and of the number of the ray. PHY-DEV-010 records this case.
 
+### 9.8 Experiments
+
+The experiment PHY-E1 ran in `tools/mcrs_minecraft_probe/scenarios/movement_effects.json` and
+produced `tools/mcrs_minecraft_probe/traces/movement_effects.json`. The world is flat and
+peaceful, and the game rule `spawn_mobs` is false. The player is a spectator below the mobs. The
+tick is frozen, and each step advances it by the given count of ticks.
+
+- **PHY-E1** (gravity, `levitation`, `slow_falling` and the dying state in the air):
+  1. Summon these mobs at `y = -40`, 20 blocks above the ground, each at rest (`summon`):
+     - a `pig` with no effect;
+     - a `pig` with `levitation` 0;
+     - a `pig` with `slow_falling`;
+     - a `pig` with `NoGravity` true and `levitation` 0;
+     - a `cow`, and then kill it;
+     - an `allay`, and then kill it.
+  2. Advance one tick. Read `Motion[1]` of each mob, `Pos[1]` of the allay and `DeathTime` of the
+     cow (`t1`). Do this step again (`t2`).
+  3. Advance eight ticks. Read `Pos[1]` and `DeathTime` of the cow and the allay (`t10`).
+  - Result (step 2): `v.y` of the pig with no effect and of the dead cow is
+    `-0.0784000015258789`, then `-0.1552320045166016`. `v.y` of both pigs with `levitation` is
+    `0.009800000190734865`, then `0.017483200489807137`. `v.y` of the pig with `slow_falling` is
+    `-0.009800000190734863`, then `-0.0194040005645752`. `v.y` of the dead allay is 0, and its `y`
+    stays -40. The death time of the cow is 1 after the first tick.
+  - Result (step 3): the death time of the cow and the allay is 10. The cow is at
+    `y = -43.346270382411404`. The allay stays at `y = -40`.
+  - The results of the dead allay show the reference. In mcrs, the dead allay falls (PHY-DEV-016).
+
 ## 10. Invariants
 
 An implementation and a test can check these properties. Each property holds for one call of the
@@ -2587,11 +2906,13 @@ use it:
 - for a player: the shift key state, the sprint state, the flight state and the crouch state;
 - for a player: the keys of the last `player_input` packet, the flight speed and the fly
   permission;
-- the attributes of sections 2 to 7: `gravity`, `step_height`, `movement_speed`, `jump_strength`,
-  `scale`, `sneaking_speed`, `movement_efficiency`, `bounciness`, `friction_modifier`,
-  `air_drag_modifier`;
-- the effects `slow_falling`, `levitation`, `jump_boost`, `weaving` and `blindness`, with their
-  amplifiers;
+- the attributes of PHY-ATT-001: `gravity`, `step_height`, `movement_speed`, `flying_speed`,
+  `jump_strength`, `scale`, `sneaking_speed`, `movement_efficiency`, `bounciness`,
+  `friction_modifier`, `air_drag_modifier`, `safe_fall_distance` and `fall_damage_multiplier`;
+- the effects of PHY-ATT-004: `speed`, `slowness`, `slow_falling`, `levitation`, `jump_boost`,
+  `weaving`, `blindness` and `freezing`, with their amplifiers;
+- for a mob: the mob speed, the vertical input and the `NoGravity` flag that its AI wrote
+  (PHY-ATT-002);
 - the external impulses of the tick (PHY-SRV-006).
 
 **PHY-SRV-006** (`source_suggested`, semantic, confidence: medium). A caller must also be able to
@@ -2855,6 +3176,10 @@ between server-simulated entities. An implementation can compute the push in thi
 
 1. Each entity `E` finds its neighbours. A neighbour is an entity whose box intersects the box of
    `E`. Both boxes are the boxes at the start of the tick.
+
+   In this rule, the start of the tick is the state before the first entity of the pass ticks. It
+   comes after the packet phase and after each command of the tick (`entity-damage.md`,
+   DMG-ORD-004). For a player, it is the state of PHY-CMP-021.
 2. For each neighbour `O`, count the directions that apply: `O` pushes `E`, and `E` pushes `O`. Each
    direction uses the conditions of PHY-PSH-002 to PHY-PSH-004 with the values at the start of the
    tick.
@@ -2951,9 +3276,20 @@ writes in this order:
 3. the write tick: the tick in which the writer added the write, from the earliest;
 4. the sequence: the order in which one writer added its writes to one target in one tick.
 
-Thus the order does not depend on the thread count or the task split. A write of
-tick `T` changes the target before the server sends the changes of tick `T`. The tick of the target
-in tick `T` does not see the write. The next tick of the target sees it. `entity-damage.md`,
+Thus the order does not depend on the thread count or the task split. The result of the apply
+step must be the result of this order. Some writes read and change only their target, for example
+a knockback. Such a write holds as values each input from another entity, for example the
+position of the attacker. For such writes, only the order on the same target is visible. They can
+apply in each order across targets, if steps 2 to 4 keep their order on each target.
+
+A hit is not such a write, so the hits apply in the full order:
+
+- A crowd hit on one target leaves out the deaths of lower order keys in the same apply step
+  (`entity-damage.md`, DMG-CRW-002).
+- A user of the library reads the hit reports and the death events in this order.
+
+A write of tick `T` changes the target before the server sends the changes of tick `T`. The tick
+of the target in tick `T` does not see the write. The next tick of the target sees it. `entity-damage.md`,
 DMG-ORD-001, states the place of a hit.
 
 The apply step of a tick must contain each write of that tick.
@@ -3210,7 +3546,8 @@ of an entity. Thus this document keeps these rules too.
 
 The rules PHY-CMP-006, PHY-CMP-008, PHY-CMP-009, PHY-CMP-012, PHY-CMP-014 to PHY-CMP-022 permit
 the deviations of this section for server-simulated entities. An implementation that uses one of them must state it.
-PHY-DEV-015 is different: it is a deviation of the packet phase, and each implementation has it.
+PHY-DEV-016 is different: each implementation has it. It is a deviation of the tick of a dying
+entity.
 
 ### PHY-DEV-001: Tolerance for server-simulated motion
 
@@ -3393,20 +3730,29 @@ PHY-DEV-015 is different: it is a deviation of the packet phase, and each implem
   `1.0E-6 / (1 - 0.98)`, `5.0E-5` block. This is less than the unit of `1/4096` block.
 - **Test:** a differential test compares `v.x` and `v.z` of an item on the ground within `1.0E-6`.
 
-### PHY-DEV-015: A command of a client runs in the order of its packet
+### PHY-DEV-016: A dead body falls
 
-- **Rule:** PHY-ORD-018.
-- **Reference:** the server runs the commands of the clients between two ticks, before the other
-  packets of the next packet phase. Thus a command can run before an earlier packet of the same
-  client. A command of the remote console has the same place.
-- **Reason:** the packets of one connection keep the order in which the client sent them. A player
-  expects the order of the own actions, and one order for all packets is simpler.
-- **Visible to the client:** yes, only when one client sends a command after another packet in the
-  same tick. Example: an attack on a mob, and then `damage` on the same mob. The reference runs the
-  command first. A player needs two inputs in one tick to do this.
+- **Rule:** PHY-ORD-019, steps 2 and 4.
+- **Reference:** a dying entity multiplies its input by `0.98F` and then sets the sideways input,
+  the forward input and the jump input to 0. The vertical input and the mob speed keep the values
+  of its last AI step. The entity does the travel step of its category only when its travel gate
+  is open. The `NoGravity` flag sets its gravity to 0. Thus these dead bodies do not fall:
+  - a dead `bee`, `parrot` or `wither` whose flying move control set the `NoGravity` flag. It
+    floats, and its last vertical input moves it up or down until its removal;
+  - a dead `allay`, `ghast`, `phantom` or `happy_ghast`, because the travel step of the flier
+    category has no gravity. Experiment PHY-E1 shows a dead `allay` at rest that keeps `v.y` 0
+    and its `y` for 10 ticks;
+  - a dead mob with `NoAI` true, because it does no travel step;
+  - a dead mob whose `NoGravity` flag a command set.
+- **Reason:** a dead body that hangs in the air looks like a defect to a player. One rule for each
+  dying entity also needs fewer cases than the rules of the reference.
+- **Visible to the client:** yes. Each dead body of the list above falls in the 20 ticks before
+  its removal, and the death animation of the client shows it at the new positions. Its death
+  particles appear at the position after the fall. A dead body that falls in the reference has the
+  same motion.
 - **Bug reference:** none.
-- **Test:** a differential test does not send a command and another packet of one client in one
-  tick.
+- **Test:** a differential test does not compare the position and the velocity of a dying entity
+  of the list above.
 
 ### Known vanilla quirks
 

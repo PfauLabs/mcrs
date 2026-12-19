@@ -32,7 +32,7 @@ mcrs_minecraft_item_stack = { workspace = true, features = ["bevy"] }
 bevy_time.workspace = true
 bytes.workspace = true
 mcrs_minecraft_core.workspace = true
-mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_stack_saved.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

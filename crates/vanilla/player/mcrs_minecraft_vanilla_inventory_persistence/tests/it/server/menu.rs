@@ -5,8 +5,9 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_damage::InitialHealth;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
@@ -327,7 +328,9 @@ fn pld_dev_007_a_dead_player_gets_its_inventory_menu_and_no_other_menu() {
         },
     );
     let world = app.world_mut();
-    let player = world.spawn((Player, Owner(SESSION), Vitals::new(0.0))).id();
+    let player = world.spawn((Player, Owner(SESSION))).id();
+    spawn_health(world.commands().entity(player), InitialHealth::new(0.0));
+    world.flush();
     apply(world, player, &PersistedSnapshot::new());
     world.run_schedule(FixedUpdate);
     assert_eq!(

@@ -2,7 +2,6 @@
 
 extern crate alloc;
 
-mod grid_slot;
 mod mob_intent;
 mod motion_hold;
 mod motion_id;
@@ -12,7 +11,6 @@ mod motion_state;
 mod movers;
 mod step_outcome;
 
-pub use grid_slot::GridSlot;
 pub use mob_intent::MobIntent;
 pub use motion_hold::MotionHold;
 pub use motion_id::MotionId;

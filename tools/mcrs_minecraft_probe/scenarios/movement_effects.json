@@ -1,0 +1,57 @@
+{
+  "target": { "operators": ["moveffprobe"] },
+  "observe": { "swing": true },
+  "steps": [
+    { "id": "prepare_peaceful", "console": { "lines": ["difficulty peaceful", "gamerule spawn_mobs false"] } },
+    { "id": "join", "join": "moveffprobe" },
+    { "id": "prepare", "console": { "lines": ["kill @e[type=!minecraft:player]", "gamemode spectator moveffprobe", "tp moveffprobe 0.5 -45 0.5 0 0", "tick freeze"] } },
+    { "id": "sync", "sync_position": "moveffprobe" },
+    { "id": "summon", "console": { "lines": [
+      "summon minecraft:pig 4.5 -40 0.5 {UUID:[I;1,0,0,1]}",
+      "summon minecraft:pig 8.5 -40 0.5 {UUID:[I;1,0,0,2]}",
+      "summon minecraft:pig 12.5 -40 0.5 {UUID:[I;1,0,0,3]}",
+      "summon minecraft:pig 16.5 -40 0.5 {UUID:[I;1,0,0,4],NoGravity:1b}",
+      "summon minecraft:cow 20.5 -40 0.5 {UUID:[I;1,0,0,5]}",
+      "summon minecraft:allay 24.5 -40 0.5 {UUID:[I;1,0,0,6]}",
+      "effect give 00000001-0000-0000-0000-000000000002 minecraft:levitation 30 0 true",
+      "effect give 00000001-0000-0000-0000-000000000003 minecraft:slow_falling 30 0 true",
+      "effect give 00000001-0000-0000-0000-000000000004 minecraft:levitation 30 0 true",
+      "kill 00000001-0000-0000-0000-000000000005",
+      "kill 00000001-0000-0000-0000-000000000006"
+    ] } },
+    { "id": "t1", "sequence": { "steps": [
+      { "advance_ticks": { "ticks": 1 } },
+      { "console": { "lines": [
+        "data get entity 00000001-0000-0000-0000-000000000001 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000002 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000003 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000004 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000005 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000006 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000006 Pos[1]",
+        "data get entity 00000001-0000-0000-0000-000000000005 DeathTime"
+      ] } }
+    ] } },
+    { "id": "t2", "sequence": { "steps": [
+      { "advance_ticks": { "ticks": 1 } },
+      { "console": { "lines": [
+        "data get entity 00000001-0000-0000-0000-000000000001 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000002 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000003 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000004 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000005 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000006 Motion[1]",
+        "data get entity 00000001-0000-0000-0000-000000000006 Pos[1]"
+      ] } }
+    ] } },
+    { "id": "t10", "sequence": { "steps": [
+      { "advance_ticks": { "ticks": 8 } },
+      { "console": { "lines": [
+        "data get entity 00000001-0000-0000-0000-000000000005 Pos[1]",
+        "data get entity 00000001-0000-0000-0000-000000000005 DeathTime",
+        "data get entity 00000001-0000-0000-0000-000000000006 Pos[1]",
+        "data get entity 00000001-0000-0000-0000-000000000006 DeathTime"
+      ] } }
+    ] } }
+  ]
+}

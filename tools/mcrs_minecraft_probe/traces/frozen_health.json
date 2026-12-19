@@ -1,0 +1,713 @@
+{
+  "version": {
+    "name": "26.4",
+    "protocol": 778
+  },
+  "steps": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "The difficulty did not change; it is already set to Easy",
+            "Game rule spawn_mobs is now set to false",
+            "Game rule natural_health_regeneration is now set to false"
+          ]
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "join_alice",
+      "observed": "joined",
+      "animates": []
+    },
+    {
+      "id": "join_bob",
+      "observed": "joined",
+      "animates": []
+    },
+    {
+      "id": "place",
+      "observed": {
+        "console": {
+          "output": [
+            "No entity was found",
+            "Set frzalice's game mode to Creative Mode",
+            "Teleported frzalice to 0.500000, -60.000000, 4.500000",
+            "Teleported frzbob to 0.500000, -60.000000, 0.500000",
+            "Summoned new Pig",
+            "The game is frozen"
+          ],
+          "chat": [
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "gameMode.changed",
+                "with": [
+                  {
+                    "translate": "gameMode.creative"
+                  }
+                ]
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "frzalice",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzalice "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            15242635,
+                            1855733636,
+                            -2025269184,
+                            -1875649262
+                          ],
+                          "name": "frzalice"
+                        },
+                        "insertion": "frzalice"
+                      },
+                      {
+                        "translate": "gameMode.creative"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "frzalice",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzalice "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            15242635,
+                            1855733636,
+                            -2025269184,
+                            -1875649262
+                          ],
+                          "name": "frzalice"
+                        },
+                        "insertion": "frzalice"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "4.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.tick.status.frozen"
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.gamemode.success.other",
+                    "with": [
+                      {
+                        "text": "frzalice",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzalice "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            15242635,
+                            1855733636,
+                            -2025269184,
+                            -1875649262
+                          ],
+                          "name": "frzalice"
+                        },
+                        "insertion": "frzalice"
+                      },
+                      {
+                        "translate": "gameMode.creative"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "frzalice",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzalice "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            15242635,
+                            1855733636,
+                            -2025269184,
+                            -1875649262
+                          ],
+                          "name": "frzalice"
+                        },
+                        "insertion": "frzalice"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "4.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.teleport.success.location.single",
+                    "with": [
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      },
+                      "0.500000",
+                      "-60.000000",
+                      "0.500000"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.tick.status.frozen"
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "sync_alice",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "sync_bob",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "settle",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "hit1",
+      "observed": {
+        "console": {
+          "output": [
+            "Applied 2.0 damage to frzbob",
+            "Applied 2.0 damage to Pig",
+            "frzbob has the following entity data: 18.0f",
+            "frzbob has the following entity data: 10s",
+            "Pig has the following entity data: 8.0f",
+            "Pig has the following entity data: 10s"
+          ],
+          "chat": [
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "translate": "entity.minecraft.pig",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          }
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "frozen_wait",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "hit2",
+      "observed": {
+        "console": {
+          "output": [
+            "frzbob has the following entity data: 0s",
+            "Pig has the following entity data: 10s",
+            "Applied 2.0 damage to frzbob",
+            "Target is invulnerable to the given damage type",
+            "frzbob has the following entity data: 16.0f",
+            "Pig has the following entity data: 8.0f"
+          ],
+          "chat": [
+            {
+              "client": "frzalice",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "frzbob",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.damage.success",
+                    "with": [
+                      2.0,
+                      {
+                        "text": "frzbob",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell frzbob "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            2072980516,
+                            -226279808,
+                            -1520499223,
+                            -611364159
+                          ],
+                          "name": "frzbob"
+                        },
+                        "insertion": "frzbob"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "kill_and_await",
+      "observed": {
+        "sent": {
+          "disconnects": [],
+          "console_output": [
+            "frzbob was killed",
+            "Killed frzbob",
+            "Killed Pig"
+          ]
+        }
+      },
+      "animates": [],
+      "checkpoints": [
+        {
+          "packet": {
+            "client": "frzalice",
+            "packet": {
+              "remove_entity": {
+                "subject": "frzbob"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "frozen_wait2",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      },
+      "animates": []
+    },
+    {
+      "id": "after_death",
+      "observed": {
+        "console": {
+          "output": [
+            "Pig has the following entity data: 0s",
+            "Pig has the following entity data: 0.0f"
+          ]
+        }
+      },
+      "animates": []
+    }
+  ]
+}

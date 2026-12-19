@@ -27,7 +27,7 @@ current path, and its own issue decides who writes it.
 | Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014); the colliders of a group step in UUID order (PHY-CMP-018) | §3.6 |
 | Order key | the persisted UUID of PHY-CMP-013, never the network id | §4 |
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
-| Writes and claims | queue entries from per-thread queues; one serial system applies them in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); writes in the one apply step after the pass of the same tick (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
+| Writes and claims | queue entries from per-thread queues; one serial system applies the hits in the order (`EntityUuid` of the target, `WriterKey`, write tick, sequence); a write that reads and changes only its target sorts for each target by (entity, order), in each order across targets; writes in the one apply step after the pass of the same tick (PHY-CMP-015), claims after the block domain (PHY-CMP-017) | §3.7 |
 | Frozen state | `BodyGrid` is one resource with one owner system (planned). The owner system updates the tiles of the movers, the spawns and the despawns before the pass. The pass reads the grid of the previous tick | §3.4 |
 | AI | eight reflexes in the hot tick; decisions in the AI step of each entity at the vanilla periods; a decision reads its own mob at the point of its AI step and the other entities at the start of the tick; a decision applies at once, in the same tick; proposals per component | §5 |
 | Data layout | every moving entity that is not a player (items, falling blocks, primed TNT, orbs, projectiles, mobs) is an ECS entity with components, which one parallel pass steps with a section window per entity; players are rows. Entity rows are deleted (planned: #1067) | §6, §6.9 |
@@ -76,7 +76,7 @@ All numbers are estimates from these assumptions and the kernel targets of the b
 | Blocks | end of the previous tick | PHY-CMP-009/010/011, PHY-DEV-003 | physics runs before every block write |
 | Push | start of tick, sum in key order | PHY-CMP-012, PHY-CMP-013, PHY-CMP-024, PHY-DEV-004 | a gather over the grid |
 | Crowd damage random value | a stream of (key, tick) | PHY-CMP-014, PHY-DEV-006 | no shared random source in the pass |
-| Writes to other entities | apply step after the pass of the same tick, in key order | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
+| Writes to other entities | apply step after the pass of the same tick; the hits in the full key order, a write that reads and changes only its target in the order on that target | PHY-CMP-015, PHY-DEV-005 | sorted queue (§3.7) |
 | Claims | once per tick after the block domain; `command < entity < block`; several grants to one winner in the order of the target keys | PHY-CMP-017 | binned arbitration (§3.7) |
 | Item phase | an offset 0–3 from the UUID | PHY-CMP-016, PHY-DEV-007 | planned |
 | Push cap | mutual top-`K`, only with `max_entity_cramming` 0 | PHY-CMP-019, PHY-DEV-008 | §3.3 |

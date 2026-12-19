@@ -13,14 +13,13 @@ use mcrs_minecraft_engine_entity_motion_state::Movers;
 use crate::CrowdCandidates;
 use crate::Expired;
 use crate::StirredTiles;
-use crate::body_grid_owner::own_body_grid;
+use crate::body_grid_rebuild::rebuild_body_grid;
+use crate::body_grid_rebuild::rebuild_pending;
 use crate::motion_collection::MoverQueues;
 use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_pending;
 use crate::motion_collection::step_effects_pending;
-use crate::regrids::Regrids;
-use crate::regrids::leave_grid;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MotionPassPlugin;
@@ -31,10 +30,8 @@ impl Plugin for MotionPassPlugin {
         app.init_resource::<Movers>();
         app.init_resource::<MoverQueues>();
         app.init_resource::<BodyGrid>();
-        app.init_resource::<Regrids>();
         app.init_resource::<CrowdCandidates>();
         app.init_resource::<Expired>();
-        app.add_observer(leave_grid);
         app.configure_sets(
             FixedUpdate,
             (MotionRelease, MotionSteps, MotionEffects)
@@ -44,7 +41,8 @@ impl Plugin for MotionPassPlugin {
         app.add_systems(
             FixedUpdate,
             (
-                own_body_grid
+                rebuild_body_grid
+                    .run_if(rebuild_pending)
                     .in_set(MotionPass)
                     .after(MotionRelease)
                     .before(MotionSteps),

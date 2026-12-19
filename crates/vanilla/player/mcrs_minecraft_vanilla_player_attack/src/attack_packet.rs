@@ -3,13 +3,14 @@ use bevy_ecs::{
     entity::Entity, message::MessageWriter, observer::On, query::AnyOf, query::Has, query::With,
     system::Query, system::Res, system::ResMut,
 };
+use glam::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_damage::{DamageSource, Hit, Vitals};
+use mcrs_minecraft_damage::{DamageSource, Hit, Knockback};
 use mcrs_minecraft_engine_block::eye_position;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_damage::{DamageRequest, PendingHits};
+use mcrs_minecraft_engine_damage::{Dying, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
@@ -50,13 +51,13 @@ type Attackers<'w, 's> = Query<
         &'static Transform,
         PlayerBody,
         Ref<'static, PlayerSprinting>,
-        Option<&'static Vitals>,
+        Has<Dying>,
         Has<UnloadedClient>,
     ),
 >;
 
 type PlayerTargets<'w, 's> =
-    Query<'w, 's, (&'static Transform, PlayerBody, Option<&'static Vitals>), With<Owner>>;
+    Query<'w, 's, (&'static Transform, PlayerBody, Has<Dying>), With<Owner>>;
 
 type OtherTargets<'w, 's> = Query<
     'w,
@@ -65,7 +66,7 @@ type OtherTargets<'w, 's> = Query<
         AnyOf<(&'static Appearance, &'static Mob)>,
         &'static MotionState,
         &'static MotionKind,
-        Option<&'static Vitals>,
+        Has<Dying>,
     ),
 >;
 
@@ -81,6 +82,7 @@ struct Target {
     entity: Entity,
     kind: EntityType,
     alive: bool,
+    position: DVec3,
     bounds: Aabb,
 }
 
@@ -98,10 +100,6 @@ fn target_class(kind: EntityType) -> TargetClass {
     }
 }
 
-fn is_alive(vitals: Option<&Vitals>) -> bool {
-    vitals.is_none_or(Vitals::is_alive)
-}
-
 fn find_target(
     id: i32,
     ids: &NetworkIds,
@@ -109,16 +107,17 @@ fn find_target(
     others: &OtherTargets,
 ) -> Option<Target> {
     let entity = ids.get(id)?;
-    if let Ok((transform, body, vitals)) = players.get(entity) {
+    if let Ok((transform, body, dying)) = players.get(entity) {
         let dimensions = body.dimensions();
         return Some(Target {
             entity,
             kind: EntityType::Player,
-            alive: is_alive(vitals),
+            alive: !dying,
+            position: transform.translation,
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
         });
     }
-    let ((appearance, mob), MotionState(state), MotionKind(row), vitals) =
+    let ((appearance, mob), MotionState(state), MotionKind(row), dying) =
         others.get(entity).ok()?;
     let kind = mob
         .map(|mob| mob.kind)
@@ -126,13 +125,23 @@ fn find_target(
     Some(Target {
         entity,
         kind: kind.entity_type,
-        alive: is_alive(vitals),
+        alive: !dying,
+        position: state.body.position,
         bounds: Aabb::of_body(
             state.body.position,
             row.dimensions.width,
             row.dimensions.height,
         ),
     })
+}
+
+fn attack_knockback(attributes: &AttributeInstances, sprint: bool) -> f32 {
+    let base = attributes.value(Attribute::AttackKnockback).unwrap_or(0.0) as f32 / 2.0;
+    if sprint {
+        base + SPRINT_KNOCKBACK
+    } else {
+        base
+    }
 }
 
 pub(crate) fn on_attack(
@@ -161,13 +170,13 @@ pub(crate) fn on_attack(
         transform,
         body,
         sprinting,
-        vitals,
+        dying,
         unloaded,
     )) = attackers.get_mut(attacker)
     else {
         return;
     };
-    if ignores_attacks(unloaded, mode, vitals) {
+    if ignores_attacks(unloaded, mode, dying) {
         return;
     }
     let Some(target) = ids
@@ -226,25 +235,23 @@ pub(crate) fn on_attack(
         direct: Some(*uuid),
     };
     source.by_creative_player = mode.0 == GameMode::Creative;
-    let sequence = u32::try_from(pending.len()).unwrap_or(u32::MAX);
-    pending.push(DamageRequest::new(
+    pending.push(
         target.entity,
-        Hit::new(amount, source),
+        target.position,
         WriterKey::Entity { key: *uuid },
         now,
-        sequence,
-    ));
-    let mut knockback = attributes.value(Attribute::AttackKnockback).unwrap_or(0.0) as f32 / 2.0;
-    if sprinting.0 && strength > FULL_STRENGTH {
-        knockback += SPRINT_KNOCKBACK;
-    }
+        Hit::new(amount, source),
+        None,
+    );
     knockbacks.0.push(AttackKnockback {
         attacker,
         attacker_uuid: *uuid,
         target: target.entity,
-        strength: knockback,
-        yaw: transform.rotation.yaw(),
-        position: transform.translation,
+        knockback: Knockback {
+            strength: attack_knockback(attributes, sprinting.0 && strength > FULL_STRENGTH),
+            yaw: transform.rotation.yaw(),
+            position: transform.translation,
+        },
         sprint_changed: sprinting.last_changed(),
     });
 }

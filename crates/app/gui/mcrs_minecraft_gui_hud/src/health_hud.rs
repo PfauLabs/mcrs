@@ -4,7 +4,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
@@ -48,7 +48,7 @@ impl Plugin for HealthHudPlugin {
                                 With<Player>,
                                 Or<(
                                     Changed<PlayerGameMode>,
-                                    Changed<Vitals>,
+                                    Changed<Health>,
                                     Changed<FoodLevel>,
                                     Changed<AttributeInstances>,
                                     Changed<HardcoreMode>,
@@ -57,7 +57,7 @@ impl Plugin for HealthHudPlugin {
                         )
                         .or_else(any_component_removed::<Player>)
                         .or_else(any_component_removed::<PlayerGameMode>)
-                        .or_else(any_component_removed::<Vitals>)
+                        .or_else(any_component_removed::<Health>)
                         .or_else(any_component_removed::<FoodLevel>)
                         .or_else(any_component_removed::<AttributeInstances>)
                         .or_else(any_component_removed::<HardcoreMode>),
@@ -101,7 +101,7 @@ fn draw_health_hud(
     player: Query<
         (
             &PlayerGameMode,
-            &Vitals,
+            &Health,
             &FoodLevel,
             Option<&AttributeInstances>,
             Option<&HardcoreMode>,
@@ -115,7 +115,7 @@ fn draw_health_hud(
     mut layer: Single<&mut GuiLayer, With<HealthLayer>>,
 ) {
     let mut out = layer.redraw();
-    let Ok((mode, vitals, food, attributes, hardcore)) = player.single() else {
+    let Ok((mode, health, food, attributes, hardcore)) = player.single() else {
         return;
     };
     if !matches!(mode.0, GameMode::Survival | GameMode::Adventure)
@@ -125,7 +125,7 @@ fn draw_health_hud(
         return;
     }
     let hearts = Hearts {
-        health: vitals.health,
+        health: health.state().health,
         max_health: attributes
             .and_then(|attributes| attributes.value(Attribute::MaxHealth))
             .unwrap_or(Attribute::MaxHealth.definition().default) as f32,
@@ -199,10 +199,10 @@ fn shakes(displayed_health: i32) -> bool {
     displayed_health <= SHAKE_HEALTH
 }
 
-fn hearts_shaking(players: Query<&Vitals, With<Player>>) -> bool {
+fn hearts_shaking(players: Query<&Health, With<Player>>) -> bool {
     players
         .iter()
-        .any(|vitals| shakes(displayed_health(vitals.health)))
+        .any(|health| shakes(displayed_health(health.state().health)))
 }
 
 fn shake(tick: u64, heart: i32) -> i32 {

@@ -153,6 +153,7 @@ impl AiBody {
         world: &BlockGoalWorld<'_, V>,
         tick: u64,
         sensed: Sensed<'_>,
+        steering: &mut Steering,
     ) -> Option<MobIntent> {
         let state = sensed.state;
         let living = state.living.filter(|_| sensed.is_alive())?;
@@ -175,23 +176,25 @@ impl AiBody {
             } else {
                 BodyFlags::NONE
             },
-            sideways: living.input.sideways,
-            speed: living.speed,
+            sideways: steering.input.sideways,
+            speed: steering.speed,
             movement_speed: living.attributes.movement_speed,
             feet_block_top: world.feet_top(BlockPos::from(position)),
         };
         let out = self.control.before_travel(&input);
         self.travelled = Some(input);
-        let intent = MobIntent {
-            steering: out.steering.map(|steering| Steering {
+        if let Some(set) = out.steering {
+            *steering = Steering {
                 input: MoveInput {
-                    sideways: steering.sideways,
-                    vertical: steering.vertical,
-                    forward: steering.forward,
+                    sideways: set.sideways,
+                    vertical: set.vertical,
+                    forward: set.forward,
                 },
-                jump: steering.jump,
-                speed: steering.speed,
-            }),
+                jump: set.jump,
+                speed: set.speed,
+            };
+        }
+        let intent = MobIntent {
             yaw: out.yaw,
             pitch: out.pitch,
             head_yaw: out.head_yaw.or(turned.map(|turned| turned.head_yaw)),

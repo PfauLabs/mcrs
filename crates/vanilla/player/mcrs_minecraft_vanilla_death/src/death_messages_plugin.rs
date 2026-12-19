@@ -4,8 +4,8 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_damage::Died;
-use mcrs_minecraft_engine_player_vitals::DeathMessage;
-use mcrs_minecraft_engine_player_vitals::PlayerDeathSet;
+use mcrs_minecraft_engine_player_death::DeathMessage;
+use mcrs_minecraft_engine_player_death::PlayerDeathSet;
 
 use crate::announce_deaths::announce_deaths;
 use crate::describe_player_deaths::describe_player_deaths;

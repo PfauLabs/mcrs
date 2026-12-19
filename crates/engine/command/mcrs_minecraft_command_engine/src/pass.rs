@@ -2,7 +2,7 @@ use crate::answer_suggestion::answer_suggestion;
 use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
 use crate::command_queue::{CommandQueue, QueuedLine};
-use crate::executor::{Deferred, DimExecutor, settle};
+use crate::executor::{Deferred, DimExecutor, has_health, settle};
 use crate::parse_line::{LineToParse, ParseSource, parse_line};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -15,9 +15,9 @@ use mcrs_command::{End, Limits, Resume, SourceLists, Stage};
 use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
 };
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers, SourceState};
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
@@ -47,7 +47,7 @@ type PlayerRow = (
     &'static Transform,
     &'static PlayerGameMode,
     PlayerBody,
-    Option<&'static Vitals>,
+    Option<&'static Health>,
 );
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -306,7 +306,7 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
         .get_or_insert_with(|| world.query_filtered::<PlayerRow, With<Player>>());
     let requests = world.get_resource::<DepartureRequests>();
     buffers.player_entries.clear();
-    for (entity, &Owner(session), profile, transform, mode, body, vitals) in players.iter(world) {
+    for (entity, &Owner(session), profile, transform, mode, body, health) in players.iter(world) {
         let dimension = requests
             .and_then(|requests| requests.destination(entity))
             .and_then(|key| dimensions.iter().position(|entry| entry.key == *key))
@@ -323,7 +323,7 @@ fn collect_targets(world: &mut World, buffers: &mut PassBuffers, here: Entity) {
             transform: *transform,
             mode: mode.0,
             dimensions: body.dimensions(),
-            has_health: vitals.is_none_or(Vitals::has_health),
+            has_health: has_health(health),
         });
     }
     if let Some(foreign) = world.get_resource::<ForeignPlayers>() {

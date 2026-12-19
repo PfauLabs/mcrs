@@ -6,7 +6,6 @@ use bevy_math::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_engine_connection::BridgeTelemetry;
@@ -20,8 +19,8 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::MobAttributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
+use mcrs_minecraft_engine_player_death::{DeathMessage, PlayerDeathSet};
 use mcrs_minecraft_engine_player_state::player_network_id;
-use mcrs_minecraft_engine_player_vitals::{DeathMessage, PlayerDeathSet};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
@@ -789,12 +788,13 @@ fn damage_and_kill_hit_the_source_player() {
     let (operator, _) = server.join(OPERATOR, "op");
     let mut viewer = Viewer::new();
     viewer.receive(server.ticks(operator, 2));
-    let player_vitals = |server: &mut PlayServer| {
+    let player_health = |server: &mut PlayServer| {
         let world = server.world();
-        *world
-            .query_filtered::<&Vitals, With<Player>>()
+        let player = world
+            .query_filtered::<Entity, With<Player>>()
             .single(world)
-            .expect("one player with vitals")
+            .expect("one player");
+        host_app::health_view(world, player).expect("the player has health")
     };
 
     assert_eq!(server.game_mode(operator), GameMode::Creative);
@@ -810,7 +810,7 @@ fn damage_and_kill_hit_the_source_player() {
         )
     );
     server.ticks(operator, 1);
-    assert_eq!(player_vitals(&mut server).health, 16.0);
+    assert_eq!(player_health(&mut server).health.health, 16.0);
 
     let (key, _) = run(&mut server, operator, &mut viewer, "gamemode creative");
     assert_eq!(key, "commands.gamemode.success.self");
@@ -818,12 +818,12 @@ fn damage_and_kill_hit_the_source_player() {
     let (key, _) = run(&mut server, operator, &mut viewer, "damage @s 6");
     assert_eq!(key, "commands.damage.invulnerable");
     server.ticks(operator, 1);
-    assert_eq!(player_vitals(&mut server).health, 16.0);
+    assert_eq!(player_health(&mut server).health.health, 16.0);
 
     let (key, _) = run(&mut server, operator, &mut viewer, "kill @s");
     assert_eq!(key, "commands.kill.success.single");
     server.ticks(operator, 1);
-    assert!(player_vitals(&mut server).death_time.is_some());
+    assert!(player_health(&mut server).death_time.is_some());
 }
 
 #[test]
@@ -1197,10 +1197,10 @@ fn assert_removed_after_death_and_shown_again(
         "a viewer that comes into range gets no spawn of the removed player"
     );
 
+    host_app::set_health(server.world(), target_player, 20.0);
     server
         .world()
         .entity_mut(target_player)
-        .insert(Vitals::new(20.0))
         .remove::<HiddenPlayer>();
     let raw = server.ticks_all(2);
     assert_eq!(
@@ -1294,8 +1294,8 @@ fn a_respawn_request_restores_a_dead_player_and_shows_it_again() {
         "PLD-NET-001: respawn, then the position, then the restored health"
     );
     assert_eq!(
-        *server.world().get::<Vitals>(player).unwrap(),
-        Vitals::new(20.0),
+        host_app::health_view(server.world(), player).unwrap(),
+        host_app::HealthView::alive(20.0),
         "PLD-RST-002: the respawned player is alive with its max health"
     );
     assert_eq!(

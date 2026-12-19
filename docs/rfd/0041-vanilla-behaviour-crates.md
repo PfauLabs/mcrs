@@ -118,7 +118,7 @@ type.
 | `OpList` | `engine_shared` | `engine_player` (3 files), `engine_server` (3 files), `engine_host`, `mcrs_minecraft_server`, `mcrs_minecraft_client` (`local_server.rs`), `mcrs` |
 | `GameRules` | `engine_world` | `engine_block`, `engine_physics`, `engine_player`, `engine_host`, `save`, four crates `vanilla_*` |
 | `TickPace` | `engine_world` | `engine_world` (`server_loop.rs`), `engine_block`, `engine_edge`, `engine_player`, `engine_host` |
-| `GameTime` | `engine_shared` | `engine_block`, `engine_columns`, `engine_player` (5 files), `engine_player_vitals`, `engine_host` |
+| `GameTime` | `engine_shared` | `engine_block`, `engine_columns`, `engine_player` (5 files), `engine_player_death`, `engine_host` |
 | `WorldClocks`, `AdvanceTime` | `environment`, layer 4 | `engine_host`, the client |
 | `Weather` | `engine_shared` | `engine_host` only: `server_state_host_plugin.rs` and `world_state.rs`, which saves it |
 | `ForcedColumns` | `vanilla_command` | none. No system reads the set. |

@@ -7,10 +7,11 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_enchantment::EnchantmentLevel;
 use mcrs_minecraft_enchantment::Enchantments;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
+use mcrs_minecraft_engine_damage::InitialHealth;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
@@ -264,7 +265,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
     struct Case {
         name: &'static str,
         game_mode: GameMode,
-        vitals: Option<Vitals>,
+        health: Option<f32>,
         packet: Packet,
         sent: Vec<&'static str>,
         cursor: Vec<(usize, Kind, u8)>,
@@ -273,7 +274,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a stale state id",
             game_mode: GameMode::Survival,
-            vitals: None,
+            health: None,
             packet: Packet::pick_up(0, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
             sent: vec!["content state 2"],
             cursor: vec![(0, STONE, 5)],
@@ -281,7 +282,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a wrong claim",
             game_mode: GameMode::Survival,
-            vitals: None,
+            health: None,
             packet: Packet::pick_up(1, HOTBAR_0)
                 .claiming(vec![(HOTBAR_0, claim(STONE, 5))], claim(STONE, 4)),
             sent: vec!["slot 36 empty state 2", "cursor 1x5"],
@@ -290,7 +291,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a spectator",
             game_mode: GameMode::Spectator,
-            vitals: None,
+            health: None,
             packet: Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
             sent: vec!["content state 2"],
             cursor: vec![],
@@ -298,7 +299,7 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         Case {
             name: "a dead player",
             game_mode: GameMode::Survival,
-            vitals: Some(Vitals::new(0.0)),
+            health: Some(0.0),
             packet: Packet::pick_up(1, HOTBAR_0).claiming(vec![(HOTBAR_0, None)], claim(STONE, 5)),
             sent: vec!["content state 2"],
             cursor: vec![],
@@ -311,8 +312,9 @@ fn itx_jav_004_a_click_that_the_client_got_wrong_is_corrected() {
         world
             .entity_mut(player)
             .insert(PlayerGameMode(case.game_mode));
-        if let Some(vitals) = case.vitals {
-            world.entity_mut(player).insert(vitals);
+        if let Some(health) = case.health {
+            spawn_health(world.commands().entity(player), InitialHealth::new(health));
+            world.flush();
         }
 
         click(world, player, case.packet);

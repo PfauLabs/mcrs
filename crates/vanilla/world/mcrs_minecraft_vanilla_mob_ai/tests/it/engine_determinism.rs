@@ -3,15 +3,13 @@ use std::hash::Hash;
 use std::hash::Hasher;
 
 use bevy_ecs::entity::Entity;
-use bevy_tasks::ComputeTaskPool;
-use bevy_tasks::TaskPoolBuilder;
 use glam::DVec3;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
-use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_engine_bus::GameTime;
-use mcrs_minecraft_engine_damage::DamageRequest;
+use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
+use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
@@ -25,10 +23,11 @@ use mcrs_minecraft_engine_mob_ai::AiPanicCauses;
 use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
 use mcrs_minecraft_engine_mob_ai::MobAiState;
 use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_health;
 use mcrs_minecraft_engine_physics::mob_row;
-use mcrs_minecraft_engine_physics::mob_vitals;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
@@ -78,15 +77,6 @@ fn positions() -> Vec<DVec3> {
         .collect()
 }
 
-fn use_threads(threads: usize) {
-    ComputeTaskPool::get_or_init(|| TaskPoolBuilder::new().num_threads(threads).build());
-    assert_eq!(
-        ComputeTaskPool::get().thread_num(),
-        threads,
-        "each test runs in its own process, so it sets the size of the pool"
-    );
-}
-
 struct Run {
     scene: TestScene,
     struck: Vec<Entity>,
@@ -131,8 +121,6 @@ impl Run {
                     MotionKind(row),
                     MotionId(EntityId(u64::from(index))),
                     MobIntent::default(),
-                    mob_vitals(&EntityTypeData::PIG),
-                    HitRecord::default(),
                     Mob {
                         kind: &EntityTypeData::PIG,
                         uuid: u128::from(index),
@@ -142,6 +130,11 @@ impl Run {
                     },
                 ))
                 .id();
+            spawn_health(
+                world.commands().entity(entity),
+                InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+            );
+            world.flush();
             if index < 40 {
                 struck.push(entity);
             }
@@ -151,15 +144,22 @@ impl Run {
 
     fn tick(&mut self, tick: u64) -> u64 {
         if tick + 1 == HIT_TICK {
-            let mut pending = self.scene.app.world_mut().resource_mut::<PendingHits>();
+            let world = self.scene.app.world_mut();
             for &entity in &self.struck {
-                pending.push(DamageRequest::new(
+                let position = world
+                    .get::<MotionState>(entity)
+                    .expect("a body")
+                    .0
+                    .body
+                    .position;
+                world.resource_mut::<PendingHits>().push(
                     entity,
-                    Hit::new(1.0, DamageSource::of(CACTUS)),
+                    position,
                     WriterKey::Command { sequence: 0 },
                     HIT_TICK,
-                    0,
-                ));
+                    Hit::new(1.0, DamageSource::of(CACTUS)),
+                    None,
+                );
             }
         }
         self.scene
@@ -333,8 +333,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             MotionKind(row),
             MotionId(EntityId(1)),
             MobIntent::default(),
-            mob_vitals(&EntityTypeData::PIG),
-            HitRecord::default(),
             Mob {
                 kind: &EntityTypeData::PIG,
                 uuid: 1,
@@ -344,6 +342,12 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             },
         ))
         .id();
+    let world = scene.app.world_mut();
+    spawn_health(
+        world.commands().entity(pig),
+        InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+    );
+    world.flush();
     for tick in 1..=5 {
         scene.app.world_mut().insert_resource(GameTime(tick));
         scene.step();
@@ -388,8 +392,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
             MotionId(EntityId(1)),
             MotionHold,
             MobIntent::default(),
-            mob_vitals(&EntityTypeData::PIG),
-            HitRecord::default(),
             Mob {
                 kind: &EntityTypeData::PIG,
                 uuid: 1,
@@ -399,6 +401,12 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
             },
         ))
         .id();
+    let world = scene.app.world_mut();
+    spawn_health(
+        world.commands().entity(pig),
+        InitialHealth::new(mob_health(&EntityTypeData::PIG).health),
+    );
+    world.flush();
     let mut idle_times = Vec::new();
     for tick in 1..=5 {
         if tick == 4 {

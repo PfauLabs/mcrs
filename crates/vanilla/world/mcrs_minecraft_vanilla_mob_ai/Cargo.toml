@@ -28,7 +28,6 @@ mcrs_voxel.workspace = true
 
 [dev-dependencies]
 bevy_ecs.workspace = true
-bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_damage.workspace = true

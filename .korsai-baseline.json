@@ -98,11 +98,6 @@
     },
     {
       "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_engine_damage -> mcrs_minecraft_body_grid",
-      "fingerprint": "752a4a6c9ddb2a71"
-    },
-    {
-      "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_engine_edge -> mcrs_minecraft_engine_column_lifecycle",
       "fingerprint": "13bcc695069c421a"
     },
@@ -190,11 +185,6 @@
       "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_vanilla_inventory -> mcrs_minecraft_engine_player_state",
       "fingerprint": "3423221d987dec16"
-    },
-    {
-      "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_vanilla_mob_ai -> mcrs_minecraft_entity_data_key",
-      "fingerprint": "ac83713e52ff549d"
     },
     {
       "rule": "dependency-for-one-item",
@@ -510,11 +500,6 @@
       "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_block_support::face_test::face_rect",
       "fingerprint": "888762ee05e45856"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
-      "key": "mcrs_minecraft_body_grid::tile_bodies::TileBodies::fill",
-      "fingerprint": "c106fbe017a77490"
     },
     {
       "rule": "panic-reachable-from-pub",

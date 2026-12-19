@@ -8,27 +8,26 @@ audience: [jvm, rust]
 stability: stable
 tracking: [105, 107, 1083, 1100]
 sources:
-  - crates/rules/entity/mcrs_minecraft_damage/src/vitals.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/health_state.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/defence.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/src/vitals_countdown.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/count_timers.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
-  - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/vitals.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/send_health.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/send_kill.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/hide_dead_players.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/death_message.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
-  - crates/engine/player/mcrs_minecraft_engine_player_vitals/tests/it/saved_health.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/signal_hits.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/send_kill.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/hide_dead_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/respawn_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/death_message.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/src/player_death_set.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_death/tests/it/saved_health.rs
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/persistence.rs
   - crates/engine/player/mcrs_minecraft_engine_player_state/src/player_state.rs
   - crates/engine/player/mcrs_minecraft_engine_player_flow/src/max_health.rs
@@ -91,7 +90,7 @@ Read `Damaged` and `Died` in the matching report set. Accepted hits produce `Dam
 
 ## Read health and defence
 
-`PlayerVitalsPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Vitals`, `HitRecord` and `Defence` components as mobs. `Vitals` owns current health, absorption and the hurt, cooldown and death counters; maximum health comes from attributes. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner. Creative and spectator players reject hits unless the damage type bypasses invulnerability.[^pr1082]
+`PlayerDeathPlugin`, installed by `VanillaEntityAttributesPlugin`, gives players the same `Vitals`, `HitRecord` and `Defence` components as mobs. `Vitals` owns current health, absorption and the hurt, cooldown and death counters; maximum health comes from attributes. The persisted registry saves the health state. Food remains in `PlayerFileState` until hunger has its own owner. Creative and spectator players reject hits unless the damage type bypasses invulnerability.[^pr1082]
 
 The built-in player path currently fills only game-mode invulnerability in `Defence`. It does not populate player armour, toughness or resistance from attributes, equipment or effects. Mob defence includes armour, toughness and fire or fall immunities derived from attributes and entity data. A hit that lowers a resting mob's health is replicated even when the mob does not move. The kernel can calculate resistance, but no effect system fills it on the server yet.[^pr1078]
 

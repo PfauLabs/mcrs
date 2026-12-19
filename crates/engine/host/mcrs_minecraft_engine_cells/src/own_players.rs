@@ -6,8 +6,8 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_channel::RosterRow;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_shared::GameProfile;
 
@@ -23,7 +23,7 @@ type RosterQuery<'w, 's> = Populated<
         &'static Transform,
         &'static PlayerGameMode,
         PlayerBody,
-        Option<&'static Vitals>,
+        Option<&'static Health>,
     ),
     With<Player>,
 >;
@@ -43,7 +43,7 @@ pub(crate) fn report_own_players(
 ) {
     own.0.clear();
     own.0.extend(players.iter().map(
-        |(&Owner(session), profile, &transform, mode, body, vitals)| RosterRow {
+        |(&Owner(session), profile, &transform, mode, body, health)| RosterRow {
             dim: label.0,
             session,
             uuid: profile.id,
@@ -51,7 +51,7 @@ pub(crate) fn report_own_players(
             transform,
             mode: mode.0,
             dimensions: body.dimensions(),
-            has_health: vitals.is_none_or(Vitals::has_health),
+            has_health: health.is_none_or(Health::has_health),
         },
     ));
 }

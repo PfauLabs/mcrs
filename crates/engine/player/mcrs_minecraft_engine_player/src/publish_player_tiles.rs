@@ -6,7 +6,7 @@ use bevy_ecs::prelude::{
 };
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
@@ -70,7 +70,8 @@ pub fn publish_player_tiles(
                 &mcrs_minecraft_pose::Pose,
                 &ShiftKey,
                 &PlayerSprinting,
-                Option<&Vitals>,
+                Option<&Health>,
+                Option<&Dying>,
             ),
             Has<HiddenPlayer>,
         ),
@@ -88,7 +89,7 @@ pub fn publish_player_tiles(
         game_mode,
         announce,
         attributes,
-        (&body_pose, &shift, &sprinting, vitals),
+        (&body_pose, &shift, &sprinting, health, dying),
         hidden,
     ) in &mut players
     {
@@ -116,7 +117,7 @@ pub fn publish_player_tiles(
                         pose: pose(&transform),
                         game_mode,
                         attributes: attributes.map(stored_attributes).unwrap_or_default(),
-                        entries: pose_entries(body_pose, shift, sprinting, vitals),
+                        entries: pose_entries(body_pose, shift, sprinting, health, dying),
                     })
                     .into(),
                 ),

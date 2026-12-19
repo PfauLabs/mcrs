@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_mob_ai::MobAi;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -34,6 +35,7 @@ use crate::AiBody;
 use crate::AiDriver;
 use crate::MobAiState;
 use crate::ai_panic_causes::AiPanicCauses;
+use crate::think_mobs::decay_steering;
 use crate::think_mobs::think_mobs;
 
 #[derive(Clone, Copy, Debug)]
@@ -88,12 +90,13 @@ impl Plugin for MobAiSetPlugin {
             FixedUpdate,
             MobAiSet
                 .after(TickSet::ClientInput)
-                .after(DamageSet::PacketReport)
+                .after(DamageSet::Count)
                 .before(TickSet::Simulate)
                 .run_if(resource_exists::<PhysicsTables>)
                 .run_if(tick_runs_normally)
                 .in_set(GameTickSystems),
-        );
+        )
+        .add_systems(FixedUpdate, decay_steering.in_set(MobAiSet));
     }
 }
 
@@ -128,6 +131,7 @@ where
                 think_mobs::<A>
                     .in_set(MobAiSet)
                     .in_set(ThinkSlot(slot))
+                    .after(decay_steering)
                     .run_if(resource_exists::<AiDriver<A>>)
                     .run_if(resource_exists::<GameTime>),
             ),
@@ -187,7 +191,7 @@ fn admit_ai<A>(
                 Some((_, release)) => release(&mut mob),
                 None => {}
             }
-            mob.insert(bundle);
+            mob.insert(bundle).insert_if_new(Steering::default());
         });
 }
 

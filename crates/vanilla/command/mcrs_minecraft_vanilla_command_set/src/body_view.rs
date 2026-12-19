@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -17,7 +17,8 @@ pub struct BodyView<'a> {
     pub entity: Entity,
     pub id: EntityId,
     pub state: &'a EntityState,
-    pub vitals: Option<&'a Vitals>,
+    pub health: Option<&'a HealthState>,
+    pub dying: bool,
     pub kind: &'static EntityTypeData,
     pub mob: Option<&'a Mob>,
 }
@@ -47,7 +48,7 @@ impl<'a> BodyView<'a> {
     }
 
     pub fn alive(&self) -> bool {
-        self.vitals.is_none_or(Vitals::is_alive)
+        !self.dying
     }
 
     pub fn uuid(&self) -> Uuid {

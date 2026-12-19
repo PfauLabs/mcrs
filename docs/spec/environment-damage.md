@@ -524,7 +524,9 @@ not a player, the damage of this document occurs at the steps of DMG-ORD-001:
 3. After step 8, the freezing step (ENV-FRZ-002, ENV-FRZ-003).
 
 A hit of step 1 occurs before the cooldown decrease of the same tick. A player runs these steps in
-its own tick in the same order, and its cooldown decrease is in its server part (DMG-PLR-002).
+its base entity tick, in its server part, in the same order. The cooldown decrease of a player
+occurs earlier in the same server tick, in the tick list of the dimension (DMG-PLR-002). Thus, for
+a player, a hit of step 1 occurs after the cooldown decrease of the same tick.
 The order decides the damage type that a client sees when two hits meet in one cooldown
 (DMG-ORD-003).
 

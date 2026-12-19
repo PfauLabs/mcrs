@@ -7,8 +7,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_damage::RespawnRequest;
+use mcrs_minecraft_engine_damage::{Dying, RespawnRequest};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_state::PlayerBody;
@@ -23,7 +22,7 @@ use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::hand_launch;
 
 type DeadPlayer<'a> = (
-    &'a Vitals,
+    Has<Dying>,
     &'a PlayerHolders,
     &'a Transform,
     PlayerBody,
@@ -37,8 +36,8 @@ pub(crate) fn drop_held_at_removal(
     holder_slots: Query<&Slots>,
     mut commands: Commands,
 ) {
-    if let Ok((vitals, holders, transform, body, uuid, _)) = players.get(insert.event().entity)
-        && !vitals.is_alive()
+    if let Ok((dying, holders, transform, body, uuid, _)) = players.get(insert.event().entity)
+        && dying
     {
         drop_held(
             holders,
@@ -86,8 +85,8 @@ fn drop_held_of_shown_dead(
     holder_slots: &Query<&Slots>,
     commands: Commands<'_, '_>,
 ) {
-    if let Ok((vitals, holders, transform, body, uuid, hidden)) = players.get(player)
-        && !vitals.is_alive()
+    if let Ok((dying, holders, transform, body, uuid, hidden)) = players.get(player)
+        && dying
         && !hidden
     {
         drop_held(holders, transform, &body, uuid, holder_slots, commands);

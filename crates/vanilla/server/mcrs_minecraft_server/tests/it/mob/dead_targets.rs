@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -77,11 +76,9 @@ impl Fixture {
         let far_player = world.server.player_in(nether, far).unwrap();
         for (dim, player) in [(world.server.dim, dead_player), (nether, far_player)] {
             assert!(
-                !world
-                    .server
-                    .world_in(dim)
-                    .get::<Vitals>(player)
+                !host_app::health_view(world.server.world_in(dim), player)
                     .unwrap()
+                    .health
                     .has_health(),
                 "the kill leaves the player dead"
             );

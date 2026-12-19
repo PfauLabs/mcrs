@@ -1,0 +1,17 @@
+pub const CORPSE_REMOVAL_TICKS: u8 = 20;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DyingState {
+    pub death_time: u8,
+}
+
+impl DyingState {
+    pub const fn advance(&mut self) {
+        self.death_time = self.death_time.saturating_add(1);
+    }
+
+    #[must_use]
+    pub const fn corpse_removed(&self) -> bool {
+        self.death_time >= CORPSE_REMOVAL_TICKS
+    }
+}

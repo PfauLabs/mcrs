@@ -5,23 +5,43 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::LogLevel;
 use bevy_ecs::schedule::ScheduleBuildSettings;
+use bevy_ecs::system::ResMut;
 use bevy_ecs::system::SystemState;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
-use mcrs_minecraft_damage::HitRecord;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health_now};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_mob_ai::AiDriver;
+use mcrs_minecraft_engine_mob_ai::MobAiPlugin;
+use mcrs_minecraft_engine_mob_ai::MobAiSet;
+use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_random::WorldSeed;
+
+use crate::still_ai::still_ai;
+use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
+use mcrs_minecraft_engine_physics::mob_body;
+use mcrs_minecraft_engine_physics::mob_health;
+use mcrs_minecraft_engine_physics::mob_row;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking, WorldViewMut};
-use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
+use mcrs_minecraft_engine_tick::{BirthClock, TickSet, tick_runs_normally};
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_attribute::InstanceEdit;
+use mcrs_minecraft_entity_attribute::InstanceModifier;
+use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
@@ -31,8 +51,12 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
+use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_minecraft_volume::Denied;
 use mcrs_minecraft_volume::SectionBlocksMut;
@@ -50,11 +74,61 @@ pub struct TestScene {
     pub app: App,
     pub tick: u64,
     dimension: Entity,
+    steered: Vec<Entity>,
 }
 
 impl TestScene {
     #[must_use]
     pub fn new(half: i32, walkers: u32, items: u32, seed: u64) -> Self {
+        let mut scene = Self::flat(half);
+        let edge = half * 32;
+        let mut rng = TestRng(seed);
+        let range = f64::from(edge) - 1.0;
+        let mut spawns = Vec::new();
+        for index in 0..walkers.saturating_add(items) {
+            let key = EntityUuid::from_u128(u128::from(index));
+            let x = rng.range(-range, range);
+            let z = rng.range(-range, range);
+            let (motion, body, living, steering) = if index < walkers {
+                let motion = MotionRow::zombie();
+                let mut living = Living::of(&motion);
+                living.orientation.yaw = rng.range(0.0, 360.0) as f32;
+                let steering = (index % 2 == 0).then_some(Steering {
+                    input: MoveInput {
+                        forward: 1.0,
+                        ..MoveInput::default()
+                    },
+                    jump: false,
+                    speed: 0.1,
+                });
+                let body = Body {
+                    position: DVec3::new(x, f64::from(FLOOR), z),
+                    ..Body::default()
+                };
+                (motion, body, Some(living), steering)
+            } else {
+                let body = Body {
+                    position: DVec3::new(x, f64::from(FLOOR) + rng.range(0.0, 8.0), z),
+                    velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
+                    ..Body::default()
+                };
+                (MotionRow::item(), body, None, None)
+            };
+            let mut state = EntityState::new(key, body, living);
+            state.phase = (index % 4) as u8;
+            spawns.push((EntityId(u64::from(index)), state, motion, steering));
+        }
+        spawns.sort_by_key(|(_, state, _, _)| (TileKey::at(state.body.position), state.key));
+        for (id, state, motion, steering) in spawns {
+            let entity = scene.spawn(id, state, motion);
+            if let Some(steering) = steering {
+                scene.app.world_mut().entity_mut(entity).insert(steering);
+            }
+        }
+        scene
+    }
+
+    pub(crate) fn flat(half: i32) -> Self {
         let test_blocks = TestBlocks::new();
         let mut scene = Self::empty(Tables::new(test_blocks.table));
         let edge = half * 32;
@@ -67,48 +141,6 @@ impl TestScene {
             }
         }
         scene.lay_floor(sections, test_blocks.stone);
-        let mut rng = TestRng(seed);
-        let range = f64::from(edge) - 1.0;
-        let mut spawns = Vec::new();
-        for index in 0..walkers.saturating_add(items) {
-            let key = EntityUuid::from_u128(u128::from(index));
-            let x = rng.range(-range, range);
-            let z = rng.range(-range, range);
-            let (motion, body, living) = if index < walkers {
-                let motion = MotionRow::zombie();
-                let mut living = Living::of(&motion);
-                living.orientation.yaw = rng.range(0.0, 360.0) as f32;
-                if index % 2 == 0 {
-                    living.steering = Some(Steering {
-                        input: MoveInput {
-                            forward: 1.0,
-                            ..MoveInput::default()
-                        },
-                        jump: false,
-                        speed: 0.1,
-                    });
-                }
-                let body = Body {
-                    position: DVec3::new(x, f64::from(FLOOR), z),
-                    ..Body::default()
-                };
-                (motion, body, Some(living))
-            } else {
-                let body = Body {
-                    position: DVec3::new(x, f64::from(FLOOR) + rng.range(0.0, 8.0), z),
-                    velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
-                    ..Body::default()
-                };
-                (MotionRow::item(), body, None)
-            };
-            let mut state = EntityState::new(key, body, living);
-            state.phase = (index % 4) as u8;
-            spawns.push((EntityId(u64::from(index)), state, motion));
-        }
-        spawns.sort_by_key(|(_, state, _)| (TileKey::at(state.body.position), state.key));
-        for (id, state, motion) in spawns {
-            scene.spawn(id, state, motion);
-        }
         scene
     }
 
@@ -148,6 +180,7 @@ impl TestScene {
             app,
             tick: 0,
             dimension,
+            steered: Vec::new(),
         }
     }
 
@@ -188,15 +221,15 @@ impl TestScene {
     }
 
     pub fn spawn(&mut self, id: EntityId, state: EntityState, motion: MotionRow) -> Entity {
-        self.spawn_with_vitals(id, state, motion, Vitals::default())
+        self.spawn_with_health(id, state, motion, mob_health(&EntityTypeData::PIG).health)
     }
 
-    pub fn spawn_with_vitals(
+    pub fn spawn_with_health(
         &mut self,
         id: EntityId,
         state: EntityState,
         motion: MotionRow,
-        vitals: Vitals,
+        health: f32,
     ) -> Entity {
         let world = self.app.world_mut();
         let kind = if state.living.is_some() {
@@ -211,11 +244,15 @@ impl TestScene {
             custom_name: None,
             tags: Vec::new(),
         };
-        let mut entity = world.spawn((MotionState(state), MotionKind(motion), MotionId(id), mob));
+        let entity = world
+            .spawn((MotionState(state), MotionKind(motion), MotionId(id), mob))
+            .id();
         if state.living.is_some() {
-            entity.insert((MobIntent::default(), vitals, HitRecord::default()));
+            let mut living = world.entity_mut(entity);
+            living.insert(MobIntent::default());
+            spawn_health_now(&mut living, InitialHealth::new(health));
         }
-        entity.id()
+        entity
     }
 
     #[must_use]
@@ -261,6 +298,281 @@ impl TestScene {
                 if let Ok(mut section) = blocks.section_mut(SectionPos::new(x, 0, z)) {
                     section.fill_box(LocalPos::new(0, 0, 0), LocalPos::new(15, top, 15), stone);
                 }
+            }
+        }
+    }
+}
+
+const PLAYERS: u32 = 100;
+const PEN_MOBS: u32 = 30;
+const PEN_PERIOD: i32 = 2;
+const PEN_INSIDE: f64 = 1.0;
+const PIG_HALF_WIDTH: f64 = 0.45;
+const WALL_HEIGHT: i32 = 2;
+const TURN_DEGREES: u32 = 6;
+const DECAYED_SIDEWAYS: f32 = 1.0e-4;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SpreadInput {
+    HalfSteered,
+    None,
+    Decayed,
+}
+
+fn advance_game_time(mut time: ResMut<GameTime>) {
+    let next = GameTime(time.0.saturating_add(1));
+    time.set_if_neq(next);
+}
+
+impl TestScene {
+    #[must_use]
+    pub fn spread(half: i32, mobs: u32, seed: u64) -> Self {
+        Self::spread_with(half, mobs, seed, SpreadInput::HalfSteered)
+    }
+
+    #[must_use]
+    pub fn at_rest(half: i32, mobs: u32, seed: u64) -> Self {
+        Self::spread_with(half, mobs, seed, SpreadInput::None)
+    }
+
+    #[must_use]
+    pub fn at_rest_with_input(half: i32, mobs: u32, seed: u64) -> Self {
+        Self::spread_with(half, mobs, seed, SpreadInput::Decayed)
+    }
+
+    fn spread_with(half: i32, mobs: u32, seed: u64, input: SpreadInput) -> Self {
+        let mut scene = Self::flat(half);
+        scene.app.add_plugins(MobAttributesPlugin);
+        if input == SpreadInput::Decayed {
+            scene.add_still_ai();
+        }
+        let range = f64::from(half * 32) - 1.0;
+        let mut rng = TestRng(seed);
+        let positions: Vec<DVec3> = (0..mobs)
+            .map(|_| {
+                let x = rng.range(-range, range);
+                let z = rng.range(-range, range);
+                DVec3::new(x, f64::from(FLOOR), z)
+            })
+            .collect();
+        let pigs = scene.spawn_pigs(&positions);
+        match input {
+            SpreadInput::HalfSteered => {
+                scene.steered = pigs.iter().step_by(2).copied().collect();
+                let world = scene.app.world_mut();
+                for &pig in &scene.steered {
+                    world.entity_mut(pig).insert(Steering::default());
+                }
+            }
+            SpreadInput::None => {}
+            SpreadInput::Decayed => scene.decay_input(&pigs),
+        }
+        let world = scene.app.world_mut();
+        for index in 0..PLAYERS {
+            let x = rng.range(-range, range);
+            let z = rng.range(-range, range);
+            world.spawn((
+                Player,
+                EntityUuid::from_u128(u128::MAX - u128::from(index)),
+                Transform {
+                    translation: DVec3::new(x, f64::from(FLOOR), z),
+                    ..Transform::IDENTITY
+                },
+                Pose::Standing,
+            ));
+        }
+        scene.modify(&pigs);
+        scene
+    }
+
+    #[must_use]
+    pub fn pens(mobs: u32, seed: u64) -> Self {
+        let pens = mobs / PEN_MOBS + u32::from(!mobs.is_multiple_of(PEN_MOBS));
+        let side = (1..).find(|side| side * side >= pens).unwrap_or(1);
+        let side = i32::try_from(side).unwrap_or(i32::MAX);
+        let width = side * PEN_PERIOD + 1;
+        let half = (width / 2 + 31) / 32;
+        let mut scene = Self::flat(half);
+        scene.app.add_plugins(MobAttributesPlugin);
+        scene
+            .app
+            .insert_resource(CurrentRegistries::new(test_registries().clone()));
+        let origin = -width / 2;
+        scene.lay_walls(origin, side);
+        let mut rng = TestRng(seed);
+        let positions: Vec<DVec3> = (0..mobs)
+            .map(|index| {
+                let pen = i32::try_from(index / PEN_MOBS).unwrap_or(i32::MAX);
+                let low = |cell: i32| f64::from(origin + cell * PEN_PERIOD + 1) + PIG_HALF_WIDTH;
+                let high = |cell: i32| low(cell) + PEN_INSIDE - 2.0 * PIG_HALF_WIDTH;
+                let (column, row) = (pen % side, pen / side);
+                let x = rng.range(low(column), high(column));
+                let z = rng.range(low(row), high(row));
+                DVec3::new(x, f64::from(FLOOR), z)
+            })
+            .collect();
+        let pigs = scene.spawn_pigs(&positions);
+        scene.modify(&pigs);
+        scene
+    }
+
+    pub fn steer(&mut self) {
+        let turn = (self.tick % u64::from(360 / TURN_DEGREES)) as u32 * TURN_DEGREES;
+        let world = self.app.world_mut();
+        for &entity in &self.steered {
+            let Some(state) = world.get::<MotionState>(entity).map(|state| state.0) else {
+                continue;
+            };
+            let Some(living) = state.living else {
+                continue;
+            };
+            if world.get::<Dying>(entity).is_some() {
+                continue;
+            }
+            if let Some(mut steering) = world.get_mut::<Steering>(entity) {
+                let mut next = *steering;
+                next.decay();
+                next.input.forward = 1.0;
+                next.jump = false;
+                next.speed = living.attributes.movement_speed as f32;
+                steering.set_if_neq(next);
+            }
+            let Some(mut intent) = world.get_mut::<MobIntent>(entity) else {
+                continue;
+            };
+            let yaw = (state.key.as_u128() % 360) as u32 + turn;
+            intent.set_if_neq(MobIntent {
+                yaw: Some((yaw % 360) as f32),
+                ..MobIntent::default()
+            });
+        }
+    }
+
+    fn spawn_pigs(&mut self, positions: &[DVec3]) -> Vec<Entity> {
+        let kind = &EntityTypeData::PIG;
+        let row = mob_row(kind);
+        let mut spawns: Vec<(u32, DVec3)> = (0..).zip(positions.iter().copied()).collect();
+        spawns.sort_by_key(|&(index, position)| (TileKey::at(position), index));
+        let mut pigs: Vec<(u32, Entity)> = spawns
+            .into_iter()
+            .map(|(index, position)| {
+                let key = EntityUuid::from_u128(u128::from(index));
+                let state = mob_body(kind, &row, key, position);
+                let id = EntityId(u64::from(index));
+                (
+                    index,
+                    self.spawn_with_health(id, state, row, mob_health(kind).health),
+                )
+            })
+            .collect();
+        pigs.sort_by_key(|&(index, _)| index);
+        pigs.into_iter().map(|(_, entity)| entity).collect()
+    }
+
+    fn add_still_ai(&mut self) {
+        self.app
+            .add_plugins(MobAiPlugin::new(still_ai, PANIC_CAUSES))
+            .insert_resource(AiDriver::new(WorldSeed(0), still_ai))
+            .insert_resource(GameTime(0))
+            .add_systems(
+                FixedUpdate,
+                advance_game_time
+                    .after(TickSet::DomainInput)
+                    .before(MobAiSet)
+                    .run_if(tick_runs_normally),
+            );
+    }
+
+    fn decay_input(&mut self, pigs: &[Entity]) {
+        let world = self.app.world_mut();
+        for &pig in pigs {
+            world.entity_mut(pig).insert(Steering {
+                input: MoveInput {
+                    sideways: DECAYED_SIDEWAYS,
+                    ..MoveInput::default()
+                },
+                ..Steering::default()
+            });
+        }
+    }
+
+    fn modify(&mut self, pigs: &[Entity]) {
+        let modifiers = [
+            (
+                Attribute::MovementSpeed,
+                "quick",
+                0.2,
+                ModifierOperation::AddMultipliedTotal,
+            ),
+            (
+                Attribute::MovementSpeed,
+                "brisk",
+                0.01,
+                ModifierOperation::AddValue,
+            ),
+            (
+                Attribute::Gravity,
+                "heavy",
+                0.05,
+                ModifierOperation::AddMultipliedTotal,
+            ),
+            (
+                Attribute::Scale,
+                "small",
+                -0.05,
+                ModifierOperation::AddMultipliedTotal,
+            ),
+            (
+                Attribute::StepHeight,
+                "high",
+                0.1,
+                ModifierOperation::AddValue,
+            ),
+        ];
+        let edits: Vec<(Attribute, InstanceEdit)> = modifiers
+            .into_iter()
+            .filter_map(|(attribute, path, amount, operation)| {
+                let id = ResourceLocationBuf::new("test", path).ok()?;
+                let modifier =
+                    InstanceModifier::new(id, amount, operation, ModifierKind::Transient);
+                Some((attribute, InstanceEdit::Put(modifier)))
+            })
+            .collect();
+        let world = self.app.world_mut();
+        for &target in pigs {
+            for (attribute, edit) in &edits {
+                world.write_message(AttributeEdit {
+                    target,
+                    attribute: *attribute,
+                    edit: edit.clone(),
+                });
+            }
+        }
+        self.step();
+    }
+
+    fn lay_walls(&mut self, origin: i32, side: i32) {
+        let stone = TestBlocks::new().stone;
+        let dimension = self.dimension;
+        let world = self.app.world_mut();
+        let mut system: SystemState<WorldViewMut> = SystemState::new(world);
+        let Ok(mut view) = system.get_mut(world) else {
+            return;
+        };
+        let Some(mut blocks) = view.get_mut(dimension) else {
+            return;
+        };
+        let end = origin + side * PEN_PERIOD;
+        let walls = (0..=side).flat_map(|line| {
+            let at = origin + line * PEN_PERIOD;
+            (origin..=end).flat_map(move |along| {
+                (FLOOR..FLOOR + WALL_HEIGHT)
+                    .flat_map(move |y| [BlockPos::new(at, y, along), BlockPos::new(along, y, at)])
+            })
+        });
+        for block in walls {
+            if blocks.set_block(block, stone).is_err() {
+                return;
             }
         }
     }

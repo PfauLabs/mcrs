@@ -25,7 +25,7 @@ use mcrs_minecraft_client_world::frame_target;
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
 use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
-use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -55,7 +55,7 @@ pub(crate) struct OwnPlayer {
     transform: &'static mut Transform,
     motion: Option<&'static LocalMotion>,
     attributes: Option<&'static AttributeInstances>,
-    vitals: Option<&'static Vitals>,
+    health: Option<&'static Health>,
     food: Option<&'static FoodLevel>,
     mode: Option<&'static PlayerGameMode>,
     slot: Option<&'static Selected>,
@@ -162,7 +162,7 @@ impl ControlledClient<'_, '_> {
             z: translation.z,
             yaw: player.transform.rotation.yaw(),
             pitch: player.transform.rotation.pitch(),
-            health: player.vitals.map(|vitals| vitals.health),
+            health: player.health.map(|health| health.state().health),
             food: player.food.map(|food| food.food),
             game_mode: player.mode.map(|mode| mode.0.name().to_owned()),
             on_ground: player

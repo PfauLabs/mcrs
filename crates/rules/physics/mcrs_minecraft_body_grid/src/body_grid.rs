@@ -1,11 +1,12 @@
-use core::mem;
-
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use rustc_hash::FxHashMap;
 
+use crate::GridTile;
 use crate::TileBodies;
+use crate::TileRows;
+use crate::grid_tile::IDLE_TICKS;
 use crate::tile_bodies::BUCKETS;
 use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
@@ -17,22 +18,66 @@ use mcrs_minecraft_collision_shape::Aabb;
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct BodyGrid {
-    tiles: FxHashMap<TileKey, TileBodies>,
+    index: FxHashMap<TileKey, usize>,
+    tiles: Vec<GridTile>,
     reach: f32,
 }
 
 impl BodyGrid {
     #[must_use]
     pub fn tile(&self, tile: TileKey) -> &TileBodies {
-        self.tiles.get(&tile).unwrap_or(&NO_BODIES)
+        (self.index.get(&tile))
+            .and_then(|&index| self.tiles.get(index))
+            .map_or(&NO_BODIES, |tile| &tile.bodies)
     }
 
-    pub fn swap(&mut self, tile: TileKey, back: &mut TileBodies) {
-        mem::swap(self.tiles.entry(tile).or_default(), back);
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.tiles.is_empty()
     }
 
-    pub fn widen(&mut self, reach: f32) {
-        self.reach = self.reach.max(reach);
+    pub fn stage(&self, part: &mut TileRows, row: GridRow) {
+        let key = TileKey::at(row.position);
+        part.push(row, self.index.get(&key).copied());
+    }
+
+    pub fn rebuild(
+        &mut self,
+        parts: &mut [TileRows],
+        sort_parts: impl FnOnce(&mut [TileRows]),
+        fill_tiles: impl FnOnce(&mut [GridTile], &[TileRows]),
+    ) {
+        self.add_missed(parts);
+        sort_parts(parts);
+        fill_tiles(&mut self.tiles, parts);
+        parts.iter_mut().for_each(TileRows::clear);
+        self.evict();
+        self.reach = (self.tiles.iter()).fold(0.0, |reach, tile| reach.max(tile.reach));
+    }
+
+    fn add_missed(&mut self, parts: &mut [TileRows]) {
+        let Self { index, tiles, .. } = self;
+        for part in parts {
+            part.resolve_missed(|key| {
+                let id = *index.entry(key).or_insert(tiles.len());
+                if id == tiles.len() {
+                    tiles.push(GridTile::new(key, id));
+                }
+                id
+            });
+        }
+    }
+
+    fn evict(&mut self) {
+        if self.tiles.iter().all(|tile| tile.idle < IDLE_TICKS) {
+            return;
+        }
+        self.tiles.retain(|tile| tile.idle < IDLE_TICKS);
+        self.index.clear();
+        for (id, tile) in self.tiles.iter_mut().enumerate() {
+            tile.id = id;
+            self.index.insert(tile.key, id);
+        }
     }
 }
 

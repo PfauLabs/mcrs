@@ -1,7 +1,7 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, AnswerOpLevel, PlayerFlying, PlayerOpLevel};
@@ -38,15 +38,15 @@ impl Plugin for GameModePlugin {
 
 fn handle_change_game_mode(
     event: On<Received<ServerboundChangeGameMode>>,
-    mut players: Query<(&PlayerOpLevel, &mut PlayerGameMode, Option<&Vitals>), With<Owner>>,
+    mut players: Query<(&PlayerOpLevel, &mut PlayerGameMode, Option<&Health>), With<Owner>>,
 ) {
     let Some(pkt) = event.packet() else {
         return;
     };
-    let Ok((op_level, mut current_mode, vitals)) = players.get_mut(event.entity) else {
+    let Ok((op_level, mut current_mode, health)) = players.get_mut(event.entity) else {
         return;
     };
-    if vitals.is_some_and(|vitals| !vitals.has_health()) {
+    if health.is_some_and(|health| !health.has_health()) {
         return;
     }
     if op_level.clamped() < PlayerOpLevel::GAMEMASTERS {
@@ -62,13 +62,13 @@ fn handle_change_game_mode(
 
 fn handle_player_abilities(
     event: On<Received<ServerboundPlayerAbilities>>,
-    mut players: Query<(&PlayerGameMode, &mut PlayerFlying, Option<&Vitals>), With<Owner>>,
+    mut players: Query<(&PlayerGameMode, &mut PlayerFlying, Option<&Health>), With<Owner>>,
 ) {
     let Some(pkt) = event.packet() else {
         return;
     };
-    if let Ok((mode, mut flying, vitals)) = players.get_mut(event.entity)
-        && vitals.is_none_or(Vitals::has_health)
+    if let Ok((mode, mut flying, health)) = players.get_mut(event.entity)
+        && health.is_none_or(Health::has_health)
     {
         flying.set_if_neq(PlayerFlying(
             pkt.flying && abilities(mode.0, PlayerFlying(true)).may_fly,
@@ -130,6 +130,8 @@ fn send_game_mode(
 mod tests {
     use super::*;
     use alloc::vec;
+    use mcrs_minecraft_engine_damage::InitialHealth;
+    use mcrs_minecraft_engine_damage::spawn_health_now;
     use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]
@@ -143,9 +145,9 @@ mod tests {
                     Owner(PlayerSession(1)),
                     PlayerOpLevel(PlayerOpLevel::MAX),
                     PlayerGameMode(GameMode::Survival),
-                    Vitals::new(health),
                 ))
                 .id();
+            spawn_health_now(&mut world.entity_mut(player), InitialHealth::new(health));
 
             world.trigger(Received::<ServerboundChangeGameMode>::new(
                 player,
@@ -172,9 +174,9 @@ mod tests {
                     Owner(PlayerSession(1)),
                     PlayerGameMode(GameMode::Creative),
                     PlayerFlying(false),
-                    Vitals::new(health),
                 ))
                 .id();
+            spawn_health_now(&mut world.entity_mut(player), InitialHealth::new(health));
 
             world.trigger(Received::<ServerboundPlayerAbilities>::new(
                 player,
