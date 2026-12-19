@@ -30,6 +30,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::VanillaBlocksPlugin;
 use mcrs_minecraft_server::VanillaChatPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
+use mcrs_minecraft_vanilla_chat::ChatCommandsPlugin;
 use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
@@ -129,6 +130,7 @@ pub(crate) fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
+    app.add_plugins(ChatCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
@@ -332,16 +334,21 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "kill",
             "list",
             "locate",
+            "me",
+            "msg",
+            "say",
             "shout",
             "summon",
             "teleport",
+            "tell",
             "time",
             "tp",
+            "w",
             "weather"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
-    assert_eq!(root_literals(&packets), ["list"]);
+    assert_eq!(root_literals(&packets), ["me", "list", "msg", "tell", "w"]);
 
     assert_eq!(suggest(&mut server, op, "/ec"), ["echo"]);
     assert!(suggest(&mut server, guest, "/ec").is_empty());
@@ -365,14 +372,13 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         .unwrap();
     assert_eq!(
         too_low,
-        Text::translate_args(
+        red(Text::translate_args(
             "argument.integer.low",
             vec![
                 TranslateArg::Number(NbtTag::Int(1)),
                 TranslateArg::Number(NbtTag::Int(0))
             ],
-        )
-        .color(mcrs_minecraft_text::Color::RED),
+        )),
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
@@ -380,18 +386,21 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
 
 fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
-    let mut context = before.to_owned().into_text();
+    let mut context = Text::text("");
+    if !before.is_empty() {
+        context = context.add_child(before.to_owned());
+    }
     if !rest.is_empty() {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
     }
-    context
-        .add_child(
-            Text::translate("command.context.here", vec![])
-                .color(Color::RED)
-                .italic(),
-        )
+    context = context.add_child(
+        Text::translate("command.context.here", vec![])
+            .color(Color::RED)
+            .italic(),
+    );
+    red(context
         .color(Color::GRAY)
-        .on_click_suggest_command(format!("/{line}"))
+        .on_click_suggest_command(format!("/{line}")))
 }
 
 #[test]
@@ -587,7 +596,10 @@ pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
 }
 
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
-    mcrs_minecraft_text::IntoText::color(text, mcrs_minecraft_text::Color::RED)
+    mcrs_minecraft_text::IntoText::color(
+        Text::text("").add_child(text),
+        mcrs_minecraft_text::Color::RED,
+    )
 }
 
 #[test]
@@ -2155,12 +2167,14 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             VanillaCommandsPlugin,
             ServerStateCommandsPlugin,
             AccessCommandsPlugin,
+            ChatCommandsPlugin,
             LocateCommandPlugin,
         ));
     });
     let locate_first = operator_tree(|app| {
         app.add_plugins((
             LocateCommandPlugin,
+            ChatCommandsPlugin,
             AccessCommandsPlugin,
             ServerStateCommandsPlugin,
             VanillaCommandsPlugin,
@@ -2171,34 +2185,39 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     assert_eq!(
         root_literals(&packets),
         [
-            "execute",
-            "gamemode",
-            "teleport",
-            "tp",
-            "locate",
-            "summon",
-            "kill",
-            "damage",
             "attribute",
+            "execute",
+            "damage",
             "data",
-            "time",
-            "ban",
-            "pardon",
-            "banlist",
-            "op",
-            "deop",
-            "list",
-            "whitelist",
+            "difficulty",
+            "effect",
+            "me",
             "fill",
             "forceload",
+            "gamemode",
             "gamerule",
-            "weather",
-            "tick",
-            "environmentattribute",
-            "effect",
-            "difficulty",
             "kick",
-            "stop"
+            "kill",
+            "list",
+            "locate",
+            "msg",
+            "tell",
+            "w",
+            "say",
+            "summon",
+            "teleport",
+            "tp",
+            "tick",
+            "time",
+            "weather",
+            "banlist",
+            "ban",
+            "deop",
+            "op",
+            "pardon",
+            "stop",
+            "whitelist",
+            "environmentattribute"
         ]
     );
 }

@@ -4,7 +4,7 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, MessageArgument};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_command_set::{
     DeadPlayers, SelectionBuffers, VanillaCommands, VanillaContext, message_content, select,

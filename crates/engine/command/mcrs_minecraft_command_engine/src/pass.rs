@@ -1,9 +1,9 @@
 use crate::answer_suggestion::answer_suggestion;
 use crate::command_event::CommandEvent;
 use crate::command_limits::CommandLimits;
-use crate::command_queue::{CommandQueue, QueuedLine};
+use crate::command_queue::{CommandQueue, LinePacket, QueuedLine};
 use crate::executor::{Deferred, DimExecutor, has_health, settle};
-use crate::parse_line::{LineToParse, ParseSource, parse_line};
+use crate::parse_line::{LineToParse, ParseSource, ParsedLine, PlayerRun, parse_line};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::With;
@@ -133,7 +133,8 @@ impl Run<'_> {
         player: PlayerSession,
         line: String,
         source: ParseSource,
-    ) -> (String, Option<SourceState>) {
+        packet: LinePacket,
+    ) -> (String, Option<ParsedLine>) {
         let chain = self
             .world
             .get_resource_mut::<RunningCommand>()
@@ -143,6 +144,7 @@ impl Run<'_> {
             player,
             line,
             source,
+            packet,
             chain,
         };
         let parsed = self
@@ -163,7 +165,11 @@ impl Run<'_> {
     }
 
     fn line<S: CommandSet>(&mut self, queued: QueuedLine) -> String {
-        let QueuedLine { player, line } = queued;
+        let QueuedLine {
+            player,
+            line,
+            packet,
+        } = queued;
         let entity = self
             .world
             .get_resource::<CommandTargets>()
@@ -172,8 +178,8 @@ impl Run<'_> {
         let Some(entity) = entity else {
             return line;
         };
-        let (line, source) = self.parse::<S>(player, line, ParseSource::Player);
-        let Some(source) = source else {
+        let (line, parsed) = self.parse::<S>(player, line, ParseSource::Player, packet);
+        let Some(ParsedLine { source, player_run }) = parsed else {
             self.complete(player, CommandEnd::Unparsed, 0, 0);
             return line;
         };
@@ -195,7 +201,7 @@ impl Run<'_> {
             sources: vec![source.clone()],
             cost: 0,
         };
-        self.chain(player, line, source, start)
+        self.chain(player, line, source, start, player_run)
     }
 
     fn handoff<S: CommandSet>(&mut self, handoff: CommandHandoff) {
@@ -208,8 +214,13 @@ impl Run<'_> {
             cost,
             ..
         } = handoff;
-        let (line, parsed) = self.parse::<S>(output, line, ParseSource::Given(origin));
-        let Some(origin) = parsed else {
+        let (line, parsed) = self.parse::<S>(
+            output,
+            line,
+            ParseSource::Given(origin),
+            LinePacket::Command,
+        );
+        let Some(ParsedLine { source: origin, .. }) = parsed else {
             self.complete(output, CommandEnd::Unparsed, 0, 0);
             return;
         };
@@ -218,7 +229,7 @@ impl Run<'_> {
             sources,
             cost,
         };
-        self.chain(output, line, origin, start);
+        self.chain(output, line, origin, start, None);
     }
 
     fn chain(
@@ -227,6 +238,7 @@ impl Run<'_> {
         line: String,
         origin: SourceState,
         start: Resume<SourceState>,
+        player_run: Option<PlayerRun>,
     ) -> String {
         let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() else {
             self.complete(output, CommandEnd::Ran(End::Failed), 0, 0);
@@ -244,6 +256,7 @@ impl Run<'_> {
             world: self.world,
             here: self.here,
             output,
+            player_run,
             deferred: self.deferred,
             successes: 0,
         };

@@ -1,3 +1,4 @@
+use crate::parse_line::PlayerRun;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{In, With};
 use bevy_ecs::system::{Query, ResMut, SystemId};
@@ -29,6 +30,7 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) world: &'a mut World,
     pub(crate) here: Entity,
     pub(crate) output: PlayerSession,
+    pub(crate) player_run: Option<PlayerRun>,
     pub(crate) deferred: &'a mut Vec<Deferred>,
     pub(crate) successes: u32,
 }
@@ -73,7 +75,11 @@ impl DimExecutor<'_> {
     }
 
     fn invocation(&self, stage: usize, source: &SourceState) -> Invocation {
-        Invocation::new(self.output, source.clone(), stage)
+        let message = self
+            .player_run
+            .filter(|run| stage < run.stages)
+            .map(|run| run.message);
+        Invocation::new(self.output, source.clone(), stage, message)
     }
 
     fn call<O: 'static>(

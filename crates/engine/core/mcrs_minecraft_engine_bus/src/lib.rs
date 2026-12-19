@@ -8,6 +8,7 @@ mod column_change;
 mod column_request;
 mod column_version;
 mod outbound;
+mod player_chat;
 mod player_view;
 mod system_message;
 
@@ -20,5 +21,6 @@ pub use outbound::{
     OutboundPlayerPacket, PacketPayload, PacketTarget, PlayerInfoEntry, send_own_entity_state, to,
     to_target,
 };
+pub use player_chat::UnsignedPlayerChat;
 pub use player_view::{PlayerView, ViewerPosition};
 pub use system_message::{system_chat, system_message};

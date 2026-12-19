@@ -8,7 +8,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin};
-use mcrs_minecraft_text::{Color, IntoText, TranslateArg};
+use mcrs_minecraft_text::{IntoText, TranslateArg};
+use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_respawn::VanillaRespawnPlugin;
@@ -27,12 +28,16 @@ enum Runner {
     Live,
 }
 
+enum After {
+    Stays { dead_moves: bool, live_moves: bool },
+    Kicked,
+}
+
 struct Case {
     line: &'static str,
     runner: Runner,
     reply: fn() -> Text<Named>,
-    dead_moves: bool,
-    live_moves: bool,
+    after: After,
 }
 
 struct Fixture {
@@ -46,6 +51,7 @@ impl Fixture {
         let mut app = host_app::make_host_app();
         app.add_plugins(CommandPlugin::<VanillaCommands>::new());
         app.add_plugins(VanillaCommandsPlugin);
+        app.add_plugins(AccessCommandsPlugin);
         app.add_plugins((
             VanillaEntityPhysicsPlugin,
             VanillaEntityAttributesPlugin,
@@ -57,7 +63,7 @@ impl Fixture {
                 ("minecraft:overworld", "minecraft:overworld"),
                 ("minecraft:the_nether", "minecraft:the_nether"),
             ],
-            &[(DEAD, 2), (LIVE, 2), (FAR, 2)],
+            &[(DEAD, 3), (LIVE, 3), (FAR, 3)],
             0,
         );
         load_stone_column(&mut server);
@@ -101,10 +107,10 @@ impl Fixture {
 }
 
 fn not_found(key: &'static str) -> Text<Named> {
-    Text::translate(key, vec![]).color(Color::RED)
+    crate::command::commands::red(Text::translate(key, vec![]))
 }
 
-const CASES: [Case; 13] = [
+const CASES: [Case; 14] = [
     Case {
         line: "tp @p ~ ~10 ~",
         runner: Runner::Dead,
@@ -119,15 +125,19 @@ const CASES: [Case; 13] = [
                 ],
             )
         },
-        dead_moves: false,
-        live_moves: true,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: true,
+        },
     },
     Case {
         line: "tp Dead ~ ~10 ~",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "tp Live Dead",
@@ -141,43 +151,55 @@ const CASES: [Case; 13] = [
                 ],
             )
         },
-        dead_moves: false,
-        live_moves: true,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: true,
+        },
     },
     Case {
         line: "gamemode adventure Dead",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode adventure @s",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode adventure",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "tp ~ ~10 ~",
         runner: Runner::Dead,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "gamemode creative Far",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.player"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "kill @e[type=player]",
@@ -188,8 +210,10 @@ const CASES: [Case; 13] = [
                 vec![player_display_name("Live", LIVE)],
             )
         },
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "kill Dead",
@@ -200,22 +224,28 @@ const CASES: [Case; 13] = [
                 vec![player_display_name("Dead", DEAD)],
             )
         },
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "damage Dead 1",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "attribute Dead minecraft:max_health base set 10",
         runner: Runner::Live,
         reply: || not_found("argument.entity.notfound.entity"),
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
     },
     Case {
         line: "attribute Dead minecraft:max_health get",
@@ -230,8 +260,24 @@ const CASES: [Case; 13] = [
                 ],
             )
         },
-        dead_moves: false,
-        live_moves: false,
+        after: After::Stays {
+            dead_moves: false,
+            live_moves: false,
+        },
+    },
+    Case {
+        line: "kick Dead",
+        runner: Runner::Live,
+        reply: || {
+            Text::translate(
+                "commands.kick.success",
+                vec![
+                    player_display_name("Dead", DEAD),
+                    Text::translate("multiplayer.disconnect.kicked", vec![]),
+                ],
+            )
+        },
+        after: After::Kicked,
     },
 ];
 
@@ -248,11 +294,19 @@ fn a_blocked_command_selects_no_dead_player_and_the_others_still_do() {
         };
         let replies = world.run(runner, case.line);
         assert_eq!(replies.first(), Some(&(case.reply)()), "{}", case.line);
-        let dead_moved = world.position(world.dead) != dead_before;
         let live_moved = world.position(world.live) != live_before;
+        let After::Stays {
+            dead_moves,
+            live_moves,
+        } = case.after
+        else {
+            assert!(!live_moved, "{}", case.line);
+            continue;
+        };
+        let dead_moved = world.position(world.dead) != dead_before;
         assert_eq!(
             (dead_moved, live_moved),
-            (case.dead_moves, case.live_moves),
+            (dead_moves, live_moves),
             "{}",
             case.line
         );

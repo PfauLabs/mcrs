@@ -4,7 +4,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_probe_trace::{Host, KnownDifferences, PlayerBan, Scenario, Trace, differences};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PROBE: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/tools/mcrs_minecraft_probe");
 
@@ -30,6 +30,17 @@ impl Host for EmbeddedHost<'_> {
 
     fn restart_server(&mut self) -> anyhow::Result<()> {
         anyhow::bail!("the embedded server host does not restart the server")
+    }
+
+    fn await_command_completion(
+        &mut self,
+        player: &str,
+        since: Instant,
+        deadline: Instant,
+    ) -> anyhow::Result<bool> {
+        Ok(self
+            .server
+            .await_command_completion(player, since, deadline))
     }
 }
 
@@ -75,7 +86,7 @@ fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
         server.stop();
         fs::remove_dir_all(&directory).ok();
 
-        let differences = differences(&scenario, &vanilla, &known, &mcrs.unwrap()).unwrap();
+        let differences = differences(&vanilla, &known, &mcrs.unwrap()).unwrap();
         assert!(
             differences.is_empty(),
             "{name}: the embedded server differs from the vanilla trace and the known differences:\n{differences}"

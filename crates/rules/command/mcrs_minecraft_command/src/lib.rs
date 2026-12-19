@@ -8,8 +8,8 @@ mod source;
 
 pub use command_level::CommandLevel;
 pub use error::{
-    ErrorText, ResourceError, error_feedback, error_message, identifier_string, identifier_text,
-    parse_error_line, snbt_text, span_text, string_text,
+    ErrorText, ResourceError, error_feedback, error_message, failure_line, identifier_string,
+    identifier_text, parse_error_line, snbt_text, span_text, string_text,
 };
 pub use identifier::{
     SpannedIdentifier, identifier_matches, prefixed_identifier_matches, read_identifier,

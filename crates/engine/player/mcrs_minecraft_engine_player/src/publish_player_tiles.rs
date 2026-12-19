@@ -24,7 +24,9 @@ use mcrs_minecraft_engine_player_flow::AnnounceJoin;
 use mcrs_minecraft_engine_player_state::{
     ListedGameMode, PlayerSprinting, ShiftKey, player_network_id,
 };
-use mcrs_minecraft_engine_shared::{GameProfile, Replicated, TileEvents, Visibility};
+use mcrs_minecraft_engine_shared::{
+    GameProfile, Replicated, TileEvents, Visibility, player_display_name,
+};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
@@ -129,7 +131,11 @@ pub fn publish_player_tiles(
             if announce {
                 commands.entity(player).remove::<AnnounceJoin>();
                 if let Some(message) = profile.and_then(|profile| {
-                    presence(profile, "multiplayer.player.joined", &mut console)
+                    presence(
+                        player_display_name(&profile.username, profile.id),
+                        "multiplayer.player.joined",
+                        &mut console,
+                    )
                 }) {
                     events.push(
                         tile,
@@ -228,7 +234,11 @@ pub fn publish_leave_message(
     profile: &GameProfile,
     console: &mut MessageWriter<OutboundPlayerPacket>,
 ) {
-    if let Some(message) = presence(profile, "multiplayer.player.left", console) {
+    if let Some(message) = presence(
+        player_display_name(&profile.username, profile.id),
+        "multiplayer.player.left",
+        console,
+    ) {
         events.push(
             replicated.tile,
             replicated.id,
@@ -238,12 +248,11 @@ pub fn publish_leave_message(
 }
 
 fn presence(
-    profile: &GameProfile,
+    name: Text,
     key: &'static str,
     console: &mut MessageWriter<OutboundPlayerPacket>,
 ) -> Option<Bytes> {
-    let text: Text =
-        Text::translate(key, vec![profile.username.clone().into_text()]).color(Color::YELLOW);
+    let text: Text = Text::translate(key, vec![name]).color(Color::YELLOW);
     let content = RawText::from_text(&text).ok()?;
     let packet = ClientboundSystemChatPacket {
         content,

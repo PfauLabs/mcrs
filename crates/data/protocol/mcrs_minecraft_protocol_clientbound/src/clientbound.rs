@@ -1017,6 +1017,11 @@ pub struct ClientboundPlayerCombatKill<'a> {
 #[derive(Clone, Debug, Encode, Decode)]
 pub struct ClientboundPlayerChat<'a> {
     pub global_index: VarInt,
+    pub body: PlayerChatBody<'a>,
+}
+
+#[derive(Clone, Debug, Encode, Decode)]
+pub struct PlayerChatBody<'a> {
     pub sender: Uuid,
     pub index: VarInt,
     pub signature: Option<&'a [u8; 256]>,

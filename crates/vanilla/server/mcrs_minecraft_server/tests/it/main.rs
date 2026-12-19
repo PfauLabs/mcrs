@@ -30,11 +30,13 @@ mod bridge {
     mod bus_e2e;
     mod channel_overload;
     mod custom_payload;
+    mod player_chat_index;
 }
 mod command {
     mod attribute_command;
     pub(crate) mod chat;
     mod command_effects;
+    mod chat_commands;
     pub(crate) mod commands;
     mod difficulty;
     mod effect_command;

@@ -36,6 +36,11 @@ pub(crate) fn contexts(entries: &[Entry]) -> impl Iterator<Item = ContextView<'_
 }
 
 impl<'s> ContextView<'s> {
+    #[must_use]
+    pub fn root(&self) -> NodeId {
+        self.root
+    }
+
     pub fn nodes(&self) -> impl Iterator<Item = (NodeId, Span)> + use<'s> {
         self.nodes.iter().filter_map(|entry| match *entry {
             Entry::Node { node, span } => Some((node, span)),
