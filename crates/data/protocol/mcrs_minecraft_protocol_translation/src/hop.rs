@@ -12,6 +12,8 @@ pub enum Hop {
     V776,
     #[cfg(feature = "oldest-775")]
     V775,
+    #[cfg(feature = "oldest-774")]
+    V774,
 }
 
 const COMPILED: &[Hop] = &[
@@ -21,6 +23,8 @@ const COMPILED: &[Hop] = &[
     Hop::V776,
     #[cfg(feature = "oldest-775")]
     Hop::V775,
+    #[cfg(feature = "oldest-774")]
+    Hop::V774,
 ];
 
 #[cfg(feature = "oldest-777")]
@@ -45,6 +49,14 @@ const RULES_775: HopRules = HopRules {
     session_down: mcrs_minecraft_protocol_translation_775::session_down,
     up: mcrs_minecraft_protocol_translation_775::up,
     session_scope: mcrs_minecraft_protocol_translation_775::session_scope,
+};
+
+#[cfg(feature = "oldest-774")]
+const RULES_774: HopRules = HopRules {
+    down: mcrs_minecraft_protocol_translation_774::down,
+    session_down: mcrs_minecraft_protocol_translation_774::session_down,
+    up: mcrs_minecraft_protocol_translation_774::up,
+    session_scope: mcrs_minecraft_protocol_translation_774::session_scope,
 };
 
 impl Hop {
@@ -81,6 +93,13 @@ impl Hop {
                     && mcrs_minecraft_protocol_translation_776::complete()
                     && mcrs_minecraft_protocol_translation_775::complete()
             }
+            #[cfg(feature = "oldest-774")]
+            Self::V774 => {
+                mcrs_minecraft_protocol_translation_777::complete()
+                    && mcrs_minecraft_protocol_translation_776::complete()
+                    && mcrs_minecraft_protocol_translation_775::complete()
+                    && mcrs_minecraft_protocol_translation_774::complete()
+            }
         }
     }
 
@@ -93,6 +112,8 @@ impl Hop {
             Self::V776 => mcrs_minecraft_protocol_translation_776::profile(),
             #[cfg(feature = "oldest-775")]
             Self::V775 => mcrs_minecraft_protocol_translation_775::profile(),
+            #[cfg(feature = "oldest-774")]
+            Self::V774 => mcrs_minecraft_protocol_translation_774::profile(),
         }
     }
 
@@ -105,6 +126,8 @@ impl Hop {
             Self::V776 => &[RULES_777, RULES_776],
             #[cfg(feature = "oldest-775")]
             Self::V775 => &[RULES_777, RULES_776, RULES_775],
+            #[cfg(feature = "oldest-774")]
+            Self::V774 => &[RULES_777, RULES_776, RULES_775, RULES_774],
         }
     }
 

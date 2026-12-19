@@ -357,7 +357,8 @@ fn check_substitutes(
                     path.display()
                 )));
             }
-            if !new.contains(&key) || old.contains(&key) {
+            let shared_values = is_block && object && to == key && old.contains(&key);
+            if !new.contains(&key) || (old.contains(&key) && !shared_values) {
                 return Err(invalid(format!(
                     "{}: {key} is not a source-only key of {registry}",
                     path.display()

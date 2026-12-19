@@ -1,5 +1,6 @@
 use crate::block_entity;
 use crate::body;
+use crate::clientbound::slot_display;
 use crate::data::DEFAULT_PATCHES;
 use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v776 as older;
@@ -108,10 +109,14 @@ pub type StackWalk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), Tran
 pub type RequiredWalk =
     fn(&mut Stacks<'_>, &mut Editor<'_, '_>, &mut Vec<u8>) -> Result<(), TranslateError>;
 
+pub type SlotDisplayWalk =
+    fn(&StackRules, &mut Stacks<'_>, &mut Editor<'_, '_>, u32) -> Result<(), TranslateError>;
+
 pub struct StackRules {
     pub stack: StackWalk,
     pub template: StackWalk,
     pub required: RequiredWalk,
+    pub slot_display: SlotDisplayWalk,
     pub component: fn(&Remaps, u32) -> Option<u32>,
     pub tags: TagForm,
     pub advancement: AdvancementPosition,
@@ -354,6 +359,7 @@ pub static RULES_776: StackRules = StackRules {
     stack: down,
     template: template_down,
     required,
+    slot_display,
     component: component_down,
     tags: TagForm::HolderSet,
     advancement: AdvancementPosition::AfterRequirements,
@@ -702,14 +708,15 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let mut checked = *input;
         walk.value(root, &mut checked, level, &mut CheckOnly)?;
         match walk.node(root) {
-            Some(Shape::Stack) => self.nested(input, level, &mut patch),
+            Some(Shape::Stack) => self.nested(StackForm::Template, input, level, &mut patch),
             Some(Shape::List { single, .. }) => {
                 let count = holder_count(input)?;
                 let stack = match single {
                     Single::Bare if count == 1 => level,
                     Single::Bare | Single::List => level.saturating_add(1),
                 };
-                (0..count).try_for_each(|_| self.nested(input, stack, &mut patch))
+                (0..count)
+                    .try_for_each(|_| self.nested(StackForm::Template, input, stack, &mut patch))
             }
             Some(Shape::Slots { .. }) => {
                 let count = holder_count(input)?;
@@ -718,7 +725,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
                     let (present, rest) = input.split_first().ok_or(ShapeError::UnexpectedEnd)?;
                     *input = rest;
                     if *present != 0 {
-                        self.nested(input, stack, &mut patch)?;
+                        self.nested(StackForm::Template, input, stack, &mut patch)?;
                     }
                 }
                 Ok(())
@@ -727,8 +734,14 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         }
     }
 
-    fn nested(
+    #[must_use]
+    pub fn source(&self) -> &'a [u8] {
+        self.source
+    }
+
+    pub fn nested(
         &mut self,
+        form: StackForm,
         input: &mut &'a [u8],
         level: u32,
         patch: &mut impl FnMut(
@@ -747,7 +760,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             item: None,
             defaults: Defaults::default(),
         };
-        let spliced = splice_stack(&mut inner, StackForm::Template, input, |core, input| {
+        let spliced = splice_stack(&mut inner, form, input, |core, input| {
             patch(core, input, level.saturating_add(1))
         });
         spliced.map_err(|error| self.fail(error))

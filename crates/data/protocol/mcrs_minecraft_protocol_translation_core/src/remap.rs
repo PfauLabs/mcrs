@@ -145,7 +145,7 @@ pub struct Remaps {
     pub particle_type: Remap,
     pub menu: Remap,
     pub mob_effect: Remap,
-    pub(crate) potion: Remap,
+    pub potion: Remap,
     pub command_argument_type: Remap,
 }
 

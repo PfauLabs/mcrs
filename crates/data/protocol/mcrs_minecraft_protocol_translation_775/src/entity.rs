@@ -26,13 +26,15 @@ const SIZE: u8 = 16;
 const TNT_MINECART_FUSE: u8 = 70;
 const MINECART_FUSE: u8 = 10;
 
-pub(crate) fn add_entity(
+pub fn add_entity(
     down: &Remaps,
     edits: &mut Edits,
+    target: i32,
+    falling_block: u32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.edit(edits, target::ADD_ENTITY, body, |e| {
+    out.edit(edits, target, body, |e| {
         e.read::<VarInt>()?;
         e.bytes(16)?;
         let source = e.read::<VarInt>()?;
@@ -50,7 +52,7 @@ pub(crate) fn add_entity(
             }
         }
         e.bytes(3)?;
-        if kind == newer::FALLING_BLOCK {
+        if kind == falling_block {
             e.map_var_int(&down.block_state)?;
         }
         Ok(())
@@ -65,7 +67,7 @@ pub(crate) fn entity_data(
 ) -> Result<(), TranslateError> {
     let mut input = body;
     let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
-    let kind = entity_type(hop, session, entity)?;
+    let kind = entity_type(hop, session, entity, newer::PLAYER)?;
     let cube = kind.is_some_and(|kind| CUBE_MOBS.contains(&kind));
     let mut degraded = 0u64;
     let mut untyped_high = false;
@@ -151,7 +153,12 @@ pub(crate) fn entity_event(
     if *event != TNT_MINECART_FUSE {
         return Ok(false);
     }
-    match entity_type(hop, session, i32::from_be_bytes([*a, *b, *c, *d]))? {
+    match entity_type(
+        hop,
+        session,
+        i32::from_be_bytes([*a, *b, *c, *d]),
+        newer::PLAYER,
+    )? {
         None => session.count_drop(),
         Some(newer::TNT_MINECART) => {
             out.edit(&mut session.edits, target::ENTITY_EVENT, body, |e| {
@@ -165,13 +172,14 @@ pub(crate) fn entity_event(
     Ok(true)
 }
 
-fn entity_type(
+pub fn entity_type(
     hop: &HopContext,
     session: &SessionState,
     entity: i32,
+    player: u32,
 ) -> Result<Option<u32>, TranslateError> {
     if session.player == Some(entity) {
-        return Ok(Some(newer::PLAYER));
+        return Ok(Some(player));
     }
     let Some(kind) = session.entities.get(&entity) else {
         return Ok(None);

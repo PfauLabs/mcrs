@@ -31,6 +31,7 @@ use crate::data::registry_ids::v775 as older;
 use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
 use mcrs_minecraft_protocol_translation_776::DefaultPatch;
+use mcrs_minecraft_protocol_translation_776::slot_display;
 use mcrs_minecraft_protocol_translation_776::stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
@@ -44,6 +45,7 @@ pub static RULES_775: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
+    slot_display,
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,

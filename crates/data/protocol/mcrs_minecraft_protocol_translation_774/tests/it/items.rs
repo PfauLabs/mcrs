@@ -1,0 +1,120 @@
+use mcrs_minecraft_protocol_translation_core::Phase;
+use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older;
+use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
+use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer;
+
+use crate::harness::{Session, counted, id, keys, var_int};
+
+const CONTAINER: i32 = 1;
+const STONECUTTER: i32 = 3;
+const WITH_ANY_POTION: i32 = 2;
+const ONLY_WITH_COMPONENT: i32 = 3;
+const ITEM: i32 = 4;
+const DYED: i32 = 7;
+const OLDER_ITEM: i32 = 2;
+const OLDER_ITEM_STACK: i32 = 3;
+const OLDER_COMPOSITE: i32 = 7;
+const PRESENT: u8 = 1;
+const NO_COLOUR_EFFECTS_OR_NAME: [u8; 3] = [0; 3];
+const MAP: i32 = 5;
+const COLOUR: [u8; 4] = [0, 0x12, 0x34, 0x56];
+
+fn item(protocol: i32, key: &str) -> i32 {
+    id(protocol, "minecraft:item", key)
+}
+
+fn component(protocol: i32, key: &str) -> i32 {
+    id(protocol, "minecraft:data_component_type", key)
+}
+
+fn item_display(protocol: i32, kind: i32, key: &str) -> Vec<u8> {
+    [var_int(kind), var_int(item(protocol, key))].concat()
+}
+
+fn potion_stack(potion: i32) -> Vec<u8> {
+    [
+        var_int(OLDER_ITEM_STACK),
+        var_int(1),
+        var_int(item(774, "minecraft:potion")),
+        var_int(1),
+        var_int(0),
+        var_int(component(774, "minecraft:potion_contents")),
+        vec![PRESENT],
+        var_int(potion),
+        NO_COLOUR_EFFECTS_OR_NAME.to_vec(),
+    ]
+    .concat()
+}
+
+#[test]
+fn a_potion_display_becomes_a_composite_of_potion_stacks() {
+    let input = [
+        var_int(CONTAINER),
+        var_int(STONECUTTER),
+        var_int(WITH_ANY_POTION),
+        item_display(775, ITEM, "minecraft:potion"),
+        var_int(ONLY_WITH_COMPONENT),
+        item_display(775, ITEM, "minecraft:stone"),
+        var_int(component(775, "minecraft:dye")),
+        var_int(DYED),
+        item_display(775, ITEM, "minecraft:red_dye"),
+        item_display(775, ITEM, "minecraft:leather_helmet"),
+    ]
+    .concat();
+    let potions = i32::try_from(keys(774, "minecraft:potion").len()).unwrap();
+    let expected = [
+        var_int(CONTAINER),
+        var_int(STONECUTTER),
+        var_int(OLDER_COMPOSITE),
+        var_int(potions),
+        (0..potions).flat_map(potion_stack).collect(),
+        item_display(774, OLDER_ITEM, "minecraft:stone"),
+        item_display(774, OLDER_ITEM, "minecraft:leather_helmet"),
+    ]
+    .concat();
+    let mut session = Session::new();
+    let got = session.down(Phase::Game, source::PLACE_GHOST_RECIPE, &input);
+    assert_eq!(got, [(target::PLACE_GHOST_RECIPE, expected)]);
+    assert_eq!(session.counters(), counted(0, 3));
+}
+
+fn stack(protocol: i32, added: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = [
+        var_int(1),
+        var_int(item(protocol, "minecraft:filled_map")),
+        var_int(i32::try_from(added.len()).unwrap()),
+        var_int(0),
+    ]
+    .concat();
+    for (key, value) in added {
+        out.extend(var_int(component(protocol, key)));
+        out.extend_from_slice(value);
+    }
+    out
+}
+
+#[test]
+fn a_stack_takes_the_1_21_11_component_ids() {
+    let map = var_int(MAP);
+    let added: [(&str, &[u8]); 2] = [
+        ("minecraft:map_id", &map),
+        ("minecraft:dyed_color", &COLOUR),
+    ];
+    let slot = |protocol| {
+        [
+            var_int(CONTAINER),
+            var_int(0),
+            7i16.to_be_bytes().to_vec(),
+            stack(protocol, &added),
+        ]
+        .concat()
+    };
+    let mut session = Session::new();
+    let got = session.down(Phase::Game, source::CONTAINER_SET_SLOT, &slot(775));
+    assert_eq!(got, [(target::CONTAINER_SET_SLOT, slot(774))]);
+    let creative = |protocol| [7i16.to_be_bytes().to_vec(), stack(protocol, &added)].concat();
+    let got = session.up(Phase::Game, older::SET_CREATIVE_MODE_SLOT, &creative(774));
+    assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, creative(775))]);
+    assert_eq!(session.counters(), counted(0, 0));
+}

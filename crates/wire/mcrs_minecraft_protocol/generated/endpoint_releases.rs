@@ -5,5 +5,7 @@ pub(crate) const V776_FIRST: &str = "26.2";
 pub(crate) const V776_LAST: &str = "26.2";
 pub(crate) const V775_FIRST: &str = "26.1";
 pub(crate) const V775_LAST: &str = "26.1.2";
+pub(crate) const V774_FIRST: &str = "1.21.11";
+pub(crate) const V774_LAST: &str = "1.21.11";
 pub(crate) const NATIVE_FIRST: &str = "26.4";
 pub(crate) const NATIVE_LAST: &str = "26.4";

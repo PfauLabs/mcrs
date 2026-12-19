@@ -197,6 +197,7 @@ pub(crate) enum Node {
     EntrySet(String),
     Choice(ChoiceShape),
     Stack,
+    WireStack(WireStackShape),
     Slots(SlotsShape),
     TypedNbt(String),
     SavedNbt(NodeId),
@@ -263,6 +264,7 @@ impl Node {
             | Self::KeyedMap(_)
             | Self::EntrySet(_)
             | Self::Stack
+            | Self::WireStack(_)
             | Self::Slots(_)
             | Self::TypedNbt(_)
             | Self::Use(_) => Vec::new(),
@@ -562,6 +564,19 @@ pub(crate) struct SlotsShape {
     pub max: u32,
 }
 
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WireStackShape {
+    pub empty: EmptyStack,
+}
+
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum EmptyStack {
+    Allowed,
+    Refused,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
@@ -664,6 +679,7 @@ impl<'n, R: ReadConstant> ShapeSeed<'n, R> {
             "entry_set" => Node::EntrySet(map.next_value()?),
             "choice" => map.next_value_seed(self.composite(Parent::Choice))?,
             "slots" => Node::Slots(map.next_value()?),
+            "wire_stack" => Node::WireStack(map.next_value()?),
             "typed_nbt" => Node::TypedNbt(map.next_value()?),
             "saved_nbt" => Node::SavedNbt(
                 map.next_value_seed(ShapeSeed::inner(self.nodes, self.reader))?

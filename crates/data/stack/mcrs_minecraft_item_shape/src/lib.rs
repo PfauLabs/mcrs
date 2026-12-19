@@ -16,6 +16,7 @@ mod value_ref;
 mod wire_check;
 mod wire_sink;
 
+pub use historical_shapes::SHAPES_774;
 pub use historical_shapes::SHAPES_775;
 pub use historical_shapes::SHAPES_776;
 pub use historical_shapes::SHAPES_777;

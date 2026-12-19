@@ -301,7 +301,7 @@ fn reaches_stack(
         return Ok(false);
     }
     match file.node(node)? {
-        Node::Stack | Node::Slots(_) => Ok(true),
+        Node::Stack | Node::WireStack(_) | Node::Slots(_) => Ok(true),
         Node::KeyedMap(map) => Ok(map.value == KeyedValue::Own),
         Node::Use(name) => reaches_stack(file, file.named(name)?, visited),
         other => {

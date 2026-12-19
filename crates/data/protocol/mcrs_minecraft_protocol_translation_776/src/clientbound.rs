@@ -560,7 +560,7 @@ pub fn recipes(
     let recipes = e.read::<VarInt>()?.value().0;
     for _ in 0..recipes {
         e.holder_set(&stacks.remaps().item)?;
-        slot_display(rules, stacks, e, MAX_NESTING)?;
+        (rules.slot_display)(rules, stacks, e, MAX_NESTING)?;
     }
     Ok(())
 }
@@ -608,7 +608,7 @@ pub fn recipe_display(
         RecipeDisplayType::Smithing => 5,
     };
     for _ in 0..slots {
-        slot_display(rules, stacks, e, MAX_NESTING)?;
+        (rules.slot_display)(rules, stacks, e, MAX_NESTING)?;
     }
     if kind == RecipeDisplayType::Furnace {
         e.read::<VarInt>()?;
@@ -617,7 +617,7 @@ pub fn recipe_display(
     Ok(())
 }
 
-fn slot_display(
+pub fn slot_display(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     e: &mut Editor<'_, '_>,

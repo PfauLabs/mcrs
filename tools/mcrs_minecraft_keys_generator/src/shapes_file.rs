@@ -11,8 +11,8 @@ use serde::de::{self, DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqA
 use crate::constant_name;
 use crate::error::KeysError;
 use crate::shape_file::{
-    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held,
-    InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
+    self, ArrayForm, COMPONENT_TYPE, ChoiceShape, EmptyStack, Field, FieldDefault, FloatRange,
+    Held, InlineForm, IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node,
     NodeId, Number, OutOfRange, PREDICATE_TYPE, Prefixed, ReadConstant, Scalar, ShapeFile, Single,
     SkipConstants, StringShape, Tag, Write, mismatch,
 };
@@ -30,7 +30,11 @@ pub(crate) fn historical_file(tables: &[String]) -> String {
     if tables.is_empty() {
         return String::new();
     }
-    let mut out = format!("{HISTORICAL_IMPORTS}{WALK}");
+    let mut out = String::from(HISTORICAL_IMPORTS);
+    if tables.iter().any(|table| table.contains("EmptyStack::")) {
+        out.push_str("use crate::EmptyStack;\n\n");
+    }
+    out.push_str(WALK);
     out.push_str(&tables.join("\n"));
     out
 }
@@ -367,6 +371,13 @@ impl<'f> Lowering<'f> {
             Node::EntrySet(registry) => format!("Shape::EntrySet({})", name_table(registry)?),
             Node::Choice(choice) => self.choice(choice)?,
             Node::Stack => "Shape::Stack".to_owned(),
+            Node::WireStack(stack) => format!(
+                "Shape::WireStack(EmptyStack::{})",
+                match stack.empty {
+                    EmptyStack::Allowed => "Allowed",
+                    EmptyStack::Refused => "Refused",
+                }
+            ),
             Node::Slots(slots) => format!("Shape::Slots {{ max: {} }}", slots.max),
             Node::TypedNbt(registry) => format!("Shape::TypedNbt({})", name_table(registry)?),
             Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(*item)?),
@@ -1352,6 +1363,7 @@ fn same_shape(table: &ShapeFile, left: NodeId, right: NodeId) -> Result<bool, Ke
         (Node::Nbt(left), Node::Nbt(right)) => left == right,
         (Node::Bounds(left), Node::Bounds(right)) => left == right,
         (Node::Slots(left), Node::Slots(right)) => left == right,
+        (Node::WireStack(left), Node::WireStack(right)) => left == right,
         (Node::Optional(left), Node::Optional(right))
         | (Node::SavedNbt(left), Node::SavedNbt(right))
         | (Node::Set(left), Node::Set(right)) => same_shape(table, *left, *right)?,

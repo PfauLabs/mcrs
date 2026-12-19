@@ -33,9 +33,14 @@ pub(crate) fn up(
     }
     match frame.id {
         v775::play_serverbound::SPECTATE_ENTITY => spectate(session, frame.body, out),
-        v775::play_serverbound::CONTAINER_CLICK => {
-            container_click(&hop.up, &mut session.edits, frame.body, out).map(|()| true)
-        }
+        v775::play_serverbound::CONTAINER_CLICK => container_click(
+            &hop.up,
+            &mut session.edits,
+            v776::play_serverbound::CONTAINER_CLICK,
+            frame.body,
+            out,
+        )
+        .map(|()| true),
         v775::play_serverbound::DEBUG_SUBSCRIPTION_REQUEST => {
             debug_subscriptions(&mut session.edits, frame.body, out).map(|()| true)
         }
@@ -68,14 +73,15 @@ fn spectate(
     Ok(true)
 }
 
-fn container_click(
+pub fn container_click(
     remaps: &Remaps,
     edits: &mut Edits,
+    target: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let component = |id| remaps.data_component_type.wire(id);
-    out.edit(edits, v776::play_serverbound::CONTAINER_CLICK, body, |e| {
+    out.edit(edits, target, body, |e| {
         e.read::<VarInt>()?;
         e.read::<VarInt>()?;
         e.bytes(CLICK_SLOT_LEN)?;

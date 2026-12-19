@@ -1,7 +1,6 @@
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_776::{argument_properties, command_nodes};
-use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
     Editor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
 };
@@ -13,15 +12,16 @@ const RESOURCE: i32 = 46;
 const RESOURCE_KEY: i32 = 47;
 const RESOURCE_SELECTOR: i32 = 48;
 
-pub(crate) fn down(
+pub fn command_tree(
     hop: &HopContext,
     session: &mut SessionState,
+    target: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let mut edits = core::mem::take(&mut session.edits);
     let state = &*session;
-    let written = out.edit(&mut edits, target::COMMANDS, body, |e| {
+    let written = out.edit(&mut edits, target, body, |e| {
         command_nodes(e, |e| parser(hop, state, e))
     });
     session.edits = edits;

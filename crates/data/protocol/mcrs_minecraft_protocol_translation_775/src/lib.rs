@@ -17,10 +17,15 @@ mod particle;
 mod serverbound;
 pub mod stack;
 
+pub use clientbound::award_stats;
+pub use commands::command_tree;
 pub use data::registry_ids;
+pub use entity::add_entity;
+pub use entity::entity_type;
 pub use hop::complete;
 pub use hop::down;
 pub use hop::profile;
 pub use hop::session_down;
 pub use hop::session_scope;
 pub use hop::up;
+pub use serverbound::container_click;

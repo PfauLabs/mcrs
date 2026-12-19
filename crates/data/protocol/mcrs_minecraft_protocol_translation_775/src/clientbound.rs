@@ -15,6 +15,7 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::body::HOVERS;
+use crate::registry_ids::v776::entity_type as newer_entity;
 use crate::{commands, entity, particle};
 
 const ATTRIBUTE: &str = "minecraft:attribute";
@@ -64,9 +65,18 @@ pub(crate) fn down(
             Ok(())
         }
         source::UPDATE_ATTRIBUTES => attributes(hop, session, body, out),
-        source::AWARD_STATS => award_stats(down, &mut session.edits, body, out),
-        source::COMMANDS => commands::down(hop, session, body, out),
-        source::ADD_ENTITY => entity::add_entity(down, &mut session.edits, body, out),
+        source::AWARD_STATS => {
+            award_stats(down, &mut session.edits, target::AWARD_STATS, body, out)
+        }
+        source::COMMANDS => commands::command_tree(hop, session, target::COMMANDS, body, out),
+        source::ADD_ENTITY => entity::add_entity(
+            down,
+            &mut session.edits,
+            target::ADD_ENTITY,
+            newer_entity::FALLING_BLOCK,
+            body,
+            out,
+        ),
         source::SET_ENTITY_DATA => entity::entity_data(hop, session, body, out),
         source::ENTITY_EVENT => return entity::entity_event(hop, session, body, out),
         source::LEVEL_PARTICLES => {
@@ -251,9 +261,10 @@ fn attributes(
     Ok(())
 }
 
-fn award_stats(
+pub fn award_stats(
     down: &Remaps,
     edits: &mut Edits,
+    target: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -291,7 +302,7 @@ fn award_stats(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.edit(edits, target::AWARD_STATS, &[], |e| {
+    out.edit(edits, target, &[], |e| {
         let here = e.here();
         let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
         e.insert(&here, &VarInt(entries))?;

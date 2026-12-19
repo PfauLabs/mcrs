@@ -36,4 +36,5 @@ wtransport.workspace = true
 oldest-777 = ["mcrs_minecraft_protocol_translation/oldest-777"]
 oldest-776 = ["oldest-777", "mcrs_minecraft_protocol_translation/oldest-776"]
 oldest-775 = ["oldest-776", "mcrs_minecraft_protocol_translation/oldest-775"]
+oldest-774 = ["oldest-775", "mcrs_minecraft_protocol_translation/oldest-774"]
 telemetry-tracy = []

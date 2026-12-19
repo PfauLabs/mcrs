@@ -1,0 +1,288 @@
+{
+  "older": 774,
+  "newer": 775,
+  "changed": {
+    "minecraft:blocks_attacks": {
+      "record": [
+        {
+          "name": "block_delay_seconds",
+          "shape": {
+            "float": {
+              "min": 0.0,
+              "max": 3.4028235e+38
+            }
+          },
+          "default": 0.0
+        },
+        {
+          "name": "disable_cooldown_scale",
+          "shape": {
+            "float": {
+              "min": 0.0,
+              "max": 3.4028235e+38
+            }
+          },
+          "default": 1.0
+        },
+        {
+          "name": "damage_reductions",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "horizontal_blocking_angle",
+                    "shape": {
+                      "float": {
+                        "min": 0.0,
+                        "min_exclusive": true,
+                        "max": 3.4028235e+38
+                      }
+                    },
+                    "default": 90.0
+                  },
+                  {
+                    "name": "type",
+                    "shape": {
+                      "optional": {
+                        "entry_set": "damage_type"
+                      }
+                    }
+                  },
+                  {
+                    "name": "base",
+                    "shape": {
+                      "float": "any"
+                    }
+                  },
+                  {
+                    "name": "factor",
+                    "shape": {
+                      "float": "any"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "default": [
+            {
+              "horizontal_blocking_angle": 90.0,
+              "base": 0.0,
+              "factor": 1.0
+            }
+          ]
+        },
+        {
+          "name": "item_damage",
+          "shape": {
+            "record": [
+              {
+                "name": "threshold",
+                "shape": {
+                  "float": {
+                    "min": 0.0,
+                    "max": 3.4028235e+38
+                  }
+                }
+              },
+              {
+                "name": "base",
+                "shape": {
+                  "float": "any"
+                }
+              },
+              {
+                "name": "factor",
+                "shape": {
+                  "float": "any"
+                }
+              }
+            ]
+          },
+          "default": {
+            "threshold": 1.0,
+            "base": 0.0,
+            "factor": 1.0
+          }
+        },
+        {
+          "name": "bypassed_by",
+          "shape": {
+            "optional": "name"
+          }
+        },
+        {
+          "name": "block_sound",
+          "shape": {
+            "optional": {
+              "use": "sound_event"
+            }
+          }
+        },
+        {
+          "name": "disabled_sound",
+          "shape": {
+            "optional": {
+              "use": "sound_event"
+            }
+          }
+        }
+      ]
+    },
+    "minecraft:bundle_contents": {
+      "list": {
+        "item": {
+          "wire_stack": {
+            "empty": "refused"
+          }
+        }
+      }
+    },
+    "minecraft:charged_projectiles": {
+      "list": {
+        "item": {
+          "wire_stack": {
+            "empty": "refused"
+          }
+        }
+      }
+    },
+    "minecraft:container": {
+      "list": {
+        "item": {
+          "wire_stack": {
+            "empty": "allowed"
+          }
+        },
+        "max": 256
+      }
+    },
+    "minecraft:damage_resistant": {
+      "record": [
+        {
+          "name": "types",
+          "shape": "name"
+        }
+      ]
+    },
+    "minecraft:instrument": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "entry_or_inline": {
+              "registry": "instrument",
+              "inline": {
+                "record": [
+                  {
+                    "name": "sound_event",
+                    "shape": {
+                      "use": "sound_event"
+                    }
+                  },
+                  {
+                    "name": "use_duration",
+                    "shape": {
+                      "float": {
+                        "min": 0.0,
+                        "max": 3.4028235e+38
+                      }
+                    }
+                  },
+                  {
+                    "name": "range",
+                    "shape": {
+                      "float": {
+                        "min": 0.0,
+                        "min_exclusive": true,
+                        "max": 3.4028235e+38
+                      }
+                    }
+                  },
+                  {
+                    "name": "durability_damage",
+                    "shape": {
+                      "int": {
+                        "min": 0
+                      }
+                    },
+                    "default": 0
+                  },
+                  {
+                    "name": "description",
+                    "shape": "text"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "minecraft:jukebox_playable": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "entry_or_inline": {
+              "registry": "jukebox_song",
+              "inline": {
+                "record": [
+                  {
+                    "name": "sound_event",
+                    "shape": {
+                      "use": "sound_event"
+                    }
+                  },
+                  {
+                    "name": "description",
+                    "shape": "text"
+                  },
+                  {
+                    "name": "length_in_seconds",
+                    "shape": {
+                      "float": {
+                        "min": 0.0,
+                        "min_exclusive": true,
+                        "max": 3.4028235e+38
+                      }
+                    }
+                  },
+                  {
+                    "name": "comparator_output",
+                    "shape": {
+                      "int": {
+                        "min": 0,
+                        "max": 15
+                      }
+                    }
+                  }
+                ]
+              },
+              "saved": "wire_only"
+            }
+          }
+        ]
+      }
+    },
+    "minecraft:provides_trim_material": {
+      "choice": {
+        "tag": "bool",
+        "cases": [
+          "name",
+          {
+            "use": "trim_material"
+          }
+        ]
+      }
+    },
+    "minecraft:use_remainder": {
+      "wire_stack": {
+        "empty": "refused"
+      }
+    }
+  }
+}

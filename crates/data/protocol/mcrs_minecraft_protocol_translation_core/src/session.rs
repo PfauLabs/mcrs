@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_protocol::Decode;
@@ -291,6 +292,33 @@ pub enum RegistryHold {
     Absent,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClockState {
+    pub game_time: i64,
+    pub total: i64,
+    pub partial: f32,
+    pub rate: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WorldClock {
+    pub id: i32,
+    pub state: Option<ClockState>,
+    pub day_time: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InteractAt {
+    pub entity: i32,
+    pub hand: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegistryKeys {
+    pub registry: String,
+    pub keys: Vec<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct SessionState {
     pub hashed_seed: Option<i64>,
@@ -304,6 +332,10 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub entities: HashMap<i32, u32>,
     pub jukebox_windows: Vec<i32>,
+    pub world_clock: WorldClock,
+    pub spectator: bool,
+    pub interact_at: Option<InteractAt>,
+    pub registry_keys: Vec<RegistryKeys>,
     pub held: Vec<u8>,
     pub scratch: Vec<u8>,
     pub decorated_pot_patterns: Vec<Option<u16>>,
@@ -345,6 +377,10 @@ impl SessionState {
             player: None,
             entities: HashMap::new(),
             jukebox_windows: Vec::new(),
+            world_clock: WorldClock::default(),
+            spectator: false,
+            interact_at: None,
+            registry_keys: Vec::new(),
             held: Vec::new(),
             scratch: Vec::new(),
             decorated_pot_patterns: Vec::new(),
