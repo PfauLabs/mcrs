@@ -290,6 +290,42 @@ recording `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_re
 respawn, one client tick has no move packet, and the next client tick sends the first move packet.
 That recording does not show `player_loaded`. Experiment E33 decides the rest of this rule.
 
+**MVC-PKT-013** (`source_suggested`; `source_suggested_black_box_confirmed` for the order at a
+dimension change; wire and client agreement, confidence: medium). At a join, a respawn after a death
+and a dimension change, the server sends these packets to the player in this order:
+
+1. the packet that starts the load (MVC-PKT-012): `login` at a join, `respawn` in the other cases;
+2. `player_position` with a new teleport id and the position of the player;
+3. `game_event` with the event 13.
+
+Other packets can go between them. PLD-NET-001 of `player-death.md` states the full sequence of a
+respawn after a death, in the same dimension or in another dimension. DIM-CHG-003 of
+`dimension-change.md` states the full sequence of a dimension change.
+
+The vanilla client applies `player_position` to its current local player when the packet arrives.
+It does not ignore the packet during a load, and it does not wait for event 13. It sends the
+accept at once (MVC-PKT-020). Thus the client drops no position packet before or after event 13.
+A `player_position` before `respawn` changes the old local player. The new local player of the
+`respawn` packet does not get that position.
+
+Until the client applies `player_position`, the new local player is at the start position. Its x
+and z are 0. Its y is 0, or the first y above 0 with no collision. Event 13 lets condition 1 of
+MVC-PKT-012 end the load, and that condition reads the position of the player.
+
+The client applies clientbound packets only between two client ticks (MVC-PKT-010). When event
+13 and `player_position` arrive between the same two client ticks, their order does not change
+the result. The network can put a client tick between them. When event 13 comes first, the load
+can end at the start position in these cases:
+
+- At a respawn in the same dimension, the client keeps its chunks. The chunk at x 0 and z 0 can be
+  loaded.
+- The player is a spectator. The load ends without a chunk.
+- The minimum height of the dimension is above 0. The start position is then below it.
+
+The client then sends `player_loaded`, closes the loading screen and ticks its player at the start
+position until `player_position` arrives. Thus the order above is a requirement for a server, not
+an accident. Experiment E33 tests this rule.
+
 ### 1.2 Clientbound packets that change the prediction
 
 **MVC-PKT-020** (`source_suggested`, wire, confidence: high). `player_position` has these fields, in
@@ -1709,7 +1745,7 @@ For a client agreement rule, use a vanilla client and record the serverbound pac
 | E30 | Ride a boat as the second passenger. Send `move_vehicle` 2 blocks away. | A clientbound `move_vehicle` at the position of the boat. |
 | E31 | Ride a boat. Run `ride <name> dismount`. Record the clientbound packets. | One `player_position` with the velocity bits and the rotation bits of `relative` set. |
 | E32 | With a vanilla client, steer a boat. Record the serverbound packets of one client tick. Send a clientbound `move_vehicle` from a modified server. | One `move_player_rot` and then one `move_vehicle` in each client tick. One extra `move_vehicle` after the clientbound packet, before the next tick packets. |
-| E33 | With a vanilla client, join with the player on the ground at `(10.5, 100, 10.5)`, with no key down. Record each serverbound packet from the `login` packet, with its client tick. Repeat with a proxy that holds the chunk of the player for 5 s. Repeat with a proxy that drops event 13 of `game_event`. Repeat each case with a respawn after a death. The client recorder needs a change for this: it records only from the teleport of a step (`attributes.md`, section 13, A6). | MVC-PKT-012: `player_loaded` in the first client tick after the chunk arrives, before the first move packet of that tick. With the held chunk and with the dropped event: no `player_loaded`, and the first move packet after 60 `client_tick_end` packets. U13: whether the first move packet after the join is a position packet. |
+| E33 | With a vanilla client, join with the player on the ground at `(10.5, 100, 10.5)`, with no key down. Record each serverbound packet from the `login` packet, with its client tick. Repeat with a proxy that holds the chunk of the player for 5 s. Repeat with a proxy that drops event 13 of `game_event`. Repeat with a proxy that holds `player_position` for 1 s after event 13, at a respawn in the same dimension near x 0 and z 0. Repeat each case with a respawn after a death. The client recorder needs a change for this: it records only from the teleport of a step (`attributes.md`, section 13, A6). | MVC-PKT-012: `player_loaded` in the first client tick after the chunk arrives, before the first move packet of that tick. With the held chunk and with the dropped event: no `player_loaded`, and the first move packet after 60 `client_tick_end` packets. With the held position: `player_loaded` before the accept (MVC-PKT-013). U13: whether the first move packet after the join is a position packet. |
 
 ## 15. Layers
 
