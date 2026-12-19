@@ -310,3 +310,48 @@ fn entity_data_with_no_1_21_10_type_leaves_the_stack_of_the_client() {
         }
     );
 }
+
+#[test]
+fn a_lock_from_the_client_takes_the_1_21_10_keys_or_leaves_its_holder() {
+    let creative = |stack: Vec<u8>| [7i16.to_be_bytes().to_vec(), stack].concat();
+    let table: [(Components, Components, u64); 4] = [
+        (
+            vec![lock("{items:\"minecraft:chain\"}"), size(16)],
+            vec![lock("{items:\"minecraft:iron_chain\"}"), size(16)],
+            0,
+        ),
+        (
+            vec![lock("{items:\"chain\",count:2}")],
+            vec![lock("{items:\"minecraft:iron_chain\",count:2}")],
+            0,
+        ),
+        (vec![lock(BAD_LOCK), size(16)], vec![size(16)], 1),
+        (
+            vec![nested(772, &[lock(BAD_LOCK), size(8)])],
+            vec![nested(773, &[size(8)])],
+            1,
+        ),
+    ];
+    for (sent, expected, pruned) in table {
+        let mut session = Session::new();
+        let got = session.up(
+            Phase::Game,
+            older::SET_CREATIVE_MODE_SLOT,
+            &creative(stack(772, "minecraft:chest", &sent)),
+        );
+        assert_eq!(
+            got,
+            [(
+                newer::SET_CREATIVE_MODE_SLOT,
+                creative(stack(773, "minecraft:chest", &expected))
+            )]
+        );
+        assert_eq!(
+            session.counters(),
+            Counters {
+                pruned,
+                ..Counters::default()
+            }
+        );
+    }
+}

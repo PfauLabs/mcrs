@@ -937,6 +937,27 @@ fn key_substitutes(older: &Schema) -> Result<String> {
     ))
 }
 
+fn key_renames(older: &Schema) -> Result<String> {
+    let mut rows = String::new();
+    let mut len = 0usize;
+    for (registry, pairs) in &older.renames {
+        for (key, target) in pairs {
+            writeln!(
+                rows,
+                "KeySubstitute {{ key: {key:?}, registry: {registry:?}, substitute: {target:?} }},"
+            )
+            .map_err(invalid)?;
+            len = len.saturating_add(1);
+        }
+    }
+    if len == 0 {
+        return Ok(String::new());
+    }
+    Ok(format!(
+        "pub(crate) static KEY_RENAMES: [KeySubstitute; {len}] = [\n{rows}];\n"
+    ))
+}
+
 fn pair_sounds(older: &Schema, newer: &Schema) -> Result<String> {
     let (Some(old), Some(new)) = (
         older.domains.get(SOUND_EVENT),
@@ -1596,6 +1617,7 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
         hop_complete(translation, older, newer)?
     );
     source.push_str(&key_substitutes(older)?);
+    source.push_str(&key_renames(older)?);
     source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);

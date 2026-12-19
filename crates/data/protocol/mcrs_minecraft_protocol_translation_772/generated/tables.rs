@@ -833,6 +833,18 @@ pub(crate) static KEY_SUBSTITUTES: [KeySubstitute; 166] = [
         substitute: "minecraft:lightning_rod",
     },
 ];
+pub(crate) static KEY_RENAMES: [KeySubstitute; 2] = [
+    KeySubstitute {
+        key: "minecraft:chain",
+        registry: "minecraft:block",
+        substitute: "minecraft:iron_chain",
+    },
+    KeySubstitute {
+        key: "minecraft:chain",
+        registry: "minecraft:item",
+        substitute: "minecraft:iron_chain",
+    },
+];
 pub(crate) static SOURCE_ONLY_SOUNDS: [&str; 15] = [
     "minecraft:block.shelf.activate",
     "minecraft:block.shelf.deactivate",

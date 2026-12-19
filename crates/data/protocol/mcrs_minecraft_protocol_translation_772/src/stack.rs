@@ -87,7 +87,7 @@ fn required_down(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Hop {
+pub(crate) enum Hop {
     Down,
     Up,
 }
@@ -181,8 +181,8 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         Ok(())
     }
 
-    fn saved_down(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let Some((place, root)) = Place::of(node) else {
+    fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
+        let Some((place, root)) = Place::of(self.hop, node) else {
             return Ok(());
         };
         let span = nbt
@@ -194,9 +194,9 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let Ok(mut tag) = without_nbt_budget(|| NbtTag::decode(&mut &*span)) else {
             return Err(self.core.fail(malformed()));
         };
-        match (saved::walk(root, &mut tag), place) {
+        match (saved::walk(self.hop, root, &mut tag), place) {
             (Ok(walked), _) => {
-                self.core.count(walked.degraded);
+                self.core.count(walked.lost);
                 if walked.changed {
                     self.core.replace(nbt.at, nbt.rest, &tag)?;
                 }
@@ -423,10 +423,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn saved(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        match self.hop {
-            Hop::Down => self.saved_down(node, nbt),
-            Hop::Up => Ok(()),
-        }
+        self.saved_walk(node, nbt)
     }
 
     fn hold(&mut self, count: Token<'a>) -> Result<Part<'a, ()>, ShapeError> {

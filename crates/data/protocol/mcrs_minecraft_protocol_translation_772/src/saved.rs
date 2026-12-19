@@ -5,34 +5,45 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::shapes::ITEM_PREDICATE_ROOT;
 use mcrs_minecraft_item_shape::{
     NameLookup, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, ShapeError,
-    walk_saved, walk_stack,
+    ShapeTable, walk_saved, walk_stack,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_translation_core::{HoverItem, direct_sound};
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::body;
-use crate::data::registry_ids::v772 as older;
-use crate::data::{KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::data::registry_ids::{v772 as older, v773 as newer};
+use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::stack::Hop;
 
 const NAMESPACE: &str = "minecraft:";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 
-pub(crate) struct Names;
+#[derive(Clone, Copy)]
+pub(crate) struct Names(Hop);
 
 impl NameLookup for Names {
     fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        let at = keys(table)?.iter().position(|key| name == *key)?;
+        let at = self.keys(table)?.iter().position(|key| name == *key)?;
         u16::try_from(at).ok()
     }
 
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        let key = keys(table)?.get(usize::from(id))?;
+        let key = self.keys(table)?.get(usize::from(id))?;
         ResourceLocation::read(key).ok()
     }
 }
 
-fn keys(table: NameTable) -> Option<&'static [&'static str]> {
+impl Names {
+    fn keys(self, table: NameTable) -> Option<&'static [&'static str]> {
+        match self.0 {
+            Hop::Down => older_keys(table),
+            Hop::Up => newer_keys(table),
+        }
+    }
+}
+
+fn older_keys(table: NameTable) -> Option<&'static [&'static str]> {
     match table {
         NameTable::Attribute => Some(&older::attribute::KEYS),
         NameTable::BlockEntityType => Some(&older::block_entity_type::KEYS),
@@ -45,6 +56,26 @@ fn keys(table: NameTable) -> Option<&'static [&'static str]> {
     }
 }
 
+fn newer_keys(table: NameTable) -> Option<&'static [&'static str]> {
+    match table {
+        NameTable::Attribute => Some(&newer::attribute::KEYS),
+        NameTable::BlockEntityType => Some(&newer::block_entity_type::KEYS),
+        NameTable::ConsumeEffectType => Some(&newer::consume_effect_type::KEYS),
+        NameTable::DataComponentPredicateType => Some(&newer::data_component_predicate_type::KEYS),
+        NameTable::DataComponentType => Some(&newer::data_component_type::KEYS),
+        NameTable::DecoratedPotPattern => Some(&newer::decorated_pot_pattern::KEYS),
+        NameTable::EntityType => Some(&newer::entity_type::KEYS),
+        _ => None,
+    }
+}
+
+fn tables(hop: Hop) -> (ShapeTable<'static>, ShapeTable<'static>) {
+    match hop {
+        Hop::Down => (SHAPES_773, SHAPES_772),
+        Hop::Up => (SHAPES_772, SHAPES_773),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
     Lock,
@@ -52,13 +83,14 @@ pub(crate) enum Place {
 }
 
 impl Place {
-    pub(crate) fn of(node: NodeId) -> Option<(Self, NodeId)> {
-        if SHAPES_773.root_node(ITEM_PREDICATE_ROOT) == Some(node) {
-            return Some((Self::Lock, SHAPES_772.root_node(ITEM_PREDICATE_ROOT)?));
+    pub(crate) fn of(hop: Hop, node: NodeId) -> Option<(Self, NodeId)> {
+        let (input, walk) = tables(hop);
+        if input.root_node(ITEM_PREDICATE_ROOT) == Some(node) {
+            return Some((Self::Lock, walk.root_node(ITEM_PREDICATE_ROOT)?));
         }
-        let count = u16::try_from(SHAPES_773.predicate_count()).ok()?;
-        let predicate = (0..count).find(|at| SHAPES_773.predicate_root(*at) == Some(node))?;
-        Some((Self::Predicate, SHAPES_772.predicate_root(predicate)?))
+        let count = u16::try_from(input.predicate_count()).ok()?;
+        let predicate = (0..count).find(|at| input.predicate_root(*at) == Some(node))?;
+        Some((Self::Predicate, walk.predicate_root(predicate)?))
     }
 }
 
@@ -70,48 +102,50 @@ enum Recovery {
 
 pub(crate) struct Walked {
     pub(crate) changed: bool,
-    pub(crate) degraded: u64,
+    pub(crate) lost: u64,
 }
 
-pub(crate) fn walk(node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
-    let mut sink = Saved::new(Recovery::Lock);
-    walk_saved(SHAPES_772, node, tag, &Names, &mut sink)?;
+pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
+    let mut sink = Saved::new(hop, Recovery::Lock);
+    walk_saved(tables(hop).1, node, tag, &Names(hop), &mut sink)?;
     Ok(Walked {
         changed: sink.changed,
-        degraded: sink.degraded,
+        lost: sink.lost,
     })
 }
 
 pub(crate) fn hover_item(item: &mut NbtCompound) -> HoverItem {
     let mut stack = NbtTag::Compound(core::mem::replace(item, NbtCompound::new()));
-    let mut sink = Saved::new(Recovery::Hover);
-    let walked = walk_stack(SHAPES_772, &mut stack, &Names, &mut sink);
+    let mut sink = Saved::new(Hop::Down, Recovery::Hover);
+    let walked = walk_stack(SHAPES_772, &mut stack, &Names(Hop::Down), &mut sink);
     if let NbtTag::Compound(walked) = stack {
         *item = walked;
     }
     match walked {
-        Ok(()) => HoverItem::Kept(sink.degraded),
+        Ok(()) => HoverItem::Kept(sink.lost),
         Err(_) => HoverItem::Removed,
     }
 }
 
 struct Saved {
+    hop: Hop,
     recovery: Recovery,
     changed: bool,
-    degraded: u64,
+    lost: u64,
 }
 
 impl Saved {
-    fn new(recovery: Recovery) -> Self {
+    fn new(hop: Hop, recovery: Recovery) -> Self {
         Self {
+            hop,
             recovery,
             changed: false,
-            degraded: 0,
+            lost: 0,
         }
     }
 
-    fn degrade(&mut self, count: u64) {
-        self.degraded = self.degraded.saturating_add(count);
+    fn lose(&mut self, count: u64) {
+        self.lost = self.lost.saturating_add(count);
     }
 }
 
@@ -125,6 +159,17 @@ impl SavedSink for Saved {
         } else {
             format!("{NAMESPACE}{key}")
         };
+        let registry = table.registry();
+        if self.hop == Hop::Up {
+            if let Some(row) = KEY_RENAMES
+                .iter()
+                .find(|row| row.key == full && registry == row.registry)
+            {
+                *key = row.substitute.to_string();
+                self.changed = true;
+            }
+            return Ok(());
+        }
         if table == NameTable::SoundEvent
             && SOURCE_ONLY_SOUNDS.binary_search(&full.as_str()).is_ok()
         {
@@ -132,7 +177,6 @@ impl SavedSink for Saved {
             self.changed = true;
             return Ok(());
         }
-        let registry = table.registry();
         if let Some(row) = KEY_SUBSTITUTES
             .iter()
             .find(|row| row.key == full && registry == row.registry)
@@ -144,9 +188,12 @@ impl SavedSink for Saved {
     }
 
     fn text(&mut self, text: &mut NbtTag) -> Result<(), ShapeError> {
+        if self.hop == Hop::Up {
+            return Ok(());
+        }
         let before = text.clone();
         let degraded = body::HOVERS.tree(text);
-        self.degrade(degraded);
+        self.lose(degraded);
         self.changed |= *text != before;
         Ok(())
     }
@@ -156,9 +203,9 @@ impl SavedSink for Saved {
         component: ComponentType,
         value: &mut NbtTag,
     ) -> Result<(), ShapeError> {
-        if component.0 == older::data_component_type::PROFILE {
+        if self.hop == Hop::Down && component.0 == older::data_component_type::PROFILE {
             let removed = skin_patch(value);
-            self.degrade(u64::from(removed));
+            self.lose(u64::from(removed));
             self.changed |= removed;
         }
         Ok(())
@@ -171,7 +218,7 @@ impl SavedSink for Saved {
             (Recovery::Hover, Rejected::Removal) => false,
             (Recovery::Lock, _) => return Err(error),
         };
-        self.degrade(u64::from(counted));
+        self.lose(u64::from(counted));
         self.changed = true;
         Ok(())
     }
