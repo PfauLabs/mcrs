@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -18,3 +19,6 @@ mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_trig.workspace = true
 glam = { workspace = true, features = ["std"] }
 bitflags = "2"
+
+[features]
+bevy = ["dep:bevy_ecs"]

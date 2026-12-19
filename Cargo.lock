@@ -9911,6 +9911,7 @@ dependencies = [
 name = "mcrs_minecraft_player_motion_state"
 version = "0.5.8"
 dependencies = [
+ "bevy_ecs",
  "bitflags 2.10.0",
  "glam",
  "mcrs_minecraft_collision_world",

@@ -8,6 +8,7 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::OrientationState;
+use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -39,11 +40,12 @@ pub(crate) fn walk(
             Option<&PlayerGameMode>,
             &SyncedData,
             Option<&Health>,
+            Option<&MoveRules>,
         ),
         With<Player>,
     >,
 ) {
-    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, health) =
+    let (mut motion, mut transform, mut velocity, mut sprint, game_mode, synced, health, rules) =
         player.into_inner();
     let tables = tables.tables();
     let world = ClientBlocks::new(&*columns, tables);
@@ -58,6 +60,7 @@ pub(crate) fn walk(
             ..PlayerFacts::default()
         },
         push: DVec3::ZERO,
+        rules: rules.copied().unwrap_or_default(),
     };
     let start = motion.0;
     let mut next = start;

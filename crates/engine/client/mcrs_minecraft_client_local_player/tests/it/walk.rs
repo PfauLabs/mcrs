@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
@@ -69,14 +70,31 @@ fn the_speed_entry_and_the_sprint_key_lengthen_a_walk() {
 }
 
 #[test]
-fn the_first_step_on_stone_adds_the_input_times_the_movement_speed() {
-    let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
-    session.ticks(MovementInput::EMPTY, 3);
-    let start = session.position().unwrap();
-    session.ticks(FORWARD, 1);
-    let step = session.position().unwrap().z - start.z;
-    let expected = f64::from(0.98_f32) * f64::from(0.1_f32);
-    assert_eq!(step.to_bits(), expected.to_bits(), "{step} != {expected}");
+fn the_first_step_on_stone_adds_the_input_times_the_movement_speed_and_the_speed_factor() {
+    for (factor, scale) in [
+        (None, 1.0),
+        (Some(0.5), 0.5),
+        (Some(2.0), 1.0),
+        (Some(-1.0), 0.0),
+    ] {
+        let mut session = logged_in(DVec3::new(8.5, FLOOR_TOP, 2.5), GameMode::Survival).unwrap();
+        if let Some(speed_factor) = factor {
+            session.insert(MoveRules {
+                speed_factor,
+                ..MoveRules::default()
+            });
+        }
+        session.ticks(MovementInput::EMPTY, 3);
+        let start = session.position().unwrap();
+        session.ticks(FORWARD, 1);
+        let step = session.position().unwrap().z - start.z;
+        let expected = f64::from(0.98_f32) * f64::from(0.1_f32) * scale;
+        assert_eq!(
+            step.to_bits(),
+            expected.to_bits(),
+            "factor {factor:?}: {step} != {expected}"
+        );
+    }
 }
 
 #[test]

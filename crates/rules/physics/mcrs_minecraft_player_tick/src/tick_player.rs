@@ -38,6 +38,8 @@ use mcrs_minecraft_entity_tick::travel::TravelInput;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_player_motion_state::Lever;
+use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_motion_state::PlayerState;
 
 const DRAG: f32 = 0.98;
@@ -52,6 +54,7 @@ pub struct PlayerInput {
     pub rotation: OrientationState,
     pub facts: PlayerFacts,
     pub push: DVec3,
+    pub rules: MoveRules,
 }
 
 pub fn tick_player<W: CollisionWorld, B: BodyView>(
@@ -65,7 +68,11 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
 ) {
     *out = *start;
     out.body.velocity += input.push;
-    let keys = input.keys;
+    let rules = input.rules;
+    let keys = Keys {
+        jump: lever(rules.jump, input.keys.jump),
+        ..input.keys
+    };
     let facts = input.facts;
     let yaw = input.rotation.yaw;
     if facts.spectator || facts.passenger {
@@ -73,12 +80,12 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     }
     out.sprint_timer = out.sprint_timer.saturating_sub(1);
     out.crouching = crouch_state(view, start, &facts, scratch);
-    let move_input = input_vector(&keys, out, &facts);
+    let move_input = input_vector(&keys, out, &facts, rules.speed_factor);
     if !facts.spectator && !facts.passenger {
         push_out_of_blocks(view.world, &view.tables.collision, out);
     }
-    let sprint = sprint_state(start, out, &keys, &facts, move_input.forward);
-    let flight = flight_steps(view, side, start, out, input, sprint);
+    let sprint = sprint_state(start, out, &keys, &facts, move_input.forward, rules.sprint);
+    let flight = flight_steps(view, side, start, out, input, &keys, sprint);
     out.jump_delay = out.jump_delay.saturating_sub(1);
     zero_small_speeds(&mut out.body.velocity);
     let attributes = out.attributes;
@@ -146,7 +153,10 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
         spectator: facts.spectator,
         passenger: facts.passenger,
     };
-    out.pose = select_pose(view, &pose_inputs, scratch);
+    out.pose = match rules.pose {
+        Some(pose) => pose,
+        None => select_pose(view, &pose_inputs, scratch),
+    };
     out.shift0 = keys.shift;
     out.jump0 = keys.jump;
     out.forward0 = move_input.forward;
@@ -160,9 +170,10 @@ fn flight_steps<W: CollisionWorld, B: BodyView>(
     start: &PlayerState,
     out: &mut PlayerState,
     input: &PlayerInput,
+    keys: &Keys,
     sprint: bool,
 ) -> bool {
-    let flight = flight_state(start, out, &input.keys, &input.facts);
+    let flight = flight_state(start, out, keys, &input.facts);
     if flight && !start.flight0 && out.body.flags.on_ground {
         let mut body = out.body;
         let sprint_yaw = sprint.then_some(input.rotation.yaw);
@@ -177,7 +188,7 @@ fn flight_steps<W: CollisionWorld, B: BodyView>(
         out.body = body;
     }
     if flight && side == Side::OwnClient {
-        out.body.velocity.y += flight_impulse(&input.keys, out.flight_speed);
+        out.body.velocity.y += flight_impulse(keys, out.flight_speed);
     }
     out.jump_timer = out.jump_timer.saturating_sub(1);
     if flight {
@@ -271,7 +282,24 @@ fn movement_speed(state: &PlayerState, sprint: bool) -> f32 {
     value as f32
 }
 
-fn input_vector(keys: &Keys, state: &PlayerState, facts: &PlayerFacts) -> MoveInput {
+fn lever(lever: Lever, held: bool) -> bool {
+    match lever {
+        Lever::Free => held,
+        Lever::Forced => true,
+        Lever::Blocked => false,
+    }
+}
+
+fn unit_factor(factor: f32) -> f32 {
+    if factor >= 0.0 { factor.min(1.0) } else { 0.0 }
+}
+
+fn input_vector(
+    keys: &Keys,
+    state: &PlayerState,
+    facts: &PlayerFacts,
+    speed_factor: f32,
+) -> MoveInput {
     let axis = |positive: bool, negative: bool| f32::from(i8::from(positive) - i8::from(negative));
     let mut left = axis(keys.left, keys.right);
     let mut forward = axis(keys.forward, keys.back);
@@ -289,6 +317,9 @@ fn input_vector(keys: &Keys, state: &PlayerState, facts: &PlayerFacts) -> MoveIn
         left *= state.item_use.speed_multiplier;
         forward *= state.item_use.speed_multiplier;
     }
+    let factor = unit_factor(speed_factor);
+    left *= factor;
+    forward *= factor;
     let crawling = state.pose == Pose::Swimming && !state.swimming;
     if state.crouching || crawling {
         let factor = state.sneaking_speed.0 as f32;
@@ -346,10 +377,16 @@ fn sprint_state(
     keys: &Keys,
     facts: &PlayerFacts,
     forward: f32,
+    lever: Lever,
 ) -> bool {
     let forward_before = start.forward0 > CLIP as f32;
     if start.shift0 || keys.back || out.item_use.slows() {
         out.sprint_timer = 0;
+    }
+    match lever {
+        Lever::Forced => return true,
+        Lever::Blocked => return false,
+        Lever::Free => {}
     }
     let crawling = out.pose == Pose::Swimming && !out.swimming;
     let allowed = !out.effects.blindness && (facts.fed || out.may_fly);

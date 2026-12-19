@@ -6,6 +6,8 @@ use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_player_motion_state::Lever;
+use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
@@ -15,6 +17,7 @@ use mcrs_minecraft_player_tick::Observation;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::observed_velocity;
 use mcrs_minecraft_player_tick::tick_player;
+use mcrs_minecraft_pose::Pose;
 use mcrs_voxel::BlockPos;
 
 fn on_stone() -> TestFixture {
@@ -337,4 +340,131 @@ fn a_player_with_weaving_is_slowed_less_by_a_cobweb() {
     state.effects.weaving = true;
     let woven = tick(&mut fixture, &state, Keys::default(), 0.0);
     assert_eq!(woven.body.stuck, DVec3::new(0.5, 0.25, 0.5));
+}
+
+#[test]
+fn move_rules_force_or_block_the_sprint_and_the_jump_and_force_the_pose() {
+    let jump = Keys {
+        jump: true,
+        ..Keys::default()
+    };
+    let sprint = Keys {
+        sprint: true,
+        ..FORWARD
+    };
+    let cases = [
+        (
+            Keys::default(),
+            MoveRules::default(),
+            false,
+            false,
+            Pose::Standing,
+        ),
+        (sprint, MoveRules::default(), true, false, Pose::Standing),
+        (
+            sprint,
+            MoveRules {
+                sprint: Lever::Blocked,
+                ..MoveRules::default()
+            },
+            false,
+            false,
+            Pose::Standing,
+        ),
+        (
+            Keys::default(),
+            MoveRules {
+                sprint: Lever::Forced,
+                ..MoveRules::default()
+            },
+            true,
+            false,
+            Pose::Standing,
+        ),
+        (jump, MoveRules::default(), false, true, Pose::Standing),
+        (
+            jump,
+            MoveRules {
+                jump: Lever::Blocked,
+                ..MoveRules::default()
+            },
+            false,
+            false,
+            Pose::Standing,
+        ),
+        (
+            Keys::default(),
+            MoveRules {
+                jump: Lever::Forced,
+                ..MoveRules::default()
+            },
+            false,
+            true,
+            Pose::Standing,
+        ),
+        (
+            Keys::default(),
+            MoveRules {
+                pose: Some(Pose::Swimming),
+                ..MoveRules::default()
+            },
+            false,
+            false,
+            Pose::Swimming,
+        ),
+    ];
+    for (keys, rules, sprints, jumps, pose) in cases {
+        let mut fixture = on_stone();
+        let state = settled(&mut fixture);
+        let input = PlayerInput {
+            keys,
+            rules,
+            ..PlayerInput::default()
+        };
+        let next = tick_with(&mut fixture, &state, &input);
+        assert_eq!(next.sprint0, sprints, "{keys:?} {rules:?}");
+        assert_eq!(next.body.velocity.y > 0.0, jumps, "{keys:?} {rules:?}");
+        assert_eq!(next.pose, pose, "{keys:?} {rules:?}");
+    }
+}
+
+#[test]
+fn a_speed_factor_outside_zero_to_one_is_clamped() {
+    let mut fixture = on_stone();
+    let state = settled(&mut fixture);
+    let step = |fixture: &mut TestFixture, speed_factor| {
+        let input = PlayerInput {
+            keys: FORWARD,
+            rules: MoveRules {
+                speed_factor,
+                ..MoveRules::default()
+            },
+            ..PlayerInput::default()
+        };
+        tick_with(fixture, &state, &input).body.velocity.z
+    };
+    let full = step(&mut fixture, 1.0);
+    assert!(full > 0.0, "{full}");
+    assert_eq!(step(&mut fixture, 0.5), full / 2.0);
+    assert_eq!(step(&mut fixture, 2.0), full);
+    assert_eq!(step(&mut fixture, -1.0), 0.0);
+    assert_eq!(step(&mut fixture, f32::NAN), 0.0);
+}
+
+#[test]
+fn a_forced_jump_is_one_held_key_and_does_not_toggle_the_flight_state() {
+    let mut fixture = on_stone();
+    let mut state = settled(&mut fixture);
+    state.may_fly = true;
+    let input = PlayerInput {
+        rules: MoveRules {
+            jump: Lever::Forced,
+            ..MoveRules::default()
+        },
+        ..PlayerInput::default()
+    };
+    for tick in 0..10 {
+        state = tick_with(&mut fixture, &state, &input);
+        assert!(!state.flight0, "tick {tick}");
+    }
 }
