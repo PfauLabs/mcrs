@@ -18,6 +18,7 @@ use bevy_ecs::system::SystemParamItem;
 use bevy_ecs::world::Mut;
 use bevy_ecs::world::Ref;
 use bevy_utils::Parallel;
+use glam::DVec2;
 use glam::DVec3;
 use glam::IVec3;
 use mcrs_minecraft_body_grid::BodyGrid;
@@ -48,6 +49,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::TileKey;
@@ -61,6 +63,7 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
+use mcrs_minecraft_entity_tick::turn_body;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_motion_state::Age;
@@ -150,7 +153,16 @@ pub(crate) struct PassParts<'w, 's> {
     buffers: Local<'s, Parallel<StepBuffers>>,
 }
 
-type ServerBodies<'w, 's> = Populated<'w, 's, (Stepped, &'static EntityUuid, &'static mut Age)>;
+type ServerBodies<'w, 's> = Populated<
+    'w,
+    's,
+    (
+        Stepped,
+        &'static EntityUuid,
+        &'static mut Age,
+        Option<&'static EntityType>,
+    ),
+>;
 type ViewerBodies<'w, 's> = Populated<'w, 's, (Stepped, &'static ClientEntity, Ref<'static, Age>)>;
 
 pub(crate) fn step_server_bodies<S: BlockSource>(
@@ -201,9 +213,17 @@ impl BlockPass for ServerPass<'_, '_, '_, '_, '_> {
             .batching_strategy(BatchingStrategy::new().batches_per_thread(4))
             .for_each_init(
                 || buffers.borrow_local_mut(),
-                |buffers, (stepped, key, age)| {
+                |buffers, (stepped, key, age, entity_type)| {
                     let StepBuffers { scratch, actions } = &mut **buffers;
-                    step(stepped, *key, age, pass, scratch, actions);
+                    let head_yaw_limit = entity_type
+                        .and_then(|entity_type| EntityTypeData::of(*entity_type))
+                        .and_then(EntityTypeData::mob)
+                        .map(|mob| mob.head_yaw_limit);
+                    let body = StepBody {
+                        key: *key,
+                        head_yaw_limit,
+                    };
+                    step(stepped, body, age, pass, scratch, actions);
                 },
             );
     }
@@ -232,8 +252,11 @@ impl BlockPass for ViewerPass<'_, '_, '_, '_, '_> {
                         VIEWER_LAG
                     };
                     let mut steps = Age::new(age.get().saturating_sub(lag));
-                    let key = EntityUuid(client.uuid);
-                    step(stepped, key, &mut steps, pass, scratch, actions);
+                    let body = StepBody {
+                        key: EntityUuid(client.uuid),
+                        head_yaw_limit: None,
+                    };
+                    step(stepped, body, &mut steps, pass, scratch, actions);
                 },
             );
     }
@@ -291,9 +314,15 @@ impl<W> PassInput<'_, W> {
     }
 }
 
+struct StepBody {
+    key: EntityUuid,
+    head_yaw_limit: Option<f32>,
+}
+
 struct Stepping<'a> {
     entity: Entity,
     key: EntityUuid,
+    head_yaw_limit: Option<f32>,
     kind: &'a MotionRow,
     death_time: Option<u8>,
     own: Option<GridRow>,
@@ -307,9 +336,9 @@ struct Stepping<'a> {
     external: bool,
 }
 
-struct Lent<'a> {
+struct Lent<'a, 'w> {
     body: &'a mut BodyState,
-    orientation: &'a OrientationState,
+    orientation: &'a mut Mut<'w, Orientation>,
     gait: &'a mut GaitState,
     rest: &'a mut RestState,
     path: &'a mut MovePath,
@@ -317,7 +346,10 @@ struct Lent<'a> {
 
 fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     stepped: SteppedItem<'_, '_>,
-    key: EntityUuid,
+    StepBody {
+        key,
+        head_yaw_limit,
+    }: StepBody,
     mut age: A,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
@@ -368,7 +400,11 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let counting =
         death_time.is_some() || timers.is_some_and(|timers| timers.state().is_counting());
     if let Some(steering) = steering {
-        *orientation.step() = steering.wanted;
+        let wanted = steering.wanted;
+        let orientation = orientation.step();
+        orientation.yaw = wanted.yaw;
+        orientation.pitch = wanted.pitch;
+        orientation.head_yaw = wanted.head_yaw;
     }
     let steered = steering
         .is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump);
@@ -380,6 +416,7 @@ fn step<W: CollisionWorld, A: DerefMut<Target = Age>>(
     let at = Stepping {
         entity,
         key,
+        head_yaw_limit,
         kind: &kind.0,
         death_time,
         own: id.map(|id| grid_row(key, &start, path, &kind.0, attributes.scale, id.0, flags)),
@@ -422,7 +459,7 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
 ) {
     let Living {
         mut body,
-        orientation,
+        mut orientation,
         mut gait,
         mut rest,
         mut outcome,
@@ -438,7 +475,7 @@ fn advance<W: CollisionWorld, A: DerefMut<Target = Age>>(
     } else if stepped {
         let mut lent = Lent {
             body: body.step(),
-            orientation: orientation.state(),
+            orientation: &mut orientation,
             gait: gait.step(),
             rest: rest.step(),
             path: &mut path,
@@ -567,7 +604,7 @@ fn drift<W: CollisionWorld, A: DerefMut<Target = Age>>(
 fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
     at: &Stepping<'_>,
     cache: &SectionCache<'_, W>,
-    lent: &mut Lent<'_>,
+    lent: &mut Lent<'_, '_>,
     age: &mut A,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
@@ -594,7 +631,7 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
         living: Some(LivingMoving {
             steering: at.steering,
             gait: lent.gait,
-            orientation: lent.orientation,
+            orientation: lent.orientation.state(),
             attributes: at.attributes,
             effects: MotionEffects::default(),
             travel: at.travel,
@@ -604,6 +641,9 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
     };
     let kernel = tick_entity(view, pass.side, moving, at.wake, actions, scratch);
     actions.clear();
+    if let Some(head_yaw_limit) = at.head_yaw_limit {
+        turn(at, lent, head_yaw_limit);
+    }
     if let Some((own, crowd)) = crowd {
         let members = scratch
             .neighbours
@@ -628,7 +668,7 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
         pass.crowds.scope(|list| list.push(candidate, members));
     }
     let body = *lent.body;
-    let changed = !same_bits(&at.start, &body) || turned(at, lent.orientation);
+    let changed = !same_bits(&at.start, &body) || turned(at, lent.orientation.state());
     age.advance();
     if at.own.is_some() {
         *lent.path = MovePath {
@@ -642,11 +682,33 @@ fn simulate<W: CollisionWorld, A: DerefMut<Target = Age>>(
     kernel
 }
 
+fn turn(at: &Stepping<'_>, lent: &mut Lent<'_, '_>, head_yaw_limit: f32) {
+    let end = lent.body.position;
+    let moved = DVec2::new(end.x - at.start.position.x, end.z - at.start.position.z);
+    let mut orientation = *lent.orientation.state();
+    let before = (turn_bits(&orientation, lent.gait), lent.gait.stable_count);
+    turn_body(moved, head_yaw_limit, &mut orientation, lent.gait);
+    if (turn_bits(&orientation, lent.gait), lent.gait.stable_count) == before {
+        return;
+    }
+    *lent.orientation.step() = orientation;
+    *lent.rest = RestState::Awake;
+}
+
+fn turn_bits(orientation: &OrientationState, gait: &GaitState) -> [u32; 3] {
+    [
+        orientation.head_yaw,
+        orientation.body_yaw,
+        gait.stable_head_yaw,
+    ]
+    .map(f32::to_bits)
+}
+
 fn push<W>(
     pass: &PassInput<'_, W>,
     at: &Stepping<'_>,
     own: &GridRow,
-    lent: &mut Lent<'_>,
+    lent: &mut Lent<'_, '_>,
     scratch: &mut Scratch,
 ) -> Option<PushOutcome> {
     let rules = &pass.crowding.rules;

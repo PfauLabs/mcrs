@@ -36,3 +36,4 @@ pub use tick_entity::TickOutcome;
 pub use tick_entity::applied_dy;
 pub use tick_entity::jump;
 pub use tick_entity::tick_entity;
+pub use tick_entity::turn_body;

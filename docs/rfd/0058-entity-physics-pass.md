@@ -621,22 +621,27 @@ one scene with `think_mobs`.
   decays the input of a mob with `Travel` closed, because the mob ticks (PHY-INP-026). It skips a
   mob in the dying state: no step reads that input again (PHY-ORD-019). The pass does not read
   `Steering` for these mobs (PHY-ORD-016).
-- `Steering.wanted` is an `OrientationState`. The pass sets `Orientation` to it. The AI makes the
-  wanted values from the current `Orientation` in each of its steps. Until commit 12, the body yaw
-  of `wanted` is a stand-in, and commit 12 gives the body yaw to the body turn of the pass.
+- `Steering.wanted` is a `WantedRotation`. The pass sets the yaw, the pitch and the head yaw of
+  `Orientation` to it. The AI makes the wanted values from the current `Orientation` in each of its
+  steps. The body yaw comes from the body turn of the pass.
 - The flying move control adds a field: set, clear or keep `NoGravity`. The pass applies it. A
   `parrot` that waits commands "clear" in each step, so a flag from a command of this tick is
   clear after the pass of this tick, as in the game (PHY-ATT-002).
 - The move control of a `ghast` adds a field: the added velocity. The kernel adds it after the
   cutoff of PHY-ORD-002 step 3.
 
-**The body turn** (GOAL-CTL-006 of `mob-goals.md`) is a step of the pass, after the kernel. It is a
-function of `mcrs_minecraft_mob_control`. It runs for each living body whose type has a head yaw
+**The body turn** (GOAL-CTL-006 of `mob-goals.md`) is a step of the pass, after the kernel. It is the
+function `turn_body` of `mcrs_minecraft_entity_tick`, beside the entity step. It runs for each living body whose type has a head yaw
 limit, also in the dying state or with `Travel` closed. The limit is type data, which the pass reads
 through the entity type. The count stops at 20, where the result does not change. Today the body
 turn runs in the next AI step, and never for a dead mob. Today `MobControl` of the AI holds
 `BodyRotation`, the state of the body turn. Commit 12 takes it out: the state is two fields of
 `Gait`, and `MobControl` keeps no copy.
+
+- The body turn is a step of the server pass only. The client computes its own body yaw
+  (GOAL-CTL-009), so the pass of the client does not turn a body.
+- Known limit: no entity has passengers yet, so the turn has no step 2 of GOAL-CTL-006 (a mob as
+  the first passenger stops the turn). Step 2 comes back with passengers.
 
 **The health and the timers.** Today one component `Vitals` holds three kinds of data, and each kind
 has its own
@@ -2533,8 +2538,8 @@ hash of step 3 has only the truth. The bodies are in the order of `EntityUuid`. 
 - the input, the jump input and the mob speed. They are fields of `Living` at commit 1 and of
   `Steering` after commit 3. The wanted rotations are not in the hash: the AI makes them again in
   each step;
-- `Gait`: the jump delay and the powder snow flag. The fields of the body turn come with the
-  commit of the body turn;
+- `Gait`: the jump delay and the powder snow flag. From commit 12, also the two fields of the
+  body turn: the stable head yaw and the stable count;
 - `Orientation`: yaw, pitch, head yaw, body yaw;
 - `NoGravity`, `Travel`, `Age`;
 - `Health`, `HurtTimers` and `Dying`: each field, when the body has one.
@@ -2565,10 +2570,10 @@ The layers are those of AGENTS.md.
 | Crate | Layer | Change |
 |---|---|---|
 | `mcrs_minecraft_motion_state` | 4 rules | `GaitState`, `MotionAttributes::of`; `MotionAttributes::field`, which replaced `motion_field` of `mcrs_minecraft_engine_mob_attributes`, with a dependency on `mcrs_minecraft_attribute_key`; `Age` with a private field, `Age::new`, `get()` and `advance()`; from commit 10 each value that an owned component holds has the suffix `State`; `Steering` gets the rotations; a new `bevy` feature, with an optional dependency on `bevy_ecs`, derives `Component` only on `Age` and on the command `Steering`, and holds the function `ticked` from commit 11, with its new conditions from commit 16; `Living` and `MotionRow::step_height` of a living type go. It depends on `mcrs_minecraft_entity_attribute` |
-| `mcrs_minecraft_entity_tick` | 4 rules | `Moving`; `Rest` becomes `RestState`; the new `tick_entity`; `EntityState` goes |
+| `mcrs_minecraft_entity_tick` | 4 rules | `Moving`; `Rest` becomes `RestState`; the new `tick_entity`; `EntityState` goes; `turn_body` in commit 12 |
 | `mcrs_minecraft_body_grid` | 4 rules | the rebuild function; `ColliderEnds` goes |
 | `mcrs_minecraft_engine_entity_motion_state` | 5 engine | `MotionState`, `MobIntent`, `GridSlot` go; `MotionKind` goes in commit 14; `StepOutcome::stepped_at` and `is_of` go in commit 16; it keeps the open data: `StepOutcome`, `MotionHold`, the message `BodyRequest`, the system sets. It depends on `mcrs_minecraft_player_motion_state` from commit 11, for the `Teleport` value of a body request. Step 3b: the local requests |
-| `mcrs_minecraft_engine_entity_motion` | 5 engine | the motion plugin, generic over its block source: the owned components of the motion with private fields, `spawn_body` with no key, `apply_body_requests`, the rebuild system, the pass with the body turn as a private system for each side, the outbox with the candidate lists, the drain; the trait `BlockSource`; the upkeep and the public parameter `MotionStep` go. `Crowding` becomes a resource, and `MotionTick` of the client moves in. New dependencies: `mcrs_minecraft_engine_damage` in commit 5, for `Dying` (a dev-dependency today); `mcrs_minecraft_engine_mob_attributes` in commit 10, for `Attributes`; `mcrs_minecraft_engine_tick` in commit 11, for `BirthClock`; `mcrs_minecraft_entity_visual` in commit 11, for `ClientEntity`, until the issue "client entity ids" closes; `mcrs_minecraft_mob_control` in commit 12; `mcrs_minecraft_entity` and `mcrs_minecraft_entity_type_key` in commit 14, for the function from an entity type to its motion row. Step 3b: `PlayerGait`, the local step and `apply_local_requests` in a plugin that only a client adds, and a dependency on `mcrs_minecraft_player_tick`, on `mcrs_minecraft_player_motion_state` and on `mcrs_minecraft_game_mode` |
+| `mcrs_minecraft_engine_entity_motion` | 5 engine | the motion plugin, generic over its block source: the owned components of the motion with private fields, `spawn_body` with no key, `apply_body_requests`, the rebuild system, the pass as a private system for each side, with the body turn in the pass of the server only, the outbox with the candidate lists, the drain; the trait `BlockSource`; the upkeep and the public parameter `MotionStep` go. `Crowding` becomes a resource, and `MotionTick` of the client moves in. New dependencies: `mcrs_minecraft_engine_damage` in commit 5, for `Dying` (a dev-dependency today); `mcrs_minecraft_engine_mob_attributes` in commit 10, for `Attributes`; `mcrs_minecraft_engine_tick` in commit 11, for `BirthClock`; `mcrs_minecraft_entity_visual` in commit 11, for `ClientEntity`, until the issue "client entity ids" closes; `mcrs_minecraft_entity` in commit 12, for the head yaw limit of the entity type; `mcrs_minecraft_entity_type_key` in commit 14, for the function from an entity type to its motion row. Step 3b: `PlayerGait`, the local step and `apply_local_requests` in a plugin that only a client adds, and a dependency on `mcrs_minecraft_player_tick`, on `mcrs_minecraft_player_motion_state` and on `mcrs_minecraft_game_mode` |
 | `mcrs_minecraft_engine_physics` | 5 engine | the plugins, the bench; the block source of the server, over `WorldView`; the one source of the resource `Crowding`. Today it has no edge to `mcrs_minecraft_engine_mob_attributes`: `mob_body` reads the field of an attribute through `MotionAttributes::field`. It depends on `mcrs_minecraft_engine_mob_attributes` from commit 9: `spawn_mob_entities` calls `spawn_attributes` |
 | `mcrs_minecraft_engine_damage` | 5 engine | the write queue and the apply step; `ApplyOrder` goes |
 | `mcrs_minecraft_engine_mob` | 5 engine | `apply_entity_writes` goes; `EntityWrites` moves out; `MobChanges` becomes the messages `MobSpawned` and `MobSwung`; `Mob::kind` and `Mob::uuid` go in commit 11b; `MobIndex` stays, and reads `EntityUuid` from commit 11b. The spawn bundle of a mob holds `EntityUuid` from commit 11 |
@@ -2584,7 +2589,7 @@ The layers are those of AGENTS.md.
 | `mcrs_minecraft_client_local_player` | 5 engine | its packet observers send attribute edits. Step 3b: the input plugin, the one writer of `LocalInput`, with the look message and the pending turn; `walk` goes; the capture system is the one writer of `PreviousPosition`; `give_sprint_modifier` compares `sprint0` of the gait with the modifier in the instance; it sends body requests and local requests |
 | `mcrs_minecraft_client`, `mcrs_minecraft_client_entity_view` | 8 app | step 3b: `apply_mouse_look` sends the turn of a frame and writes no rotation; the third-person view reads the pose of `PlayerGait` |
 | `mcrs_minecraft_client_control`, `mcrs_minecraft_client_dev` | 8 app | step 3b: `look` sends a facing and `fly_scripted` sends a turn, through the look message; neither writes a rotation. The developer tool sends a local request for the flight state |
-| `mcrs_minecraft_mob_control` | 4 rules | `MobControl` loses `BodyRotation` in commit 12 and `LookDefaults` in commit 15 |
+| `mcrs_minecraft_mob_control` | 4 rules | `MobControl` loses `BodyRotation` in commit 12 and `LookDefaults` in commit 15. Commit 12: the body turn moves to `turn_body` of `mcrs_minecraft_entity_tick`, `limit_to` moves to `mcrs_minecraft_trig`, and `BodyFlags::MOB_PASSENGER` goes |
 | `mcrs_minecraft_engine_mob_ai` | 5 engine | writes `Steering`; reads `AttributeInstances`, and the look defaults from the entity type; its body turn goes to the pass; `AiBody` becomes the private `AiMemory`; `AiDriver` keeps one field |
 | `mcrs_minecraft_engine_mob_attributes` | 5 engine | the attribute plugin owns `Attributes`; `MobAttributes`, `project_motion` and `mob_defence.rs` go; `motion_field` already went to `MotionAttributes::field` of `mcrs_minecraft_motion_state`; it registers the required component of `Player`, with a dependency on `mcrs_minecraft_engine_entity`; the edit kinds "clear each modifier" and "reset to the bases"; a request plugin for the client; `AttributeEdits` names no consumer set; the dependency on `mcrs_minecraft_engine_player_state` goes in commit 9, and the dependency on `mcrs_minecraft_engine_mob` goes in commit 14 |
 | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_engine_entity_visual` | 4, 5 | the `Age` of the visual crate goes, and both crates depend on `mcrs_minecraft_motion_state` from commit 11; `ticked` leaves the engine crate in commit 11; the visual tick is the one writer of `Age` on the client; `tick_entities` and the pass of the client are in one set with `run_world_ticks` |

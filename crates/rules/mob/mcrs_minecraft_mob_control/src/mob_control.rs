@@ -1,17 +1,13 @@
 use glam::DVec3;
 use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::Progress;
-use mcrs_minecraft_motion_state::OrientationState;
 
-use crate::BodyFlags;
-use crate::BodyRotation;
 use crate::ControlInput;
 use crate::ControlOutput;
 use crate::ControlSteering;
 use crate::Follower;
 use crate::LookControl;
 use crate::LookDefaults;
-use crate::MobPassenger;
 use crate::MoveControl;
 use crate::PathEnd;
 
@@ -21,7 +17,6 @@ pub struct MobControl {
     follower: Follower,
     movement: MoveControl,
     look: LookControl,
-    body: BodyRotation,
 }
 
 impl MobControl {
@@ -32,7 +27,6 @@ impl MobControl {
             follower: Follower::default(),
             movement: MoveControl::default(),
             look: LookControl::default(),
-            body: BodyRotation::default(),
         }
     }
 
@@ -87,27 +81,5 @@ impl MobControl {
             body_yaw: None,
             path_ended: followed.ended,
         }
-    }
-
-    #[must_use]
-    pub fn after_travel(
-        &mut self,
-        input: &ControlInput,
-        end: DVec3,
-        mut rotations: OrientationState,
-    ) -> OrientationState {
-        let passenger = if input.flags.contains(BodyFlags::MOB_PASSENGER) {
-            MobPassenger::Yes
-        } else {
-            MobPassenger::No
-        };
-        self.body.step(
-            end.x - input.position.x,
-            end.z - input.position.z,
-            passenger,
-            input.body.head_yaw_limit,
-            &mut rotations,
-        );
-        rotations
     }
 }

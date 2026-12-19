@@ -115,7 +115,7 @@ impl LookControl {
             }
         }
         if path_running {
-            head.head_yaw = angles::limit_to(head.head_yaw, body_yaw, input.body.head_yaw_limit);
+            head.head_yaw = trig::limit_to(head.head_yaw, body_yaw, input.body.head_yaw_limit);
         }
         head
     }

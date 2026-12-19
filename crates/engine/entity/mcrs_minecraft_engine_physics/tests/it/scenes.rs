@@ -30,10 +30,10 @@ const SEED: u64 = 11;
 const SPREAD_HALF: i32 = 2;
 const SPREAD_MOBS: u32 = 2_000;
 const PENS_MOBS: u32 = 600;
-const SPREAD_GOLDEN: u64 = 12_141_512_596_380_587_842;
-const PENS_GOLDEN: u64 = 8_278_904_590_443_404_734;
-const AT_REST_GOLDEN: u64 = 15_126_332_388_632_063_777;
-const AT_REST_WITH_INPUT_GOLDEN: u64 = 8_334_989_143_493_114_934;
+const SPREAD_GOLDEN: u64 = 18_174_566_070_049_942_329;
+const PENS_GOLDEN: u64 = 12_744_762_758_326_627_674;
+const AT_REST_GOLDEN: u64 = 12_936_653_028_427_709_079;
+const AT_REST_WITH_INPUT_GOLDEN: u64 = 5_869_725_903_030_496_340;
 
 fn run(mut scene: TestScene, ticks: u32) -> TestScene {
     for _ in 0..ticks {
@@ -181,6 +181,8 @@ fn hash_state(hasher: &mut DefaultHasher, hashed: &Hashed) {
         steering.jump.hash(hasher);
         gait.jump_delay.hash(hasher);
         gait.in_powder_snow.hash(hasher);
+        hasher.write_u32(gait.stable_head_yaw.to_bits());
+        gait.stable_count.hash(hasher);
         for angle in [
             orientation.yaw,
             orientation.pitch,
@@ -291,10 +293,10 @@ mod exhaustive {
 
     const HALF: i32 = 16;
     const MOBS: u32 = 100_000;
-    const SPREAD_GOLDEN: u64 = 7_067_200_554_512_820_009;
-    const PENS_GOLDEN: u64 = 15_449_418_471_964_225_784;
-    const AT_REST_GOLDEN: u64 = 10_741_945_486_867_961_278;
-    const AT_REST_WITH_INPUT_GOLDEN: u64 = 14_421_071_785_520_566_388;
+    const SPREAD_GOLDEN: u64 = 10_753_845_588_045_800_363;
+    const PENS_GOLDEN: u64 = 3_916_180_950_028_287_184;
+    const AT_REST_GOLDEN: u64 = 4_408_242_684_356_046_103;
+    const AT_REST_WITH_INPUT_GOLDEN: u64 = 15_516_615_008_882_692_791;
 
     #[test]
     fn the_full_spread_scene_ends_on_the_golden_state_at_1_thread() {

@@ -1,3 +1,4 @@
+use glam::DVec2;
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_pose::Dimensions;
@@ -36,8 +37,10 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
 
 const DRAG: f32 = 0.98;
@@ -46,6 +49,10 @@ const SMALL_SPEED: f64 = 0.003;
 const JUMP_DELAY: u8 = 10;
 const AIR_SPEED: f32 = 0.02;
 const ITEM_STOP: f64 = 1.0e-6;
+const MOVED: f64 = 2.500_000_3e-7_f32 as f64;
+const STABLE_TURN: f32 = 15.0;
+const STABLE_TICKS: u8 = 10;
+const LAST_STABLE_COUNT: u8 = 2 * STABLE_TICKS;
 
 pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
@@ -407,4 +414,34 @@ pub struct TickOutcome {
     pub landed: bool,
     pub stuck_in_block: bool,
     pub bounced: bool,
+}
+
+pub fn turn_body(
+    moved: DVec2,
+    head_yaw_limit: f32,
+    rotations: &mut OrientationState,
+    gait: &mut GaitState,
+) {
+    if moved.length_squared() > MOVED {
+        rotations.body_yaw = rotations.yaw;
+        rotations.head_yaw = trig::limit_to(rotations.head_yaw, rotations.body_yaw, head_yaw_limit);
+        gait.stable_head_yaw = rotations.head_yaw;
+        gait.stable_count = 0;
+        return;
+    }
+    if trig::wrap_degrees(rotations.head_yaw - gait.stable_head_yaw).abs() > STABLE_TURN {
+        gait.stable_count = 0;
+        gait.stable_head_yaw = rotations.head_yaw;
+        rotations.body_yaw = trig::limit_to(rotations.body_yaw, rotations.head_yaw, head_yaw_limit);
+        return;
+    }
+    gait.stable_count = gait.stable_count.saturating_add(1).min(LAST_STABLE_COUNT);
+    if gait.stable_count > STABLE_TICKS {
+        let share = f32::from(gait.stable_count - STABLE_TICKS) / f32::from(STABLE_TICKS);
+        rotations.body_yaw = trig::limit_to(
+            rotations.body_yaw,
+            rotations.head_yaw,
+            head_yaw_limit * (1.0 - share),
+        );
+    }
 }

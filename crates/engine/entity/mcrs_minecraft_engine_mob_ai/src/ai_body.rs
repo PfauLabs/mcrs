@@ -19,8 +19,8 @@ use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 
@@ -44,8 +44,6 @@ pub struct AiBody {
     pub kind: &'static EntityTypeData,
     pub rules: &'static AiRules,
     pub control: MobControl,
-    pub travelled: Option<ControlInput>,
-    pub turned: Option<OrientationState>,
     pub idle_time: u32,
     pub last_hit: Option<LastHit>,
     pub strikes: u16,
@@ -64,8 +62,6 @@ impl AiBody {
                 turn_speed: mob.head_turn_speed,
                 pitch_limit: mob.pitch_limit,
             }),
-            travelled: None,
-            turned: None,
             idle_time: 0,
             last_hit: None,
             strikes: 0,
@@ -84,11 +80,6 @@ impl AiBody {
         sensed: Sensed<'_>,
     ) -> Observed {
         let position = sensed.body.position;
-        let orientation = *sensed.orientation;
-        self.turned = self
-            .travelled
-            .take()
-            .map(|input| self.control.after_travel(&input, position, orientation));
         let hits = sensed.hits.copied().unwrap_or_default();
         let hit = hits.last();
         let strikes = hits.strikes();
@@ -162,12 +153,11 @@ impl AiBody {
         };
         let head_yaw_limit = mob.head_yaw_limit;
         let position = sensed.body.position;
-        let turned = self.turned.take();
         let on_ground = sensed.body.flags.on_ground;
         let input = ControlInput {
             tick,
             position,
-            rotations: turned.unwrap_or(*sensed.orientation),
+            rotations: *sensed.orientation,
             body: BodyData {
                 width: self.kind.width,
                 eye_height: self.kind.eye_height,
@@ -185,7 +175,6 @@ impl AiBody {
             feet_block_top: world.feet_top(BlockPos::from(position)),
         };
         let out = self.control.before_travel(&input);
-        self.travelled = Some(input);
         if let Some(set) = out.steering {
             *steering = Steering {
                 input: MoveInput {
@@ -199,13 +188,10 @@ impl AiBody {
             };
         }
         let current = *sensed.orientation;
-        steering.wanted = OrientationState {
+        steering.wanted = WantedRotation {
             yaw: out.yaw.unwrap_or(current.yaw),
             pitch: out.pitch.unwrap_or(current.pitch),
-            head_yaw: (out.head_yaw)
-                .or(turned.map(|turned| turned.head_yaw))
-                .unwrap_or(current.head_yaw),
-            body_yaw: turned.map_or(current.body_yaw, |turned| turned.body_yaw),
+            head_yaw: out.head_yaw.unwrap_or(current.head_yaw),
         };
     }
 }

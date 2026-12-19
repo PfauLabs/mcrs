@@ -16,7 +16,24 @@ pub struct Steering {
     pub input: MoveInput,
     pub jump: bool,
     pub speed: f32,
-    pub wanted: OrientationState,
+    pub wanted: WantedRotation,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WantedRotation {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub head_yaw: f32,
+}
+
+impl From<OrientationState> for WantedRotation {
+    fn from(orientation: OrientationState) -> Self {
+        Self {
+            yaw: orientation.yaw,
+            pitch: orientation.pitch,
+            head_yaw: orientation.head_yaw,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -32,7 +49,7 @@ impl Steering {
         self.input.forward *= INPUT_DECAY;
     }
 
-    fn float_bits(&self) -> [u32; 8] {
+    fn float_bits(&self) -> [u32; 7] {
         let Self {
             input:
                 MoveInput {
@@ -43,17 +60,13 @@ impl Steering {
             jump: _,
             speed,
             wanted:
-                OrientationState {
+                WantedRotation {
                     yaw,
                     pitch,
                     head_yaw,
-                    body_yaw,
                 },
         } = *self;
-        [
-            sideways, vertical, forward, speed, yaw, pitch, head_yaw, body_yaw,
-        ]
-        .map(f32::to_bits)
+        [sideways, vertical, forward, speed, yaw, pitch, head_yaw].map(f32::to_bits)
     }
 }
 

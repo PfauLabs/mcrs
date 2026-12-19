@@ -41,8 +41,8 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::WantedRotation;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let row = mob_row(&EntityTypeData::PIG);
@@ -55,8 +55,8 @@ fn position(scene: &TestScene, entity: Entity) -> DVec3 {
     scene.body(entity).expect("the pig stays").position
 }
 
-fn turn(scene: &mut TestScene, entity: Entity, turn: impl FnOnce(&mut OrientationState)) {
-    let mut wanted = scene.orientation(entity).expect("a mob");
+fn turn(scene: &mut TestScene, entity: Entity, turn: impl FnOnce(&mut WantedRotation)) {
+    let mut wanted = WantedRotation::from(scene.orientation(entity).expect("a mob"));
     turn(&mut wanted);
     let world = scene.app.world_mut();
     let steering = world.get::<Steering>(entity).copied().unwrap_or_default();

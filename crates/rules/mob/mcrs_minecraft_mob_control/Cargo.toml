@@ -21,6 +21,7 @@ mcrs_minecraft_path.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_tick.workspace = true
 mcrs_test_alloc.workspace = true
 criterion = { workspace = true }
 mcrs_minecraft_entity.workspace = true

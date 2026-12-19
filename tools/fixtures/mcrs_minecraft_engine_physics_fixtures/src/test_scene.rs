@@ -56,6 +56,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Pose;
@@ -136,7 +137,7 @@ impl TestScene {
             let entity = scene.spawn(id, key, start, motion);
             if let Some(steering) = steering {
                 let steering = Steering {
-                    wanted: start.orientation,
+                    wanted: WantedRotation::from(start.orientation),
                     ..steering
                 };
                 scene.app.world_mut().entity_mut(entity).insert(steering);

@@ -10,6 +10,12 @@ pub fn wrap_degrees(degrees: f32) -> f32 {
 
 #[inline]
 #[must_use]
+pub fn limit_to(angle: f32, centre: f32, width: f32) -> f32 {
+    centre - wrap_degrees(centre - angle).clamp(-width, width)
+}
+
+#[inline]
+#[must_use]
 pub fn wrap_degrees_f64(degrees: f64) -> f64 {
     if (-180.0..180.0).contains(&degrees) {
         return degrees;

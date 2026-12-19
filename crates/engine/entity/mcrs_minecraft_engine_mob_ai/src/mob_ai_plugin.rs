@@ -29,6 +29,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::Steering;
+use mcrs_minecraft_motion_state::WantedRotation;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
@@ -198,7 +199,7 @@ fn admit_ai<A>(
             }
             let wanted = mob
                 .get::<Orientation>()
-                .map(|orientation| *orientation.state())
+                .map(|orientation| WantedRotation::from(*orientation.state()))
                 .unwrap_or_default();
             mob.insert(bundle).insert_if_new(Steering {
                 wanted,

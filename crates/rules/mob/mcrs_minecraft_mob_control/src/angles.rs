@@ -7,11 +7,6 @@ pub fn turn_toward(angle: f32, goal: f32, step: f32) -> f32 {
 }
 
 #[must_use]
-pub fn limit_to(angle: f32, centre: f32, width: f32) -> f32 {
-    centre - trig::wrap_degrees(centre - angle).clamp(-width, width)
-}
-
-#[must_use]
 pub fn yaw_to(dx: f64, dz: f64) -> f32 {
     degrees(trig::atan2(dz, dx)) - 90.0
 }

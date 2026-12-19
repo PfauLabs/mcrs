@@ -16,7 +16,9 @@ pub use age::Age;
 pub use body::{BodyState, MoveFlags};
 pub use category::Category;
 pub use gait_state::GaitState;
-pub use living::{CORPSE_REMOVAL_TICKS, MotionEffects, MoveInput, Steering, TravelState};
+pub use living::{
+    CORPSE_REMOVAL_TICKS, MotionEffects, MoveInput, Steering, TravelState, WantedRotation,
+};
 pub use motion_attributes::MotionAttributes;
 pub use motion_row::MotionRow;
 pub use orientation::OrientationState;
