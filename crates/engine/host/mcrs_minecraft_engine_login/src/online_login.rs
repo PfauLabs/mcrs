@@ -1,5 +1,6 @@
 use std::fmt;
 use std::mem;
+use std::net::IpAddr;
 use std::time::Duration;
 
 use bevy_ecs::change_detection::Mut;
@@ -156,9 +157,13 @@ pub(crate) struct OnlineStart<'w> {
 }
 
 impl OnlineStart<'_> {
-    pub(crate) fn required(&self, owner: Option<&SingleplayerProfile>, name: &str) -> bool {
-        self.settings.online_mode
-            && !owner.is_some_and(|owner| owner.name.eq_ignore_ascii_case(name))
+    pub(crate) fn required(
+        &self,
+        owner: Option<&SingleplayerProfile>,
+        name: &str,
+        peer: IpAddr,
+    ) -> bool {
+        self.settings.online_mode && !owner.is_some_and(|owner| owner.is_claimed_by(name, peer))
     }
 
     pub(crate) fn begin(
@@ -437,7 +442,7 @@ pub(crate) fn complete_has_joined_call(
             username: name,
             properties: verified.properties,
         },
-        _ if host.is_some() => hello_profile(&name, host.as_deref()),
+        _ if host.is_some() => hello_profile(&name, host.as_deref(), con.remote_addr().ip()),
         HasJoinedClass::Unavailable => {
             tracing::info!(%name, "login refused: the session server is unavailable");
             refuse_login(

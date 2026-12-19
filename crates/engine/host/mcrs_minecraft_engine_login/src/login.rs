@@ -271,8 +271,8 @@ impl Admission<'_, '_> {
             .remove::<AwaitingForwarding>();
     }
 
-    fn hello_profile(&self, username: &str) -> GameProfile {
-        hello_profile(username, self.host.as_deref())
+    fn hello_profile(&self, username: &str, peer: IpAddr) -> GameProfile {
+        hello_profile(username, self.host.as_deref(), peer)
     }
 
     fn begin_online(
@@ -282,7 +282,7 @@ impl Admission<'_, '_> {
         con: &mut ServerSideConnection,
         username: &str,
     ) -> bool {
-        if !online.required(self.host.as_deref(), username) {
+        if !online.required(self.host.as_deref(), username, con.remote_addr().ip()) {
             return false;
         }
         match online.begin(con, username) {
@@ -423,7 +423,7 @@ pub(crate) fn handle_hello_packet(
     if admission.begin_online(&mut online, event.entity, &mut con, &pkt.username) {
         return;
     }
-    let profile = admission.hello_profile(&pkt.username);
+    let profile = admission.hello_profile(&pkt.username, con.remote_addr().ip());
     admission.request_admission(event.entity, profile);
 }
 

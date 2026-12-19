@@ -22,6 +22,7 @@ use mcrs_minecraft_engine_shared::{
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ReceivedPacket;
 use mcrs_minecraft_network_server::ForwardingSecret;
+use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::client_information::ClientInformation;
 use mcrs_minecraft_protocol::client_information::{
@@ -285,7 +286,7 @@ fn switch_login_timeout_after_login_finished_closes_without_packet() {
 }
 
 #[test]
-fn a_hello_under_the_hosts_name_in_any_case_plays_as_the_host() {
+fn a_hello_under_the_hosts_name_plays_as_the_host_only_from_a_loopback_peer() {
     let host = SingleplayerProfile {
         name: "Host".to_owned(),
         id: OPERATOR,
@@ -297,6 +298,19 @@ fn a_hello_under_the_hosts_name_in_any_case_plays_as_the_host() {
 
     let guest = hello(&mut app, "Guest", host.id);
     assert_eq!(guest.id, GUEST);
+
+    let remote = connect(&mut app);
+    app.world_mut()
+        .get_mut::<ServerSideConnection>(remote.connection)
+        .unwrap()
+        .raw
+        .remote_addr = "192.168.1.20:40000".parse().unwrap();
+    send_hello(&mut app, &remote, "Host", host.id);
+    let impostor = app.world().get::<GameProfile>(remote.connection).unwrap();
+    assert_eq!(
+        (impostor.id, impostor.username.as_str()),
+        (offline_player_uuid("Host"), "Host")
+    );
 }
 
 #[test]
