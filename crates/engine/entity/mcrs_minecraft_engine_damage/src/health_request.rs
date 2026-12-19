@@ -25,6 +25,14 @@ impl HealthRequest {
     }
 
     #[must_use]
+    pub const fn set_absorption(target: Entity, absorption: f32) -> Self {
+        Self {
+            target,
+            write: HealthWrite::SetAbsorption { absorption },
+        }
+    }
+
+    #[must_use]
     pub const fn reset(target: Entity, max_health: f32) -> Self {
         Self {
             target,
@@ -37,6 +45,7 @@ impl HealthRequest {
 pub enum HealthWrite {
     Reset { max_health: f32 },
     Set { health: f32 },
+    SetAbsorption { absorption: f32 },
 }
 
 type Targets<'w, 's> = Query<
@@ -86,6 +95,7 @@ pub(crate) fn apply_health_requests(
                     next_record = HitRecordState::default();
                 }
                 HealthWrite::Set { health } => next_health.health = health,
+                HealthWrite::SetAbsorption { absorption } => next_health.absorption = absorption,
             }
         }
         health.set_if_neq(Health::new(next_health));

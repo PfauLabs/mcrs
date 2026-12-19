@@ -346,3 +346,19 @@ fn a_reset_and_a_lethal_set_in_one_batch_start_a_fresh_death() {
         "the reset drops the old death time, and the new death counts its first tick"
     );
 }
+
+#[test]
+fn set_absorption_updates_absorption_and_reset_clears_it() {
+    let mut app = scene::app(Executor::Single);
+    let entity = scene::living(&mut app, 1, 20.0);
+    app.world_mut()
+        .write_message(HealthRequest::set_absorption(entity, 4.0));
+    scene::tick(&mut app);
+    let state = app.world().get::<Health>(entity).unwrap().state();
+    assert_eq!((state.health, state.absorption), (20.0, 4.0));
+    app.world_mut()
+        .write_message(HealthRequest::reset(entity, 20.0));
+    scene::tick(&mut app);
+    let state = app.world().get::<Health>(entity).unwrap().state();
+    assert_eq!((state.health, state.absorption), (20.0, 0.0));
+}
