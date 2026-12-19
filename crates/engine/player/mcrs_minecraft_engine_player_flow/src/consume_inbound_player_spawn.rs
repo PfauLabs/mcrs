@@ -1,7 +1,7 @@
 use crate::MinecraftEntity;
 use crate::client_view_distance::clamp_view_distance;
 use crate::dimension_change::Arrival;
-use crate::enter_level_packets::enter_level_packets;
+use crate::enter_level_packets::{LevelState, enter_level_packets};
 use crate::minecraft_entity::EntityBundle;
 use crate::op_level::AnnouncedOpLevel;
 use crate::persistence;
@@ -26,9 +26,9 @@ use mcrs_minecraft_engine_player_state::{
 };
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_shared::{
-    DefaultGameMode, DefaultOpLevel, GameProfile, InboundPlayerSpawn, OpLevelAnnounced, OpList,
-    OutboundPlayerAttached, PersistedSnapshot, PlayerFlying, PlayerOpLevel, SavedSpawn,
-    SpawnOverride,
+    CommandTreePackets, DefaultGameMode, DefaultOpLevel, GameProfile, InboundPlayerSpawn,
+    OpLevelAnnounced, OpList, OutboundPlayerAttached, PersistedSnapshot, PlayerFlying,
+    PlayerOpLevel, SavedSpawn, SpawnOverride,
 };
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -66,6 +66,21 @@ pub(crate) struct WorldTime<'w> {
     advance_time: Option<Res<'w, AdvanceTime>>,
 }
 
+#[derive(SystemParam)]
+pub(crate) struct LevelResources<'w> {
+    commands: Option<Res<'w, CommandTreePackets>>,
+    pace: Option<Res<'w, TickPace>>,
+}
+
+impl LevelResources<'_> {
+    fn state(&self) -> LevelState<'_> {
+        LevelState {
+            commands: self.commands.as_deref(),
+            pace: self.pace.as_deref(),
+        }
+    }
+}
+
 const VIEW_DISTANCE_FALLBACK: u8 = 2;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -90,7 +105,7 @@ pub(crate) fn consume_inbound_player_spawn(
     world_time: WorldTime,
     game_rules: Option<Res<GameRules>>,
     saved_spawn: Option<Res<SavedSpawn>>,
-    pace: Option<Res<TickPace>>,
+    level: LevelResources,
 ) {
     for spawn in reader.read() {
         let Some((dim, dim_key, dimension_type)) = dims.iter().next() else {
@@ -165,17 +180,6 @@ pub(crate) fn consume_inbound_player_spawn(
                     .is_none_or(|rules| !rules.is_on(GameRule::ImmediateRespawn)),
             ),
         ));
-        packet_writer.write(to(
-            session,
-            PacketPayload::PlayerInfoUpdate {
-                entries: vec![PlayerInfoEntry {
-                    player_uuid: profile.id,
-                    username: profile.username.clone(),
-                    game_mode: default_game_mode.0,
-                    listed: true,
-                }],
-            },
-        ));
         let overridden = spawn_override.is_some();
         enter_level_packets(
             session,
@@ -199,11 +203,22 @@ pub(crate) fn consume_inbound_player_spawn(
                     .as_deref()
                     .is_none_or(|advance| advance.0),
             ),
-            pace.as_deref(),
+            level.state(),
             |packet| {
                 packet_writer.write(packet);
             },
         );
+        packet_writer.write(to(
+            session,
+            PacketPayload::PlayerInfoUpdate {
+                entries: vec![PlayerInfoEntry {
+                    player_uuid: profile.id,
+                    username: profile.username.clone(),
+                    game_mode: default_game_mode.0,
+                    listed: true,
+                }],
+            },
+        ));
 
         announced_levels.write(OpLevelAnnounced {
             player: new_entity,

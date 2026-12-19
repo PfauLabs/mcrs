@@ -638,6 +638,9 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         | PacketPayload::OwnEntityState(_) => {
             anyhow::bail!("a serialized packet reached the encoder")
         }
+        PacketPayload::CurrentDifficulty => {
+            anyhow::bail!("a difficulty that the edge did not fill reached the encoder")
+        }
         PacketPayload::ChunkBatchStart(p) => sink.write_packet_fallible(&p),
         PacketPayload::ChunkBatchFinished(p) => sink.write_packet_fallible(&p),
         PacketPayload::PlayerLogin(p) => sink.write_packet_fallible(&p),
@@ -669,6 +672,7 @@ fn write_payload<W: WritePacket>(sink: &mut W, data: PacketPayload) -> anyhow::R
         PacketPayload::SystemChat(p) => sink.write_packet_fallible(&p),
         PacketPayload::CommandSuggestions(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetTime(p) => sink.write_packet_fallible(&p),
+        PacketPayload::ChangeDifficulty(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingState(p) => sink.write_packet_fallible(&p),
         PacketPayload::TickingStep(p) => sink.write_packet_fallible(&p),
         PacketPayload::SetHealth(p) => sink.write_packet_fallible(&p),

@@ -18,12 +18,13 @@ use mcrs_minecraft_client_session::{
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
+use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_login::login::NetworkCompressionThreshold;
 use mcrs_minecraft_engine_login::login::SingleplayerProfile;
 use mcrs_minecraft_engine_server::world_options::WorldLock;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
-    ServerThreadError, WorldOpenError,
+    ServerThreadError,
 };
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_engine_tick::{PauseRequest, PauseRule, PauseWish};
@@ -318,6 +319,7 @@ fn build_server(
                 seed: settings.settings.world_seed,
                 preset: settings.settings.world_preset,
                 default_game_mode: settings.settings.default_game_mode,
+                start_difficulty: None,
                 host: Some(host),
                 spawn: settings.settings.spawn,
                 synchronous_writes: SynchronousWrites::Off,

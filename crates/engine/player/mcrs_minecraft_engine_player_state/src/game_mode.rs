@@ -4,7 +4,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{AnnounceOpLevel, AnswerOpLevel, PlayerFlying, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{AnnounceOpLevel, PlayerFlying, PlayerOpLevel};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -28,10 +28,7 @@ impl Plugin for GameModePlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(handle_change_game_mode)
             .add_observer(handle_player_abilities);
-        app.configure_sets(
-            Update,
-            GameModeSendSet.after(AnnounceOpLevel).after(AnswerOpLevel),
-        );
+        app.configure_sets(Update, GameModeSendSet.after(AnnounceOpLevel));
         app.add_systems(Update, send_game_mode.in_set(GameModeSendSet));
     }
 }

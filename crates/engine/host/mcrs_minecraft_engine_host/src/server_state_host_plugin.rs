@@ -1,10 +1,11 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
+use bevy_ecs::world::DeferredWorld;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_tick::TickPace;
 
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketTarget, to_target};
-use mcrs_minecraft_engine_shared::{ServerEdit, Weather};
+use mcrs_minecraft_engine_shared::{ServerEdit, Weather, WorldDifficulty};
 
 use crate::host_notice_systems::HostNoticeSystems;
 
@@ -14,6 +15,7 @@ impl Plugin for ServerStateHostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameRules>();
         app.init_resource::<Weather>();
+        app.init_resource::<WorldDifficulty>();
         app.add_observer(apply_host_edit);
         app.configure_sets(
             Update,
@@ -51,7 +53,10 @@ fn announce_tick_state(
     }
 }
 
-pub(crate) fn apply_host_edit(edit: On<ServerEdit>, mut commands: Commands) {
-    let edit = *edit.event();
-    commands.queue(move |world: &mut World| mcrs_minecraft_engine_shared::apply_edit(world, edit));
+pub(crate) fn apply_host_edit(edit: On<ServerEdit>, mut world: DeferredWorld) {
+    if let Some(announcement) =
+        mcrs_minecraft_engine_shared::apply_edit(world.reborrow(), *edit.event())
+    {
+        world.write_message(to_target(PacketTarget::AllPlayers, announcement));
+    }
 }

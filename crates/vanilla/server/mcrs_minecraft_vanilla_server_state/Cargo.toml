@@ -22,10 +22,13 @@ mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_command_context.workspace = true
 mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_command_registry.workspace = true
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_login.workspace = true
+mcrs_minecraft_engine_packet_events.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
@@ -33,6 +36,7 @@ mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -40,6 +44,7 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true
 rand.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_save.workspace = true

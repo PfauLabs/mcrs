@@ -1,11 +1,10 @@
 use bevy_app::{App, AppExit};
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{Difficulty, DifficultySettings, VERSION};
 use mcrs_minecraft_engine_dimension::DimensionList;
-use mcrs_minecraft_engine_server::world_options::{FailedStart, WorldLock};
-use mcrs_minecraft_engine_server::{
-    DataPack, DimensionWorldsPlugin, ServerCorePlugin, WorldOpenError,
-};
-use mcrs_minecraft_engine_shared::DefaultGameMode;
+use mcrs_minecraft_engine_host::{FailedStart, WorldOpenError};
+use mcrs_minecraft_engine_server::world_options::WorldLock;
+use mcrs_minecraft_engine_server::{DataPack, DimensionWorldsPlugin, ServerCorePlugin};
+use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldDifficulty};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt_serde::nbt_compress::write_gzip_compound_tag_to_bytes;
@@ -13,8 +12,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random::WorldSeed;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{
-    Difficulty, DifficultySettings, LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings,
-    read_level_dat, write_level_dat, write_world_gen_settings,
+    LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings, read_level_dat, write_level_dat,
+    write_world_gen_settings,
 };
 use mcrs_minecraft_world_preset::dimension::Dimensions;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
@@ -66,10 +65,7 @@ fn written_by_a_creator(dir: &Path) {
         level_name: "Named by the player".to_owned(),
         game_type: 1,
         allow_commands: true,
-        difficulty_settings: DifficultySettings {
-            difficulty: Difficulty::Hard,
-            ..DifficultySettings::default()
-        },
+        difficulty_settings: DifficultySettings::new(Difficulty::Hard),
         initialized: false,
         ..LevelDat::default()
     };
@@ -155,9 +151,15 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
             seed: 42,
             default_game_mode: GameMode::Survival,
             host: Some(host),
+            start_difficulty: None,
             ..Default::default()
         });
         assert_eq!(first.should_exit(), None, "{name}");
+        assert_eq!(
+            first.world().resource::<WorldDifficulty>().0.difficulty(),
+            expected.difficulty,
+            "{name}"
+        );
         let dimensions = dimension_keys(&first);
         drop(first);
 
@@ -180,7 +182,8 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         assert_eq!(level.game_type, expected.game_type, "{name}");
         assert_eq!(level.allow_commands, expected.allow_commands, "{name}");
         assert_eq!(
-            level.difficulty_settings.difficulty, expected.difficulty,
+            level.difficulty_settings.difficulty(),
+            expected.difficulty,
             "{name}"
         );
         assert!(level.initialized, "{name}");

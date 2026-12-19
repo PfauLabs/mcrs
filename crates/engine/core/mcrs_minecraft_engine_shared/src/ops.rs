@@ -46,6 +46,9 @@ pub struct OpList {
 #[derive(Resource, Clone, Copy, Debug, Default)]
 pub struct DefaultOpLevel(pub PlayerOpLevel);
 
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorldHost(pub Uuid);
+
 #[derive(Debug, thiserror::Error)]
 pub enum OpListError {
     #[error("failed to read {path}: {source}")]

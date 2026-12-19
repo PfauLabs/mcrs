@@ -5,11 +5,12 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bridge::{DimInputs, OutboundFlush};
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, set_time_payload};
 use mcrs_minecraft_engine_channel::{Destination, RoutedDeparture, ToDim};
-use mcrs_minecraft_engine_player_flow::enter_level_packets;
 use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
+use mcrs_minecraft_engine_player_flow::{LevelState, enter_level_packets};
 use mcrs_minecraft_engine_player_state::abilities;
 use mcrs_minecraft_engine_player_state::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_shared::CommandTreePackets;
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 
@@ -63,6 +64,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
     }
     let session = departure.session;
     let pace = host.get_resource::<TickPace>().cloned();
+    let commands = host.get_resource::<CommandTreePackets>().cloned();
     let time = set_time_payload(
         host.get_resource::<GameTime>().copied().unwrap_or_default(),
         host.get_resource::<WorldClocks>()
@@ -92,7 +94,10 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         departure.arrival.position_packet(teleport_id),
         abilities(carried.game_mode(), carried.flying()),
         time,
-        pace.as_ref(),
+        LevelState {
+            commands: commands.as_ref(),
+            pace: pace.as_ref(),
+        },
         |packet| packet_delivery::deliver(host, packet),
     );
     if let Some(look_at) = departure.arrival.look_at.clone() {

@@ -4,6 +4,7 @@ use alloc::vec::Vec;
 use core::net::IpAddr;
 use core::num::NonZeroUsize;
 
+use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_game_mode::GameMode;
 
 use crate::setting_error::SettingError;
@@ -16,6 +17,7 @@ pub struct ServerSettings {
     pub world_seed: u64,
     pub world_preset: String,
     pub default_game_mode: GameMode,
+    pub difficulty: Difficulty,
     pub mob_ai: bool,
     pub lan_announce: bool,
     pub compression_threshold: Option<i32>,
@@ -41,6 +43,7 @@ impl Default for ServerSettings {
             world_seed: 0,
             world_preset: "normal".to_owned(),
             default_game_mode: GameMode::Creative,
+            difficulty: Difficulty::Easy,
             mob_ai: true,
             lan_announce: true,
             compression_threshold: None,
@@ -88,6 +91,11 @@ impl ServerSettings {
                     raw.to_ascii_lowercase().parse().ok()
                 })
                 .unwrap_or(defaults.default_game_mode),
+            difficulty: reader
+                .read("DIFFICULTY", "a difficulty name or id", |raw| {
+                    raw.to_ascii_lowercase().parse().ok()
+                })
+                .unwrap_or(defaults.difficulty),
             mob_ai: reader.flag("MOB_AI", defaults.mob_ai),
             lan_announce: reader.flag("LAN_ANNOUNCE", defaults.lan_announce),
             compression_threshold: reader.read("COMPRESSION_THRESHOLD", "a whole number", |raw| {
@@ -230,6 +238,7 @@ mod tests {
             ("WORLD_SEED", "-1"),
             ("WORLD_PRESET", " Flat "),
             ("DEFAULT_GAMEMODE", " Survival "),
+            ("DIFFICULTY", " Hard "),
             ("MOB_AI", "OFF"),
             ("LAN_ANNOUNCE", " No "),
             ("COMPRESSION_THRESHOLD", "-1"),
@@ -253,6 +262,7 @@ mod tests {
                 world_seed: u64::MAX,
                 world_preset: "flat".to_owned(),
                 default_game_mode: GameMode::Survival,
+                difficulty: Difficulty::Hard,
                 mob_ai: false,
                 lan_announce: false,
                 compression_threshold: Some(-1),
@@ -280,6 +290,7 @@ mod tests {
             ("COMPUTE_THREADS", "0"),
             ("WORLD_SEED", "18446744073709551615"),
             ("DEFAULT_GAMEMODE", "hardcore"),
+            ("DIFFICULTY", "4"),
             ("MOB_AI", "2"),
             ("ONLINE_MODE", "maybe"),
             ("KEY_ROTATION_PERIOD_SECONDS", "-5"),
@@ -294,9 +305,10 @@ mod tests {
                 settings.port,
                 settings.compute_threads,
                 settings.default_game_mode,
+                settings.difficulty,
                 settings.mob_ai
             ),
-            (None, None, GameMode::Creative, true)
+            (None, None, GameMode::Creative, Difficulty::Easy, true)
         );
         assert_eq!(
             rejected,
@@ -304,6 +316,7 @@ mod tests {
                 "PORT",
                 "COMPUTE_THREADS",
                 "DEFAULT_GAMEMODE",
+                "DIFFICULTY",
                 "MOB_AI",
                 "ONLINE_MODE",
                 "KEY_ROTATION_PERIOD_SECONDS",

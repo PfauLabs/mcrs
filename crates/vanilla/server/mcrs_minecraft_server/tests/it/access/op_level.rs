@@ -39,6 +39,25 @@ fn op_statuses(packets: &[PacketPayload]) -> Vec<i8> {
         .collect()
 }
 
+#[derive(Debug, PartialEq)]
+enum LevelPacket {
+    Status(i8),
+    Commands,
+}
+
+fn level_packets(packets: &[PacketPayload]) -> Vec<LevelPacket> {
+    packets
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::OpLevelEntityEvent(ClientboundEntityEvent { entity_status, .. }) => {
+                Some(LevelPacket::Status(*entity_status))
+            }
+            PacketPayload::Commands(_) => Some(LevelPacket::Commands),
+            _ => None,
+        })
+        .collect()
+}
+
 fn game_mode_changes(packets: &[PacketPayload]) -> Vec<GameMode> {
     packets
         .iter()
@@ -146,12 +165,9 @@ fn op_and_deop_change_online_level_at_once_and_fail_without_change() {
 
     let op = run(&mut server, admin, target, "op target");
     assert_eq!(op.source, [named("commands.op.success", "Target")]);
-    assert_eq!(op_statuses(&op.target), [28]);
-    assert!(
-        op.target
-            .iter()
-            .any(|packet| matches!(packet, PacketPayload::Commands(_))),
-        "the client gets the command tree of its new level"
+    assert_eq!(
+        level_packets(&op.target),
+        [LevelPacket::Status(28), LevelPacket::Commands]
     );
     let host_level = |server: &mut PlayServer| {
         let ops = server.app.world().resource::<OpList>();
@@ -165,7 +181,10 @@ fn op_and_deop_change_online_level_at_once_and_fail_without_change() {
 
     let deop = run(&mut server, admin, target, "deop Target");
     assert_eq!(deop.source, [named("commands.deop.success", "Target")]);
-    assert_eq!(op_statuses(&deop.target), [24]);
+    assert_eq!(
+        level_packets(&deop.target),
+        [LevelPacket::Status(24), LevelPacket::Commands]
+    );
     assert_eq!(host_level(&mut server), None);
     assert_eq!(
         run(&mut server, admin, target, "deop Target").source,

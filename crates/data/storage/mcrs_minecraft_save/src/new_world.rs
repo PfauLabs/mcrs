@@ -1,14 +1,14 @@
 use std::path::Path;
 
-use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_core::{Difficulty, DifficultySettings, VERSION};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::folder_id::make_free_folder;
 use crate::{
-    Difficulty, DifficultySettings, LevelDat, LevelVersion, SaveError, SaveLock, WorldGenSettings,
-    seed_from_text, trim_name, write_level_dat, write_world_gen_settings,
+    LevelDat, LevelVersion, SaveError, SaveLock, WorldGenSettings, seed_from_text, trim_name,
+    write_level_dat, write_world_gen_settings,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,10 +55,11 @@ pub fn create_world(
 }
 
 fn level(world: &NewWorld, last_played: i64) -> LevelDat {
-    let (game_type, difficulty, hardcore, allow_commands) = match world.game_mode {
-        NewWorldMode::Survival => (0, Difficulty::Normal, false, true),
-        NewWorldMode::Hardcore => (0, Difficulty::Hard, true, false),
-        NewWorldMode::Creative => (1, Difficulty::Normal, false, true),
+    let normal = DifficultySettings::new(Difficulty::Normal);
+    let (game_type, difficulty_settings, allow_commands) = match world.game_mode {
+        NewWorldMode::Survival => (0, normal, true),
+        NewWorldMode::Hardcore => (0, DifficultySettings::HARDCORE, false),
+        NewWorldMode::Creative => (1, normal, true),
     };
     LevelDat {
         version: Some(LevelVersion {
@@ -70,11 +71,7 @@ fn level(world: &NewWorld, last_played: i64) -> LevelDat {
         level_name: trim_name(&world.name).to_owned(),
         last_played,
         game_type,
-        difficulty_settings: DifficultySettings {
-            difficulty,
-            hardcore,
-            locked: false,
-        },
+        difficulty_settings,
         allow_commands,
         initialized: false,
         ..LevelDat::default()

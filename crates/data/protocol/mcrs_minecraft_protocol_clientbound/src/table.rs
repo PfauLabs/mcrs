@@ -8,6 +8,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "block_entity_data" => ClientboundBlockEntityData,
         "block_event" => ClientboundBlockEvent,
         "block_update" => ClientboundBlockUpdate,
+        "change_difficulty" => ClientboundChangeDifficulty,
         "chunk_batch_finished" => ClientboundChunkBatchFinished,
         "chunk_batch_start" => ClientboundChunkBatchStart,
         "command_suggestions" => ClientboundCommandSuggestions<'a>,

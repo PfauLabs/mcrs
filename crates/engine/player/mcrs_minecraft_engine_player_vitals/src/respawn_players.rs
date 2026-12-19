@@ -126,13 +126,14 @@ pub(crate) fn respawn_players(
         let arrival = Arrival::absolute(request.transform);
         let teleport_id = teleport.sent(arrival.transform, *time);
         *transform = arrival.transform;
-        packets.write_batch(enter_packets(
-            session,
-            dimension,
-            game_mode,
-            &arrival,
-            teleport_id,
-        ));
+        let [respawn, position, loading] =
+            enter_packets(session, dimension, game_mode, &arrival, teleport_id);
+        packets.write_batch([
+            respawn,
+            position,
+            mcrs_minecraft_engine_bus::to(session, PacketPayload::CurrentDifficulty),
+            loading,
+        ]);
         let mut player = commands.entity(request.player);
         player.remove::<SentHealth>();
         if hidden {

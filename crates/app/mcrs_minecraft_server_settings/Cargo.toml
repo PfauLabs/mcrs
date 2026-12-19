@@ -12,4 +12,5 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_core.workspace = true
 mcrs_minecraft_game_mode.workspace = true

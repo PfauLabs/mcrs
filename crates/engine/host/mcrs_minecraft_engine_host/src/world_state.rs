@@ -1,4 +1,4 @@
-use bevy_app::{App, FixedFirst, Plugin, Startup};
+use bevy_app::{App, AppExit, FixedFirst, Plugin, Startup};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_dimension::{GameRules, WorldSave};
@@ -13,9 +13,20 @@ use mcrs_minecraft_save::{
 use std::path::PathBuf;
 use tracing::error;
 
+use mcrs_minecraft_core::{Difficulty, DifficultyEdit};
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_cells::{AutosavePlugin, advance_autosave_cadence, autosave_due};
-use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, ServerEdit, Weather, WriteJob};
+
+use crate::world_open_error::{FailedStart, WorldOpenError};
+use mcrs_minecraft_engine_shared::{
+    BackgroundWriter, SavedSpawn, ServerEdit, Weather, WorldDifficulty, WriteJob,
+};
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartDifficulty(pub Difficulty);
+
+#[derive(Resource, Debug)]
+pub struct OpenedLevel(pub LevelDat);
 
 pub struct WorldStatePlugin;
 
@@ -25,7 +36,14 @@ impl Plugin for WorldStatePlugin {
             app.add_plugins(AutosavePlugin);
         }
         app.init_resource::<WorldStateWriter>();
-        app.add_systems(Startup, load_world_state);
+        app.add_systems(
+            Startup,
+            (
+                load_world_state,
+                apply_start_difficulty.run_if(resource_exists::<StartDifficulty>),
+            )
+                .chain(),
+        );
         app.add_systems(
             FixedFirst,
             (
@@ -44,16 +62,28 @@ fn load_world_state(
     save: Option<Res<WorldSave>>,
     mut time: ResMut<GameTime>,
     mut weather: ResMut<Weather>,
+    mut difficulty: ResMut<WorldDifficulty>,
     mut clocks: ResMut<WorldClocks>,
     registries: Option<Res<CurrentRegistries>>,
+    opened: Option<Res<OpenedLevel>>,
 ) {
     let Some(save) = save else {
         return;
     };
-    if let Some(level) = Loaded::read(read_level_dat(&save.0), "level.dat").present() {
-        time.set_if_neq(GameTime(level.time));
-        commands.insert_resource(SavedSpawn(level.spawn));
-    }
+    let Some(OpenedLevel(level)) = opened.as_deref() else {
+        let error = WorldOpenError::LevelNotOpened {
+            dir: save.0.clone(),
+        };
+        error!("the world does not open:\n{error}");
+        commands.remove_resource::<WorldSave>();
+        commands.insert_resource(FailedStart(error));
+        commands.write_message(AppExit::error());
+        return;
+    };
+    time.set_if_neq(GameTime(level.time));
+    difficulty.set_if_neq(WorldDifficulty(level.difficulty_settings));
+    commands.insert_resource(SavedSpawn(level.spawn.clone()));
+    commands.remove_resource::<OpenedLevel>();
     if let Some(saved) = Loaded::read(read_weather(&save.0), "weather").present() {
         weather.set_if_neq(Weather {
             clear_ticks: saved.clear_weather_time.max(0).cast_unsigned(),
@@ -80,6 +110,10 @@ fn load_world_state(
     }
 }
 
+fn apply_start_difficulty(setting: Res<StartDifficulty>, mut commands: Commands) {
+    commands.trigger(ServerEdit::Difficulty(DifficultyEdit::Set(setting.0)));
+}
+
 enum Loaded<T> {
     Missing,
     Present(T),
@@ -98,10 +132,6 @@ impl<T> Loaded<T> {
         }
     }
 
-    fn is_unreadable(&self) -> bool {
-        matches!(self, Self::Unreadable)
-    }
-
     fn present(self) -> Option<T> {
         match self {
             Self::Present(value) => Some(value),
@@ -109,12 +139,30 @@ impl<T> Loaded<T> {
         }
     }
 
-    fn or_missing(self, missing: impl FnOnce() -> T) -> Option<T> {
+    fn writable(&self) -> Result<(), NotSaved> {
         match self {
-            Self::Present(value) => Some(value),
-            Self::Missing => Some(missing()),
-            Self::Unreadable => None,
+            Self::Present(_) | Self::Missing => Ok(()),
+            Self::Unreadable => Err(NotSaved::LeftAlone),
         }
+    }
+
+    fn or_missing(self, missing: impl FnOnce() -> T) -> Result<T, NotSaved> {
+        match self {
+            Self::Present(value) => Ok(value),
+            Self::Missing => Ok(missing()),
+            Self::Unreadable => Err(NotSaved::LeftAlone),
+        }
+    }
+}
+
+enum NotSaved {
+    Write(SaveError),
+    LeftAlone,
+}
+
+impl From<SaveError> for NotSaved {
+    fn from(error: SaveError) -> Self {
+        Self::Write(error)
     }
 }
 
@@ -122,6 +170,7 @@ impl<T> Loaded<T> {
 pub struct WorldStateWrite {
     dir: PathBuf,
     time: Option<i64>,
+    difficulty: Option<WorldDifficulty>,
     weather: Option<WeatherData>,
     rules: Option<mcrs_minecraft_save::GameRules>,
     clocks: Option<WorldClockStates>,
@@ -140,6 +189,7 @@ impl WorldStateWrite {
     fn absorb(&mut self, newer: Self) {
         self.dir = newer.dir;
         self.time = newer.time.or(self.time);
+        self.difficulty = newer.difficulty.or(self.difficulty);
         self.weather = newer.weather.or(self.weather.take());
         self.rules = newer.rules.or(self.rules.take());
         self.clocks = newer.clocks.or(self.clocks.take());
@@ -149,41 +199,63 @@ impl WorldStateWrite {
     fn write(self) -> bool {
         let dir = self.dir.as_path();
         let mut ok = true;
-        let mut report = |name: &str, result: Result<(), SaveError>| {
-            if let Err(err) = result {
+        let mut report = |name: &str, result: Result<(), NotSaved>| match result {
+            Ok(()) => {}
+            Err(NotSaved::Write(err)) => {
                 error!("{name} not saved: {err}");
                 ok = false;
             }
+            Err(NotSaved::LeftAlone) => ok = false,
         };
-        if let Some(time) = self.time
-            && let Some(mut level) =
-                Loaded::read(read_level_dat(dir), "level.dat").or_missing(|| LevelDat {
-                    level_name: "world".to_string(),
-                    ..LevelDat::default()
-                })
-        {
-            level.time = time;
-            report("level.dat", write_level_dat(dir, &level));
+        if let Some(time) = self.time {
+            report(
+                "level.dat",
+                Loaded::read(read_level_dat(dir), "level.dat")
+                    .or_missing(|| LevelDat {
+                        level_name: "world".to_string(),
+                        ..LevelDat::default()
+                    })
+                    .and_then(|mut level| {
+                        level.time = time;
+                        if let Some(WorldDifficulty(settings)) = self.difficulty {
+                            level.difficulty_settings = settings;
+                        }
+                        Ok(write_level_dat(dir, &level)?)
+                    }),
+            );
         }
-        if let Some(weather) = &self.weather
-            && !Loaded::read(read_weather(dir), "weather").is_unreadable()
-        {
-            report("weather", write_weather(dir, weather));
+        if let Some(weather) = &self.weather {
+            report(
+                "weather",
+                Loaded::read(read_weather(dir), "weather")
+                    .writable()
+                    .and_then(|()| Ok(write_weather(dir, weather)?)),
+            );
         }
-        if let Some(rules) = &self.rules
-            && !Loaded::read(read_game_rules(dir), "game rules").is_unreadable()
-        {
-            report("game rules", write_game_rules(dir, rules));
+        if let Some(rules) = &self.rules {
+            report(
+                "game rules",
+                Loaded::read(read_game_rules(dir), "game rules")
+                    .writable()
+                    .and_then(|()| Ok(write_game_rules(dir, rules)?)),
+            );
         }
-        if let Some(clocks) = self.clocks
-            && let Some(mut saved) =
-                Loaded::read(read_world_clocks(dir), "world clocks").or_missing(Default::default)
-        {
-            saved.extend(clocks);
-            report("world clocks", write_world_clocks(dir, &saved));
+        if let Some(clocks) = self.clocks {
+            report(
+                "world clocks",
+                Loaded::read(read_world_clocks(dir), "world clocks")
+                    .or_missing(Default::default)
+                    .and_then(|mut saved| {
+                        saved.extend(clocks);
+                        Ok(write_world_clocks(dir, &saved)?)
+                    }),
+            );
         }
         if let Some(value) = self.birth_clock {
-            report("birth clock", write_birth_clock(dir, value));
+            report(
+                "birth clock",
+                write_birth_clock(dir, value).map_err(NotSaved::from),
+            );
         }
         ok
     }
@@ -233,6 +305,7 @@ impl WorldStateWriter {
 pub struct WorldStateSources<'w> {
     save: Option<Res<'w, WorldSave>>,
     time: Option<Res<'w, GameTime>>,
+    difficulty: Option<Res<'w, WorldDifficulty>>,
     weather: Option<Res<'w, Weather>>,
     rules: Option<Res<'w, GameRules>>,
     clocks: Option<Res<'w, WorldClocks>>,
@@ -274,6 +347,7 @@ impl WorldStateSources<'_> {
         Some(WorldStateWrite {
             dir: save.0.clone(),
             time: Some(time.0),
+            difficulty: self.difficulty.as_deref().copied(),
             weather,
             rules,
             clocks,
@@ -302,8 +376,10 @@ fn reap_world_state(mut writer: ResMut<WorldStateWriter>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server_state_host_plugin::apply_host_edit;
+    use crate::server_state_host_plugin::{ServerStateHostPlugin, apply_host_edit};
     use bevy_ecs::system::RunSystemOnce;
+    use mcrs_minecraft_core::DifficultySettings;
+    use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::{write_game_rules, write_level_dat, write_weather};
 
@@ -314,8 +390,10 @@ mod tests {
     fn world(dir: &std::path::Path) -> World {
         let mut world = World::new();
         world.insert_resource(WorldSave(dir.to_path_buf()));
+        world.insert_resource(OpenedLevel(LevelDat::default()));
         world.init_resource::<GameTime>();
         world.init_resource::<Weather>();
+        world.init_resource::<WorldDifficulty>();
         world.init_resource::<GameRules>();
         world.init_resource::<WorldClocks>();
         world.init_resource::<WorldStateWriter>();
@@ -352,6 +430,7 @@ mod tests {
         write_game_rules(&dir, &saved_rules).unwrap();
 
         let mut world = world(&dir);
+        world.insert_resource(OpenedLevel(level));
         world.run_system_once(load_world_state).unwrap();
         assert_eq!(world.resource::<GameTime>().0, 42);
         assert_eq!(world.resource::<Weather>().clear_ticks, 90);
@@ -377,35 +456,128 @@ mod tests {
     }
 
     #[test]
-    fn unreadable_host_state_files_are_left_alone() {
-        let dir = temp_dir("unreadable");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("data/minecraft")).unwrap();
-        let files = [
-            (dir.join("level.dat"), b"not a level".as_slice()),
+    fn the_difficulty_setting_replaces_the_saved_difficulty_and_keeps_the_lock() {
+        let locked =
+            |settings: DifficultySettings| settings.apply(DifficultyEdit::Lock(true)).unwrap();
+        let peaceful = locked(DifficultySettings::new(Difficulty::Peaceful));
+        let cases = [
+            ("integrated", peaceful, None, peaceful),
             (
-                dir.join("data/minecraft/weather.dat"),
+                "dedicated",
+                peaceful,
+                Some(Difficulty::Easy),
+                locked(DifficultySettings::new(Difficulty::Easy)),
+            ),
+            (
+                "hardcore",
+                locked(DifficultySettings::HARDCORE),
+                Some(Difficulty::Easy),
+                locked(DifficultySettings::HARDCORE),
+            ),
+        ];
+        for (name, saved, setting, expected) in cases {
+            let dir = temp_dir(&format!("difficulty_{name}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let level = LevelDat {
+                difficulty_settings: saved,
+                ..LevelDat::default()
+            };
+            write_level_dat(&dir, &level).unwrap();
+
+            let mut app = App::new();
+            app.add_message::<OutboundPlayerPacket>();
+            app.insert_resource(WorldSave(dir.clone()));
+            app.insert_resource(OpenedLevel(level));
+            app.init_resource::<GameTime>();
+            app.init_resource::<WorldClocks>();
+            if let Some(setting) = setting {
+                app.insert_resource(StartDifficulty(setting));
+            }
+            app.add_plugins((ServerStateHostPlugin, WorldStatePlugin));
+            app.update();
+            assert_eq!(
+                app.world().resource::<WorldDifficulty>().0,
+                expected,
+                "{name}"
+            );
+
+            app.world_mut()
+                .run_system_once(autosave_world_state)
+                .unwrap();
+            let read = mcrs_minecraft_save::read_level_dat(&dir).unwrap();
+            assert_eq!(read.difficulty_settings, expected, "{name}: the save");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
+    fn a_save_directory_without_an_opened_level_fails_the_start_and_keeps_the_file() {
+        let dir = temp_dir("not_opened");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let level = LevelDat {
+            time: 42,
+            difficulty_settings: DifficultySettings::HARDCORE
+                .apply(DifficultyEdit::Lock(true))
+                .unwrap(),
+            ..LevelDat::default()
+        };
+        write_level_dat(&dir, &level).unwrap();
+        let bytes = std::fs::read(dir.join("level.dat")).unwrap();
+
+        let mut app = App::new();
+        app.add_message::<OutboundPlayerPacket>();
+        app.insert_resource(WorldSave(dir.clone()));
+        app.init_resource::<GameTime>();
+        app.init_resource::<WorldClocks>();
+        app.add_plugins((ServerStateHostPlugin, WorldStatePlugin));
+        app.update();
+
+        assert_eq!(app.should_exit(), Some(AppExit::error()));
+        assert!(matches!(
+            &app.world().resource::<FailedStart>().0,
+            WorldOpenError::LevelNotOpened { dir: failed } if *failed == dir
+        ));
+        app.world_mut()
+            .run_system_once(autosave_world_state)
+            .unwrap();
+        assert_eq!(std::fs::read(dir.join("level.dat")).unwrap(), bytes);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_host_state_file_is_left_alone_and_the_save_fails() {
+        for (name, file, bytes) in [
+            ("level", "level.dat", b"not a level".as_slice()),
+            (
+                "weather",
+                "data/minecraft/weather.dat",
                 b"not weather".as_slice(),
             ),
             (
-                dir.join("data/minecraft/game_rules.dat"),
+                "rules",
+                "data/minecraft/game_rules.dat",
                 b"not rules".as_slice(),
             ),
-            (
-                dir.join("data/minecraft/world_clocks.dat"),
-                b"not clocks".as_slice(),
-            ),
-        ];
-        for (path, bytes) in &files {
-            std::fs::write(path, bytes).unwrap();
-        }
+        ] {
+            let dir = temp_dir(&format!("unreadable_{name}"));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("data/minecraft")).unwrap();
+            let path = dir.join(file);
+            std::fs::write(&path, bytes).unwrap();
 
-        world(&dir).run_system_once(autosave_world_state).unwrap();
+            let mut world = world(&dir);
+            world.run_system_once(autosave_world_state).unwrap();
+            world.resource_mut::<WorldStateWriter>().reap();
 
-        for (path, bytes) in &files {
-            assert_eq!(std::fs::read(path).unwrap(), *bytes);
+            assert_eq!(std::fs::read(&path).unwrap(), bytes, "{name}");
+            assert!(
+                world.resource::<WorldStateWriter>().failed(),
+                "{name}: a state that the save left out is a failed save"
+            );
+            let _ = std::fs::remove_dir_all(&dir);
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
