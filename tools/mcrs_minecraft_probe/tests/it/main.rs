@@ -1,5 +1,5 @@
 use mcrs_minecraft_probe_trace::{
-    KnownDifference, Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace,
+    KnownDifferences, Observed, PacketKind, PacketObserved, ProbeHand, Scenario, StepTrace,
     SwingObserved, Trace,
 };
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -32,7 +32,7 @@ fn every_trace_loads_with_the_default_json_depth_limit() {
         let path = entry.unwrap().path();
         let text = fs::read_to_string(&path).unwrap();
         let loaded = if path.to_string_lossy().ends_with(".mcrs.json") {
-            serde_json::from_str::<Vec<KnownDifference>>(&text).map(drop)
+            serde_json::from_str::<KnownDifferences>(&text).map(drop)
         } else {
             serde_json::from_str::<Trace>(&text).map(drop)
         };
