@@ -6,17 +6,36 @@
       "command_trees": [
         {
           "client": "chatownerprobe",
-          "node_count": 2467,
+          "node_count": 439,
           "roots": [
             {
-              "index": 29,
+              "index": 77,
+              "node": "literal",
+              "name": "me",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 78,
+                  "node": "argument",
+                  "name": "action",
+                  "parser": "minecraft:message",
+                  "properties": "None",
+                  "executable": true,
+                  "restricted": false,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "index": 332,
               "node": "literal",
               "name": "kick",
               "executable": false,
               "restricted": true,
               "children": [
                 {
-                  "index": 276,
+                  "index": 333,
                   "node": "argument",
                   "name": "targets",
                   "parser": "minecraft:entity",
@@ -25,7 +44,7 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 628,
+                      "index": 334,
                       "node": "argument",
                       "name": "reason",
                       "parser": "minecraft:message",
@@ -39,7 +58,55 @@
               ]
             },
             {
-              "index": 90,
+              "index": 346,
+              "node": "literal",
+              "name": "msg",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 347,
+                  "node": "argument",
+                  "name": "targets",
+                  "parser": "minecraft:entity",
+                  "properties": "Entity { single: false, players_only: true }",
+                  "executable": false,
+                  "restricted": false,
+                  "children": [
+                    {
+                      "index": 348,
+                      "node": "argument",
+                      "name": "message",
+                      "parser": "minecraft:message",
+                      "properties": "None",
+                      "executable": true,
+                      "restricted": false,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 349,
+              "node": "literal",
+              "name": "tell",
+              "executable": false,
+              "restricted": false,
+              "redirect": 346,
+              "children": []
+            },
+            {
+              "index": 350,
+              "node": "literal",
+              "name": "w",
+              "executable": false,
+              "restricted": false,
+              "redirect": 346,
+              "children": []
+            },
+            {
+              "index": 426,
               "node": "literal",
               "name": "stop",
               "executable": true,
@@ -49,7 +116,7 @@
           ]
         }
       ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
+      "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
     {
       "id": "join-chatadminprobe",
@@ -57,17 +124,36 @@
       "command_trees": [
         {
           "client": "chatadminprobe",
-          "node_count": 2453,
+          "node_count": 438,
           "roots": [
             {
-              "index": 29,
+              "index": 77,
+              "node": "literal",
+              "name": "me",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 78,
+                  "node": "argument",
+                  "name": "action",
+                  "parser": "minecraft:message",
+                  "properties": "None",
+                  "executable": true,
+                  "restricted": false,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "index": 332,
               "node": "literal",
               "name": "kick",
               "executable": false,
               "restricted": true,
               "children": [
                 {
-                  "index": 269,
+                  "index": 333,
                   "node": "argument",
                   "name": "targets",
                   "parser": "minecraft:entity",
@@ -76,7 +162,7 @@
                   "restricted": false,
                   "children": [
                     {
-                      "index": 615,
+                      "index": 334,
                       "node": "argument",
                       "name": "reason",
                       "parser": "minecraft:message",
@@ -88,11 +174,59 @@
                   ]
                 }
               ]
+            },
+            {
+              "index": 346,
+              "node": "literal",
+              "name": "msg",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 347,
+                  "node": "argument",
+                  "name": "targets",
+                  "parser": "minecraft:entity",
+                  "properties": "Entity { single: false, players_only: true }",
+                  "executable": false,
+                  "restricted": false,
+                  "children": [
+                    {
+                      "index": 348,
+                      "node": "argument",
+                      "name": "message",
+                      "parser": "minecraft:message",
+                      "properties": "None",
+                      "executable": true,
+                      "restricted": false,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 349,
+              "node": "literal",
+              "name": "tell",
+              "executable": false,
+              "restricted": false,
+              "redirect": 346,
+              "children": []
+            },
+            {
+              "index": 350,
+              "node": "literal",
+              "name": "w",
+              "executable": false,
+              "restricted": false,
+              "redirect": 346,
+              "children": []
             }
           ]
         }
       ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
+      "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
     {
       "id": "join-chatgmprobe",
@@ -100,26 +234,81 @@
       "command_trees": [
         {
           "client": "chatgmprobe",
-          "node_count": 2401,
-          "roots": []
+          "node_count": 403,
+          "roots": [
+            {
+              "index": 77,
+              "node": "literal",
+              "name": "me",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 78,
+                  "node": "argument",
+                  "name": "action",
+                  "parser": "minecraft:message",
+                  "properties": "None",
+                  "executable": true,
+                  "restricted": false,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "index": 343,
+              "node": "literal",
+              "name": "msg",
+              "executable": false,
+              "restricted": false,
+              "children": [
+                {
+                  "index": 344,
+                  "node": "argument",
+                  "name": "targets",
+                  "parser": "minecraft:entity",
+                  "properties": "Entity { single: false, players_only: true }",
+                  "executable": false,
+                  "restricted": false,
+                  "children": [
+                    {
+                      "index": 345,
+                      "node": "argument",
+                      "name": "message",
+                      "parser": "minecraft:message",
+                      "properties": "None",
+                      "executable": true,
+                      "restricted": false,
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "index": 346,
+              "node": "literal",
+              "name": "tell",
+              "executable": false,
+              "restricted": false,
+              "redirect": 343,
+              "children": []
+            },
+            {
+              "index": 347,
+              "node": "literal",
+              "name": "w",
+              "executable": false,
+              "restricted": false,
+              "redirect": 343,
+              "children": []
+            }
+          ]
         }
       ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
+      "reason": "mcrs has no tellraw command, so the tree has no tellraw root."
     },
     {
-      "id": "join-chatplainprobe",
-      "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatplainprobe",
-          "node_count": 26,
-          "roots": []
-        }
-      ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
-    },
-    {
-      "command_trees": [],
       "id": "prepare",
       "observed": {
         "console": {
@@ -128,6 +317,7 @@
           ]
         }
       },
+      "command_trees": [],
       "action": {
         "console": {
           "lines": [
@@ -138,590 +328,102 @@
       "reason": "mcrs has no scoreboard, difficulty and data storage commands, so the run keeps only the kill line. The embedded server generates no terrain and spawns no mob, so the kill finds no entity."
     },
     {
-      "command_trees": [],
-      "id": "kick-gm-denied",
+      "id": "msg-gm-entities",
       "observed": {
         "command": {
-          "disconnects": [],
           "replies": [
             {
-              "color": "red",
-              "translate": "command.unknown.command"
-            },
-            {
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/kick chatplainprobe"
-              },
-              "color": "gray",
+              "text": "",
               "extra": [
                 {
-                  "color": "red",
-                  "text": "kick chatplainprobe",
-                  "underlined": true
-                },
-                {
-                  "color": "red",
-                  "italic": true,
-                  "translate": "command.context.here"
+                  "translate": "argument.player.entities"
                 }
               ],
-              "text": ""
-            }
-          ]
-        }
-      },
-      "reason": "The reference wraps the failure line and the context line in an empty text component. The client shows the same lines for both forms."
-    },
-    {
-      "command_trees": [],
-      "id": "stop-admin-denied",
-      "observed": {
-        "command": {
-          "disconnects": [],
-          "replies": [
-            {
-              "color": "red",
-              "translate": "command.unknown.command"
+              "color": "red"
             },
             {
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/stop"
-              },
-              "color": "gray",
+              "text": "",
               "extra": [
                 {
-                  "color": "red",
-                  "text": "stop",
-                  "underlined": true
-                },
-                {
-                  "color": "red",
-                  "italic": true,
-                  "translate": "command.context.here"
-                }
-              ],
-              "text": ""
-            }
-          ]
-        }
-      },
-      "reason": "The reference wraps the failure line and the context line in an empty text component. The client shows the same lines for both forms."
-    },
-    {
-      "command_trees": [],
-      "id": "kick-admin-no-target",
-      "observed": {
-        "command": {
-          "disconnects": [],
-          "replies": [
-            {
-              "color": "red",
-              "translate": "argument.entity.notfound.player"
-            }
-          ]
-        }
-      },
-      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
-    },
-    {
-      "command_trees": [],
-      "id": "kick-admin-reason",
-      "observed": {
-        "command": {
-          "chat": [
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatplainprobe",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ]
-                        },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
-                      },
-                      {
-                        "extra": [
-                          {
-                            "click_event": {
-                              "action": "suggest_command",
-                              "command": "/tell chatadminprobe "
-                            },
-                            "hover_event": {
-                              "action": "show_entity",
-                              "id": "minecraft:player",
-                              "name": "chatadminprobe",
-                              "uuid": [
-                                -1689107882,
-                                247150186,
-                                -2043981044,
-                                -1760794939
-                              ]
-                            },
-                            "insertion": "chatadminprobe",
-                            "text": "chatadminprobe"
-                          },
-                          " now"
-                        ],
-                        "text": "go "
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatplainprobe"
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatplainprobe",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ]
-                        },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
-                      },
-                      {
-                        "extra": [
-                          {
-                            "click_event": {
-                              "action": "suggest_command",
-                              "command": "/tell chatadminprobe "
-                            },
-                            "hover_event": {
-                              "action": "show_entity",
-                              "id": "minecraft:player",
-                              "name": "chatadminprobe",
-                              "uuid": [
-                                -1689107882,
-                                247150186,
-                                -2043981044,
-                                -1760794939
-                              ]
-                            },
-                            "insertion": "chatadminprobe",
-                            "text": "chatadminprobe"
-                          },
-                          " now"
-                        ],
-                        "text": "go "
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatplainprobe"
-                ]
-              }
-            }
-          ],
-          "disconnects": [
-            {
-              "client": "chatplainprobe",
-              "reason": {
-                "extra": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  " now"
-                ],
-                "text": "go "
-              }
-            }
-          ],
-          "replies": [
-            {
-              "translate": "commands.kick.success",
-              "with": [
-                {
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell chatplainprobe "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "name": "chatplainprobe",
-                    "uuid": [
-                      -562876617,
-                      -1781647579,
-                      -1542764630,
-                      -630185792
-                    ]
-                  },
-                  "insertion": "chatplainprobe",
-                  "text": "chatplainprobe"
-                },
-                {
+                  "text": "",
                   "extra": [
+                    "msg ",
                     {
-                      "click_event": {
-                        "action": "suggest_command",
-                        "command": "/tell chatadminprobe "
-                      },
-                      "hover_event": {
-                        "action": "show_entity",
-                        "id": "minecraft:player",
-                        "name": "chatadminprobe",
-                        "uuid": [
-                          -1689107882,
-                          247150186,
-                          -2043981044,
-                          -1760794939
-                        ]
-                      },
-                      "insertion": "chatadminprobe",
-                      "text": "chatadminprobe"
+                      "text": "@e hello",
+                      "color": "red",
+                      "underlined": true
                     },
-                    " now"
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
                   ],
-                  "text": "go "
-                }
-              ]
-            },
-            {
-              "color": "yellow",
-              "translate": "multiplayer.player.left",
-              "with": [
-                "chatplainprobe"
-              ]
-            }
-          ]
-        }
-      },
-      "reason": "The name in the leave message has no click event, hover event and insertion. No specification states the name component of a player yet."
-    },
-    {
-      "id": "rejoin-plain",
-      "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatplainprobe",
-          "node_count": 26,
-          "roots": []
-        }
-      ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
-    },
-    {
-      "command_trees": [],
-      "id": "kick-admin-default",
-      "observed": {
-        "command": {
-          "chat": [
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatplainprobe",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ]
-                        },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
-                      },
-                      {
-                        "translate": "multiplayer.disconnect.kicked"
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatplainprobe"
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatplainprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatplainprobe",
-                          "uuid": [
-                            -562876617,
-                            -1781647579,
-                            -1542764630,
-                            -630185792
-                          ]
-                        },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
-                      },
-                      {
-                        "translate": "multiplayer.disconnect.kicked"
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatplainprobe"
-                ]
-              }
-            }
-          ],
-          "disconnects": [
-            {
-              "client": "chatplainprobe",
-              "reason": {
-                "translate": "multiplayer.disconnect.kicked"
-              }
-            }
-          ],
-          "replies": [
-            {
-              "translate": "commands.kick.success",
-              "with": [
-                {
+                  "color": "gray",
                   "click_event": {
                     "action": "suggest_command",
-                    "command": "/tell chatplainprobe "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "name": "chatplainprobe",
-                    "uuid": [
-                      -562876617,
-                      -1781647579,
-                      -1542764630,
-                      -630185792
-                    ]
-                  },
-                  "insertion": "chatplainprobe",
-                  "text": "chatplainprobe"
-                },
-                {
-                  "translate": "multiplayer.disconnect.kicked"
+                    "command": "/msg @e hello"
+                  }
                 }
-              ]
-            },
-            {
-              "color": "yellow",
-              "translate": "multiplayer.player.left",
-              "with": [
-                "chatplainprobe"
-              ]
+              ],
+              "color": "red"
             }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": [],
+      "reason": "mcrs reports the check of the player argument at the start of the argument, not at position 0 of the line (argument-entity.md, ARG-ENT-DEV-002)."
+    },
+    {
+      "id": "msg-console",
+      "observed": {
+        "console": {
+          "output": [
+            "You whisper to chatplainprobe: from console"
           ]
         }
       },
-      "reason": "The name in the leave message has no click event, hover event and insertion. No specification states the name component of a player yet."
-    },
-    {
-      "id": "rejoin-plain-2",
-      "observed": "joined",
-      "command_trees": [
-        {
-          "client": "chatplainprobe",
-          "node_count": 26,
-          "roots": []
-        }
-      ],
-      "reason": "mcrs has no me, msg, tell, w and tellraw commands, so the tree has only the roots kick and stop."
-    },
-    {
       "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "msg chatplainprobe from console"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends only the first line, without the store of its result and success and without the lines that read the scores."
+    },
+    {
+      "id": "me-console",
+      "observed": {
+        "console": {
+          "output": [
+            "* Server from console"
+          ]
+        }
+      },
+      "command_trees": [],
+      "action": {
+        "console": {
+          "lines": [
+            "me from console"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends only the first line, without the store of its result and success and without the lines that read the scores. The console of mcrs gets the broadcast line of command-msg.md, MSG-006, as an answer. The vanilla probe reads only the system messages to the console, and that line is a log line."
+    },
+    {
       "id": "kick-console",
       "observed": {
         "console": {
+          "output": [
+            "Kicked chatplainprobe: from console"
+          ],
           "chat": [
             {
               "client": "chatadminprobe",
               "text": {
-                "color": "gray",
-                "italic": true,
                 "translate": "chat.type.admin",
                 "with": [
                   "Server",
@@ -729,6 +431,7 @@
                     "translate": "commands.kick.success",
                     "with": [
                       {
+                        "text": "chatplainprobe",
                         "click_event": {
                           "action": "suggest_command",
                           "command": "/tell chatplainprobe "
@@ -736,38 +439,55 @@
                         "hover_event": {
                           "action": "show_entity",
                           "id": "minecraft:player",
-                          "name": "chatplainprobe",
                           "uuid": [
                             -562876617,
                             -1781647579,
                             -1542764630,
                             -630185792
-                          ]
+                          ],
+                          "name": "chatplainprobe"
                         },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
+                        "insertion": "chatplainprobe"
                       },
                       "from console"
                     ]
                   }
-                ]
+                ],
+                "color": "gray",
+                "italic": true
               }
             },
             {
               "client": "chatadminprobe",
               "text": {
-                "color": "yellow",
                 "translate": "multiplayer.player.left",
                 "with": [
-                  "chatplainprobe"
-                ]
+                  {
+                    "text": "chatplainprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell chatplainprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -562876617,
+                        -1781647579,
+                        -1542764630,
+                        -630185792
+                      ],
+                      "name": "chatplainprobe"
+                    },
+                    "insertion": "chatplainprobe"
+                  }
+                ],
+                "color": "yellow"
               }
             },
             {
               "client": "chatgmprobe",
               "text": {
-                "color": "gray",
-                "italic": true,
                 "translate": "chat.type.admin",
                 "with": [
                   "Server",
@@ -775,6 +495,7 @@
                     "translate": "commands.kick.success",
                     "with": [
                       {
+                        "text": "chatplainprobe",
                         "click_event": {
                           "action": "suggest_command",
                           "command": "/tell chatplainprobe "
@@ -782,38 +503,55 @@
                         "hover_event": {
                           "action": "show_entity",
                           "id": "minecraft:player",
-                          "name": "chatplainprobe",
                           "uuid": [
                             -562876617,
                             -1781647579,
                             -1542764630,
                             -630185792
-                          ]
+                          ],
+                          "name": "chatplainprobe"
                         },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
+                        "insertion": "chatplainprobe"
                       },
                       "from console"
                     ]
                   }
-                ]
+                ],
+                "color": "gray",
+                "italic": true
               }
             },
             {
               "client": "chatgmprobe",
               "text": {
-                "color": "yellow",
                 "translate": "multiplayer.player.left",
                 "with": [
-                  "chatplainprobe"
-                ]
+                  {
+                    "text": "chatplainprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell chatplainprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -562876617,
+                        -1781647579,
+                        -1542764630,
+                        -630185792
+                      ],
+                      "name": "chatplainprobe"
+                    },
+                    "insertion": "chatplainprobe"
+                  }
+                ],
+                "color": "yellow"
               }
             },
             {
               "client": "chatownerprobe",
               "text": {
-                "color": "gray",
-                "italic": true,
                 "translate": "chat.type.admin",
                 "with": [
                   "Server",
@@ -821,6 +559,7 @@
                     "translate": "commands.kick.success",
                     "with": [
                       {
+                        "text": "chatplainprobe",
                         "click_event": {
                           "action": "suggest_command",
                           "command": "/tell chatplainprobe "
@@ -828,39 +567,56 @@
                         "hover_event": {
                           "action": "show_entity",
                           "id": "minecraft:player",
-                          "name": "chatplainprobe",
                           "uuid": [
                             -562876617,
                             -1781647579,
                             -1542764630,
                             -630185792
-                          ]
+                          ],
+                          "name": "chatplainprobe"
                         },
-                        "insertion": "chatplainprobe",
-                        "text": "chatplainprobe"
+                        "insertion": "chatplainprobe"
                       },
                       "from console"
                     ]
                   }
-                ]
+                ],
+                "color": "gray",
+                "italic": true
               }
             },
             {
               "client": "chatownerprobe",
               "text": {
-                "color": "yellow",
                 "translate": "multiplayer.player.left",
                 "with": [
-                  "chatplainprobe"
-                ]
+                  {
+                    "text": "chatplainprobe",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell chatplainprobe "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -562876617,
+                        -1781647579,
+                        -1542764630,
+                        -630185792
+                      ],
+                      "name": "chatplainprobe"
+                    },
+                    "insertion": "chatplainprobe"
+                  }
+                ],
+                "color": "yellow"
               }
             }
-          ],
-          "output": [
-            "Kicked chatplainprobe: from console"
           ]
         }
       },
+      "command_trees": [],
       "action": {
         "console": {
           "lines": [
@@ -868,153 +624,7 @@
           ]
         }
       },
-      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the kick without the store of its result and success and without the lines that read the scores. The name in the leave message has no click event, hover event and insertion. No specification states the name component of a player yet."
-    },
-    {
-      "command_trees": [],
-      "id": "kick-admin-self",
-      "observed": {
-        "command": {
-          "chat": [
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatadminprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatadminprobe",
-                          "uuid": [
-                            -1689107882,
-                            247150186,
-                            -2043981044,
-                            -1760794939
-                          ]
-                        },
-                        "insertion": "chatadminprobe",
-                        "text": "chatadminprobe"
-                      },
-                      "bye"
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatgmprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatadminprobe"
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "gray",
-                "italic": true,
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell chatadminprobe "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "name": "chatadminprobe",
-                      "uuid": [
-                        -1689107882,
-                        247150186,
-                        -2043981044,
-                        -1760794939
-                      ]
-                    },
-                    "insertion": "chatadminprobe",
-                    "text": "chatadminprobe"
-                  },
-                  {
-                    "translate": "commands.kick.success",
-                    "with": [
-                      {
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell chatadminprobe "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "name": "chatadminprobe",
-                          "uuid": [
-                            -1689107882,
-                            247150186,
-                            -2043981044,
-                            -1760794939
-                          ]
-                        },
-                        "insertion": "chatadminprobe",
-                        "text": "chatadminprobe"
-                      },
-                      "bye"
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "client": "chatownerprobe",
-              "text": {
-                "color": "yellow",
-                "translate": "multiplayer.player.left",
-                "with": [
-                  "chatadminprobe"
-                ]
-              }
-            }
-          ],
-          "disconnects": [
-            {
-              "client": "chatadminprobe",
-              "reason": "bye"
-            }
-          ],
-          "replies": []
-        }
-      },
-      "reason": "The name in the leave message has no click event, hover event and insertion. No specification states the name component of a player yet."
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the kick without the store of its result and success and without the lines that read the scores."
     }
   ],
   "skipped": [

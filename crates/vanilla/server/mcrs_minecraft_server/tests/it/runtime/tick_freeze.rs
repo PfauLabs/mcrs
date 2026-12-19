@@ -71,7 +71,7 @@ fn run(server: &mut PlayServer, operator: Entity, line: &str) -> (Vec<String>, V
     let packets = ticks(server, operator, 4);
     let keys = chats(&packets)
         .into_iter()
-        .map(|reply| match &reply.content {
+        .map(|reply| match &crate::support::unwrapped(&reply).content {
             TextContent::Translate { translate, .. } => translate.to_string(),
             other => panic!("{line}: a translated answer: {other:?}"),
         })

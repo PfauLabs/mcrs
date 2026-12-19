@@ -32,7 +32,7 @@ fn answer(server: &mut PlayServer, operator: Entity, line: &str) -> (String, Opt
         .unwrap_or_else(|| panic!("{line} gets an answer"));
     let TextContent::Translate {
         translate, with, ..
-    } = &reply.content
+    } = &crate::support::unwrapped(&reply).content
     else {
         panic!("{line}: a translated answer: {reply:?}");
     };

@@ -15,39 +15,57 @@ fn an_error_shows_the_ten_characters_before_it() {
     let (message, _) = error_feedback(input, &error);
     assert_eq!(
         message,
-        Text::translate("argument.gamemode.invalid", vec!["creativ".into()]).color(Color::RED)
+        red_line(Text::translate(
+            "argument.gamemode.invalid",
+            vec!["creativ".into()]
+        ))
     );
 
-    let cases = [
-        ("gamemode creativ", 16, "...de creativ", None),
-        ("gamemode creativ", 9, "gamemode ", Some("creativ")),
-        ("0123456789", 10, "0123456789", None),
-        ("a\u{1f600}bcdefghij", 14, "...\u{1f600}bcdefghij", None),
+    let cases: [(&str, usize, &[&str], Option<&str>); 6] = [
+        ("gamemode creativ", 16, &["...", "de creativ"], None),
+        ("gamemode creativ", 9, &["gamemode "], Some("creativ")),
+        ("0123456789", 10, &["0123456789"], None),
+        ("say hi", 0, &[], Some("say hi")),
+        (
+            "a\u{1f600}bcdefghij",
+            14,
+            &["...", "\u{1f600}bcdefghij"],
+            None,
+        ),
         (
             "a\u{1f600}bcdefghij x",
             14,
-            "...\u{1f600}bcdefghij",
+            &["...", "\u{1f600}bcdefghij"],
             Some(" x"),
         ),
     ];
-    for (input, position, before, rest) in cases {
+    for (input, position, parts, rest) in cases {
         let error = SyntaxError::argument(
             ArgumentError::Coordinates(CoordinatesError::PosMixed),
             position,
         );
         let (_, context) = error_feedback(input, &error);
-        let mut expected = before.into_text();
+        let mut expected = Text::text("");
+        for part in parts {
+            expected = expected.add_child(*part);
+        }
         if let Some(rest) = rest {
             expected = expected.add_child(rest.color(Color::RED).underlined());
         }
-        let expected = expected
-            .add_child(
-                Text::translate("command.context.here", vec![])
-                    .color(Color::RED)
-                    .italic(),
-            )
-            .color(Color::GRAY)
-            .on_click_suggest_command(format!("/{input}"));
+        let expected = red_line(
+            expected
+                .add_child(
+                    Text::translate("command.context.here", vec![])
+                        .color(Color::RED)
+                        .italic(),
+                )
+                .color(Color::GRAY)
+                .on_click_suggest_command(format!("/{input}")),
+        );
         assert_eq!(context, Some(expected), "{input} at {position}");
     }
+}
+
+fn red_line(text: Text) -> Text {
+    Text::text("").add_child(text).color(Color::RED)
 }

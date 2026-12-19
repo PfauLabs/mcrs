@@ -1,4 +1,4 @@
-use crate::command::commands::{OPERATOR, red, start};
+use crate::command::commands::{OPERATOR, start};
 use crate::mock_connection;
 use crate::support::{chats, reply};
 
@@ -12,7 +12,7 @@ use mcrs_minecraft_protocol::{
 };
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
-use mcrs_minecraft_text::TextContent;
+use mcrs_minecraft_text::{Color, IntoText, TextContent};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, PartialEq)]
@@ -193,7 +193,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             }
         }
         let replies = chats(&sent);
-        let refused = replies.contains(&red(reply(SIGNATURE)));
+        let refused = replies.contains(&reply(SIGNATURE).color(Color::RED));
         let runs = !refused && !replies.is_empty()
             || sent.iter().any(|packet| {
                 matches!(

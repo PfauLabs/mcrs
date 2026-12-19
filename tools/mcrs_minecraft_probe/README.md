@@ -7,7 +7,8 @@ under test starts with `MCRS_ONLINE_MODE=off`.
 
 The library has the scenario type, the trace type, the trait `Host` and the driver `run`. The
 driver takes the scenario, the socket address of the server, the quiet window and the host. The
-host reads the player ban file, reads a saved player file and restarts the server. The driver does
+host reads the player ban file, reads a saved player file and restarts the server. A host can
+also report when the server completes the command line of a player. The driver does
 not start a server, and it does not apply the `target` part of the scenario. The host of the
 server does that before it calls the driver.
 
@@ -142,7 +143,9 @@ The trace has no times and no entity ids. A text component keeps its structure. 
 
 A step is complete when no client gets a chat message, a menu packet, a disconnect or a close
 for the quiet window. The caller of the driver gives the quiet window; the binary uses 1 second.
-A command and a leave wait at most 10 seconds for the first of these. A step that sends a game
+A command and a leave wait at most 10 seconds for the first of these. A host that reports the
+completion of a command line ends that wait: the command step then waits only for the quiet
+window. The vanilla host does not report it. A step that sends a game
 packet, and a join with `observe.inventory`, wait at most 2 seconds. When the connection of the
 sender of a game packet closes without a disconnect packet, the run stops with an error.
 

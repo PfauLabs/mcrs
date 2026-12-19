@@ -360,14 +360,13 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
         .unwrap();
     assert_eq!(
         too_low,
-        Text::translate_args(
+        red(Text::translate_args(
             "argument.integer.low",
             vec![
                 TranslateArg::Number(NbtTag::Int(1)),
                 TranslateArg::Number(NbtTag::Int(0))
             ],
-        )
-        .color(mcrs_minecraft_text::Color::RED),
+        )),
         "the minimum, then the value, as numbers"
     );
     assert_eq!(context, error_context("echo ", "0", "echo 0"));
@@ -375,18 +374,21 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
 
 fn error_context(before: &str, rest: &str, line: &str) -> Text<Named> {
     use mcrs_minecraft_text::Color;
-    let mut context = before.to_owned().into_text();
+    let mut context = Text::text("");
+    if !before.is_empty() {
+        context = context.add_child(before.to_owned());
+    }
     if !rest.is_empty() {
         context = context.add_child(rest.to_owned().color(Color::RED).underlined());
     }
-    context
-        .add_child(
-            Text::translate("command.context.here", vec![])
-                .color(Color::RED)
-                .italic(),
-        )
+    context = context.add_child(
+        Text::translate("command.context.here", vec![])
+            .color(Color::RED)
+            .italic(),
+    );
+    red(context
         .color(Color::GRAY)
-        .on_click_suggest_command(format!("/{line}"))
+        .on_click_suggest_command(format!("/{line}")))
 }
 
 #[test]
@@ -582,7 +584,10 @@ pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
 }
 
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
-    mcrs_minecraft_text::IntoText::color(text, mcrs_minecraft_text::Color::RED)
+    mcrs_minecraft_text::IntoText::color(
+        Text::text("").add_child(text),
+        mcrs_minecraft_text::Color::RED,
+    )
 }
 
 #[test]
