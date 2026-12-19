@@ -6,11 +6,11 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt,
-    VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_7, PROTOCOL_1_21_9, PROTOCOL_1_21_11,
+    PROTOCOL_26_1, VarInt, VarLong,
 };
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use mcrs_minecraft_protocol_translation_core::ids::{v773, v774, v775, v778};
+use mcrs_minecraft_protocol_translation_core::ids::{v772, v773, v774, v775, v778};
 
 use crate::capture::{CAPTURE, records_of, split};
 use crate::pipeline::{registry_id, spawn};
@@ -404,5 +404,32 @@ fn a_mount_screen_of_a_nautilus_hides_its_container_packets_until_it_closes() {
     assert_eq!(
         copies.send(&packet(v778::play_clientbound::CONTAINER_CLOSE, &close)),
         [(v773::play_clientbound::CONTAINER_CLOSE, close)]
+    );
+}
+
+#[test]
+fn a_mannequin_reaches_a_1_21_8_client_as_a_listed_player_until_the_level_ends() {
+    const MANNEQUIN: i32 = 12;
+    let ids = |packets: Vec<Packet>| packets.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let mut copies = Copies::joined(PROTOCOL_1_21_7, <[u8]>::to_vec);
+    let spawned = copies.send(&packet(
+        v778::play_clientbound::ADD_ENTITY,
+        &spawn(MANNEQUIN, EntityType::Mannequin),
+    ));
+    assert_eq!(
+        ids(spawned),
+        [
+            v772::play_clientbound::PLAYER_INFO_UPDATE,
+            v772::play_clientbound::SET_PLAYER_TEAM,
+            v772::play_clientbound::ADD_ENTITY,
+        ]
+    );
+    let ended = copies.send(&packet(v778::play_clientbound::START_CONFIGURATION, &[]));
+    assert_eq!(
+        ids(ended),
+        [
+            v772::play_clientbound::PLAYER_INFO_REMOVE,
+            v772::play_clientbound::START_CONFIGURATION,
+        ]
     );
 }

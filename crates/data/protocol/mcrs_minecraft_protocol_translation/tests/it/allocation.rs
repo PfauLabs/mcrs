@@ -1,11 +1,13 @@
 use mcrs_minecraft_protocol::bytes::Bytes;
 use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol_translation::{Hop, up};
-use mcrs_minecraft_protocol_translation_core::ids::{v776, v777, v778};
+use mcrs_minecraft_protocol_translation_core::ids::{v772, v773, v774, v775, v776, v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
 use crate::pipeline::{Pipeline, ZOMBIE, packet, registry_id, var_int};
+
+const UNKNOWN: i32 = 99;
 
 fn explosion(item: &str) -> Vec<u8> {
     let sound = registry_id(
@@ -33,6 +35,38 @@ fn explosion(item: &str) -> Vec<u8> {
         ]
         .concat(),
     )
+}
+
+struct Targets {
+    keep_alive: i32,
+    block_update: i32,
+    entity_data: i32,
+}
+
+fn plain(targets: Targets) -> Vec<(&'static str, Vec<u8>, i32)> {
+    vec![
+        (
+            "renumber only",
+            packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+            targets.keep_alive,
+        ),
+        (
+            "block update",
+            packet(
+                v778::play_clientbound::BLOCK_UPDATE,
+                &[vec![0; 8], var_int(1)].concat(),
+            ),
+            targets.block_update,
+        ),
+        (
+            "entity data",
+            packet(
+                v778::play_clientbound::SET_ENTITY_DATA,
+                &[var_int(ZOMBIE), vec![19, 1, 8, 20, 1, 5, 0xFF]].concat(),
+            ),
+            targets.entity_data,
+        ),
+    ]
 }
 
 #[test]
@@ -96,6 +130,49 @@ fn a_warm_chain_translates_without_allocating() {
                     v776::play_clientbound::EXPLODE,
                 ),
             ],
+        ),
+        (
+            Hop::V775,
+            plain(Targets {
+                keep_alive: v775::play_clientbound::KEEP_ALIVE,
+                block_update: v775::play_clientbound::BLOCK_UPDATE,
+                entity_data: v775::play_clientbound::SET_ENTITY_DATA,
+            }),
+        ),
+        (
+            Hop::V774,
+            plain(Targets {
+                keep_alive: v774::play_clientbound::KEEP_ALIVE,
+                block_update: v774::play_clientbound::BLOCK_UPDATE,
+                entity_data: v774::play_clientbound::SET_ENTITY_DATA,
+            }),
+        ),
+        (
+            Hop::V773,
+            plain(Targets {
+                keep_alive: v773::play_clientbound::KEEP_ALIVE,
+                block_update: v773::play_clientbound::BLOCK_UPDATE,
+                entity_data: v773::play_clientbound::SET_ENTITY_DATA,
+            }),
+        ),
+        (
+            Hop::V772,
+            [
+                plain(Targets {
+                    keep_alive: v772::play_clientbound::KEEP_ALIVE,
+                    block_update: v772::play_clientbound::BLOCK_UPDATE,
+                    entity_data: v772::play_clientbound::SET_ENTITY_DATA,
+                }),
+                vec![(
+                    "removal of an entity that is not an NPC",
+                    packet(
+                        v778::play_clientbound::REMOVE_ENTITIES,
+                        &[var_int(1), var_int(UNKNOWN)].concat(),
+                    ),
+                    v772::play_clientbound::REMOVE_ENTITIES,
+                )],
+            ]
+            .concat(),
         ),
     ];
     for (hop, cases) in hops {

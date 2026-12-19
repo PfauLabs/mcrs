@@ -17,8 +17,8 @@ use crate::data::registry_ids::v777::command_argument_type as older_argument;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    ComponentDefaults, Hovers, KeySubstitute, TextPacket, apply_block_rules, child_mut,
-    direct_sound,
+    ComponentDefaults, Hovers, KeySubstitute, ObjectContent, TextPacket, apply_block_rules,
+    child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
 use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
@@ -33,6 +33,7 @@ pub(crate) static HOVERS: Hovers = Hovers {
     keys: &crate::data::KEY_SUBSTITUTES,
     components: hover_components,
     atlases: &[],
+    objects: ObjectContent::Keep,
 };
 
 const TYPE: &str = "type";

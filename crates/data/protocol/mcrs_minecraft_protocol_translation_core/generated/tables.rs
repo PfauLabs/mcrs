@@ -12238,12 +12238,7 @@ pub(crate) struct SourceOnlySound {
     pub(crate) id: u32,
     pub(crate) key: &'static str,
 }
-pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 269] = [
-    SourceOnlySound {
-        schema: 0,
-        id: 54,
-        key: "minecraft:item.armor.equip_copper",
-    },
+pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 241] = [
     SourceOnlySound {
         schema: 0,
         id: 60,
@@ -12293,81 +12288,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 269] = [
         schema: 0,
         id: 86,
         key: "minecraft:entity.baby_nautilus.swim",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 285,
-        key: "minecraft:block.copper_chest.close",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 286,
-        key: "minecraft:block.copper_chest.open",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 287,
-        key: "minecraft:block.copper_chest_weathered.close",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 288,
-        key: "minecraft:block.copper_chest_weathered.open",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 289,
-        key: "minecraft:block.copper_chest_oxidized.close",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 290,
-        key: "minecraft:block.copper_chest_oxidized.open",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 293,
-        key: "minecraft:entity.copper_golem.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 294,
-        key: "minecraft:entity.copper_golem.hurt",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 295,
-        key: "minecraft:entity.copper_golem.death",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 296,
-        key: "minecraft:entity.copper_golem_weathered.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 297,
-        key: "minecraft:entity.copper_golem_weathered.hurt",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 298,
-        key: "minecraft:entity.copper_golem_weathered.death",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 299,
-        key: "minecraft:entity.copper_golem_oxidized.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 300,
-        key: "minecraft:entity.copper_golem_oxidized.hurt",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 301,
-        key: "minecraft:entity.copper_golem_oxidized.death",
     },
     SourceOnlySound {
         schema: 0,
@@ -12521,18 +12441,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 269] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 1003,
-        key: "minecraft:block.shelf.place_item",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 1004,
         key: "minecraft:block.shelf.single_swap",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1005,
-        key: "minecraft:block.shelf.take_item",
     },
     SourceOnlySound {
         schema: 0,
@@ -12763,56 +12673,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 269] = [
         schema: 0,
         id: 1416,
         key: "minecraft:event.mob_effect.freezing",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1682,
-        key: "minecraft:block.copper_golem_statue.break",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1683,
-        key: "minecraft:block.copper_golem_statue.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1684,
-        key: "minecraft:block.copper_golem_statue.place",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1685,
-        key: "minecraft:block.copper_golem_statue.hit",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1686,
-        key: "minecraft:block.copper_golem_statue.fall",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1882,
-        key: "minecraft:block.shelf.break",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1883,
-        key: "minecraft:block.shelf.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1884,
-        key: "minecraft:block.shelf.place",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1885,
-        key: "minecraft:block.shelf.hit",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1886,
-        key: "minecraft:block.shelf.fall",
     },
     SourceOnlySound {
         schema: 1,

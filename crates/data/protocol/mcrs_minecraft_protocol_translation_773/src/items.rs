@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_translation_776::stack::{StackRules, StackWalk, Stacks};
+use mcrs_minecraft_protocol_translation_776::stack::{StackWalk, Stacks};
 use mcrs_minecraft_protocol_translation_776::{
     advancements, container_content, equipment, merchant_offers, recipe_book_add, recipe_display,
     recipes,
@@ -9,21 +9,12 @@ use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as old
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as newer;
 use mcrs_minecraft_protocol_translation_core::{
-    BudgetKind, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 
 use crate::stack::{self, RULES_773};
 
 const SLOT_LEN: usize = 2;
-
-const EMPTY: i32 = 0;
-const ANY_FUEL: i32 = 1;
-const ITEM: i32 = 2;
-const ITEM_STACK: i32 = 3;
-const TAG: i32 = 4;
-const SMITHING_TRIM: i32 = 5;
-const WITH_REMAINDER: i32 = 6;
-const COMPOSITE: i32 = 7;
 
 pub(crate) fn down(
     hop: &HopContext,
@@ -114,36 +105,4 @@ fn container_slot(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(),
 fn ghost_recipe(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.read::<VarInt>()?;
     recipe_display(&RULES_773, stacks, e)
-}
-
-pub(crate) fn slot_display(
-    rules: &StackRules,
-    stacks: &mut Stacks<'_>,
-    e: &mut Editor<'_, '_>,
-    depth: u32,
-) -> Result<(), TranslateError> {
-    let depth = depth
-        .checked_sub(1)
-        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
-    let kind = e.read::<VarInt>()?.value().0;
-    match kind {
-        EMPTY | ANY_FUEL => Ok(()),
-        ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
-        ITEM_STACK => (rules.template)(stacks, e),
-        TAG => e.read::<&[u8]>().map(drop),
-        SMITHING_TRIM => {
-            slot_display(rules, stacks, e, depth)?;
-            slot_display(rules, stacks, e, depth)?;
-            e.trim_pattern_holder()
-        }
-        WITH_REMAINDER => {
-            slot_display(rules, stacks, e, depth)?;
-            slot_display(rules, stacks, e, depth)
-        }
-        COMPOSITE => {
-            let listed = e.read::<VarInt>()?.value().0;
-            (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
-        }
-        _ => Err(MALFORMED),
-    }
 }

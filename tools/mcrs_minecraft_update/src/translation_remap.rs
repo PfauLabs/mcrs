@@ -86,6 +86,7 @@ struct Schema {
     data_registries: Option<Vec<String>>,
     blocks: Vec<BlockRow>,
     substitutes: Option<Substitutes>,
+    renames: Renames,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +111,8 @@ struct Substitute {
 }
 
 type Substitutes = BTreeMap<String, BTreeMap<String, Substitute>>;
+
+type Renames = BTreeMap<String, BTreeMap<String, String>>;
 
 struct Span {
     start: usize,
@@ -209,6 +212,7 @@ fn read_schema(dir: &Path) -> Result<Schema> {
         data_registries,
         blocks: blocks.blocks,
         substitutes: None,
+        renames: Renames::new(),
     })
 }
 
@@ -530,11 +534,36 @@ fn step(schemas: &[Schema], domain: &str, from: usize, to: usize) -> Result<Opti
     let (Some(keys), Some(other)) = (source.domains.get(domain), target.domains.get(domain)) else {
         return Ok(None);
     };
-    let mut table = map(keys, other)?;
+    let mut table = if from.checked_add(1) == Some(to) {
+        map(&renamed(keys, domain, &source.renames), other)?
+    } else {
+        map(keys, other)?
+    };
     if to.checked_add(1) == Some(from) {
         substitute(&mut table, domain, source, target)?;
     }
     Ok(Some(table))
+}
+
+fn renamed(keys: &[String], domain: &str, renames: &Renames) -> Vec<String> {
+    let registry = if domain == "block_state" {
+        BLOCK
+    } else {
+        domain
+    };
+    let Some(rows) = renames.get(registry) else {
+        return keys.to_vec();
+    };
+    keys.iter()
+        .map(|key| {
+            let (name, properties) = key
+                .find('|')
+                .and_then(|at| key.split_at_checked(at))
+                .unwrap_or((key.as_str(), ""));
+            rows.get(name)
+                .map_or_else(|| key.clone(), |newer| format!("{newer}{properties}"))
+        })
+        .collect()
 }
 
 fn push(blob: &mut Vec<u8>, entries: &[u16]) -> Span {
@@ -738,22 +767,85 @@ fn hop_complete(translation: &Path, older: &Schema, newer: &Schema) -> Result<bo
 fn attach_substitutes(translation: &Path, schemas: &mut [Schema]) -> Result<()> {
     for newer in 1..schemas.len() {
         let older = newer.saturating_sub(1);
-        let substitutes = match (schemas.get(older), schemas.get(newer)) {
-            (Some(old), Some(new)) => read_substitutes(
-                &translation.join(format!(
-                    "manifest/substitutes/{}-{}.json",
-                    old.protocol, new.protocol
-                )),
-                old,
-                new,
-            )?,
+        let (mut substitutes, renames) = match (schemas.get(older), schemas.get(newer)) {
+            (Some(old), Some(new)) => {
+                let pair = format!("{}-{}.json", old.protocol, new.protocol);
+                (
+                    read_substitutes(
+                        &translation.join(format!("manifest/substitutes/{pair}")),
+                        old,
+                        new,
+                    )?,
+                    read_renames(
+                        &translation.join(format!("manifest/renames/{pair}")),
+                        old,
+                        new,
+                    )?,
+                )
+            }
             _ => continue,
         };
+        if !renames.is_empty() {
+            let rows = substitutes.get_or_insert_with(Substitutes::new);
+            for (registry, pairs) in &renames {
+                let registry_rows = rows.entry(registry.clone()).or_default();
+                for (newer_key, older_key) in pairs {
+                    let row = Substitute {
+                        to: older_key.clone(),
+                        ..Substitute::default()
+                    };
+                    if registry_rows.insert(newer_key.clone(), row).is_some() {
+                        return Err(invalid(format!(
+                            "{registry}: {newer_key} is a rename and a substitute"
+                        )));
+                    }
+                }
+            }
+        }
         if let Some(old) = schemas.get_mut(older) {
             old.substitutes = substitutes;
+            old.renames = renames
+                .into_iter()
+                .map(|(registry, pairs)| {
+                    let inverse = pairs.into_iter().map(|(newer, older)| (older, newer));
+                    (registry, inverse.collect())
+                })
+                .collect();
         }
     }
     Ok(())
+}
+
+fn read_renames(path: &Path, older: &Schema, newer: &Schema) -> Result<Renames> {
+    if !path.exists() {
+        return Ok(Renames::new());
+    }
+    let file: Renames = read_json(path)?;
+    for (registry, pairs) in &file {
+        let (Some(old), Some(new)) = (older.domains.get(registry), newer.domains.get(registry))
+        else {
+            return Err(invalid(format!(
+                "{}: {registry} is not a registry of both protocols",
+                path.display()
+            )));
+        };
+        for (newer_key, older_key) in pairs {
+            if !new.contains(newer_key) || old.contains(newer_key) {
+                return Err(invalid(format!(
+                    "{}: {newer_key} is not a source-only key of {registry}",
+                    path.display()
+                )));
+            }
+            if !old.contains(older_key) || new.contains(older_key) {
+                return Err(invalid(format!(
+                    "{}: {older_key} is not a key of {registry} that only protocol {} has",
+                    path.display(),
+                    older.protocol
+                )));
+            }
+        }
+    }
+    Ok(file)
 }
 
 fn empty_sounds(schemas: &[Schema]) -> String {
@@ -1097,7 +1189,7 @@ pub const ENDPOINT_RELEASES: &str =
 pub const REMAP_BIN: &str = "assets/mcrs/protocol_translation/remap.bin";
 const REMAP_BIN_FROM_GENERATED: &str = "../../../../../assets/mcrs/protocol_translation/remap.bin";
 
-const ID_REGISTRIES: [(&str, &str, &str); 18] = [
+const ID_REGISTRIES: [(&str, &str, &str); 19] = [
     (
         "minecraft:command_argument_type",
         "command_argument_type",
@@ -1116,6 +1208,7 @@ const ID_REGISTRIES: [(&str, &str, &str); 18] = [
         "u16",
     ),
     ("minecraft:custom_stat", "custom_stat", "u32"),
+    ("minecraft:debug_subscription", "debug_subscription", "u32"),
     ("minecraft:entity_type", "entity_type", "u32"),
     (
         "minecraft:entity_sub_predicate_type",
@@ -1429,11 +1522,16 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
         .map_err(invalid)?;
         len = len.saturating_add(1);
     }
+    if len == 0 {
+        return Ok(String::new());
+    }
     Ok(format!(
         "use mcrs_minecraft_protocol_translation_core::{{ComponentDefaults, DefaultItems}};\n\
          pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; {len}] = [\n{rows}];\n"
     ))
 }
+
+const SOURCE_ONLY_ENTITY_BLOCK_HOPS: [i32; 1] = [775];
 
 const REMOVED_DEFAULT_HOPS: [i32; 3] = [773, 774, 776];
 const REMOVED_DEFAULT_HOME: i32 = 776;
@@ -1496,7 +1594,9 @@ fn hop_tables(translation: &Path, older: &Schema, newer: &Schema) -> Result<Stri
     source.push_str(&pair_sounds(older, newer)?);
     source.push_str(&block_rules(older, newer)?);
     source.push_str(&bed_states(older, newer)?);
-    source.push_str(&source_only_entity_blocks(older, newer)?);
+    if SOURCE_ONLY_ENTITY_BLOCK_HOPS.contains(&older.protocol) {
+        source.push_str(&source_only_entity_blocks(older, newer)?);
+    }
     source.push_str(&default_patches(translation, older, newer)?);
     source.push_str(&hover_defaults(translation, older, newer)?);
     if REMOVED_DEFAULT_HOPS.contains(&older.protocol) {
@@ -1723,6 +1823,7 @@ mod tests {
             data_registries: None,
             blocks,
             substitutes: None,
+            renames: Renames::new(),
         }
     }
 

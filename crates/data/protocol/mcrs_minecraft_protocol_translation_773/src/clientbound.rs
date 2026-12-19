@@ -67,7 +67,7 @@ pub(crate) fn down(
             session.count_degraded(degraded);
             Ok(())
         }
-        source::AWARD_STATS => award_stats(hop, session, body, out),
+        source::AWARD_STATS => award_stats(hop, session, target::AWARD_STATS, body, out),
         source::COMMANDS => command_tree(hop, session, target::COMMANDS, body, out),
         source::SET_PLAYER_TEAM => {
             let mut degraded = 0u64;
@@ -244,9 +244,10 @@ struct Stat {
     amount: i32,
 }
 
-fn award_stats(
+pub fn award_stats(
     hop: &HopContext,
     session: &mut SessionState,
+    target: i32,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -288,7 +289,7 @@ fn award_stats(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.edit(&mut session.edits, target::AWARD_STATS, &[], |e| {
+    out.edit(&mut session.edits, target, &[], |e| {
         let here = e.here();
         let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
         e.insert(&here, &VarInt(entries))?;

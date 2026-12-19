@@ -45,10 +45,12 @@ fn login_body(entity: i32) -> Vec<u8> {
         vec![0, 1, 0],
         var_int(0),
         overworld,
+        vec![0; 8],
         vec![1, 0xFF],
         vec![0, 1, 0],
         var_int(0),
         var_int(63),
+        vec![0],
     ]
     .concat()
 }
@@ -83,7 +85,8 @@ impl<'a> Pipeline<'a> {
             queued: BytesMut::new(),
             sent: BytesMut::new(),
         };
-        pipeline.pump(&packet(v778::login_clientbound::LOGIN_FINISHED, &[]));
+        let profile = [vec![0; 16], var_int(1), b"p".to_vec(), var_int(0)].concat();
+        pipeline.pump(&packet(v778::login_clientbound::LOGIN_FINISHED, &profile));
         pipeline.pump(&packet(
             v778::configuration_clientbound::FINISH_CONFIGURATION,
             &[],

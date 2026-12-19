@@ -1,0 +1,549 @@
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use mcrs_minecraft_item_shape::SHAPES_773;
+use mcrs_minecraft_item_stack_wire::scan_wire;
+use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_protocol::{Decode, Encode, RawBytes, VarInt};
+use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
+use mcrs_minecraft_protocol_translation_core::{
+    Frame, HopContext, MALFORMED, Npc, NpcHold, NpcPose, NpcSlot, Phase, Records, SessionState,
+    TranslateError, drop_unmapped,
+};
+
+use crate::entity::{self, Spawn, velocity};
+use crate::items;
+use crate::registry_ids::v772::entity_type::PLAYER;
+use crate::registry_ids::v773::entity_type::MANNEQUIN;
+
+pub(crate) const TEAM: &str = "mcrs.npc";
+
+const ADD_PLAYER: u8 = 0x01;
+const ONE: VarInt = VarInt(1);
+const NO_PROPERTIES: [u8; 1] = [0];
+const TEAM_CREATE: u8 = 0;
+const TEAM_JOIN: u8 = 3;
+const TEAM_LEAVE: u8 = 4;
+const TEAM_FLAGS: u8 = 3;
+const NEVER: VarInt = VarInt(1);
+const RESET: VarInt = VarInt(21);
+const MORE_SLOTS: u8 = 0x80;
+const SLOT: u8 = 0x7F;
+const ENTITY_DATA_END: u8 = 0xFF;
+const DELTA_SCALE: f64 = 4096.0;
+const TURN: f32 = 360.0;
+const ANGLE_STEPS: f32 = 256.0;
+const RELATIVE_X: i32 = 0x1;
+const RELATIVE_Y: i32 = 0x2;
+const RELATIVE_Z: i32 = 0x4;
+const RELATIVE_YAW: i32 = 0x8;
+const RELATIVE_PITCH: i32 = 0x10;
+const NO_VELOCITY: [i16; 3] = [0; 3];
+
+pub(crate) fn session_down(
+    hop: &HopContext,
+    state: &mut SessionState,
+    frame: Frame<'_>,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    if releases_before(state, frame)? {
+        release(state, out)?;
+    }
+    let start = out.buf.len();
+    let ends = ends_hold(state, frame)?;
+    handle(hop, state, frame, out)?;
+    let Some(hold) = state.npcs.hold.as_mut() else {
+        return Ok(());
+    };
+    let written = out.buf.get(start..).ok_or(TranslateError::Internal)?;
+    hold.records.extend_from_slice(written);
+    out.buf.truncate(start);
+    if ends {
+        release(state, out)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn level_end(
+    state: &mut SessionState,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let uuids = state.npcs.end_level();
+    if uuids.is_empty() {
+        return Ok(());
+    }
+    info_remove(state, &uuids, out)
+}
+
+fn first_entity(body: &[u8]) -> Result<i32, TranslateError> {
+    let mut input = body;
+    VarInt::decode(&mut input)
+        .map(|entity| entity.0)
+        .map_err(|_| MALFORMED)
+}
+
+fn removed_entities(body: &[u8]) -> Result<impl Iterator<Item = i32> + '_, TranslateError> {
+    let mut input = body;
+    let count = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let count = usize::try_from(count).map_err(|_| MALFORMED)?;
+    let mut entities = input;
+    for _ in 0..count {
+        VarInt::decode(&mut input).map_err(|_| MALFORMED)?;
+    }
+    Ok((0..count).filter_map(move |_| VarInt::decode(&mut entities).ok().map(|entity| entity.0)))
+}
+
+fn releases_before(state: &SessionState, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    let Some(hold) = state.npcs.hold.as_ref() else {
+        return Ok(false);
+    };
+    match frame.id {
+        source::ADD_ENTITY => {
+            let spawn = entity::spawn(frame.body)?;
+            Ok(spawn.kind == MANNEQUIN || spawn.entity == hold.entity)
+        }
+        source::REMOVE_ENTITIES => {
+            Ok(removed_entities(frame.body)?.any(|entity| entity == hold.entity))
+        }
+        _ => Ok(false),
+    }
+}
+
+fn ends_hold(state: &SessionState, frame: Frame<'_>) -> Result<bool, TranslateError> {
+    let Some(hold) = state.npcs.hold.as_ref() else {
+        return Ok(false);
+    };
+    match frame.id {
+        source::SET_ENTITY_DATA => Ok(first_entity(frame.body)? == hold.entity),
+        source::BUNDLE_DELIMITER => Ok(state.npcs.bundle_open),
+        _ => Ok(false),
+    }
+}
+
+fn handle(
+    hop: &HopContext,
+    state: &mut SessionState,
+    frame: Frame<'_>,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    match frame.id {
+        source::ADD_ENTITY => add_entity(hop, state, frame.body, out),
+        source::REMOVE_ENTITIES => remove_entities(hop, state, frame, out),
+        source::SET_ENTITY_DATA => entity_data(hop, state, frame.body, out),
+        source::SET_EQUIPMENT => {
+            store_equipment(state, frame.body)?;
+            entity_down(hop, state, frame, out)
+        }
+        source::BUNDLE_DELIMITER => {
+            state.npcs.bundle_open = !state.npcs.bundle_open;
+            entity_down(hop, state, frame, out)
+        }
+        _ => {
+            move_pose(state, frame)?;
+            entity_down(hop, state, frame, out)
+        }
+    }
+}
+
+fn add_entity(
+    hop: &HopContext,
+    state: &mut SessionState,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let spawn = entity::spawn(body)?;
+    if let Some(old) = state.npcs.forget(spawn.entity) {
+        remove(state, &[old], out)?;
+    }
+    if spawn.kind != MANNEQUIN {
+        return entity::add_entity(hop, state, body, out);
+    }
+    if !state.entities.contains_key(&spawn.entity) {
+        state.count_drop();
+        return Ok(());
+    }
+    let same_uuid = state
+        .npcs
+        .list
+        .extract_if(.., |npc| npc.uuid == spawn.uuid)
+        .next();
+    if let Some(old) = same_uuid {
+        remove(state, &[old], out)?;
+    }
+    state.npcs.list.push(npc(&spawn));
+    if state.npcs.bundle_open {
+        state.npcs.hold = Some(NpcHold {
+            entity: spawn.entity,
+            records: Vec::new(),
+        });
+        return Ok(());
+    }
+    spawn_npc(state, spawn.entity, out)
+}
+
+fn npc(spawn: &Spawn) -> Npc {
+    Npc {
+        entity: spawn.entity,
+        uuid: spawn.uuid,
+        data: spawn.data,
+        velocity: velocity(spawn.motion),
+        pose: NpcPose {
+            position: spawn.position,
+            pitch: spawn.pitch,
+            yaw: spawn.yaw,
+            head_yaw: spawn.head_yaw,
+        },
+        properties: Vec::new(),
+        spawned: false,
+        values: Vec::new(),
+        equipment: Vec::new(),
+    }
+}
+
+fn remove_entities(
+    hop: &HopContext,
+    state: &mut SessionState,
+    frame: Frame<'_>,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    entity_down(hop, state, frame, out)?;
+    let mut removed = Vec::new();
+    for entity in removed_entities(frame.body)? {
+        if let Some(npc) = state.npcs.forget(entity) {
+            removed.push(npc);
+        }
+    }
+    remove(state, &removed, out)
+}
+
+fn entity_data(
+    hop: &HopContext,
+    state: &mut SessionState,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let entity = first_entity(body)?;
+    let start = out.buf.len();
+    let data = entity::entity_data(hop, state, body, out)?;
+    let Some(npc) = state.npcs.get_mut(entity) else {
+        return Ok(());
+    };
+    for value in data.values {
+        match npc.values.iter_mut().find(|kept| kept.index == value.index) {
+            Some(kept) => *kept = value,
+            None => npc.values.push(value),
+        }
+    }
+    let Some(properties) = data.properties else {
+        return Ok(());
+    };
+    if properties == npc.properties {
+        return Ok(());
+    }
+    npc.properties = properties;
+    if !npc.spawned {
+        return Ok(());
+    }
+    out.buf.truncate(start);
+    respawn(hop, state, entity, out)
+}
+
+fn respawn(
+    hop: &HopContext,
+    state: &mut SessionState,
+    entity: i32,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let Some(npc) = state.npcs.get_mut(entity) else {
+        return Err(TranslateError::Internal);
+    };
+    npc.velocity = NO_VELOCITY;
+    npc.spawned = false;
+    let uuid = npc.uuid;
+    let mut data = Vec::new();
+    VarInt(entity)
+        .encode(&mut data)
+        .map_err(|_| TranslateError::Internal)?;
+    for value in &npc.values {
+        data.extend_from_slice(&value.entry);
+    }
+    data.push(ENTITY_DATA_END);
+    let mut equipment = Vec::new();
+    VarInt(entity)
+        .encode(&mut equipment)
+        .map_err(|_| TranslateError::Internal)?;
+    let last = npc.equipment.len().saturating_sub(1);
+    for (at, slot) in npc.equipment.iter().enumerate() {
+        let more = if at < last { MORE_SLOTS } else { 0 };
+        equipment.push(slot.slot | more);
+        equipment.extend_from_slice(&slot.stack);
+    }
+    let has_values = !npc.values.is_empty();
+    let has_equipment = !npc.equipment.is_empty();
+    out.edit(&mut state.edits, target::REMOVE_ENTITIES, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &(ONE, VarInt(entity)))
+    })?;
+    info_remove(state, &[uuid], out)?;
+    spawn_npc(state, entity, out)?;
+    let counters = state.counters;
+    if has_values {
+        entity::entity_data(hop, state, &data, out)?;
+    }
+    if has_equipment {
+        entity_down(
+            hop,
+            state,
+            Frame {
+                id: source::SET_EQUIPMENT,
+                body: &equipment,
+            },
+            out,
+        )?;
+    }
+    state.counters = counters;
+    Ok(())
+}
+
+fn release(state: &mut SessionState, out: &mut Records<'_>) -> Result<(), TranslateError> {
+    let Some(hold) = state.npcs.hold.take() else {
+        return Ok(());
+    };
+    if state.npcs.get(hold.entity).is_some_and(|npc| !npc.spawned) {
+        spawn_npc(state, hold.entity, out)?;
+    }
+    out.buf.extend_from_slice(&hold.records);
+    Ok(())
+}
+
+fn name(entity: i32) -> String {
+    format!("npc-{:08x}", entity.cast_unsigned())
+}
+
+fn spawn_npc(
+    state: &mut SessionState,
+    entity: i32,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let Some(npc) = state.npcs.get_mut(entity) else {
+        return Err(TranslateError::Internal);
+    };
+    npc.spawned = true;
+    let npc = npc.clone();
+    let name = name(entity);
+    let properties: &[u8] = if npc.properties.is_empty() {
+        &NO_PROPERTIES
+    } else {
+        &npc.properties
+    };
+    out.edit(&mut state.edits, target::PLAYER_INFO_UPDATE, &[], |e| {
+        let here = e.here();
+        e.insert(
+            &here,
+            &(
+                ADD_PLAYER,
+                ONE,
+                npc.uuid,
+                (name.as_str(), RawBytes(properties)),
+            ),
+        )
+    })?;
+    if state.npcs.team_sent {
+        team_names(state, TEAM_JOIN, &[name.as_str()], out)?;
+    } else {
+        state.npcs.team_sent = true;
+        let display = NbtTag::String(String::from(TEAM));
+        let empty = NbtTag::String(String::new());
+        out.edit(&mut state.edits, target::SET_PLAYER_TEAM, &[], |e| {
+            let here = e.here();
+            e.insert(
+                &here,
+                &(
+                    (TEAM, TEAM_CREATE, &display, TEAM_FLAGS),
+                    (NEVER, NEVER, RESET),
+                    (&empty, &empty),
+                    (ONE, name.as_str()),
+                ),
+            )
+        })?;
+    }
+    let pose = npc.pose;
+    out.edit(&mut state.edits, target::ADD_ENTITY, &[], |e| {
+        let here = e.here();
+        e.insert(
+            &here,
+            &(
+                (VarInt(entity), npc.uuid, VarInt(PLAYER.cast_signed())),
+                pose.position,
+                (pose.pitch, pose.yaw, pose.head_yaw),
+                (VarInt(npc.data), npc.velocity),
+            ),
+        )
+    })?;
+    state.count_emulation();
+    Ok(())
+}
+
+fn remove(
+    state: &mut SessionState,
+    npcs: &[Npc],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let spawned: Vec<&Npc> = npcs.iter().filter(|npc| npc.spawned).collect();
+    if spawned.is_empty() {
+        return Ok(());
+    }
+    let uuids: Vec<u128> = spawned.iter().map(|npc| npc.uuid).collect();
+    info_remove(state, &uuids, out)?;
+    let names: Vec<String> = spawned.iter().map(|npc| name(npc.entity)).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    team_names(state, TEAM_LEAVE, &names, out)
+}
+
+fn info_remove(
+    state: &mut SessionState,
+    uuids: &[u128],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(&mut state.edits, target::PLAYER_INFO_REMOVE, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &uuids)
+    })
+}
+
+fn team_names(
+    state: &mut SessionState,
+    method: u8,
+    names: &[&str],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(&mut state.edits, target::SET_PLAYER_TEAM, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &(TEAM, method, names))
+    })
+}
+
+fn store_equipment(state: &mut SessionState, body: &[u8]) -> Result<(), TranslateError> {
+    let mut input = body;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let Some(npc) = state.npcs.get_mut(entity) else {
+        return Ok(());
+    };
+    loop {
+        let slot = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+        let stack = input;
+        scan_wire(&SHAPES_773, &mut input, &mut |_, _| {}, &mut |_| {})
+            .map_err(TranslateError::from)?;
+        let len = stack
+            .len()
+            .checked_sub(input.len())
+            .ok_or(TranslateError::Internal)?;
+        let stack = stack.get(..len).ok_or(TranslateError::Internal)?;
+        let index = slot & SLOT;
+        match npc.equipment.iter_mut().find(|kept| kept.slot == index) {
+            Some(kept) => {
+                kept.stack.clear();
+                kept.stack.extend_from_slice(stack);
+            }
+            None => npc.equipment.push(NpcSlot {
+                slot: index,
+                stack: stack.to_vec(),
+            }),
+        }
+        if slot & MORE_SLOTS == 0 {
+            return Ok(());
+        }
+    }
+}
+
+fn angle(degrees: f32) -> u8 {
+    ((degrees * ANGLE_STEPS / TURN).floor() as i32) as u8
+}
+
+fn degrees(angle: u8) -> f32 {
+    f32::from(angle) * TURN / ANGLE_STEPS
+}
+
+fn move_pose(state: &mut SessionState, frame: Frame<'_>) -> Result<(), TranslateError> {
+    let mut input = frame.body;
+    let entity = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
+    let Some(npc) = state.npcs.get_mut(entity) else {
+        return Ok(());
+    };
+    let pose = &mut npc.pose;
+    match frame.id {
+        source::MOVE_ENTITY_POS | source::MOVE_ENTITY_POS_ROT => {
+            let delta = <[i16; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
+            for (axis, delta) in pose.position.iter_mut().zip(delta) {
+                *axis += f64::from(delta) / DELTA_SCALE;
+            }
+            if frame.id == source::MOVE_ENTITY_POS_ROT {
+                pose.yaw = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+                pose.pitch = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+            }
+        }
+        source::MOVE_ENTITY_ROT => {
+            pose.yaw = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+            pose.pitch = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+        }
+        source::ROTATE_HEAD => {
+            pose.head_yaw = u8::decode(&mut input).map_err(|_| MALFORMED)?;
+        }
+        source::ENTITY_POSITION_SYNC => {
+            pose.position = <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
+            <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
+            pose.yaw = angle(f32::decode(&mut input).map_err(|_| MALFORMED)?);
+            pose.pitch = angle(f32::decode(&mut input).map_err(|_| MALFORMED)?);
+        }
+        source::TELEPORT_ENTITY => {
+            let position = <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
+            <[f64; 3]>::decode(&mut input).map_err(|_| MALFORMED)?;
+            let yaw = f32::decode(&mut input).map_err(|_| MALFORMED)?;
+            let pitch = f32::decode(&mut input).map_err(|_| MALFORMED)?;
+            let relatives = i32::decode(&mut input).map_err(|_| MALFORMED)?;
+            let axes = [RELATIVE_X, RELATIVE_Y, RELATIVE_Z];
+            for ((axis, value), flag) in pose.position.iter_mut().zip(position).zip(axes) {
+                *axis = if relatives & flag != 0 {
+                    *axis + value
+                } else {
+                    value
+                };
+            }
+            pose.yaw = turned(pose.yaw, yaw, relatives, RELATIVE_YAW);
+            pose.pitch = turned(pose.pitch, pitch, relatives, RELATIVE_PITCH);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn turned(kept: u8, value: f32, relatives: i32, flag: i32) -> u8 {
+    if relatives & flag != 0 {
+        angle(degrees(kept) + value)
+    } else {
+        angle(value)
+    }
+}
+
+fn entity_down(
+    hop: &HopContext,
+    state: &mut SessionState,
+    frame: Frame<'_>,
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    let Frame { id, body } = frame;
+    if items::down(hop, state, id, body, out)? {
+        return Ok(());
+    }
+    if drop_unmapped(state, hop.plans.down(Phase::Game), id) == Translated::Unchanged {
+        let target = hop
+            .plans
+            .down(Phase::Game)
+            .map_or(Ok(id), |plan| plan.renumber(id))?;
+        out.copy(target, body)?;
+    }
+    Ok(())
+}

@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
 use crate::editor::{Editor, Edits, Part};
+use crate::object_content::{OBJECT_KEYS, ObjectContent, literal_object};
 use crate::records::Records;
 use crate::translate_error::{MALFORMED, TranslateError};
 
@@ -162,6 +163,7 @@ pub struct Hovers {
     pub keys: &'static [KeySubstitute],
     pub components: fn(&str, &mut NbtCompound) -> u64,
     pub atlases: &'static [AtlasSubstitute],
+    pub objects: ObjectContent,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -501,6 +503,10 @@ impl Hovers {
         match tag {
             NbtTag::List(texts) => texts.iter_mut().for_each(|text| self.walk(text, mapped)),
             NbtTag::Compound(text) => {
+                if self.objects == ObjectContent::Literal && literal_object(text) {
+                    mapped.changed = true;
+                    mapped.dropped = mapped.dropped.saturating_add(1);
+                }
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
                         (EXTRA | WITH | SEPARATOR, child) => self.walk(child, mapped),
@@ -530,6 +536,9 @@ impl Hovers {
     fn marks_rewrite(&self, string: WireString<'_>) -> bool {
         match string {
             WireString::Key(key) if key == ATLAS.as_bytes() => !self.atlases.is_empty(),
+            WireString::Key(key) if OBJECT_KEYS.iter().any(|object| key == object.as_bytes()) => {
+                self.objects == ObjectContent::Literal
+            }
             string => marks_rewrite(string),
         }
     }

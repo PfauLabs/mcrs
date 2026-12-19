@@ -17,6 +17,7 @@ use crate::data::ids::v778::{
 };
 use crate::editor::Edits;
 use crate::facts::{ReaderFacts, Versioned, WriterFacts};
+use crate::npc::{Npcs, PlayerRotation};
 use crate::plan::Plan;
 use crate::remap::Remaps;
 use crate::schema::Schema;
@@ -335,6 +336,8 @@ pub struct SessionState {
     pub world_clock: WorldClock,
     pub spectator: bool,
     pub interact_at: Option<InteractAt>,
+    pub player_rotation: PlayerRotation,
+    pub npcs: Npcs,
     pub reader_facts: Versioned<ReaderFacts>,
     pub held: Vec<u8>,
     pub scratch: Vec<u8>,
@@ -386,6 +389,8 @@ impl SessionState {
             world_clock: WorldClock::default(),
             spectator: false,
             interact_at: None,
+            player_rotation: PlayerRotation::default(),
+            npcs: Npcs::default(),
             reader_facts: Versioned::default(),
             held: Vec::new(),
             scratch: Vec::new(),

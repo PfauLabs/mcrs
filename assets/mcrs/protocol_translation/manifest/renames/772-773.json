@@ -1,0 +1,8 @@
+{
+  "minecraft:block": {
+    "minecraft:iron_chain": "minecraft:chain"
+  },
+  "minecraft:item": {
+    "minecraft:iron_chain": "minecraft:chain"
+  }
+}

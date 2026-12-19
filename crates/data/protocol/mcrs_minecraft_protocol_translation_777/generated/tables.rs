@@ -1230,6 +1230,42 @@ pub mod registry_ids {
                 "minecraft:interact_with_smithing_table",
             ];
         }
+        pub mod debug_subscription {
+            pub const DEDICATED_SERVER_TICK_TIME: u32 = 0;
+            pub const BEES: u32 = 1;
+            pub const BRAINS: u32 = 2;
+            pub const BREEZES: u32 = 3;
+            pub const GOAL_SELECTORS: u32 = 4;
+            pub const ENTITY_PATHS: u32 = 5;
+            pub const ENTITY_BLOCK_INTERSECTIONS: u32 = 6;
+            pub const BEE_HIVES: u32 = 7;
+            pub const POIS: u32 = 8;
+            pub const REDSTONE_WIRE_ORIENTATIONS: u32 = 9;
+            pub const VILLAGE_SECTIONS: u32 = 10;
+            pub const RAIDS: u32 = 11;
+            pub const STRUCTURES: u32 = 12;
+            pub const GAME_EVENT_LISTENERS: u32 = 13;
+            pub const NEIGHBOR_UPDATES: u32 = 14;
+            pub const GAME_EVENTS: u32 = 15;
+            pub const KEYS: [&str; 16] = [
+                "minecraft:dedicated_server_tick_time",
+                "minecraft:bees",
+                "minecraft:brains",
+                "minecraft:breezes",
+                "minecraft:goal_selectors",
+                "minecraft:entity_paths",
+                "minecraft:entity_block_intersections",
+                "minecraft:bee_hives",
+                "minecraft:pois",
+                "minecraft:redstone_wire_orientations",
+                "minecraft:village_sections",
+                "minecraft:raids",
+                "minecraft:structures",
+                "minecraft:game_event_listeners",
+                "minecraft:neighbor_updates",
+                "minecraft:game_events",
+            ];
+        }
         pub mod entity_type {
             pub const ACACIA_BOAT: u32 = 0;
             pub const ACACIA_CHEST_BOAT: u32 = 1;
@@ -2798,6 +2834,42 @@ pub mod registry_ids {
                 "minecraft:interact_with_grindstone",
                 "minecraft:target_hit",
                 "minecraft:interact_with_smithing_table",
+            ];
+        }
+        pub mod debug_subscription {
+            pub const DEDICATED_SERVER_TICK_TIME: u32 = 0;
+            pub const BEES: u32 = 1;
+            pub const BRAINS: u32 = 2;
+            pub const BREEZES: u32 = 3;
+            pub const GOAL_SELECTORS: u32 = 4;
+            pub const ENTITY_PATHS: u32 = 5;
+            pub const ENTITY_BLOCK_INTERSECTIONS: u32 = 6;
+            pub const BEE_HIVES: u32 = 7;
+            pub const POIS: u32 = 8;
+            pub const REDSTONE_WIRE_ORIENTATIONS: u32 = 9;
+            pub const VILLAGE_SECTIONS: u32 = 10;
+            pub const RAIDS: u32 = 11;
+            pub const STRUCTURES: u32 = 12;
+            pub const GAME_EVENT_LISTENERS: u32 = 13;
+            pub const NEIGHBOR_UPDATES: u32 = 14;
+            pub const GAME_EVENTS: u32 = 15;
+            pub const KEYS: [&str; 16] = [
+                "minecraft:dedicated_server_tick_time",
+                "minecraft:bees",
+                "minecraft:brains",
+                "minecraft:breezes",
+                "minecraft:goal_selectors",
+                "minecraft:entity_paths",
+                "minecraft:entity_block_intersections",
+                "minecraft:bee_hives",
+                "minecraft:pois",
+                "minecraft:redstone_wire_orientations",
+                "minecraft:village_sections",
+                "minecraft:raids",
+                "minecraft:structures",
+                "minecraft:game_event_listeners",
+                "minecraft:neighbor_updates",
+                "minecraft:game_events",
             ];
         }
         pub mod entity_type {

@@ -18,12 +18,16 @@ pub type Stage = fn(
     &mut Records<'_>,
 ) -> Result<Translated, TranslateError>;
 
+pub type LevelEnd =
+    fn(&HopContext, &mut SessionState, &mut Records<'_>) -> Result<(), TranslateError>;
+
 #[derive(Clone, Copy, Debug)]
 pub struct HopRules {
     pub down: Stage,
     pub session_down: Stage,
     pub up: Stage,
     pub session_scope: fn(Phase, i32) -> bool,
+    pub level_end: Option<LevelEnd>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -122,14 +126,43 @@ pub fn session_down(
     }
     let phase = state.phase;
     if id >= 0 {
-        state.phase = state.target_down.next(phase, id);
-        if phase == Phase::Game && state.phase == Phase::Configuration {
+        let next = state.target_down.next(phase, id);
+        let leaves = phase == Phase::Game && next == Phase::Configuration;
+        let login = state.target_down.is_login(phase, id);
+        let player = login
+            .then(|| i32::decode(&mut &*body).map_err(|_| MALFORMED))
+            .transpose()?;
+        let start = records.len();
+        let ended = if leaves || login {
+            end_level(route, state, records)
+        } else {
+            Ok(false)
+        };
+        let ended = ended.and_then(|ended| {
+            if ended {
+                put_record(records, id, body)?;
+            }
+            Ok(ended)
+        });
+        let ended = match ended {
+            Ok(ended) => ended,
+            Err(error) => {
+                records.truncate(start);
+                return Err(error);
+            }
+        };
+        state.phase = next;
+        if leaves {
             state.leave_game();
         }
-        if state.target_down.is_login(phase, id) {
-            state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
+        if player.is_some() {
+            state.player = player;
         }
-        return Ok(Translated::Unchanged);
+        return Ok(if ended {
+            Translated::Written
+        } else {
+            Translated::Unchanged
+        });
     }
     let source = (-1i32).checked_sub(id).ok_or(TranslateError::Internal)?;
     let start = records.len();
@@ -151,6 +184,29 @@ pub fn session_down(
         records.truncate(start);
     }
     written.map(|()| Translated::Written)
+}
+
+fn end_level(
+    route: &[HopRules],
+    state: &mut SessionState,
+    records: &mut BytesMut,
+) -> Result<bool, TranslateError> {
+    let Some(level_end) = route.last().and_then(|rules| rules.level_end) else {
+        return Ok(false);
+    };
+    let hops = core::mem::take(&mut state.hops);
+    let mut buffers = core::mem::take(&mut state.chain);
+    let [out, _] = &mut buffers;
+    out.clear();
+    let ended = hops
+        .last()
+        .ok_or(TranslateError::Internal)
+        .and_then(|hop| level_end(hop, state, &mut Records { buf: out }));
+    let written = !out.is_empty();
+    records.extend_from_slice(out);
+    state.hops = hops;
+    state.chain = buffers;
+    ended.map(|()| written)
 }
 
 pub fn up(
