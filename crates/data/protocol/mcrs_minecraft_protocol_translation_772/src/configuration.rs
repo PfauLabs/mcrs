@@ -16,6 +16,7 @@ use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
 
 use crate::body;
 use crate::enchantment;
+use crate::saved::HOVERS;
 
 const ENCHANTMENT: &str = "minecraft:enchantment";
 const TYPE: &str = "type";
@@ -62,8 +63,7 @@ pub(crate) fn down(
     let Some((target, layout)) = text_packet(id) else {
         return Ok(false);
     };
-    let Some(degraded) = body::HOVERS.rewrite(out, &mut session.edits, target, layout, body)?
-    else {
+    let Some(degraded) = HOVERS.rewrite(out, &mut session.edits, target, layout, body)? else {
         return Ok(false);
     };
     session.count_degraded(degraded);
@@ -108,7 +108,7 @@ fn registry_data(
         return Err(MALFORMED);
     }
     let registry = packet.registry.to_string();
-    if !hop.newer.has_data_registry(&registry) {
+    if !hop.older.has_data_registry(&registry) {
         session.count_pruned(1);
         return Ok(());
     }
@@ -154,7 +154,7 @@ fn tags(
             for group in &mut tags {
                 group.entries = join.entries(session, &group.entries, &mut seen)?;
             }
-        } else if !hop.newer.has_data_registry(&name) {
+        } else if !hop.older.has_data_registry(&name) {
             session.count_pruned(1);
             continue;
         }
