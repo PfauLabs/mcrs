@@ -24,7 +24,7 @@ use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::Kind;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_replication::SpawnLook;
@@ -103,10 +103,10 @@ pub(crate) fn spawn_motions(
             None => births.born(&source, sequences.next(births.tick(), &source)),
         };
         let start = form.start(&KeyedStream::new(&key, births.tick()));
-        let body = Body {
+        let body = BodyState {
             position: start.position,
             velocity: start.velocity,
-            ..Body::default()
+            ..BodyState::default()
         };
         let mut state = EntityState::other(key, body);
         state.phase = key.phase_offset();

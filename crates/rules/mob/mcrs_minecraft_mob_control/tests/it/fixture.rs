@@ -8,7 +8,7 @@ use mcrs_minecraft_mob_control::ControlInput;
 use mcrs_minecraft_mob_control::Follower;
 use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::PathResult;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_path::Node;
 use mcrs_minecraft_path::Path;
 use mcrs_voxel::BlockPos;
@@ -29,7 +29,7 @@ pub(super) fn input(position: DVec3) -> ControlInput {
     ControlInput {
         tick: 0,
         position,
-        rotations: Orientation::default(),
+        rotations: OrientationState::default(),
         body: PIG,
         flags: BodyFlags::ON_GROUND,
         sideways: 0.0,

@@ -17,7 +17,7 @@ pub struct Steering {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Travel {
+pub enum TravelState {
     #[default]
     Open,
     Closed,

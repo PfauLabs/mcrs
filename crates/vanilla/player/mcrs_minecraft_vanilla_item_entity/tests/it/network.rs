@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{BirthSource, EntityId, EntityUuid, TileKey};
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::HandVelocity;
@@ -290,7 +290,7 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
     );
     run_publishing(&mut app, 100);
     let rest = app.world().get::<MotionState>(item).expect("a motion").0;
-    assert!(matches!(rest.rest, Rest::Resting(_)), "the item rests");
+    assert!(matches!(rest.rest, RestState::Resting(_)), "the item rests");
     let rest = rest.body;
     app.world_mut()
         .get_mut::<MotionState>(item)
@@ -319,7 +319,7 @@ fn an_item_at_rest_whose_velocity_changes_at_the_same_position_sends_a_move() {
     run_publishing(&mut app, 100);
     let rest = app.world().get::<MotionState>(item).expect("a motion").0;
     assert!(
-        matches!(rest.rest, Rest::Resting(_)),
+        matches!(rest.rest, RestState::Resting(_)),
         "the item rests again"
     );
     let silent = run_publishing(&mut app, 40);

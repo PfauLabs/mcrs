@@ -49,7 +49,7 @@ use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
@@ -104,16 +104,16 @@ impl TestScene {
                     jump: false,
                     speed: 0.1,
                 });
-                let body = Body {
+                let body = BodyState {
                     position: DVec3::new(x, f64::from(FLOOR), z),
-                    ..Body::default()
+                    ..BodyState::default()
                 };
                 (motion, body, Some(yaw), steering)
             } else {
-                let body = Body {
+                let body = BodyState {
                     position: DVec3::new(x, f64::from(FLOOR) + rng.range(0.0, 8.0), z),
                     velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
-                    ..Body::default()
+                    ..BodyState::default()
                 };
                 (MotionRow::item(), body, None, None)
             };

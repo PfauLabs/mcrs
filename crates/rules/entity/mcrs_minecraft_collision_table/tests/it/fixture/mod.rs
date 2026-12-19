@@ -11,11 +11,11 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::FixtureFile;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;
@@ -173,7 +173,7 @@ pub fn start_state(
     sample: &Sample,
     phase: u8,
 ) -> Start {
-    let body = Body {
+    let body = BodyState {
         position: DVec3::from_array(sample.pos),
         velocity: DVec3::from_array(sample.motion),
         flags: MoveFlags {
@@ -181,7 +181,7 @@ pub fn start_state(
             ..MoveFlags::default()
         },
         fall_distance: sample.fall_distance,
-        ..Body::default()
+        ..BodyState::default()
     };
     let no_gravity = recorded.nbt.contains("NoGravity:1b");
     let mut state = if row.category.is_living() {
@@ -217,7 +217,7 @@ pub fn start_state(
     };
     let no_ai = recorded.nbt.contains("NoAI:1b");
     if row.category.is_living() && (no_gravity || no_ai) {
-        state.travel = Travel::Closed;
+        state.travel = TravelState::Closed;
     }
     state.no_gravity = no_gravity;
     state.phase = phase;
@@ -228,7 +228,7 @@ pub fn start_state(
     }
 }
 
-pub fn compare(body: &Body, expected: &Sample) -> Option<String> {
+pub fn compare(body: &BodyState, expected: &Sample) -> Option<String> {
     let position = (body.position - DVec3::from_array(expected.pos))
         .abs()
         .max_element();

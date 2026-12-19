@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::fixture::{edit, scene, spawn_pig, tick};
@@ -124,7 +124,7 @@ fn a_new_gravity_wakes_a_resting_mob() {
         .get_mut::<MotionState>(pig)
         .expect("a mob moves");
     let motion = &mut state.bypass_change_detection().0;
-    motion.rest = Rest::Resting(motion.body);
+    motion.rest = RestState::Resting(motion.body);
 
     edit(
         &mut scene,
@@ -137,7 +137,7 @@ fn a_new_gravity_wakes_a_resting_mob() {
     let rest = scene.state(pig).map(|state| state.rest);
     assert_eq!(
         rest,
-        Some(Rest::Awake),
+        Some(RestState::Awake),
         "the next pass reads the new gravity"
     );
 }

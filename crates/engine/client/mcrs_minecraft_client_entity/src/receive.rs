@@ -19,7 +19,7 @@ use mcrs_minecraft_entity_visual::{
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_motion_state::{Body, MotionRow};
+use mcrs_minecraft_motion_state::{BodyState, MotionRow};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
@@ -423,10 +423,10 @@ fn simulated_motion(
 ) -> Option<(MotionState, MotionKind)> {
     let row = motion_row(client.kind)?;
     let key = EntityUuid(client.uuid);
-    let body = Body {
+    let body = BodyState {
         position,
         velocity,
-        ..Body::default()
+        ..BodyState::default()
     };
     let mut state = EntityState::other(key, body);
     state.phase = key.phase_offset();

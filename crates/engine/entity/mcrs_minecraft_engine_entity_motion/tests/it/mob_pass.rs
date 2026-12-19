@@ -48,12 +48,12 @@ use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 
 #[derive(Resource)]
@@ -101,9 +101,9 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
     let motion = MotionRow::zombie();
     let mut state = EntityState::living(
         EntityUuid::from_u128(u128::from(index)),
-        Body {
+        BodyState {
             position,
-            ..Body::default()
+            ..BodyState::default()
         },
     );
     state.no_gravity = true;
@@ -337,28 +337,28 @@ fn a_dying_body_falls_as_a_walker_without_input() {
         (
             "no gravity flag",
             MotionRow::zombie(),
-            Travel::Open,
+            TravelState::Open,
             None,
             walker,
         ),
         (
             "travel closed",
             MotionRow::zombie(),
-            Travel::Closed,
+            TravelState::Closed,
             None,
             walker,
         ),
         (
             "with input",
             MotionRow::zombie(),
-            Travel::Open,
+            TravelState::Open,
             Some(steering),
             walker,
         ),
         (
             "omnidirectional",
             bee,
-            Travel::Open,
+            TravelState::Open,
             Some(steering),
             omnidirectional,
         ),

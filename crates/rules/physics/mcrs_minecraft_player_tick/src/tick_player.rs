@@ -36,7 +36,7 @@ use mcrs_minecraft_entity_tick::jump;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::TravelInput;
 use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_player_motion_state::PlayerState;
 
@@ -49,7 +49,7 @@ const FLIGHT_IMPULSE: f32 = 3.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerInput {
     pub keys: Keys,
-    pub rotation: Orientation,
+    pub rotation: OrientationState,
     pub facts: PlayerFacts,
     pub push: DVec3,
 }
@@ -224,7 +224,7 @@ pub fn zero_small_speeds(velocity: &mut DVec3) {
 fn player_jump<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     out: &mut PlayerState,
-    body: &mut mcrs_minecraft_motion_state::Body,
+    body: &mut mcrs_minecraft_motion_state::BodyState,
     keys: &Keys,
     flight: bool,
     sprint: bool,

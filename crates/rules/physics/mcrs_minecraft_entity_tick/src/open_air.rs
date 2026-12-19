@@ -3,7 +3,7 @@ use mcrs_voxel::SectionPos;
 
 use crate::MovePath;
 use crate::Moving;
-use crate::Rest;
+use crate::RestState;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::View;
@@ -26,7 +26,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     if row.category.is_living()
         || body.flags.on_ground
         || body.stuck != DVec3::ZERO
-        || !matches!(moving.rest, Rest::Awake | Rest::Candidate(_))
+        || !matches!(moving.rest, RestState::Awake | RestState::Candidate(_))
     {
         return false;
     }

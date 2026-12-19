@@ -31,7 +31,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Executor {
@@ -71,9 +71,9 @@ pub(crate) fn app(executor: Executor) -> App {
 }
 
 pub(crate) fn living(app: &mut App, uuid: u128, health: f32) -> Entity {
-    let body = Body {
+    let body = BodyState {
         position: DVec3::new(0.5, 64.0, 0.5),
-        ..Body::default()
+        ..BodyState::default()
     };
     let state = EntityState::living(EntityUuid::from_u128(uuid), body);
     let entity = app.world_mut().spawn(MotionState(state)).id();

@@ -24,7 +24,7 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::StuckIgnore;
 
@@ -43,7 +43,7 @@ pub struct EffectContext<'a> {
 pub fn apply<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
-    body: &mut Body,
+    body: &mut BodyState,
     gait: Option<&mut GaitState>,
     actions: &mut Vec<BlockAction>,
 ) {
@@ -74,7 +74,7 @@ pub fn apply<W: CollisionWorld, B: BodyView>(
 fn inside_blocks<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
-    body: &mut Body,
+    body: &mut BodyState,
     actions: &mut Vec<BlockAction>,
 ) -> bool {
     let table = &view.tables.collision;
@@ -130,7 +130,7 @@ fn inside_blocks<W: CollisionWorld, B: BodyView>(
 fn inside_boxes<'t, W: CollisionWorld, B: BodyView>(
     view: View<'t, W, B>,
     context: &EffectContext<'_>,
-    body: &Body,
+    body: &BodyState,
     block: StateCollision,
     at: BlockPos,
 ) -> Option<&'t [Aabb]> {
@@ -186,7 +186,7 @@ fn centre_touches(from: &Aabb, delta: DVec3, part: Part, boxes: &[Aabb], at: Blo
 fn inside_effect<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
-    body: &mut Body,
+    body: &mut BodyState,
     effect: InsideEffect,
     at: BlockPos,
 ) {
@@ -221,7 +221,7 @@ fn inside_effect<W: CollisionWorld, B: BodyView>(
     body.fall_distance = 0.0;
 }
 
-fn slide(mover: &Mover, body: &mut Body, at: BlockPos) {
+fn slide(mover: &Mover, body: &mut BodyState, at: BlockPos) {
     let position = body.position;
     let velocity = body.velocity;
     let drag = f64::from(0.98_f32);
@@ -249,7 +249,7 @@ fn slide(mover: &Mover, body: &mut Body, at: BlockPos) {
 fn fall_distance<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
-    body: &mut Body,
+    body: &mut BodyState,
     actions: &mut Vec<BlockAction>,
 ) {
     if context.dy < 0.0 {

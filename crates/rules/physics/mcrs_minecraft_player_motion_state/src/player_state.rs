@@ -1,13 +1,13 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_motion_state::{Body, MotionAttributes, MotionEffects};
+use mcrs_minecraft_motion_state::{BodyState, MotionAttributes, MotionEffects};
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerState {
     pub key: EntityUuid,
-    pub body: Body,
+    pub body: BodyState,
     pub pose: Pose,
     pub jump_delay: u8,
     pub sprint_timer: u8,
@@ -58,9 +58,9 @@ impl PlayerState {
     #[must_use]
     pub fn new(position: DVec3) -> Self {
         Self {
-            body: Body {
+            body: BodyState {
                 position,
-                ..Body::default()
+                ..BodyState::default()
             },
             flight_speed: 0.05,
             ..Self::default()

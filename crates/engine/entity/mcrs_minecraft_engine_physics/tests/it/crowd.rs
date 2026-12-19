@@ -24,9 +24,9 @@ use mcrs_minecraft_entity_data_key::damage_type_keys;
 use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
@@ -119,9 +119,9 @@ fn pen() -> TestScene {
             f64::from(FLOOR),
             rng.range(-edge, edge),
         );
-        let body = Body {
+        let body = BodyState {
             position,
-            ..Body::default()
+            ..BodyState::default()
         };
         let key = EntityUuid::from_u128(u128::from(index));
         let state = EntityState::living(key, body);
@@ -141,7 +141,7 @@ fn a_dense_crowd_with_room_to_spread_comes_to_rest() {
     let living = states.iter().filter(|(_, state)| state.is_living());
     let rows = living.clone().count();
     let resting = living
-        .filter(|(_, state)| matches!(state.rest, Rest::Resting(_)))
+        .filter(|(_, state)| matches!(state.rest, RestState::Resting(_)))
         .count();
     assert_eq!(rows, spawned, "every walker stays in the pen");
     assert!(
@@ -162,9 +162,9 @@ static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
 
 fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> Entity {
     let motion = MotionRow::living(Category::Walker, Dimensions::scalable(0.9, 0.9));
-    let body = Body {
+    let body = BodyState {
         position,
-        ..Body::default()
+        ..BodyState::default()
     };
     let state = EntityState::living(EntityUuid::from_u128(u128::from(index)), body);
     scene.spawn_with_health(

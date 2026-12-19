@@ -27,10 +27,10 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_motion_state::TravelState;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -91,7 +91,7 @@ pub(crate) fn spawn_mob_entities(
         let mut state = mob_body(key, request.position);
         state.body.flags.on_ground = request.extras.on_ground;
         if request.extras.no_ai {
-            state.travel = Travel::Closed;
+            state.travel = TravelState::Closed;
         }
         let health = mob_health(request.kind);
         let mut looks = match request.setup {
@@ -160,9 +160,9 @@ pub fn mob_row(kind: &EntityTypeData) -> MotionRow {
 
 #[must_use]
 pub fn mob_body(key: EntityUuid, position: DVec3) -> EntityState {
-    let body = Body {
+    let body = BodyState {
         position,
-        ..Body::default()
+        ..BodyState::default()
     };
     let mut state = EntityState::living(key, body);
     state.phase = key.phase_offset();

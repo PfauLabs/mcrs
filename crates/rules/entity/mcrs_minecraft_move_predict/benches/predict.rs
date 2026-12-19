@@ -7,7 +7,7 @@ use criterion::criterion_group;
 use glam::DVec3;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::ClientTick;
 use mcrs_minecraft_move_predict::Limits;
 use mcrs_minecraft_move_predict::Prediction;
@@ -45,7 +45,7 @@ fn script(fixture: &TestFixture) -> Vec<(PlayerState, Vec<ClientTick>)> {
                 .map(|tick| {
                     let input = PlayerInput {
                         keys: keys(tick),
-                        rotation: Orientation::facing(-90.0 + index as f32 % 7.0, 0.0),
+                        rotation: OrientationState::facing(-90.0 + index as f32 % 7.0, 0.0),
                         ..PlayerInput::default()
                     };
                     let before = client;

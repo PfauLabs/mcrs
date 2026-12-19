@@ -9,7 +9,7 @@ use crate::MovePath;
 use crate::Mover;
 use crate::MoverKind;
 use crate::Physics;
-use crate::Rest;
+use crate::RestState;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
@@ -31,15 +31,15 @@ use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::MOVEMENT_OFFSET;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_motion_state::TravelState;
 
 const DRAG: f32 = 0.98;
 const GROUND_BOUNCE: DVec3 = DVec3::new(0.7, -0.5, 0.7);
@@ -51,11 +51,11 @@ const ITEM_STOP: f64 = 1.0e-6;
 pub struct Moving<'a> {
     pub key: EntityUuid,
     pub kind: &'a MotionRow,
-    pub body: &'a mut Body,
+    pub body: &'a mut BodyState,
     pub age: u32,
     pub phase: u8,
     pub last_path: &'a mut MovePath,
-    pub rest: &'a mut Rest,
+    pub rest: &'a mut RestState,
     pub no_gravity: bool,
     pub living: Option<LivingMoving<'a>>,
 }
@@ -63,10 +63,10 @@ pub struct Moving<'a> {
 pub struct LivingMoving<'a> {
     pub steering: Option<&'a Steering>,
     pub gait: &'a mut GaitState,
-    pub orientation: &'a Orientation,
+    pub orientation: &'a OrientationState,
     pub attributes: MotionAttributes,
     pub effects: MotionEffects,
-    pub travel: Travel,
+    pub travel: TravelState,
     pub walks_on_powder_snow: bool,
     pub liveness: Liveness,
 }
@@ -89,9 +89,9 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     let row = moving.kind;
     let cycle = row.category != Category::Item || item_moves(moving.age, moving.phase);
     if wake {
-        *moving.rest = Rest::Awake;
+        *moving.rest = RestState::Awake;
     }
-    if cycle && let Rest::Resting(state) = *moving.rest {
+    if cycle && let RestState::Resting(state) = *moving.rest {
         *moving.body = state;
         return TickOutcome::default();
     }
@@ -111,17 +111,19 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
             && body.stuck == DVec3::ZERO
             && moving.living.as_ref().is_none_or(is_idle);
         let reference = match (row.category, *moving.rest) {
-            (Category::Item, Rest::Candidate(state) | Rest::Resting(state)) => Some(state),
-            (Category::Item, Rest::Awake) => None,
+            (Category::Item, RestState::Candidate(state) | RestState::Resting(state)) => {
+                Some(state)
+            }
+            (Category::Item, RestState::Awake) => None,
             _ => Some(before),
         };
         let fixed_point = quiet && reference.is_some_and(|state| same_bits(&state, body));
         *moving.rest = if fixed_point {
-            Rest::Resting(*body)
+            RestState::Resting(*body)
         } else if row.category == Category::Item {
-            Rest::Candidate(*body)
+            RestState::Candidate(*body)
         } else {
-            Rest::Awake
+            RestState::Awake
         };
     }
     outcome
@@ -195,7 +197,7 @@ fn tick_living<W: CollisionWorld, B: BodyView>(
     let start = body.position;
     let mut dy = 0.0;
     let dying = living.liveness == Liveness::Dying;
-    if dying || living.travel == Travel::Open {
+    if dying || living.travel == TravelState::Open {
         mover.gravity = if moving.no_gravity && !dying {
             0.0
         } else {
@@ -257,7 +259,7 @@ fn living_mover(
 
 pub fn jump<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
-    body: &mut Body,
+    body: &mut BodyState,
     jump_strength: f64,
     jump_boost: Option<u8>,
     sprint_yaw: Option<f32>,
@@ -389,7 +391,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
 fn drag_and_ground_rule<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     category: Category,
-    body: &mut Body,
+    body: &mut BodyState,
     fall_velocity: f64,
     gravity: f64,
 ) {

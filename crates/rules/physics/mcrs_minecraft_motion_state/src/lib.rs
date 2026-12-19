@@ -11,11 +11,11 @@ mod motion_row;
 mod orientation;
 mod stuck_ignore;
 
-pub use body::{Body, MoveFlags};
+pub use body::{BodyState, MoveFlags};
 pub use category::Category;
 pub use gait_state::GaitState;
-pub use living::{CORPSE_REMOVAL_TICKS, MotionEffects, MoveInput, Steering, Travel};
+pub use living::{CORPSE_REMOVAL_TICKS, MotionEffects, MoveInput, Steering, TravelState};
 pub use motion_attributes::MotionAttributes;
 pub use motion_row::MotionRow;
-pub use orientation::Orientation;
+pub use orientation::OrientationState;
 pub use stuck_ignore::StuckIgnore;

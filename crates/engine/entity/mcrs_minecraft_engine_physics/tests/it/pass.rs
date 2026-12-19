@@ -23,7 +23,7 @@ use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::Steering;
 
 const TICKS: u64 = 60;
@@ -125,7 +125,7 @@ fn run(mut scene: TestScene, order: WriteOrder) -> (String, TestScene) {
 fn inv_015_the_pass_gives_the_same_state_for_each_spawn_order_and_write_order() {
     let (expected, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
     let resting = (scene.states().iter())
-        .filter(|(_, state)| matches!(state.rest, Rest::Resting(_)))
+        .filter(|(_, state)| matches!(state.rest, RestState::Resting(_)))
         .count();
     assert!(resting > 100, "the items rest after the fall: {resting}");
     for (spawns, writes) in [
@@ -213,7 +213,7 @@ fn the_grid_that_the_pass_keeps_equals_a_rebuild() {
 fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it() {
     let (_, mut scene) = run(dense_scene(SpawnOrder::Forward), WriteOrder::Forward);
     let resting: Vec<_> = (scene.states().into_iter())
-        .filter(|(_, state)| matches!(state.rest, Rest::Resting(_)))
+        .filter(|(_, state)| matches!(state.rest, RestState::Resting(_)))
         .collect();
     let [(target, before), (other, other_before), ..] = resting[..] else {
         panic!("two resting bodies: {}", resting.len());
@@ -233,7 +233,7 @@ fn cmp_015_a_write_adds_its_impulse_to_the_velocity_of_its_target_and_wakes_it()
         before.body.velocity + effect,
         "the target adds the impulse"
     );
-    assert_eq!(after.rest, Rest::Awake, "the write wakes the target");
+    assert_eq!(after.rest, RestState::Awake, "the write wakes the target");
     assert_eq!(
         scene
             .state(other)

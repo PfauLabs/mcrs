@@ -4,7 +4,7 @@ use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
 use mcrs_minecraft_move_predict::ChangeStates;
 use mcrs_minecraft_move_predict::ClientTick;
@@ -74,7 +74,7 @@ impl Session {
             prediction: Prediction::new(state, Limits::default()),
             pushers: Vec::new(),
             input: PlayerInput {
-                rotation: Orientation::facing(-90.0, 0.0),
+                rotation: OrientationState::facing(-90.0, 0.0),
                 ..PlayerInput::default()
             },
             sprint: None,

@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_mob_ai::AiBody;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_physics_fixtures::use_threads;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_motion_state::Steering;
 
 const TICKS: u32 = 200;
@@ -48,7 +48,7 @@ fn assert_golden_at_rest(scene: TestScene, golden: u64) {
     assert!(
         states
             .iter()
-            .all(|hashed| matches!(hashed.state.rest, Rest::Resting(_))),
+            .all(|hashed| matches!(hashed.state.rest, RestState::Resting(_))),
         "the scene measures a world in which each body is at rest"
     );
     assert_eq!(

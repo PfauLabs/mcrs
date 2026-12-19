@@ -1,5 +1,5 @@
 use crate::angles;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_trig as trig;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -25,7 +25,7 @@ impl BodyRotation {
         dz: f64,
         passenger: MobPassenger,
         head_yaw_limit: f32,
-        rotations: &mut Orientation,
+        rotations: &mut OrientationState,
     ) {
         if dx * dx + dz * dz > MOVED {
             rotations.body_yaw = rotations.yaw;

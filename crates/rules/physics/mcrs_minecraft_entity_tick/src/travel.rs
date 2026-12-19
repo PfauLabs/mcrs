@@ -15,7 +15,7 @@ use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MoveInput;
@@ -42,7 +42,7 @@ pub struct TravelInput<'a> {
 pub fn travel<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     input: &TravelInput<'_>,
-    body: &mut Body,
+    body: &mut BodyState,
     scratch: &mut Scratch,
 ) -> MoveOutcome {
     let on_ground = body.flags.on_ground;
@@ -114,7 +114,7 @@ pub fn effective_gravity(gravity: f64, slow_falling: bool, vertical: f64) -> f64
 
 pub fn ground_friction<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
-    body: &Body,
+    body: &BodyState,
     friction_modifier: f32,
 ) -> f32 {
     if body.flags.on_ground {
@@ -131,7 +131,7 @@ pub fn modifier(factor: f32, modifier: f32) -> f32 {
     (1.0 - (1.0 - factor) * modifier).clamp(0.0, 1.0)
 }
 
-pub(crate) fn accelerate(body: &mut Body, input: MoveInput, speed: f32, yaw: f32) {
+pub(crate) fn accelerate(body: &mut BodyState, input: MoveInput, speed: f32, yaw: f32) {
     let mut vector = DVec3::new(
         f64::from(input.sideways),
         f64::from(input.vertical),

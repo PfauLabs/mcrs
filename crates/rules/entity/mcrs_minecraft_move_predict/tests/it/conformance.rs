@@ -9,7 +9,7 @@ use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::Change;
 use mcrs_minecraft_move_predict::ChangeStates;
 use mcrs_minecraft_move_predict::ClientTick;
@@ -179,7 +179,7 @@ struct Server {
     prediction: Prediction,
     stats: PlayerState,
     effects: MotionEffects,
-    rotation: Orientation,
+    rotation: OrientationState,
     tick: ClientTick,
     applied: u64,
 }
@@ -200,7 +200,7 @@ fn replay(recording: &Recording) -> Result<Tally, String> {
         prediction: Prediction::new(PlayerState::new(DVec3::ZERO), Limits::default()),
         stats: PlayerState::default(),
         effects: MotionEffects::default(),
-        rotation: Orientation::default(),
+        rotation: OrientationState::default(),
         tick: ClientTick::default(),
         applied: 0,
     };
@@ -370,7 +370,7 @@ impl Server {
             Event::ReleaseUseItem => tick.item_use = Some(false),
             Event::Move(step) => {
                 if let Some(look) = step.rotation {
-                    self.rotation = Orientation::facing(look.yaw, look.pitch);
+                    self.rotation = OrientationState::facing(look.yaw, look.pitch);
                 }
                 tick.reported = Move {
                     position: step.position.map(DVec3::from_array),

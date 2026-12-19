@@ -8,7 +8,7 @@ use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
@@ -51,7 +51,7 @@ pub struct Prediction {
     first: Candidate,
     others: Vec<Candidate>,
     reference: DVec3,
-    rotation: Orientation,
+    rotation: OrientationState,
     kept: KeptChanges,
     records: VecDeque<Record>,
     buffer: f64,
@@ -71,7 +71,7 @@ impl Prediction {
             first: Candidate { state, applied: 0 },
             others: Vec::new(),
             reference: state.body.position,
-            rotation: Orientation::default(),
+            rotation: OrientationState::default(),
             kept: KeptChanges::default(),
             records: VecDeque::new(),
             buffer: 0.0,

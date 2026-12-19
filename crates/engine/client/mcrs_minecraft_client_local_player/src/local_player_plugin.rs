@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_mob_attributes::{
 };
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier};
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
@@ -91,7 +91,8 @@ fn apply_server_teleport(
     velocity: &mut Velocity,
     teleport: &ServerTeleport,
 ) {
-    let mut rotation = Orientation::facing(transform.rotation.yaw(), transform.rotation.pitch());
+    let mut rotation =
+        OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch());
     let packet = Teleport {
         position: teleport.position,
         velocity: teleport.velocity,

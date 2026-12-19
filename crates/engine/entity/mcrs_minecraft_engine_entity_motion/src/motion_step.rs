@@ -48,15 +48,15 @@ use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::MovePath;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
@@ -199,7 +199,7 @@ struct Stepping<'a> {
     kind: &'a MotionRow,
     death_time: Option<u8>,
     own: Option<GridRow>,
-    start: Body,
+    start: BodyState,
     looked: Option<[u32; 3]>,
     steering: Option<&'a Steering>,
     attributes: MotionAttributes,
@@ -237,7 +237,7 @@ fn step<W: CollisionWorld>(
     let counting =
         death_time.is_some() || timers.is_some_and(|timers| timers.state().is_counting());
     if steer(motion, death_time.is_some(), intent.as_deref(), steering) || counting || reread {
-        motion.rest = Rest::Awake;
+        motion.rest = RestState::Awake;
     }
     if let Some(mut intent) = intent {
         *intent.bypass_change_detection() = MobIntent::default();
@@ -278,7 +278,7 @@ fn step<W: CollisionWorld>(
         }
     } else {
         if at.wake {
-            motion.rest = Rest::Awake;
+            motion.rest = RestState::Awake;
         }
         let turned = turned(&at, motion);
         if external || turned {
@@ -326,7 +326,7 @@ fn drift<W: CollisionWorld>(
     let wake = written || pass.stirred.wakes(TileKey::at(start.position));
     let skipped = |motion: &mut EntityState| {
         if wake {
-            motion.rest = Rest::Awake;
+            motion.rest = RestState::Awake;
         }
         if external {
             pass.moved(entity);
@@ -456,7 +456,7 @@ fn push<W>(
     let crowded = rules.max_entity_cramming > 0
         && i64::from(pushed.candidates) > i64::from(rules.max_entity_cramming) - 1;
     if pushed.pushed || crowded {
-        motion.rest = Rest::Awake;
+        motion.rest = RestState::Awake;
     }
     let alive = motion.is_living() && at.death_time.is_none();
     (pushed.crowd_damage && pass.crowding.damage_type.is_some() && alive).then_some(pushed)
@@ -499,7 +499,7 @@ fn steer(
     steering.is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump)
 }
 
-fn apply_intent(intent: &MobIntent, orientation: &mut Orientation) {
+fn apply_intent(intent: &MobIntent, orientation: &mut OrientationState) {
     let turns = [
         (intent.yaw, &mut orientation.yaw),
         (intent.pitch, &mut orientation.pitch),
@@ -519,7 +519,7 @@ fn turned(at: &Stepping<'_>, motion: &EntityState) -> bool {
     })
 }
 
-fn rotations(orientation: &Orientation) -> [u32; 3] {
+fn rotations(orientation: &OrientationState) -> [u32; 3] {
     [orientation.yaw, orientation.pitch, orientation.head_yaw].map(f32::to_bits)
 }
 

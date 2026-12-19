@@ -31,10 +31,10 @@ use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -185,10 +185,10 @@ fn bench_entities(c: &mut Criterion) {
     let walker_row = MotionRow::zombie();
     let mut walker = EntityState::living(
         key,
-        Body {
+        BodyState {
             position: DVec3::new(20.5, f64::from(floor + 1), 20.5),
             velocity: DVec3::new(0.1, -0.0784, 0.05),
-            ..Body::default()
+            ..BodyState::default()
         },
     );
     walker.body.flags.on_ground = true;
@@ -215,10 +215,10 @@ fn bench_entities(c: &mut Criterion) {
     let item_row = MotionRow::item();
     let item = EntityState::other(
         key,
-        Body {
+        BodyState {
             position: DVec3::new(32.5, 50.0, 32.5),
             velocity: DVec3::new(0.01, 0.2, -0.01),
-            ..Body::default()
+            ..BodyState::default()
         },
     );
     c.bench_function("tick_entity/item_in_air", |b| {
@@ -263,7 +263,7 @@ fn bench_player(c: &mut Criterion) {
             forward: true,
             ..Keys::default()
         },
-        rotation: Orientation::facing(30.0, 0.0),
+        rotation: OrientationState::facing(30.0, 0.0),
         ..PlayerInput::default()
     };
     for _ in 0..3 {

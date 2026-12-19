@@ -23,8 +23,8 @@ use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
@@ -79,9 +79,9 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
 }
 
 fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
-    let body = Body {
+    let body = BodyState {
         position,
-        ..Body::default()
+        ..BodyState::default()
     };
     world
         .spawn((
@@ -115,7 +115,10 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
         tick(&mut app);
     }
     let rest = state(&app, item).rest;
-    assert!(matches!(rest, Rest::Resting(_)), "the item rests: {rest:?}");
+    assert!(
+        matches!(rest, RestState::Resting(_)),
+        "the item rests: {rest:?}"
+    );
 
     let stone = TestBlocks::new().stone;
     app.world_mut().write_message(BlockPlaced {
@@ -130,7 +133,7 @@ fn a_block_placed_under_a_resting_item_wakes_it() {
 
     let rest = state(&app, item).rest;
     assert!(
-        !matches!(rest, Rest::Resting(_)),
+        !matches!(rest, RestState::Resting(_)),
         "the item wakes: {rest:?}"
     );
 }

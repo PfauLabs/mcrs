@@ -7,7 +7,7 @@ use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_tick::Keys;
 use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
@@ -49,7 +49,7 @@ pub(crate) fn walk(
     let world = ClientBlocks::new(&*columns, tables);
     let player_input = PlayerInput {
         keys: keys(held(input.or(scripted.movement), health)),
-        rotation: Orientation::facing(transform.rotation.yaw(), transform.rotation.pitch()),
+        rotation: OrientationState::facing(transform.rotation.yaw(), transform.rotation.pitch()),
         facts: PlayerFacts {
             spectator: game_mode.is_some_and(|mode| mode.0 == GameMode::Spectator),
             sleeping: synced.sleeping_position.is_some(),

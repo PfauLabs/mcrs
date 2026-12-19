@@ -25,7 +25,7 @@ use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 
 const MINOR_ANGLE: f32 = 0.139_626_34;
@@ -33,7 +33,7 @@ const MINOR_ANGLE: f32 = 0.139_626_34;
 pub fn move_body<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     mover: &Mover,
-    body: &mut Body,
+    body: &mut BodyState,
     kind: MoverKind,
     displacement: DVec3,
     scratch: &mut Scratch,
@@ -116,7 +116,7 @@ pub fn move_body<W: CollisionWorld, B: BodyView>(
 fn find_support<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     mover: &Mover,
-    body: &mut Body,
+    body: &mut BodyState,
     r: DVec3,
 ) {
     if !body.flags.on_ground {
@@ -178,7 +178,7 @@ fn collide_velocity<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     mover: &Mover,
-    body: &mut Body,
+    body: &mut BodyState,
     d: DVec3,
     r: DVec3,
     clipped: ClippedAxes,
@@ -229,7 +229,7 @@ fn apply_speed_factor<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     mover: &Mover,
-    body: &mut Body,
+    body: &mut BodyState,
 ) {
     let factor = f64::from(speed_factor(world, table, body, mover.movement_efficiency));
     body.velocity.x *= factor;
@@ -239,7 +239,7 @@ fn apply_speed_factor<W: CollisionWorld>(
 pub fn speed_factor<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
-    body: &Body,
+    body: &BodyState,
     efficiency: Option<f32>,
 ) -> f32 {
     let own = table.state(state_at(world, block_at(body.position)));
@@ -257,7 +257,7 @@ pub fn speed_factor<W: CollisionWorld>(
 pub(crate) fn friction_below<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
-    body: &Body,
+    body: &BodyState,
 ) -> f32 {
     let below = body_offset_block(world, table, body, MOVEMENT_OFFSET);
     table.state(state_at(world, below)).motion.friction
@@ -266,7 +266,7 @@ pub(crate) fn friction_below<W: CollisionWorld>(
 pub fn body_offset_block<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
-    body: &Body,
+    body: &BodyState,
     offset: f32,
 ) -> BlockPos {
     let flags = body.support.map_or(BlockFlags::empty(), |at| {

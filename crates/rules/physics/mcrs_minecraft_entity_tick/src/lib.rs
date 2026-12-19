@@ -27,7 +27,7 @@ pub use mover_kind::MoverKind;
 pub use open_air::in_open_air;
 pub use piston_limit::PistonSums;
 pub use piston_limit::limit_piston;
-pub use rest::Rest;
+pub use rest::RestState;
 pub use rest::same_bits;
 pub use side::Side;
 pub use tick_entity::Liveness;

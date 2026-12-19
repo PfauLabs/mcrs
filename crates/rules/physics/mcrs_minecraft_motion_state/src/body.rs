@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Body {
+pub struct BodyState {
     pub position: DVec3,
     pub velocity: DVec3,
     pub flags: MoveFlags,

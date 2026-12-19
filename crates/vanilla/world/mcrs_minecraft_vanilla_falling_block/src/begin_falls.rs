@@ -15,7 +15,7 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_replication::SpawnLook;
 use mcrs_voxel::BlockPos;
@@ -37,9 +37,9 @@ pub(crate) fn begin_falls(
         blocks.write(BlockSetRequest::set(*dimension, pos, start.leftover));
         let source = BirthSource::Block(pos);
         let key = births.born(&source, sequences.next(births.tick(), &source));
-        let body = Body {
+        let body = BodyState {
             position: start.position,
-            ..Body::default()
+            ..BodyState::default()
         };
         let mut state = EntityState::other(key, body);
         state.phase = key.phase_offset();

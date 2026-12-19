@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     ClientEntity, Living, Motion, PacketPath, PathStep, Placement, Rotation,
 };
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -184,7 +184,7 @@ fn on_teleport_entity(
     let mut state = PlayerState::default();
     state.body.position = reference.position;
     state.body.velocity = moved.velocity();
-    let mut orientation = Orientation::facing(reference.yaw, reference.pitch);
+    let mut orientation = OrientationState::facing(reference.yaw, reference.pitch);
     let teleport = Teleport {
         position: packet.position,
         velocity: packet.velocity,

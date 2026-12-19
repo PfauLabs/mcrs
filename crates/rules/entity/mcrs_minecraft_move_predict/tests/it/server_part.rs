@@ -7,7 +7,7 @@ use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::Side;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_move_predict::ServerCopy;
 use mcrs_minecraft_move_predict::server_part;
 use mcrs_minecraft_physics_fixtures::TestFixture;
@@ -32,7 +32,7 @@ fn settled(fixture: &mut TestFixture) -> PlayerState {
     for _ in 0..3 {
         let input = PlayerInput {
             keys: Keys::default(),
-            rotation: Orientation::facing(0.0, 0.0),
+            rotation: OrientationState::facing(0.0, 0.0),
             ..PlayerInput::default()
         };
         let mut out = PlayerState::default();

@@ -10,7 +10,7 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 
 fn main() {
     let mut arguments = std::env::args().skip(1);
@@ -24,7 +24,7 @@ fn main() {
     let states: Vec<EntityState> = scene.states().into_iter().map(|(_, state)| state).collect();
     let resting = states
         .iter()
-        .filter(|state| matches!(state.rest, Rest::Resting(_)))
+        .filter(|state| matches!(state.rest, RestState::Resting(_)))
         .count();
     println!("{resting} resting bodies");
     // SipHash over bytes with the fixed keys of `new` gives the same value on every target. The

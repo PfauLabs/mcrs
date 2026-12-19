@@ -20,7 +20,7 @@ use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_motion_state::MoveInput;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
@@ -46,7 +46,7 @@ pub struct AiBody {
     pub rules: &'static AiRules,
     pub control: MobControl,
     pub travelled: Option<ControlInput>,
-    pub turned: Option<Orientation>,
+    pub turned: Option<OrientationState>,
     pub idle_time: u32,
     pub last_hit: Option<LastHit>,
     pub strikes: u16,

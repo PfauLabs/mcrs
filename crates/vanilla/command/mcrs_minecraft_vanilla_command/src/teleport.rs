@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{Arrival, LevelLoad};
 use mcrs_minecraft_engine_player_state::{landing, within_world_bounds};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::PositionFlags;
@@ -392,10 +392,10 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
     };
     let (origin, current) = (victim.dimension, victim.transform);
     let eye_height = f64::from(victim.dimensions.eye_height);
-    let from = Orientation::facing(current.rotation.yaw(), current.rotation.pitch());
+    let from = OrientationState::facing(current.rotation.yaw(), current.rotation.pitch());
     let look = to
         .rotation
-        .map_or(from, |look| Orientation::facing(look.yaw, look.pitch));
+        .map_or(from, |look| OrientationState::facing(look.yaw, look.pitch));
     let dimension_change = if origin == destination {
         DimensionChange::Stays
     } else {

@@ -32,8 +32,8 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
@@ -87,7 +87,7 @@ trait PassSide {
     fn launch(&mut self, launch: Launch);
 }
 
-fn relaunch(state: &mut EntityState, starts: &[Body]) {
+fn relaunch(state: &mut EntityState, starts: &[BodyState]) {
     let Some(start) = usize::try_from(state.key.as_u128())
         .ok()
         .and_then(|at| starts.get(at))
@@ -95,7 +95,7 @@ fn relaunch(state: &mut EntityState, starts: &[Body]) {
         return;
     };
     state.body = *start;
-    state.rest = Rest::Awake;
+    state.rest = RestState::Awake;
 }
 
 struct BenchScene {
@@ -131,10 +131,10 @@ impl BenchScene {
                 let key = EntityUuid::from_u128(u128::from(index));
                 let x = rng.range(-range, range);
                 let z = rng.range(-range, range);
-                let body = Body {
+                let body = BodyState {
                     position: DVec3::new(x, f64::from(FLOOR) + rng.range(0.0, 8.0), z),
                     velocity: DVec3::new(rng.range(-0.1, 0.1), 0.2, rng.range(-0.1, 0.1)),
-                    ..Body::default()
+                    ..BodyState::default()
                 };
                 let mut state = EntityState::other(key, body);
                 state.phase = (index % 4) as u8;
@@ -156,7 +156,7 @@ impl BenchScene {
 
 struct ComponentsSide {
     app: App,
-    starts: Vec<Body>,
+    starts: Vec<BodyState>,
 }
 
 impl ComponentsSide {
@@ -223,7 +223,7 @@ impl PassSide for ComponentsSide {
         let mut states = world.query::<&MotionState>();
         states
             .iter(world)
-            .filter(|state| matches!(state.0.rest, Rest::Resting(_)))
+            .filter(|state| matches!(state.0.rest, RestState::Resting(_)))
             .count()
     }
 

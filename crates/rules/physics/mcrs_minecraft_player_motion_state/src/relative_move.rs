@@ -1,5 +1,5 @@
 use glam::{BVec3, DVec3};
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_trig::wrap_degrees;
 
 use crate::teleport::{Relative, Teleport};
@@ -19,9 +19,9 @@ pub enum DimensionChange {
 #[must_use]
 pub fn relative_move(
     from_position: DVec3,
-    from: Orientation,
+    from: OrientationState,
     to_position: DVec3,
-    to: Orientation,
+    to: OrientationState,
     relative_position: BVec3,
     relative_rotation: RelativeRotation,
     dimension_change: DimensionChange,
@@ -79,7 +79,7 @@ mod tests {
     use crate::teleport::apply_teleport;
 
     const AT: DVec3 = DVec3::new(0.5, 64.0, 0.5);
-    const LOOK: Orientation = Orientation::facing(30.0, 10.0);
+    const LOOK: OrientationState = OrientationState::facing(30.0, 10.0);
     const ABSOLUTE: RelativeRotation = RelativeRotation {
         yaw: false,
         pitch: false,
@@ -106,7 +106,7 @@ mod tests {
             ((20.0, 95.0), RELATIVE, (-10.0, 85.0), (20.0, 90.0)),
         ];
         for ((yaw, pitch), relative, look, applied) in cases {
-            let to = Orientation::facing(yaw, pitch);
+            let to = OrientationState::facing(yaw, pitch);
             let step = relative_move(
                 AT,
                 LOOK,

@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_trig::Sine;
 
 use crate::player_state::PlayerState;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 
 const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
 
@@ -30,7 +30,7 @@ bitflags::bitflags! {
     }
 }
 
-pub fn apply_teleport(state: &mut PlayerState, rotation: &mut Orientation, packet: &Teleport) {
+pub fn apply_teleport(state: &mut PlayerState, rotation: &mut OrientationState, packet: &Teleport) {
     let relative = packet.relative;
     let pick = |flag: Relative, current: f64, change: f64| {
         if relative.contains(flag) {

@@ -14,13 +14,13 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::BlockAction;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Liveness;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::TickOutcome;
 use mcrs_minecraft_entity_tick::in_open_air;
 use mcrs_minecraft_entity_tick::same_bits;
 use mcrs_minecraft_entity_tick::tick_entity;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
@@ -66,10 +66,10 @@ fn tick_on(
 }
 
 fn entity(position: DVec3, velocity: DVec3, living: bool) -> EntityState {
-    let body = Body {
+    let body = BodyState {
         position,
         velocity,
-        ..Body::default()
+        ..BodyState::default()
     };
     let key = EntityUuid::from_u128(0);
     if living {
@@ -174,7 +174,7 @@ fn dev_014_an_item_on_the_ground_stops_and_rests() {
                 }
             }
             assert!(
-                matches!(item.rest, Rest::Resting(_)),
+                matches!(item.rest, RestState::Resting(_)),
                 "the stopped item rests"
             );
             stop.unwrap_or(u32::MAX)
@@ -494,7 +494,7 @@ fn the_open_air_path_equals_the_general_path() {
         general.age = rng.below(1000) as u32;
         if rng.below(4) == 0 {
             general.body.velocity = DVec3::ZERO;
-            general.rest = Rest::Candidate(general.body);
+            general.rest = RestState::Candidate(general.body);
         }
         let mut fast = general;
         let alive = Liveness::Alive;

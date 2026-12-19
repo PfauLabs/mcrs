@@ -4,33 +4,33 @@ use crate::Liveness;
 use crate::LivingMoving;
 use crate::MovePath;
 use crate::Moving;
-use crate::Rest;
-use mcrs_minecraft_motion_state::Body;
+use crate::RestState;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_motion_state::Travel;
+use mcrs_minecraft_motion_state::TravelState;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EntityState {
     pub key: EntityUuid,
-    pub body: Body,
+    pub body: BodyState,
     pub gait: Option<GaitState>,
-    pub orientation: Orientation,
-    pub travel: Travel,
+    pub orientation: OrientationState,
+    pub travel: TravelState,
     pub no_gravity: bool,
     pub age: u32,
     pub phase: u8,
-    pub rest: Rest,
+    pub rest: RestState,
     pub last_path: MovePath,
 }
 
 impl EntityState {
     #[must_use]
-    pub fn living(key: EntityUuid, body: Body) -> Self {
+    pub fn living(key: EntityUuid, body: BodyState) -> Self {
         Self {
             gait: Some(GaitState::default()),
             ..Self::other(key, body)
@@ -38,17 +38,17 @@ impl EntityState {
     }
 
     #[must_use]
-    pub fn other(key: EntityUuid, body: Body) -> Self {
+    pub fn other(key: EntityUuid, body: BodyState) -> Self {
         Self {
             key,
             body,
             gait: None,
-            orientation: Orientation::default(),
-            travel: Travel::default(),
+            orientation: OrientationState::default(),
+            travel: TravelState::default(),
             no_gravity: false,
             age: 0,
             phase: 0,
-            rest: Rest::Awake,
+            rest: RestState::Awake,
             last_path: MovePath::at(body.position),
         }
     }

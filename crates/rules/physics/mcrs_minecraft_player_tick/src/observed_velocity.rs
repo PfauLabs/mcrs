@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_tick::body_offset_block;
 use mcrs_minecraft_entity_tick::speed_factor;
 use mcrs_minecraft_entity_tick::travel;
 use mcrs_minecraft_entity_tick::travel::modifier;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_player_motion_state::PlayerState;
 
@@ -52,11 +52,11 @@ pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
     } else {
         &[(false, false)]
     };
-    let end = Body {
+    let end = BodyState {
         position: start.body.position + observation.displacement,
         flags,
         support: observation.end_support,
-        ..Body::default()
+        ..BodyState::default()
     };
     let efficiency = Some(start.attributes.movement_efficiency as f32);
     let speed = f64::from(speed_factor(view.world, table, &end, efficiency));

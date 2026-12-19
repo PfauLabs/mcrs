@@ -41,7 +41,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_field::SwingAnimationKind;
@@ -397,9 +397,9 @@ fn summon_pig(scene: &mut TestScene) -> Entity {
 }
 
 fn drop_item(scene: &mut TestScene) -> Entity {
-    let body = Body {
+    let body = BodyState {
         position: DVec3::new(4.5, f64::from(FLOOR), 4.5),
-        ..Body::default()
+        ..BodyState::default()
     };
     let item = scene
         .app

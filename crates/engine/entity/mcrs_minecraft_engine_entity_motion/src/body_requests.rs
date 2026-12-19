@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
 use mcrs_minecraft_entity_key::RequestRun;
-use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_entity_tick::RestState;
 
 pub(crate) fn apply_body_requests(
     mut messages: ResMut<Messages<BodyRequest>>,
@@ -26,7 +26,7 @@ pub(crate) fn apply_body_requests(
                 BodyWrite::Impulse(impulse) => state.body.velocity += impulse,
             }
         }
-        state.rest = Rest::Awake;
+        state.rest = RestState::Awake;
         movers.push(target);
     }
 }

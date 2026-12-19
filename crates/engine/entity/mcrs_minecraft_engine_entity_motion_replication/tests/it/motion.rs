@@ -30,8 +30,8 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
-use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_field::entity::MobLooks;
@@ -93,9 +93,9 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
 }
 
 fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
-    let body = Body {
+    let body = BodyState {
         position,
-        ..Body::default()
+        ..BodyState::default()
     };
     world
         .spawn((
@@ -178,7 +178,11 @@ fn a_falling_block_lands_on_the_floor_and_falls_silent_at_rest() {
         "the block rests and publishes nothing after tick {last_event}"
     );
     let rested = state(&app, block);
-    assert!(matches!(rested.rest, Rest::Resting(_)), "{:?}", rested.rest);
+    assert!(
+        matches!(rested.rest, RestState::Resting(_)),
+        "{:?}",
+        rested.rest
+    );
     assert_eq!(rested.body.position.y, 0.0, "it rests on the floor");
 }
 
@@ -194,7 +198,10 @@ fn an_item_at_rest_on_the_floor_publishes_nothing() {
         tick(&mut app);
     }
     let rest = state(&app, item).rest;
-    assert!(matches!(rest, Rest::Resting(_)), "the item rests: {rest:?}");
+    assert!(
+        matches!(rest, RestState::Resting(_)),
+        "the item rests: {rest:?}"
+    );
 
     for at in 0..40 {
         assert_eq!(
@@ -368,7 +375,7 @@ fn a_write_to_a_held_entity_at_rest_wakes_it_after_the_release() {
     }
     let rest = state(&app, block).rest;
     assert!(
-        matches!(rest, Rest::Resting(_)),
+        matches!(rest, RestState::Resting(_)),
         "the block rests: {rest:?}"
     );
 

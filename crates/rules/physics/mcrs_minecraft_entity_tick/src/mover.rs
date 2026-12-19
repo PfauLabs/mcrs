@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::Side;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_pose::Dimensions;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -57,7 +57,7 @@ impl Mover {
     }
 
     #[must_use]
-    pub fn query_entity(&self, body: &Body) -> QueryEntity {
+    pub fn query_entity(&self, body: &BodyState) -> QueryEntity {
         QueryEntity {
             key: self.key,
             position: body.position,

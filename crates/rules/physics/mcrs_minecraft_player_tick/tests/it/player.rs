@@ -3,7 +3,7 @@ use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
-use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -30,7 +30,7 @@ fn on_stone() -> TestFixture {
 fn tick(fixture: &mut TestFixture, state: &PlayerState, keys: Keys, yaw: f32) -> PlayerState {
     let input = PlayerInput {
         keys,
-        rotation: Orientation::facing(yaw, 0.0),
+        rotation: OrientationState::facing(yaw, 0.0),
         ..PlayerInput::default()
     };
     tick_with(fixture, state, &input)
@@ -307,7 +307,7 @@ fn srv_010_a_teleport_rotates_the_velocity_by_the_table() {
         ..MoveFlags::default()
     };
     state.body.fall_distance = 2.0;
-    let mut rotation = Orientation::facing(0.0, 0.0);
+    let mut rotation = OrientationState::facing(0.0, 0.0);
     let packet = Teleport {
         position: DVec3::new(1.0, 2.0, 3.0),
         velocity: DVec3::new(0.0, 0.25, 0.0),

@@ -16,7 +16,7 @@ use mcrs_minecraft_entity_tick::Mover;
 use mcrs_minecraft_entity_tick::MoverKind;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::move_body;
-use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestRng;
@@ -157,15 +157,15 @@ impl Fixture {
         }
     }
 
-    fn body(case: &Case) -> Body {
-        Body {
+    fn body(case: &Case) -> BodyState {
+        BodyState {
             position: case.entity.position,
             velocity: case.displacement,
             flags: MoveFlags {
                 on_ground: case.on_ground,
                 ..MoveFlags::default()
             },
-            ..Body::default()
+            ..BodyState::default()
         }
     }
 }
