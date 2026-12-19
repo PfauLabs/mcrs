@@ -38,6 +38,9 @@ refactor and a second fix go in their own pull requests.
 
 Split a larger change into a stack of pull requests, and agree on the split in the issue first.
 
+These rules are for outside contributors. A code owner can land one task as one pull request
+without an issue.
+
 ### Show that it works
 
 Say what you changed, how you checked it, and what you saw. Paste the commands and their actual

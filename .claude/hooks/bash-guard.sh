@@ -1,0 +1,45 @@
+#!/bin/sh
+py=python3
+python3 -c '' >/dev/null 2>&1 || py='py -3'
+exec $py -c '
+import json, re, shlex, sys
+tool_input = json.load(sys.stdin).get("tool_input", {})
+cmd = tool_input.get("command", "")
+background = tool_input.get("run_in_background") is True
+wait = "Run the command with run_in_background: true and wait for its notification, or wait for a line with Monitor."
+
+def deny(reason):
+    sys.stderr.write(reason + "\n")
+    sys.exit(2)
+
+if not background:
+    if re.search(r"\b(until|while)\b", cmd) and re.search(r"\bsleep\b", cmd):
+        deny("Do not poll with a loop and sleep. " + wait)
+    for seconds in re.findall(r"\bsleep\s+(\d+(?:\.\d+)?)", cmd):
+        if float(seconds) >= 10:
+            deny("Do not wait with sleep " + seconds + ". " + wait)
+
+if re.search(r"CHECKS_DEBT_GROWTH=|--(add-)?label[= ]+[\"\x27]?debt-growth", cmd):
+    deny("The debt-growth exception belongs to the owner. Remove the new debt instead.")
+
+baselines = r"\.lint-expectations|\.korsai-baseline\.json"
+writes = r">|\btee\b|\bsed\s+-i|\bperl\s+-i|\bmv\b|\bcp\b|\btruncate\b|\bgit\s+(checkout|restore)\b|\bpython"
+if re.search(baselines, cmd) and re.search(writes, cmd):
+    deny("The lint baselines belong to the owner. Remove the new debt; the xtask command lint-baseline records a lower debt.")
+
+for part in re.split(r"&&|\|\||[;|&\n()]", cmd):
+    try:
+        words = shlex.split(part)
+    except ValueError:
+        words = part.split()
+    while words and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", words[0]):
+        words.pop(0)
+    while words and words[0] in ("time", "nice", "env", "sh", "bash", "-c"):
+        words.pop(0)
+    if words and words[0] in ("sh", "bash"):
+        continue
+    if len(words) >= 2 and words[0] == "cargo":
+        rest = [w for w in words[1:] if not w.startswith("+")]
+        if rest and rest[0] in ("test", "t"):
+            deny("Use cargo nextest run -p <crate> instead. This repository does not use the cargo test runner.")
+'

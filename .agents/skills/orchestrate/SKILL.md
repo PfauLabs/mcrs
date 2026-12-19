@@ -1,26 +1,95 @@
 ---
 name: orchestrate
-description: Agent roles in mcrs, what the hook agent-guard.sh enforces, the brief template and the rules for parallel agents. Load when you start an agent and do not know which role or brief to use. Triggers - orchestrate, delegate, subagent, brief, fan out, parallel agents.
+description: Agent roles in mcrs, models, the shape of the work, when to stop, waiting, check budget, the hooks that enforce it, the brief template and the rules for parallel agents. Load when you start an agent and do not know which role or brief to use. Triggers - orchestrate, delegate, subagent, brief, fan out, parallel agents.
 ---
 
 # Agents in mcrs
 
-## Roles
+## Roles and models
 
 The agent files in `.claude/agents/` set the model and the effort of each role.
 
-| `subagent_type` | Job |
-|---|---|
-| `implementer` | One code change from a specification or an issue, one commit |
-| `reviewer` | One review of a branch; see the skill `review-pr` |
-| `Explore` | A search when the target is not known; returns paths with lines |
-| `log-reader` | The failures of a test run, a build or a CI job |
-| `spec-author` | One specification under `docs/spec/`; the only role that reads the reference |
-| `fork` | A job that needs the whole context of this session |
+| `subagent_type` | Model | Job |
+|---|---|---|
+| `implementer` | Sonnet | One code change from a specification or an issue, one commit |
+| `reviewer` | Opus | One review of a branch; see the skill `review-pr` |
+| `Explore` | Haiku | A search when the target is not known; returns paths with lines |
+| `log-reader` | Haiku | The failures of a test run, a build or a CI job |
+| `spec-author` | Opus | One specification under `docs/spec/`; the only role that reads the reference |
+| `fork` | This session | A job that needs the whole context of this session |
+
+- Give `implementer` the model `opus` only for a step that needs a design choice inside
+  the code: a new public type, a cross-crate seam, a concurrency rule.
+- Give `implementer` the model `haiku` for a mechanical step: a rename, a move, a
+  generated edit, a fix that the brief states line by line.
+- The orchestrator decides and briefs. It does not edit code, run the checks of a step
+  or wait for a build itself.
 
 The hook `.claude/hooks/agent-guard.sh` denies a call without `subagent_type`,
 and a `general-purpose` call without `model`. It runs `Explore` and
 `log-reader` on Haiku.
+
+## The shape of the work
+
+- One task of the code owner is one branch and one pull request. Merge the work of the
+  agents into that branch.
+- Do not open an issue for a step, a finding or a follow-up. Put it in the pull request
+  body.
+- Open a second pull request only when the owner asks for it, or when the first one
+  is merged and the task goes on.
+- The rules of `CONTRIBUTING.md` on the size and the split of a pull request are for
+  outside contributors.
+
+## When to stop
+
+Stop and ask the owner only for one of these:
+
+- an action that cannot be undone: a force push to a shared branch, a delete of a
+  branch with unmerged work, a change on a server;
+- a publication outside the repository: a release, a comment in another project, a
+  message to a person;
+- a choice that changes the goal of the task.
+
+For any other question, decide. Ask Fable or run `/the-fool` when the choice is hard.
+Record the decision and go on. Collect the questions for the owner at the start of the
+task and ask them once, in the form of `/lplan`.
+
+## Decisions
+
+A design decision goes into an RFD under `docs/rfd/`, with its reason and the options
+that the owner rejected. A new RFD or a change of an RFD goes in the pull request of the
+code that needs it. A hand-off holds the state of the work, not the reasons; see the
+skill `handoff`.
+
+## Waiting
+
+- Run a long command with `run_in_background: true`. The harness tells you when it
+  exits.
+- Wait for a line in a log or a file with `Monitor`.
+- Do not poll with `sleep`, with `until` or with `while` loops. The hook
+  `.claude/hooks/bash-guard.sh` denies them.
+- Give a progress line to the owner after each step that ends, not only at the end.
+
+## Check budget
+
+- An agent runs `cargo nextest run -p <crate>` for its crate once, at the end of its
+  step, and `cargo run -p xtask -- commit` once, before its commit.
+- `cargo run -p xtask -- test` runs once, before the push. CI runs the full suite.
+- A run that fails gives one fix and one rerun of the failed tests only.
+
+## Measurements
+
+- The first number comes within 15 minutes: a short benchmark on one input.
+- Compare before and after on the same machine and the same input.
+- A run longer than 10 minutes needs a reason in the brief.
+
+## Debt
+
+- `.lint-expectations`, `.korsai-baseline.json`, `#[allow(..)]` and `korsai-ignore`
+  belong to the owner. A finding is a design problem: change the design.
+- The hook `.claude/hooks/edit-guard.sh` denies an edit that adds an `allow` or a
+  `korsai-ignore`, or that edits a baseline file.
+- `cargo run -p xtask -- lint-baseline` is allowed only when the debt goes down.
 
 ## The brief
 
@@ -32,7 +101,7 @@ Worktree and branch: <path>, <branch>. Base commit: <sha>.
 Files: <paths with the line ranges you already know>.
 Read first: <at most two documents, with section names>.
 Sources: <implementer: the specification only, never the reference; a gap is a question to me.>
-Check: cargo nextest run -p <crate>.
+Check: cargo nextest run -p <crate>, once at the end.
 Done when: <the result that someone can observe>.
 Report: commit, files changed, the tail of the check output, open points.
 ```

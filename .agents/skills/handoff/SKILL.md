@@ -5,7 +5,8 @@ description: Write the prompt that lets a new session or a new agent continue th
 
 # Hand-off prompt
 
-Write the prompt to a file outside the tracked tree, and print the path. The reader has none
+Write the prompt to a file in a directory of the worktree that git ignores, and print the
+path. Never write it under `/tmp`: a reboot or a cleanup deletes it. The reader has none
 of this conversation. The prompt holds only what the reader can not get from the repository.
 
 ## Contents, in this order
@@ -15,6 +16,7 @@ of this conversation. The prompt holds only what the reader can not get from the
    is committed, what is in the working tree and not committed, what is pushed.
 3. **Decisions.** Each decision the owner made in this session, with its reason in one line.
    Include the options the owner rejected, so that the reader does not propose them again.
+   A design decision also goes into its RFD; the prompt names the RFD and the section.
 4. **Next step.** The first action, the files with line numbers, and the check that proves it.
 5. **Done when.** The result that someone can observe, and where to stop.
 6. **Open points.** Questions without an answer, checks that fail and why, and work that

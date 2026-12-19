@@ -17,7 +17,8 @@ sources:
   - .claude/agents/spec-author.md
   - .claude/agents/Explore.md
   - .claude/agents/log-reader.md
-  - .claude/hooks/cargo-guard.sh
+  - .claude/hooks/bash-guard.sh
+  - .claude/hooks/edit-guard.sh
   - .github/workflows/checks.yml
   - .github/ISSUE_TEMPLATE/task.yml
   - pr:687
@@ -119,7 +120,8 @@ The instructions for coding agents live in the repository. [AGENTS.md](https://g
 | [.agents/skills](https://github.com/PfauLabs/mcrs/tree/main/.agents/skills) | Skills that `AGENTS.md` names, such as `rust-style` and `bevy-ecs`. `.claude/skills/` links to the same folders. |
 | [.agents/rules](https://github.com/PfauLabs/mcrs/tree/main/.agents/rules) | One rule file per domain: `codec`, `memory`, `rendering` and `simulation`. The header of a rule lists the crate paths it covers. `.claude/rules/` links to them. |
 | [.claude/agents](https://github.com/PfauLabs/mcrs/tree/main/.claude/agents) | The roles `implementer`, `spec-author` and `reviewer`, and two read-only helpers: `Explore` finds code, and `log-reader` reports the failures in a test or CI log. Each file sets the model of its role. |
-| [.claude/hooks/cargo-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/cargo-guard.sh) | A Claude Code hook that rejects `cargo test`. [Build and test](/docs/en/contributing/build-and-test/) says why. |
+| [.claude/hooks/bash-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/bash-guard.sh) | A Claude Code hook that rejects `cargo test`, a wait with `sleep` or a polling loop, the debt-growth exception and a shell write to a lint baseline. [Build and test](/docs/en/contributing/build-and-test/) says why `cargo test` is not used. |
+| [.claude/hooks/edit-guard.sh](https://github.com/PfauLabs/mcrs/blob/main/.claude/hooks/edit-guard.sh) | A Claude Code hook that rejects an edit of a lint baseline, and an edit that adds `#[allow(..)]` or `korsai-ignore` to a Rust file. |
 
 Claude Code loads the skills, the rules and the roles by itself. With another tool you do the same by hand. Where `AGENTS.md` names a skill, read `.agents/skills/<name>/SKILL.md`. Before you edit a crate, read the rule of its domain. To give an agent a role, copy the text of that role from `.claude/agents/` into the brief of the agent.
 

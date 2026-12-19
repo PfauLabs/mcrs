@@ -259,7 +259,9 @@ Do not write tests by default.
 
 ## Agents and context
 
-The skill `orchestrate` lists the agent roles and the brief.
+The skill `orchestrate` lists the agent roles, their models, the shape of the work, when
+to stop, the check budget and the brief. A design decision and its reason go into an
+RFD under `docs/rfd/`.
 
 ## Shipping
 
