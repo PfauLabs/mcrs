@@ -69,6 +69,6 @@ fn removed_options(
 ) -> Result<(), TranslateError> {
     let options = e.bytes(len)?;
     e.remove(&options)?;
-    stacks.count_drop();
+    stacks.count(1);
     Ok(())
 }

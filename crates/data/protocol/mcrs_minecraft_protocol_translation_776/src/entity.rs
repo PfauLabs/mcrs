@@ -249,7 +249,7 @@ pub(crate) fn entity_data(
             match *entry.value() {
                 None => break,
                 Some(Some(lost)) => {
-                    stacks.count_drops(lost);
+                    stacks.count(lost);
                     kept = kept.saturating_add(1);
                 }
                 Some(None) => e.remove(&entry)?,
@@ -288,19 +288,7 @@ fn entity_data_value(
             e.read_to(rest).map(drop)
         }
         IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-        IdValue::OptionalBlockState => {
-            let source = e.read::<VarInt>()?;
-            let state = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-            let mapped = if state == 0 {
-                0
-            } else {
-                down.block_state.wire(state)?
-            };
-            if mapped != source.value().0 {
-                e.replace(&source, &VarInt(mapped))?;
-            }
-            Ok(())
-        }
+        IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
         IdValue::Particle => particle(stacks, e),
     })
     .map(Some)

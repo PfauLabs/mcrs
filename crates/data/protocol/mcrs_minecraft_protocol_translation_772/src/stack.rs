@@ -240,7 +240,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             compound.child_tags.retain(|(name, _)| name != ID);
             occupants.push((VarInt(id), compound, ticks_in_hive, min_ticks_in_hive));
         }
-        self.core.count_drops(pruned);
+        self.core.count(pruned);
         self.core.replace(at, input, &occupants).map(drop)
     }
 
@@ -258,7 +258,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let Some((id, mut compound)) = typed else {
             let start = self.component.take().map_or(at, |token| token.at);
             self.core.remove(start, input)?;
-            self.core.count_drops(1);
+            self.core.count(1);
             let values = self.dropped.len().checked_sub(2);
             match values.and_then(|at| self.dropped.get_mut(at)) {
                 Some(count) => *count = count.saturating_add(1),
@@ -287,7 +287,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .and_then(|len| fields.get(..len))
             .ok_or_else(|| self.core.fail(TranslateError::Internal))?;
         if skin != ABSENT_SKIN {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core
             .replace(
@@ -406,7 +406,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], _kind: Cut) -> Result<(), ShapeError> {
-        self.core.count_drops(1);
+        self.core.count(1);
         self.core.remove(from, to)
     }
 

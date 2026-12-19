@@ -31,7 +31,7 @@ use crate::data::registry_ids::v775 as older;
 use crate::data::registry_ids::v776 as newer;
 use mcrs_minecraft_item_shape::{SHAPES_775, SHAPES_776};
 use mcrs_minecraft_protocol_translation_776::DefaultPatch;
-use mcrs_minecraft_protocol_translation_776::slot_display;
+use mcrs_minecraft_protocol_translation_776::stack::slot_display;
 use mcrs_minecraft_protocol_translation_776::stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
@@ -244,7 +244,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             } else {
                 walk.value(*item, input, inner, &mut CheckOnly)?;
                 self.core.remove(start, input)?;
-                self.core.count_drops(1);
+                self.core.count(1);
             }
         }
         if i64::from(kept) == i64::from(listed) {
@@ -281,7 +281,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         walk.value(root, input, level, &mut CheckOnly)?;
         self.core.remove(start, input)?;
         self.cuts = self.cuts.saturating_add(1);
-        self.core.count_drops(1);
+        self.core.count(1);
         Ok(())
     }
 
@@ -297,7 +297,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             .rewrite_nbt(walk, root, input, level, |compound| {
                 dropped = body::compound_keys(compound);
             })?;
-        self.core.count_drops(dropped);
+        self.core.count(dropped);
         Ok(())
     }
 }
@@ -411,7 +411,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             .take()
             .is_some_and(|id| core::ptr::eq(id.at, from) && core::ptr::eq(id.rest, to));
         if !marker {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core.remove(from, to)
     }

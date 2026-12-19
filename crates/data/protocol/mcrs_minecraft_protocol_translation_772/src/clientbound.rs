@@ -13,10 +13,10 @@ use mcrs_minecraft_protocol_translation_core::{
     TranslateError,
 };
 
-use crate::body::HOVERS;
 use crate::entity::velocity;
 use crate::npc::TEAM;
 use crate::particle;
+use crate::saved::HOVERS;
 
 const TEAM_ADD: u8 = 0;
 const TEAM_CHANGE: u8 = 2;
@@ -208,7 +208,7 @@ fn explosion(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), Tran
     })?;
     e.remove(&list)?;
     if *list.value() != 0 {
-        stacks.count_drop();
+        stacks.count(1);
     }
     Ok(())
 }

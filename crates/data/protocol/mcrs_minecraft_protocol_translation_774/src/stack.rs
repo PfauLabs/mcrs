@@ -13,7 +13,6 @@ use mcrs_minecraft_item_shape::SHAPES_774;
 use mcrs_minecraft_item_shape::SHAPES_775;
 use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_item_shape::Single;
 use mcrs_minecraft_item_shape::Token;
 use mcrs_minecraft_item_shape::WireCheck;
 use mcrs_minecraft_item_shape::WireSink;
@@ -24,6 +23,7 @@ use mcrs_minecraft_protocol_translation_776::stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
 };
+use mcrs_minecraft_protocol_translation_core::BudgetKind;
 use mcrs_minecraft_protocol_translation_core::Editor;
 use mcrs_minecraft_protocol_translation_core::MALFORMED;
 use mcrs_minecraft_protocol_translation_core::Malformed;
@@ -34,8 +34,8 @@ use mcrs_minecraft_protocol_translation_core::TranslateError;
 use crate::body;
 use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v774 as older;
+use crate::data::registry_ids::v774::data_component_type::POTION_CONTENTS;
 use crate::data::registry_ids::v775 as newer;
-use crate::items;
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const MAX_COUNT: i32 = 99;
@@ -46,11 +46,34 @@ const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const INSTRUMENT: &str = "minecraft:instrument";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
 
+const EMPTY: i32 = 0;
+const ANY_FUEL: i32 = 1;
+const WITH_ANY_POTION: i32 = 2;
+const ONLY_WITH_COMPONENT: i32 = 3;
+const ITEM: i32 = 4;
+const ITEM_STACK: i32 = 5;
+const TAG: i32 = 6;
+const DYED: i32 = 7;
+const SMITHING_TRIM: i32 = 8;
+const WITH_REMAINDER: i32 = 9;
+const COMPOSITE: i32 = 10;
+
+const OLDER_ITEM: i32 = 2;
+const OLDER_ITEM_STACK: i32 = 3;
+const OLDER_TAG: i32 = 4;
+const OLDER_SMITHING_TRIM: i32 = 5;
+const OLDER_WITH_REMAINDER: i32 = 6;
+const OLDER_COMPOSITE: i32 = 7;
+
+const ONE: VarInt = VarInt(1);
+const NONE: VarInt = VarInt(0);
+const ABSENT: [u8; 3] = [0; 3];
+
 pub static RULES_774: StackRules = StackRules {
     stack: down,
     template: template_down,
     required: required_down,
-    slot_display: items::slot_display,
+    slot_display,
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
@@ -287,7 +310,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
         walk.value(root, input, level, &mut CheckOnly)?;
         self.core.remove(pending.token.at, input)?;
         self.cuts = self.cuts.saturating_add(1);
-        self.core.count_drops(1);
+        self.core.count(1);
         Ok(())
     }
 
@@ -427,7 +450,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
             (Hop::Down, Some(Shape::Stack)) => self.template_to_stack(input, level),
             (Hop::Down, Some(Shape::List { single, .. })) => {
                 let count = holder_count(input)?;
-                let stack = nested_level(*single, count, level);
+                let stack = single.nested_level(count, level);
                 (0..count).try_for_each(|_| self.template_to_stack(input, stack))
             }
             (Hop::Down, Some(Shape::Slots { .. })) => {
@@ -453,7 +476,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
                 };
                 let empty = *empty;
                 let count = holder_count(input)?;
-                let stack = nested_level(*single, count, level);
+                let stack = single.nested_level(count, level);
                 (0..count).try_for_each(|_| self.stack_to_template(input, stack, empty))
             }
             _ => Err(self.core.fail(TranslateError::Internal)),
@@ -529,16 +552,9 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
         mcrs_minecraft_nbt::split_wire(&mut after)
             .map_err(|_| self.core.fail(TranslateError::Malformed(Malformed::Stack)))?;
         self.core.remove(from, after)?;
-        self.core.count_drops(1);
+        self.core.count(1);
         self.cuts = self.cuts.saturating_add(1);
         Ok(id)
-    }
-}
-
-const fn nested_level(single: Single, count: u32, level: u32) -> u32 {
-    match single {
-        Single::Bare if count == 1 => level,
-        Single::Bare | Single::List => level.saturating_add(1),
     }
 }
 
@@ -668,7 +684,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
             Cut::Entry | Cut::Value => !marker,
         };
         if counted {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core.remove(from, to)
     }
@@ -679,4 +695,114 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
             Hop::Up => Ok(()),
         }
     }
+}
+
+fn slot_display(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    depth: u32,
+) -> Result<(), TranslateError> {
+    let depth = depth
+        .checked_sub(1)
+        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
+    let mut peek = e.rest();
+    let kind = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
+    if kind == WITH_ANY_POTION {
+        let inner = VarInt::decode(&mut peek).map_err(|_| MALFORMED)?.0;
+        if inner == ITEM || inner == ITEM_STACK {
+            stacks.count(1);
+            return potions(rules, stacks, e);
+        }
+    }
+    let kind_field = e.read::<VarInt>()?;
+    let written = match kind {
+        EMPTY | ANY_FUEL => return Ok(()),
+        WITH_ANY_POTION => {
+            e.remove(&kind_field)?;
+            stacks.count(1);
+            return slot_display(rules, stacks, e, depth);
+        }
+        ONLY_WITH_COMPONENT => {
+            e.remove(&kind_field)?;
+            stacks.count(1);
+            slot_display(rules, stacks, e, depth)?;
+            let component = e.read::<VarInt>()?;
+            return e.remove(&component);
+        }
+        DYED => {
+            e.remove(&kind_field)?;
+            stacks.count(1);
+            let dye = e.span(|e| slot_display(rules, stacks, e, depth))?;
+            e.remove(&dye)?;
+            return slot_display(rules, stacks, e, depth);
+        }
+        ITEM => OLDER_ITEM,
+        ITEM_STACK => OLDER_ITEM_STACK,
+        TAG => OLDER_TAG,
+        SMITHING_TRIM => OLDER_SMITHING_TRIM,
+        WITH_REMAINDER => OLDER_WITH_REMAINDER,
+        COMPOSITE => OLDER_COMPOSITE,
+        _ => return Err(MALFORMED),
+    };
+    e.replace(&kind_field, &VarInt(written))?;
+    match kind {
+        ITEM => e.map_var_int(&stacks.remaps().item).map(drop),
+        ITEM_STACK => (rules.template)(stacks, e),
+        TAG => e.read::<&[u8]>().map(drop),
+        SMITHING_TRIM => {
+            slot_display(rules, stacks, e, depth)?;
+            slot_display(rules, stacks, e, depth)?;
+            e.trim_pattern_holder()
+        }
+        WITH_REMAINDER => {
+            slot_display(rules, stacks, e, depth)?;
+            slot_display(rules, stacks, e, depth)
+        }
+        _ => {
+            let listed = e.read::<VarInt>()?.value().0;
+            (0..listed).try_for_each(|_| slot_display(rules, stacks, e, depth))
+        }
+    }
+}
+
+fn potions(
+    rules: &StackRules,
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let start = e.rest();
+    let at = e.between(start, start)?;
+    let display = e.span(|e| {
+        e.read::<VarInt>()?;
+        let inner = e.read::<VarInt>()?.value().0;
+        let mut rest = e.rest();
+        let item = VarInt::decode(&mut rest).map_err(|_| MALFORMED)?.0;
+        if inner == ITEM {
+            e.read::<VarInt>()?;
+        } else {
+            (rules.template)(stacks, e)?;
+        }
+        Ok(item)
+    })?;
+    let remaps = stacks.remaps();
+    let item = u32::try_from(*display.value()).map_err(|_| MALFORMED)?;
+    let item = remaps.item.wire(item)?;
+    let potions = remaps
+        .potion
+        .to()
+        .domain_len(remaps.potion.domain())
+        .ok_or(TranslateError::Internal)?;
+    let potions = i32::try_from(potions).map_err(|_| TranslateError::Internal)?;
+    e.remove(&display)?;
+    e.insert(&at, &(VarInt(OLDER_COMPOSITE), VarInt(potions)))?;
+    let stack = [
+        VarInt(OLDER_ITEM_STACK),
+        ONE,
+        VarInt(item),
+        ONE,
+        NONE,
+        VarInt(i32::from(POTION_CONTENTS)),
+    ];
+    (0..potions).try_for_each(|potion| e.insert(&at, &(stack, PRESENT, VarInt(potion), ABSENT)))
 }

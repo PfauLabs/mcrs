@@ -341,7 +341,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             Cut::Entry | Cut::Value => !marker,
         };
         if counted {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core.remove(from, to)
     }

@@ -8,13 +8,13 @@ use mcrs_minecraft_protocol_translation_776::{IdValue, entity_value};
 use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    Anger, Editor, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError,
+    Anger, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 
-use crate::body::HOVERS;
 use crate::particle::particle;
 use crate::registry_ids::v774::data_component_type::PROFILE;
 use crate::registry_ids::v774::entity_type as newer;
+use crate::saved::HOVERS;
 use crate::stack;
 
 const ENTITY_DATA_END: u8 = 0xFF;
@@ -247,7 +247,7 @@ fn entity_data(
             }
         }
     })?;
-    stacks.count_drops(lost);
+    stacks.count(lost);
     if untyped_high || (seen > 0 && kept == 0) {
         out.buf.truncate(start);
         session.count_drop();
@@ -281,19 +281,9 @@ fn mapped_value(
             e.read_to(rest).map(drop)
         }
         IdValue::BlockState => e.map_var_int(&down.block_state).map(drop),
-        IdValue::OptionalBlockState => optional_block_state(&down.block_state, e),
+        IdValue::OptionalBlockState => e.map_optional_block_state(&down.block_state),
         IdValue::Particle => particle(stacks, e),
     })
-}
-
-fn optional_block_state(states: &Remap, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
-    let source = e.read::<VarInt>()?;
-    let state = u32::try_from(source.value().0).map_err(|_| MALFORMED)?;
-    let mapped = if state == 0 { 0 } else { states.wire(state)? };
-    if mapped != source.value().0 {
-        e.replace(&source, &VarInt(mapped))?;
-    }
-    Ok(())
 }
 
 fn record(angers: &mut [Option<Anger>], anger: Anger) {

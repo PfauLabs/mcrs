@@ -60,16 +60,16 @@ pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper",
 pub struct Stacks<'s> {
     pub(crate) remaps: &'s Remaps,
     pub(crate) holders: &'s [HolderId],
-    pub(crate) dropped: &'s mut u64,
+    pub(crate) counter: &'s mut u64,
 }
 
 impl<'s> Stacks<'s> {
     #[must_use]
-    pub fn new(remaps: &'s Remaps, holders: &'s [HolderId], dropped: &'s mut u64) -> Self {
+    pub fn new(remaps: &'s Remaps, holders: &'s [HolderId], counter: &'s mut u64) -> Self {
         Self {
             remaps,
             holders,
-            dropped,
+            counter,
         }
     }
 
@@ -83,12 +83,8 @@ impl<'s> Stacks<'s> {
         self.holders
     }
 
-    pub fn count_drop(&mut self) {
-        self.count_drops(1);
-    }
-
-    pub fn count_drops(&mut self, count: u64) {
-        *self.dropped = self.dropped.saturating_add(count);
+    pub fn count(&mut self, count: u64) {
+        *self.counter = self.counter.saturating_add(count);
     }
 }
 
@@ -536,7 +532,7 @@ pub struct StackSplice<'c, 'a, 'e> {
     editor: &'c mut Editor<'a, 'e>,
     remaps: &'c Remaps,
     holders: &'c [HolderId],
-    dropped: &'c mut u64,
+    counter: &'c mut u64,
     table: &'static [DefaultPatch],
     source: &'a [u8],
     item: Option<u32>,
@@ -555,7 +551,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             editor,
             remaps: stacks.remaps,
             holders: stacks.holders,
-            dropped: &mut *stacks.dropped,
+            counter: &mut *stacks.counter,
             table,
             source,
             item: None,
@@ -568,8 +564,8 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         self.remaps
     }
 
-    pub fn count_drops(&mut self, count: u64) {
-        *self.dropped = self.dropped.saturating_add(count);
+    pub fn count(&mut self, count: u64) {
+        *self.counter = self.counter.saturating_add(count);
     }
 
     #[must_use]
@@ -689,7 +685,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         let dropped = hovers
             .text(self.editor, &field)
             .map_err(|error| self.fail(error))?;
-        self.count_drops(dropped);
+        self.count(dropped);
         Ok(())
     }
 
@@ -754,7 +750,7 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
             editor: &mut *self.editor,
             remaps: self.remaps,
             holders: self.holders,
-            dropped: &mut *self.dropped,
+            counter: &mut *self.counter,
             table: self.table,
             source: input,
             item: None,
@@ -868,7 +864,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
             let target = self.core.var_int(target)?;
             self.core.insert(&at, &target)?;
             if !plain_side(input).map_err(|error| self.core.fail(error))? {
-                self.core.count_drops(1);
+                self.core.count(1);
             }
             walk.value(*stack, input, inner, &mut CheckOnly)?;
         }
@@ -1007,7 +1003,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                     .0
                     != 0
                 {
-                    self.core.count_drops(1);
+                    self.core.count(1);
                 }
                 self.core.remove(at, input)?;
                 walk.fields(core::slice::from_ref(description), input, level, self)
@@ -1086,7 +1082,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         let at = *input;
         walk.fields(particles, input, level, &mut CheckOnly)?;
         if at.first() == Some(&0) {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core.remove(at, input)
     }
@@ -1120,7 +1116,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                 let predicate = self.core.replace(token.rest, after, &tag)?;
                 self.core.insert(&predicate, &RawBytes(payload))?;
                 if effects {
-                    self.core.count_drops(1);
+                    self.core.count(1);
                 }
             }
             Ok(PotionPredicate { potions: None, .. }) => {
@@ -1134,7 +1130,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
                     return Err(self.core.fail(TranslateError::Internal));
                 };
                 self.core.remove(from, after)?;
-                self.core.count_drops(1);
+                self.core.count(1);
                 self.cut_predicates = self.cut_predicates.saturating_add(1);
             }
         }
@@ -1150,7 +1146,7 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
         if f32::from_be_bytes(*bytes) == 0.0 {
             self.core
                 .replace(at, input, &RawBytes(&MIN_USE_SECONDS.to_be_bytes()))?;
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         Ok(())
     }
@@ -1239,7 +1235,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
                     .rewrite_nbt(walk, root, input, level, |compound| {
                         dropped = block_entity::down(compound);
                     })?;
-                self.core.count_drops(dropped);
+                self.core.count(dropped);
                 Ok(())
             }
             (Some(Special::Holder), _) => {
@@ -1272,7 +1268,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
             _ => true,
         };
         if counted {
-            self.core.count_drops(1);
+            self.core.count(1);
         }
         self.core.remove(from, to)
     }
