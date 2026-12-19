@@ -93,6 +93,10 @@ impl<'w> Worlds<'w> {
     pub fn edit_server(&mut self, edit: ServerEdit) {
         mcrs_minecraft_engine_channel::edit_server(self.world, edit);
     }
+
+    pub fn request_shutdown(&mut self) {
+        mcrs_minecraft_engine_channel::request_shutdown(self.world);
+    }
 }
 
 fn send(world: &mut World, session: PlayerSession, order: PlayerOrder) {

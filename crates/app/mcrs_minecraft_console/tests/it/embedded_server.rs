@@ -108,8 +108,12 @@ impl EmbeddedServer {
         Ok(output)
     }
 
-    pub(crate) fn stop(mut self) {
+    pub(crate) fn stop(self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.wait_for_exit();
+    }
+
+    pub(crate) fn wait_for_exit(mut self) {
         self.finished
             .recv_timeout(ANSWER_TIMEOUT)
             .expect("the embedded server did not stop after AppExit");
