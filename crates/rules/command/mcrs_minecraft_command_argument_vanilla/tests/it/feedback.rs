@@ -27,15 +27,15 @@ fn an_error_shows_the_ten_characters_before_it() {
         ("0123456789", 10, &["0123456789"], None),
         ("say hi", 0, &[], Some("say hi")),
         (
-            "a\u{1f600}bcdefghij",
-            14,
-            &["...", "\u{1f600}bcdefghij"],
+            "\u{1f600}\u{1f600}abcdefgh",
+            16,
+            &["...", "\u{1f600}abcdefgh"],
             None,
         ),
         (
-            "a\u{1f600}bcdefghij x",
-            14,
-            &["...", "\u{1f600}bcdefghij"],
+            "\u{1f600}\u{1f600}abcdefgh x",
+            16,
+            &["...", "\u{1f600}abcdefgh"],
             Some(" x"),
         ),
     ];

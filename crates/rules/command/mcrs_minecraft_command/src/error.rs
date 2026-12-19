@@ -179,12 +179,16 @@ fn before(input: &str, position: usize) -> &str {
 
 fn context_parts(input: &str, position: usize) -> (&'static str, &str) {
     let before = before(input, position);
-    let count = before.chars().count();
-    let from = before
-        .char_indices()
-        .nth(count.saturating_sub(CONTEXT_AMOUNT))
-        .map_or(before.len(), |(offset, _)| offset);
-    let ellipsis = if count > CONTEXT_AMOUNT { "..." } else { "" };
+    let mut units = before.encode_utf16().count();
+    let ellipsis = if units > CONTEXT_AMOUNT { "..." } else { "" };
+    let mut from = 0;
+    for character in before.chars() {
+        if units <= CONTEXT_AMOUNT {
+            break;
+        }
+        units = units.saturating_sub(character.len_utf16());
+        from += character.len_utf8();
+    }
     (ellipsis, before.get(from..).unwrap_or_default())
 }
 
