@@ -1,9 +1,7 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{
-    DirectWidth, MapError, SectionKind, WireContainer, direct_bits, encode_cells,
-};
+use mcrs_minecraft_chunk::{DirectWidth, SectionKind, WireContainer, direct_bits, encode_cells};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_random::QuartPos;
@@ -13,16 +11,14 @@ use mcrs_voxel::BlockPos;
 use mcrs_minecraft_protocol_translation_core::Remap;
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Dimensions, HopContext, Records, SessionState, map_section_updates, read_i32,
-    read_var_int, take,
+    Cursor, Dimensions, HopContext, Records, SECTION_COUNTS_BYTES, SessionState, map_block_states,
+    map_section_updates, read_i32, read_var_int, take,
 };
 use mcrs_minecraft_protocol_translation_core::{Malformed, TranslateError};
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
 
 const QUARTS: usize = NoiseBiomes::ENTRY_COUNT;
-
-const SECTION_COUNTS_BYTES: usize = 4;
 
 const BLOCK_STATE_EVENTS: [i32; 3] = [2001, 2014, 3008];
 
@@ -196,7 +192,7 @@ fn level_chunk(
     let mut section_y = biomes.min_y >> 4;
     while !data.is_empty() {
         sections.extend_from_slice(take(&mut data, SECTION_COUNTS_BYTES)?);
-        block_states(&mut data, &mut sections, states)?;
+        map_block_states(&mut data, &mut sections, states)?;
         let witness = biomes.witness(x, section_y, z, &mut cache);
         section_biomes(
             &mut data,
@@ -256,24 +252,6 @@ fn chunks_biomes(
     }
     out.put(input)?;
     Ok(())
-}
-
-fn block_states(
-    input: &mut &[u8],
-    out: &mut Vec<u8>,
-    states: &Remap,
-) -> Result<(), TranslateError> {
-    let container =
-        WireContainer::read::<Blocks>(input, DirectWidth::Declared).map_err(|_| malformed())?;
-    container
-        .write_mapped(out, |id| {
-            let id = states.map(u32::from(id))?;
-            u16::try_from(id).map_err(|_| TranslateError::Internal)
-        })
-        .map_err(|error| match error {
-            MapError::Map(error) => error,
-            MapError::Container(_) => TranslateError::Internal,
-        })
 }
 
 fn section_biomes(

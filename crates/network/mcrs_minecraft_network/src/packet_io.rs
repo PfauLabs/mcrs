@@ -985,6 +985,7 @@ impl<T: FrameTransform> RawConnection<T> {
         &mut self,
         fault: mcrs_minecraft_protocol::frame::TransformFault,
     ) -> SendError {
+        warn!("the queue ends the session: {fault}");
         let reason = *self.end.get_or_insert(EndReason::Transform(fault));
         self.queue.end(CloseClass::Internal);
         if self.hand_over().sent {

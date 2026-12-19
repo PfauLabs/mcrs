@@ -70,13 +70,6 @@ const FAT_TOWER_BRIDGES: [(Rotation, IVec3); 4] = [
     (Rotation::Clockwise180, IVec3::new(8, -1, 12)),
 ];
 
-pub fn site(
-    ctx: &mut Context<'_, impl SiteWorld>,
-    rng: &mut LegacyRandom,
-) -> Option<(IVec3, Stub)> {
-    ctx.lowest_corner_site(rng)
-}
-
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, site: Site) -> Vec<Piece> {
     let Stub::Rotated(rotation) = site.stub else {
         return Vec::new();

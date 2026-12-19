@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol::frame::{
     CloseClass, FrameTransform, PacketFrame, TransformFault, Translated,
 };
 use mcrs_minecraft_protocol::{ConnectionState, Decode, VarInt};
-use mcrs_minecraft_protocol_translation_core::{Counters, SessionState};
+use mcrs_minecraft_protocol_translation_core::{Counters, SessionState, TranslateError};
 
 use crate::chain;
 use crate::hop::Hop;
@@ -59,10 +59,13 @@ impl Drop for Transform {
     }
 }
 
-fn fault_of(packet: &[u8]) -> TransformFault {
+fn fault_of(packet: &[u8], error: TranslateError) -> TransformFault {
     let mut body = packet;
     let id = VarInt::decode(&mut body).map_or(-1, |id| id.0);
-    TransformFault { id }
+    TransformFault {
+        id,
+        kind: error.into(),
+    }
 }
 
 impl FrameTransform for Transform {
@@ -74,8 +77,12 @@ impl FrameTransform for Transform {
     ) -> Result<Translated, TransformFault> {
         match self {
             Self::Native => Ok(Translated::Unchanged),
-            Self::Translated(hop, session) => chain::up(hop.route(), session, frame, out)
-                .map_err(|_| TransformFault { id: frame.id }),
+            Self::Translated(hop, session) => {
+                chain::up(hop.route(), session, frame, out).map_err(|error| TransformFault {
+                    id: frame.id,
+                    kind: error.into(),
+                })
+            }
         }
     }
 
@@ -87,9 +94,8 @@ impl FrameTransform for Transform {
     ) -> Result<Translated, TransformFault> {
         match self {
             Self::Native => Ok(Translated::Unchanged),
-            Self::Translated(hop, session) => {
-                chain::down(hop.route(), session, packet, records).map_err(|_| fault_of(packet))
-            }
+            Self::Translated(hop, session) => chain::down(hop.route(), session, packet, records)
+                .map_err(|error| fault_of(packet, error)),
         }
     }
 
@@ -103,7 +109,7 @@ impl FrameTransform for Transform {
             Self::Native => Ok(Translated::Unchanged),
             Self::Translated(hop, session) => {
                 { chain::session_down(hop.route(), session, packet, records) }
-                    .map_err(|_| fault_of(packet))
+                    .map_err(|error| fault_of(packet, error))
             }
         }
     }

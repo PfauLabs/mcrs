@@ -1,6 +1,6 @@
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{
-    FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
+    FaultKind, FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
 };
 use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_26_1, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform};
@@ -21,7 +21,10 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
     let mut records = BytesMut::new();
     assert_eq!(
         transform.outbound(&[], &mut records),
-        Err(TransformFault { id: -1 })
+        Err(TransformFault {
+            id: -1,
+            kind: FaultKind::Malformed
+        })
     );
     for id in [
         v777::login_clientbound::LOGIN_FINISHED,
@@ -39,7 +42,8 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
     assert_eq!(
         transform.inbound(&action, &mut Vec::new()),
         Err(TransformFault {
-            id: v777::play_serverbound::PLAYER_ACTION
+            id: v777::play_serverbound::PLAYER_ACTION,
+            kind: FaultKind::Malformed
         })
     );
     assert_eq!(

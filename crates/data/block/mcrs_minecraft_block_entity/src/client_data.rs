@@ -605,13 +605,14 @@ pub fn client_data(
         sent.iter()
             .any(|key| key.name == name && key.rule.sends(tag, phase))
     });
-    if phase == TrialSpawnerPhase::Active {
-        for key in sent {
-            if let Rule::Active(_) = key.rule
-                && saved.get(key.name).is_none()
-            {
-                saved.child_tags.push((key.name.into(), NbtTag::Long(0)));
-            }
+    for key in sent {
+        let tag = match key.rule {
+            Rule::Always(Fill::Compound) => NbtTag::Compound(NbtCompound::new()),
+            Rule::Active(_) if phase == TrialSpawnerPhase::Active => NbtTag::Long(0),
+            _ => continue,
+        };
+        if saved.get(key.name).is_none() {
+            saved.child_tags.push((key.name.into(), tag));
         }
     }
     saved

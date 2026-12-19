@@ -116,6 +116,10 @@ impl Remap {
         i32::try_from(self.map(id)?).map_err(|_| TranslateError::Internal)
     }
 
+    pub fn map_cell(&self, id: u16) -> Result<u16, TranslateError> {
+        u16::try_from(self.map(u32::from(id))?).map_err(|_| TranslateError::Internal)
+    }
+
     fn chain(&self, id: u32) -> Option<u32> {
         let (from, to) = (self.from.index(), self.to.index());
         if from < to {
