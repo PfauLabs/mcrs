@@ -63,7 +63,7 @@
         "console": {
           "output": [
             "The difficulty has been set to Peaceful",
-            "Killed 6 entities",
+            "Killed 8 entities",
             "Created new objective [say_result]",
             "Created new objective [say_success]"
           ],
@@ -96,7 +96,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      6
+                      8
                     ]
                   }
                 ],
@@ -188,7 +188,7 @@
                   {
                     "translate": "commands.kill.success.multiple",
                     "with": [
-                      6
+                      8
                     ]
                   }
                 ],
@@ -730,6 +730,7 @@
       "observed": {
         "console": {
           "output": [
+            "[Not Secure] [Server] stored",
             "#console has 1 [say_result]",
             "#console has 1 [say_success]"
           ]
@@ -742,6 +743,7 @@
       "observed": {
         "console": {
           "output": [
+            "[Not Secure] [Server] ",
             "#empty has 1 [say_result]",
             "#empty has 1 [say_success]"
           ]
@@ -829,7 +831,10 @@
       "id": "console-say",
       "observed": {
         "console": {
-          "output": []
+          "output": [
+            "[Not Secure] [Server] from console",
+            "[Not Secure] [sayplainprobe] as player"
+          ]
         }
       },
       "command_trees": []
