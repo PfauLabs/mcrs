@@ -8,9 +8,7 @@ use mcrs_minecraft_protocol::frame::PacketFrame;
 use mcrs_minecraft_protocol::login::GameProfile;
 use mcrs_minecraft_protocol::login::{ClientboundLoginFinished, OptionFlags};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{
-    Bounded, CompressionThreshold, Decode, Encode, Packet, PacketEncoder,
-};
+use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, Decode, Packet, PacketEncoder};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 use std::borrow::Cow;
 use std::io::{Read, Write};
@@ -23,28 +21,29 @@ pub struct Server {
 }
 
 impl Server {
-    fn accept(listener: &TcpListener) -> anyhow::Result<Self> {
+    pub fn join(listener: &TcpListener) -> anyhow::Result<(Self, PacketFrame)> {
         let (stream, _) = listener.accept()?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
-        Ok(Self {
+        let mut server = Self {
             stream,
             decoder: PacketDecoder::new(),
-        })
-    }
-
-    pub fn join(listener: &TcpListener) -> anyhow::Result<(Self, PacketFrame)> {
-        let mut server = Self::accept(listener)?;
+        };
+        let mut encoder = PacketEncoder::new();
         let _handshake = server.next_frame()?;
         let _hello = server.next_frame()?;
-        server.send(&ClientboundLoginFinished {
-            profile: GameProfile {
-                id: Uuid::nil(),
-                username: Bounded("Steve"),
-                properties: Cow::default(),
+        encoder.append_packet(
+            &ClientboundLoginFinished {
+                profile: GameProfile {
+                    id: Uuid::nil(),
+                    username: Bounded("Steve"),
+                    properties: Cow::default(),
+                },
+                session_id: Uuid::nil(),
+                options: OptionFlags::new(),
             },
-            session_id: Uuid::nil(),
-            options: OptionFlags::new(),
-        })?;
+            CompressionThreshold::default(),
+        )?;
+        server.stream.write_all(&encoder.take())?;
         let _acknowledged = server.next_frame()?;
         let _brand = server.next_frame()?;
         let _mod_list = server.next_frame()?;
@@ -54,7 +53,11 @@ impl Server {
             ConfigurationClientInformation::ID,
             "the configuration starts with the client information"
         );
-        server.send(&ClientboundFinishConfiguration)?;
+        encoder.append_packet(
+            &ClientboundFinishConfiguration,
+            CompressionThreshold::default(),
+        )?;
+        server.stream.write_all(&encoder.take())?;
         Ok((server, information))
     }
 
@@ -74,13 +77,6 @@ impl Server {
                 .context("a read never exceeds the buffer")?;
             self.decoder.queue_bytes(BytesMut::from(bytes));
         }
-    }
-
-    fn send(&mut self, packet: &(impl Encode + Packet)) -> anyhow::Result<()> {
-        let mut encoder = PacketEncoder::new();
-        encoder.append_packet(packet, CompressionThreshold::default())?;
-        self.stream.write_all(&encoder.take())?;
-        Ok(())
     }
 
     pub fn assert_next_information(
