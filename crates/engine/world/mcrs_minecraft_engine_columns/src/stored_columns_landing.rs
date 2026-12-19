@@ -14,9 +14,10 @@ use mcrs_minecraft_engine_section::{
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
+use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnOrigin;
 use crate::column_store::{
-    ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, Produced, ReadFrom,
+    ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, ReadFrom,
 };
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::scheduled_ticks::ScheduledTicks;
@@ -90,6 +91,7 @@ pub(crate) fn land_stored_columns(
     dim: Single<(Entity, &mut SectionIndex, Option<&SectionSimulation>), With<Dimension>>,
     mut random_ticks: Option<ResMut<RandomTickIndex>>,
     mut store: ResMut<ColumnStoreLink>,
+    production: Res<ColumnProduction>,
     mut stages: SectionStages,
     positions: Query<&SectionPos>,
     mut pending_heightmaps: ResMut<PendingColumnHeightmaps>,
@@ -103,7 +105,7 @@ pub(crate) fn land_stored_columns(
     answers.extend(store.outputs());
     for answer in answers.drain(..) {
         if let StoreOutput::Failed { key } = answer {
-            refuse_column(&mut store, key, &mut stages);
+            refuse_column(&mut store, &production, key, &mut stages);
             continue;
         }
         let (column, version) = match &answer {
@@ -137,10 +139,10 @@ pub(crate) fn land_stored_columns(
         let found = found_chunk(answer);
         store.check_written(column);
         let answer = if let Some(chunk) = found {
-            let (kept, landed) = match read.produced {
-                Produced::Yes if read.sections.is_empty() => (Some(chunk), None),
-                Produced::Yes => (Some(chunk.clone()), Some(chunk.chunk)),
-                Produced::No => (None, Some(chunk.chunk)),
+            let (kept, landed) = match production.reads_store(column) {
+                true if read.sections.is_empty() => (Some(chunk), None),
+                true => (Some(chunk.clone()), Some(chunk.chunk)),
+                false => (None, Some(chunk.chunk)),
             };
             if let Some(stored) = landed {
                 let landing = Landing {
@@ -171,7 +173,7 @@ pub(crate) fn land_stored_columns(
             drop_sections(&read, &mut stages);
             Some(FetchedAnswer::Unheld)
         };
-        if read.produced == Produced::Yes
+        if production.reads_store(column)
             && let Some(answer) = answer
         {
             store.push_fetched(column, answer);
@@ -188,7 +190,12 @@ fn found_chunk(answer: ColumnStoreOutput) -> Option<VersionedChunk<StoredColumn>
     }
 }
 
-fn refuse_column(store: &mut ColumnStoreLink, column: ColumnPos, stages: &mut SectionStages) {
+fn refuse_column(
+    store: &mut ColumnStoreLink,
+    production: &ColumnProduction,
+    column: ColumnPos,
+    stages: &mut SectionStages,
+) {
     if store
         .read_of(column)
         .is_none_or(|read| read.from != ReadFrom::Generation)
@@ -207,7 +214,7 @@ fn refuse_column(store: &mut ColumnStoreLink, column: ColumnPos, stages: &mut Se
     });
     store.check_written(column);
     store.refuse(column, read.sections);
-    if read.produced == Produced::Yes {
+    if production.reads_store(column) {
         store.push_fetched(column, FetchedAnswer::Unheld);
     }
 }
@@ -452,6 +459,7 @@ pub(crate) mod tests {
             },
         }]);
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world.run_system_once(reconcile_columns).unwrap();
         world.run_system_once(attach_column_facts).unwrap();
@@ -518,6 +526,7 @@ pub(crate) mod tests {
         }
         store.receive(vec![StoreOutput::Missing { key: column }]);
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         world.run_system_once(land_stored_columns).unwrap();
         world
             .resource_mut::<ColumnStoreLink>()
@@ -585,6 +594,7 @@ pub(crate) mod tests {
         let mut store = ColumnStoreLink::default();
         store.generate_through_world();
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
 
         move_section(&mut world, first, SectionStage::Loading);
         world
@@ -675,6 +685,7 @@ pub(crate) mod tests {
             .collect();
         world.entity_mut(dim).insert((Dimension, index));
         world.insert_resource(store);
+        world.init_resource::<ColumnProduction>();
         let mut stored = empty_column();
         stored.sections = vec![StoredSection::new(
             mcrs_minecraft_chunk::ChunkBlocks::new(

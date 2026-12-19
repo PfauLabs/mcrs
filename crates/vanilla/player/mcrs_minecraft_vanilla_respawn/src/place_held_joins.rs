@@ -1,7 +1,8 @@
 use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::query::With;
 use bevy_ecs::system::{Local, Query, Res, ResMut};
 use mcrs_minecraft_engine_channel::HeldJoins;
-use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, ColumnTicket};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
@@ -18,7 +19,8 @@ pub(crate) fn place_held_joins(
     mut spawns: MessageWriter<InboundPlayerSpawn>,
     mut despawns: MessageReader<InboundPlayerDespawn>,
     mut tickets: Local<Option<SpawnColumns>>,
-    mut loading: Query<&mut ColumnLoading>,
+    loading: Query<(), With<ColumnLoading>>,
+    mut column_tickets: MessageWriter<ColumnTicket>,
     store: Option<Res<ColumnStoreLink>>,
     site: SpawnSite,
 ) {
@@ -38,18 +40,12 @@ pub(crate) fn place_held_joins(
         }
     }
     let wanted = (!held.0.is_empty()).then(|| site.join_columns());
-    if *tickets != wanted
-        && let Ok(mut loading) = loading.single_mut()
-    {
+    if *tickets != wanted && loading.single().is_ok() {
         if let Some(old) = *tickets {
-            for column in old.columns() {
-                loading.remove_ticket(column);
-            }
+            column_tickets.write_batch(old.columns().map(ColumnTicket::lower));
         }
         if let Some(new) = wanted {
-            for column in new.columns() {
-                loading.add_ticket(column);
-            }
+            column_tickets.write_batch(new.columns().map(ColumnTicket::raise));
         }
         *tickets = wanted;
     }

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use bevy_ecs::message::MessageReader;
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Component, Local, Query, Res, ResMut};
 use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
 use mcrs_minecraft_engine_bus::PlayerView;
@@ -13,6 +13,7 @@ use mcrs_voxel::ColumnPos;
 use crate::column_production::{ColumnProduction, Lights};
 use crate::column_snapshot::ColumnSnapshots;
 use crate::column_store::ColumnStoreLink;
+use crate::column_unproduced::ColumnUnproduced;
 
 pub trait HeldColumns: Component {
     fn holds(&self, column: ColumnPos) -> bool;
@@ -61,6 +62,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
     sent_views: Query<&SentChunkView>,
     mut placed: MessageReader<BlockPlaced>,
     light_gated: Option<Res<LightGated>>,
+    mut unproduced: MessageWriter<ColumnUnproduced>,
     mut pending: Local<Vec<ColumnPos>>,
     mut views: Local<Vec<ChunkTrackingView>>,
 ) {
@@ -88,6 +90,7 @@ pub(crate) fn advance_production<H: HeldColumns>(
     production.take_snapshots(dim_row, &snapshots, store, lights, &mut pending);
     production.take_light(loading, store);
     production.move_wanted(loading, store, lights, &mut pending);
+    unproduced.write_batch(production.take_dropped().map(ColumnUnproduced));
     let production = &*production;
     store.release_written(|column| {
         loading.is_some_and(|loading| loading.is_column_loaded(column)) || production.holds(column)
@@ -142,6 +145,7 @@ mod tests {
             }
             let mut world = World::new();
             MessageRegistry::register_message::<BlockPlaced>(&mut world);
+            MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
             MessageRegistry::register_message::<SectionStageChanged>(&mut world);
             world.init_resource::<PendingColumnHeightmaps>();
             world.init_resource::<PendingColumnFacts>();
@@ -201,6 +205,7 @@ mod tests {
         production.want(waiting, &store);
         let mut world = World::new();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
@@ -262,6 +267,7 @@ mod tests {
         production.want(waiting, &store);
         let mut world = World::new();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
+        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
         MessageRegistry::register_message::<SectionStageChanged>(&mut world);
         world.init_resource::<PendingColumnHeightmaps>();
         world.init_resource::<PendingColumnFacts>();
@@ -319,8 +325,8 @@ mod tests {
         let column = ColumnPos::new(0, 0);
         let mut world = World::new();
         MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        let mut loading = ColumnLoading::bounded(0..=0);
-        loading.add_ticket(column);
+        MessageRegistry::register_message::<ColumnUnproduced>(&mut world);
+        let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
         world.spawn((
             loading,
             ColumnIndex::default(),

@@ -17,7 +17,7 @@ use mcrs_engine_link::Placement;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKind;
 use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle};
-use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LOADING_RINGS};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnTicket, LOADING_RINGS};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStage};
@@ -236,15 +236,9 @@ fn main() {
     let tickets = square(args.offset, args.side);
     let columns = square(args.offset - LOADING_RINGS, args.side + 2 * LOADING_RINGS);
     let world = cell(&mut app, label);
-    let dim = dimension_of(world);
-    let mut loading = world
-        .get_mut::<ColumnLoading>(dim)
-        .expect("the dimension loads columns");
     let cpu_started = process_cpu();
     let started = Instant::now();
-    for &column in &tickets {
-        loading.add_ticket(column);
-    }
+    world.write_message_batch(tickets.iter().copied().map(ColumnTicket::raise));
 
     let mut pending = columns.clone();
     let mut ticks = 0u64;

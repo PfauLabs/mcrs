@@ -460,9 +460,7 @@ mod tests {
         );
 
         app.world_mut()
-            .get_mut::<ColumnLoading>(dim)
-            .expect("column loading")
-            .add_ticket(ColumnPos::new(0, 0));
+            .write_message(crate::ColumnTicket::raise(ColumnPos::new(0, 0)));
         app.world_mut().run_schedule(FixedUpdate);
         assert_eq!(
             markers(&app, SectionPos::new(1, 0, 1), dim),

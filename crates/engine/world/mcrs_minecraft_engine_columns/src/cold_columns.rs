@@ -1,11 +1,14 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Query, Res, ResMut};
+use bevy_ecs::prelude::{Commands, Component, Has, Query, Res, ResMut, Single};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, ColumnLoading, LightGated};
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnCoverage, ColumnLightSettled, ColumnLoading, CoverageChange, LightGated,
+};
 use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
+use mcrs_voxel::ColumnPos;
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
@@ -70,31 +73,34 @@ enum Origin {
     Generated,
 }
 
-pub fn columns_cooling(dims: Query<&ColumnLoading>) -> bool {
-    dims.iter().any(|loading| !loading.cooling().is_empty())
+fn cooled<'a>(
+    coverage: &'a mut MessageReader<ColumnCoverage>,
+    loading: &'a ColumnLoading,
+) -> impl Iterator<Item = ColumnPos> + 'a {
+    coverage
+        .read()
+        .filter(|change| change.change == CoverageChange::Left)
+        .map(|change| change.column)
+        .filter(|&column| !loading.is_column_loaded(column))
 }
 
-pub(crate) fn report_cold_columns(dims: Query<&ColumnLoading>, mut store: ResMut<ColumnStoreLink>) {
-    for loading in &dims {
-        for &column in loading.cooling() {
-            if loading.is_column_loaded(column) {
-                continue;
-            }
-            store.check_written(column);
-        }
+pub(crate) fn report_cold_columns(
+    mut coverage: MessageReader<ColumnCoverage>,
+    loading: Option<Single<&ColumnLoading>>,
+    mut store: ResMut<ColumnStoreLink>,
+) {
+    let Some(loading) = loading else {
+        coverage.clear();
+        return;
+    };
+    for column in cooled(&mut coverage, &loading) {
+        store.check_written(column);
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "each snapshot is built only for a column that cools in this tick, and it moves into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(8))]
 pub(crate) fn write_cold_columns(
-    dims: Query<(&ColumnLoading, &ColumnIndex)>,
+    mut coverage: MessageReader<ColumnCoverage>,
+    dims: Option<Single<(&ColumnLoading, &ColumnIndex)>>,
     columns: Query<ColumnMarks>,
     marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
@@ -104,36 +110,36 @@ pub(crate) fn write_cold_columns(
     time: Res<GameTime>,
 ) {
     let now = GameTick(time.0);
-    for (loading, index) in &dims {
-        for &column in loading.cooling() {
-            if loading.is_column_loaded(column) {
-                continue;
-            }
-            let Some(slot) = index.get(&column) else {
-                continue;
-            };
-            let Ok((column_sections, light_final)) = columns.get(slot.entity) else {
-                continue;
-            };
-            let Some(rows) = section_rows(column_sections) else {
-                continue;
-            };
-            let taken = scheduled
-                .as_deref_mut()
-                .map(|scheduled| scheduled.take_column(column, rows, now));
-            let Some(origin) = origin(column_sections, &marks) else {
-                continue;
-            };
-            let unlit = light_gated.is_some() && !light_final;
-            let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
-            match origin {
-                Origin::Unchanged if !ticks_changed => continue,
-                Origin::Generated if unlit && !ticks_changed => continue,
-                Origin::Unchanged | Origin::Generated | Origin::Kept => {}
-            }
-            if let Some(stored) = snapshots.take_unlit(slot.entity) {
-                store.put(column, restamp(stored, taken, now));
-            }
+    let Some(dims) = dims else {
+        coverage.clear();
+        return;
+    };
+    let (loading, index) = dims.into_inner();
+    for column in cooled(&mut coverage, loading) {
+        let Some(slot) = index.get(&column) else {
+            continue;
+        };
+        let Ok((column_sections, light_final)) = columns.get(slot.entity) else {
+            continue;
+        };
+        let Some(rows) = section_rows(column_sections) else {
+            continue;
+        };
+        let taken = scheduled
+            .as_deref_mut()
+            .map(|scheduled| scheduled.take_column(column, rows, now));
+        let Some(origin) = origin(column_sections, &marks) else {
+            continue;
+        };
+        let unlit = light_gated.is_some() && !light_final;
+        let ticks_changed = taken.as_ref().is_some_and(|taken| taken.changed);
+        match origin {
+            Origin::Unchanged if !ticks_changed => continue,
+            Origin::Generated if unlit && !ticks_changed => continue,
+            Origin::Unchanged | Origin::Generated | Origin::Kept => {}
+        }
+        if let Some(stored) = snapshots.take_unlit(slot.entity) {
+            store.put(column, restamp(stored, taken, now));
         }
     }
 }
@@ -359,8 +365,7 @@ mod tests {
             );
             let column = ColumnPos::new(0, 0);
             let entity = app.world_mut().spawn(ColumnSections::new(0, 1)).id();
-            let mut loading = ColumnLoading::bounded(0..=0);
-            loading.add_ticket(column);
+            let loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
             let mut index = ColumnIndex::default();
             index.insert(column, ColumnSlot { entity });
             app.world_mut().spawn((loading, index));

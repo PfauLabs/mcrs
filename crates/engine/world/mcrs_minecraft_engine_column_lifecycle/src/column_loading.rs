@@ -6,6 +6,7 @@ use indexmap::IndexSet;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxBuildHasher, FxHashSet};
 
+use crate::column_ticket::{ColumnCoverage, CoverageChange};
 use crate::coverage::Coverage;
 use crate::pending_spawn::PendingSpawn;
 
@@ -18,7 +19,6 @@ pub struct ColumnLoading {
     section_y: RangeInclusive<i32>,
     pending_spawn: IndexSet<SectionPos, FxBuildHasher>,
     pending_release: FxHashSet<SectionPos>,
-    cooling: Vec<ColumnPos>,
 }
 
 impl ColumnLoading {
@@ -29,21 +29,35 @@ impl ColumnLoading {
             section_y,
             pending_spawn: IndexSet::default(),
             pending_release: FxHashSet::default(),
-            cooling: Vec::new(),
         }
     }
 
-    pub fn add_ticket(&mut self, column: ColumnPos) {
+    #[must_use]
+    pub fn with_tickets(mut self, columns: impl IntoIterator<Item = ColumnPos>) -> Self {
+        for column in columns {
+            self.add_ticket(column, |_| {});
+        }
+        self
+    }
+
+    pub(crate) fn add_ticket(
+        &mut self,
+        column: ColumnPos,
+        mut coverage: impl FnMut(ColumnCoverage),
+    ) {
         let Self {
             tickets,
             covered,
             section_y,
             pending_spawn,
             pending_release,
-            ..
         } = self;
         tickets.raise(once(column), |column| {
             covered.raise(column.square(LOADING_RINGS), |loaded| {
+                coverage(ColumnCoverage {
+                    column: loaded,
+                    change: CoverageChange::Entered,
+                });
                 for pos in sections_of(loaded, section_y) {
                     pending_release.remove(&pos);
                     pending_spawn.insert(pos);
@@ -52,14 +66,17 @@ impl ColumnLoading {
         });
     }
 
-    pub fn remove_ticket(&mut self, column: ColumnPos) {
+    pub(crate) fn remove_ticket(
+        &mut self,
+        column: ColumnPos,
+        mut coverage: impl FnMut(ColumnCoverage),
+    ) {
         let Self {
             tickets,
             covered,
             section_y,
             pending_spawn,
             pending_release,
-            cooling,
         } = self;
         tickets.lower(
             once(column),
@@ -67,7 +84,10 @@ impl ColumnLoading {
                 covered.lower(
                     ticket.square(LOADING_RINGS),
                     |unloaded| {
-                        cooling.push(unloaded);
+                        coverage(ColumnCoverage {
+                            column: unloaded,
+                            change: CoverageChange::Left,
+                        });
                         for pos in sections_of(unloaded, section_y) {
                             pending_spawn.swap_remove(&pos);
                             pending_release.insert(pos);
@@ -98,10 +118,6 @@ impl ColumnLoading {
         column
             .square(LOADING_RINGS - 1)
             .any(|near| self.tickets.contains(near))
-    }
-
-    pub fn cooling(&self) -> &[ColumnPos] {
-        &self.cooling
     }
 
     pub fn is_loaded(&self, pos: SectionPos) -> bool {
@@ -142,15 +158,10 @@ impl ColumnLoading {
     }
 
     pub(crate) fn has_release_work(&self) -> bool {
-        !self.cooling.is_empty() || !self.pending_release.is_empty()
+        !self.pending_release.is_empty()
     }
 
-    pub(crate) fn pending_releases(&self) -> usize {
-        self.pending_release.len()
-    }
-
-    pub fn cool_and_release(&mut self, mut keep: impl FnMut(SectionPos) -> bool) {
-        self.cooling.clear();
+    pub(crate) fn release(&mut self, mut keep: impl FnMut(SectionPos) -> bool) {
         let Self {
             covered,
             section_y,

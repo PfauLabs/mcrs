@@ -1,4 +1,5 @@
 mod column_loading;
+mod column_ticket;
 mod coverage;
 mod light_gate;
 mod pending_spawn;
@@ -7,6 +8,9 @@ mod ticket;
 mod trace;
 
 pub use column_loading::{ColumnLoading, LOADING_RINGS};
+pub use column_ticket::{
+    ColumnCoverage, ColumnTicket, ColumnTicketSet, CoverageChange, TicketChange,
+};
 pub use coverage::Coverage;
 pub use light_gate::ColumnAwaitsLight;
 pub use light_gate::ColumnLightGate;

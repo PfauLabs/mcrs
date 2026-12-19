@@ -4,7 +4,7 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{ColumnCoordinates, ColumnPosArgument};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
-use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, ColumnTicket};
 use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -191,7 +191,8 @@ pub(crate) fn run(
     In(call): In<Call<Branch, ForceloadCommand>>,
     context: VanillaContext,
     mut forced: ResMut<ForcedColumns>,
-    mut loading: Query<&mut ColumnLoading>,
+    loading: Query<(), With<ColumnLoading>>,
+    mut tickets: MessageWriter<ColumnTicket>,
     mut output: CommandOutput,
 ) -> CommandResult {
     let command = call.command;
@@ -215,10 +216,8 @@ pub(crate) fn run(
         Branch::Add => (Change::Add, command.add_from, command.add_to),
         Branch::Remove => (Change::Remove, command.remove_from, command.remove_to),
         Branch::RemoveAll => {
-            let mut loading = loading.single_mut().map_err(|_| CommandFailure::failed())?;
-            for column in forced.take() {
-                loading.remove_ticket(column);
-            }
+            loading.single().map_err(|_| CommandFailure::failed())?;
+            tickets.write_batch(forced.take().map(ColumnTicket::lower));
             output.success(
                 &call.invocation,
                 Text::translate_args("commands.forceload.removed.all", vec![dimension]),
@@ -253,8 +252,8 @@ pub(crate) fn run(
     let to = block_of(to)?.unwrap_or(from);
     let range = ColumnRange::new(from, to)?;
     range.check()?;
-    let mut loading = loading.single_mut().map_err(|_| CommandFailure::failed())?;
-    let (changed, last) = change_range(&mut forced, &mut loading, range, change);
+    loading.single().map_err(|_| CommandFailure::failed())?;
+    let (changed, last) = change_range(&mut forced, &mut tickets, range, change);
     let message = range_message(change, changed, last, range, dimension)?;
     output.success(&call.invocation, message, Feedback::SourceAndOperators);
     Ok(changed)
@@ -287,7 +286,7 @@ fn list_message(forced: &ForcedColumns, dimension: TranslateArg) -> (Text, i32) 
 
 fn change_range(
     forced: &mut ForcedColumns,
-    loading: &mut ColumnLoading,
+    tickets: &mut MessageWriter<ColumnTicket>,
     range: ColumnRange,
     change: Change,
 ) -> (i32, ColumnPos) {
@@ -301,10 +300,10 @@ fn change_range(
         if !marked {
             continue;
         }
-        match change {
-            Change::Add => loading.add_ticket(column),
-            Change::Remove => loading.remove_ticket(column),
-        }
+        tickets.write(match change {
+            Change::Add => ColumnTicket::raise(column),
+            Change::Remove => ColumnTicket::lower(column),
+        });
         changed = changed.saturating_add(1);
         last = column;
     }

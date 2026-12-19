@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use crate::column_loading::ColumnLoading;
+use crate::column_ticket::{ColumnCoverage, ColumnTicket, ColumnTicketSet, TicketChange};
 use crate::pending_spawn::PendingSpawn;
 use crate::simulation::{
     SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
@@ -32,6 +33,8 @@ pub struct SectionEntitySet;
 impl Plugin for TicketPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<SectionStageChanged>();
+        app.add_message::<ColumnTicket>();
+        app.add_message::<ColumnCoverage>();
         app.init_resource::<Condemned>();
         app.init_resource::<SimulationDistance>();
         app.add_observer(raise_simulation_ticket);
@@ -39,10 +42,19 @@ impl Plugin for TicketPlugin {
         app.configure_sets(
             FixedUpdate,
             (
+                ColumnTicketSet
+                    .in_set(TickSet::Project)
+                    .before(ChunkSpawnSet),
                 ChunkSpawnSet.in_set(TickSet::Project),
                 SectionEntitySet.in_set(ChunkSpawnSet),
                 ColumnCoolSet.in_set(SectionEntitySet),
             ),
+        );
+        app.add_systems(
+            FixedUpdate,
+            apply_column_tickets
+                .run_if(on_message::<ColumnTicket>)
+                .in_set(ColumnTicketSet),
         );
         app.add_systems(
             FixedUpdate,
@@ -68,6 +80,26 @@ impl Plugin for TicketPlugin {
     }
 }
 
+fn apply_column_tickets(
+    mut tickets: MessageReader<ColumnTicket>,
+    loading: Option<Single<&mut ColumnLoading>>,
+    mut coverage: MessageWriter<ColumnCoverage>,
+) {
+    let Some(mut loading) = loading else {
+        tickets.clear();
+        return;
+    };
+    for ticket in tickets.read() {
+        let changed = |change| {
+            coverage.write(change);
+        };
+        match ticket.change {
+            TicketChange::Raise => loading.add_ticket(ticket.column, changed),
+            TicketChange::Lower => loading.remove_ticket(ticket.column, changed),
+        }
+    }
+}
+
 fn release_sections(
     mut dims: Populated<(&mut ColumnLoading, &SectionIndex)>,
     mut stages: SectionStages,
@@ -76,9 +108,7 @@ fn release_sections(
         if !loading.has_release_work() {
             continue;
         }
-        let cooled = !loading.cooling().is_empty();
-        let before = loading.pending_releases();
-        loading.bypass_change_detection().cool_and_release(|pos| {
+        loading.release(|pos| {
             let Some(section) = section_index.get(pos) else {
                 return false;
             };
@@ -88,9 +118,6 @@ fn release_sections(
             stages.set(section, SectionStage::Unloading);
             false
         });
-        if cooled || loading.pending_releases() != before {
-            loading.set_changed();
-        }
     }
 }
 
@@ -229,12 +256,6 @@ mod tests {
         (app, dim)
     }
 
-    fn loading(app: &mut App, dim: Entity) -> Mut<'_, ColumnLoading> {
-        app.world_mut()
-            .get_mut::<ColumnLoading>(dim)
-            .expect("column loading")
-    }
-
     fn section_index(app: &App, dim: Entity) -> &SectionIndex {
         app.world().get::<SectionIndex>(dim).expect("section index")
     }
@@ -272,7 +293,8 @@ mod tests {
     #[test]
     fn a_loading_ticket_loads_every_section_of_its_column_and_two_rings_past_it() {
         let (mut app, dim) = app_with_dimension(-1..=1);
-        loading(&mut app, dim).add_ticket(ColumnPos::new(0, 0));
+        app.world_mut()
+            .write_message(ColumnTicket::raise(ColumnPos::new(0, 0)));
 
         app.world_mut().run_schedule(FixedUpdate);
 
@@ -294,10 +316,10 @@ mod tests {
     fn letting_go_of_a_ticket_takes_every_section_it_loaded() {
         let (mut app, dim) = app_with_dimension(-1..=1);
         let column = ColumnPos::new(0, 0);
-        loading(&mut app, dim).add_ticket(column);
+        app.world_mut().write_message(ColumnTicket::raise(column));
         app.world_mut().run_schedule(FixedUpdate);
 
-        loading(&mut app, dim).remove_ticket(column);
+        app.world_mut().write_message(ColumnTicket::lower(column));
         app.world_mut().run_schedule(FixedUpdate);
 
         assert!(section_index(&app, dim).is_empty());
@@ -307,9 +329,9 @@ mod tests {
     fn a_settled_dimension_leaves_its_column_loading_unchanged() {
         let (mut app, dim) = app_with_dimension(0..=0);
         let column = ColumnPos::new(0, 0);
-        loading(&mut app, dim).add_ticket(column);
+        app.world_mut().write_message(ColumnTicket::raise(column));
         app.world_mut().run_schedule(FixedUpdate);
-        loading(&mut app, dim).remove_ticket(column);
+        app.world_mut().write_message(ColumnTicket::lower(column));
         app.world_mut().run_schedule(FixedUpdate);
         app.world_mut().run_schedule(FixedUpdate);
         let settled = app
@@ -338,13 +360,13 @@ mod tests {
         let mut loading = ColumnLoading::bounded(0..=0);
         let column = ColumnPos::new(0, 0);
         let pos = SectionPos::new(0, 0, 0);
-        loading.add_ticket(column);
-        loading.add_ticket(column);
+        loading.add_ticket(column, |_| {});
+        loading.add_ticket(column, |_| {});
 
-        loading.remove_ticket(column);
+        loading.remove_ticket(column, |_| {});
         assert!(loading.is_loaded(pos));
 
-        loading.remove_ticket(column);
+        loading.remove_ticket(column, |_| {});
         assert!(!loading.is_loaded(pos));
     }
 
@@ -356,9 +378,11 @@ mod tests {
 
         let far_columns = (MAX_SPAWNS_PER_TICK / 25) as i32 + 1;
         for x in 0..far_columns {
-            loading(&mut app, dim).add_ticket(ColumnPos::new(1000 + 5 * x, 0));
+            app.world_mut()
+                .write_message(ColumnTicket::raise(ColumnPos::new(1000 + 5 * x, 0)));
         }
-        loading(&mut app, dim).add_ticket(ColumnPos::new(0, 0));
+        app.world_mut()
+            .write_message(ColumnTicket::raise(ColumnPos::new(0, 0)));
 
         app.world_mut().run_schedule(FixedUpdate);
 
@@ -379,7 +403,8 @@ mod tests {
         let (mut app, dim) = app_with_dimension(0..=0);
         let pos = SectionPos::new(0, 0, 0);
         let dying = condemned_section(&mut app, dim, pos, true);
-        loading(&mut app, dim).add_ticket(ColumnPos::new(0, 0));
+        app.world_mut()
+            .write_message(ColumnTicket::raise(ColumnPos::new(0, 0)));
 
         app.world_mut().run_schedule(FixedUpdate);
 
@@ -411,7 +436,8 @@ mod tests {
         let (mut app, dim) = app_with_dimension(0..=0);
         let pos = SectionPos::new(0, 0, 0);
         let dying = condemned_section(&mut app, dim, pos, false);
-        loading(&mut app, dim).add_ticket(ColumnPos::new(0, 0));
+        app.world_mut()
+            .write_message(ColumnTicket::raise(ColumnPos::new(0, 0)));
 
         app.world_mut().run_schedule(FixedUpdate);
 
@@ -430,7 +456,8 @@ mod tests {
         app.world_mut().run_schedule(FixedUpdate);
         assert!(app.world().get_entity(dying).is_err());
 
-        loading(&mut app, dim).add_ticket(ColumnPos::new(0, 0));
+        app.world_mut()
+            .write_message(ColumnTicket::raise(ColumnPos::new(0, 0)));
         app.world_mut().run_schedule(FixedUpdate);
         let respawned = section_index(&app, dim)
             .get(pos)
