@@ -164,6 +164,47 @@
       }
     },
     {
+      "id": "order.setup",
+      "console": {
+        "lines": [
+          "clear @a"
+        ]
+      }
+    },
+    {
+      "id": "order-item-overstacked",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "item replace entity @s hotbar.8 with diamond_sword[max_stack_size=16] 17"
+      }
+    },
+    {
+      "id": "order-item-malformed",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "item replace entity @s hotbar.8 with diamond_sword[max_stack_size=16] 1"
+      }
+    },
+    {
+      "id": "order-give",
+      "command": {
+        "client": "givecheckalpha",
+        "line": "give @s diamond_sword[max_stack_size=16] 17"
+      }
+    },
+    {
+      "id": "normal-form",
+      "console": {
+        "lines": [
+          "item replace entity givecheckalpha hotbar.0 with stone[!food]",
+          "item replace entity givecheckalpha hotbar.1 with stone[max_stack_size=64]",
+          "item replace entity givecheckalpha hotbar.2 with apple[!food]",
+          "item replace entity givecheckalpha hotbar.3 with apple[max_stack_size=16]",
+          "data get entity givecheckalpha Inventory"
+        ]
+      }
+    },
+    {
       "id": "statistic.setup",
       "console": {
         "lines": [

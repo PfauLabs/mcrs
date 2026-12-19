@@ -545,6 +545,9 @@ variant for SNBT. In SNBT, the saved stack is the same map in the syntax of `snb
 
 ### 6.2 The command form
 
+This section is the complete specification of the command argument type `minecraft:item_stack`.
+The item predicate form of the argument type `minecraft:item_predicate` is not in this section.
+
 **STK-CMD-001** (`source_suggested_black_box_confirmed`, client agreement). The command form
 states an item and a component patch. It has no count and no form for the empty stack. Its
 grammar is:
@@ -558,9 +561,26 @@ entry    = type "=" value | "!" type
 SNBT of the saved form of the component, as `snbt.md` states it. Whitespace can occur before and
 after each `entry`, `=` and `,`.
 
+The argument type `minecraft:item_stack` reads one command form from the cursor:
+
+1. Read `item` as an identifier (`argument-resource.md`, ARG-RES-001).
+2. When the next character is `[`, read the patch. Else the form ends after `item`.
+3. The cursor stays after the form. The command parser then expects a separator or the end
+   (`command-parser.md`, CMD-PARSE-003).
+
+The node of the argument in the commands packet has no properties and no suggestion type
+(`command-give.md`, CMD-GIVE-001). The client makes the suggestions from its own registries. The
+server sends no suggestion data for this argument.
+
 **STK-CMD-002** (`source_suggested_black_box_confirmed`, client agreement). An identifier without a namespace gets the
 namespace `minecraft`. A `type "=" value` entry is a value entry. A `"!" type` entry is a removal
 entry.
+
+The reader of `value` starts after the whitespace that follows `=`. It reads one tag, as
+`snbt.md`, SNBT-ARG-001, states it. The cursor stays after the tag. The tag is then decoded with
+the saved form of the component type and the registries of the server. A component type of the
+form is a component type that has a saved form. A type without a saved form, for example
+`minecraft:creative_slot_lock` or `minecraft:map_post_processing`, is an unknown type.
 
 **STK-CMD-003** (`source_suggested_black_box_confirmed`, client agreement). The brackets and the
 `,` obey these rules:
@@ -581,26 +601,62 @@ The `give` command and the `item replace … with` command read the form with th
 `command-give.md`, CMD-GIVE-014, has the table of the texts, the errors and the positions.
 
 **STK-CMD-004** (`source_suggested_black_box_confirmed`, client agreement). The parser gives these errors. Each error
-is a translation key of the game.
+is a translation key of the game. The parse stops at the first error, from left to right.
 
-| Condition | Translation key |
-|-----------|-----------------|
-| the identifier does not name an item | `argument.item.id.invalid` |
-| no component type is at the position of `type` | `arguments.item.component.expected` |
-| `type` does not name a component type, or names a type that is not a saved type | `arguments.item.component.unknown` |
-| one component type occurs in two entries, of each kind | `arguments.item.component.repeated` |
-| `value` is not a valid saved form of the component | `arguments.item.component.malformed` |
+| Condition | Translation key | Arguments | Position |
+|-----------|-----------------|-----------|----------|
+| the identifier does not name an item | `argument.item.id.invalid` | the identifier | before the identifier |
+| the input ends after `[` and whitespace, after `!`, or after `,` and optional whitespace | `arguments.item.component.expected` | none | the end |
+| `type` does not name a component type of the form | `arguments.item.component.unknown` | the identifier | before the identifier |
+| one component type occurs in two entries, of each kind | `arguments.item.component.repeated` | the identifier of the type | none |
+| the tag of `value` does not decode | `arguments.item.component.malformed` | the identifier of the type, and a message | before `value` |
+| a `=` or a `]` is missing, also when the input ends directly after `[` | `parsing.expected` | the missing character | as `command-give.md`, CMD-GIVE-014, shows |
+| the text of `value` is not a valid tag | the error of `snbt.md` | as `snbt.md` states | as `snbt.md` states |
 
+An error with a position is a parse error with a context (`commands-packet.md`, CMDP-EXEC-003).
+The error `arguments.item.component.repeated` has no context, so it gives one red message. The
+text of the message of `arguments.item.component.malformed` is of the kind unspecified.
 
-**STK-CMD-005** (`source_suggested`, semantic). The component patch of the result is in normal
-form (STK-PAT-005).
+**STK-CMD-005** (`source_suggested_black_box_confirmed`, semantic). The component patch of the
+result is in normal form (STK-PAT-005). Thus a patch entry that the prototype already gives is
+dropped:
 
-**STK-CMD-006** (`source_suggested`, semantic). A command that makes a stack of count `n` from the
-command form does these checks, in this order:
+| Text | Patch of the result |
+|------|---------------------|
+| `stone[!food]` | empty: stone has no `minecraft:food` |
+| `stone[max_stack_size=64]` | empty: 64 is the value of the prototype |
+| `apple[!food]` | the removal entry `minecraft:food` |
+| `apple[max_stack_size=16]` | the value entry `minecraft:max_stack_size` 16 |
+
+Provenance: `give_checks.json`, step `normal-form`. The item text of each result (CMD-GIVE-013)
+shows the same patch in its hover.
+
+**STK-CMD-006** (`source_suggested_black_box_confirmed`, semantic). A command that makes a stack
+of count `n` from the command form does these checks, in this order:
 
 1. If `n` is larger than the maximum stack size of the result, the error is
-   `arguments.item.overstacked`.
-2. If strict validation rejects the result, the error is `arguments.item.malformed`.
+   `arguments.item.overstacked`. Its arguments are the identifier of the item and the maximum
+   stack size.
+2. If strict validation (STK-VAL-001) rejects the result, the error is
+   `arguments.item.malformed`. Its argument is a message of the kind unspecified.
+
+These errors come when the command runs, not when the parser reads the line. They have no context
+(`commands-packet.md`, CMDP-EXEC-004). The command gives `n`:
+
+- `item replace … with` gives its argument `count` (`command-item.md`, CMD-ITEM-014);
+- `give` gives 1 for each stack that is not empty (`command-give.md`, CMD-GIVE-004). Thus `give`
+  never gives `arguments.item.overstacked`.
+
+Examples, from a player:
+
+| Command | Result |
+|---------|--------|
+| `item replace entity @s hotbar.8 with diamond_sword[max_stack_size=16] 17` | `arguments.item.overstacked` with `minecraft:diamond_sword` and 16 |
+| `item replace entity @s hotbar.8 with diamond_sword[max_stack_size=16] 1` | `arguments.item.malformed` |
+| `give @s diamond_sword[max_stack_size=16] 17` | `arguments.item.malformed` |
+
+Provenance: `give_checks.json`, steps `order-item-overstacked`, `order-item-malformed` and
+`order-give`.
 
 **STK-CMD-007** (`source_suggested_black_box_confirmed`, semantic). The item `minecraft:air` is a
 valid `item` of the command form. The parser reads its patch with the rules of STK-CMD-001 to
@@ -620,11 +676,16 @@ stack:
 
 `command-give.md`, CMD-GIVE-007, states what `give` does with the empty stack.
 
+**STK-CMD-008** (`black_box_confirmed`, semantic). A message of a command that names a stack of
+the command form shows the item text of `command-give.md`, CMD-GIVE-013. The hover of the item
+text has the patch of STK-CMD-005. `give` and `item` use this item text.
+
 Provenance of STK-CMD-001 to STK-CMD-004 and STK-CMD-007: the probe scenario
 `give_item_form.json`. Its steps cover each row of CMD-GIVE-014 for `give`. The steps
 `item-comma-before-close` and `item-comma-at-end` give the same results for `item replace`. The
 step `empty-patch` accepts `stone[]`. The step `air-form` runs the rows of the table of
-STK-CMD-007 from the console.
+STK-CMD-007 from the console. The position of `arguments.item.component.malformed` and the
+absence of suggestion data are `source_suggested`.
 
 
 ### 6.3 The wire stack
@@ -995,10 +1056,24 @@ number is the kind that the saved form of the component type states. A small val
 change the kind. For example, `minecraft:max_stack_size` is an int node, and a boolean field is a
 boolean node.
 
-**STK-HSH-008** (`unresolved`, client agreement). The hash of a component whose type is not a
-saved type is not decided. The reference server cannot compute that hash. A match against a stack
-with such a value entry gives an internal error in the reference server. What the client sends is
-not known. See open question Q4.
+**STK-HSH-008** (`source_suggested`, client agreement). A component whose type is not a saved
+type has no hash. For example, `minecraft:map_post_processing` and
+`minecraft:creative_slot_lock` have no hash.
+
+1. **Server.** Condition 5 of STK-HSH-003 can need the hash of such a component. This occurs when
+   conditions 1 to 4 are true, and the hashed stack has a value entry with the type id of that
+   component. Then the server closes the connection with the reason `disconnect.packetError`.
+   The order in which the server checks the value entries of condition 5 is unspecified. When
+   another value entry has a different hash, the result is either this close or no match.
+2. **Client.** The vanilla client fails with an error when it must hash such a component, and it
+   sends no packet. The vanilla game does not get into this state. The client hashes only a slot
+   that the click changes, and the carried stack. A click that takes the result of a cartography
+   table first removes `minecraft:map_post_processing` from the taken stack, on the client and on
+   the server. A click that does not take the result does not change the result slot.
+3. **Design.** The server of this project puts a value entry of such a type only into the result
+   slot of a cartography table. Reason: item 2.
+
+Item 1 is the result of the reference for a client that is not the vanilla client.
 
 **STK-HSH-009** (`source_suggested_black_box_confirmed`, client agreement). The float node and the
 double node of STK-HSH-005 take the bit pattern of the value without a change. The hash does not
@@ -1296,8 +1371,10 @@ saved stack omits a patch entry of these three types (STK-SAV-009).
 **STK-TYP-003** (`source_suggested_black_box_confirmed`, wire). Each component type can occur in a
 wire stack. The column "Wire" of the table states the kind of the wire form:
 
-- `own`: the component type has a binary wire form of its own. The specification of its domain
-  states that form.
+- `own`: the component type has a binary wire form of its own. This document states that form.
+  A rule of sections 8.1 to 8.9 states it for 49 types in text. The shape file (STK-SHP-065)
+  states it for each type, and its samples hold a wire form that the game wrote. The
+  specification of a domain states the meaning of a component, never its wire form.
 - `NBT`: the wire form is the saved form of the component as one network NBT.
 
 
@@ -3030,7 +3107,7 @@ the value that the reader gave. Such a sample has one of these differences:
   saved type (STK-SAV-009).
 
 Thus a comparison of such a sample must start from its field `wire`. A sample of a value whose hash
-is not specified (Q4) has no field `hash`. Experiment E38 gives these samples.
+has no hash (STK-HSH-008) has no field `hash`. Experiment E38 gives these samples.
 
 The key `saved` with the value `none` beside the kind of a component type states that the type is
 not a saved type (STK-TYP-002). The writer of the saved form of a stack omits a patch entry of such
@@ -3936,15 +4013,6 @@ component. Most of them have the key `minecraft:default`.
 - **Q2**: STK-DMG-006. A stack with a count larger than 1 that breaks keeps a damage value equal
   to the maximum damage. Strict validation prevents such a stack, but the saved reader does not.
   Does this project copy the reference, or does the remainder get the damage value 0?
-- **Q3**: STK-CMD-001. Is the command form in the scope of this document, or does it move to an
-  `argument-item.md` with the item predicate form?
-- **Q4**: STK-HSH-008. A stack with `minecraft:map_post_processing` can be in a result slot when
-  the client clicks. Which hash does the client send, or does the client fail?
-- **Q7**: STK-TYP-003. The wire form of each `own` component type needs a specification. Which
-  document owns each group of types? Sections 8.1 to 8.9 state 49 types, with `map_id`,
-  `map_decorations`, `profile`, `equippable`, the 11 types of section 8.4, the 8 types of
-  section 8.5, the 2 types of section 8.6, the 1 type of section 8.7, the 3 types of section 8.8
-  and the 5 types of section 8.9.
 - **Q10**: STK-SHP-062 and STK-SHP-069. The two component types have an inline case on the wire and
   no inline case in the saved form. The reader of `minecraft:painting/variant` gives a decode error
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,
@@ -3974,6 +4042,10 @@ component. Most of them have the key `minecraft:default`.
 - **U9**: STK-SHP-051. The selected element of `minecraft:bundle_contents` has no rule.
   `bundle.md` states the weight, the condition of strict validation (BND-WGT-004) and the writes
   into the entries only.
+- **U10**: STK-TYP-003 and STK-SHP-065. Section 8 does not state in text the wire form of each
+  kind of node of the shape file, for example `word`, `unit` and `entry_or_inline`. For the types
+  that sections 8.1 to 8.9 do not state, the samples of STK-SHP-065 are the only record of the
+  wire form. A rule for each kind of node closes this item.
 
 ## 11. Experiments
 
@@ -4556,7 +4628,8 @@ Steps:
 2. Give that JSON as the field `values` of the same file. Read the NBT, the wire form and the hash.
 3. Put each value into `docs/spec/fixtures/item-component-samples.json` with the key
    `wire_source` and the value `read`. Its field `wire` is the wire form of step 1.
-4. Do not record the hash of the stack with the entry of `minecraft:creative_slot_lock` (Q4).
+4. Do not record the hash of the stack with the entry of `minecraft:creative_slot_lock`. The
+   component has no hash (STK-HSH-008).
 
 The cases:
 
