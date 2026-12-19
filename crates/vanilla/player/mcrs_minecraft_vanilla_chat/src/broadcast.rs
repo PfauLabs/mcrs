@@ -76,7 +76,7 @@ pub(crate) fn run(
     let content = message_content(&context, invocation, message, &mut found)?;
     let deliveries = [
         Recipient::Players(PacketTarget::AllPlayers),
-        Recipient::Console,
+        Recipient::ConsoleBroadcast,
     ]
     .into_iter()
     .map(|recipient| Delivery {
