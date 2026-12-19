@@ -23,7 +23,7 @@ current path, and its own issue decides who writes it.
 
 | Question | Decision | Section |
 |----------|----------|---------|
-| Hot-loop model | Jacobi tick: each entity reads a frozen start-of-tick state and writes only its own components. The entity pass is one parallel map (`MotionStep` with `par_iter_mut`), with no islands and no locks | §3 |
+| Hot-loop model | Jacobi tick: each entity reads a frozen start-of-tick state and writes only its own components. The entity pass is one parallel map (the pass of the motion plugin, with `par_iter_mut`), with no islands and no locks | §3 |
 | Unit of causality | one entity for one tick; a mount tree is one unit (PHY-ORD-014); the colliders of a group step in UUID order (PHY-CMP-018) | §3.6 |
 | Order key | the persisted UUID of PHY-CMP-013, never the network id | §4 |
 | Writers | one writer per component in each phase; commands before the grid update; the block domain in `WorldWrite` (PHY-BLK-001); a server vehicle places its rider (PHY-SRV-011) | §3.7 |
@@ -151,7 +151,7 @@ of PHY-CMP-012 step 4 without a sort.
 
 `BodyGrid` (planned: one resource in `mcrs_minecraft_body_grid`) holds `F_T` for each tile: the
 bodies in bucket order and the index of the first body of each bucket, so a query takes the bodies
-of a bucket as one slice. The grid has one owner system. Before `MotionStep`, the owner system
+of a bucket as one slice. The grid has one owner system. Before the pass, the owner system
 updates the tiles of the movers, of the spawns and of the despawns. It also updates the rows of
 the movers of the pass before, so the previous position of an entity that stopped becomes its
 position (PHY-CMP-027). The step reads the grid of the previous tick. The step does not write the grid, so it needs no back buffer and no swap.
@@ -200,7 +200,7 @@ start-of-tick state.
 |-------|------------------------|------------------------|
 | `DomainInput` | commands (write-through); the raid tick (AIT-CPL-006); the life cycle; then the grid update | commands, through the teleport of PHY-SRV-010 |
 | `ClientInput` | client-controlled vehicles | — |
-| `Simulate` | collider groups, `MotionStep` (the AI writes `MobIntent` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
+| `Simulate` | collider groups, the motion pass (the AI writes `Steering` first), explosion groups (each on its own entities) | `predict` before the main pass; the server part of each player after it (§8.6) |
 | `WorldWrite` | first the block domain (PHY-BLK-001) in block order (`BlockSimulationSet`); then the apply step of the queues (hits, knockback, impulses, crowd hits; `DamageSet` of `docs/damage.md` §4); explosion overlays commit; entity block actions; proposal grants at the merge point (AIT-CPL-002); claim grants | the apply step; claim grants |
 | `Project` | none: the publisher derives the tile crossing from the position (`Assigned`, `PublishedTile`, `Departures`) | `RiderPlaced` |
 
@@ -341,7 +341,7 @@ The decision run is a kernel without Bevy. A system calls it for each mob that h
 ### 5.3 Application
 
 - **Decisions per entity (AIT-LAG-002).** A decision applies in the AI step that computes it, in
-  the same tick. The AI step writes the component `MobIntent`, and `MotionStep` of the same tick
+  the same tick. The AI step writes the component `Steering`, and the motion pass of the same tick
   reads it. Thus a path that a goal requests moves the mob in that tick. No decision waits for a
   later tick, so no decision is stale at its application.
 - **Which mobs (GOAL-FRM-009, AIT-VAN-001).** A mob that the motion pass does not step in a tick
@@ -385,9 +385,9 @@ Entity rows are deleted (planned: #1067). The code still has mob rows until the 
 |----------|---------|--------------------------|
 | `Movers` | the moving entities that moved in the last motion pass | the motion pass (§6.3) |
 | `PlayerRows` | the rows of players: the accepted state and the server copy | `predict` and the server part of each player |
-| `BodyGrid` | the grid and the position table; one resource (planned) | its owner system, before `MotionStep` |
+| `BodyGrid` | the grid and the position table; one resource (planned) | its owner system, before the pass |
 | `ColliderEnds` | end boxes of hard colliders, with a ready counter per tile | collider groups |
-| per-thread queues (planned) | per thread: crowd candidates, impulses, damage, claims, expiry | `MotionStep` and the groups; one serial system applies them (§3.7) |
+| per-thread queues (planned) | per thread: crowd candidates, impulses, damage, claims, expiry | the motion pass and the groups; one serial system applies them (§3.7) |
 
 `predict` takes `ResMut<PlayerRows>` and `Res<BodyGrid>`; `entity_tick` takes the rest.
 Bevy runs them in parallel.
@@ -402,14 +402,14 @@ A mob is a Bevy entity (planned). It has these components:
 |-----------|---------|
 | `Mob` | identity; the index `EntityUuid -> Entity` has one owner |
 | `EntityUuid` | the order key (§4) |
-| `MotionState` | the body, the rest and the age, as for the items |
+| `Body`, `Orientation`, `NoGravity`, `Travel`, `Gait`, `Rest`, `Age` | the owned components of the motion plugin, as for the items |
 | `MotionKind` | the `MotionRow` of the kind |
-| `MobIntent` | the intent of the AI; the AI writes it, the step reads it |
+| `Steering` | the input and the wanted rotation of the AI; the AI writes it, the pass reads it |
 | `MobAiState` | the AI state (`mcrs_minecraft_engine_mob_ai`) |
 | a component for each side column | for example the steering state and the attributes |
 
-The kernel steps one `EntityState` with its `MotionRow` (`tick_entity`). The step reads both from the
-components of the entity.
+The kernel steps one `Moving` with its `MotionRow` (`tick_entity`). `Moving` borrows the parts from
+the owned components of the entity.
 
 - **Moving entities that are not players.** Items, falling blocks, primed TNT, experience orbs,
   projectiles and mobs are ECS entities with components, not rows. One pass in `Simulate`
@@ -443,14 +443,14 @@ and the shared `Orientation`, and players and server entities use the same `Tile
 
 | Data | Class (bevy-ecs) | Home | Writer |
 |------|------------------|------|--------|
-| position, velocity, rotation, pose, motion state, rest, steering of an entity | authoritative | components (`MotionState` and the side components); players: `PlayerRows` | the writer of the phase (§3.7) |
+| position, velocity, rotation, pose, motion state, rest, steering of an entity | authoritative | the owned components of the motion plugin (`Body`, `Orientation`, `Rest` and the others); players: `PlayerRows` | the writer of the phase (§3.7) |
 | motion class, UUID | authoritative, immutable | components (`MotionKind`, `EntityUuid`) | the life cycle |
 | body size | derived from class, pose, `scale`, baby; cached per entity | component | one projection in the apply step; `tick_player` derives it from the pose on read (§9) |
 | accepted player state, server copy | authoritative | `PlayerRows` + `Prediction` | `predict`, the server part |
 | grid rows, position table | materialized, frozen | `BodyGrid` | its owner system, before the pass |
-| `MotionState` of a moving entity that is not a player (key, body, rest, age) | authoritative | ECS component | the motion pass in `Simulate`; outside `Simulate`, an impulse of a plugin (§6.9) |
+| the owned components of a moving entity that is not a player (`Body`, `Rest`, `Age` and the others) | authoritative | ECS components | the motion pass in `Simulate`; outside `Simulate`, `apply_body_requests` for a body request of a plugin (§6.9) |
 | `MotionKind` | authoritative, constant while the entity moves | ECS component | the kind plugin |
-| `Dropped.pos` of an item | projection of `MotionState` | ECS component | one writer: the item plugin, after the motion pass |
+| `Dropped.pos` of an item | projection of `Body` | ECS component | one writer: the item plugin, after the motion pass |
 | `Movers` | temporal fact of the tick | resource | the motion pass; it holds from the end of one pass to the start of the next |
 | `PublishedTile` | materialized: the tile in which the viewers know the entity | ECS component | the publisher, in `MotionPublish` |
 | cold state of items, falling blocks, TNT, orbs, projectiles | authoritative | ECS components | the kind plugin, claims |
@@ -520,29 +520,30 @@ per class. This is planned and not measured; the migration pull request measures
 `mcrs_minecraft_engine_entity_motion` moves the entities that are not players, and
 `mcrs_minecraft_engine_entity_motion_replication` shows them to viewers. The motion crate does not
 depend on the replication crate, on `mcrs_minecraft_engine_physics` or on
-`mcrs_minecraft_engine_world`. A host adds `MotionPassPlugin` and places `MotionPass` in its tick.
-In `MotionSteps`, a system of the host calls `MotionStep::run`. `MotionSteps` is the part of
-`MotionPass` after `MotionRelease`. The call takes the block source, the kernel tables, the `Side`
-and the tick of the host. After `MotionSteps`, the plugin replaces the list of `Movers`. Before the pass, the host gives the tiles of the changed blocks to
+`mcrs_minecraft_engine_world`. A host adds `ServerMotionPlugin` or `ViewerMotionPlugin` with its
+`BlockSource` and places `MotionPass` in its tick. The pass is a private system of the plugin in
+`MotionSteps`, the part of `MotionPass` after `MotionRelease`. The block source lends the collision
+world and the kernel tables to the pass. After `MotionSteps`, the plugin replaces the list of `Movers`. Before the pass, the host gives the tiles of the changed blocks to
 `StirredTiles::replace`. On a server,
 `EntityMotionPlugin` of `mcrs_minecraft_engine_physics` does these steps over `BlockWorld`.
 A plugin adds a kind in these steps:
 
-1. Spawn the entity with a `MotionState` and a `MotionKind` that holds the `MotionRow` of the kind.
+1. Spawn the entity with `spawn_body` and a `MotionKind` that holds the `MotionRow` of the kind. On a
+   server, also insert the `EntityUuid`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
-   `MotionState` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity
+   body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity
    with an `Appearance`, and releases it. Thus, with the replication plugin, an entity without an
    `Appearance` does not move.
 3. To see an entity before it moves, insert a `MotionHold` and remove it in `MotionRelease`.
 4. Read the result after `MotionPass`. `StepOutcome` holds the start position, the collision flags
    and the outcome of the kernel, for example a landing. `Movers` lists the entities whose motion
    changed in a way that a viewer sees.
-5. Give an impulse as a write to `MotionState` in a system outside `Simulate`. The write wakes a
-   resting entity. Inside `MotionPass`, only the pass writes `MotionState`.
-6. End the entity: despawn it, or remove its `MotionState`. The pass does not end an entity at the
+5. Give an impulse as a `BodyRequest`. `apply_body_requests` applies it and wakes a resting entity.
+   Only the motion plugin writes `Body`.
+6. End the entity: despawn it, or remove its `Body`. The pass does not end an entity at the
    lifetime of its `MotionRow`. The replication plugin then publishes the removal and removes the
-   `MotionId`. A later `MotionState` gets a new id and a new spawn.
+   `MotionId`. A later `Body` gets a new id and a new spawn.
 7. Show the entity with `Appearance { kind, look }`. `kind` is the type data of the entity, with its
    `ClientMotion` and its `PreciseSync`. For a kind that `mcrs_minecraft_replication` does not know,
    `look` is `SpawnLook::Custom` with the data of `add_entity` and the entries that differ from
@@ -773,12 +774,12 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 ) -> PushOutcome;
 
-/// `entity` holds the body, the living state (`None` for items, orbs, TNT and falling blocks),
-/// the age, the phase offset and the rest state. `wake` is true when the read zone or the entity
+/// `moving` borrows the body, the living state (`None` for items, orbs, TNT and falling blocks),
+/// the age, the phase offset and the rest state from the owned components. `wake` is true when the read zone or the entity
 /// changed since the last tick. The block actions (step, inside, fall, bounce) go to `actions`;
 /// The step appends them to the queue of its thread. The keyed stream joins with the push (K4).
 pub fn tick_entity<W: CollisionWorld, B: BodyView>(
-    view: View<'_, W, B>, side: Side, row: &MotionRow, entity: &mut EntityState, wake: bool,
+    view: View<'_, W, B>, side: Side, moving: Moving<'_>, wake: bool,
     actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 ) -> TickOutcome;
 /// PHY-CMP-012: the push of the neighbours from the start-of-tick grid, added to `velocity` in
@@ -791,7 +792,7 @@ pub fn push_entity<B: BodyView>(
 ) -> PushOutcome;                           // pushed (PHY-SKIP-006), crowd damage, candidates
 /// The in-air batch: four entities of one class whose read zone is in loaded sections of air only
 /// (`in_open_air`); the result equals `tick_entity`, bit for bit.
-pub fn tick_in_air(row: &MotionRow, lanes: &mut [EntityState; 4]) -> [TickOutcome; 4];
+pub fn tick_in_air(lanes: [Moving<'_>; 4]) -> [TickOutcome; 4];
 
 pub fn tick_mount_tree<W: CollisionWorld, B: BodyView>(/* a root and its passengers, root first */);
 
@@ -857,7 +858,7 @@ short.
 | `ColliderEnds` ready per tile | a main-pass tile waits only for the collider groups that touch it |
 | `BodyGrid` with one owner system | the step reads the grid of the previous tick, and no other system writes it |
 | Mobs as ECS entities | the life cycle spawns and despawns them in batches; no row store (§6.3) |
-| `MobIntent` component | the AI writes it and the step reads it (§5.3) |
+| `Steering` component | the AI writes it and the pass reads it (§5.3) |
 | `masks()` returns `Option` | the client view and the overlays must force the per-block path |
 | `Side` and `PlayerState` | `tick_player` cannot be bit-exact without them |
 
