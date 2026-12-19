@@ -483,8 +483,8 @@ A packed signature is a VarInt `v`. When `v` = 0, a Signature follows. When `v` 
 to the entry `v − 1` of the signature cache.
 
 - **Behavior:**
-  1. The client counts `player_chat` packets from 0 for each connection. If the global index
-     is not equal to the count, the client disconnects with
+  1. The client counts `player_chat` packets from 0 after each `login` packet (CHAT-RECV-006).
+     If the global index is not equal to the count, the client disconnects with
      `multiplayer.disconnect.bad_chat_index`.
   2. If the sender is not in the player list, the client adds the decoration of the chat type
      around `chat.validation_error` in red italic (CHAT-RECV-004). The tag is "error". Stop.
@@ -572,6 +572,39 @@ Provenance: `source_suggested`; `source_suggested_black_box_confirmed` for the h
 while the level loading screen shows, by the experiment of `client-hotbar.md`, CHB-HUD-003. Kind: layout for steps
 3 to 5, semantic for the rest. Confidence: medium. Experiment: send `set_action_bar_text` with
 `a`. Record the screen. The text stays opaque for 2 s, then fades for 1 s.
+
+### CHAT-RECV-006: The global index of `player_chat`
+
+- **Observer:** the vanilla client. A wrong global index disconnects it with
+  `multiplayer.disconnect.bad_chat_index` (CHAT-RECV-002, step 1).
+- **Behavior:**
+  1. The server keeps one global index for each play phase of a connection. A play phase starts
+     when the server sends the `login` packet. The global index is 0 at the start of a play
+     phase.
+  2. The server writes the global index into each `player_chat` that it sends on the
+     connection. Then it adds 1 to the global index. `system_chat` and `disguised_chat` do not
+     change the global index.
+  3. The global index is a signed 32-bit integer. After 2147483647, the next value is
+     −2147483648. At this value the server does not disconnect the player, and it does not set
+     the global index to 0.
+  4. The client counts in the same way. It sets its count to 0 when it receives `login`. Its
+     count also goes from 2147483647 to −2147483648.
+- **Postconditions:**
+  - The packet after the global index 2147483647 carries −2147483648, the VarInt
+    `80 80 80 80 08`. The vanilla client accepts it.
+  - A new connection starts at 0. A respawn and a change of dimension do not change the global
+    index, because they do not start a play phase.
+  - A return to the configuration state ends the play phase. The next `login` starts a new play
+    phase at 0.
+
+Provenance: steps 1 and 2 `source_suggested_black_box_confirmed`. Steps 3 and 4 `design`: they
+keep the counter of the vanilla client, and no experiment can send 2^31 packets. The rule for a
+respawn and for the configuration state is `source_suggested`. Kind: client agreement; wire for
+the VarInt. Confidence: high. Experiment: run
+`tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The raw client gets the
+global indices 0 to 5 for its first six messages on one connection. After a disconnect it
+connects again, and its next message has the global index 0. On its one connection, the vanilla
+client gets the global indices 0 to 11 in order, and it does not disconnect.
 
 ---
 
