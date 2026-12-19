@@ -523,9 +523,11 @@ the string of each of these fields when it reads the text:
 - `block` of an `nbt` source, with the grammar of `argument-coordinates.md`.
 
 A string that does not parse, and a string with a character after the parsed part, are an error
-of the field (TXT-SAV-007). Thus the content kind or the source of that field is not valid. The
-reader then takes the next valid content kind or source, as TXT-SAV-005 and TXT-CNT-009 state.
-When none is valid, the text is an error. No later step gets such a string: the resolve step of
+of the field (TXT-SAV-007). Thus the content kind or the source of that field is not valid.
+When `type` is absent, the reader then takes the next valid content kind (TXT-SAV-005). When
+`source` is absent, the reader takes the next valid source (TXT-CNT-009). When `type` or `source`
+is present, the error is an error of the text (TXT-SAV-004). When no kind or source is valid, the
+text is an error. No later step gets such a string: the resolve step of
 the server (`command-tellraw.md`, section 3) and the client get only strings that parse.
 
 | Where the text comes from | Result of the error |

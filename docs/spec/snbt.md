@@ -1043,14 +1043,15 @@ tree, not one string. The client sees the tree, so this rule states each node of
   7. The text form has no line break and no indentation. The text `""` of a wrapped list and of
      a compound is an empty part, not an indentation.
 - **Postconditions:**
-  - An array element has the suffix `b`, not `B`. An int array element has no suffix. A list
-    element and an array element are each a separate part from its suffix.
+  - A byte array element has the suffix `b`, not `B`. A long array element has the suffix `L`.
+    An int array element has no suffix. A list element and an array element are each a separate
+    part from its suffix.
   - The parts give one plain text when they are joined. For `{a:1,b:"x"}` that text is
     `{a: 1, b: "x"}` or `{b: "x", a: 1}`.
   - The order of the entries of a compound is unspecified.
   - The text component `nbt` joins the text forms of two or more tags (`command-tellraw.md`,
-    TELLRAW-RES-004, step 6). Each later text form is one child of the first root, with its own
-    root.
+    TELLRAW-RES-004, step 6). For each later text form, the first root gets two children in
+    this order: the separator, and the root of that text form.
 - **Edge cases:**
 
 | Tag | Children of the root |

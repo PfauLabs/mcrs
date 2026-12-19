@@ -584,7 +584,7 @@ session (CHAT-CHK-002).
   - A timestamp that is equal to the last timestamp passes.
   - A message older than five minutes passes. The vanilla server writes a warning to its log.
   - Failures 1 and 2 do not end the state. After the state ends, each later message of that
-    chat session fails with `chat.disabled.chain_broken`. Only a new chat session
+    chat session that passes checks 1 and 2 fails with `chat.disabled.chain_broken`. Only a new chat session
     (CHAT-SES-002) starts a new state.
 
 Provenance: `source_suggested_black_box_confirmed` for the case with no chat session.

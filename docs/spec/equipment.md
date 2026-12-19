@@ -79,7 +79,7 @@ Confidence: high.
 - **Postconditions:** the field `allowed_entities` of the component has no effect on the slot for
   the stack.
 - **Edge cases:** for a cow, the slot for stone is `mainhand`, and the slot for
-  `iron_chestplate` is `chest`. For a wolf, the slot for `diamond_chestplate` is `mainhand`. For an
+  `iron_chestplate` is `chest`. For a wolf, the slot for `diamond_chestplate` is `chest`. For an
   armor stand, the slot for `saddle` is `mainhand`.
 
 Provenance: `black_box_confirmed` (CMD-ITEM-E1: the steps of CMD-ITEM-010). Kind: semantic.

@@ -53,8 +53,10 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-fill-stone`,
 
 - **Behavior:** the weight of bundle contents is the sum, over the entries, of the count of the
   entry times the weight of one item of the entry (BND-WGT-001).
-- **Postconditions:** the weight of bundle contents that a write makes is never larger than 1
-  (BND-SLT-001).
+- **Postconditions:**
+  - A write of BND-SLT-001 never makes contents with a weight of 1 or less heavier than 1.
+  - Saved contents can weigh more than 1. A write of the empty stack into an entry of such
+    contents is accepted, and the weight can stay larger than 1.
 
 Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-*`). Kind: semantic.
 Confidence: high.
@@ -99,8 +101,8 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-shulker`,
   - A new entry has no limit of number. Only the weight limits it.
   - When no write is accepted, and the sequence is not empty, the command `item` fails as
     `command-item.md`, CMD-ITEM-019, states for a run with no changed slot. The run has a
-    selected slot, so the error is not `commands.item.target.no_such_slot`. Example: `replace` with `shulker_box` gives
-    `commands.item.target.failed.known_item`.
+    selected slot, so the error is not `commands.item.target.no_such_slot`. Example: `replace`
+    with `shulker_box` gives `commands.item.target.failed.known_item`.
   - When no write is accepted, the stack keeps its components (`command-item.md`,
     CMD-ITEM-DEV-004).
 - **Edge cases:**

@@ -39,9 +39,9 @@ the line of a login or of a lost connection, is out of scope.
   1. **Feedback of a console command.** The console receives each success message and each
      error message of a command that it runs (`commands-packet.md`, CMDP-EXEC-003 to
      CMDP-EXEC-005). The game rule `send_command_feedback` does not change this.
-  2. **Admin broadcast of another source.** A command with the broadcast flag runs, and its
-     source is not the console. The console receives the `chat.type.admin` message of
-     CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
+  2. **Admin broadcast of a player command.** A command with the broadcast flag runs, and its
+     receiver (CMDP-EXEC-004) is a player. The console receives the `chat.type.admin` message
+     of CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
      display name of the source.
   3. **Broadcast to all players.** The console receives each broadcast to all players, also
      when no player is online. These messages are broadcasts to all players:
@@ -58,14 +58,19 @@ the line of a login or of a lost connection, is out of scope.
     console does not receive it. Examples: `tellraw`, `title`, `msg`, and the feedback of a
     command that a player runs.
   - When the console runs a command with the broadcast flag, the console receives the feedback
-    once. It does not also receive the `chat.type.admin` message.
+    once. It does not also receive the `chat.type.admin` message. A modifier of `execute`, such
+    as `as`, does not change this.
+  - A diagnostic line of the server is not a message. Whether the server writes such a line,
+    and its text, are unspecified. Example: the vanilla server writes one line at the level
+    `ERROR` for argument signatures that do not match the parse (`client-chat.md`,
+    CHAT-CHK-001, step 3).
   - A death message that only some players receive, because of the death message visibility
     of a team, does not reach the console.
 
-Provenance: `source_suggested_black_box_confirmed`, with these parts `source_suggested`. No
-experiment observes them:
-- the game rule `send_command_feedback` false in case 1, and `log_admin_commands` false in
-  case 2;
+Provenance: `source_suggested_black_box_confirmed`. The experiment of `commands-packet.md`,
+CMDP-EXEC-004, observes the game rule `send_command_feedback` false in case 1 and
+`log_admin_commands` false in case 2. These parts are `source_suggested`, because no experiment
+observes them:
 - a broadcast when no player is online, and the message `multiplayer.player.joined.renamed`;
 - the result of `random roll`, and the death message for a team visibility other than
   `always`;
@@ -101,5 +106,5 @@ Confidence: high. Experiments CON-E1 and CON-E2.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| CON-E1 | Run `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The console runs `difficulty peaceful`. The raw client `chatrespawner`, an operator, runs `gamerule keep_inventory true`, `give @s minecraft:stone 5`, `say`, `kill @s`, a respawn, and `tp` to the nether and back. The raw client `chatcrafter` runs `list` and `say`, and connects again after each disconnect. | The console has `The difficulty has been set to Peaceful`, `chatrespawner joined the game`, `[chatrespawner: Game rule keep_inventory is now set to true]`, `[chatrespawner: Gave 5 [Stone] to chatrespawner]`, `chatrespawner was killed`, `[chatrespawner: Killed chatrespawner]`, `chatrespawner has made the advancement [We Need to Go Deeper]`, `[chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]` and `chatrespawner left the game`, each after `System chat: `. Each `say` gives a line `[Not Secure] [chatrespawner] …`. The `list` of `chatcrafter` gives no console line. The file `console.log` in the folder `record` of that experiment holds the console lines of one run. | CON-OUT-001, CON-OUT-002 |
+| CON-E1 | Set `MINECRAFT_EULA=true` to accept the EULA, and run `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The script writes the console to `<dir>/server.log`. The console runs `difficulty peaceful`. The raw client `chatrespawner`, an operator, runs `gamerule keep_inventory true`, `give @s minecraft:stone 5`, `say`, `kill @s`, a respawn, and `tp` to the nether and back. The raw client `chatcrafter` runs `list` and `say`, and connects again after each disconnect. | The console has `The difficulty has been set to Peaceful`, `chatrespawner joined the game`, `[chatrespawner: Game rule keep_inventory is now set to true]`, `[chatrespawner: Gave 5 [Stone] to chatrespawner]`, `chatrespawner was killed`, `[chatrespawner: Killed chatrespawner]`, `chatrespawner has made the advancement [We Need to Go Deeper]`, `[chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]` and `chatrespawner left the game`, each after `System chat: `. Each `say` of `chatrespawner` and of `chatcrafter` gives a line `[Not Secure] [<name>] …` with the name of its sender. The success message of `list` gives no console line. A `list` with an argument signature gives one diagnostic line at the level `ERROR`. The file `console.log` in the folder `record` of that experiment holds the lines of the server thread of one run. | CON-OUT-001, CON-OUT-002 |
 | CON-E2 | Run the probe scenario of `command-give.md`, CMD-GIVE-006, with its console steps `error_precedence` and `console_precedence`. | The console prints the error text of each failed line. A parse error adds the context line that ends with `<--[HERE]`. A runtime error adds no context line. | CON-OUT-001 case 1, CON-OUT-002 |
