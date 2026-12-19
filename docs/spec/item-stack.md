@@ -1261,8 +1261,11 @@ these conditions is true. A parity test compares the result, and not which condi
    or `minecraft:charged_projectiles` has a count larger than its own maximum stack size.
 3. The count is larger than the maximum stack size.
 4. The stack is broken (STK-DMG-004).
+5. An effective component `minecraft:bundle_contents` has a weight out of range (`bundle.md`,
+   BND-WGT-004). A weight larger than 1 is not a reason to reject.
 
-Strict validation has one more condition for `minecraft:bundle_contents` (item U9).
+Condition 5 is `source_suggested_black_box_confirmed` (`bundle.md`, experiment BND-E1:
+`bundle-out-of-range-strict`).
 
 **STK-VAL-002** (`source_suggested`, semantic). Strict validation applies in these places:
 
@@ -3968,9 +3971,9 @@ component. Most of them have the key `minecraft:default`.
   integer of an int field of a text, with no limit of 64 bits. D13 gives the nearest limit for a
   number out of the range -2^63 to 2^64 − 1, and the nearest double for more than 15 significant
   digits. Does D13 also apply to a text, or does the reader of a text keep the exact value?
-- **U9**: STK-SHP-051 and STK-VAL-001. The selected element of `minecraft:bundle_contents` and the
-  extra condition of strict validation for that component have no rule. `bundle.md` states the
-  weight and the writes into the entries only.
+- **U9**: STK-SHP-051. The selected element of `minecraft:bundle_contents` has no rule.
+  `bundle.md` states the weight, the condition of strict validation (BND-WGT-004) and the writes
+  into the entries only.
 
 ## 11. Experiments
 

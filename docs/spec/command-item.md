@@ -429,7 +429,8 @@ Confidence: high.
   stack of a slot. A write into these slots changes the component of that stack:
   1. When the stack is empty, there is no slot (CMD-ITEM-DEV-003).
   2. Else, the slots are the entries of the component, in order. A stack without the component
-     has the empty value of the component.
+     has the empty value of the component. For `modify` (CMD-ITEM-017), the slots are only these
+     entries. Thus `modify` gives one stack for each entry, and steps 3 and 5.2 add no entry.
   3. For the component `minecraft:container`: when the entries end and stacks remain, the
      component gets a new entry for each next stack, up to 256 entries. Each new entry is a
      selected slot and a changed slot.

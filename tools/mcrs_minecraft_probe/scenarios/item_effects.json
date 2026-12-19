@@ -1029,6 +1029,37 @@
       }
     },
     {
+      "id": "bundle-out-of-range-strict",
+      "console": {
+        "lines": [
+          "item replace entity itemfxalpha hotbar.5 with bundle[bundle_contents=[{id:\"stone\",components:{\"minecraft:max_stack_size\":97}},{id:\"stone\",components:{\"minecraft:max_stack_size\":89}},{id:\"stone\",components:{\"minecraft:max_stack_size\":83}},{id:\"stone\",components:{\"minecraft:max_stack_size\":79}},{id:\"stone\",components:{\"minecraft:max_stack_size\":73}}]]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-out-of-range-write",
+      "deviation": "BND-DEV-001",
+      "console": {
+        "lines": [
+          "setblock 6 100 8 chest{Items:[{Slot:0b,id:\"minecraft:bundle\",count:1,components:{\"minecraft:bundle_contents\":[{id:\"stone\",components:{\"minecraft:max_stack_size\":97}},{id:\"stone\",components:{\"minecraft:max_stack_size\":89}},{id:\"stone\",components:{\"minecraft:max_stack_size\":83}},{id:\"stone\",components:{\"minecraft:max_stack_size\":79}},{id:\"stone\",components:{\"minecraft:max_stack_size\":73}}]}}]}",
+          "item replace block 6 100 8 {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"container.0\"}} with dirt",
+          "data get block 6 100 8 Items[0]"
+        ]
+      }
+    },
+    {
+      "id": "bundle-out-of-range-total",
+      "deviation": "BND-DEV-001",
+      "console": {
+        "lines": [
+          "setblock 9 100 8 chest{Items:[{Slot:0b,id:\"minecraft:bundle\",count:1,components:{\"minecraft:bundle_contents\":[{id:\"stone\",components:{\"minecraft:max_stack_size\":97}},{id:\"stone\",components:{\"minecraft:max_stack_size\":89}},{id:\"stone\",components:{\"minecraft:max_stack_size\":83}},{id:\"stone\",components:{\"minecraft:max_stack_size\":79}}]}}]}",
+          "setblock 12 100 8 chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:1,components:{\"minecraft:max_stack_size\":97}},{Slot:1b,id:\"minecraft:stone\",count:1,components:{\"minecraft:max_stack_size\":89}},{Slot:2b,id:\"minecraft:stone\",count:1,components:{\"minecraft:max_stack_size\":83}},{Slot:3b,id:\"minecraft:stone\",count:1,components:{\"minecraft:max_stack_size\":79}},{Slot:4b,id:\"minecraft:stone\",count:1,components:{\"minecraft:max_stack_size\":73}}]}",
+          "item replace block 9 100 8 {type:\"contents\",component:\"bundle_contents\",slot_source:{type:\"slot_range\",slots:\"container.0\"}} from block 12 100 8 container.*",
+          "data get block 9 100 8 Items[0]"
+        ]
+      }
+    },
+    {
       "id": "crossbow.setup",
       "console": {
         "lines": [

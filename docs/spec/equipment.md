@@ -192,7 +192,7 @@ offline mode.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| EQP-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. It joins two operators, puts mobs with no AI on a stone floor, and puts a tamed nautilus into a closed pool of water. Each step `saddle-*` makes one mob not silent and writes a saddle into its `saddle` slot. Each step `event-*` places a new sculk sensor two blocks from the entity, writes one stack, waits, and reads the `last_vibration_frequency` of the sensor. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the sounds of each write and the frequency of each sensor. | EQP-CHG-002, EQP-CHG-003, `player-death.md` PLD-EQP-004 |
+| EQP-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. It joins two operators, puts mobs with no AI on a stone floor, and puts a tamed nautilus into a closed pool of water. Each step `saddle-*` makes one mob not silent and writes a saddle into its `saddle` slot. Each step `event-*` places a new sculk sensor near the entity, writes one stack, waits, and reads the `last_vibration_frequency` of the sensor. The sensor is 2 blocks from each armor stand, at `-10 100 1` and `10 100 1`, and 3 blocks from the player, at `0 100 -3`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the sounds of each write and the frequency of each sensor. | EQP-CHG-002, EQP-CHG-003, `player-death.md` PLD-EQP-004 |
 
 ---
 

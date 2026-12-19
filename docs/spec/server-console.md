@@ -38,7 +38,9 @@ the line of a login or of a lost connection, is out of scope.
 - **Behavior:** the console receives a message in each of these cases, and in no other case:
   1. **Feedback of a console command.** The console receives each success message and each
      error message of a command that it runs (`commands-packet.md`, CMDP-EXEC-003 to
-     CMDP-EXEC-005). The game rule `send_command_feedback` does not change this.
+     CMDP-EXEC-005). The game rule `send_command_feedback` does not change this. The console
+     also receives each message that such a command sends to its source. Example: the
+     outgoing message of `msg` (`command-msg.md`, MSG-005).
   2. **Admin broadcast of a player command.** A command with the broadcast flag runs, and its
      receiver (CMDP-EXEC-004) is a player. The console receives the `chat.type.admin` message
      of CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
@@ -56,8 +58,9 @@ the line of a login or of a lost connection, is out of scope.
      content, as `command-say.md`, CMD-SAY-010, states it.
 - **Postconditions:**
   - A message to one player or to a set of players is not a broadcast to all players. The
-    console does not receive it. Examples: `tellraw`, `title`, `msg`, and the feedback of a
-    command that a player runs.
+    console does not receive it. Examples: `tellraw`, `title`, the incoming message of `msg`,
+    and the feedback of a command that a player runs. When the console runs `msg`, it receives
+    only the outgoing message (case 1).
   - When the console runs a command with the broadcast flag, the console receives the feedback
     once. It does not also receive the `chat.type.admin` message. A modifier of `execute`, such
     as `as`, does not change this.
@@ -86,8 +89,11 @@ Kind: semantic. Confidence: high. Experiments CON-E1 and CON-E2.
   2. The text of the message in that line is its plain string. Each translation uses the
      language table `en_us`. The line has no style, no colour, no click event and no hover
      event.
-  3. A chat broadcast whose message has no valid signature has a mark of "not secure" in its
-     line.
+  3. A chat broadcast has a mark of "not secure" in its line when one of these is true at the
+     time of the broadcast:
+     - the message has no signature;
+     - the timestamp of the message is more than 5 minutes before the current time of the
+       server. Such a message passes CHAT-CHK-004 of `client-chat.md`.
 - **Postconditions:**
   - The error of a console command keeps its text and loses its red colour. The context line of
     a parse error ends with `<--[HERE]` (`command-give.md`).
@@ -96,9 +102,10 @@ Kind: semantic. Confidence: high. Experiments CON-E1 and CON-E2.
   - The join message of `Steve` is `Steve joined the game`.
 - **Edge cases:** the prefix, the time and the thread name around the text are unspecified.
   The vanilla server writes `System chat: ` before a message of cases 1 to 3 of CON-OUT-001,
-  and `[Not Secure] ` before a chat broadcast with no valid signature.
+  and `[Not Secure] ` before a chat broadcast with a mark of "not secure".
 
-Provenance: `black_box_confirmed`. Kind: semantic; unspecified for the frame of the line.
+Provenance: `black_box_confirmed`, except the mark for a message older than 5 minutes, which is
+`source_suggested`. Kind: semantic; unspecified for the frame of the line.
 Confidence: high. Experiments CON-E1 and CON-E2.
 
 ---

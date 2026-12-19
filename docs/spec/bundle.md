@@ -11,13 +11,15 @@ source. It does not prescribe an architecture.
 - **Bundle contents**: the value of the component `minecraft:bundle_contents` (`item-stack.md`,
   STK-SHP-051). It is a list of stacks that are not empty. Each stack of the list is an
   **entry**.
-- **Weight**: an exact rational number. A weight has no rounding.
+- **Weight**: a rational number in lowest terms, with no rounding. A weight can be **out of
+  range** (BND-WGT-004).
 - **Same item and components**: as `item-stack.md`, STK-EQ-001, states it. **Can stack**: as
   STK-EQ-003 states it.
 - **Write**, **accept**, **refuse**, **selected slot**, **changed slot**: as `command-item.md`,
   section 0, defines them.
 - **Sequence of stacks**: the stacks that a mode of `command-item.md`, CMD-ITEM-016, gives, in
-  order.
+  order. For the mode `modify` (CMD-ITEM-017), the sequence has one stack for each selected
+  entry: the result of the modifier on a copy of that entry.
 - Provenance labels: `registry.md`, section 0.3. Kinds: `README.md`, section "Semantics, not
   accidents". ID prefix: `BND`. The experiments are in section 4.
 - The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` is the record of experiment
@@ -30,7 +32,7 @@ This document states the weight, the items that fit, and the writes of a slot so
 
 - the insert of a stack into a bundle by a loot function (`loot-functions.md`, item U6);
 - the use of a bundle by a player in a menu, and the selected entry;
-- the check of strict validation (`item-stack.md`, STK-VAL-001).
+- the conditions of strict validation other than the weight (`item-stack.md`, STK-VAL-001).
 
 ---
 
@@ -63,12 +65,37 @@ Confidence: high.
 
 ### BND-WGT-003: The items that fit in a bundle
 
-- **Behavior:** a stack **fits in a bundle** when it is not empty, and its item is not
-  `shulker_box` or one of the 16 coloured shulker boxes.
+- **Behavior:** a stack **fits in a bundle** when all of these are true:
+  - it is not empty;
+  - its item is not `shulker_box` or one of the 16 coloured shulker boxes;
+  - its weight of one item is not out of range (BND-WGT-004).
 - **Edge cases:** a bundle fits in a bundle.
 
 Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-shulker`,
 `bundle-fill-bundle`). Kind: semantic. Confidence: high.
+
+### BND-WGT-004: A weight out of range
+
+- **Behavior:**
+  1. The weights of BND-WGT-001 and BND-WGT-002 are calculated in this order. For each entry, in
+     the order of the entries: the weight of one item, then that weight times the count, then
+     the sum of the earlier entries plus that product.
+  2. Each result of step 1 is in lowest terms. When its numerator or its denominator is larger
+     than 2147483647, the weight is out of range.
+  3. A weight that needs a weight out of range is out of range. Thus a bundle with contents out
+     of range has a weight of one item out of range.
+- **Postconditions:**
+  - Strict validation (`item-stack.md`, STK-VAL-001) rejects a stack whose bundle contents have
+    a weight out of range. It does not reject contents that weigh more than 1.
+  - The weight of an item of the vanilla data pack is never out of range. A patch of
+    `minecraft:max_stack_size` can make it out of range.
+- **Edge cases:** the entries 1 stone with each of the maximum stack sizes 97, 89, 83, 79 and 73
+  have the sum of the weights with the denominator 97 × 89 × 83 × 79 × 73, which is larger than
+  2147483647. The weight of these contents is out of range. Without the entry for 73, the weight
+  is in range.
+
+Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-out-of-range-strict`).
+`source_suggested` for the order of step 1. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -76,24 +103,30 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-shulker`,
 
 ### BND-SLT-001: A write into the entries of bundle contents
 
-- **Inputs:** a stack, the selected entries of its bundle contents, and a sequence of stacks.
+- **Inputs:** a stack, the selected entries of its bundle contents, a mode of `command-item.md`,
+  and a sequence of stacks.
 - **Behavior:**
   1. Start from the entries of the bundle contents of the stack, in order. A stack without the
-     component has no entry. **Total** is the weight of the entries (BND-WGT-002).
+     component has no entry. **Total** is the weight of the entries (BND-WGT-002). When total
+     is out of range (BND-WGT-004), each write is refused, and steps 2 to 4 do not apply
+     (BND-DEV-001).
   2. For each selected entry, in order, take the next stack of the sequence. Stop when the
      sequence has no more stack.
      - The empty stack is accepted. The entry becomes empty.
      - A stack that is not empty is accepted when it fits in a bundle (BND-WGT-003), and
-       `total − old + new` is not larger than 1. Here `old` is the weight of the entry, and `new`
-       is the count of the stack times the weight of one of its items.
+       `total − old + new` is not larger than 1 and not out of range. Here `old` is the weight
+       of the entry, and `new` is the count of the stack times the weight of one of its items. A
+       result out of range refuses the write (BND-DEV-001).
      - An accepted write replaces the entry, and total becomes `total − old + new`. A refused
        write keeps the entry, and it still uses its stack.
-  3. When the entries end, and the sequence has more stacks, add new entries while total is
-     less than 1. Each attempt to add an entry is a selected slot. For each attempt:
+  3. Only for `replace`, `fill` and `override`: when the entries end, and the sequence has more
+     stacks, add new entries while total is less than 1. Each attempt to add an entry is a
+     selected slot. For each attempt:
      1. Skip each empty stack of the sequence. A skipped stack is used. When the rest of the
         sequence has no stack that is not empty, stop.
-     2. When the next stack fits in a bundle, and total plus its weight is not larger than 1, add
-        it as a new entry. The new entry is a changed slot. Add its weight to total.
+     2. When the next stack fits in a bundle, and total plus its weight is not larger than 1 and
+        not out of range, add it as a new entry. The new entry is a changed slot. Add its weight
+        to total. A sum out of range stops the additions (BND-DEV-001).
      3. Else stop. The stack is not used.
   4. When at least one write was accepted, normalize the entries (BND-SLT-002).
   5. The new value of the component is the list of entries.
@@ -106,6 +139,9 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-shulker`,
   - When no write is accepted, the stack keeps its components (`command-item.md`,
     CMD-ITEM-DEV-004).
 - **Edge cases:**
+  - A chest has, in `container.0`, a bundle with the five entries of the edge case of
+    BND-WGT-004. A `replace` with `dirt` into the entries of `container.0` changes no slot. The
+    command fails, and the bundle keeps its five entries.
   - `fill` with stone on an empty bundle adds 64 entries of 1 stone. The normalization gives
     one entry of 64 stone. The command changes 64 slots.
   - `replace` with `shulker_box` on an empty bundle changes no slot.
@@ -142,13 +178,26 @@ offline mode.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-003, BND-SLT-001, BND-SLT-002 |
+| BND-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/item_effects.json`. The console steps `bundle-*` put bundles with known entries into the hotbar of a player, write into their entries with the command `item`, and read the slot with `data get entity`. The steps `bundle-out-of-range-*` give a bundle whose contents have a weight out of range to a player and to a chest, write into its entries, and read the chest with `data get block`. | The trace `tools/mcrs_minecraft_probe/traces/item_effects.json` has the reply of each write and the entries after it. | BND-WGT-001 to BND-WGT-004, BND-SLT-001, BND-SLT-002, BND-DEV-001 |
 
 ---
 
 ## Intentional deviations
 
-None.
+### BND-DEV-001: A write into contents with a weight out of range
+
+- **Rule**: BND-SLT-001, step 1, step 2 and step 3.2.
+- **Reference**: when the weight of the old contents is out of range, a write starts from no
+  entry. The old entries are lost, and the written stacks become the new entries. When a sum or
+  a difference of step 2 or step 3 is out of range, the run stops with an unexpected error. The
+  command then fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005), and the entries
+  keep their old value.
+- **Reason**: a command must not destroy the entries of a stack. An arithmetic limit must give a
+  refused write, not an unexpected error.
+- **Visible to the client**: yes, in the stack of the slot and in the reply of the command.
+- **Bug reference**: none.
+- **Test**: a differential test does not compare the steps `bundle-out-of-range-write` and
+  `bundle-out-of-range-total` of BND-E1.
 
 ## Unresolved
 

@@ -371,7 +371,8 @@ for which all these are true:
   also a player, accepts each slot.
 
 When no entity qualifies, the behaviour is a failure. Else it moves 1 item of the stack into that slot of the first
-entity. When the entity is a mob, the item always drops when the mob dies, and the mob does not despawn
+entity. This move is an equipment write (`equipment.md`). When it is an equipment change (EQP-CHG-001), it has the
+equip sound of EQP-CHG-002 and the game events `equip` and `unequip` of EQP-CHG-003. When the entity is a mob, the item always drops when the mob dies, and the mob does not despawn
 (it needs persistence). The result is a success.
 
 **DSP-BHV-007** (`source_suggested`, semantic, confidence: high). `equip_chest`. The behaviour looks in the front cell for a
