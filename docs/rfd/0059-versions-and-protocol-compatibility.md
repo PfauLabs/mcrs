@@ -207,6 +207,173 @@ written. It is off by default.
   (`.cap` fixtures) through the chain or through the layout walker. The hop 777 has no capture
   test.
 
+## Facts between the copies of a transform
+
+This section amends section "The path of a frame".
+
+### The three copies
+
+The connection clones the transform of the handshake three times. Each copy has its own session
+state, and no copy reads the state of another copy.
+
+| Copy | Owner | Method | Input |
+|---|---|---|---|
+| Queue copy | the connection, in the application | `outbound` | each native clientbound packet, at the append |
+| Writer copy | the writer task | `frame` | each record of the queue, in wire order |
+| Reader copy | the reader task | `inbound` | each serverbound frame of the client |
+
+A fact is a value that a rule writes in one copy and that a rule reads in another copy. The reading
+copy holds the default value of the fact, and the rule gives a wrong result. These facts exist
+today:
+
+| Fact | Hop | Written in | Read in | Result today |
+|---|---|---|---|---|
+| holder ids of the default patches | 775 | queue, `registry_data` | writer, container slots and entity data | a `music_disc_bounce` in a container has no `jukebox_playable`, so the client plays the song 13 |
+| id of the session clock | 774 | queue, `registry_data` | writer, `set_time` | the clock with the id 0 sets the day time; the key order of the server hides it |
+| keys of three synchronized registries | 774 | queue, `registry_data` | reader, `set_creative_mode_slot` | a holder by key is malformed, and the session closes |
+| game mode "spectator" | 774 | queue, `login`, `respawn`, `game_event` | reader, `interact` | an attack of a spectator stays an attack |
+
+The tests of `mcrs_minecraft_protocol_translation` drive three clones of one transform as the
+connection does. They show each result of the table.
+
+### What each copy sees
+
+The writer copy sees each record that the queue copy writes, in each phase. `FrameWriter` gives
+each record of a part with records, and each shared packet, to `frame`. A part with a frame of the
+shared cache skips `frame`, but only a transform with unchanged frames gets such a part. A record
+is in the client form. Only a record that a hop claims is in the native form, with a mark.
+
+So the writer copy sees no form between two hops. Hop 774 removes the registry
+`minecraft:world_clock`, so the writer copy never sees it, and it cannot derive the clock id.
+The holder ids of hop 775 are positions in the registry of the 775 form. The writer copy sees the
+registry of the oldest form. On the route to 775 that is the same registry. On the route to 774 the
+position of `minecraft:bounce` is the same in the recorded session, but no rule of hop 774 states
+that it keeps the keys and their order. A rule of hop 775 that reads the registry of a lower hop
+depends on that unstated invariant. This design does not take that dependency. The clock id needs
+the fact record in any case, so the holder ids use the same record.
+
+The reader copy sees only serverbound frames. No serverbound packet holds a registry or the game
+mode, so the reader copy cannot derive its facts either.
+
+### Rule 1: from the queue copy to the writer copy
+
+- **Self-derivation first.** When a fact is in a packet that the writer copy translates, a rule in
+  the writer copy reads it there. A fact of this section does not cross.
+- **Otherwise a fact record.** The queue copy sends the fact in the record stream. The record
+  stream is the only path from the queue to the writer task, so the fact keeps the order of the
+  records and adds no channel.
+- **Owner of the value.** The core crate holds the facts for the writer copy as one value type in
+  the session state, with a version. A rule writes a fact through a method of the session state.
+  That method adds 1 to the version, with wrapping.
+- **Write.** `chain::down` keeps the version before it runs the hops. When the version changes, the
+  chain appends one fact record after the records of the hops. The record id is `i32::MIN`. The body
+  is the value, encoded by the core with the codec of `mcrs_minecraft_protocol`.
+- **Unchanged packet.** When the hops leave the packet unchanged but the version changes, the chain
+  writes the input packet as a record, then the fact record, and returns `Written`.
+- **No hop sees the record.** The chain writes the record after the last hop. So no hop gets it in
+  `step`, and the hold of hop 777 with `Records::raw` never holds it.
+- **Id.** A mark of a claim is `-1 - id`. Only the source id `i32::MAX` gives `i32::MIN`, and no table
+  has that id. `chain::down` returns `Internal` for that source id.
+- **Read.** `chain::session_down` decodes a fact record into the session state of the writer copy.
+  It returns `Written` with no record. A body that does not decode is `Internal`.
+- **Rate.** The chain writes one fact record after each packet that changes a fact. The facts of
+  the table change only at a `registry_data` packet of the configuration phase. That is a few
+  records for each configuration.
+
+The fact record never reaches the socket:
+
+1. `FrameWriter::append` encodes the records that `frame` writes. For a fact record, `frame`
+   writes no record. `session_down` returns `Unchanged` only for an id that is not negative, so the
+   writer never encodes the input record.
+2. A part with a frame of the shared cache exists only for the variant `Native`. That variant writes
+   no fact.
+3. A close encodes only the native disconnect body, renumbered by `disconnect`. No record goes
+   through the close path. The writer task frames each batch only through `frame_into`, and it
+   drops the batches that are left after a stop.
+4. A broadcast packet goes through `translate_shared` of each connection. The fact record is in the
+   translated records of one connection, and that connection appends them to its own queue.
+   `append_unframed` carries a native packet, and only after a failure of the shared cache. Only the
+   variant `Native` uses that cache.
+5. A fact that a deferred record changes reaches the writer copy at the next fence, in order with
+   that record.
+
+`append_translated` and `append_deferred` count the records that they append. The fact record adds
+one to that count. The only reader of the count is the packet telemetry of the engine bridge, so
+this design accepts the difference.
+
+### Rule 2: from the queue copy to the reader copy
+
+- **Path.** The fact moves on the switch channel of the reader, which is the only path from the
+  connection to the reader task. The connection holds its sender: `inbound_switch` before
+  `finish_login`, then `play_switch`. The queue copy is in the same connection.
+- **Value.** The core holds the facts for the reader copy as a second value type, with its own
+  version. The core encodes it with the same codec as rule 1. The fact moves as owned `Bytes`, so
+  no state is shared.
+- **Trait change.** `FrameTransform` gets two methods with default bodies:
+  - `take_inbound_fact(&mut self) -> Option<Bytes>`. The queue copy returns the encoded facts
+    when their version changed since the last call. The default returns `None`.
+  - `apply_inbound_fact(&mut self, fact: &[u8]) -> Result<(), TransformFault>`. The reader copy
+    decodes the facts into its session state. The default returns `Ok(())`.
+
+  The change adds to a public trait of layer 2. An existing implementation compiles without a
+  change. `Identity` and the variant `Native` keep the defaults.
+- **Send.** After each call that runs `outbound`, the connection calls `take_inbound_fact`. It sends
+  the result as a new `InboundSwitch` variant on the sender that it holds.
+- **Apply.** The reader task applies each switch before it decodes the next frame. For a fact, it
+  calls `apply_inbound_fact`. An error ends the session with `EndReason::Transform`.
+
+Order guarantee: the connection sends the fact at the append of the packet that changes it. The
+writer frames that packet later. So the reader has the fact before each frame that the client sends
+after it receives the packet. A fact can arrive early, but never late. A frame that the client sends
+before it receives the packet can get the new fact. Results:
+
+- **Registry keys.** The client sends `set_creative_mode_slot` only in the play phase, after it
+  receives `finish_configuration`. The facts come before that packet, so no frame sees old keys.
+- **Game mode.** An attack that the client sends between the append and the receipt of the new game
+  mode is translated with the new game mode. A server of 1.21.11 uses its own game mode when it
+  handles the attack, so the result is the same.
+
+### Rule 3: no other direction
+
+- **From the reader copy.** No path goes from the reader task to the queue or to the writer task,
+  except through the application. A rule that needs such a fact gets a form in one copy. Examples are
+  the clock of hop 773 and the dialog and the rotation of hop 772.
+- **From the writer copy to the reader copy.** The writer task holds no sender of the switch channel.
+  This design does not add one.
+- **Precondition of the 773 clock.** A form of the 773 clock in the writer copy uses the game time of
+  each `set_time`. CMD-TIME-009 says that the server sends `set_time` every 20 ticks. The mcrs server
+  does not send it at that rate yet.
+
+### Rank
+
+1. **Registry keys of hop 774.** Must be fixed. A valid creative action closes the session.
+2. **Holder ids of hop 775.** Must be fixed. The defect is in the default build. It gives a wrong
+   song with no error and no counter.
+3. **Clock id of hop 774.** It goes in the fact record of rule 1, at no added cost.
+4. **Game mode of hop 774.** Deferred. The mcrs server ignores an attack of a spectator, and it has
+   no handler for `spectator_action`. So the result has no visible effect on our server. It has an
+   effect behind a vanilla server of 26.x. The fact joins rule 2 when a server handler exists, or
+   when the specification of hop 774 chooses a form in one copy.
+
+### Options not chosen
+
+- **Shared session state behind a lock.** The ownership rules of `CLAUDE.md` forbid `Arc`, `Mutex`
+  and atomics as shared state.
+- **A claim of `registry_data`.** The claim moves the configuration state into the writer copy. The
+  queue copy then loses the facts that it reads in `explode`, `level_particles` and the cursor.
+- **Facts from the settings at creation.** The hop would read the data pack of the server, and a
+  proxy does not know it.
+- **Derivation in the writer copy from the client form.** It ties a rule of one hop to the forms of
+  the lower hops, and the writer copy never sees the world clocks.
+- **No claim of `set_time` by hop 774.** It fixes the clock id. The 773 clock needs `set_time` in the
+  writer copy.
+- **A pruned component for an unknown key.** No session closes, but the stack loses the component.
+  It changes TR774-SB-003.
+- **A second channel from the queue to the writer.** The record stream already orders the facts.
+  Each boundary has one mechanism.
+- **A typed fact as an associated type of `FrameTransform`.** The switch type would become generic,
+  and rule 1 needs bytes in any case. One codec serves both rules.
+
 ## Errors
 
 `TranslateError` is a small `Copy` enum: `Malformed`, `Unsupported`, `MissingMapping`, `Budget`,
