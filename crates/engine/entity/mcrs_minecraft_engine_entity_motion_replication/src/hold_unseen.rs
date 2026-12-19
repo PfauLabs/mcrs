@@ -21,3 +21,7 @@ pub(crate) fn hold_unseen(
         entity.try_insert((MotionHold, PublishedTile::default()));
     }
 }
+
+pub(crate) fn release_numbered(added: On<Add<MotionId>>, mut commands: Commands) {
+    commands.entity(added.entity).try_remove::<MotionHold>();
+}

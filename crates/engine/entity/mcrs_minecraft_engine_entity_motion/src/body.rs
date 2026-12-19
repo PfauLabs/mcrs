@@ -3,12 +3,14 @@ use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::TravelState;
 
 #[derive(Component, Debug, PartialEq)]
+#[require(Age = Age::new(0))]
 pub struct Body {
     state: BodyState,
 }

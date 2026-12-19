@@ -21,6 +21,7 @@ use crate::assign_ids::assign_ids;
 use crate::departures::Departures;
 use crate::departures::depart;
 use crate::hold_unseen::hold_unseen;
+use crate::hold_unseen::release_numbered;
 use crate::mob_news::MobNews;
 use crate::mob_news::has_mob_changes;
 use crate::mob_news::take_mob_news;
@@ -48,6 +49,7 @@ impl Plugin for EntityMotionReplicationPlugin {
         app.add_message::<AttributeChanged>();
         app.add_message::<Damaged>();
         app.add_observer(hold_unseen);
+        app.add_observer(release_numbered);
         app.add_observer(depart);
         app.add_observer(remember_network_id);
         app.add_observer(forget_network_id);

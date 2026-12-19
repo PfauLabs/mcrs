@@ -9,7 +9,6 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
-use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 
 use crate::Appearance;
@@ -66,7 +65,7 @@ pub(crate) fn assign_ids(
         commands
             .entity(entity)
             .try_insert(MotionId(id))
-            .try_remove::<(MotionHold, SpawnOrder)>();
+            .try_remove::<SpawnOrder>();
         assigned.0.push(Release {
             subject: Subject { id, entity },
             body: newcomer.body,
