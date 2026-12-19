@@ -531,17 +531,20 @@ CHAT-CHK-001, shows this for `chat_command` and for `chat_command_signed`.
 |--------------|-----|-------|
 | `kick` | 4 | `"kick"`, here |
 | `msg @a hello` | 4 | `"msg "`, red `@a hello`, here |
-| `kick @e[type=minecraft:pig]` | 0 | red `kick @e[type=minecraft:pig]`, here |
+| `kick @e[type=minecraft:pig]` | 5 | `"kick "`, red `@e[type=minecraft:pig]`, here |
 | `kick kpaprobe ` | 13 | `"..."`, `"k kpaprobe"`, red ` `, here |
 | `msg chatgmprobe` | 15 | `"..."`, `"hatgmprobe"`, here |
 | `gamemode survival @s[name="😀😀😀😀a"]x` | 34 | `"..."`, `"e=\"😀😀😀😀a\"]"`, red `x`, here |
 
 Here "red" is part 3, and "here" is part 4.
 
-Provenance: `black_box_confirmed` for the two trees and the rows of the table, except the last row.
-The probe traces `kick_parse.json` (`kick-no-target`, `kick-entities`, `kick-empty-reason`,
-`kick-reason-257`), `chat_commands.json` (`msg-plain-selector-target`, `msg-plain-no-message`,
-`msg-gm-entities`, `msg-gm-selector-error`) and `bans.json` (`ban_banned_player`) show them. The
+Provenance: `black_box_confirmed` for the two trees and the rows of the table, except the rows
+of `kick @e[type=minecraft:pig]` and of the 😀 line. The probe traces `kick_parse.json`
+(`kick-no-target`, `kick-entities`, `kick-empty-reason`, `kick-reason-257`), `chat_commands.json`
+(`msg-plain-selector-target`, `msg-plain-no-message`, `msg-gm-entities`, `msg-gm-selector-error`)
+and `bans.json` (`ban_banned_player`) show them. The row of `kick @e[type=minecraft:pig]` has the
+position of `argument-entity.md`, ARG-ENT-010. The step `kick-entities` shows the position 0 of
+the reference (ARG-ENT-DEV-002). The
 limit "larger than 10" at exactly 10 and a position larger than `n` are `source_suggested`. The
 count in characters is `design`, kind deviation (CMDP-DEV-004). In the last row, each 😀 is one
 character and 2 code units. Kind: wire. Confidence: high. Experiment: send `gamemode creativ` as

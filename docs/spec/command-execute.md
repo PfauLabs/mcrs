@@ -611,8 +611,8 @@ returns to the Nether, and `A` runs `execute at B run tp @s ~ ~ ~`. `A` moves to
   two gives.
 
 This rule applies to each command rule that changes a target, for example `command-give.md`,
-`command-teleport.md`, CMD-TP-014, and `command-gamemode.md`, CMD-GM-009. For `gamemode`, it
-states only the time and the order of the change.
+`command-teleport.md`, CMD-TP-014. For `gamemode`, `command-gamemode.md`, CMD-GM-009, section 10
+has the open question, and this rule applies only when the answer is a change.
 
 Provenance: `design`. Kind: deviation (CMD-EX-DEV-003). Confidence: medium.
 
@@ -1220,9 +1220,10 @@ of the rule column, and read the key and the arguments of each reply.
 - **A read of a target in another dimension.** CMD-EX-073 fails such a read, and the reference
   gives the result (CMD-EX-DEV-004). Question for the author: must such a read give the result
   of the reference?
-- **`gamemode` on a target in another dimension.** The result and the messages of
-  `command-gamemode.md`, CMD-GM-004 and CMD-GM-005, depend on the old mode of the target.
-  Question for the author: is such a run a read of CMD-EX-073, or a change of CMD-EX-072 with a
+- **`gamemode` on a target in another dimension.** The change of such a target, and the result
+  and the messages of `command-gamemode.md`, CMD-GM-003, CMD-GM-004 and CMD-GM-005, are open.
+  The result and the messages depend on the old mode of the target. Question for the author: is
+  such a run a read of CMD-EX-073, which changes no target, or a change of CMD-EX-072 with a
   result that it computes later?
 
 - **`this` of a foreign player.** CMD-EX-DEV-001 leaves `this` absent when the player of the
