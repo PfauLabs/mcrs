@@ -39,6 +39,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_key::EntityId;
@@ -472,6 +473,7 @@ fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
         target: pushed,
         order: RequestOrder::Arrival,
         write: BodyWrite::Impulse(DVec3::X),
+        attempt: RequestAttempt::First,
     });
     world.run_schedule(CommandSettle);
     world.run_schedule(FixedUpdate);

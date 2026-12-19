@@ -6,7 +6,7 @@ use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_engine_entity_motion::{OrbPlacement, OrbTarget};
 use mcrs_minecraft_engine_entity_motion_state::{
-    BodyRequest, BodyTeleport, BodyWrite, MotionState,
+    BodyRequest, BodyTeleport, BodyWrite, MotionState, RequestAttempt,
 };
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_engine_packet_events::Received;
@@ -371,6 +371,7 @@ impl MovedEntityItem<'_, '_> {
             target: self.entity,
             order: RequestOrder::Arrival,
             write,
+            attempt: RequestAttempt::First,
         });
     }
 

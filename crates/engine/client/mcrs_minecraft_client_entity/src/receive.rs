@@ -4,7 +4,9 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_player::apply_entity_data;
 use mcrs_minecraft_client_session::{InSession, JoinedGame, Player};
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, MotionKind};
+use mcrs_minecraft_engine_entity_motion_state::{
+    BodyRequest, BodyWrite, MotionKind, RequestAttempt,
+};
 use mcrs_minecraft_engine_mob_attributes::{
     AttributeChanged, AttributeEdit, AttributeEditKind, Attributes, spawn_attributes,
 };
@@ -231,6 +233,7 @@ fn on_set_entity_data(
                     target: entity,
                     order: RequestOrder::Arrival,
                     write: BodyWrite::NoGravity(*no_gravity),
+                    attempt: RequestAttempt::First,
                 });
             }
             _ => {}

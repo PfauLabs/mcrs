@@ -16,6 +16,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
+use mcrs_minecraft_engine_entity_motion_state::RequestAttempt;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -73,6 +74,7 @@ fn impulse(target: Entity, writer: EntityUuid, impulse: DVec3) -> BodyRequest {
         target,
         order: RequestOrder::Keyed(WriterKey::Entity { key: writer }),
         write: BodyWrite::Impulse(impulse),
+        attempt: RequestAttempt::First,
     }
 }
 

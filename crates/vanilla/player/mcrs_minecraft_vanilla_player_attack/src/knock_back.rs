@@ -8,7 +8,9 @@ use mcrs_minecraft_damage::{DamageTags, DamageTypeRules, Footing, HitOutcome};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::{BodyRequest, BodyWrite, MotionState};
+use mcrs_minecraft_engine_entity_motion_state::{
+    BodyRequest, BodyWrite, MotionState, RequestAttempt,
+};
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_player_state::{ClientOnGround, PlayerRequest, player_network_id};
@@ -133,6 +135,7 @@ pub(crate) fn knock_back(
                     target: hit.target,
                     order: RequestOrder::Arrival,
                     write: BodyWrite::Impulse(after - before),
+                    attempt: RequestAttempt::First,
                 });
             }
         }

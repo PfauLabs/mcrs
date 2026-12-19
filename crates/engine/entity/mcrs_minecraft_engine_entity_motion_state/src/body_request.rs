@@ -14,6 +14,14 @@ pub struct BodyRequest {
     pub target: Entity,
     pub order: RequestOrder,
     pub write: BodyWrite,
+    pub attempt: RequestAttempt,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RequestAttempt {
+    #[default]
+    First,
+    Waited,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
