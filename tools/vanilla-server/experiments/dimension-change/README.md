@@ -20,7 +20,8 @@ with one effect. `commands.txt` has five parts:
 
 The answers of the console are in `OUT/server/server.log`. The packets of `Bot` are in
 `OUT/session.cap`, and those of `Obs` are in `OUT/observer.cap`. List them with
-`../translation-776/decode.py 778 assets/mcrs/protocol_translation/778/packets.json <cap> list`.
+`python3 -I ../translation-776/decode.py 778 ../../../../assets/mcrs/protocol_translation/778/packets.json <cap> list`
+from this directory.
 
 ## DIM-CHG-E2
 

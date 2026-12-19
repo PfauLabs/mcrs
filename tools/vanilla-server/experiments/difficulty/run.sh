@@ -60,7 +60,7 @@ pause() {
 }
 console() { for c in "$@"; do echo "$c" >in; pause 0.5; done; }
 stop_server() {
-    console stop
+    echo stop >in
     await_exit
     wait ${obs:-} ${op:-} 2>/dev/null || true
 }

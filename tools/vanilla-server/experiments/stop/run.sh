@@ -61,9 +61,9 @@ trap 'kill ${server:-} ${holder:-} ${obs:-} ${op:-} 2>/dev/null || true' EXIT
 start 1
 python3 -I "$bot" "$port" 778 "$packets" "$out/observer.cap" Obs 40 >"$out/observer.out" 2>&1 & obs=$!
 await_log server-1.log "Obs joined the game" $obs
-actions=
-if [ "$who" = player ]; then actions="$here/actions-stop.txt"; fi
-python3 -I "$bot" "$port" 778 "$packets" "$out/session.cap" Bot 40 $actions >"$out/bot.out" 2>&1 & op=$!
+actions=()
+if [ "$who" = player ]; then actions=("$here/actions-stop.txt"); fi
+python3 -I "$bot" "$port" 778 "$packets" "$out/session.cap" Bot 40 ${actions[@]+"${actions[@]}"} >"$out/bot.out" 2>&1 & op=$!
 await_log server-1.log "Bot joined the game" $op
 for c in "op Bot" "setblock 5 -60 5 minecraft:gold_block" "tp Bot 5 -59 7" "tp Obs 3 -59 3"; do
     echo "$c" >in; pause 0.5

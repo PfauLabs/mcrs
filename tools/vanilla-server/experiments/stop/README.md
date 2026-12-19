@@ -1,9 +1,9 @@
 # Stop
 
-The experiment of `docs/spec/command-stop.md`:
+The experiment of `docs/spec/command-stop.md`. Run it from this directory:
 
-    MINECRAFT_EULA=true run.sh OUT console
-    MINECRAFT_EULA=true run.sh OUT player
+    MINECRAFT_EULA=true ./run.sh OUT console
+    MINECRAFT_EULA=true ./run.sh OUT player
 
 The script starts the 26.4 server with the scripted clients `Obs` and `Bot` of
 `../translation-776/bot.py`. `Bot` becomes an operator. The console puts a gold block at
