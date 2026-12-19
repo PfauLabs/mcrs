@@ -1,16 +1,20 @@
 use std::collections::BTreeSet;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
 use mcrs_minecraft_client_connection::LeaveRequest;
 use mcrs_minecraft_client_local_server::test_support::{joined, open, update_until};
-use mcrs_minecraft_client_local_world::{LocalServer, LocalServerError, LocalServerStopped};
+use mcrs_minecraft_client_local_world::{
+    LocalServer, LocalServerError, LocalServerStopped, LocalWorldOrigin, OpenLocalWorld,
+};
 use mcrs_minecraft_client_session::Player;
+use mcrs_minecraft_engine_shared::{DefaultOpLevel, GameProfile, OpList, PlayerOpLevel};
 use mcrs_minecraft_engine_slots::Selected;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item::inventory::slots;
+use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 
@@ -78,6 +82,46 @@ fn leaving_a_local_world_restores_the_title_world() {
         .count();
     assert_eq!(players, 1);
 
+    app.world_mut().write_message(AppExit::Success);
+    app.update();
+    let lock = SaveLock::take(&folder).expect("the server released the world");
+    drop(lock);
+    std::fs::remove_dir_all(&folder).ok();
+}
+
+const HOST: Uuid = Uuid::from_u128(0x5eed);
+static HOST_JOINED: AtomicBool = AtomicBool::new(false);
+static HOST_LEVEL: AtomicU8 = AtomicU8::new(0);
+
+fn record_host_grant(server: &mut App) {
+    server.add_systems(
+        FixedLast,
+        |profiles: Query<&GameProfile>, ops: Option<Res<OpList>>| {
+            let Some(ops) = ops else {
+                return;
+            };
+            for profile in profiles.iter().filter(|profile| profile.id == HOST) {
+                HOST_JOINED.store(true, Ordering::SeqCst);
+                let level = ops.level_of(&profile.id, DefaultOpLevel::default());
+                HOST_LEVEL.store(level.clamped(), Ordering::SeqCst);
+            }
+        },
+    );
+}
+
+#[test]
+fn the_local_player_logs_in_as_the_host_with_the_owner_op_level() {
+    let folder = world_folder("host");
+    let mut app = local_client(record_host_grant, |_| {});
+    app.world_mut().write_message(OpenLocalWorld {
+        folder: folder.clone(),
+        host: Some(HOST),
+        origin: LocalWorldOrigin::Opened,
+        lock: None,
+    });
+    update_until(&mut app, joined);
+    update_until(&mut app, |_| HOST_JOINED.load(Ordering::SeqCst));
+    assert_eq!(HOST_LEVEL.load(Ordering::SeqCst), PlayerOpLevel::MAX);
     app.world_mut().write_message(AppExit::Success);
     app.update();
     let lock = SaveLock::take(&folder).expect("the server released the world");

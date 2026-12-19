@@ -4789,6 +4789,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_packet_events",
+ "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_engine_slots",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_engine_world",
