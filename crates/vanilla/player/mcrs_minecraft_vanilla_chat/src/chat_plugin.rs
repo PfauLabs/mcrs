@@ -11,6 +11,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChat;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, is_allowed_chat_character};
 use tracing::{info, warn};
 
+use crate::command_chat::to_console_broadcast;
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ChatPlugin;
 
@@ -76,20 +78,20 @@ fn handle_chat(
         if chat_event.cancelled {
             return;
         }
-        info!("<{}> {:?}", username, chat_event.text);
         let text: Text = Text::translate(
             "chat.type.text",
             vec![username.clone().into_text(), chat_event.text],
         );
 
-        let text = match RawText::from_text(&text) {
-            Ok(text) => text,
+        let packet = match RawText::from_text(&text) {
+            Ok(packet) => packet,
             Err(err) => {
                 warn!(player = %username, "dropping a chat line that does not encode: {err:?}");
                 return;
             }
         };
 
-        world.write_message(to_target(PacketTarget::AllPlayers, system_chat(text)));
+        world.write_message(to_target(PacketTarget::AllPlayers, system_chat(packet)));
+        to_console_broadcast(world, text);
     });
 }

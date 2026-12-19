@@ -11,6 +11,8 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundDisguisedChat;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{RawText, Text};
 
+const NOT_SECURE_MARK: &str = "[Not Secure] ";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChatSender {
     pub uuid: Option<Uuid>,
@@ -27,6 +29,7 @@ pub struct PlayerBody {
 pub enum Recipient {
     Players(PacketTarget),
     Console,
+    ConsoleBroadcast,
 }
 
 #[derive(Clone, Debug)]
@@ -78,13 +81,12 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
         let target = match &delivery.recipient {
             Recipient::Players(target) => target.clone(),
             Recipient::Console => {
+                to_console(world, console_line(world, &message, delivery));
+                continue;
+            }
+            Recipient::ConsoleBroadcast => {
                 let line = console_line(world, &message, delivery);
-                if let Ok(line) = RawText::from_text(&line) {
-                    world.write_message(to_target(
-                        PacketTarget::SinglePlayer(PlayerSession::SERVER),
-                        system_chat(line),
-                    ));
-                }
+                to_console_broadcast(world, line);
                 continue;
             }
         };
@@ -106,6 +108,19 @@ pub(crate) fn apply(worlds: &mut Worlds, mut message: CommandChatEvent) {
             }),
         };
         world.write_message(to_target(target, payload));
+    }
+}
+
+pub(crate) fn to_console_broadcast(world: &mut World, line: Text) {
+    to_console(world, Text::text(NOT_SECURE_MARK) + line);
+}
+
+fn to_console(world: &mut World, line: Text) {
+    if let Ok(line) = RawText::from_text(&line) {
+        world.write_message(to_target(
+            PacketTarget::SinglePlayer(PlayerSession::SERVER),
+            system_chat(line),
+        ));
     }
 }
 

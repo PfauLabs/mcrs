@@ -113,12 +113,10 @@ fn log_answers(
         let PacketPayload::SystemChat(chat) = &packet.data else {
             continue;
         };
-        let to_console = match packet.target {
-            PacketTarget::SinglePlayer(session) => session == PlayerSession::SERVER,
-            PacketTarget::AllPlayers => !chat.overlay,
-            PacketTarget::AllInDim(_) | PacketTarget::PlayerSet(_) => false,
-        };
-        if to_console {
+        if matches!(
+            packet.target,
+            PacketTarget::SinglePlayer(PlayerSession::SERVER)
+        ) {
             console.log.push(Entry::Message(chat.content.clone()));
         }
     }
