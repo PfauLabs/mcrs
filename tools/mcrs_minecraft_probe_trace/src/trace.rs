@@ -82,15 +82,19 @@ impl StepTrace {
             group_by_client(packets, clients, |entry| &entry.client);
         }
         match &mut self.observed {
-            Observed::Command { chat, .. } | Observed::Console { chat, .. } => {
+            Observed::Command {
+                chat, disconnects, ..
+            } => {
+                group_by_client(chat, clients, |entry| &entry.client);
+                group_by_client(disconnects, clients, |entry| &entry.client);
+            }
+            Observed::Console { chat, .. } => {
                 group_by_client(chat, clients, |entry| &entry.client);
             }
-            Observed::Joined
-            | Observed::Refused { .. }
-            | Observed::Left
-            | Observed::Suggestions { .. }
-            | Observed::Sent { .. }
-            | Observed::Restarted => {}
+            Observed::Suggestions { disconnects, .. } | Observed::Sent { disconnects, .. } => {
+                group_by_client(disconnects, clients, |entry| &entry.client);
+            }
+            Observed::Joined | Observed::Refused { .. } | Observed::Left | Observed::Restarted => {}
         }
     }
 }

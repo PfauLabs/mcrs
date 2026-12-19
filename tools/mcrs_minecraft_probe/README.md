@@ -131,8 +131,8 @@ fields of the packet. A stack is `null` or `{ "item", "count",
 their values. The seed of a sound is random in each run. A packet with an inline sound event stops
 the run with an error.
 
-The trace groups the entries of each such list, and the `chat` of a `command` or a `console`
-step, by client. The clients come in the order of their first `join` or `join_deferred` step in
+The trace groups the entries of each such list, the `chat` of a `command` or a `console` step,
+and the `disconnects` of a step, by client. The clients come in the order of their first `join` or `join_deferred` step in
 the scenario. The entries of one client keep their order of arrival. Thus two recordings of a
 scenario do not differ in the order of the packets of separate clients.
 
@@ -141,7 +141,9 @@ order. A packet that a checkpoint skips stays available to later checkpoints of 
 checkpoint stops the recording. A step with `read_player_file` has `player_file`: each named field
 as SNBT text, `null` when the file lacks it.
 
-The trace has no times and no entity ids. A text component keeps its structure. Without
+The trace has no times and no entity ids. A text component keeps its structure. In a disconnect
+reason that starts with `Internal Exception: `, the probe replaces the qualified exception class
+names with `<decode error>` and removes the class name in parentheses after the packet id. Without
 `observe.chat`, the trace holds only the chat of the sender of a `command` step and the chat of a
 `console` step. It never holds the chat of a `join` or a `leave` step.
 
