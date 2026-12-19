@@ -13,7 +13,7 @@ mod player_view;
 mod system_message;
 
 pub use block_action_ack::BlockActionAck;
-pub use clock::{EditClock, GameTime, clock_update, set_time_payload};
+pub use clock::{EditClock, GameTime, WallClock, clock_update, set_time_payload};
 pub use column_change::ColumnChange;
 pub use column_request::ColumnRequest;
 pub use column_version::ColumnVersion;
