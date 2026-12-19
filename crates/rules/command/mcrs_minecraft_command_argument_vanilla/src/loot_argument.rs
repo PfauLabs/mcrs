@@ -201,9 +201,10 @@ mod tests {
 
     fn error(input: &str, fault: Option<LootFault>) -> (Option<LootError>, usize) {
         let error = parse(input, fault).unwrap_err();
+        let position = error.position.expect("a loot error has a position");
         match error.kind {
-            ErrorKind::Argument(kind) => (Some(kind), error.position),
-            ErrorKind::Library(_) => (None, error.position),
+            ErrorKind::Argument(kind) => (Some(kind), position),
+            ErrorKind::Library(_) => (None, position),
         }
     }
 

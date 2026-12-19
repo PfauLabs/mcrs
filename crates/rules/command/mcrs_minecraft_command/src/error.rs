@@ -194,8 +194,11 @@ fn context_text(input: &str, position: usize) -> String {
 
 pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Text {
     let message = error_message(input, error);
-    let position = before(input, error.position).chars().count();
-    let mut context = context_text(input, error.position);
+    let Some(at) = error.position else {
+        return message;
+    };
+    let position = before(input, at).chars().count();
+    let mut context = context_text(input, at);
     context.push_str("<--[HERE]");
     Text::translate(
         "command.context.parse_error",
@@ -223,9 +226,11 @@ fn error_context(input: &str, position: usize) -> Text {
         .on_click_suggest_command(format!("/{input}"))
 }
 
-pub fn error_feedback<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> [Text; 2] {
-    [
+pub fn error_feedback<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> (Text, Option<Text>) {
+    (
         error_message(input, error).color(Color::RED),
-        error_context(input, error.position),
-    ]
+        error
+            .position
+            .map(|position| error_context(input, position)),
+    )
 }

@@ -2,6 +2,7 @@ use crate::block::{BlockLookup, BlockPredicateArgument, BlockStateArgument};
 use crate::entity::EntityArgument;
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::loot_argument::LootArgument;
+use crate::message_argument::MessageArgument;
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
 use crate::suggested_argument::SuggestedArgument;
@@ -105,6 +106,7 @@ vanilla_arguments! {
     NbtCompound(NbtCompoundArgument)
     NbtPath(NbtPathArgument)
     Loot(LootArgument)
+    Message(MessageArgument)
 }
 
 fn check<S, A: Argument<S>>(
@@ -173,7 +175,8 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             | VanillaArgument::ResourceLocationBuf(_)
             | VanillaArgument::ColumnPos(_)
             | VanillaArgument::NbtCompound(_)
-            | VanillaArgument::NbtPath(_) => {}
+            | VanillaArgument::NbtPath(_)
+            | VanillaArgument::Message(_) => {}
         }
     }
 }
@@ -188,7 +191,7 @@ fn limits<T: Copy>(range: &NumberRange<T>, any: (T, T)) -> (T, T) {
     (range.min.unwrap_or(any.0), range.max.unwrap_or(any.1))
 }
 
-const UNIT_ARGUMENTS: [VanillaArgument; 13] = [
+const UNIT_ARGUMENTS: [VanillaArgument; 14] = [
     VanillaArgument::Rotation(RotationArgument),
     VanillaArgument::ResourceLocationBuf(ResourceLocationArgument),
     VanillaArgument::EntityAnchor(EntityAnchorArgument),
@@ -202,6 +205,7 @@ const UNIT_ARGUMENTS: [VanillaArgument; 13] = [
     VanillaArgument::BlockPredicate(BlockPredicateArgument),
     VanillaArgument::NbtCompound(NbtCompoundArgument),
     VanillaArgument::NbtPath(NbtPathArgument),
+    VanillaArgument::Message(MessageArgument),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -345,6 +349,10 @@ impl WireArgument for VanillaArgument {
         }
     }
 
+    fn is_signed(&self) -> bool {
+        matches!(self, VanillaArgument::Message(_))
+    }
+
     fn wire(&self) -> Result<ArgumentParser<'static>, UnknownParser> {
         let registry = |registry: ResourceLocation<'static>| ParserProperties::Registry(registry);
         let (key, properties) = match *self {
@@ -424,6 +432,7 @@ impl WireArgument for VanillaArgument {
             VanillaArgument::PlayerName(_) => (parser::WORD, ParserProperties::None),
             VanillaArgument::NbtCompound(_) => (parser::NBT_COMPOUND_TAG, ParserProperties::None),
             VanillaArgument::NbtPath(_) => (parser::NBT_PATH, ParserProperties::None),
+            VanillaArgument::Message(_) => (parser::MESSAGE, ParserProperties::None),
             VanillaArgument::Loot(argument) => {
                 let key = match argument.kind {
                     LootKind::Table => parser::LOOT_TABLE,
@@ -625,6 +634,7 @@ mod tests {
             "minecraft:block_predicate",
             "minecraft:nbt_compound_tag",
             "minecraft:nbt_path",
+            "minecraft:message",
         ];
         arguments.extend(UNIT_ARGUMENTS.into_iter().zip(unit_names));
         for (argument, name) in arguments {
