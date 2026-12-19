@@ -65,6 +65,40 @@
           "kill @e[type=minecraft:player,name=killbprobe]"
         ]
       }
+    },
+    {
+      "id": "stand-prepare",
+      "console": {
+        "lines": [
+          "kill @e[type=!player]",
+          "kill @e[type=minecraft:item]",
+          "summon minecraft:armor_stand ~ ~ ~ {UUID:[I;9,10,11,12],equipment:{head:{id:\"minecraft:iron_helmet\",count:1}}}"
+        ]
+      }
+    },
+    {
+      "id": "stand-twice",
+      "console": {
+        "lines": [
+          "kill 00000009-0000-000a-0000-000b0000000c",
+          "kill 00000009-0000-000a-0000-000b0000000c",
+          "execute if entity 00000009-0000-000a-0000-000b0000000c"
+        ]
+      }
+    },
+    {
+      "id": "stand-drops.wait",
+      "wait": {
+        "ms": 2000
+      }
+    },
+    {
+      "id": "stand-drops",
+      "console": {
+        "lines": [
+          "execute if entity @e[type=minecraft:item]"
+        ]
+      }
     }
   ]
 }

@@ -51,7 +51,7 @@
       "observed": {
         "console": {
           "output": [
-            "No entity was found",
+            "Killed Slime",
             "Created new objective [tl_r]",
             "Set [tl_r] for tlgmprobe to 5",
             "Changed the default number format of objective tl_r",
@@ -61,6 +61,39 @@
             "Summoned new Marker"
           ],
           "chat": [
+            {
+              "client": "tlgmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.slime",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:slime",
+                          "uuid": [
+                            -1732383650,
+                            -1611773917,
+                            -1650987963,
+                            -848870135
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.slime"
+                          }
+                        },
+                        "insertion": "98bdec5e-9fee-4823-9d97-ec45cd674509"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
             {
               "client": "tlgmprobe",
               "text": {
@@ -196,16 +229,16 @@
                           "action": "show_entity",
                           "id": "minecraft:marker",
                           "uuid": [
-                            1563247124,
-                            -1154660832,
-                            -1290518494,
-                            -1713535179
+                            1529081918,
+                            -2088746379,
+                            -1911965559,
+                            1207258497
                           ],
                           "name": {
                             "translate": "entity.minecraft.marker"
                           }
                         },
-                        "insertion": "5d2d4214-bb2d-4620-b314-402299dd8735"
+                        "insertion": "5b23f03e-8380-4275-8e09-b88947f54d81"
                       }
                     ]
                   }
@@ -229,16 +262,16 @@
                           "action": "show_entity",
                           "id": "minecraft:marker",
                           "uuid": [
-                            1620113928,
-                            1144342153,
-                            -2099725538,
-                            -1609884287
+                            -1012985212,
+                            600523193,
+                            -1356707792,
+                            1123025546
                           ],
                           "name": {
                             "translate": "entity.minecraft.marker"
                           }
                         },
-                        "insertion": "6090fa08-4435-4689-82d8-bb1ea00b1d81"
+                        "insertion": "c39f1284-23cb-41b9-af22-483042f0028a"
                       }
                     ]
                   }
@@ -378,16 +411,16 @@
                     "action": "show_entity",
                     "id": "minecraft:marker",
                     "uuid": [
-                      1563247124,
-                      -1154660832,
-                      -1290518494,
-                      -1713535179
+                      1529081918,
+                      -2088746379,
+                      -1911965559,
+                      1207258497
                     ],
                     "name": {
                       "translate": "entity.minecraft.marker"
                     }
                   },
-                  "insertion": "5d2d4214-bb2d-4620-b314-402299dd8735"
+                  "insertion": "5b23f03e-8380-4275-8e09-b88947f54d81"
                 },
                 {
                   "text": ", ",
@@ -399,16 +432,16 @@
                     "action": "show_entity",
                     "id": "minecraft:marker",
                     "uuid": [
-                      1620113928,
-                      1144342153,
-                      -2099725538,
-                      -1609884287
+                      -1012985212,
+                      600523193,
+                      -1356707792,
+                      1123025546
                     ],
                     "name": {
                       "translate": "entity.minecraft.marker"
                     }
                   },
-                  "insertion": "6090fa08-4435-4689-82d8-bb1ea00b1d81"
+                  "insertion": "c39f1284-23cb-41b9-af22-483042f0028a"
                 }
               ]
             }
@@ -465,6 +498,181 @@
                 }
               ]
             }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-own-format.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Changed the number format for tlgmprobe in [tl_r]"
+          ],
+          "chat": [
+            {
+              "client": "tlgmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.display.numberFormat.set.success.single",
+                    "with": [
+                      {
+                        "text": "tlgmprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell tlgmprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": "tlgmprobe"
+                        },
+                        "insertion": "tlgmprobe"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "tl_r",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "tl_r"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-own-format",
+      "observed": {
+        "command": {
+          "replies": [
+            "F"
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-objective-format.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Cleared the number format for tlgmprobe in [tl_r]"
+          ],
+          "chat": [
+            {
+              "client": "tlgmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.players.display.numberFormat.clear.success.single",
+                    "with": [
+                      {
+                        "text": "tlgmprobe",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell tlgmprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_text",
+                          "value": "tlgmprobe"
+                        },
+                        "insertion": "tlgmprobe"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "tl_r",
+                            "hover_event": {
+                              "action": "show_text",
+                              "value": "tl_r"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-objective-format",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "5",
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-no-format.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Cleared the default number format of objective tl_r"
+          ],
+          "chat": [
+            {
+              "client": "tlgmprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.scoreboard.objectives.modify.objectiveFormat.clear",
+                    "with": [
+                      "tl_r"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "command_trees": []
+    },
+    {
+      "id": "score-no-format",
+      "observed": {
+        "command": {
+          "replies": [
+            "5"
           ],
           "disconnects": []
         }

@@ -104,9 +104,11 @@ first `change_difficulty` packet has the id 3, and `difficulty` replies with
 - **Edge cases:** the client gives the world difficulty of a new world when it makes the world.
   The screen that makes a world is out of scope of this document.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high. Experiment DIFF-E2: in a
-singleplayer world, set `hard` in the options screen, quit to the title screen and open the
-world again. The first `change_difficulty` packet has the id 3.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment DIFF-E2: a dedicated server makes a world with the setting `hard`. The vanilla client
+opens this world with its integrated server, and `difficulty` replies `hard`. The client sets
+`normal` and closes the world. The save holds `normal`. The client opens the world again, and
+`difficulty` replies `normal`.
 
 ---
 
@@ -177,7 +179,8 @@ Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: 
 Experiment DIFF-E1: the request `03` of `Obs` changes nothing and logs one warning. The request
 `02` of the operator `Bot` sets `normal`. The request `03` of `Bot` with the lock true changes
 nothing, and the log has no line for it. The rule for the owner of an integrated server is
-`source_suggested` (DIFF-E2).
+`source_suggested`. The client tool cannot press a button of the options screen, so no
+experiment sends this request from an owner who is not a gamemaster.
 
 ### DIFF-REQ-002: A request to set the lock
 
@@ -193,7 +196,7 @@ nothing, and the log has no line for it. The rule for the owner of an integrated
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
 Experiment DIFF-E1: `lock_difficulty` false from `Obs` changes nothing and logs nothing. From
 `Bot`, true, false and true each take effect. The rule for the owner of an integrated server is
-`source_suggested` (DIFF-E2).
+`source_suggested`, for the reason of DIFF-REQ-001.
 
 ---
 
@@ -277,7 +280,7 @@ Provenance: `design`. Kind: deviation. Confidence: high.
 | Id | Tool | Inputs | Covers |
 |----|------|--------|--------|
 | DIFF-E1 | `tools/vanilla-server/experiments/difficulty/run.sh` | `actions-obs.txt`, `actions-bot.txt`, the console lines of `run.sh` | DIFF-VAL-001 to 004, DIFF-WIRE-001 to 003, DIFF-REQ-001 and 002, DIFF-CMD-001 to 003, DIFF-DEV-001 |
-| DIFF-E2 | the vanilla client with a singleplayer world | the options screen sets `hard` and the lock; the world closes and opens again | DIFF-VAL-005, DIFF-REQ-001 and 002 for the owner |
+| DIFF-E2 | `tools/vanilla-server/experiments/difficulty/integrated.sh` | a world of a dedicated server with `difficulty=hard` and commands on; `integrated-1.txt` and `integrated-2.txt` of the vanilla client with its integrated server | DIFF-VAL-005 |
 
 The README of the tool states the three starts and the steps of each.
 

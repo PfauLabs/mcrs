@@ -534,12 +534,12 @@ Provenance: `black_box_confirmed` (`range-replace-one`, `range-fill-one`, `range
 `range-override-one`, `range-override-read`, `range-armor-replace`, `range-weapon-fill`,
 `range-armor-fill-stone`, `range-armor-read`, `range-armor-override-air`,
 `range-armor-override-read`, `block-barrel-range`, `block-barrel-fill`, `block-barrel-override`,
-`from-fill`, `from-fill-read`, `multi-fill-range`; E2: the lines with `itemprobe:first_two`). The
-use of a stack by a refused write is `source_suggested`. Experiment: put `iron_helmet`,
-`iron_chestplate`, `stone`, `iron_leggings` and `iron_boots` in `hotbar.0` to `hotbar.4` of a
-player with no armor. Run `item replace entity @s armor.* from entity @s hotbar.*`. The legs
-refuse the stone, so the leggings go to the feet and the boots go to the body. The reply counts 2
-slots, and the legs and the feet stay empty. Kind: semantic. Confidence: high.
+`from-fill`, `from-fill-read`, `multi-fill-range`, `refused-uses-stack`,
+`refused-uses-stack-read`; E2: the lines with `itemprobe:first_two`). In `refused-uses-stack`, a
+player with no armor has `iron_helmet`, `stone`, `iron_leggings` and `iron_boots` in `hotbar.0`
+to `hotbar.3`. The player runs `item replace entity @s armor.* from entity @s hotbar.*`. The
+chest refuses the stone, and the legs get the leggings. The feet get the boots, and the body gets
+the empty stack of `hotbar.4`. The reply counts 4 slots. Kind: semantic. Confidence: high.
 
 ### CMD-ITEM-017: `modify`
 
@@ -680,8 +680,8 @@ Provenance: `black_box_confirmed` (`result`). Kind: semantic. Confidence: high.
     | the off hand | 45 |
     | the crafting grid | 1 to 4 |
 
-  - A change of the crafting grid also changes the result slot, index 0, as for each other change
-    of the grid.
+  - At a change of the crafting grid, the result slot, index 0, follows `inventory.md`,
+    INV-SLT-008.
   - The cursor gives `set_cursor_item`.
   - The ender chest, the body and the saddle are not in the inventory menu. A change of them
     gives no packet of the inventory menu.

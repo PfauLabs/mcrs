@@ -6285,6 +6285,14 @@
       },
       "inventory": [
         {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
@@ -6294,14 +6302,6 @@
         },
         {
           "client": "itemprobealpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 3,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 3,
@@ -8228,19 +8228,6 @@
       ],
       "sounds": [
         {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 4138435718031646105
-        },
-        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -8251,7 +8238,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4138435718031646105
+          "seed": 9219098591846869523
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 9219098591846869523
         },
         {
           "client": "itemprobealpha",
@@ -8264,7 +8264,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 4138435718031646105
+          "seed": 9219098591846869523
         }
       ],
       "command_trees": []
@@ -8414,6 +8414,19 @@
       ],
       "sounds": [
         {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 6188663657850935022
+        },
+        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -8424,7 +8437,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 127718254469465018
+          "seed": 6188663657850935022
         },
         {
           "client": "itemprobecharlie",
@@ -8437,20 +8450,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 127718254469465018
-        },
-        {
-          "client": "itemprobealpha",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": 127718254469465018
+          "seed": 6188663657850935022
         }
       ],
       "command_trees": []
@@ -8600,19 +8600,6 @@
       ],
       "sounds": [
         {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -1873903253066850403
-        },
-        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -8623,7 +8610,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1873903253066850403
+          "seed": 4571750755301664349
         },
         {
           "client": "itemprobealpha",
@@ -8636,7 +8623,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1873903253066850403
+          "seed": 4571750755301664349
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 4571750755301664349
         }
       ],
       "command_trees": []
@@ -8796,7 +8796,7 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "sound": "minecraft:item.armor.equip_wolf",
           "source": 7,
           "position": [
@@ -8806,7 +8806,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6799109798739839046
+          "seed": -803913254935636913
         },
         {
           "client": "itemprobealpha",
@@ -8819,10 +8819,10 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6799109798739839046
+          "seed": -803913254935636913
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_wolf",
           "source": 7,
           "position": [
@@ -8832,7 +8832,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 6799109798739839046
+          "seed": -803913254935636913
         }
       ],
       "command_trees": []
@@ -8966,7 +8966,7 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "sound": "minecraft:entity.horse.saddle",
           "source": 7,
           "position": [
@@ -8976,7 +8976,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -7701573068865370072
+          "seed": 6789923053452724561
         },
         {
           "client": "itemprobealpha",
@@ -8989,10 +8989,10 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -7701573068865370072
+          "seed": 6789923053452724561
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "sound": "minecraft:entity.horse.saddle",
           "source": 7,
           "position": [
@@ -9002,7 +9002,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -7701573068865370072
+          "seed": 6789923053452724561
         }
       ],
       "command_trees": []
@@ -10279,7 +10279,7 @@
       },
       "inventory": [
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 4,
@@ -10287,7 +10287,7 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 4,
@@ -11749,19 +11749,19 @@
       },
       "inventory": [
         {
+          "client": "itemprobecharlie",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 63,
           "slot": 36,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 5,
-          "slot": 0,
           "stack": null
         },
         {
@@ -11781,7 +11781,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 5,
@@ -12981,6 +12981,14 @@
           "stack": null
         },
         {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -12994,14 +13002,6 @@
           "container": 0,
           "state_id": 73,
           "slot": 10,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 6,
-          "slot": 0,
           "stack": null
         },
         {
@@ -13595,19 +13595,27 @@
       },
       "inventory": [
         {
-          "client": "itemprobealpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 82,
-          "slot": 36,
-          "stack": null
-        },
-        {
           "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 7,
           "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 7,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 82,
+          "slot": 36,
           "stack": null
         },
         {
@@ -13623,14 +13631,6 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 84,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 7,
           "slot": 0,
           "stack": null
         }
@@ -14368,18 +14368,18 @@
           "stack": null
         },
         {
-          "client": "itemprobebravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 8,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 88,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobebravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 8,
           "slot": 0,
           "stack": null
         }
@@ -19460,6 +19460,19 @@
       "inventory": [],
       "sounds": [
         {
+          "client": "itemprobealpha",
+          "sound": "minecraft:entity.item_frame.add_item",
+          "source": 6,
+          "position": [
+            36,
+            804,
+            -79
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1910612954673127611
+        },
+        {
           "client": "itemprobebravo",
           "sound": "minecraft:entity.item_frame.add_item",
           "source": 6,
@@ -19470,7 +19483,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1356358737324774634
+          "seed": -1910612954673127611
         },
         {
           "client": "itemprobecharlie",
@@ -19483,20 +19496,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -1356358737324774634
-        },
-        {
-          "client": "itemprobealpha",
-          "sound": "minecraft:entity.item_frame.add_item",
-          "source": 6,
-          "position": [
-            36,
-            804,
-            -79
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -1356358737324774634
+          "seed": -1910612954673127611
         }
       ],
       "command_trees": []
@@ -24197,6 +24197,14 @@
       },
       "inventory": [
         {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 89,
+          "slot": 0,
+          "stack": null
+        },
+        {
           "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
@@ -24209,14 +24217,6 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 9,
-          "slot": 0,
-          "stack": null
-        },
-        {
-          "client": "itemprobealpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 89,
           "slot": 0,
           "stack": null
         }
@@ -25788,7 +25788,7 @@
           "stack": null
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 10,
@@ -25804,18 +25804,18 @@
           "stack": null
         },
         {
-          "client": "itemprobealpha",
+          "client": "itemprobecharlie",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 116,
+          "state_id": 10,
           "slot": 0,
           "stack": null
         },
         {
-          "client": "itemprobebravo",
+          "client": "itemprobealpha",
           "kind": "container_set_slot",
           "container": 0,
-          "state_id": 10,
+          "state_id": 116,
           "slot": 0,
           "stack": null
         },
@@ -27806,19 +27806,6 @@
       ],
       "sounds": [
         {
-          "client": "itemprobecharlie",
-          "sound": "minecraft:item.armor.equip_iron",
-          "source": 7,
-          "position": [
-            4,
-            800,
-            4
-          ],
-          "volume": 1.0,
-          "pitch": 1.0,
-          "seed": -5724372863219132146
-        },
-        {
           "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_iron",
           "source": 7,
@@ -27829,7 +27816,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -5724372863219132146
+          "seed": 3292664842422047419
         },
         {
           "client": "itemprobealpha",
@@ -27842,7 +27829,20 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": -5724372863219132146
+          "seed": 3292664842422047419
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 3292664842422047419
         }
       ],
       "command_trees": []
@@ -28394,7 +28394,7 @@
       "inventory": [],
       "sounds": [
         {
-          "client": "itemprobebravo",
+          "client": "itemprobecharlie",
           "sound": "minecraft:item.armor.equip_diamond",
           "source": 6,
           "position": [
@@ -28404,7 +28404,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3363778841684006725
+          "seed": 804069172517213554
         },
         {
           "client": "itemprobealpha",
@@ -28417,10 +28417,10 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3363778841684006725
+          "seed": 804069172517213554
         },
         {
-          "client": "itemprobecharlie",
+          "client": "itemprobebravo",
           "sound": "minecraft:item.armor.equip_diamond",
           "source": 6,
           "position": [
@@ -28430,7 +28430,7 @@
           ],
           "volume": 1.0,
           "pitch": 1.0,
-          "seed": 3363778841684006725
+          "seed": 804069172517213554
         }
       ],
       "command_trees": []
@@ -29163,16 +29163,16 @@
                     "action": "show_entity",
                     "id": "minecraft:armor_stand",
                     "uuid": [
-                      1670641228,
-                      -1774107425,
-                      -1571713517,
-                      -249982590
+                      2088284432,
+                      -212319360,
+                      -1550183613,
+                      688270134
                     ],
                     "name": {
                       "translate": "entity.minecraft.armor_stand"
                     }
                   },
-                  "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
+                  "insertion": "7c78b110-f358-4380-a39a-134329062b36"
                 },
                 {
                   "translate": "chat.square_brackets",
@@ -29207,16 +29207,16 @@
                       "action": "show_entity",
                       "id": "minecraft:armor_stand",
                       "uuid": [
-                        1670641228,
-                        -1774107425,
-                        -1571713517,
-                        -249982590
+                        2088284432,
+                        -212319360,
+                        -1550183613,
+                        688270134
                       ],
                       "name": {
                         "translate": "entity.minecraft.armor_stand"
                       }
                     },
-                    "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
+                    "insertion": "7c78b110-f358-4380-a39a-134329062b36"
                   },
                   {
                     "translate": "commands.item.entity.replace.success.single.known_item",
@@ -29228,16 +29228,16 @@
                           "action": "show_entity",
                           "id": "minecraft:armor_stand",
                           "uuid": [
-                            1670641228,
-                            -1774107425,
-                            -1571713517,
-                            -249982590
+                            2088284432,
+                            -212319360,
+                            -1550183613,
+                            688270134
                           ],
                           "name": {
                             "translate": "entity.minecraft.armor_stand"
                           }
                         },
-                        "insertion": "6393f64c-9641-44df-a251-8e13f1199182"
+                        "insertion": "7c78b110-f358-4380-a39a-134329062b36"
                       },
                       {
                         "translate": "chat.square_brackets",
@@ -29961,6 +29961,992 @@
                 "italic": true
               }
             }
+          ]
+        }
+      },
+      "inventory": [],
+      "sounds": [],
+      "command_trees": []
+    },
+    {
+      "id": "refused-uses-stack.setup",
+      "observed": {
+        "console": {
+          "output": [
+            "Removed 4 item(s) from player itemprobealpha",
+            "Replaced 5 slot(s) on itemprobealpha with [Air]",
+            "Replaced 1 slot(s) on itemprobealpha with [Iron Helmet]",
+            "Replaced 1 slot(s) on itemprobealpha with [Stone]",
+            "Replaced 1 slot(s) on itemprobealpha with [Iron Leggings]",
+            "Replaced 1 slot(s) on itemprobealpha with [Iron Boots]"
+          ],
+          "chat": [
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      5,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.air"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_helmet"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_helmet"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_leggings"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_leggings"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobealpha",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_boots"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_boots"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.clear.success.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      5,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.air"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_helmet"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_helmet"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "block.minecraft.stone"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:stone"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_leggings"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_leggings"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.item.entity.replace.success.single.known_item",
+                    "with": [
+                      1,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      },
+                      {
+                        "translate": "chat.square_brackets",
+                        "with": [
+                          {
+                            "text": "",
+                            "extra": [
+                              {
+                                "translate": "item.minecraft.iron_boots"
+                              }
+                            ]
+                          }
+                        ],
+                        "color": "white",
+                        "hover_event": {
+                          "action": "show_item",
+                          "id": "minecraft:iron_boots"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 152,
+          "slot": 36,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 153,
+          "slot": 37,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 154,
+          "slot": 38,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 155,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 156,
+          "slot": 36,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 157,
+          "slot": 37,
+          "stack": {
+            "item": "minecraft:stone",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 158,
+          "slot": 38,
+          "stack": {
+            "item": "minecraft:iron_leggings",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 159,
+          "slot": 39,
+          "stack": {
+            "item": "minecraft:iron_boots",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "sounds": [],
+      "command_trees": []
+    },
+    {
+      "id": "refused-uses-stack",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "translate": "commands.item.entity.replace.success.single",
+              "with": [
+                4,
+                {
+                  "text": "itemprobealpha",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/tell itemprobealpha "
+                  },
+                  "hover_event": {
+                    "action": "show_entity",
+                    "id": "minecraft:player",
+                    "uuid": [
+                      -1906610871,
+                      -1983890959,
+                      -1619114262,
+                      1563914855
+                    ],
+                    "name": "itemprobealpha"
+                  },
+                  "insertion": "itemprobealpha"
+                }
+              ]
+            }
+          ],
+          "chat": [
+            {
+              "client": "itemprobebravo",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  {
+                    "text": "itemprobealpha",
+                    "click_event": {
+                      "action": "suggest_command",
+                      "command": "/tell itemprobealpha "
+                    },
+                    "hover_event": {
+                      "action": "show_entity",
+                      "id": "minecraft:player",
+                      "uuid": [
+                        -1906610871,
+                        -1983890959,
+                        -1619114262,
+                        1563914855
+                      ],
+                      "name": "itemprobealpha"
+                    },
+                    "insertion": "itemprobealpha"
+                  },
+                  {
+                    "translate": "commands.item.entity.replace.success.single",
+                    "with": [
+                      4,
+                      {
+                        "text": "itemprobealpha",
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell itemprobealpha "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "uuid": [
+                            -1906610871,
+                            -1983890959,
+                            -1619114262,
+                            1563914855
+                          ],
+                          "name": "itemprobealpha"
+                        },
+                        "insertion": "itemprobealpha"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "inventory": [
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 160,
+          "slot": 5,
+          "stack": {
+            "item": "minecraft:iron_helmet",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 161,
+          "slot": 7,
+          "stack": {
+            "item": "minecraft:iron_leggings",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        },
+        {
+          "client": "itemprobealpha",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 162,
+          "slot": 8,
+          "stack": {
+            "item": "minecraft:iron_boots",
+            "count": 1,
+            "components": {
+              "added": [],
+              "removed": []
+            }
+          }
+        }
+      ],
+      "sounds": [
+        {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 5168533512548372401
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 5168533512548372401
+        },
+        {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1147578740667824082
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1147578740667824082
+        },
+        {
+          "client": "itemprobebravo",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 8122645795747289275
+        },
+        {
+          "client": "itemprobealpha",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 8122645795747289275
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 5168533512548372401
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": -1147578740667824082
+        },
+        {
+          "client": "itemprobecharlie",
+          "sound": "minecraft:item.armor.equip_iron",
+          "source": 7,
+          "position": [
+            4,
+            800,
+            4
+          ],
+          "volume": 1.0,
+          "pitch": 1.0,
+          "seed": 8122645795747289275
+        }
+      ],
+      "command_trees": []
+    },
+    {
+      "id": "refused-uses-stack-read",
+      "observed": {
+        "console": {
+          "output": [
+            "itemprobealpha has the following entity data: {head: {count: 1, id: \"minecraft:iron_helmet\"}, feet: {count: 1, id: \"minecraft:iron_boots\"}, legs: {count: 1, id: \"minecraft:iron_leggings\"}}"
           ]
         }
       },

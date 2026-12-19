@@ -90,6 +90,51 @@
         "client": "tlgmprobe",
         "line": "tellraw @s {nbt:\"Pos[0]\",entity:\"@e[type=minecraft:marker]\"}"
       }
+    },
+    {
+      "id": "score-own-format.setup",
+      "console": {
+        "lines": [
+          "scoreboard players display numberformat tlgmprobe tl_r fixed \"F\""
+        ]
+      }
+    },
+    {
+      "id": "score-own-format",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {score:{name:\"@s\",objective:\"tl_r\"}}"
+      }
+    },
+    {
+      "id": "score-objective-format.setup",
+      "console": {
+        "lines": [
+          "scoreboard players display numberformat tlgmprobe tl_r"
+        ]
+      }
+    },
+    {
+      "id": "score-objective-format",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {score:{name:\"@s\",objective:\"tl_r\"}}"
+      }
+    },
+    {
+      "id": "score-no-format.setup",
+      "console": {
+        "lines": [
+          "scoreboard objectives modify tl_r numberformat"
+        ]
+      }
+    },
+    {
+      "id": "score-no-format",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {score:{name:\"@s\",objective:\"tl_r\"}}"
+      }
     }
   ]
 }

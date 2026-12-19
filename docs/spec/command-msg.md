@@ -171,11 +171,17 @@ wire for the fields; semantic for the console line. Confidence: high.
 - **Behavior:**
   - A run of `msg` gives the result of the number of targets and the success flag true.
   - A run of `me` gives the result 1 and the success flag true.
-- **Postconditions:** a parse error or an error of MSG-002 prevents the run, so an
-  `execute store` target keeps its value.
+- **Postconditions:**
+  - A parse error prevents the run. Thus an `execute store` target keeps its value.
+  - An error of MSG-002 is a failed run. Thus `execute store` writes 0 to its result targets and
+    to its success targets (`command-execute.md`, CMD-EX-042).
 
 Provenance: `black_box_confirmed` (`msg-console`: `msg @a` with four players stores 4 and 1;
-`me-console`: 1 and 1). Kind: semantic. Confidence: high.
+`me-console`: 1 and 1). The failed run is `black_box_confirmed`: run
+`tools/vanilla-server/experiments/item-console/send.sh` with a file of console lines. Set `#r`
+and `#s` of the objective `o` to 7. Run
+`execute store result score #r o store success score #s o run msg @a[name=nobodyprobe] hi` with
+no player online. Then `#r` and `#s` are 0. Kind: semantic. Confidence: high.
 
 ---
 

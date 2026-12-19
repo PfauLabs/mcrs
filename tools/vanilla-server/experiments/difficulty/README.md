@@ -1,8 +1,10 @@
 # Difficulty
 
-The experiment of `docs/spec/difficulty.md`:
+The experiments of `docs/spec/difficulty.md`. Run them from this directory.
 
-    MINECRAFT_EULA=true run.sh OUT
+## DIFF-E1
+
+    MINECRAFT_EULA=true ./run.sh OUT
 
 The script starts the 26.4 server three times with the scripted clients of
 `../translation-776/bot.py`.
@@ -19,4 +21,21 @@ The script starts the 26.4 server three times with the scripted clients of
 
 The logs are `OUT/server/server-<n>.log`. The packets are in `OUT/obs-1.cap` and
 `OUT/bot-<n>.cap`. List them with
-`../translation-776/decode.py 778 assets/mcrs/protocol_translation/778/packets.json <cap> list`.
+`python3 -I ../translation-776/decode.py 778 ../../../../assets/mcrs/protocol_translation/778/packets.json <cap> list`
+from this directory.
+
+## DIFF-E2
+
+    MINECRAFT_EULA=true ./integrated.sh OUT
+
+The script starts the 26.4 server with `difficulty=hard`, which makes the world `E2`, and stops
+it. `level.py` turns the commands of the world on and prints the difficulty of `level.dat`. The
+script copies the world to the saves of the vanilla client `Owner` of `tools/vanilla-client`.
+The client opens the world two times with its integrated server:
+
+1. `integrated-1.txt`: `difficulty`, `difficulty normal`, `difficulty`, then the client closes
+   the world.
+2. `integrated-2.txt`: `difficulty`, then the client closes the world.
+
+After each session, the script prints the chat lines of the client and the difficulty of
+`level.dat`. The client logs are `OUT/client-<n>.log`.

@@ -138,15 +138,16 @@ is `source_suggested`. Kind: semantic. Confidence: high.
      3. the plain number, as a text with no style.
 
      Otherwise the result is an empty text.
-- **Postconditions:** the result is never an error. When the objective or the score does not
-  exist, the result is an empty text.
+- **Postconditions:** when the objective or the score does not exist, the result is an empty
+  text, and the command does not fail. Only the selector of step 1 can fail the command.
 
 Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-score-star`,
 `tellraw-gm-score-self`, `tellraw-gm-score-many`, `tellraw-gm-score-no-entity`,
 `tellraw-gm-score-missing-objective`, `tellraw-gm-score-missing-score`; TELLRAW-E2:
-`score-number-format`). The number format of the score of a holder is `source_suggested`. Run
-`scoreboard players display numberformat` for the holder. The reply then uses that format, not
-the format of the objective. Kind: semantic. Confidence: high.
+`score-number-format`, `score-own-format`, `score-objective-format`, `score-no-format`). In
+`score-own-format`, the holder has the format `fixed "F"` and the objective has a red `styled`
+format. The reply is `F`. Without the format of the holder, the reply is a red `5`. Without both
+formats, the reply is a plain `5`. Kind: semantic. Confidence: high.
 
 ### TELLRAW-RES-003: `selector`
 
@@ -212,7 +213,7 @@ Confidence: high.
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
 | TELLRAW-E1 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/chat_commands.json`. The steps `tellraw-*` send the lines of the rules from a player at the level `gamemasters`, from a player who is not an operator, and from the console. The step `prepare` sets the scores and the storage. | The trace `tools/mcrs_minecraft_probe/traces/chat_commands.json` holds the trees, the errors, the texts that each player gets and the stored results. | TELLRAW-001 to TELLRAW-004, TELLRAW-RES-001 to TELLRAW-RES-004 |
-| TELLRAW-E2 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/tellraw_limits.json`. It sends a selector inside 100 and 101 levels of `extra`, a `show_text` hover with a selector, `nbt` contents with `plain`, with `interpret` on a list, and on two entities, a selector of two markers, and a score of an objective with a styled number format. | The trace `tools/mcrs_minecraft_probe/traces/tellraw_limits.json` holds the texts. | TELLRAW-RES-001 to TELLRAW-RES-004 |
+| TELLRAW-E2 | Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/tellraw_limits.json`. It sends a selector inside 100 and 101 levels of `extra`, a `show_text` hover with a selector, `nbt` contents with `plain`, with `interpret` on a list, and on two entities, a selector of two markers, and a score with the number format of the holder, of the objective and with no format. | The trace `tools/mcrs_minecraft_probe/traces/tellraw_limits.json` holds the texts. | TELLRAW-RES-001 to TELLRAW-RES-004 |
 
 ---
 

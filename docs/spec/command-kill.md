@@ -118,10 +118,13 @@ items appear.
 An item entity, an experience orb and a primed TNT are examples of an entity that is not a
 living entity.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: drop an item, and
-run `kill @e[type=item]`. The item disappears in the same tick. Summon an armor stand with a
-helmet, and run `kill @e[type=armor_stand]`. The server sends `remove_entities` in the same tick,
-and sends no `damage_event` and no entity event 3. No item entity appears.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high.
+Experiment: `argument-entity.md`, experiment ARG-ENT-E4. In its step `marker-twice`, the second
+`kill` of a marker by its UUID finds no entity. In its step `stand-twice`, an armor stand with an
+iron helmet has the same result, and a UUID selector finds no armor stand after the first `kill`.
+A pig in the dying state is still found in this way (step `pig-twice`). In the step
+`stand-drops`, two seconds later, no item entity exists. The packets of the removal are
+`source_suggested`.
 
 ### CMD-KILL-005: Feedback and result
 

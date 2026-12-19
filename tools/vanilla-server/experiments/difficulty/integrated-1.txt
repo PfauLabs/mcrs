@@ -1,0 +1,5 @@
+auto 100
+chat 0 /difficulty
+chat 20 /difficulty normal
+chat 40 /difficulty
+60 leave

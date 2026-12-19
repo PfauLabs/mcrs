@@ -408,6 +408,151 @@
           ]
         }
       }
+    },
+    {
+      "id": "stand-prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "Killed Raw Porkchop",
+            "No entity was found",
+            "Summoned new Armor Stand"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "item.minecraft.porkchop",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:item",
+                          "uuid": [
+                            -1089080961,
+                            947801097,
+                            -1225839592,
+                            883533212
+                          ],
+                          "name": {
+                            "translate": "item.minecraft.porkchop"
+                          }
+                        },
+                        "insertion": "bf15f17f-387e-4c09-b6ef-2c1834a9a59c"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            },
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.armor_stand",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:armor_stand",
+                          "uuid": [
+                            9,
+                            10,
+                            11,
+                            12
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.armor_stand"
+                          }
+                        },
+                        "insertion": "00000009-0000-000a-0000-000b0000000c"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "stand-twice",
+      "observed": {
+        "console": {
+          "output": [
+            "Killed Armor Stand",
+            "No entity was found",
+            "Test failed"
+          ],
+          "chat": [
+            {
+              "client": "killaprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kill.success.single",
+                    "with": [
+                      {
+                        "translate": "entity.minecraft.armor_stand",
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:armor_stand",
+                          "uuid": [
+                            9,
+                            10,
+                            11,
+                            12
+                          ],
+                          "name": {
+                            "translate": "entity.minecraft.armor_stand"
+                          }
+                        },
+                        "insertion": "00000009-0000-000a-0000-000b0000000c"
+                      }
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "stand-drops.wait",
+      "observed": {
+        "sent": {
+          "disconnects": []
+        }
+      }
+    },
+    {
+      "id": "stand-drops",
+      "observed": {
+        "console": {
+          "output": [
+            "Test failed"
+          ]
+        }
+      }
     }
   ]
 }
