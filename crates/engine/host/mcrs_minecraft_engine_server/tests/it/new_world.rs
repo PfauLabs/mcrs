@@ -151,7 +151,6 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
             seed: 42,
             default_game_mode: GameMode::Survival,
             host: Some(host),
-            start_difficulty: None,
             ..Default::default()
         });
         assert_eq!(first.should_exit(), None, "{name}");
@@ -171,6 +170,11 @@ fn a_world_created_in_an_empty_folder_opens_again_with_its_seed() {
         });
         assert_eq!(second.should_exit(), None, "{name}");
         assert_eq!(second.world().resource::<WorldSeed>().0, 42, "{name}");
+        assert_eq!(
+            second.world().resource::<WorldDifficulty>().0.difficulty(),
+            expected.difficulty,
+            "{name}"
+        );
         assert_eq!(dimension_keys(&second), dimensions, "{name}");
         assert_eq!(
             second.world().resource::<DefaultGameMode>().0,

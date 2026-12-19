@@ -54,7 +54,7 @@ impl Default for DimensionWorldsPlugin {
             ops: OpList::default(),
             default_op_level: 0,
             default_game_mode: GameMode::Creative,
-            start_difficulty: Some(Difficulty::Easy),
+            start_difficulty: None,
             host: None,
             spawn: None,
             synchronous_writes: SynchronousWrites::On,

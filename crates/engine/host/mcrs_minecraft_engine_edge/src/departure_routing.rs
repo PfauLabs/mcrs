@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player_flow::{LevelState, enter_level_packets};
 use mcrs_minecraft_engine_player_state::abilities;
 use mcrs_minecraft_engine_player_state::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_engine_shared::CommandTreePackets;
+use mcrs_minecraft_engine_shared::{CommandTreePackets, DefaultOpLevel, OpList};
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 
@@ -75,6 +75,13 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
             .0,
     );
     let carried = &mut departure.carried;
+    let op_level = match (
+        host.get_resource::<OpList>(),
+        host.get_resource::<DefaultOpLevel>(),
+    ) {
+        (Some(ops), Some(&default)) => carried.grant(ops, default),
+        _ => carried.op_level(),
+    };
     let teleport_id = carried.send_teleport(departure.arrival.transform);
     packet_delivery::deliver(
         host,
@@ -90,7 +97,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
     );
     enter_level_packets(
         session,
-        carried.op_level(),
+        op_level,
         departure.arrival.position_packet(teleport_id),
         abilities(carried.game_mode(), carried.flying()),
         time,

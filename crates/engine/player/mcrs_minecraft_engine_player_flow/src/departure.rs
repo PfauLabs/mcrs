@@ -15,7 +15,8 @@ use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_player_swing::PlayerSwing;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
+    CaptureCause, DefaultOpLevel, OpList, PersistedRegistry, PersistedSnapshot, PlayerFlying,
+    PlayerOpLevel,
 };
 
 #[derive(Debug)]
@@ -112,6 +113,12 @@ impl CarriedPlayer {
 
     pub fn op_level(&self) -> PlayerOpLevel {
         persistence::op_level(&self.snapshot)
+    }
+
+    pub fn grant(&mut self, ops: &OpList, default: DefaultOpLevel) -> PlayerOpLevel {
+        let level = ops.level_of(&self.uuid().0, default);
+        persistence::grant_op_level(&mut self.snapshot, level);
+        level
     }
 
     pub fn send_teleport(&mut self, destination: Transform) -> i32 {

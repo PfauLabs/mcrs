@@ -677,6 +677,11 @@ pub(crate) fn op_level(snapshot: &PersistedSnapshot) -> PlayerOpLevel {
     get_logged(snapshot, OP_LEVEL_KEYS).unwrap_or_default()
 }
 
+pub(crate) fn grant_op_level(snapshot: &mut PersistedSnapshot, level: PlayerOpLevel) {
+    put_logged(snapshot, OP_LEVEL_KEYS, &level);
+    put_logged(snapshot, ANNOUNCED_OP_LEVEL_KEYS, &AnnouncedOpLevel(level));
+}
+
 pub(crate) fn send_teleport(
     snapshot: &mut PersistedSnapshot,
     destination: Transform,

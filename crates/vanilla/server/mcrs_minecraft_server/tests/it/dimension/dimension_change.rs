@@ -5,14 +5,15 @@ use mcrs_engine_link::Placement;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::{Difficulty, DifficultyEdit, Look};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget, to};
+use mcrs_minecraft_engine_channel::edit_ops;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::{Answers, MuxerPlacement, deliver_answers};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Rotation, Transform};
-use mcrs_minecraft_engine_host::ServerStateHostPlugin;
+use mcrs_minecraft_engine_host::{OpListHostPlugin, ServerStateHostPlugin};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{Place, SessionPlacement};
-use mcrs_minecraft_engine_shared::{GameProfile, PlayerFlying, ServerEdit};
+use mcrs_minecraft_engine_shared::{EditOps, GameProfile, PlayerFlying, PlayerOpLevel, ServerEdit};
 use mcrs_minecraft_engine_tick::TickPace;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -439,6 +440,45 @@ fn request_the_end(server: &mut PlayServer, overworld: Entity, anchor: Entity) {
             to: the_end(),
             transform,
         });
+}
+
+#[test]
+fn a_dimension_change_announces_the_grant_of_the_host_and_not_the_carried_one() {
+    let walker = Uuid::from_u128(9);
+    let mut app = host_app::make_host_app();
+    app.add_plugins(OpListHostPlugin);
+    let mut server = PlayServer::start_in(
+        app,
+        &[
+            ("minecraft:overworld", "minecraft:overworld"),
+            ("minecraft:the_nether", "minecraft:the_nether"),
+            ("minecraft:the_end", "minecraft:the_end"),
+        ],
+        &[(walker, 4)],
+        0,
+    );
+    let (anchor, _) = server.join(walker, "Walker");
+    let overworld = server.dim;
+    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
+    let end = host_app::label_of(&server.app, "minecraft:the_end");
+
+    request_the_end(&mut server, overworld, anchor);
+    edit_ops(server.world_in(nether), EditOps::Remove(walker));
+    let packets = server.ticks(anchor, 2);
+
+    let announced: Vec<i8> = packets
+        .iter()
+        .filter_map(|packet| match packet {
+            PacketPayload::OpLevelEntityEvent(event) => Some(event.entity_status),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(announced, [PlayerOpLevel(0).entity_status()]);
+    let (arrived, _) = player_in(&mut server, end, anchor).unwrap();
+    assert_eq!(
+        server.world_in(end).get::<PlayerOpLevel>(arrived),
+        Some(&PlayerOpLevel(0))
+    );
 }
 
 fn count(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> bool) -> usize {
