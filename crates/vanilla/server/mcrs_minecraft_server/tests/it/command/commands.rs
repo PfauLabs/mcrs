@@ -1837,7 +1837,7 @@ fn the_client_parses_the_tree_it_receives_and_shows_the_usage_of_the_caret() {
     };
     assert_eq!(
         (error.kind, error.position),
-        (ErrorKind::Library(LibraryError::UnknownArgument), 39),
+        (ErrorKind::Library(LibraryError::UnknownArgument), Some(39)),
         "a separator with nothing after it is trailing data, and the destination has no child"
     );
     let highlights: Vec<_> = input
@@ -2196,7 +2196,8 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "tick",
             "environmentattribute",
             "effect",
-            "difficulty"
+            "difficulty",
+            "stop"
         ]
     );
 }

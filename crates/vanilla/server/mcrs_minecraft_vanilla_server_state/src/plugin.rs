@@ -1,6 +1,7 @@
 use bevy_app::{App, FixedUpdate, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds, report_registration};
+use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::HostNoticeSystems;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
@@ -10,7 +11,7 @@ use crate::advance_time_rule::apply_advance_time_rule;
 use crate::clear_weather_count::{advance_weather, weather_moves};
 use crate::difficulty::DifficultyRequestsPlugin;
 use crate::tick::{report_sprint, sprint_reported};
-use crate::{difficulty, gamerule, list, tick, time, weather};
+use crate::{difficulty, gamerule, list, stop, tick, time, weather};
 
 pub struct ServerStatePlugin;
 
@@ -46,7 +47,10 @@ pub struct ServerStateCommandsPlugin;
 impl Plugin for ServerStateCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_clock(edit))
-            .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_server(edit));
+            .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_server(edit))
+            .add_command_effect(|worlds: &mut Worlds<'_>, request: ShutdownRequest| {
+                worlds.request_shutdown(request);
+            });
         report_registration("time", app.add_command(time::build, time::run));
         report_registration("gamerule", app.add_command(gamerule::build, gamerule::run));
         report_registration("weather", app.add_command(weather::build, weather::run));
@@ -56,6 +60,7 @@ impl Plugin for ServerStateCommandsPlugin {
             app.add_command(difficulty::build, difficulty::run),
         );
         report_registration("list", app.add_command(list::build, list::run));
+        report_registration("stop", app.add_command(stop::build, stop::run));
         app.world_mut()
             .get_resource_or_init::<DimensionBuilders>()
             .add(list::copy_join_limits);

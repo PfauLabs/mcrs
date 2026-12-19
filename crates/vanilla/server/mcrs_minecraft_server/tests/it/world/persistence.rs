@@ -17,13 +17,12 @@ use mcrs_minecraft_anvil::StructureStart;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_engine_bridge::{HostAnchorRef, SessionBundle};
-use mcrs_minecraft_engine_channel::ToDim;
+use mcrs_minecraft_engine_channel::{ShutdownRequest, ToDim};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_engine_dimension::{AddDimensionPlugins, InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{
     ChangeDimensionRequest, DimensionChangeCause, Player, Transform,
 };
-use mcrs_minecraft_engine_login::ShutdownRequest;
 use mcrs_minecraft_engine_login::configuration::ConfigurationStatePlugin;
 use mcrs_minecraft_engine_player_flow::UnreadablePlayerDat;
 use mcrs_minecraft_engine_registries::install_item_table;

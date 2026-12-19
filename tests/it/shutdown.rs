@@ -1,6 +1,6 @@
 use bevy_app::{App, Update};
 use bevy_ecs::message::MessageWriter;
-use mcrs_minecraft_engine_login::ShutdownRequest;
+use mcrs_minecraft_engine_channel::ShutdownRequest;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin};
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_registry_fixtures::test_registries;
