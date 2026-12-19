@@ -1432,7 +1432,7 @@ replacement. Reason: a client of 772 cannot decode an object content. Kind: wire
      with its value. The hover and the other keys stay.
   2. For a value in a nested stack, for example a stack of `minecraft:container`, the nearest
      compound `components` is that of the nested stack.
-  3. A key with the prefix `!` is removed when its type is not a component type of 772.
+  3. It removes a key with the prefix `!` when its type is not a component type of 772.
   4. No compound `components` holds `id` and `count` of `show_item`, or `id` and `uuid` of
      `show_entity`. When one of them has no 772 form, the down hop removes `hover_event` from the
      style. The text and the other fields of the style stay.

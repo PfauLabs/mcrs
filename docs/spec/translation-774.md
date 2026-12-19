@@ -550,8 +550,8 @@ Confidence: medium.
   6. **Ids:** the ids of the component types map by a join by key. Each id of a static registry in a
      component maps by section 3.
 - **Behavior:** the other components have the same wire form in both versions.
-- **Direct values:** an entry reference of 0 in `minecraft:instrument` and in
-  `minecraft:provides_trim_material` is followed by a direct value. The direct value has the same
+- **Direct values:** in `minecraft:instrument` and in `minecraft:provides_trim_material`, a
+  direct value follows an entry reference of 0. The direct value has the same
   form in both versions. The trim material of `minecraft:trim` has the same form.
   - A direct trim material is a String asset name, a map of overrides and a text description.
     The map goes from the key of an equipment asset to a String. In NBT, these are the keys
