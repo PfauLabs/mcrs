@@ -219,12 +219,11 @@ written. It is off by default.
 
 Inbound, malformed bytes from the client close that session with a text. Outbound, a value that a
 rule cannot translate is an invariant failure. The queue does not append the frame for that
-recipient, and that session closes with the internal text. The other sessions stay open. No
-producer and no plugin gets an error from the translation.
+recipient, and that session closes with the internal text. The other sessions stay open.
 
-After the close, a send on that connection returns `SendError::Ended` with the reason
-`EndReason::Transform`. A send after any other end returns the same error type, so the error does
-not depend on the version.
+The send that fails returns `SendError::Ended` with the reason `EndReason::Transform` to its
+caller. Each later send on that connection returns the same error. A send after any other end
+returns the same error type, so the error does not depend on the version.
 
 ## What is not done
 
