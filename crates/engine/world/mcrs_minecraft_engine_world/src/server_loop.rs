@@ -155,7 +155,7 @@ pub fn run_server_loop(
                 .map_or((false, tick), |mut pace| {
                     (
                         pace.end_tick(nanos),
-                        Duration::from_nanos(pace.target_nanos()),
+                        Duration::from_nanos(pace.state().target_nanos()),
                     )
                 });
         next = next_deadline(next, target, at_once, Instant::now());

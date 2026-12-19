@@ -1,14 +1,15 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{
-    Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
+    Commands, Component, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
 use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
-    ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
-    SectionStages, Ticking, spawn_block_entities,
+    ColumnIndex, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged, SectionStages,
+    Ticking, spawn_block_entities,
 };
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
@@ -86,18 +87,18 @@ pub(crate) fn fetch_loading_columns(
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(3))]
 pub(crate) fn land_stored_columns(
-    dim: Single<(Entity, &mut SectionIndex), With<Dimension>>,
+    dim: Single<(Entity, &mut SectionIndex, Option<&SectionSimulation>), With<Dimension>>,
     mut random_ticks: Option<ResMut<RandomTickIndex>>,
     mut store: ResMut<ColumnStoreLink>,
     mut stages: SectionStages,
-    positions: Query<(&SectionPos, Has<EntityTicking>)>,
+    positions: Query<&SectionPos>,
     mut pending_heightmaps: ResMut<PendingColumnHeightmaps>,
     mut pending_facts: ResMut<PendingColumnFacts>,
     mut commands: Commands,
     mut answers: Local<Vec<StoreOutput<ColumnPos, StoredColumn>>>,
     mut scheduled: Option<ResMut<ScheduledTicks>>,
 ) {
-    let (dim, section_index) = dim.into_inner();
+    let (dim, section_index, simulation) = dim.into_inner();
     let section_index = section_index.into_inner();
     answers.extend(store.outputs());
     for answer in answers.drain(..) {
@@ -146,6 +147,7 @@ pub(crate) fn land_stored_columns(
                     dim,
                     index: &mut *section_index,
                     random_ticks: random_ticks.as_deref_mut(),
+                    simulation,
                     facts: &mut pending_facts,
                     column,
                     sections: &read.sections,
@@ -226,14 +228,15 @@ struct Landing<'a> {
     dim: Entity,
     index: &'a mut SectionIndex,
     random_ticks: Option<&'a mut RandomTickIndex>,
+    simulation: Option<&'a SectionSimulation>,
     facts: &'a mut PendingColumnFacts,
     column: ColumnPos,
     sections: &'a [Entity],
     from: ReadFrom,
 }
 
-fn ticking(random_ticked: bool) -> Ticking {
-    if random_ticked {
+fn ticking(simulation: Option<&SectionSimulation>, pos: SectionPos) -> Ticking {
+    if simulation.is_some_and(|simulation| simulation.is_entity_ticking(pos)) {
         Ticking::RandomTicked
     } else {
         Ticking::Static
@@ -244,7 +247,7 @@ fn land_column(
     mut landing: Landing<'_>,
     stored: StoredColumn,
     stages: &mut SectionStages,
-    positions: &Query<(&SectionPos, Has<EntityTicking>)>,
+    positions: &Query<&SectionPos>,
     mut commands: Commands<'_, '_>,
     pending_heightmaps: &mut PendingColumnHeightmaps,
     scheduled: Option<&mut ScheduledTicks>,
@@ -271,7 +274,7 @@ fn land_column(
         if stages.get(section) != Some(SectionStage::Fetching) {
             continue;
         }
-        let Ok((&pos, random_ticked)) = positions.get(section) else {
+        let Ok(&pos) = positions.get(section) else {
             continue;
         };
         let content = pos
@@ -285,7 +288,7 @@ fn land_column(
             continue;
         };
         let random_ticks = landing.random_ticks.as_deref_mut();
-        let ticking = ticking(random_ticked);
+        let ticking = ticking(landing.simulation, pos);
         if !landing
             .index
             .land(pos, section, content.blocks, random_ticks, ticking)
@@ -317,7 +320,7 @@ fn land_column(
         }
     }
     for &section in landing.sections {
-        let Ok((&pos, _)) = positions.get(section) else {
+        let Ok(&pos) = positions.get(section) else {
             continue;
         };
         if let Some(raw) = raw_by_row.remove(&pos.y) {

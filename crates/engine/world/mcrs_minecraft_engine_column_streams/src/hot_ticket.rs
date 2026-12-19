@@ -4,16 +4,15 @@ use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
     Changed, Commands, Component, Entity, Or, Query, Res, Single, With, Without,
 };
-use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SimulationArea, SimulationDistance};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SimulationDistance};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance};
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::ColumnPos;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HotTicket {
     pub(crate) center: ColumnPos,
     pub(crate) radius: i32,
-    pub simulation: SimulationArea,
 }
 
 impl HotTicket {
@@ -87,7 +86,6 @@ pub(crate) fn track_hot_tickets(
         let wanted = HotTicket {
             center: ColumnPos::from(transform.translation),
             radius: simulated.min(viewed),
-            simulation: SimulationArea::around(SectionPos::from(transform.translation), *distance),
         };
         let Some(mut held) = held else {
             commands.entity(player).try_insert(wanted);

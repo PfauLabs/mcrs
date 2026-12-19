@@ -42,7 +42,7 @@ use mcrs_minecraft_engine_columns::{
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_shared::{OpList, Weather};
-use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
+use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace, TickState, TickTiming};
 
 pub struct DimCellsPlugin;
 
@@ -748,7 +748,7 @@ struct Globals {
     whitelist: Option<Whitelist>,
     bans: Option<BanList>,
     game_rules: Option<GameRules>,
-    tick_pace: Option<TickPace>,
+    tick_state: Option<TickState>,
     registries: Option<Versioned<RegistrySnapshot>>,
     dimensions: Option<RunningDimensions>,
 }
@@ -775,7 +775,7 @@ impl Globals {
             whitelist: changed(host),
             bans: changed(host),
             game_rules: changed(host),
-            tick_pace: changed(host),
+            tick_state: changed(host),
             registries: changed(host),
             dimensions: changed(host),
         }
@@ -787,6 +787,7 @@ impl Globals {
         players: Option<Vec<RosterRow>>,
         entity_id_grant: Option<EntityIdRange>,
         save: Option<SaveRequest>,
+        tick_timing: Option<TickTiming>,
     ) -> DimInput {
         let (control, serverbound, column_requests) = match routed {
             Some(RoutedInput {
@@ -809,7 +810,8 @@ impl Globals {
             whitelist: self.whitelist.clone(),
             bans: self.bans.clone(),
             game_rules: self.game_rules.clone(),
-            tick_pace: self.tick_pace.clone(),
+            tick_state: self.tick_state,
+            tick_timing,
             registries: self.registries.clone(),
             dimensions: self.dimensions.clone(),
             players,
@@ -889,16 +891,27 @@ pub fn tick_dimensions(world: &mut World) {
                 .collect()
         })
         .unwrap_or_default();
+    let tick_timing = split
+        .values()
+        .any(RoutedInput::carries_commands)
+        .then(|| world.get_resource::<TickPace>().map(TickPace::timing))
+        .flatten();
     let autosave = world
         .get_resource::<AutosaveCadence>()
         .is_some_and(AutosaveCadence::is_due);
     if let Some(mut cells) = world.get_resource_mut::<DimCells>() {
         cells.tick(autosave, |cell, save| {
+            let routed = split.remove(&cell);
+            let timing = routed
+                .as_ref()
+                .filter(|routed| routed.carries_commands())
+                .and(tick_timing);
             globals.input(
-                split.remove(&cell),
+                routed,
                 players.remove(&cell),
                 granted.remove(&cell),
                 save,
+                timing,
             )
         });
     }

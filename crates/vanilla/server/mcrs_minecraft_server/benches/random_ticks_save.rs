@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use bevy_ecs::prelude::{Entity, Query, With, World};
+use bevy_ecs::prelude::{Entity, Query, World};
 use bevy_ecs::system::SystemState;
 use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -23,7 +23,7 @@ use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
-use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
+use mcrs_minecraft_engine_column_lifecycle::SectionSimulation;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
     RandomListing, RandomTickIndex, SectionBundle, SectionIndex, Ticking, WorldViewMut,
@@ -385,7 +385,7 @@ fn load(
                         let at = SectionPos::new(pos.x, i32::from(section.y), pos.z);
                         let blocks = ChunkBlocks::new(states);
                         let entity = ecs
-                            .spawn((SectionBundle::new(InDimension(dimension), at), BlockTicking))
+                            .spawn(SectionBundle::new(InDimension(dimension), at))
                             .id();
                         section_index.insert(at, entity);
                         section_index.land(
@@ -412,8 +412,12 @@ fn load(
         sections,
         first_error.map_or(String::new(), |error| format!(" (first: {error})")),
     );
-    ecs.entity_mut(dimension)
-        .insert((section_index, DimensionTypeConfig::new(-64, 384)));
+    let simulation: SectionSimulation = section_index.loaded().map(|(pos, ..)| pos).collect();
+    ecs.entity_mut(dimension).insert((
+        section_index,
+        simulation,
+        DimensionTypeConfig::new(-64, 384),
+    ));
     ecs.insert_resource(index);
     Loaded {
         world: ecs,
@@ -575,12 +579,12 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
         world: mut ecs,
         dimension,
     } = load(Path::new(&world), &area, definitions, &table);
-    let mut state: SystemState<(WorldViewMut, Query<(), With<BlockTicking>>)> =
+    let mut state: SystemState<(WorldViewMut, Query<&SectionSimulation>)> =
         SystemState::new(&mut ecs);
-    let (mut blocks, ticking) = state.get_mut(&mut ecs).expect("valid params");
+    let (mut blocks, simulations) = state.get_mut(&mut ecs).expect("valid params");
     let mut volume = CellVolume {
         view: blocks.get_mut(dimension).expect("a dimension"),
-        ticking: &ticking,
+        simulation: simulations.get(dimension).ok(),
     };
     let config = KernelConfig::default();
     let seed = StreamSeed::new(4, &format!("minecraft:{}", area.dimension));

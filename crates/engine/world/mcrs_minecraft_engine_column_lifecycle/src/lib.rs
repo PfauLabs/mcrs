@@ -14,7 +14,6 @@ pub use light_gate::ColumnLightSettled;
 pub use light_gate::LightGated;
 pub use light_gate::SectionRelit;
 pub use pending_spawn::PendingSpawn;
-pub use simulation::BlockTicking;
 pub use simulation::HeldSimulationArea;
 pub use simulation::SectionSimulation;
 pub use simulation::SimulationArea;

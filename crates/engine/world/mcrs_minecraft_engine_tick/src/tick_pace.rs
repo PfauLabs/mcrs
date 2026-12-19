@@ -1,5 +1,7 @@
 use bevy_ecs::resource::Resource;
-use bevy_ecs::system::Res;
+
+use crate::tick_state::TickState;
+use crate::tick_timing::TickTiming;
 
 pub const TICK_SAMPLES: usize = 100;
 
@@ -64,11 +66,6 @@ impl SprintReport {
     }
 }
 
-#[must_use]
-pub fn tick_runs_normally(pace: Option<Res<TickPace>>) -> bool {
-    pace.is_none_or(|pace| pace.runs_normally())
-}
-
 impl TickPace {
     #[must_use]
     pub fn new(tick_rate: u32) -> Self {
@@ -87,54 +84,42 @@ impl TickPace {
         }
     }
 
-    #[must_use]
-    pub fn rate(&self) -> f32 {
-        self.rate
-    }
-
-    #[must_use]
-    pub fn target_nanos(&self) -> u64 {
-        (1.0e9 / f64::from(self.rate)) as u64
-    }
-
     fn set_rate(&mut self, rate: f32) {
         self.rate = rate;
         self.state_changed = true;
     }
 
     #[must_use]
-    pub fn samples(&self) -> &[u64; TICK_SAMPLES] {
-        &self.samples
+    pub fn state(&self) -> TickState {
+        TickState {
+            rate: self.rate,
+            frozen: self.frozen,
+            sprinting: self.sprint.is_some(),
+            steps: self.steps,
+            runs_normally: self.runs_normally,
+        }
     }
 
     #[must_use]
-    pub fn average_nanos(&self) -> u64 {
+    pub fn timing(&self) -> TickTiming {
+        let mut sorted = self.samples;
+        sorted.sort_unstable();
+        let at = |index: usize| sorted.get(index).copied().unwrap_or_default();
+        TickTiming {
+            average_nanos: self.average_nanos(),
+            median_nanos: at(50),
+            p95_nanos: at(95),
+            p99_nanos: at(99),
+        }
+    }
+
+    fn average_nanos(&self) -> u64 {
         let written = self.ticks.clamp(1, TICK_SAMPLES as u64);
         let sum = self
             .samples
             .iter()
             .fold(0u64, |sum, &sample| sum.saturating_add(sample));
         sum / written
-    }
-
-    #[must_use]
-    pub fn is_sprinting(&self) -> bool {
-        self.sprint.is_some()
-    }
-
-    #[must_use]
-    pub fn is_frozen(&self) -> bool {
-        self.frozen
-    }
-
-    #[must_use]
-    pub fn steps(&self) -> u64 {
-        self.steps
-    }
-
-    #[must_use]
-    pub fn runs_normally(&self) -> bool {
-        self.runs_normally
     }
 
     pub fn edit(&mut self, edit: PaceEdit) {
@@ -287,7 +272,7 @@ mod tests {
         let mut pace = TickPace::new(20);
         pace.end_tick(4);
         pace.end_tick(8);
-        assert_eq!(pace.average_nanos(), 6, "two ticks wrote a sample");
+        assert_eq!(pace.timing().average_nanos, 6, "two ticks wrote a sample");
     }
 
     #[test]
@@ -296,13 +281,17 @@ mod tests {
             let mut pace = TickPace::new(20);
             pace.freeze();
             pace.start_sprint(1);
-            assert!(!pace.is_frozen(), "a sprint unfreezes the game");
+            assert!(!pace.state().is_frozen(), "a sprint unfreezes the game");
             if unfreeze {
                 pace.unfreeze();
             }
             pace.begin_tick();
             pace.begin_tick();
-            assert_eq!(pace.is_frozen(), frozen_after, "unfreeze {unfreeze}");
+            assert_eq!(
+                pace.state().is_frozen(),
+                frozen_after,
+                "unfreeze {unfreeze}"
+            );
         }
     }
 }

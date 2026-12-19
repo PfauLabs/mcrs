@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player_state::abilities;
 use mcrs_minecraft_engine_player_state::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_engine_tick::TickPace;
+use mcrs_minecraft_engine_tick::TickState;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 
 fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option<Entity> {
@@ -62,7 +62,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         placement.set(Place::InDim(destination.label));
     }
     let session = departure.session;
-    let pace = host.get_resource::<TickPace>().cloned();
+    let tick_state = host.get_resource::<TickState>().copied();
     let time = set_time_payload(
         host.get_resource::<GameTime>().copied().unwrap_or_default(),
         host.get_resource::<WorldClocks>()
@@ -92,7 +92,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
         departure.arrival.position_packet(teleport_id),
         abilities(carried.game_mode(), carried.flying()),
         time,
-        pace.as_ref(),
+        tick_state,
         |packet| packet_delivery::deliver(host, packet),
     );
     if let Some(look_at) = departure.arrival.look_at.clone() {

@@ -2,13 +2,14 @@ use std::ops::RangeInclusive;
 
 use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemParam;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::column_loading::ColumnLoading;
 use crate::coverage::Coverage;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_section::{EntityTicking, SectionIndex};
+use mcrs_minecraft_engine_section::RandomTickIndex;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {
@@ -100,10 +101,6 @@ impl SectionBox {
     }
 }
 
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct BlockTicking;
-
 #[derive(Component, Debug, Default)]
 pub struct SectionSimulation {
     block_ticking: Coverage<SectionPos>,
@@ -122,6 +119,17 @@ enum Change {
     Stopped,
 }
 
+impl FromIterator<SectionPos> for SectionSimulation {
+    fn from_iter<I: IntoIterator<Item = SectionPos>>(sections: I) -> Self {
+        let mut simulation = Self::default();
+        for pos in sections {
+            simulation.block_ticking.raise([pos], |_| {});
+            simulation.entity_ticking.raise([pos], |_| {});
+        }
+        simulation
+    }
+}
+
 impl SectionSimulation {
     pub fn is_block_ticking(&self, pos: SectionPos) -> bool {
         self.block_ticking.contains(pos)
@@ -129,15 +137,6 @@ impl SectionSimulation {
 
     pub fn is_entity_ticking(&self, pos: SectionPos) -> bool {
         self.entity_ticking.contains(pos)
-    }
-
-    pub(crate) fn mark_spawned(&self, mut section: EntityCommands<'_>, pos: SectionPos) {
-        if self.is_block_ticking(pos) {
-            section.insert(BlockTicking);
-        }
-        if self.is_entity_ticking(pos) {
-            section.insert(EntityTicking);
-        }
     }
 
     fn shift(
@@ -188,25 +187,6 @@ fn shift_coverage(
     }
 }
 
-fn mark(
-    mut commands: Commands<'_, '_>,
-    index: &SectionIndex,
-    pos: SectionPos,
-    ticking: Ticking,
-    change: Change,
-) {
-    let Some(section) = index.get(pos) else {
-        return;
-    };
-    let mut section = commands.entity(section);
-    match (ticking, change) {
-        (Ticking::Block, Change::Started) => section.try_insert(BlockTicking),
-        (Ticking::Block, Change::Stopped) => section.try_remove::<BlockTicking>(),
-        (Ticking::Entity, Change::Started) => section.try_insert(EntityTicking),
-        (Ticking::Entity, Change::Stopped) => section.try_remove::<EntityTicking>(),
-    };
-}
-
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationTicket {
     dim: Entity,
@@ -220,29 +200,24 @@ impl SimulationTicket {
     }
 }
 
-type Dimensions<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static mut SectionSimulation,
-        &'static ColumnLoading,
-        &'static SectionIndex,
-    ),
->;
+#[derive(SystemParam)]
+pub(crate) struct Dimensions<'w, 's> {
+    dims: Query<'w, 's, (&'static mut SectionSimulation, &'static ColumnLoading)>,
+    random_ticks: Option<ResMut<'w, RandomTickIndex>>,
+}
 
-fn shift_in(
-    mut dims: Dimensions<'_, '_>,
-    mut commands: Commands<'_, '_>,
-    dim: Entity,
-    old: Option<SimulationArea>,
-    new: Option<SimulationArea>,
-) {
-    let Ok((mut simulation, loading, index)) = dims.get_mut(dim) else {
-        return;
-    };
-    simulation.shift(old, new, loading.section_y(), |pos, ticking, change| {
-        mark(commands.reborrow(), index, pos, ticking, change);
-    });
+impl Dimensions<'_, '_> {
+    fn shift_in(&mut self, dim: Entity, old: Option<SimulationArea>, new: Option<SimulationArea>) {
+        let Ok((mut simulation, loading)) = self.dims.get_mut(dim) else {
+            return;
+        };
+        let mut random_ticks = self.random_ticks.as_deref_mut();
+        simulation.shift(old, new, loading.section_y(), |pos, ticking, change| {
+            if let (Ticking::Entity, Some(index)) = (ticking, random_ticks.as_deref_mut()) {
+                index.set_random_ticked(pos, change == Change::Started);
+            }
+        });
+    }
 }
 
 pub(crate) fn simulation_tickets_stale(
@@ -282,7 +257,7 @@ pub(crate) fn track_simulation_tickets(
             dim: in_dim.0,
             area: SimulationArea::around(SectionPos::from(transform.translation), *distance),
         };
-        follow(dims.reborrow(), commands.reborrow(), player, wanted, held);
+        follow(&mut dims, commands.reborrow(), player, wanted, held);
     }
 }
 
@@ -305,12 +280,12 @@ pub(crate) fn track_held_simulation_areas(
     mut commands: Commands,
 ) {
     for (holder, &HeldSimulationArea(wanted), held) in &mut holders {
-        follow(dims.reborrow(), commands.reborrow(), holder, wanted, held);
+        follow(&mut dims, commands.reborrow(), holder, wanted, held);
     }
 }
 
 fn follow(
-    mut dims: Dimensions<'_, '_>,
+    dims: &mut Dimensions<'_, '_>,
     mut commands: Commands<'_, '_>,
     holder: Entity,
     wanted: SimulationTicket,
@@ -325,22 +300,10 @@ fn follow(
         return;
     }
     if old.dim == wanted.dim {
-        shift_in(
-            dims,
-            commands,
-            wanted.dim,
-            Some(old.area),
-            Some(wanted.area),
-        );
+        dims.shift_in(wanted.dim, Some(old.area), Some(wanted.area));
     } else {
-        shift_in(
-            dims.reborrow(),
-            commands.reborrow(),
-            old.dim,
-            Some(old.area),
-            None,
-        );
-        shift_in(dims, commands, wanted.dim, None, Some(wanted.area));
+        dims.shift_in(old.dim, Some(old.area), None);
+        dims.shift_in(wanted.dim, None, Some(wanted.area));
     }
     held.set_if_neq(wanted);
 }
@@ -348,25 +311,23 @@ fn follow(
 pub(crate) fn raise_simulation_ticket(
     add: On<Add<SimulationTicket>>,
     held: Query<&SimulationTicket>,
-    dims: Dimensions,
-    commands: Commands,
+    mut dims: Dimensions,
 ) {
     let Ok(held) = held.get(add.event().entity) else {
         return;
     };
-    shift_in(dims, commands, held.dim, None, Some(held.area));
+    dims.shift_in(held.dim, None, Some(held.area));
 }
 
 pub(crate) fn release_simulation_ticket(
     remove: On<Remove<SimulationTicket>>,
     held: Query<&SimulationTicket>,
-    dims: Dimensions,
-    commands: Commands,
+    mut dims: Dimensions,
 ) {
     let Ok(held) = held.get(remove.event().entity) else {
         return;
     };
-    shift_in(dims, commands, held.dim, Some(held.area), None);
+    dims.shift_in(held.dim, Some(held.area), None);
 }
 
 #[cfg(test)]
@@ -374,7 +335,7 @@ mod tests {
     use super::*;
     use crate::ticket::TicketPlugin;
     use bevy_app::{App, FixedUpdate};
-    use mcrs_minecraft_engine_section::SectionBundle;
+    use mcrs_minecraft_engine_section::SectionIndex;
     use mcrs_voxel::ColumnPos;
     use rustc_hash::FxHashSet;
 
@@ -452,32 +413,19 @@ mod tests {
         }
     }
 
-    fn section(app: &mut App, dim: Entity, pos: SectionPos) -> Entity {
-        let section = app
-            .world_mut()
-            .spawn(SectionBundle::new(InDimension(dim), pos))
-            .id();
-        app.world_mut()
-            .get_mut::<SectionIndex>(dim)
-            .expect("section index")
-            .insert(pos, section);
-        section
-    }
-
     fn markers(app: &App, section: SectionPos, dim: Entity) -> (bool, bool) {
-        let section = app
+        let simulation = app
             .world()
-            .get::<SectionIndex>(dim)
-            .and_then(|index| index.get(section))
-            .expect("the section exists");
+            .get::<SectionSimulation>(dim)
+            .expect("section simulation");
         (
-            app.world().get::<BlockTicking>(section).is_some(),
-            app.world().get::<EntityTicking>(section).is_some(),
+            simulation.is_block_ticking(section),
+            simulation.is_entity_ticking(section),
         )
     }
 
     #[test]
-    fn section_markers_follow_the_players_area_up_and_down() {
+    fn simulation_coverage_follows_the_players_area_up_and_down() {
         let mut app = App::new();
         app.add_plugins(TicketPlugin);
         app.insert_resource(SimulationDistance {
@@ -496,9 +444,6 @@ mod tests {
         let ring = SectionPos::new(3, 0, 0);
         let above = SectionPos::new(0, 2, 0);
         let deep = SectionPos::new(0, -3, 0);
-        for pos in [inside, ring, above, deep] {
-            section(&mut app, dim, pos);
-        }
         let player = app
             .world_mut()
             .spawn((Player, Transform::default(), InDimension(dim)))
@@ -522,7 +467,7 @@ mod tests {
         assert_eq!(
             markers(&app, SectionPos::new(1, 0, 1), dim),
             (true, true),
-            "a section spawned inside the area is marked as it spawns"
+            "a section spawned inside the area is covered as it spawns"
         );
         assert_eq!(markers(&app, SectionPos::new(1, 5, 1), dim), (false, false));
 

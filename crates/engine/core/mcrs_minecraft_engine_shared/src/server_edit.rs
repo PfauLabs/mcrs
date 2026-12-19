@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_tick::{PaceEdit, TickPace};
+use mcrs_minecraft_engine_tick::{PaceEdit, TickPace, TickState};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -49,10 +49,10 @@ pub fn apply_edit(world: &mut World, edit: ServerEdit) {
     }
 }
 
-pub fn ticking_state(pace: &TickPace) -> PacketPayload {
+pub fn ticking_state(state: TickState) -> PacketPayload {
     PacketPayload::TickingState(ClientboundTickingState {
-        tick_rate: pace.rate(),
-        frozen: pace.is_frozen(),
+        tick_rate: state.rate(),
+        frozen: state.is_frozen(),
     })
 }
 

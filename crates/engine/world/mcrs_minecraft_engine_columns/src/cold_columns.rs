@@ -1,17 +1,16 @@
-use bevy_ecs::change_detection::DetectChanges;
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
-use bevy_ecs::prelude::{Commands, Component, Has, Populated, Query, Ref, Res, ResMut, With};
+use bevy_ecs::prelude::{Commands, Component, Has, Query, Res, ResMut};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_column_lifecycle::{ColumnLightSettled, ColumnLoading, LightGated};
-use mcrs_minecraft_engine_section::{
-    BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
-};
+use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, SectionLookup, SectionStage};
 
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::scheduled_ticks::{HandedTicks, ScheduledTicks};
+use crate::section_edits::SectionEdits;
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -26,10 +25,6 @@ pub enum SaveRequest {
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
 pub struct ColumnLightFinal;
-
-#[derive(Component, Clone, Copy, Debug, Default)]
-#[component(storage = "SparseSet")]
-pub struct SectionChanged;
 
 pub(crate) fn mark_final_light(
     mut settled: MessageReader<ColumnLightSettled>,
@@ -47,34 +42,24 @@ pub(crate) fn mark_final_light(
 
 pub(crate) fn mark_changed_sections(
     mut placed: MessageReader<BlockPlaced>,
-    changed: Query<(), bevy_ecs::prelude::Without<SectionChanged>>,
-    mut commands: Commands,
+    mut edits: Query<&mut SectionEdits>,
 ) {
     for placed in placed.read() {
-        if changed.contains(placed.chunk) {
-            commands.entity(placed.chunk).try_insert(SectionChanged);
+        if let Ok(mut edits) = edits.get_mut(placed.chunk) {
+            edits.set_if_neq(SectionEdits::Unsaved);
         }
-    }
-}
-
-pub(crate) fn mark_changed_block_entities(
-    changed: Populated<(&InSection, Ref<BlockEntity>), bevy_ecs::prelude::Changed<BlockEntity>>,
-    unmarked: Query<(), bevy_ecs::prelude::Without<SectionChanged>>,
-    mut commands: Commands,
-) {
-    for (InSection(section), entity) in &changed {
-        if entity.is_added() || !unmarked.contains(*section) {
-            continue;
-        }
-        commands.entity(*section).try_insert(SectionChanged);
     }
 }
 
 type SectionMarks = (
     &'static SectionStage,
     Has<TakenFromStore>,
-    Has<SectionChanged>,
+    Option<&'static SectionEdits>,
 );
+
+fn unsaved(edits: Option<&SectionEdits>) -> bool {
+    edits == Some(&SectionEdits::Unsaved)
+}
 
 type ColumnMarks = (&'static ColumnSections, Has<ColumnLightFinal>);
 
@@ -172,11 +157,11 @@ fn restamp(mut stored: StoredColumn, ticks: Option<HandedTicks>, now: GameTick) 
 pub(crate) fn save_dirty_loaded_columns(
     dims: Query<(&ColumnLoading, &ColumnIndex)>,
     columns: Query<ColumnMarks>,
-    marks: Query<SectionMarks>,
     snapshots: ColumnSnapshots,
     mut store: ResMut<ColumnStoreLink>,
     scheduled: Option<Res<ScheduledTicks>>,
     time: Res<GameTime>,
+    mut edits: Query<&mut SectionEdits>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
 ) {
@@ -198,7 +183,9 @@ pub(crate) fn save_dirty_loaded_columns(
             let copied = scheduled
                 .as_deref()
                 .map(|scheduled| scheduled.copy_column(column, rows, now));
-            let dirty = dirty_sections(column_sections, &marks);
+            let dirty = dirty_sections(column_sections, |section| {
+                edits.get(section) == Ok(&SectionEdits::Unsaved)
+            });
             let ticks_changed = copied.as_ref().is_some_and(|copied| copied.changed);
             if dirty.is_empty() && !ticks_changed {
                 continue;
@@ -208,22 +195,20 @@ pub(crate) fn save_dirty_loaded_columns(
             };
             store.put(column, restamp(stored, copied, now));
             for section in dirty {
-                commands.entity(section).remove::<SectionChanged>();
+                if let Ok(mut edits) = edits.get_mut(section) {
+                    edits.set_if_neq(SectionEdits::Saved);
+                }
             }
         }
     }
     commands.remove_resource::<SaveRequest>();
 }
 
-fn dirty_sections(column: &ColumnSections, marks: &Query<SectionMarks>) -> Vec<Entity> {
+fn dirty_sections(column: &ColumnSections, unsaved: impl Fn(Entity) -> bool) -> Vec<Entity> {
     column
         .iter()
         .filter_map(|lookup| match lookup {
-            SectionLookup::Loaded(section)
-                if marks.get(section).is_ok_and(|(_, _, changed)| changed) =>
-            {
-                Some(section)
-            }
+            SectionLookup::Loaded(section) if unsaved(section) => Some(section),
             _ => None,
         })
         .collect()
@@ -246,7 +231,7 @@ pub(crate) fn save_all_loaded_columns(
     time: Res<GameTime>,
     mut commands: Commands,
     request: Option<Res<SaveRequest>>,
-    changed_sections: Query<Entity, With<SectionChanged>>,
+    mut edits: Query<&mut SectionEdits>,
 ) {
     if request.as_deref() != Some(&SaveRequest::All) {
         return;
@@ -268,8 +253,8 @@ pub(crate) fn save_all_loaded_columns(
             }
         }
     }
-    for section in &changed_sections {
-        commands.entity(section).remove::<SectionChanged>();
+    for mut edits in &mut edits {
+        edits.set_if_neq(SectionEdits::Saved);
     }
     commands.remove_resource::<SaveRequest>();
 }
@@ -282,13 +267,13 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
         let SectionLookup::Loaded(section) = lookup else {
             return None;
         };
-        let (stage, taken, changed) = marks.get(section).ok()?;
+        let (stage, taken, edits) = marks.get(section).ok()?;
         if *stage != SectionStage::Loaded {
             return None;
         }
         any_taken |= taken;
         all_taken &= taken;
-        any_changed |= changed;
+        any_changed |= unsaved(edits);
     }
     Some(if all_taken && !any_changed {
         Origin::Unchanged
@@ -303,8 +288,6 @@ fn origin(column: &ColumnSections, marks: &Query<SectionMarks>) -> Option<Origin
 mod tests {
     use super::*;
     use bevy_app::App;
-    use bevy_ecs::change_detection::DetectChangesMut;
-    use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_engine_section::ColumnSlot;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
@@ -322,7 +305,9 @@ mod tests {
     ) {
         out.0.clear();
         for column in &columns {
-            out.0 = dirty_sections(column, &marks);
+            out.0 = dirty_sections(column, |section| {
+                marks.get(section).is_ok_and(|(_, _, edits)| unsaved(edits))
+            });
         }
     }
 
@@ -331,48 +316,21 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Dirty>();
         app.add_systems(bevy_app::Update, collect_dirty);
-        let section = app.world_mut().spawn(SectionStage::Loaded).id();
+        let section = app
+            .world_mut()
+            .spawn((SectionStage::Loaded, SectionEdits::Saved))
+            .id();
         let mut column = ColumnSections::new(0, 1);
         column.set_loaded(0, section);
         app.world_mut().spawn(column);
         app.update();
         assert!(app.world().resource::<Dirty>().0.is_empty());
 
-        app.world_mut().entity_mut(section).insert(SectionChanged);
+        app.world_mut()
+            .entity_mut(section)
+            .insert(SectionEdits::Unsaved);
         app.update();
         assert_eq!(app.world().resource::<Dirty>().0, [section]);
-    }
-
-    #[test]
-    fn a_block_entity_that_changed_marks_its_section_but_a_landed_one_does_not() {
-        let mut app = App::new();
-        app.add_systems(bevy_app::Update, mark_changed_block_entities);
-        let section = app.world_mut().spawn_empty().id();
-        let entity = app
-            .world_mut()
-            .spawn((
-                InSection(section),
-                BlockEntity(GeneratedBlockEntity::Chest(ContainerData::looted(
-                    BlockPos::new(0, 0, 0),
-                    "minecraft:chests/simple_dungeon".to_string(),
-                    0,
-                ))),
-            ))
-            .id();
-        app.update();
-        assert!(!app.world().entity(section).contains::<SectionChanged>());
-
-        app.world_mut()
-            .get_mut::<BlockEntity>(entity)
-            .unwrap()
-            .map_unchanged(|entity| &mut entity.0)
-            .set_if_neq(GeneratedBlockEntity::Chest(ContainerData::looted(
-                BlockPos::new(0, 0, 0),
-                "minecraft:chests/abandoned_mineshaft".to_string(),
-                1,
-            )));
-        app.update();
-        assert!(app.world().entity(section).contains::<SectionChanged>());
     }
 
     #[test]

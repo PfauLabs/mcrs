@@ -41,7 +41,12 @@ impl Plugin for LightPlugin {
             .add_message::<SectionRelit>()
             .add_message::<ColumnLightSettled>()
             .configure_sets(Last, LightSet::Publish.before(LightSet::Intake))
-            .add_systems(self.publish, publish_light.in_set(LightSet::Publish))
+            .add_systems(
+                self.publish,
+                publish_light
+                    .run_if(light_has_replies)
+                    .in_set(LightSet::Publish),
+            )
             .add_systems(
                 Last,
                 (
@@ -52,6 +57,10 @@ impl Plugin for LightPlugin {
                     .in_set(LightSet::Intake),
             );
     }
+}
+
+fn light_has_replies(light: Res<LightLink>) -> bool {
+    light.has_replies()
 }
 
 pub fn publish_light(

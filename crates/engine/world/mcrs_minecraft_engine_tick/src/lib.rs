@@ -8,6 +8,8 @@ mod game_pause;
 mod pause_request;
 mod tick;
 mod tick_pace;
+mod tick_state;
+mod tick_timing;
 
 pub use birth_clock::BirthClock;
 pub use game_pause::GamePause;
@@ -22,4 +24,6 @@ pub use tick_pace::PaceEdit;
 pub use tick_pace::SprintReport;
 pub use tick_pace::TICK_SAMPLES;
 pub use tick_pace::TickPace;
-pub use tick_pace::tick_runs_normally;
+pub use tick_state::TickState;
+pub use tick_state::tick_runs_normally;
+pub use tick_timing::TickTiming;

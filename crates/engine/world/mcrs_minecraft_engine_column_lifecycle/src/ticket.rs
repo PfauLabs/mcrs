@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use crate::column_loading::ColumnLoading;
 use crate::pending_spawn::PendingSpawn;
 use crate::simulation::{
-    SectionSimulation, SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
+    SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
     simulation_tickets_stale, track_held_simulation_areas, track_simulation_tickets,
 };
 use crate::trace::{self, ColumnStage, ColumnTraceLog};
@@ -155,12 +155,7 @@ fn despawn_chunks(
     )
 )]
 pub fn spawn_chunks(
-    mut dims: Populated<(
-        Entity,
-        &mut ColumnLoading,
-        &mut SectionIndex,
-        Option<&SectionSimulation>,
-    )>,
+    mut dims: Populated<(Entity, &mut ColumnLoading, &mut SectionIndex)>,
     mut commands: Commands,
     mut stages: SectionStages,
     players: Query<(&Transform, &InDimension), With<Player>>,
@@ -168,7 +163,7 @@ pub fn spawn_chunks(
     mut centers: Local<Vec<SectionPos>>,
     mut keys_to_process: Local<Vec<PendingSpawn>>,
 ) {
-    for (dim, mut loading, mut section_index, simulation) in dims.iter_mut() {
+    for (dim, mut loading, mut section_index) in dims.iter_mut() {
         if !loading.has_pending_spawns() {
             continue;
         }
@@ -191,11 +186,9 @@ pub fn spawn_chunks(
 
             let Some(section) = section_index.get(pos) else {
                 trace::mark(traces.as_deref(), pos.into(), ColumnStage::Spawned);
-                let mut section = commands.spawn(SectionBundle::new(InDimension(dim), pos));
-                if let Some(simulation) = simulation {
-                    simulation.mark_spawned(section.reborrow(), pos);
-                }
-                let section = section.id();
+                let section = commands
+                    .spawn(SectionBundle::new(InDimension(dim), pos))
+                    .id();
                 section_index.insert(pos, section);
                 stages.spawned(section, pos, dim, SectionStage::Loading);
                 continue;
@@ -216,6 +209,7 @@ pub fn spawn_chunks(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::simulation::SectionSimulation;
     use bevy_ecs::message::Messages;
     use mcrs_minecraft_engine_section::Ticking;
     use mcrs_voxel::ColumnPos;
