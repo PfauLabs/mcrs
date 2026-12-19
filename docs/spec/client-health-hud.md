@@ -135,8 +135,8 @@ Out of scope:
     to the maximum health that it knows at that time.
 
 Provenance: `source_suggested_black_box_confirmed` for the packet IDs (`set_health` 107,
-`set_entity_data` 102), index 9 and default 20; `source_suggested` for the clamp. Kind: semantic.
-Confidence: high for the wire format, medium for the clamp.
+`set_entity_data` 102), index 9, default 20, and clamping health to `max_health` when `max_health`
+drops from 60 to 20. Kind: semantic. Confidence: high.
 
 ### CHH-SRC-002: The maximum health
 
@@ -195,9 +195,10 @@ packet. Kind: wire. Confidence: high.
   `update_mob_effect`.
 
 Provenance: `source_suggested_black_box_confirmed` for `update_mob_effect` (136),
-`remove_mob_effect` (80), index 7 advancing to 140 ticks in powder snow and showing frozen hearts;
-`source_suggested` for duration-end persistence and `respawn` clearing. Kind: semantic.
-Confidence: high for wire IDs and freeze threshold, medium for persistence.
+`remove_mob_effect` (80), index 7 advancing to 140 ticks in powder snow and showing frozen hearts,
+and death `respawn` clearing `poison` immediately; `source_suggested` for duration-end persistence.
+Kind: semantic. Confidence: high for wire IDs, freeze threshold and death clearing, medium for
+duration-end persistence.
 
 ---
 
@@ -239,8 +240,8 @@ semantic. Confidence: high.
   - Each health heart has a container, also when the health is less than `M`.
 
 Provenance: `source_suggested_black_box_confirmed` for `m = 20` (10), odd `m = 21` (11), `m = 60`
-(30), `m = 80` (40), `m = 120` (60), `m = 200` (100), and odd `A = 3` (2 absorption hearts);
-`source_suggested` for `m = 1024`. Kind: layout. Confidence: high for tested counts.
+(30), `m = 80` (40), `m = 120` (60), `m = 200` (100), `m = 1024` (52 rows packed at row height 3),
+and odd `A = 3` (2 absorption hearts). Kind: layout. Confidence: high.
 
 ### CHH-CNT-002: The rows and the row height
 
@@ -424,7 +425,11 @@ join/respawn suppression and tick decrement. Steps 3 and 4 for the index 9 are a
     regeneration wave.
   - `L` does not restart for a new local player.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` for the damage blink burst (white-outlined
+containers and pink fills) settling after 1000 ms, and for blink ticks and the 1000 ms refresh
+advancing independently of server `/tick freeze`; `source_suggested` for singleplayer pause and
+exact `t` clock boundary. Kind: semantic. Confidence: high for client-side progression, medium for
+singleplayer pause.
 
 ### CHH-BLK-003: The blink phase
 
@@ -488,8 +493,9 @@ unspecified. Confidence: high. Reason: a player sees the shake, but not the choi
   - A heart can have a shake and a lift in the same frame.
 
 Provenance: `source_suggested_black_box_confirmed` for the visible regeneration wave moving across
-health hearts while absorption hearts stay still; `source_suggested` for the exact `ceil(M + 5)`
-period constant. Kind: layout. Confidence: high for the wave, medium for the exact period.
+health hearts while absorption hearts stay still and scaling down in row-0 frequency as `M` rises
+from 20 to 40; `source_suggested` for the exact `ceil(M + 5)` period constant. Kind: layout.
+Confidence: high for the wave and `M` dependence, medium for the exact constant.
 
 ---
 
@@ -550,8 +556,10 @@ half-icon edge cases.
 - **Edge cases:** the vanilla client uses the random sequence of CHH-MOV-001. Which icon gets which
   value is unspecified.
 
-Provenance: `source_suggested`. Kind: unspecified. Confidence: medium. Reason: a player sees the
-shake, but not the choice for each icon.
+Provenance: `source_suggested_black_box_confirmed` for independent vertical food-icon shaking at
+`f = 0` and saturation `0` across consecutive frames; `source_suggested` for the exact
+`T mod (3 · f + 1)` period. Kind: unspecified. Confidence: high for shaking, medium for exact
+period. Reason: a player sees the shake, but not the choice for each icon.
 
 ---
 
