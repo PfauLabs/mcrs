@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -40,6 +40,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -119,8 +120,8 @@ fn relaunch(target: Entity, key: EntityUuid, starts: &[BodyState]) -> Option<[Bo
 fn spawn_items(world: &mut World, items: &[Item]) {
     let mut commands = world.commands();
     for &(key, body, motion) in items {
-        let spawned = commands.spawn((key, MotionKind(motion), Age::new(0)));
-        spawn_body(spawned, BodyStart::other(body));
+        let spawned = commands.spawn((MotionKind(motion), Age::new(0)));
+        spawn_server_body(spawned, key, EntityType::Item, BodyStart::other(body));
     }
     world.flush();
 }

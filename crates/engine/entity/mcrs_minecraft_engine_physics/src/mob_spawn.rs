@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
-use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob::Mob;
@@ -103,8 +103,6 @@ pub(crate) fn spawn_mob_entities(
         };
         looks.no_ai = request.extras.no_ai;
         let mob = Mob {
-            kind: request.kind,
-            uuid: request.uuid,
             looks,
             custom_name: request.extras.custom_name,
             tags: request.extras.tags,
@@ -113,8 +111,9 @@ pub(crate) fn spawn_mob_entities(
         if let Some(bases) = request.kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((MotionKind(row), MotionId(id), key, Age::new(0), mob));
-        spawn_body(spawned.reborrow(), start);
+        spawned.insert((MotionKind(row), MotionId(id), Age::new(0)));
+        spawn_server_body(spawned.reborrow(), key, request.kind.entity_type, start);
+        spawned.insert(mob);
         let entity = spawned.id();
         spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         changes.push_spawned(Spawned::new(

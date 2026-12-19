@@ -1,7 +1,8 @@
 #[macro_export]
 macro_rules! static_registry_core {
-    ($vis:vis enum $name:ident; $($variant:ident = $location:literal,)+) => {
+    ($(#[$attribute:meta])* $vis:vis enum $name:ident; $($variant:ident = $location:literal,)+) => {
         #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+        $(#[$attribute])*
         #[repr(u16)]
         $vis enum $name {
             $($variant,)+

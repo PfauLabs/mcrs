@@ -1,8 +1,10 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::system::EntityCommands;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::MovePath;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::GaitState;
@@ -130,6 +132,16 @@ impl BodyStart {
             no_gravity: false,
         }
     }
+}
+
+pub fn spawn_server_body(
+    mut entity: EntityCommands,
+    key: EntityUuid,
+    entity_type: EntityType,
+    start: BodyStart,
+) {
+    entity.insert((key, entity_type));
+    spawn_body(entity, start);
 }
 
 pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {

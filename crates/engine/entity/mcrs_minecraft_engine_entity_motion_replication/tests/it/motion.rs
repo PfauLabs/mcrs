@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_dimension::{
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Rest;
-use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -38,6 +38,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_tick::RestState;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -107,7 +108,6 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
     };
     let entity = world
         .spawn((
-            EntityUuid::from_u128(7),
             MotionKind(row),
             Age::new(0),
             Appearance {
@@ -116,7 +116,12 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
             },
         ))
         .id();
-    spawn_body(world.commands().entity(entity), BodyStart::other(body));
+    spawn_server_body(
+        world.commands().entity(entity),
+        EntityUuid::from_u128(7),
+        EntityType::Item,
+        BodyStart::other(body),
+    );
     world.flush();
     entity
 }
@@ -419,12 +424,7 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         let mut app = app(|blocks| blocks.stone);
         let start = DVec3::new(0.5, 3.0, 0.5);
         let world = app.world_mut();
-        let entity = world
-            .spawn((
-                EntityUuid::from_u128(7),
-                MotionKind(MotionRow::falling_block()),
-            ))
-            .id();
+        let entity = world.spawn(MotionKind(MotionRow::falling_block())).id();
         let numbered = MotionId(EntityId(900));
         let body = BodyStart::other(BodyState {
             position: start,
@@ -433,7 +433,12 @@ fn a_body_without_an_age_steps_whichever_order_its_id_and_body_come_in() {
         if matches!(order, IdOrder::BeforeBody) {
             world.entity_mut(entity).insert(numbered);
         }
-        spawn_body(world.commands().entity(entity), body);
+        spawn_server_body(
+            world.commands().entity(entity),
+            EntityUuid::from_u128(7),
+            EntityType::FallingBlock,
+            body,
+        );
         world.flush();
         if matches!(order, IdOrder::AfterBody) {
             world.entity_mut(entity).insert(numbered);

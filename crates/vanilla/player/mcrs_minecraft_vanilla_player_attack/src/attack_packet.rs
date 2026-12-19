@@ -1,7 +1,7 @@
 use bevy_ecs::{
     change_detection::DetectChanges, change_detection::DetectChangesMut, change_detection::Ref,
-    entity::Entity, message::MessageWriter, observer::On, query::AnyOf, query::Has, query::With,
-    system::Query, system::Res, system::ResMut,
+    entity::Entity, message::MessageWriter, observer::On, query::Has, query::With, system::Query,
+    system::Res, system::ResMut,
 };
 use glam::DVec3;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
@@ -14,9 +14,8 @@ use mcrs_minecraft_engine_damage::{Dying, HitTarget, PendingHits};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_entity_motion::Body;
-use mcrs_minecraft_engine_entity_motion_replication::{Appearance, NetworkIds};
+use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
-use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::Attributes;
 use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_engine_player_state::{PlayerBody, PlayerSprinting, UnloadedClient};
@@ -75,7 +74,7 @@ type OtherTargets<'w, 's> = Query<
     's,
     (
         &'static EntityUuid,
-        AnyOf<(&'static Appearance, &'static Mob)>,
+        &'static EntityType,
         &'static Body,
         &'static MotionKind,
         Has<Dying>,
@@ -131,14 +130,11 @@ fn find_target(
             bounds: Aabb::of_body(transform.translation, dimensions.width, dimensions.height),
         });
     }
-    let (&key, (appearance, mob), body, MotionKind(row), dying) = others.get(entity).ok()?;
-    let kind = mob
-        .map(|mob| mob.kind)
-        .or(appearance.map(|appearance| appearance.kind))?;
+    let (&key, &kind, body, MotionKind(row), dying) = others.get(entity).ok()?;
     Some(Target {
         entity,
         key,
-        kind: kind.entity_type,
+        kind,
         alive: !dying,
         position: body.state().position,
         bounds: Aabb::of_body(

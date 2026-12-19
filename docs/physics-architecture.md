@@ -528,8 +528,9 @@ world and the kernel tables to the pass. After `MotionSteps`, the plugin replace
 `EntityMotionPlugin` of `mcrs_minecraft_engine_physics` does these steps over `BlockWorld`.
 A plugin adds a kind in these steps:
 
-1. Spawn the entity with `spawn_body` and a `MotionKind` that holds the `MotionRow` of the kind. On a
-   server, also insert the `EntityUuid`.
+1. Spawn the entity with a `MotionKind` that holds the `MotionRow` of the kind. On a server, spawn
+   it with `spawn_server_body`, which also inserts the `EntityUuid` and the `EntityType`. On a client,
+   spawn it with `spawn_body`.
    An entity that gets them through commands before `MotionPass` moves in the same tick.
 2. Add an `Appearance` when viewers see the kind. The replication plugin holds each new
    body without a `MotionId` with `MotionHold`. In `MotionRelease`, it gives a `MotionId` to each held entity

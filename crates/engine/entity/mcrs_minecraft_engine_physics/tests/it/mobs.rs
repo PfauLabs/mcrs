@@ -336,7 +336,8 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         [Some(EntityId(100)), Some(EntityId(102))],
         "ids in UUID order"
     );
-    let uuids = [first, second].map(|entity| world.get::<Mob>(entity).map(|mob| mob.uuid));
+    let uuids =
+        [first, second].map(|entity| world.get::<EntityUuid>(entity).map(EntityUuid::as_u128));
     assert_eq!(uuids, [Some(3), Some(9)]);
     let spawned: Vec<Entity> = (world.resource::<Published>().spawned.iter())
         .map(|spawned| spawned.entity)
@@ -426,10 +427,10 @@ fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
     scene.step();
 
     let world = scene.app.world_mut();
-    let mut mobs = world.query::<(&Mob, &Body)>();
+    let mut mobs = world.query_filtered::<(&EntityUuid, &Body), With<Mob>>();
     let mut spawned: Vec<(u128, f64)> = mobs
         .iter(world)
-        .map(|(mob, body)| (mob.uuid, body.state().position.x))
+        .map(|(key, body)| (key.as_u128(), body.state().position.x))
         .collect();
     spawned.sort_by_key(|(uuid, _)| *uuid);
     assert_eq!(spawned, [(5, 5.5), (6, 7.5), (7, 12.5)]);

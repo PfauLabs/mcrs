@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
-use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
@@ -44,6 +44,7 @@ use mcrs_minecraft_entity_attribute::ModifierKind;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -408,7 +409,6 @@ fn drop_item(scene: &mut TestScene) -> Entity {
     let world = scene.app.world_mut();
     let item = world
         .spawn((
-            EntityUuid::from_u128(7),
             MotionKind(MotionRow::item()),
             Age::new(0),
             Appearance {
@@ -417,7 +417,12 @@ fn drop_item(scene: &mut TestScene) -> Entity {
             },
         ))
         .id();
-    spawn_body(world.commands().entity(item), BodyStart::other(body));
+    spawn_server_body(
+        world.commands().entity(item),
+        EntityUuid::from_u128(7),
+        EntityType::Item,
+        BodyStart::other(body),
+    );
     world.flush();
     tick(scene);
     item

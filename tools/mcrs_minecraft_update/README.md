@@ -244,7 +244,10 @@ modules are:
 files. The generator writes every file of the `src/` of such a crate, `lib.rs`
 included, deletes a file it no longer writes, and spells the enum macro as
 `mcrs_minecraft_static_registry::static_registry!`. A key crate depends only on
-`mcrs_minecraft_resource` and `mcrs_minecraft_static_registry` with its feature `std`.
+`mcrs_minecraft_resource` and `mcrs_minecraft_static_registry` with its feature `std`. The one
+exception is `mcrs_minecraft_entity_type_key`: `ENUM_ATTRIBUTES` of
+`tools/mcrs_minecraft_keys_generator/src/key_module.rs` puts a `Component` derive on `EntityType`
+behind its feature `bevy`, so that crate also depends on `bevy_ecs` when the feature is on.
 
 Each row of `OWNERS` states in `constants` which constant files the owner needs:
 `Keys`, `Tags`, `Both` or `None`. A row states a file only when a crate reads

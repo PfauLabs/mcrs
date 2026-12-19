@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::Text;
@@ -284,19 +285,21 @@ pub(crate) struct MobEntity {
     pub(crate) entity: Entity,
     pub(crate) id: EntityId,
     pub(crate) body: BodyState,
-    pub(crate) mob: Mob,
+    pub(crate) key: EntityUuid,
+    pub(crate) entity_type: EntityType,
 }
 
 pub(crate) fn mob_entities(server: &mut PlayServer) -> Vec<MobEntity> {
     let world = server.world();
     let mut mobs: Vec<MobEntity> = world
-        .query::<(Entity, &MotionId, &Body, &Mob)>()
+        .query_filtered::<(Entity, &MotionId, &Body, &EntityUuid, &EntityType), With<Mob>>()
         .iter(world)
-        .map(|(entity, id, body, mob)| MobEntity {
+        .map(|(entity, id, body, &key, &entity_type)| MobEntity {
             entity,
             id: id.0,
             body: *body.state(),
-            mob: mob.clone(),
+            key,
+            entity_type,
         })
         .collect();
     mobs.sort_by_key(|mob| mob.id);
@@ -335,7 +338,7 @@ fn trk_spn_001_summoned_pig_reaches_viewer_as_one_bundle_and_falls() {
     let mobs = mob_entities(&mut server);
     assert_eq!(mobs.len(), 1, "one summon makes one mob");
     let id = mobs[0].id.0 as i32;
-    let uuid = Uuid::from_u128(mobs[0].mob.uuid);
+    let uuid = Uuid::from_u128(mobs[0].key.as_u128());
     assert_eq!(
         viewer.seen.get(..4),
         Some(

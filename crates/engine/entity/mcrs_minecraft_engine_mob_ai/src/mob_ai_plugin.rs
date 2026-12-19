@@ -26,6 +26,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_tick::tick_runs_normally;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_mob_ai::MobAi;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_random::WorldSeed;
@@ -154,7 +155,7 @@ where
 
 fn admit_ai<A>(
     add: On<Add<Mob>>,
-    mobs: Query<&Mob>,
+    mobs: Query<(&Mob, &EntityType)>,
     ai: Option<Res<AiDriver<A>>>,
     slot: Option<Res<AiSlot<A>>>,
     mut commands: Commands,
@@ -162,16 +163,19 @@ fn admit_ai<A>(
     A: MobAi + Send + Sync + 'static,
 {
     let entity = add.event().entity;
-    let (Some(ai), Some(slot), Ok(mob)) = (ai, slot, mobs.get(entity)) else {
+    let (Some(ai), Some(slot), Ok((mob, &entity_type))) = (ai, slot, mobs.get(entity)) else {
         return;
     };
     if mob.looks.no_ai {
         return;
     }
-    let Some(mob_ai) = ai.ai_for(mob.kind) else {
+    let Some(kind) = EntityTypeData::of(entity_type) else {
         return;
     };
-    let Some(ai_body) = AiBody::new(mob.kind, mob_ai.rules()) else {
+    let Some(mob_ai) = ai.ai_for(kind) else {
+        return;
+    };
+    let Some(ai_body) = AiBody::new(kind, mob_ai.rules()) else {
         return;
     };
     let bundle = (

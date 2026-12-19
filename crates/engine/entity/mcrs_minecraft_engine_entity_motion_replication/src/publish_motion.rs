@@ -14,8 +14,10 @@ use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::BirthClock;
+use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::TickOutcome;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::{BodyState, OrientationState};
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::MobSignal;
@@ -68,7 +70,7 @@ pub(crate) fn has_motion_work(
 pub(crate) fn publish_motion(
     mut entities: Entities,
     ids: Query<&MotionId>,
-    mobs: Query<&Mob>,
+    mobs: Query<(&Mob, &EntityType)>,
     mut assigned: ResMut<Assigned>,
     mut news: ResMut<MobNews>,
     movers: Res<Movers>,
@@ -210,12 +212,15 @@ fn publish_releases(
 
 fn publish_mob_spawns(
     news: &mut MobNews,
-    mobs: &Query<&Mob>,
+    mobs: &Query<(&Mob, &EntityType)>,
     mut entities: Entities<'_, '_>,
     events: &mut TileEvents,
 ) {
     for spawned in news.spawned.drain(..) {
-        let Ok(mob) = mobs.get(spawned.entity) else {
+        let Ok((mob, &entity_type)) = mobs.get(spawned.entity) else {
+            continue;
+        };
+        let Some(kind) = EntityTypeData::of(entity_type) else {
             continue;
         };
         let Ok(((_, body, ..), _, _, _, _, mut published)) = entities.get_mut(spawned.entity)
@@ -225,7 +230,7 @@ fn publish_mob_spawns(
         let tile = TileKey::at(body.state().position);
         published.set_if_neq(PublishedTile(Some(tile)));
         let spawn = MobSpawn {
-            kind: mob.kind,
+            kind,
             uuid: spawned.key.0,
             state: viewed(
                 &spawned.body,

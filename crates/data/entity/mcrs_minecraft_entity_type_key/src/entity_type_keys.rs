@@ -2,6 +2,7 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
 mcrs_minecraft_static_registry::static_registry! {
+    #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
     pub enum EntityType;
     AcaciaBoat = "minecraft:acacia_boat",
     AcaciaChestBoat = "minecraft:acacia_chest_boat",

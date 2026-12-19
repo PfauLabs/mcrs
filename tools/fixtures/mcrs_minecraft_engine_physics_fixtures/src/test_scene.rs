@@ -22,7 +22,9 @@ use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, Gait, Orientation, Rest, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{
+    Body, BodyStart, Gait, Orientation, Rest, spawn_server_body,
+};
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_mob_ai::AiDriver;
@@ -261,8 +263,6 @@ impl TestScene {
             &EntityTypeData::ITEM
         };
         let mob = Mob {
-            kind,
-            uuid: key.as_u128(),
             looks: MobLooks::default(),
             custom_name: None,
             tags: Vec::new(),
@@ -272,8 +272,9 @@ impl TestScene {
         if let Some(bases) = kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((key, MotionKind(motion), MotionId(id), Age::new(0), mob));
-        spawn_body(spawned.reborrow(), start);
+        spawned.insert((MotionKind(motion), MotionId(id), Age::new(0)));
+        spawn_server_body(spawned.reborrow(), key, kind.entity_type, start);
+        spawned.insert(mob);
         if living {
             spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         }

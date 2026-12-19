@@ -8,12 +8,13 @@ use bevy_ecs::system::Single;
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::{Dimension, EntityBirths};
-use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::MotionRow;
@@ -43,7 +44,6 @@ pub(crate) fn begin_falls(
         };
         let mut fall = commands.entity(entity);
         fall.remove::<PendingFall>().insert((
-            key,
             Age::new(0),
             MotionKind(MotionRow::falling_block()),
             Falling(falling_block),
@@ -55,6 +55,6 @@ pub(crate) fn begin_falls(
                 },
             },
         ));
-        spawn_body(fall, BodyStart::other(body));
+        spawn_server_body(fall, key, EntityType::FallingBlock, BodyStart::other(body));
     }
 }

@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_ai::{AiBody, MobAiState};
 use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -207,7 +208,7 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     let positions = |server: &mut PlayServer| {
         mob_entities(server)
             .iter()
-            .map(|mob| (mob.id, mob.mob.kind.entity_type, mob.body.position))
+            .map(|mob| (mob.id, mob.entity_type, mob.body.position))
             .collect::<Vec<_>>()
     };
     let rested = positions(&mut server);
@@ -224,15 +225,22 @@ fn summoned_cows_sheep_and_chickens_get_their_ai_and_stroll() {
     }
     let world = server.world();
     let mut with_ai = 0;
-    for (mob, ai) in world.query::<(&Mob, &MobAiState<VanillaAi>)>().iter(world) {
-        let kind = mob.kind;
+    for (&entity_type, ai) in world
+        .query_filtered::<(&EntityType, &MobAiState<VanillaAi>), With<Mob>>()
+        .iter(world)
+    {
+        let kind = EntityTypeData::of(entity_type);
         let expected = match &ai.0 {
             VanillaAi::Pig(_) => &EntityTypeData::PIG,
             VanillaAi::Cow(_) => &EntityTypeData::COW,
             VanillaAi::Sheep(_) => &EntityTypeData::SHEEP,
             VanillaAi::Chicken(_) => &EntityTypeData::CHICKEN,
         };
-        assert_eq!(kind, expected, "the AI of a mob is the AI of its type");
+        assert_eq!(
+            kind,
+            Some(expected),
+            "the AI of a mob is the AI of its type"
+        );
         with_ai += 1;
     }
     assert_eq!(with_ai, 9, "each animal has an AI");

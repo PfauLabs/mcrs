@@ -17,12 +17,13 @@ use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_damage::{Dying, Health};
 use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_motion::{Body, Gait, Orientation};
-use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_mob::{Mob, MobIndex};
 use mcrs_minecraft_engine_player_state::ClientOnGround;
 use mcrs_minecraft_engine_shared::Weather;
+use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityUuid, TileKey};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_loot_table::BakedLoot;
 use mcrs_minecraft_registries::CurrentRegistries;
@@ -92,23 +93,21 @@ type BodyItem = (
     Option<&'static Health>,
     Has<Dying>,
     Option<&'static Mob>,
-    Option<&'static Appearance>,
+    &'static EntityType,
 );
 
 fn body_view<'a>(
-    (entity, id, (key, body, orientation, living), health, dying, mob, appearance): (
+    (entity, id, (key, body, orientation, living), health, dying, mob, &entity_type): (
         Entity,
         &MotionId,
         (&'a EntityUuid, &'a Body, &'a Orientation, bool),
         Option<&'a Health>,
         bool,
         Option<&'a Mob>,
-        Option<&'a Appearance>,
+        &'a EntityType,
     ),
 ) -> Option<BodyView<'a>> {
-    let kind = mob
-        .map(|mob| mob.kind)
-        .or(appearance.map(|appearance| appearance.kind))?;
+    let kind = EntityTypeData::of(entity_type)?;
     Some(BodyView {
         entity,
         id: id.0,

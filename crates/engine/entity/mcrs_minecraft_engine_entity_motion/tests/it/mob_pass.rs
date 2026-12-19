@@ -41,7 +41,7 @@ use mcrs_minecraft_engine_entity_motion::Gait;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::ServerMotionPlugin;
-use mcrs_minecraft_engine_entity_motion::spawn_body;
+use mcrs_minecraft_engine_entity_motion::spawn_server_body;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
@@ -57,6 +57,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::Age;
 use mcrs_minecraft_motion_state::BodyState;
 use mcrs_minecraft_motion_state::Category;
@@ -121,9 +122,14 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     let id = MotionId(EntityId(u64::from(index)));
     let world = app.world_mut();
     let entity = world
-        .spawn((key, MotionKind(MotionRow::zombie()), id, Age::new(0)))
+        .spawn((MotionKind(MotionRow::zombie()), id, Age::new(0)))
         .id();
-    spawn_body(world.commands().entity(entity), start);
+    spawn_server_body(
+        world.commands().entity(entity),
+        key,
+        EntityType::Zombie,
+        start,
+    );
     spawn_health(world.commands().entity(entity), InitialHealth::new(20.0));
     world.flush();
     entity

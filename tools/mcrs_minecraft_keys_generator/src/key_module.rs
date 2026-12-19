@@ -16,6 +16,11 @@ const TYPED_READERS: [&str; 3] = [
     "minecraft:creative_mode_tab",
 ];
 
+const ENUM_ATTRIBUTES: [(&str, &str); 1] = [(
+    "minecraft:entity_type",
+    "#[cfg_attr(feature = \"bevy\", derive(bevy_ecs::component::Component))]",
+)];
+
 pub(crate) fn has_typed_reader(registry: &str) -> bool {
     TYPED_READERS.contains(&registry)
 }
@@ -83,9 +88,15 @@ pub(crate) fn enum_module(
     report: &registries::Registry,
 ) -> Result<String, KeysError> {
     let mut out = format!(
-        "use mcrs_minecraft_resource::{{Registered, RegistryKey, rl}};\n\n\
-         {invocation} {{\n    pub enum {marker};\n"
+        "use mcrs_minecraft_resource::{{Registered, RegistryKey, rl}};\n\n{invocation} {{\n"
     );
+    for (_, attribute) in ENUM_ATTRIBUTES
+        .iter()
+        .filter(|(owner, _)| *owner == registry)
+    {
+        out.push_str(&format!("    {attribute}\n"));
+    }
+    out.push_str(&format!("    pub enum {marker};\n"));
     let names = by_protocol_id(registry, report)?;
     let mut seen: BTreeMap<String, &str> = BTreeMap::new();
     for (constant, name) in constant_name::constants(registry, names.into_iter(), &[])? {

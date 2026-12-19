@@ -1122,17 +1122,18 @@ holds it. `Mob::kind` is in `mcrs_minecraft_engine_mob`, which depends on the da
   mob, and `MotionState` holds it a second time. No body of the server has the component
   `EntityUuid` today.
 - Commit 11 deletes `MotionState`, so each spawner of a body on the server inserts `EntityUuid`
-  from that commit: `spawn_mob_entities`, `begin_falls` and `spawn_motions`. `spawn_mob_entities`
-  puts it into the spawn bundle beside `Mob`, so the observer on the add of `Mob` finds it.
-  `spawn_body` takes no key and inserts no `EntityUuid`. It inserts no `Age` either: `Body`
-  requires `Age`, with `Age::new(0)`.
+  from that commit: `spawn_mob_entities`, `begin_falls` and `spawn_motions`. From commit 11b each
+  of them calls `spawn_server_body`, which inserts `EntityUuid` and `EntityType` and then calls
+  `spawn_body`. `spawn_mob_entities` inserts `Mob` after that call, so the observer on the add of
+  `Mob` finds both. `spawn_body` takes no key and inserts no `EntityUuid`. It inserts no `Age`
+  either: `Body` requires `Age`, with `Age::new(0)`.
 - The hold of the replication does not depend on the order of the inserts. It holds a body that
   has no `MotionId`, and it ends the hold when the `MotionId` comes. So a spawner can insert the
   `MotionId` before or after `spawn_body`.
 - On the client, the key of an entity is `ClientEntity::uuid`. The pass reads the key by side, as it
   reads the type (see "The client"). The query of the pass of the server asks for `EntityUuid`, so
-  a body with no key is not a body of the pass. No spawner of this workspace makes one. A body with
-  no key gives no error today (open question 29).
+  a body with no key is not a body of the pass. No spawner of this workspace makes one, because
+  each spawner of the server calls `spawn_server_body` (question 29).
 - The phase of a body is `EntityUuid::phase_offset`. No component holds it. The pass and the
   full evaluation of the AI compute it from the key.
 - Until commit 11, the push function of the hit list reads the key of a target from `MotionState`
@@ -2632,7 +2633,7 @@ passes its tests. A step deletes the types it names.
    | 9 | `refactor` | the attribute plugin owns `Attributes` on both sides, and a server mob holds it; each other source sends an `AttributeEdit`; `AttributeSources` runs before `AttributeEdits`, so an edit acts in the tick of its source, as today. `AttributeEdits` names no consumer: the replication crate puts `MobPublish` after it, and `mcrs_minecraft_engine_player` puts `OwnAttributesSet` after it. That set stays in `mcrs_minecraft_engine_player_state`, the replication crate keeps its edge before `MobPublish`, `mcrs_minecraft_vanilla_attributes` loses its edge to the set, and the attribute crate loses its dependency on `mcrs_minecraft_engine_player_state`. The attribute plugin registers the required component of `Player`; the edit kinds for the respawn and the login of the client; the interface reads `Changed<Attributes>`. Deletes `MobAttributes`, `PlayerAttributesPlugin`, the second branch of `apply_attribute_edits` and the dirty mask | 36 | the same |
    | 10 | `fix` | the kernel takes borrows: `Gait`, `Moving`, the new `tick_entity`, `MotionAttributes::of`. `EntityState` holds the new parts as fields. The walking speed and the sneaking speed leave `MotionAttributes`, and `Change::Attributes` of the prediction log holds the three speeds (PHY-ATT-001); a test of a replay over a change of each speed. Deletes `Living`, the attribute copy, `project_motion`, `motion_attributes` of the client and `MotionRow::step_height` of a living type | 48 | the same |
    | 11 | `refactor` | each part of `EntityState` becomes an owned component of the motion plugin, with `spawn_body`; one `Age` with a private field, which each side takes with its own access; `ticked` moves beside `Age`, with its body of today, and leaves `mcrs_minecraft_engine_entity_visual`; `StepOutcome` keeps its fields, gains `path`, and gets no position after the step. `Age` saturates. `spawn_body` takes no key and inserts no `Age`: each spawner of a body on the server inserts `EntityUuid`, a mob beside `Mob`, and the pass of the client reads `ClientEntity::uuid`. The pass is a private system of the motion crate for each side, generic over `BlockSource`, a visitor, with one block source of the server and one of the client. `Died` keeps `position`. Deletes `MotionState`, `EntityState`, `MobIntent`, `apply_intent`, `steer`, `MotionStep` and `step_simulated_entities`, with each `bypass_change_detection` and `set_changed` pair on `MotionState`. The receive systems of the client read the pending body (`PendingBodies`, `pending_body`), send body requests of the absolute and the relative kinds, and write `OrbTarget`, which holds only the position, and `OrbTurn`, which holds the rotation. `Steering.wanted` holds the wanted `OrientationState`. The pass of the client gives the kernel the visual `Age` minus 1, or minus 2 for an orb. `count_timers` keeps its gate. The copy of the state in `MobChanges` holds the new parts as values | 72 | the same |
-   | 11b | `refactor` | the component `EntityType`, set at the spawn of a mob and as a required component of `Player`; `static_registry!` puts attributes on the enum, and the generator writes the derive. Each reader of `Mob::kind` reads `EntityType`, and each reader of `Mob::uuid` reads `EntityUuid`. The spawner admits no mob whose type has no type data. Deletes `Mob::kind` and `Mob::uuid` | 22 | the same |
+   | 11b | `refactor` | the component `EntityType`, set at the spawn of a mob and as a required component of `Player`; `static_registry!` puts attributes on the enum, and the generator writes the derive. Each reader of `Mob::kind` reads `EntityType`, and each reader of `Mob::uuid` reads `EntityUuid`. The spawner admits no mob whose type has no type data. Each spawner of a body on the server calls `spawn_server_body`, which takes the key and the type (question 29). Deletes `Mob::kind` and `Mob::uuid` | 22 | the same |
    | 12 | `fix` | the body turn is a step of the pass (GOAL-CTL-006). Deletes `BodyRotation` of `MobControl` | 6 | new for each scene: two fields of `Gait` join the hash |
    | 13 | `feat` | `MoveRules` of a player, with a test in a crate outside its owner (#1295) | 8 | the same |
    | 14 | `fix` | `HitGate` and `Defence` are values that `Defences` builds at each hit, in two stages; the gate of a player reads only `PlayerGameMode`; the immunity table by entity type; `/damage` calls the same builder and the push function of the hit list; `apply_attribute_edits` is also a system of `CommandSettle`, and a test shows that `attribute get` reads a base that `attribute base set` wrote in the same tick; one `max_health`, and `clamp_health` in `DamageSet::Clamp`, before `MobPublish` (DMG-RED-001, DMG-ATT-001, DMG-ATT-003). The motion row comes from one function of the entity type, with no side; the expiry test of the pass does not apply the lifetime to an item of the server; each spawner of a body on the server inserts the type. The replication crate puts `MobPublish` after `DamageSet::Clamp`. The attribute crate loses its dependency on the mob crate. Deletes `MotionKind`, `refresh_defence`, `fill_player_invulnerability`, `mob_health` and `max_health` of the player flow crate. The second bench of criterion 5 | 60 | the same: a pig has no armor and no immunity, no scene changes a max health, and the function gives the row that the component held |
@@ -3045,11 +3046,14 @@ author, and question 25 waits for the maintainer.
 28. **The executor of `CommandSettle`.** Open, for the implementer. The run has few systems and
     runs on the thread of the command executor. Commit 6 measures the run, and its pull request
     states the number and the executor.
-29. **A body of the server with no key.** Open, for the maintainer. The query of the pass asks for
-    `EntityUuid`, so such a body never steps, and nothing reports it. `Body` cannot require the
-    key: the default key is 0, which gives a wrong phase, a wrong random stream and a wrong crowd
-    order with no error. One option is a spawn function of the server that takes the key. Another
-    option is a check that reports such a body.
+29. **A body of the server with no key.** Closed. The query of the pass asks for `EntityUuid`, so
+    such a body never steps, and nothing reports it. `Body` cannot require the key: the default key
+    is 0, which gives a wrong phase, a wrong random stream and a wrong crowd order with no error.
+    Answer taken: the spawn function of the server, `spawn_server_body`, takes the key and the
+    entity type. It inserts `EntityUuid` and `EntityType`, and then calls `spawn_body`. Each
+    spawner of a body on the server calls it: `spawn_mob_entities`, `begin_falls`, `spawn_motions`
+    and `TestScene`. `spawn_body` takes no key, because the client calls it with
+    `ClientEntity::uuid` as the key.
 
 ## Resolved questions
 

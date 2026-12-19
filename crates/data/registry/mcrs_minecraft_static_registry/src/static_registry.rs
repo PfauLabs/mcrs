@@ -1,7 +1,8 @@
 #[macro_export]
 macro_rules! static_registry {
-    ($vis:vis enum $name:ident; $($variant:ident = $location:literal,)+) => {
+    ($(#[$attribute:meta])* $vis:vis enum $name:ident; $($variant:ident = $location:literal,)+) => {
         $crate::static_registry_core! {
+            $(#[$attribute])*
             $vis enum $name;
             $($variant = $location,)+
         }

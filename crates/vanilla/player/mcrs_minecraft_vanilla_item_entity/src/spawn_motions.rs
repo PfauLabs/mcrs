@@ -8,7 +8,7 @@ use bevy_ecs::system::Res;
 use glam::DVec3;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_dimension::EntityBirths;
-use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_body};
+use mcrs_minecraft_engine_entity_motion::{Body, BodyStart, spawn_server_body};
 use mcrs_minecraft_engine_entity_motion_replication::Appearance;
 use mcrs_minecraft_engine_entity_motion_replication::SpawnOrder;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -18,6 +18,7 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::BirthSequences;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -109,7 +110,6 @@ pub(crate) fn spawn_motions(
             ..BodyState::default()
         };
         let motion = (
-            key,
             Age::new(0),
             MotionKind(motion_row()),
             Appearance {
@@ -123,7 +123,12 @@ pub(crate) fn spawn_motions(
             Some(sequence) => entity.insert((motion, SpawnOrder(sequence))),
             None => entity.insert(motion),
         };
-        spawn_body(entity.reborrow(), BodyStart::other(body));
+        spawn_server_body(
+            entity.reborrow(),
+            key,
+            EntityType::Item,
+            BodyStart::other(body),
+        );
         entity.insert_if_new(ItemEntity::default());
     }
 }

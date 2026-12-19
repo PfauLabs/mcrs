@@ -2,6 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
@@ -26,20 +27,24 @@ impl MobIndex {
     }
 }
 
-pub(crate) fn index_mob(add: On<Add<Mob>>, mobs: Query<&Mob>, index: Option<ResMut<MobIndex>>) {
+pub(crate) fn index_mob(
+    add: On<Add<Mob>>,
+    mobs: Query<&EntityUuid, With<Mob>>,
+    index: Option<ResMut<MobIndex>>,
+) {
     let entity = add.event().entity;
-    if let (Some(mut index), Ok(mob)) = (index, mobs.get(entity)) {
-        index.0.insert(EntityUuid::from_u128(mob.uuid), entity);
+    if let (Some(mut index), Ok(&key)) = (index, mobs.get(entity)) {
+        index.0.insert(key, entity);
     }
 }
 
 pub(crate) fn forget_mob(
     remove: On<Remove<Mob>>,
-    mobs: Query<&Mob>,
+    mobs: Query<&EntityUuid, With<Mob>>,
     index: Option<ResMut<MobIndex>>,
 ) {
     let entity = remove.event().entity;
-    if let (Some(mut index), Ok(mob)) = (index, mobs.get(entity)) {
-        index.remove(EntityUuid::from_u128(mob.uuid), entity);
+    if let (Some(mut index), Ok(&key)) = (index, mobs.get(entity)) {
+        index.remove(key, entity);
     }
 }

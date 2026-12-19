@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::observer::On;
+use bevy_ecs::query::With;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
@@ -22,10 +23,11 @@ type Defended<'w, 's> = Query<
     'w,
     's,
     (
-        &'static Mob,
+        &'static EntityType,
         Option<&'static Attributes>,
         &'static mut Defence,
     ),
+    With<Mob>,
 >;
 
 pub(crate) fn fill_defence(
@@ -35,8 +37,10 @@ pub(crate) fn fill_defence(
 ) {
     let entity = add.event().entity;
     refresh_defence(entity, mobs.reborrow());
-    if let Ok((mob, _, mut defence)) = mobs.get_mut(entity) {
-        let immune = immunity(mob.kind, registries.as_deref());
+    if let Ok((&entity_type, _, mut defence)) = mobs.get_mut(entity)
+        && let Some(kind) = EntityTypeData::of(entity_type)
+    {
+        let immune = immunity(kind, registries.as_deref());
         if defence.immune != immune {
             defence.immune = immune;
         }
