@@ -68,28 +68,28 @@ semantic. Confidence: high.
 ### STOP-003: Start of the shutdown
 
 - **Behavior:**
-  1. The run of `stop` does not end the tick. The rest of the tick runs as usual. The shutdown
-     starts after the end of that tick, and no other tick starts.
-  2. The server disconnects each connection that arrives later (`persistence.md`,
-     SAVE-SHUTDOWN-001, step 1).
-  3. The server disconnects each online player, one at a time, in the order of the player list.
-     The player gets `disconnect` with the translation
-     `multiplayer.disconnect.server_shutdown`. Then the departure of that player occurs
-     (`command-kick.md`, KICK-005), before the server disconnects the next player.
-  4. The saves of the shutdown follow (`persistence.md`, SAVE-SHUTDOWN-001).
+  1. The run of `stop` does not end the tick. The rest of the tick runs as usual.
+  2. The shutdown starts after the end of that tick. It disconnects each player with the
+     translation `multiplayer.disconnect.server_shutdown`, and then saves the server
+     (`persistence.md`, SAVE-SHUTDOWN-001).
 - **Postconditions:**
-  - A player gets the departures of the players that are before it in the player list, then its
-    own `disconnect`. The first player of the list gets no departure.
-  - After a restart on the same world, each block and each player has the state of the last
-    tick before the shutdown. A player that joins again has its position of that tick.
+  - After a restart on the same world, each block and each player has the state at the end of
+    the tick of the run. A player that joins again has its position of that tick.
+  - A player can get the departures (`command-kick.md`, KICK-005) of other players before its own
+    `disconnect`. Whether it gets them is unspecified. A parity test does not compare the
+    packets between the feedback of STOP-002 and the `disconnect`.
 - **Edge cases:**
   - A second `stop` before the shutdown starts gives its own feedback and has no other effect.
+  - The vanilla server disconnects the players one at a time, in the order of the player list.
+    The departure of each player occurs before the next player gets its `disconnect`. Thus the
+    first player of the list gets no departure, and each other player gets the departures of the
+    players before it.
   - The vanilla server writes log lines for each step of the shutdown. Their form is
     unspecified.
 
-Provenance: `source_suggested_black_box_confirmed` (experiment STOP-E1: the order of the packets
-and the state after the restart). `design` for the second `stop`. Kind: semantic. Confidence:
-high.
+Provenance: `source_suggested_black_box_confirmed` (experiment STOP-E1: the shutdown after the
+tick, the disconnect text and the state after the restart). `design` for the second `stop`.
+Kind: semantic; unspecified for the departures before the `disconnect`. Confidence: high.
 
 ---
 
