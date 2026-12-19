@@ -13,7 +13,7 @@ pub use bake::BakedItems;
 pub use bake::DefinitionFile;
 pub use bake::bake;
 pub use bake_error::BakeError;
-pub use bundle_weight::{BundleWeight, contents_weight, item_weight};
+pub use bundle_weight::{BundleWeight, contents_weight, fits_in_bundle, item_weight};
 pub use item_definition::{Description, ItemDefinition, ItemDefinitionFile};
 pub use item_table::ItemTable;
 pub use stack_with_table::StackWithTable;

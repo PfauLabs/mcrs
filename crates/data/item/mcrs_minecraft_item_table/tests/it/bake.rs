@@ -41,12 +41,12 @@ fn names() -> &'static ReportNames {
     report_names().expect("the report names load")
 }
 
-struct Corpus {
-    baked: BakedItems,
+pub(crate) struct Corpus {
+    pub(crate) baked: BakedItems,
     identifiers: Vec<String>,
 }
 
-static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
+pub(crate) static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
     let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(Path::new(ASSETS).join("item_definition"))
         .expect("the item definitions are in the assets")
         .map(|entry| {

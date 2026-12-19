@@ -1,5 +1,6 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_item_shape::StackRef;
 use mcrs_minecraft_item_shape::ValueRef;
@@ -11,6 +12,27 @@ use mcrs_minecraft_item_stack::Prototypes;
 use crate::stack_with_table::StackWithTable;
 
 const LIMIT: u128 = i32::MAX as u128;
+
+const REFUSED: [Item; 18] = [
+    Item::Air,
+    Item::ShulkerBox,
+    Item::WhiteShulkerBox,
+    Item::OrangeShulkerBox,
+    Item::MagentaShulkerBox,
+    Item::LightBlueShulkerBox,
+    Item::YellowShulkerBox,
+    Item::LimeShulkerBox,
+    Item::PinkShulkerBox,
+    Item::GrayShulkerBox,
+    Item::LightGrayShulkerBox,
+    Item::CyanShulkerBox,
+    Item::PurpleShulkerBox,
+    Item::BlueShulkerBox,
+    Item::BrownShulkerBox,
+    Item::GreenShulkerBox,
+    Item::RedShulkerBox,
+    Item::BlackShulkerBox,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BundleWeight {
@@ -87,6 +109,12 @@ pub fn item_weight<P: Prototypes + ?Sized>(view: &StackWithTable<'_, P>) -> Opti
     }
     let max: Option<MaxStackSize> = Holds::get(view);
     BundleWeight::new(1, u32::from(MaxStackSize::capacity(max)))
+}
+
+#[must_use]
+pub fn fits_in_bundle<P: Prototypes + ?Sized>(view: &StackWithTable<'_, P>) -> bool {
+    let kind = view.kind().0;
+    !REFUSED.iter().any(|item| item.id().number() == kind) && item_weight(view).is_some()
 }
 
 #[must_use]
