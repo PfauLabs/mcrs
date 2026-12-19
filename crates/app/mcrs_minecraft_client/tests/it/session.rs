@@ -84,6 +84,7 @@ fn current(name: &str, dimension_type: Id<DimensionType>) -> CurrentDimension {
     CurrentDimension {
         key: ResourceKeyBuf::from_location(ResourceLocationBuf::read(name).unwrap()),
         dimension_type,
+        is_flat: false,
     }
 }
 

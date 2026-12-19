@@ -138,6 +138,7 @@ pub struct SkyEnvironment {
     statics: SkyStatic,
     clock: Option<Id<WorldClockKey>>,
     min_y: f32,
+    flat: bool,
 }
 
 impl SkyEnvironment {
@@ -267,7 +268,7 @@ impl SkyEnvironment {
             rain_fog_factor: frame.rain_fog.factor(),
             camera_y: camera_fog.camera_y as f32,
             min_y: self.min_y,
-            flat: false,
+            flat: self.flat,
         }
     }
 }
@@ -296,6 +297,7 @@ fn build_sky_environment(
     let CurrentDimension {
         key: dimension,
         dimension_type,
+        is_flat,
     } = &**current;
     let attributes =
         match DimensionAttributes::of_dimension(&registries, dimension, *dimension_type) {
@@ -335,6 +337,7 @@ fn build_sky_environment(
         statics,
         clock,
         min_y,
+        flat: *is_flat,
     });
 }
 
@@ -783,6 +786,7 @@ mod sky_regression {
             statics,
             clock: None,
             min_y: dimension.min_y as f32,
+            flat: false,
         }
     }
 
@@ -818,6 +822,37 @@ mod sky_regression {
             &mut frame,
         );
         environment.uniform(&frame, cloud_drift(ticks as f64))
+    }
+
+    #[test]
+    fn the_flat_flag_switches_void_darkness_onset_in_fog_inputs() {
+        let mut environment = overworld();
+        let resolved = ticks_at(&environment.attributes, 6000);
+        let mut frame = SkyFrame::default();
+        environment.layout.evaluate(
+            &environment.attributes,
+            &SkyTime {
+                previous: EnvironmentContext { ticks: &resolved },
+                current: EnvironmentContext { ticks: &resolved },
+                partial: 0.0,
+            },
+            Vec3::new(0.0, -50.0, 0.0),
+            WeatherLevel::default(),
+            &mut frame,
+        );
+        let camera_fog = PlayerCameraFog {
+            camera_y: -50.0,
+            ..PlayerCameraFog::default()
+        };
+        environment.flat = false;
+        let normal = frame.derive_fog(&environment.fog_inputs(&frame, 12, 0.0, camera_fog, 0.0));
+        environment.flat = true;
+        let flat = frame.derive_fog(&environment.fog_inputs(&frame, 12, 0.0, camera_fog, 0.0));
+        let ratio = normal.color[0] / flat.color[0];
+        assert!(
+            (ratio - 0.19140625).abs() < 1e-4,
+            "normal/flat void darkening ratio at y=-50: {ratio}"
+        );
     }
 
     #[test]
