@@ -6,7 +6,7 @@ use mcrs_minecraft_dimension_environment::environment::{
 };
 use mcrs_minecraft_environment_attribute::AttributeValue;
 use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
-use mcrs_minecraft_fog::{FogInputs, FogParameters};
+use mcrs_minecraft_fog::{CameraMedium, FogInputs, FogParameters, RainFog};
 
 use mcrs_minecraft_render::sky::SkyEffects;
 
@@ -213,6 +213,8 @@ pub struct SkyFrame {
     camera: [f32; 3],
     pub rain: f32,
     pub thunder: f32,
+    pub medium: CameraMedium,
+    pub rain_fog: RainFog,
     pub values: SkyValues,
     pub fog: FogParameters,
 }
@@ -223,6 +225,8 @@ impl Default for SkyFrame {
             camera: [0.0; 3],
             rain: 0.0,
             thunder: 0.0,
+            medium: CameraMedium::Air,
+            rain_fog: RainFog::new(),
             values: [None; EnvironmentAttribute::ALL.len()],
             fog: FogParameters::from_inputs(&FogInputs::default()),
         }
