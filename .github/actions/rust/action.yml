@@ -31,8 +31,13 @@ runs:
       if: runner.environment == 'self-hosted'
       shell: bash
       run: |
-        rustup show active-toolchain
-        (cd lints && rustup show active-toolchain)
+        for dir in . lints; do
+          (cd "$dir" && rustup show active-toolchain) || {
+            echo "::error::the runner image lacks the toolchain of $dir/rust-toolchain.toml; rebuild the image"
+            exit 1
+          }
+        done
+        echo "disk free: $(df -h --output=avail "${CARGO_TARGET_DIR:-.}" | tail -1)"
 
     - name: restore the build cache
       if: runner.environment == 'github-hosted'
