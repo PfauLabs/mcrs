@@ -59,6 +59,8 @@ impl CommandSet for VanillaCommands {
         "weather",
         "tick",
         "environmentattribute",
+        "kick",
+        "stop",
     ];
 }
 
