@@ -4,6 +4,7 @@ use crate::Packet;
 use crate::configuration::ClientboundFinishConfiguration;
 use crate::game::ClientboundStartConfiguration;
 
+pub const PROTOCOL_1_21_9: i32 = 773;
 pub const PROTOCOL_1_21_11: i32 = 774;
 pub const PROTOCOL_26_1: i32 = 775;
 pub const PROTOCOL_26_2: i32 = 776;
@@ -36,7 +37,16 @@ pub struct EndpointProfile {
     start_configuration: i32,
 }
 
-static ROWS: [EndpointProfile; 5] = [
+static ROWS: [EndpointProfile; 6] = [
+    EndpointProfile {
+        protocol: PROTOCOL_1_21_9,
+        first_release: releases::V773_FIRST,
+        last_release: releases::V773_LAST,
+        switch_mode: SwitchMode::Immediate,
+        key_form: KeyForm::Rsa,
+        finish_configuration: 3,
+        start_configuration: 116,
+    },
     EndpointProfile {
         protocol: PROTOCOL_1_21_11,
         first_release: releases::V774_FIRST,
@@ -85,7 +95,7 @@ static ROWS: [EndpointProfile; 5] = [
 ];
 
 impl EndpointProfile {
-    pub const NATIVE: &'static Self = &ROWS[4];
+    pub const NATIVE: &'static Self = &ROWS[5];
 
     #[must_use]
     pub fn of(protocol: i32) -> Option<&'static Self> {
@@ -140,6 +150,7 @@ mod tests {
     #[test]
     fn a_protocol_number_finds_its_row_and_another_number_finds_none() {
         for protocol in [
+            PROTOCOL_1_21_9,
             PROTOCOL_1_21_11,
             PROTOCOL_26_1,
             PROTOCOL_26_2,
@@ -159,6 +170,6 @@ mod tests {
         );
         assert_eq!(EndpointProfile::NATIVE.key_form(), KeyForm::X25519);
         assert_eq!(EndpointProfile::of(VERSION.protocol_version + 1), None);
-        assert_eq!(EndpointProfile::of(PROTOCOL_1_21_11 - 1), None);
+        assert_eq!(EndpointProfile::of(PROTOCOL_1_21_9 - 1), None);
     }
 }

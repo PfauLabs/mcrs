@@ -1435,7 +1435,7 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
     ))
 }
 
-const REMOVED_DEFAULT_HOPS: [i32; 2] = [774, 776];
+const REMOVED_DEFAULT_HOPS: [i32; 3] = [773, 774, 776];
 const REMOVED_DEFAULT_HOME: i32 = 776;
 
 fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {

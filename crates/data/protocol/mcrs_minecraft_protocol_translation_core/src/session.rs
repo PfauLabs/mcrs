@@ -301,6 +301,13 @@ pub struct WorldClock {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Anger {
+    pub entity: i32,
+    pub index: u8,
+    pub end: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InteractAt {
     pub entity: i32,
     pub hand: i32,
@@ -319,6 +326,12 @@ pub struct SessionState {
     pub player: Option<i32>,
     pub entities: HashMap<i32, u32>,
     pub jukebox_windows: Vec<i32>,
+    pub game_time: i64,
+    pub angers: Vec<Anger>,
+    pub hidden_mount_screen: Option<i32>,
+    pub held_registry_data: Vec<u8>,
+    pub closer_water_fog: Vec<i32>,
+    pub underwater_music: Vec<i32>,
     pub world_clock: WorldClock,
     pub spectator: bool,
     pub interact_at: Option<InteractAt>,
@@ -364,6 +377,12 @@ impl SessionState {
             player: None,
             entities: HashMap::new(),
             jukebox_windows: Vec::new(),
+            game_time: 0,
+            angers: Vec::new(),
+            hidden_mount_screen: None,
+            held_registry_data: Vec::new(),
+            closer_water_fog: Vec::new(),
+            underwater_music: Vec::new(),
             world_clock: WorldClock::default(),
             spectator: false,
             interact_at: None,
@@ -379,6 +398,15 @@ impl SessionState {
             counters: Counters::default(),
             inbound: InboundState::default(),
         })
+    }
+
+    pub fn leave_game(&mut self) {
+        self.entities.clear();
+        self.player = None;
+        self.game_time = 0;
+        self.angers.clear();
+        self.hidden_mount_screen = None;
+        self.world_clock = WorldClock::default();
     }
 
     pub fn note_synced_registry(&mut self, target: Schema, registry: &str) {

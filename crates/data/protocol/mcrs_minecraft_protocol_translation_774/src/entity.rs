@@ -119,7 +119,8 @@ fn index(kind: u32, index: u8) -> Index {
     Index::Kept(index)
 }
 
-fn serializer(id: i32) -> Option<i32> {
+#[must_use]
+pub fn serializer(id: i32) -> Option<i32> {
     match id {
         0..=21 => Some(id),
         23 => Some(22),
@@ -141,7 +142,11 @@ pub(crate) fn entity_data(
     let kind = entity_type(hop, session, entity, newer::PLAYER)?;
     let mut degraded = 0u64;
     let mut untyped_high = false;
-    let mut stacks = Stacks::new(&hop.down, &session.writer_facts.get().holder_ids, &mut degraded);
+    let mut stacks = Stacks::new(
+        &hop.down,
+        &session.writer_facts.get().holder_ids,
+        &mut degraded,
+    );
     let down = stacks.remaps();
     let start = out.buf.len();
     let mut seen = 0usize;

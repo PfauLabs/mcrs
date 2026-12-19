@@ -1,0 +1,61 @@
+{
+  "minecraft:entity_type": {
+    "minecraft:camel_husk": "minecraft:camel",
+    "minecraft:parched": "minecraft:skeleton",
+    "minecraft:nautilus": "minecraft:squid",
+    "minecraft:zombie_nautilus": "minecraft:squid"
+  },
+  "minecraft:item": {
+    "minecraft:nautilus_spawn_egg": "minecraft:squid_spawn_egg",
+    "minecraft:camel_husk_spawn_egg": "minecraft:camel_spawn_egg",
+    "minecraft:parched_spawn_egg": "minecraft:skeleton_spawn_egg",
+    "minecraft:zombie_nautilus_spawn_egg": "minecraft:squid_spawn_egg",
+    "minecraft:netherite_horse_armor": "minecraft:diamond_horse_armor",
+    "minecraft:wooden_spear": "minecraft:trident",
+    "minecraft:stone_spear": "minecraft:trident",
+    "minecraft:copper_spear": "minecraft:trident",
+    "minecraft:iron_spear": "minecraft:trident",
+    "minecraft:golden_spear": "minecraft:trident",
+    "minecraft:diamond_spear": "minecraft:trident",
+    "minecraft:netherite_spear": "minecraft:trident",
+    "minecraft:iron_nautilus_armor": "minecraft:iron_horse_armor",
+    "minecraft:golden_nautilus_armor": "minecraft:golden_horse_armor",
+    "minecraft:diamond_nautilus_armor": "minecraft:diamond_horse_armor",
+    "minecraft:netherite_nautilus_armor": "minecraft:diamond_horse_armor",
+    "minecraft:copper_nautilus_armor": "minecraft:copper_horse_armor"
+  },
+  "minecraft:sound_event": {
+    "minecraft:item.armor.equip_nautilus": "minecraft:item.armor.equip_generic",
+    "minecraft:entity.camel_husk.ambient": "minecraft:entity.camel.ambient",
+    "minecraft:entity.camel_husk.dash": "minecraft:entity.camel.dash",
+    "minecraft:entity.camel_husk.dash_ready": "minecraft:entity.camel.dash_ready",
+    "minecraft:entity.camel_husk.death": "minecraft:entity.camel.death",
+    "minecraft:entity.camel_husk.eat": "minecraft:entity.camel.eat",
+    "minecraft:entity.camel_husk.hurt": "minecraft:entity.camel.hurt",
+    "minecraft:entity.camel_husk.saddle": "minecraft:entity.camel.saddle",
+    "minecraft:entity.camel_husk.sit": "minecraft:entity.camel.sit",
+    "minecraft:entity.camel_husk.stand": "minecraft:entity.camel.stand",
+    "minecraft:entity.camel_husk.step": "minecraft:entity.camel.step",
+    "minecraft:entity.camel_husk.step_sand": "minecraft:entity.camel.step_sand",
+    "minecraft:entity.nautilus.ambient": "minecraft:entity.squid.ambient",
+    "minecraft:entity.nautilus.death": "minecraft:entity.squid.death",
+    "minecraft:entity.nautilus.hurt": "minecraft:entity.squid.hurt",
+    "minecraft:entity.parched.ambient": "minecraft:entity.skeleton.ambient",
+    "minecraft:entity.parched.death": "minecraft:entity.skeleton.death",
+    "minecraft:entity.parched.hurt": "minecraft:entity.skeleton.hurt",
+    "minecraft:entity.parched.step": "minecraft:entity.skeleton.step",
+    "minecraft:entity.parrot.imitate.parched": "minecraft:entity.parrot.imitate.skeleton",
+    "minecraft:item.spear.hit": "minecraft:item.trident.hit",
+    "minecraft:item.spear.attack": "minecraft:item.trident.hit",
+    "minecraft:item.spear_wood.hit": "minecraft:item.trident.hit",
+    "minecraft:item.spear_wood.attack": "minecraft:item.trident.hit",
+    "minecraft:entity.zombie_horse.angry": "minecraft:entity.horse.angry",
+    "minecraft:entity.zombie_horse.eat": "minecraft:entity.horse.eat",
+    "minecraft:entity.zombie_nautilus.ambient": "minecraft:entity.squid.ambient",
+    "minecraft:entity.zombie_nautilus.death": "minecraft:entity.squid.death",
+    "minecraft:entity.zombie_nautilus.hurt": "minecraft:entity.squid.hurt"
+  },
+  "minecraft:mob_effect": {
+    "minecraft:breath_of_the_nautilus": "minecraft:water_breathing"
+  }
+}

@@ -1,3 +1,4 @@
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::configuration::ClientboundRegistryData;
 use mcrs_minecraft_protocol::frame::{
@@ -5,13 +6,14 @@ use mcrs_minecraft_protocol::frame::{
 };
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_protocol::{
-    Decode, Encode, EndpointProfile, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt, VarLong,
+    Decode, Encode, EndpointProfile, PROTOCOL_1_21_9, PROTOCOL_1_21_11, PROTOCOL_26_1, VarInt,
+    VarLong,
 };
 use mcrs_minecraft_protocol_translation::{Selector, Transform};
-use mcrs_minecraft_protocol_translation_core::ids::{v774, v775, v778};
+use mcrs_minecraft_protocol_translation_core::ids::{v773, v774, v775, v778};
 
 use crate::capture::{CAPTURE, records_of, split};
-use crate::pipeline::registry_id;
+use crate::pipeline::{registry_id, spawn};
 
 type Packet = (i32, Vec<u8>);
 
@@ -44,16 +46,20 @@ impl Copies {
         copies
             .receive(v774::login_serverbound::LOGIN_ACKNOWLEDGED, &[])
             .unwrap();
-        for record in join.clone().filter(|record| record.state == CONFIGURATION) {
-            copies.send(&edit(&record.packet));
-        }
+        copies.configure(edit);
         copies
-            .receive(v774::configuration_serverbound::FINISH_CONFIGURATION, &[])
+    }
+
+    fn configure(&mut self, edit: impl Fn(&[u8]) -> Vec<u8>) {
+        let join = CAPTURE.iter().filter(|record| record.clientbound);
+        for record in join.clone().filter(|record| record.state == CONFIGURATION) {
+            self.send(&edit(&record.packet));
+        }
+        self.receive(v774::configuration_serverbound::FINISH_CONFIGURATION, &[])
             .unwrap();
         let login = join.clone().find(|record| record.state == PLAY).unwrap();
         assert_eq!(split(&login.packet).0, v778::play_clientbound::LOGIN);
-        copies.send(&login.packet);
-        copies
+        self.send(&login.packet);
     }
 
     fn send(&mut self, packet: &[u8]) -> Vec<Packet> {
@@ -131,6 +137,9 @@ fn protocol_ids(protocol: i32) -> ProtocolIds {
         },
         PROTOCOL_1_21_11 => ProtocolIds {
             registry_data: v774::configuration_clientbound::REGISTRY_DATA,
+        },
+        PROTOCOL_1_21_9 => ProtocolIds {
+            registry_data: v773::configuration_clientbound::REGISTRY_DATA,
         },
         _ => unreachable!("no route under test for {protocol}"),
     }
@@ -290,38 +299,49 @@ fn an_attack_of_a_spectator_stays_an_attack_while_rfd_59_defers_the_game_mode_fa
     );
 }
 
+fn reversed_world_clocks(record: &[u8]) -> Vec<u8> {
+    let (id, body) = split(record);
+    if id != v778::configuration_clientbound::REGISTRY_DATA {
+        return record.to_vec();
+    }
+    let mut data = registry_data(body);
+    if data.registry.to_string() != "minecraft:world_clock" {
+        return record.to_vec();
+    }
+    data.entries.reverse();
+    let keys: Vec<String> = data
+        .entries
+        .iter()
+        .map(|entry| entry.id.to_string())
+        .collect();
+    assert_eq!(keys, ["minecraft:the_end", "minecraft:overworld"]);
+    let mut out = var(id);
+    data.encode(&mut out).unwrap();
+    out
+}
+
+fn clock(id: i32, total: i64, rate: f32) -> Vec<u8> {
+    [
+        var(id),
+        var_long(total),
+        0.0f32.to_be_bytes().to_vec(),
+        rate.to_be_bytes().to_vec(),
+    ]
+    .concat()
+}
+
+fn day_time(game_time: i64, day_time: i64, advances: bool) -> Vec<u8> {
+    [
+        game_time.to_be_bytes().to_vec(),
+        day_time.to_be_bytes().to_vec(),
+        vec![u8::from(advances)],
+    ]
+    .concat()
+}
+
 #[test]
 fn the_day_time_follows_the_overworld_clock_when_it_is_not_the_first_clock() {
-    let reversed = |record: &[u8]| {
-        let (id, body) = split(record);
-        if id != v778::configuration_clientbound::REGISTRY_DATA {
-            return record.to_vec();
-        }
-        let mut data = registry_data(body);
-        if data.registry.to_string() != "minecraft:world_clock" {
-            return record.to_vec();
-        }
-        data.entries.reverse();
-        let keys: Vec<String> = data
-            .entries
-            .iter()
-            .map(|entry| entry.id.to_string())
-            .collect();
-        assert_eq!(keys, ["minecraft:the_end", "minecraft:overworld"]);
-        let mut out = var(id);
-        data.encode(&mut out).unwrap();
-        out
-    };
-    let mut copies = Copies::joined(PROTOCOL_1_21_11, reversed);
-    let clock = |id: i32, total: i64, rate: f32| {
-        [
-            var(id),
-            var_long(total),
-            0.0f32.to_be_bytes().to_vec(),
-            rate.to_be_bytes().to_vec(),
-        ]
-        .concat()
-    };
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, reversed_world_clocks);
     let time = [
         100i64.to_be_bytes().to_vec(),
         var(2),
@@ -329,14 +349,60 @@ fn the_day_time_follows_the_overworld_clock_when_it_is_not_the_first_clock() {
         clock(1, 6_000, 1.0),
     ]
     .concat();
-    let expected = [
-        100i64.to_be_bytes().to_vec(),
-        6_000i64.to_be_bytes().to_vec(),
-        vec![1],
-    ]
-    .concat();
     assert_eq!(
         copies.send(&packet(v778::play_clientbound::SET_TIME, &time)),
-        [(v774::play_clientbound::SET_TIME, expected)]
+        [(v774::play_clientbound::SET_TIME, day_time(100, 6_000, true))]
+    );
+}
+
+#[test]
+fn a_reconfiguration_with_new_world_clocks_forgets_the_clock_state_of_the_last_level() {
+    let mut copies = Copies::joined(PROTOCOL_1_21_11, <[u8]>::to_vec);
+    let running = [100i64.to_be_bytes().to_vec(), var(1), clock(0, 6_000, 1.0)].concat();
+    assert_eq!(
+        copies.send(&packet(v778::play_clientbound::SET_TIME, &running)),
+        [(v774::play_clientbound::SET_TIME, day_time(100, 6_000, true))]
+    );
+
+    copies.send(&packet(v778::play_clientbound::START_CONFIGURATION, &[]));
+    copies
+        .receive(v774::play_serverbound::CONFIGURATION_ACKNOWLEDGED, &[])
+        .unwrap();
+    copies.configure(reversed_world_clocks);
+
+    let empty = [200i64.to_be_bytes().to_vec(), var(0)].concat();
+    assert_eq!(
+        copies.send(&packet(v778::play_clientbound::SET_TIME, &empty)),
+        [(v774::play_clientbound::SET_TIME, day_time(200, 0, false))]
+    );
+}
+
+#[test]
+fn a_mount_screen_of_a_nautilus_hides_its_container_packets_until_it_closes() {
+    const NAUTILUS: i32 = 12;
+    const CONTAINER: i32 = 1;
+    let mut copies = Copies::joined(PROTOCOL_1_21_9, <[u8]>::to_vec);
+    copies.send(&packet(
+        v778::play_clientbound::ADD_ENTITY,
+        &spawn(NAUTILUS, EntityType::Nautilus),
+    ));
+    let screen = [var(CONTAINER), var(3), NAUTILUS.to_be_bytes().to_vec()].concat();
+    let data = [
+        var(CONTAINER),
+        0i16.to_be_bytes().to_vec(),
+        1i16.to_be_bytes().to_vec(),
+    ]
+    .concat();
+    let close = var(CONTAINER);
+    for (id, body) in [
+        (v778::play_clientbound::MOUNT_SCREEN_OPEN, &screen),
+        (v778::play_clientbound::CONTAINER_SET_DATA, &data),
+        (v778::play_clientbound::CONTAINER_CLOSE, &close),
+    ] {
+        assert_eq!(copies.send(&packet(id, body)), []);
+    }
+    assert_eq!(
+        copies.send(&packet(v778::play_clientbound::CONTAINER_CLOSE, &close)),
+        [(v773::play_clientbound::CONTAINER_CLOSE, close)]
     );
 }

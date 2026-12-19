@@ -16,6 +16,7 @@ use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUN
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
     components: hover_components,
+    atlases: &[],
 };
 
 const DIMENSION_TYPE: &str = "minecraft:dimension_type";

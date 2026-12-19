@@ -14,6 +14,8 @@ pub enum Hop {
     V775,
     #[cfg(feature = "oldest-774")]
     V774,
+    #[cfg(feature = "oldest-773")]
+    V773,
 }
 
 const COMPILED: &[Hop] = &[
@@ -25,6 +27,8 @@ const COMPILED: &[Hop] = &[
     Hop::V775,
     #[cfg(feature = "oldest-774")]
     Hop::V774,
+    #[cfg(feature = "oldest-773")]
+    Hop::V773,
 ];
 
 #[cfg(feature = "oldest-777")]
@@ -57,6 +61,14 @@ const RULES_774: HopRules = HopRules {
     session_down: mcrs_minecraft_protocol_translation_774::session_down,
     up: mcrs_minecraft_protocol_translation_774::up,
     session_scope: mcrs_minecraft_protocol_translation_774::session_scope,
+};
+
+#[cfg(feature = "oldest-773")]
+const RULES_773: HopRules = HopRules {
+    down: mcrs_minecraft_protocol_translation_773::down,
+    session_down: mcrs_minecraft_protocol_translation_773::session_down,
+    up: mcrs_minecraft_protocol_translation_773::up,
+    session_scope: mcrs_minecraft_protocol_translation_773::session_scope,
 };
 
 impl Hop {
@@ -100,6 +112,14 @@ impl Hop {
                     && mcrs_minecraft_protocol_translation_775::complete()
                     && mcrs_minecraft_protocol_translation_774::complete()
             }
+            #[cfg(feature = "oldest-773")]
+            Self::V773 => {
+                mcrs_minecraft_protocol_translation_777::complete()
+                    && mcrs_minecraft_protocol_translation_776::complete()
+                    && mcrs_minecraft_protocol_translation_775::complete()
+                    && mcrs_minecraft_protocol_translation_774::complete()
+                    && mcrs_minecraft_protocol_translation_773::complete()
+            }
         }
     }
 
@@ -114,6 +134,8 @@ impl Hop {
             Self::V775 => mcrs_minecraft_protocol_translation_775::profile(),
             #[cfg(feature = "oldest-774")]
             Self::V774 => mcrs_minecraft_protocol_translation_774::profile(),
+            #[cfg(feature = "oldest-773")]
+            Self::V773 => mcrs_minecraft_protocol_translation_773::profile(),
         }
     }
 
@@ -128,6 +150,8 @@ impl Hop {
             Self::V775 => &[RULES_777, RULES_776, RULES_775],
             #[cfg(feature = "oldest-774")]
             Self::V774 => &[RULES_777, RULES_776, RULES_775, RULES_774],
+            #[cfg(feature = "oldest-773")]
+            Self::V773 => &[RULES_777, RULES_776, RULES_775, RULES_774, RULES_773],
         }
     }
 

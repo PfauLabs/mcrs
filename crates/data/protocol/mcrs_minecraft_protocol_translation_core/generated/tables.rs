@@ -41,7 +41,50 @@ pub(crate) static SCHEMA_ROWS: [SchemaRow; SCHEMA_COUNT] = [
                 159, 188, 245, 226, 11, 108, 147, 80, 220, 87, 64, 76, 133, 169,
             ],
         },
-        data_registries: None,
+        data_registries: Some(&[
+            "minecraft:advancement",
+            "minecraft:banner_pattern",
+            "minecraft:cat_variant",
+            "minecraft:chat_type",
+            "minecraft:chicken_variant",
+            "minecraft:cow_variant",
+            "minecraft:damage_type",
+            "minecraft:dialog",
+            "minecraft:dimension",
+            "minecraft:dimension_type",
+            "minecraft:enchantment",
+            "minecraft:enchantment_provider",
+            "minecraft:frog_variant",
+            "minecraft:instrument",
+            "minecraft:item_modifier",
+            "minecraft:jukebox_song",
+            "minecraft:loot_table",
+            "minecraft:painting_variant",
+            "minecraft:pig_variant",
+            "minecraft:predicate",
+            "minecraft:recipe",
+            "minecraft:test_environment",
+            "minecraft:test_instance",
+            "minecraft:trial_spawner",
+            "minecraft:trim_material",
+            "minecraft:trim_pattern",
+            "minecraft:wolf_sound_variant",
+            "minecraft:wolf_variant",
+            "minecraft:worldgen/biome",
+            "minecraft:worldgen/configured_carver",
+            "minecraft:worldgen/configured_feature",
+            "minecraft:worldgen/density_function",
+            "minecraft:worldgen/flat_level_generator_preset",
+            "minecraft:worldgen/multi_noise_biome_source_parameter_list",
+            "minecraft:worldgen/noise",
+            "minecraft:worldgen/noise_settings",
+            "minecraft:worldgen/placed_feature",
+            "minecraft:worldgen/processor_list",
+            "minecraft:worldgen/structure",
+            "minecraft:worldgen/structure_set",
+            "minecraft:worldgen/template_pool",
+            "minecraft:worldgen/world_preset",
+        ]),
     },
     SchemaRow {
         index: 2,
@@ -12195,16 +12238,11 @@ pub(crate) struct SourceOnlySound {
     pub(crate) id: u32,
     pub(crate) key: &'static str,
 }
-pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
+pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 269] = [
     SourceOnlySound {
         schema: 0,
         id: 54,
         key: "minecraft:item.armor.equip_copper",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 59,
-        key: "minecraft:item.armor.equip_nautilus",
     },
     SourceOnlySound {
         schema: 0,
@@ -12255,61 +12293,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 0,
         id: 86,
         key: "minecraft:entity.baby_nautilus.swim",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 183,
-        key: "minecraft:entity.camel_husk.ambient",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 184,
-        key: "minecraft:entity.camel_husk.dash",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 185,
-        key: "minecraft:entity.camel_husk.dash_ready",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 186,
-        key: "minecraft:entity.camel_husk.death",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 187,
-        key: "minecraft:entity.camel_husk.eat",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 188,
-        key: "minecraft:entity.camel_husk.hurt",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 189,
-        key: "minecraft:entity.camel_husk.saddle",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 190,
-        key: "minecraft:entity.camel_husk.sit",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 191,
-        key: "minecraft:entity.camel_husk.stand",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 192,
-        key: "minecraft:entity.camel_husk.step",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 193,
-        key: "minecraft:entity.camel_husk.step_sand",
     },
     SourceOnlySound {
         schema: 0,
@@ -12463,11 +12446,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 761,
-        key: "minecraft:entity.nautilus.ambient",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 762,
         key: "minecraft:entity.nautilus.ambient_land",
     },
@@ -12493,11 +12471,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 767,
-        key: "minecraft:entity.nautilus.death",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 768,
         key: "minecraft:entity.nautilus.death_land",
     },
@@ -12505,11 +12478,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 0,
         id: 769,
         key: "minecraft:entity.nautilus.eat",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 770,
-        key: "minecraft:entity.nautilus.hurt",
     },
     SourceOnlySound {
         schema: 0,
@@ -12523,33 +12491,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 829,
-        key: "minecraft:entity.parched.ambient",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 830,
-        key: "minecraft:entity.parched.death",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 831,
-        key: "minecraft:entity.parched.hurt",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 832,
-        key: "minecraft:entity.parched.step",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 841,
         key: "minecraft:entity.parrot.imitate.camel_husk",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 857,
-        key: "minecraft:entity.parrot.imitate.parched",
     },
     SourceOnlySound {
         schema: 0,
@@ -12598,48 +12541,13 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 1046,
-        key: "minecraft:item.spear.hit",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1047,
-        key: "minecraft:item.spear.attack",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 1048,
         key: "minecraft:item.spear_wood.use",
     },
     SourceOnlySound {
         schema: 0,
-        id: 1049,
-        key: "minecraft:item.spear_wood.hit",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1050,
-        key: "minecraft:item.spear_wood.attack",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 1224,
         key: "minecraft:weather.end_flash",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1323,
-        key: "minecraft:entity.zombie_horse.angry",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1325,
-        key: "minecraft:entity.zombie_horse.eat",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1329,
-        key: "minecraft:entity.zombie_nautilus.ambient",
     },
     SourceOnlySound {
         schema: 0,
@@ -12668,11 +12576,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 0,
-        id: 1335,
-        key: "minecraft:entity.zombie_nautilus.death",
-    },
-    SourceOnlySound {
-        schema: 0,
         id: 1336,
         key: "minecraft:entity.zombie_nautilus.death_land",
     },
@@ -12680,11 +12583,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 0,
         id: 1337,
         key: "minecraft:entity.zombie_nautilus.eat",
-    },
-    SourceOnlySound {
-        schema: 0,
-        id: 1338,
-        key: "minecraft:entity.zombie_nautilus.hurt",
     },
     SourceOnlySound {
         schema: 0,
@@ -12918,11 +12816,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 59,
-        key: "minecraft:item.armor.equip_nautilus",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 60,
         key: "minecraft:item.armor.unequip_nautilus",
     },
@@ -12973,61 +12866,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 183,
-        key: "minecraft:entity.camel_husk.ambient",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 184,
-        key: "minecraft:entity.camel_husk.dash",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 185,
-        key: "minecraft:entity.camel_husk.dash_ready",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 186,
-        key: "minecraft:entity.camel_husk.death",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 187,
-        key: "minecraft:entity.camel_husk.eat",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 188,
-        key: "minecraft:entity.camel_husk.hurt",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 189,
-        key: "minecraft:entity.camel_husk.saddle",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 190,
-        key: "minecraft:entity.camel_husk.sit",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 191,
-        key: "minecraft:entity.camel_husk.stand",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 192,
-        key: "minecraft:entity.camel_husk.step",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 193,
-        key: "minecraft:entity.camel_husk.step_sand",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 677,
         key: "minecraft:item.spear.lunge_1",
     },
@@ -13050,11 +12888,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 1,
         id: 716,
         key: "minecraft:music_disc.flurry",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 761,
-        key: "minecraft:entity.nautilus.ambient",
     },
     SourceOnlySound {
         schema: 1,
@@ -13083,11 +12916,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 767,
-        key: "minecraft:entity.nautilus.death",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 768,
         key: "minecraft:entity.nautilus.death_land",
     },
@@ -13095,11 +12923,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 1,
         id: 769,
         key: "minecraft:entity.nautilus.eat",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 770,
-        key: "minecraft:entity.nautilus.hurt",
     },
     SourceOnlySound {
         schema: 1,
@@ -13113,33 +12936,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 829,
-        key: "minecraft:entity.parched.ambient",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 830,
-        key: "minecraft:entity.parched.death",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 831,
-        key: "minecraft:entity.parched.hurt",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 832,
-        key: "minecraft:entity.parched.step",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 841,
         key: "minecraft:entity.parrot.imitate.camel_husk",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 857,
-        key: "minecraft:entity.parrot.imitate.parched",
     },
     SourceOnlySound {
         schema: 1,
@@ -13158,43 +12956,8 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 1046,
-        key: "minecraft:item.spear.hit",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1047,
-        key: "minecraft:item.spear.attack",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 1048,
         key: "minecraft:item.spear_wood.use",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1049,
-        key: "minecraft:item.spear_wood.hit",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1050,
-        key: "minecraft:item.spear_wood.attack",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1323,
-        key: "minecraft:entity.zombie_horse.angry",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1325,
-        key: "minecraft:entity.zombie_horse.eat",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1329,
-        key: "minecraft:entity.zombie_nautilus.ambient",
     },
     SourceOnlySound {
         schema: 1,
@@ -13223,11 +12986,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
     },
     SourceOnlySound {
         schema: 1,
-        id: 1335,
-        key: "minecraft:entity.zombie_nautilus.death",
-    },
-    SourceOnlySound {
-        schema: 1,
         id: 1336,
         key: "minecraft:entity.zombie_nautilus.death_land",
     },
@@ -13235,11 +12993,6 @@ pub(crate) static SOURCE_ONLY_SOUNDS: [SourceOnlySound; 327] = [
         schema: 1,
         id: 1337,
         key: "minecraft:entity.zombie_nautilus.eat",
-    },
-    SourceOnlySound {
-        schema: 1,
-        id: 1338,
-        key: "minecraft:entity.zombie_nautilus.hurt",
     },
     SourceOnlySound {
         schema: 1,

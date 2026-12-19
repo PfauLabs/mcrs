@@ -1,0 +1,348 @@
+{
+  "older": 773,
+  "newer": 774,
+  "changed": {
+    "minecraft:can_break": {
+      "list": {
+        "item": {
+          "record": [
+            {
+              "name": "blocks",
+              "shape": {
+                "optional": {
+                  "entry_set": "block"
+                }
+              }
+            },
+            {
+              "name": "state",
+              "shape": {
+                "optional": {
+                  "map": {
+                    "key": {
+                      "string": {
+                        "max": 32767
+                      }
+                    },
+                    "value": {
+                      "choice": {
+                        "tag": "bool",
+                        "saved": {
+                          "order": [
+                            1,
+                            0
+                          ]
+                        },
+                        "cases": [
+                          {
+                            "record": [
+                              {
+                                "name": "min",
+                                "shape": {
+                                  "optional": {
+                                    "string": {
+                                      "max": 32767
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "name": "max",
+                                "shape": {
+                                  "optional": {
+                                    "string": {
+                                      "max": 32767
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "string": {
+                              "max": 32767
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "nbt",
+              "shape": {
+                "optional": {
+                  "nbt": {
+                    "saved": "snbt"
+                  }
+                }
+              }
+            },
+            {
+              "name": "components",
+              "shape": {
+                "keyed_map": {
+                  "keys": [
+                    "data_component_type"
+                  ],
+                  "value": "own"
+                }
+              },
+              "default": {}
+            },
+            {
+              "name": "predicates",
+              "shape": {
+                "keyed_map": {
+                  "keys": [
+                    "data_component_predicate_type"
+                  ],
+                  "value": "predicate",
+                  "max": 64
+                }
+              },
+              "default": {}
+            }
+          ]
+        },
+        "min": 1,
+        "single": "bare"
+      }
+    },
+    "minecraft:can_place_on": {
+      "list": {
+        "item": {
+          "record": [
+            {
+              "name": "blocks",
+              "shape": {
+                "optional": {
+                  "entry_set": "block"
+                }
+              }
+            },
+            {
+              "name": "state",
+              "shape": {
+                "optional": {
+                  "map": {
+                    "key": {
+                      "string": {
+                        "max": 32767
+                      }
+                    },
+                    "value": {
+                      "choice": {
+                        "tag": "bool",
+                        "saved": {
+                          "order": [
+                            1,
+                            0
+                          ]
+                        },
+                        "cases": [
+                          {
+                            "record": [
+                              {
+                                "name": "min",
+                                "shape": {
+                                  "optional": {
+                                    "string": {
+                                      "max": 32767
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "name": "max",
+                                "shape": {
+                                  "optional": {
+                                    "string": {
+                                      "max": 32767
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "string": {
+                              "max": 32767
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "nbt",
+              "shape": {
+                "optional": {
+                  "nbt": {
+                    "saved": "snbt"
+                  }
+                }
+              }
+            },
+            {
+              "name": "components",
+              "shape": {
+                "keyed_map": {
+                  "keys": [
+                    "data_component_type"
+                  ],
+                  "value": "own"
+                }
+              },
+              "default": {}
+            },
+            {
+              "name": "predicates",
+              "shape": {
+                "keyed_map": {
+                  "keys": [
+                    "data_component_predicate_type"
+                  ],
+                  "value": "predicate",
+                  "max": 64
+                }
+              },
+              "default": {}
+            }
+          ]
+        },
+        "min": 1,
+        "single": "bare"
+      }
+    },
+    "minecraft:consumable": {
+      "record": [
+        {
+          "name": "consume_seconds",
+          "shape": {
+            "float": {
+              "min": 0.0,
+              "max": 3.4028235e+38
+            }
+          },
+          "default": 1.6
+        },
+        {
+          "name": "animation",
+          "shape": {
+            "word": [
+              "none",
+              "eat",
+              "drink",
+              "block",
+              "bow",
+              "spear",
+              "crossbow",
+              "spyglass",
+              "toot_horn",
+              "brush",
+              "bundle"
+            ]
+          },
+          "default": "eat"
+        },
+        {
+          "name": "sound",
+          "shape": {
+            "use": "sound_event"
+          }
+        },
+        {
+          "name": "has_consume_particles",
+          "shape": "bool",
+          "default": true
+        },
+        {
+          "name": "on_consume_effects",
+          "shape": {
+            "list": {
+              "item": {
+                "choice": {
+                  "tag": {
+                    "key": "type",
+                    "entry": "consume_effect_type"
+                  },
+                  "cases": [
+                    {
+                      "record": [
+                        {
+                          "name": "effects",
+                          "shape": {
+                            "list": {
+                              "item": {
+                                "use": "effect_instance"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "name": "probability",
+                          "shape": {
+                            "float": {
+                              "min": 0.0,
+                              "max": 1.0
+                            }
+                          },
+                          "default": 1.0
+                        }
+                      ]
+                    },
+                    {
+                      "record": [
+                        {
+                          "name": "effects",
+                          "shape": {
+                            "entry_set": "mob_effect"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "record": []
+                    },
+                    {
+                      "record": [
+                        {
+                          "name": "diameter",
+                          "shape": {
+                            "float": {
+                              "min": 0.0,
+                              "min_exclusive": true,
+                              "max": 3.4028235e+38
+                            }
+                          },
+                          "default": 16.0
+                        }
+                      ]
+                    },
+                    {
+                      "record": [
+                        {
+                          "name": "sound",
+                          "shape": {
+                            "use": "sound_event"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": []
+        }
+      ]
+    }
+  }
+}

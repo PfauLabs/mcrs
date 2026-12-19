@@ -32,6 +32,7 @@ const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:dispense_behavior"];
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &crate::data::KEY_SUBSTITUTES,
     components: hover_components,
+    atlases: &[],
 };
 
 const TYPE: &str = "type";

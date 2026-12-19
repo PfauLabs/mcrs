@@ -4,7 +4,8 @@ use mcrs_minecraft_protocol::bytes::{BufMut, BytesMut};
 use mcrs_minecraft_protocol::frame::{PacketFrame, Translated};
 use mcrs_minecraft_protocol::{ConnectionState, Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_translation_core::{
-    FACT_RECORD, Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState, TranslateError,
+    FACT_RECORD, Frame, HopContext, MALFORMED, Malformed, Phase, Plan, Records, SessionState,
+    TranslateError,
 };
 
 const BODY_ARENA: usize = 4096;
@@ -122,6 +123,9 @@ pub fn session_down(
     let phase = state.phase;
     if id >= 0 {
         state.phase = state.target_down.next(phase, id);
+        if phase == Phase::Game && state.phase == Phase::Configuration {
+            state.leave_game();
+        }
         if state.target_down.is_login(phase, id) {
             state.player = Some(i32::decode(&mut &*body).map_err(|_| MALFORMED)?);
         }

@@ -7,10 +7,10 @@ use mcrs_minecraft_protocol::configuration::{Entry, RegistryTags, TagGroup};
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
+use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::ids::{v774, v775};
 use mcrs_minecraft_protocol_translation_core::{Domain, Fluids, HopContext, Registry, TagJoin};
 use mcrs_minecraft_protocol_translation_core::{MALFORMED, Records, SessionState};
-use mcrs_minecraft_protocol_translation_core::{RegistryKeys, WorldClock};
 use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
 
 use crate::body;
@@ -160,7 +160,6 @@ fn registry_data(
     }
     let registry = packet.registry.to_string();
     if registry == WORLD_CLOCK {
-        session.world_clock = WorldClock::default();
         session.writer_facts.edit().clock = session_clock(&packet.entries);
     }
     if SOURCE_ONLY_REGISTRIES.contains(&registry.as_str()) {

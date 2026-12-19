@@ -15,6 +15,7 @@ mod serverbound;
 pub mod stack;
 
 pub use data::registry_ids;
+pub use entity::serializer;
 pub use hop::complete;
 pub use hop::down;
 pub use hop::profile;

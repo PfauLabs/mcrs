@@ -53,7 +53,7 @@ fn login_body(entity: i32) -> Vec<u8> {
     .concat()
 }
 
-fn spawn(entity: i32, kind: EntityType) -> Vec<u8> {
+pub fn spawn(entity: i32, kind: EntityType) -> Vec<u8> {
     [
         var_int(entity),
         vec![0; 16],

@@ -41,6 +41,7 @@ const NUMBER_FIXED: i32 = 2;
 const ENTITY_TYPE: &str = "minecraft:entity_type";
 const CLICK_EVENT: &str = "click_event";
 const SHOW_DIALOG: &str = "show_dialog";
+const ATLAS: &str = "atlas";
 const NAMESPACE: &str = "minecraft:";
 const REMOVED: char = '!';
 const TYPE: &str = "type";
@@ -152,9 +153,15 @@ pub enum FilterMask {
     Words,
 }
 
+pub struct AtlasSubstitute {
+    pub atlas: &'static str,
+    pub substitute: &'static str,
+}
+
 pub struct Hovers {
     pub keys: &'static [KeySubstitute],
     pub components: fn(&str, &mut NbtCompound) -> u64,
+    pub atlases: &'static [AtlasSubstitute],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -183,7 +190,7 @@ impl Hovers {
     ) -> Result<u64, TranslateError> {
         let mut marked = false;
         let mut rest = text.bytes();
-        split_wire_strings(&mut rest, |string| marked |= marks_rewrite(string))
+        split_wire_strings(&mut rest, |string| marked |= self.marks_rewrite(string))
             .map_err(|_| MALFORMED)?;
         if !marked {
             return Ok(0);
@@ -499,11 +506,31 @@ impl Hovers {
                         (EXTRA | WITH | SEPARATOR, child) => self.walk(child, mapped),
                         (HOVER_EVENT, NbtTag::Compound(hover)) => self.hover(hover, mapped),
                         (CLICK_EVENT, NbtTag::Compound(click)) => self.click(click, ACTION, mapped),
+                        (ATLAS, NbtTag::String(atlas)) => self.atlas(atlas, mapped),
                         _ => {}
                     }
                 }
             }
             _ => {}
+        }
+    }
+
+    fn atlas(&self, atlas: &mut String, mapped: &mut Mapped) {
+        let Some(row) = self
+            .atlases
+            .iter()
+            .find(|row| bare(row.atlas) == bare(atlas))
+        else {
+            return;
+        };
+        *atlas = row.substitute.to_string();
+        mapped.changed = true;
+    }
+
+    fn marks_rewrite(&self, string: WireString<'_>) -> bool {
+        match string {
+            WireString::Key(key) if key == ATLAS.as_bytes() => !self.atlases.is_empty(),
+            string => marks_rewrite(string),
         }
     }
 

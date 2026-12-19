@@ -2,7 +2,7 @@ use mcrs_minecraft_protocol::bytes::{Bytes, BytesMut};
 use mcrs_minecraft_protocol::frame::{
     FaultKind, FrameTransform, PacketFrame, TransformFault, TransformSelector, Translated,
 };
-use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_1_21_11, PROTOCOL_26_3};
+use mcrs_minecraft_protocol::{EndpointProfile, PROTOCOL_1_21_9, PROTOCOL_26_3};
 use mcrs_minecraft_protocol_translation::{Hop, Selector, Transform};
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 
@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id() {
     let selector = Selector::default();
     let older = EndpointProfile::of(PROTOCOL_26_3).unwrap();
-    assert_eq!(selector.oldest().protocol(), PROTOCOL_1_21_11);
+    assert_eq!(selector.oldest().protocol(), PROTOCOL_1_21_9);
     assert!(matches!(
         selector.select(EndpointProfile::NATIVE),
         Some(Transform::Native)
@@ -54,10 +54,10 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
 
 #[test]
 fn a_complete_route_needs_no_admission_of_incomplete_routes() {
-    let older = EndpointProfile::of(PROTOCOL_1_21_11).unwrap();
+    let older = EndpointProfile::of(PROTOCOL_1_21_9).unwrap();
     for admit in [false, true] {
         let selector = Selector::default().with_incomplete_routes(admit);
         assert!(selector.select(older).is_some());
-        assert_eq!(selector.oldest().protocol(), PROTOCOL_1_21_11);
+        assert_eq!(selector.oldest().protocol(), PROTOCOL_1_21_9);
     }
 }

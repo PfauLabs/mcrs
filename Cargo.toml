@@ -101,6 +101,7 @@ mcrs_minecraft_wire = { path = "crates/wire/mcrs_minecraft_wire" }
 mcrs_minecraft_wire_macros = { path = "crates/wire/mcrs_minecraft_wire_macros" }
 mcrs_minecraft_protocol = { path = "crates/wire/mcrs_minecraft_protocol" }
 mcrs_minecraft_protocol_translation = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation" }
+mcrs_minecraft_protocol_translation_773 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_773" }
 mcrs_minecraft_protocol_translation_774 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_774" }
 mcrs_minecraft_protocol_translation_775 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_775" }
 mcrs_minecraft_protocol_translation_776 = { path = "crates/data/protocol/mcrs_minecraft_protocol_translation_776" }
@@ -600,6 +601,7 @@ oldest-777 = ["mcrs_minecraft_engine_server/oldest-777"]
 oldest-776 = ["mcrs_minecraft_engine_server/oldest-776"]
 oldest-775 = ["mcrs_minecraft_engine_server/oldest-775"]
 oldest-774 = ["mcrs_minecraft_engine_server/oldest-774"]
+oldest-773 = ["mcrs_minecraft_engine_server/oldest-773"]
 telemetry = ["telemetry-tracy", "telemetry-diagnostics"]
 telemetry-tracy = ["bevy_log/tracing-tracy", "mcrs_minecraft_server/telemetry-tracy"]
 telemetry-diagnostics = ["dep:bevy_diagnostic"]

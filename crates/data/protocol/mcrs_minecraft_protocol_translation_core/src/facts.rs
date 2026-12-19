@@ -154,7 +154,8 @@ impl Decode<'_> for HolderId {
     fn decode(r: &mut &[u8]) -> mcrs_minecraft_protocol::Result<Self> {
         let registry = String::decode(r)?;
         let key = String::decode(r)?;
-        let id = u32::try_from(VarInt::decode(r)?.0).map_err(|_| Error::invalid(HOLDER_ID_RANGE))?;
+        let id =
+            u32::try_from(VarInt::decode(r)?.0).map_err(|_| Error::invalid(HOLDER_ID_RANGE))?;
         Ok(Self { registry, key, id })
     }
 }
