@@ -971,9 +971,8 @@ These parts of PLD-EQP-004 are `black_box_confirmed` (`equipment.md`, EQP-E1: th
 - A write of `iron_helmet` into the head of a player gives `set_equipment` to the other player
   who tracks it. The player that owns the head gets no `set_equipment`.
 - The same write again gives no `set_equipment`.
-- A new stack in the selected hotbar slot of a player gives `set_equipment` for the main hand.
-  A new count of that stack also gives it. A new stack in a hotbar slot that is not selected
-  gives none.
+- A new stack in the selected hotbar slot of a player gives `set_equipment`. A new count of
+  that stack also gives it. A new stack in a hotbar slot that is not selected gives none.
 - A new stack in the main hand of a cow, a new component of that stack, and the empty stack each
   give `set_equipment` to both players.
 

@@ -62,9 +62,16 @@ the line of a login or of a lost connection, is out of scope.
   - A death message that only some players receive, because of the death message visibility
     of a team, does not reach the console.
 
-Provenance: `source_suggested_black_box_confirmed`. The result of `random roll` and the death
-message for a team visibility other than `always` are `source_suggested`. Kind: semantic.
-Confidence: high. Experiments CON-E1 and CON-E2.
+Provenance: `source_suggested_black_box_confirmed`, with these parts `source_suggested`. No
+experiment observes them:
+- the game rule `send_command_feedback` false in case 1, and `log_admin_commands` false in
+  case 2;
+- a broadcast when no player is online, and the message `multiplayer.player.joined.renamed`;
+- the result of `random roll`, and the death message for a team visibility other than
+  `always`;
+- the examples `tellraw`, `title` and `msg` of the first postcondition.
+
+Kind: semantic. Confidence: high. Experiments CON-E1 and CON-E2.
 
 ### CON-OUT-002: Form of a console line
 
@@ -94,5 +101,5 @@ Confidence: high. Experiments CON-E1 and CON-E2.
 
 | Id | Steps | Observed result | Rules |
 |----|-------|-----------------|-------|
-| CON-E1 | Run `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The console runs `difficulty peaceful`. The raw client `chatrespawner`, an operator, runs `gamerule keep_inventory true`, `give @s minecraft:stone 5`, `say`, `kill @s`, a respawn, and `tp` to the nether and back. The raw client `chatcrafter` runs `list` and `say`, and connects again after each disconnect. | The console has `The difficulty has been set to Peaceful`, `chatrespawner joined the game`, `[chatrespawner: Game rule keep_inventory is now set to true]`, `[chatrespawner: Gave 5 [Stone] to chatrespawner]`, `chatrespawner was killed`, `[chatrespawner: Killed chatrespawner]`, `chatrespawner has made the advancement [We Need to Go Deeper]`, `[chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]` and `chatrespawner left the game`, each after `System chat: `. Each `say` gives a line `[Not Secure] [chatrespawner] …`. The `list` of `chatcrafter` gives no console line. | CON-OUT-001, CON-OUT-002 |
+| CON-E1 | Run `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The console runs `difficulty peaceful`. The raw client `chatrespawner`, an operator, runs `gamerule keep_inventory true`, `give @s minecraft:stone 5`, `say`, `kill @s`, a respawn, and `tp` to the nether and back. The raw client `chatcrafter` runs `list` and `say`, and connects again after each disconnect. | The console has `The difficulty has been set to Peaceful`, `chatrespawner joined the game`, `[chatrespawner: Game rule keep_inventory is now set to true]`, `[chatrespawner: Gave 5 [Stone] to chatrespawner]`, `chatrespawner was killed`, `[chatrespawner: Killed chatrespawner]`, `chatrespawner has made the advancement [We Need to Go Deeper]`, `[chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]` and `chatrespawner left the game`, each after `System chat: `. Each `say` gives a line `[Not Secure] [chatrespawner] …`. The `list` of `chatcrafter` gives no console line. The file `console.log` in the folder `record` of that experiment holds the console lines of one run. | CON-OUT-001, CON-OUT-002 |
 | CON-E2 | Run the probe scenario of `command-give.md`, CMD-GIVE-006, with its console steps `error_precedence` and `console_precedence`. | The console prints the error text of each failed line. A parse error adds the context line that ends with `<--[HERE]`. A runtime error adds no context line. | CON-OUT-001 case 1, CON-OUT-002 |

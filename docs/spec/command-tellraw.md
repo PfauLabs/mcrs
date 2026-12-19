@@ -117,8 +117,8 @@ Kind: semantic. Confidence: high.
 - **Postconditions:** a `selector` content at the depth 100 is resolved. A `selector` content
   at the depth 101 reaches the client unresolved.
 - **Edge cases:** `{type:"object",object:"atlas",sprite:"item/diamond",fallback:{selector:"@s"}}`
-  reaches the client as the atlas object with the fallback resolved to the name of the
-  recipient. `{player:"P",fallback:{score:{name:"@s",objective:"o"}}}` keeps the player object, and
+  reaches the client as the atlas object. Its fallback is resolved: the selector `@s` finds the
+  source of the command (TELLRAW-RES-003), and the fallback becomes its name. `{player:"P",fallback:{score:{name:"@s",objective:"o"}}}` keeps the player object, and
   its fallback becomes the score. An object with no fallback stays as it is.
 
 Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E2: `depth-100`, `depth-101`,
@@ -190,16 +190,18 @@ Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-sele
      - `storage`: the command storage with that identifier, when it exists.
   3. The NBT path (`loot-functions.md`, section 6) selects elements in each tag, in order. A
      path that fails for a tag selects nothing in that tag.
-  4. Without `interpret`, each element becomes its text form: a root `""` with the parts of
-     the element as its children (`snbt.md`, SNBT-PRINT-004 to SNBT-PRINT-006). With `plain`
-     true, the text form has the same tree with no style (SNBT-PRINT-005).
+  4. Without `interpret`, the **element text** of each element is its text form: a root `""`
+     with the parts of the element as its children (`snbt.md`, SNBT-PRINT-004 to
+     SNBT-PRINT-006). With `plain` true, the text form has the same tree with no style
+     (SNBT-PRINT-005).
   5. With `interpret` true, each element is read as a text with the saved form of
-     `text-component.md`, section 3. Let `d` be the depth of the `nbt` content. The text is
-     resolved at the depth `d + 1`. An element that is not a valid text gives no part.
-  6. With no part, the result is an empty text. Otherwise the first part is the result. Each
-     later part adds two children after the children of the first part, in order: the separator
-     and then that part. A later part keeps its own children
-     inside it.
+     `text-component.md`, section 3. Let `d` be the depth of the `nbt` content. The element
+     text is that text, resolved at the depth `d + 1`. An element that is not a valid text gives
+     no element text.
+  6. With no element text, the result is an empty text. Otherwise the first element text is the
+     result. Each later element text adds two children after the children of the first, in
+     order: the separator and then that element text. A later element text keeps its own
+     children inside it.
 - **Postconditions:** the separator is the `separator` of the content, resolved at the depth
   `d + 1`. With no `separator`, it is the text `, ` with no style.
 

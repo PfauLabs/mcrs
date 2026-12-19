@@ -437,9 +437,11 @@ Confidence: high.
      states it.
   5. For the component `minecraft:charged_projectiles`:
      1. Each write into an entry is accepted, also the write of the empty stack.
-     2. When the entries end and stacks remain, skip each empty stack. Add a new entry for each
-        next stack that is not empty, up to 1024 entries. Each new entry is a selected slot and a
-        changed slot.
+     2. When the entries end and the sequence has more stacks, add new entries while the
+        component has fewer than 1024 entries. Each attempt to add an entry is a selected slot.
+        For each attempt, skip each empty stack of the sequence. When the rest of the sequence
+        has no stack that is not empty, stop. Else add the next stack as a new entry. The new
+        entry is a changed slot.
      3. After the writes, remove each empty entry.
   6. The new value of the component is the list of entries after the writes, as
      `item-stack.md` states for that component.
@@ -449,20 +451,19 @@ Confidence: high.
     with an empty shulker box in `hotbar.0` changes 256 slots.
   - The same form with `replace` and `with dirt`, on a stone in the slot, changes 1 slot. The
     stone gets the component `minecraft:container` with one entry: dirt in slot 0.
-
   - `item fill` with `arrow` into the `charged_projectiles` of a crossbow without projectiles
     changes 1024 slots. The crossbow then has 1024 entries.
   - `item override` with stone into a crossbow with 3 arrows changes 3 slots. The crossbow then
     has one entry: stone.
-  - `item fill` with `air` into a crossbow without projectiles changes no slot, and fails with
-    `commands.item.target.failed.known_item` (CMD-ITEM-019).
-  - `item replace ... from block` with the slots `container.*` of a chest, with the empty stack in
-    `container.0` and stone in `container.1`, gives one entry: stone. This is true for
-    `charged_projectiles` and for `bundle_contents`.
+  - `item fill` with `air` into a crossbow without projectiles has one selected slot and no
+    changed slot. It fails with `commands.item.target.failed.known_item` (CMD-ITEM-019).
+  - The form `from` with an empty stack and then stone gives one entry: stone. `bundle.md`,
+    BND-SLT-001, has this case for `bundle_contents`. The step `crossbow-from-skips-empty`
+    shows it for `charged_projectiles`.
 
 Provenance: `black_box_confirmed` (`contents-replace`, `contents-no-component`,
-`contents-read`; E3: `crossbow-*`). Kind: semantic. Confidence: high. `bundle.md` keeps the
-provenance of BND-SLT-001.
+`contents-read`; E3: `crossbow-*`). Kind: semantic; step 7 is a deviation (CMD-ITEM-DEV-004).
+Confidence: high. `bundle.md` keeps the provenance of BND-SLT-001.
 
 ---
 

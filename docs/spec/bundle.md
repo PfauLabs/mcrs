@@ -2,9 +2,9 @@
 
 Version: see `assets/minecraft/version.json`.
 
-This document states the weight of the contents of a bundle, the items that can go into a bundle,
-and a write into the entries of the component `minecraft:bundle_contents` through a slot source.
-It does not prescribe an architecture.
+This document states the weight of the contents of a bundle and the items that can go into a
+bundle. It also states a write into the entries of `minecraft:bundle_contents` through a slot
+source. It does not prescribe an architecture.
 
 ## 0. Conventions
 
@@ -87,20 +87,19 @@ Provenance: `source_suggested_black_box_confirmed` (BND-E1: `bundle-shulker`,
      - An accepted write replaces the entry, and total becomes `total − old + new`. A refused
        write keeps the entry, and it still uses its stack.
   3. When the entries end, and the sequence has more stacks, add new entries while total is
-     less than 1:
-     1. Skip each empty stack of the sequence. A skipped stack is used. When no stack that is not
-        empty remains, stop.
+     less than 1. Each attempt to add an entry is a selected slot. For each attempt:
+     1. Skip each empty stack of the sequence. A skipped stack is used. When the rest of the
+        sequence has no stack that is not empty, stop.
      2. When the next stack fits in a bundle, and total plus its weight is not larger than 1, add
-        it as a new entry. The new entry is a selected slot and a changed slot. Add its weight to
-        total.
-     3. Else stop. The stack is not used, but the attempt counts as a selected slot.
+        it as a new entry. The new entry is a changed slot. Add its weight to total.
+     3. Else stop. The stack is not used.
   4. When at least one write was accepted, normalize the entries (BND-SLT-002).
   5. The new value of the component is the list of entries.
 - **Postconditions:**
   - A new entry has no limit of number. Only the weight limits it.
   - When no write is accepted, and the sequence is not empty, the command `item` fails as
-    `command-item.md`, CMD-ITEM-019, states for a run with no changed slot. It does not fail
-    with a missing slot. Example: `replace` with `shulker_box` gives
+    `command-item.md`, CMD-ITEM-019, states for a run with no changed slot. The run has a
+    selected slot, so the error is not `commands.item.target.no_such_slot`. Example: `replace` with `shulker_box` gives
     `commands.item.target.failed.known_item`.
   - When no write is accepted, the stack keeps its components (`command-item.md`,
     CMD-ITEM-DEV-004).

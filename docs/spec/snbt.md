@@ -52,7 +52,7 @@ accepted set and the values, and `source_suggested` for its errors.
 
 The probe trace `tools/mcrs_minecraft_probe/traces/snbt_text.json` is the record of experiment
 SNBT-E1 (section 7). A step name in a provenance line of section 7 names a step of that trace.
-The other experiments have not been run. They use these commands as an operator:
+The experiments of the other rules use these commands as an operator:
 
 - `data modify storage t:s v set value <text>`: an `nbt_tag` argument (SNBT-ARG-001). Then
   `data get storage t:s v` shows the result in the text form.
@@ -1023,7 +1023,7 @@ tree, not one string. The client sees the tree, so this rule states each node of
 |-----|-----------------|
 | byte, short, long, float, double | the number text; the suffix `b`, `s`, `L`, `f` or `d` |
 | int | the number text |
-| string | the opening quote; the content of the quoted string, also when it is empty; the closing quote |
+| string | the first quote character; the content of the quoted string, also when it is empty; the last quote character |
 | byte array | `[`; `B`; `;`; for each element: ` `, the number text, `b`, and `,` when the element is not the last; `]` |
 | int array | as a byte array, with `I` in place of `B` and no `b` |
 | long array | as a byte array, with `L` in place of `B` and `L` in place of `b` |
@@ -1048,9 +1048,9 @@ tree, not one string. The client sees the tree, so this rule states each node of
   - The parts give one plain text when they are joined. For `{a:1,b:"x"}` that text is
     `{a: 1, b: "x"}` or `{b: "x", a: 1}`.
   - The order of the entries of a compound is unspecified.
-  - The text component `nbt` joins the text forms of two or more tags as `command-tellraw.md`,
-    TELLRAW-RES-004, states it: the first text form is the first part, and each later text form
-    stays one child with its own root.
+  - The text component `nbt` joins the text forms of two or more tags (`command-tellraw.md`,
+    TELLRAW-RES-004, step 6). Each later text form is one child of the first root, with its own
+    root.
 - **Edge cases:**
 
 | Tag | Children of the root |

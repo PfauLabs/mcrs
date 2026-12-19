@@ -105,8 +105,10 @@ Confidence: high.
     change.
 - **Edge cases:** see EQP-CHG-002 and EQP-CHG-003.
 
-Provenance: `black_box_confirmed` (CMD-ITEM-E1: `sound-player-same`, `sound-spectator-chest`,
-`sound-first-tick`). Kind: semantic. Confidence: high.
+Provenance: `black_box_confirmed` for the sound (CMD-ITEM-E1: `sound-player-same`,
+`sound-spectator-chest`, `sound-first-tick`). No step observes the game event of a spectator or
+of an entity in its first tick, so that part is `source_suggested`. Kind: semantic. Confidence:
+high.
 
 ### EQP-CHG-002: The equip sound
 
@@ -152,11 +154,10 @@ Provenance: `black_box_confirmed` (CMD-ITEM-E1: `sound-player-same`, `sound-spec
   - On a pig, a `saddle` with the `equip_sound` `block.note_block.bell` gives
     `block.note_block.bell`. A `saddle` with the `equip_sound` `entity.horse.saddle`, written in
     the stack, gives `entity.pig.saddle`. A `saddle` with no `equip_sound` gives no sound.
-  - Stone with `equippable={slot:"mainhand",equip_sound:"block.note_block.bell"}` into the main
-    hand of a player gives `block.note_block.bell` to each player in range.
+  - `command-item.md`, CMD-ITEM-023, has a case of the main hand of a player.
 
 Provenance: `black_box_confirmed` (CMD-ITEM-E1: the steps of CMD-ITEM-023; EQP-E1: `saddle-*`,
-`harness-happy-ghast`, `sound-player-weapon-mainhand`). Kind: semantic. Confidence: high. The seed of the sound packet is
+`harness-happy-ghast`). Kind: semantic. Confidence: high. The seed of the sound packet is
 unspecified.
 
 ### EQP-CHG-003: The game events `equip` and `unequip`

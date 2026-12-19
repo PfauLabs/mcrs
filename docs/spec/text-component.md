@@ -526,8 +526,7 @@ A string that does not parse, and a string with a character after the parsed par
 of the field (TXT-SAV-007). Thus the content kind or the source of that field is not valid. The
 reader then takes the next valid content kind or source, as TXT-SAV-005 and TXT-CNT-009 state.
 When none is valid, the text is an error. No later step gets such a string: the resolve step of
-the server (`command-tellraw.md`, section 3) and the client get only strings that parse. A
-reader can do this parse in a separate step, when each observer below sees the same result.
+the server (`command-tellraw.md`, section 3) and the client get only strings that parse.
 
 | Where the text comes from | Result of the error |
 |---------------------------|---------------------|
