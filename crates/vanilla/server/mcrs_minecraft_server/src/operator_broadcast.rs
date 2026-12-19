@@ -30,13 +30,18 @@ fn broadcast_to_operators(
         return;
     };
     if broadcast.source != PlayerSession::SERVER
-        && rules.is_some_and(|rules| rules.is_on(GameRule::LogAdminCommands))
+        && rules
+            .as_ref()
+            .is_some_and(|rules| rules.is_on(GameRule::LogAdminCommands))
     {
         writer.write(to(PlayerSession::SERVER, system_chat(message.clone())));
     }
     let Some(ops) = ops else {
         return;
     };
+    if rules.is_some_and(|rules| !rules.is_on(GameRule::SendCommandFeedback)) {
+        return;
+    }
     let operators: SmallVec<[PlayerSession; 8]> = targets
         .players
         .iter()

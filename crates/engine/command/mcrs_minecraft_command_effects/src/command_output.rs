@@ -6,7 +6,9 @@ use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_command_context::{CommandTargets, Invocation};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +21,7 @@ pub enum Feedback {
 pub struct CommandOutput<'w> {
     outbox: ResMut<'w, CommandOutbox>,
     targets: Res<'w, CommandTargets>,
+    rules: Option<Res<'w, GameRules>>,
 }
 
 impl CommandOutput<'_> {
@@ -31,15 +34,19 @@ impl CommandOutput<'_> {
     }
 
     pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
-        if feedback == Feedback::Source {
+        let reaches_source = invocation.output == PlayerSession::SERVER
+            || self
+                .rules
+                .as_ref()
+                .is_none_or(|rules| rules.is_on(GameRule::SendCommandFeedback));
+        if reaches_source {
             self.outbox
                 .packets
                 .extend(system_message(invocation.output, &message));
+        }
+        if feedback == Feedback::Source {
             return;
         }
-        self.outbox
-            .packets
-            .extend(system_message(invocation.output, &message));
         let source = match (invocation.source.player, invocation.source.mob) {
             (Some(session), _) => {
                 let Some(player) = self.targets.players.get(session) else {

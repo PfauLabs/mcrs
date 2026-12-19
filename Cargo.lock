@@ -5907,6 +5907,7 @@ dependencies = [
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_shared",
  "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_text",
  "thiserror 2.0.18",
  "tracing",
