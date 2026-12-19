@@ -1,0 +1,8 @@
+# Bot actions for protocol 776, with commands-actions.txt.
+# player_action: action, block position, face, sequence. A drop or a swap has the zero position, face 0 and sequence 0.
+8 player_action 0400000000000000000000  # drop one dirt
+9 player_action 0600000000000000000000  # swap the dirt with the off hand
+10 set_carried_item 0001  # the stone
+11 player_action 0300000000000000000000  # drop all the stone
+12 player_action 0000000080000000650101  # start to dig the dirt at 2 101 0
+12.5 player_action 0100000080000000650102  # abort the dig

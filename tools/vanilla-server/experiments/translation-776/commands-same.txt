@@ -1,0 +1,12 @@
+# Console lines for run.sh with OBSERVER=40 and BOT_SECONDS=20, for 26.2 and 26.3. The console
+# sends a team, a biome change and a world border change. The observer "Obs" also records the
+# player info remove of the bot when it leaves.
+forceload add -16 -16 16 16
+WAIT 3
+JOIN
+team add red
+team modify red color red
+team modify red prefix "R "
+team join red Bot
+fillbiome -8 60 -8 8 120 8 minecraft:desert
+worldborder set 100 5

@@ -1,0 +1,8 @@
+# Bot actions for protocol 777. The bot is in survival mode at 0.5 101 0.5.
+# player_action: action, block position, face 1 (up), sequence.
+8 player_action 0000000080000000650101  # start to dig the dirt at 2 101 0
+10 player_action 0300000080000000650102  # stop: the dirt breaks
+11 player_action 0000000000000020650103  # start to dig the straw bed at 0 101 2
+12 player_action 0300000000000020650104  # stop: the straw bed breaks
+13 use_item_on 00ffffff8000000065013f0000003f8000003f000000000005  # main hand, the top face of the dragon egg at -2 101 0
+14.5 interact @33 000000  # use the cushion with the main hand

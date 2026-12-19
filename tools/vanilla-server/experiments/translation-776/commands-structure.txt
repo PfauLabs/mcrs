@@ -1,0 +1,10 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 2 101 2 minecraft:structure_block
+setblock 4 101 2 minecraft:structure_block
+JOIN
+op Bot
+WAIT 10
+data get block 2 101 2
+data get block 4 101 2

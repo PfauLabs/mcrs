@@ -1028,16 +1028,6 @@
     },
     {
       "rule": "shim-reexport",
-      "key": "mcrs_minecraft_engine_server::ClientJar",
-      "fingerprint": "41b4436e6715c368"
-    },
-    {
-      "rule": "shim-reexport",
-      "key": "mcrs_minecraft_engine_server::EmptyForwardingSecret",
-      "fingerprint": "81d300a823f948b2"
-    },
-    {
-      "rule": "shim-reexport",
       "key": "mcrs_minecraft_engine_server::spawn_server_thread",
       "fingerprint": "0d4bf247bbcba764"
     },

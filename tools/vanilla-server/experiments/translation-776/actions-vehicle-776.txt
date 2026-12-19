@@ -1,0 +1,3 @@
+# Bot actions for protocol 776, with commands-vehicle.txt.
+8 interact @89 000000  # ride the boat
+10 move_vehicle c00000000000000040594000000000004044400000000000000000000000000000  # the boat at -2 101 40.5

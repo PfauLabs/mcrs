@@ -1,0 +1,360 @@
+# Console lines for run.sh with protocol 777. The lines before JOIN set up the world.
+forceload add -16 -16 31 31
+fill -8 100 -8 8 100 8 minecraft:stone
+# A section with more than 256 states: the direct palette.
+setblock 16 112 0 minecraft:stone strict
+setblock 17 112 0 minecraft:granite strict
+setblock 18 112 0 minecraft:polished_granite strict
+setblock 19 112 0 minecraft:diorite strict
+setblock 20 112 0 minecraft:polished_diorite strict
+setblock 21 112 0 minecraft:andesite strict
+setblock 22 112 0 minecraft:polished_andesite strict
+setblock 23 112 0 minecraft:dirt strict
+setblock 24 112 0 minecraft:coarse_dirt strict
+setblock 25 112 0 minecraft:cobblestone strict
+setblock 26 112 0 minecraft:oak_planks strict
+setblock 27 112 0 minecraft:spruce_planks strict
+setblock 28 112 0 minecraft:birch_planks strict
+setblock 29 112 0 minecraft:jungle_planks strict
+setblock 30 112 0 minecraft:acacia_planks strict
+setblock 31 112 0 minecraft:cherry_planks strict
+setblock 16 113 0 minecraft:dark_oak_planks strict
+setblock 17 113 0 minecraft:pale_oak_planks strict
+setblock 18 113 0 minecraft:mangrove_planks strict
+setblock 19 113 0 minecraft:bamboo_planks strict
+setblock 20 113 0 minecraft:bamboo_mosaic strict
+setblock 21 113 0 minecraft:bedrock strict
+setblock 22 113 0 minecraft:sand strict
+setblock 23 113 0 minecraft:red_sand strict
+setblock 24 113 0 minecraft:gravel strict
+setblock 25 113 0 minecraft:gold_ore strict
+setblock 26 113 0 minecraft:deepslate_gold_ore strict
+setblock 27 113 0 minecraft:iron_ore strict
+setblock 28 113 0 minecraft:deepslate_iron_ore strict
+setblock 29 113 0 minecraft:coal_ore strict
+setblock 30 113 0 minecraft:deepslate_coal_ore strict
+setblock 31 113 0 minecraft:nether_gold_ore strict
+setblock 16 114 0 minecraft:sponge strict
+setblock 17 114 0 minecraft:wet_sponge strict
+setblock 18 114 0 minecraft:glass strict
+setblock 19 114 0 minecraft:lapis_ore strict
+setblock 20 114 0 minecraft:deepslate_lapis_ore strict
+setblock 21 114 0 minecraft:lapis_block strict
+setblock 22 114 0 minecraft:sandstone strict
+setblock 23 114 0 minecraft:chiseled_sandstone strict
+setblock 24 114 0 minecraft:cut_sandstone strict
+setblock 25 114 0 minecraft:cobweb strict
+setblock 26 114 0 minecraft:short_grass strict
+setblock 27 114 0 minecraft:fern strict
+setblock 28 114 0 minecraft:dead_bush strict
+setblock 29 114 0 minecraft:bush strict
+setblock 30 114 0 minecraft:short_dry_grass strict
+setblock 31 114 0 minecraft:tall_dry_grass strict
+setblock 16 115 0 minecraft:seagrass strict
+setblock 17 115 0 minecraft:white_wool strict
+setblock 18 115 0 minecraft:orange_wool strict
+setblock 19 115 0 minecraft:magenta_wool strict
+setblock 20 115 0 minecraft:light_blue_wool strict
+setblock 21 115 0 minecraft:yellow_wool strict
+setblock 22 115 0 minecraft:lime_wool strict
+setblock 23 115 0 minecraft:pink_wool strict
+setblock 24 115 0 minecraft:gray_wool strict
+setblock 25 115 0 minecraft:light_gray_wool strict
+setblock 26 115 0 minecraft:cyan_wool strict
+setblock 27 115 0 minecraft:purple_wool strict
+setblock 28 115 0 minecraft:blue_wool strict
+setblock 29 115 0 minecraft:brown_wool strict
+setblock 30 115 0 minecraft:green_wool strict
+setblock 31 115 0 minecraft:red_wool strict
+setblock 16 116 0 minecraft:black_wool strict
+setblock 17 116 0 minecraft:dandelion strict
+setblock 18 116 0 minecraft:golden_dandelion strict
+setblock 19 116 0 minecraft:torchflower strict
+setblock 20 116 0 minecraft:poppy strict
+setblock 21 116 0 minecraft:blue_orchid strict
+setblock 22 116 0 minecraft:allium strict
+setblock 23 116 0 minecraft:azure_bluet strict
+setblock 24 116 0 minecraft:red_tulip strict
+setblock 25 116 0 minecraft:orange_tulip strict
+setblock 26 116 0 minecraft:white_tulip strict
+setblock 27 116 0 minecraft:pink_tulip strict
+setblock 28 116 0 minecraft:oxeye_daisy strict
+setblock 29 116 0 minecraft:cornflower strict
+setblock 30 116 0 minecraft:wither_rose strict
+setblock 31 116 0 minecraft:lily_of_the_valley strict
+setblock 16 117 0 minecraft:brown_mushroom strict
+setblock 17 117 0 minecraft:red_mushroom strict
+setblock 18 117 0 minecraft:gold_block strict
+setblock 19 117 0 minecraft:iron_block strict
+setblock 20 117 0 minecraft:bricks strict
+setblock 21 117 0 minecraft:bookshelf strict
+setblock 22 117 0 minecraft:mossy_cobblestone strict
+setblock 23 117 0 minecraft:obsidian strict
+setblock 24 117 0 minecraft:torch strict
+setblock 25 117 0 minecraft:diamond_ore strict
+setblock 26 117 0 minecraft:deepslate_diamond_ore strict
+setblock 27 117 0 minecraft:diamond_block strict
+setblock 28 117 0 minecraft:crafting_table strict
+setblock 29 117 0 minecraft:ice strict
+setblock 30 117 0 minecraft:snow_block strict
+setblock 31 117 0 minecraft:cactus_flower strict
+setblock 16 118 0 minecraft:clay strict
+setblock 17 118 0 minecraft:netherrack strict
+setblock 18 118 0 minecraft:soul_sand strict
+setblock 19 118 0 minecraft:soul_soil strict
+setblock 20 118 0 minecraft:soul_torch strict
+setblock 21 118 0 minecraft:copper_torch strict
+setblock 22 118 0 minecraft:glowstone strict
+setblock 23 118 0 minecraft:white_stained_glass strict
+setblock 24 118 0 minecraft:orange_stained_glass strict
+setblock 25 118 0 minecraft:magenta_stained_glass strict
+setblock 26 118 0 minecraft:light_blue_stained_glass strict
+setblock 27 118 0 minecraft:yellow_stained_glass strict
+setblock 28 118 0 minecraft:lime_stained_glass strict
+setblock 29 118 0 minecraft:pink_stained_glass strict
+setblock 30 118 0 minecraft:gray_stained_glass strict
+setblock 31 118 0 minecraft:light_gray_stained_glass strict
+setblock 16 119 0 minecraft:cyan_stained_glass strict
+setblock 17 119 0 minecraft:purple_stained_glass strict
+setblock 18 119 0 minecraft:blue_stained_glass strict
+setblock 19 119 0 minecraft:brown_stained_glass strict
+setblock 20 119 0 minecraft:green_stained_glass strict
+setblock 21 119 0 minecraft:red_stained_glass strict
+setblock 22 119 0 minecraft:black_stained_glass strict
+setblock 23 119 0 minecraft:stone_bricks strict
+setblock 24 119 0 minecraft:mossy_stone_bricks strict
+setblock 25 119 0 minecraft:cracked_stone_bricks strict
+setblock 26 119 0 minecraft:chiseled_stone_bricks strict
+setblock 27 119 0 minecraft:packed_mud strict
+setblock 28 119 0 minecraft:mud_bricks strict
+setblock 29 119 0 minecraft:infested_stone strict
+setblock 30 119 0 minecraft:infested_cobblestone strict
+setblock 31 119 0 minecraft:infested_stone_bricks strict
+setblock 16 120 0 minecraft:infested_mossy_stone_bricks strict
+setblock 17 120 0 minecraft:infested_cracked_stone_bricks strict
+setblock 18 120 0 minecraft:infested_chiseled_stone_bricks strict
+setblock 19 120 0 minecraft:pumpkin strict
+setblock 20 120 0 minecraft:melon strict
+setblock 21 120 0 minecraft:lily_pad strict
+setblock 22 120 0 minecraft:resin_block strict
+setblock 23 120 0 minecraft:resin_bricks strict
+setblock 24 120 0 minecraft:chiseled_resin_bricks strict
+setblock 25 120 0 minecraft:nether_bricks strict
+setblock 26 120 0 minecraft:enchanting_table strict
+setblock 27 120 0 minecraft:cauldron strict
+setblock 28 120 0 minecraft:end_stone strict
+setblock 29 120 0 minecraft:dragon_egg strict
+setblock 30 120 0 minecraft:emerald_ore strict
+setblock 31 120 0 minecraft:deepslate_emerald_ore strict
+setblock 16 121 0 minecraft:emerald_block strict
+setblock 17 121 0 minecraft:beacon strict
+setblock 18 121 0 minecraft:flower_pot strict
+setblock 19 121 0 minecraft:potted_torchflower strict
+setblock 20 121 0 minecraft:potted_oak_sapling strict
+setblock 21 121 0 minecraft:potted_spruce_sapling strict
+setblock 22 121 0 minecraft:potted_birch_sapling strict
+setblock 23 121 0 minecraft:potted_jungle_sapling strict
+setblock 24 121 0 minecraft:potted_acacia_sapling strict
+setblock 25 121 0 minecraft:potted_cherry_sapling strict
+setblock 26 121 0 minecraft:potted_dark_oak_sapling strict
+setblock 27 121 0 minecraft:potted_pale_oak_sapling strict
+setblock 28 121 0 minecraft:potted_mangrove_propagule strict
+setblock 29 121 0 minecraft:potted_fern strict
+setblock 30 121 0 minecraft:potted_dandelion strict
+setblock 31 121 0 minecraft:potted_golden_dandelion strict
+setblock 16 122 0 minecraft:potted_poppy strict
+setblock 17 122 0 minecraft:potted_blue_orchid strict
+setblock 18 122 0 minecraft:potted_allium strict
+setblock 19 122 0 minecraft:potted_azure_bluet strict
+setblock 20 122 0 minecraft:potted_red_tulip strict
+setblock 21 122 0 minecraft:potted_orange_tulip strict
+setblock 22 122 0 minecraft:potted_white_tulip strict
+setblock 23 122 0 minecraft:potted_pink_tulip strict
+setblock 24 122 0 minecraft:potted_oxeye_daisy strict
+setblock 25 122 0 minecraft:potted_cornflower strict
+setblock 26 122 0 minecraft:potted_lily_of_the_valley strict
+setblock 27 122 0 minecraft:potted_wither_rose strict
+setblock 28 122 0 minecraft:potted_red_mushroom strict
+setblock 29 122 0 minecraft:potted_brown_mushroom strict
+setblock 30 122 0 minecraft:potted_dead_bush strict
+setblock 31 122 0 minecraft:potted_cactus strict
+setblock 16 123 0 minecraft:redstone_block strict
+setblock 17 123 0 minecraft:nether_quartz_ore strict
+setblock 18 123 0 minecraft:quartz_block strict
+setblock 19 123 0 minecraft:chiseled_quartz_block strict
+setblock 20 123 0 minecraft:white_terracotta strict
+setblock 21 123 0 minecraft:orange_terracotta strict
+setblock 22 123 0 minecraft:magenta_terracotta strict
+setblock 23 123 0 minecraft:light_blue_terracotta strict
+setblock 24 123 0 minecraft:yellow_terracotta strict
+setblock 25 123 0 minecraft:lime_terracotta strict
+setblock 26 123 0 minecraft:pink_terracotta strict
+setblock 27 123 0 minecraft:gray_terracotta strict
+setblock 28 123 0 minecraft:light_gray_terracotta strict
+setblock 29 123 0 minecraft:cyan_terracotta strict
+setblock 30 123 0 minecraft:purple_terracotta strict
+setblock 31 123 0 minecraft:blue_terracotta strict
+setblock 16 124 0 minecraft:brown_terracotta strict
+setblock 17 124 0 minecraft:green_terracotta strict
+setblock 18 124 0 minecraft:red_terracotta strict
+setblock 19 124 0 minecraft:black_terracotta strict
+setblock 20 124 0 minecraft:slime_block strict
+setblock 21 124 0 minecraft:prismarine strict
+setblock 22 124 0 minecraft:prismarine_bricks strict
+setblock 23 124 0 minecraft:dark_prismarine strict
+setblock 24 124 0 minecraft:sea_lantern strict
+setblock 25 124 0 minecraft:white_carpet strict
+setblock 26 124 0 minecraft:orange_carpet strict
+setblock 27 124 0 minecraft:magenta_carpet strict
+setblock 28 124 0 minecraft:light_blue_carpet strict
+setblock 29 124 0 minecraft:yellow_carpet strict
+setblock 30 124 0 minecraft:lime_carpet strict
+setblock 31 124 0 minecraft:pink_carpet strict
+setblock 16 125 0 minecraft:gray_carpet strict
+setblock 17 125 0 minecraft:light_gray_carpet strict
+setblock 18 125 0 minecraft:cyan_carpet strict
+setblock 19 125 0 minecraft:purple_carpet strict
+setblock 20 125 0 minecraft:blue_carpet strict
+setblock 21 125 0 minecraft:brown_carpet strict
+setblock 22 125 0 minecraft:green_carpet strict
+setblock 23 125 0 minecraft:red_carpet strict
+setblock 24 125 0 minecraft:black_carpet strict
+setblock 25 125 0 minecraft:terracotta strict
+setblock 26 125 0 minecraft:coal_block strict
+setblock 27 125 0 minecraft:packed_ice strict
+setblock 28 125 0 minecraft:red_sandstone strict
+setblock 29 125 0 minecraft:chiseled_red_sandstone strict
+setblock 30 125 0 minecraft:cut_red_sandstone strict
+setblock 31 125 0 minecraft:smooth_stone strict
+setblock 16 126 0 minecraft:smooth_sandstone strict
+setblock 17 126 0 minecraft:smooth_quartz strict
+setblock 18 126 0 minecraft:smooth_red_sandstone strict
+setblock 19 126 0 minecraft:purpur_block strict
+setblock 20 126 0 minecraft:end_stone_bricks strict
+setblock 21 126 0 minecraft:dirt_path strict
+setblock 22 126 0 minecraft:magma_block strict
+setblock 23 126 0 minecraft:nether_wart_block strict
+setblock 24 126 0 minecraft:red_nether_bricks strict
+setblock 25 126 0 minecraft:white_concrete strict
+setblock 26 126 0 minecraft:orange_concrete strict
+setblock 27 126 0 minecraft:magenta_concrete strict
+setblock 28 126 0 minecraft:light_blue_concrete strict
+setblock 29 126 0 minecraft:yellow_concrete strict
+setblock 30 126 0 minecraft:lime_concrete strict
+setblock 31 126 0 minecraft:pink_concrete strict
+setblock 16 127 0 minecraft:gray_concrete strict
+setblock 17 127 0 minecraft:light_gray_concrete strict
+setblock 18 127 0 minecraft:cyan_concrete strict
+setblock 19 127 0 minecraft:purple_concrete strict
+setblock 20 127 0 minecraft:blue_concrete strict
+setblock 21 127 0 minecraft:brown_concrete strict
+setblock 22 127 0 minecraft:green_concrete strict
+setblock 23 127 0 minecraft:red_concrete strict
+setblock 24 127 0 minecraft:black_concrete strict
+setblock 25 127 0 minecraft:white_concrete_powder strict
+setblock 26 127 0 minecraft:orange_concrete_powder strict
+setblock 27 127 0 minecraft:magenta_concrete_powder strict
+setblock 28 127 0 minecraft:light_blue_concrete_powder strict
+setblock 29 127 0 minecraft:yellow_concrete_powder strict
+setblock 30 127 0 minecraft:lime_concrete_powder strict
+setblock 31 127 0 minecraft:pink_concrete_powder strict
+setblock 16 112 1 minecraft:gray_concrete_powder strict
+setblock 17 112 1 minecraft:light_gray_concrete_powder strict
+setblock 18 112 1 minecraft:cyan_concrete_powder strict
+setblock 19 112 1 minecraft:purple_concrete_powder strict
+setblock 20 112 1 minecraft:blue_concrete_powder strict
+setblock 21 112 1 minecraft:brown_concrete_powder strict
+setblock 22 112 1 minecraft:green_concrete_powder strict
+setblock 23 112 1 minecraft:red_concrete_powder strict
+setblock 24 112 1 minecraft:black_concrete_powder strict
+setblock 25 112 1 minecraft:kelp_plant strict
+setblock 26 112 1 minecraft:dried_kelp_block strict
+setblock 27 112 1 minecraft:dead_tube_coral_block strict
+setblock 28 112 1 minecraft:dead_brain_coral_block strict
+setblock 29 112 1 minecraft:dead_bubble_coral_block strict
+setblock 30 112 1 minecraft:dead_horn_coral_block strict
+setblock 31 112 1 minecraft:tube_coral_block strict
+setblock 16 113 1 minecraft:brain_coral_block strict
+setblock 17 113 1 minecraft:bubble_coral_block strict
+setblock 18 113 1 minecraft:horn_coral_block strict
+setblock 19 113 1 minecraft:blue_ice strict
+setblock 20 113 1 minecraft:bamboo_sapling strict
+setblock 21 113 1 minecraft:potted_bamboo strict
+setblock 22 113 1 minecraft:cartography_table strict
+setblock 23 113 1 minecraft:fletching_table strict
+setblock 24 113 1 minecraft:smithing_table strict
+setblock 25 113 1 minecraft:warped_nylium strict
+setblock 26 113 1 minecraft:warped_fungus strict
+setblock 27 113 1 minecraft:warped_wart_block strict
+setblock 28 113 1 minecraft:warped_roots strict
+setblock 29 113 1 minecraft:nether_sprouts strict
+setblock 30 113 1 minecraft:crimson_nylium strict
+setblock 31 113 1 minecraft:crimson_fungus strict
+setblock 16 114 1 minecraft:shroomlight strict
+setblock 17 114 1 minecraft:weeping_vines_plant strict
+setblock 18 114 1 minecraft:twisting_vines_plant strict
+setblock 19 114 1 minecraft:crimson_roots strict
+setblock 20 114 1 minecraft:crimson_planks strict
+setblock 21 114 1 minecraft:warped_planks strict
+setblock 22 114 1 minecraft:test_instance_block strict
+setblock 23 114 1 minecraft:honey_block strict
+setblock 24 114 1 minecraft:honeycomb_block strict
+setblock 25 114 1 minecraft:netherite_block strict
+setblock 26 114 1 minecraft:ancient_debris strict
+setblock 27 114 1 minecraft:crying_obsidian strict
+setblock 2 101 -2 minecraft:decorated_pot{sherds:{back:{id:"minecraft:angler_pottery_sherd"},front:{id:"minecraft:arms_up_pottery_sherd"}}}
+setblock 0 101 2 minecraft:straw_bed[facing=south,part=foot] strict
+setblock 0 101 3 minecraft:straw_bed[facing=south,part=head] strict
+setblock 3 101 -2 minecraft:oak_sign{front_text:{messages:["a","b","c","d"]}}
+setblock 2 101 0 minecraft:dirt
+setblock -2 101 0 minecraft:dragon_egg
+setblock 5 101 5 minecraft:copper_block
+setblock 5 101 4 minecraft:dispenser[facing=south]{Items:[{Slot:0b,id:"minecraft:honeycomb",count:1}]}
+# Spawners whose spawn data holds a block state: the chunk data shows the NBT form.
+setblock 6 101 -2 minecraft:spawner{SpawnData:{entity:{id:"minecraft:falling_block",BlockState:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}}}
+setblock 7 101 -2 minecraft:spawner{SpawnData:{entity:{id:"minecraft:falling_block",BlockState:{id:"minecraft:sand"}}}}
+JOIN
+op Bot
+advancement grant Bot everything
+# The server log shows the NBT form of a block state in entity data.
+summon minecraft:block_display 8 110 8 {Tags:["stairs"],block_state:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}
+summon minecraft:block_display 9 110 9 {Tags:["sand"],block_state:{id:"minecraft:sand"}}
+summon minecraft:enderman 10 101 10 {Tags:["carrier"],NoAI:1b,carriedBlockState:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}
+data get entity @e[tag=stairs,limit=1] block_state
+data get entity @e[tag=sand,limit=1] block_state
+data get entity @e[tag=carrier,limit=1] carriedBlockState
+tp Bot 0.5 101 0.5
+gamemode survival Bot
+recipe give Bot *
+summon minecraft:chicken 3 101 -5
+summon minecraft:villager -3 101 -5
+WAIT 9
+summon minecraft:cushion -0.5 101 -1.5 {color:"red"}
+# The box of the cushion: each test passes while the box of the selector meets it.
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.0625,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.125,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.1875,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.25,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.3125,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.375,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.4375,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-1,y=101.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.4375,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.375,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.3125,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.25,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.1875,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.125,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=-0.0625,y=100.5,z=-2,dx=0,dy=0,dz=0]
+execute if entity @e[type=minecraft:cushion,x=0.0,y=100.5,z=-2,dx=0,dy=0,dz=0]
+setblock 5 101 3 minecraft:redstone_block
+summon minecraft:splash_potion 4 103 2 {Item:{id:"minecraft:splash_potion",components:{"minecraft:potion_contents":{potion:"minecraft:swiftness"}}},Motion:[0.0,-0.5,0.0]}
+summon minecraft:falling_block 4 106 -1 {BlockState:{id:"minecraft:sand"}}
+summon minecraft:enderman -4 101 4
+setblock -4 101 4 minecraft:water
+particle minecraft:flame 0 102 0 1 1 1 0.5 10 force
+particle minecraft:flame 0 102 0 1 0 0 0.5 0 force
+summon minecraft:tnt -6 101 -6 {fuse:1}
+WAIT 8
+execute in minecraft:the_nether run tp Bot 0 100 0
+WAIT 4

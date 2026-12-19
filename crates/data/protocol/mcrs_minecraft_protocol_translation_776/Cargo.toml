@@ -1,0 +1,32 @@
+[package]
+name = "mcrs_minecraft_protocol_translation_776"
+description = "The translation hop between protocol 777 and protocol 776 of Minecraft: Java Edition: the rules of each changed packet in both directions, configuration, chunks, commands, entities, particles, item stacks and the data of the hop"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_predicate_key.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_translation_core.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_recipe_key.workspace = true
+mcrs_minecraft_resource.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_protocol_layout.workspace = true
+mcrs_minecraft_protocol_translation = { workspace = true, features = ["oldest-776"] }
+mcrs_test_alloc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

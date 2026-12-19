@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod historical_shapes;
 mod holds;
 mod name_lookup;
 mod name_table;
@@ -10,12 +11,14 @@ mod shape_error;
 mod shape_table;
 pub mod shapes;
 mod shapes_772;
-mod shapes_777;
 mod tape;
 mod value_ref;
 mod wire_check;
 mod wire_sink;
 
+pub use historical_shapes::SHAPES_775;
+pub use historical_shapes::SHAPES_776;
+pub use historical_shapes::SHAPES_777;
 pub use holds::Holds;
 pub use holds::NoComponents;
 pub use holds::Typed;
@@ -30,7 +33,6 @@ pub use shape_error::ShapeError;
 pub use shape_error::ShapeFault;
 pub use shape_table::ShapeTable;
 pub use shapes_772::SHAPES_772;
-pub use shapes_777::SHAPES_777;
 pub use tape::TextTape;
 pub use value_ref::Bounds;
 pub use value_ref::Elements;

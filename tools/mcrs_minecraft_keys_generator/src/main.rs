@@ -55,11 +55,10 @@ fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, KeysError> {
         &names,
         dirs,
     )?;
-    for protocol in mcrs_minecraft_keys_generator::historical_protocols(root, dirs)? {
-        mcrs_minecraft_keys_generator::add_historical_file(
-            &mut files, root, &native, protocol, dirs,
-        )?;
-    }
+    let protocols = mcrs_minecraft_keys_generator::historical_protocols(root, dirs)?;
+    mcrs_minecraft_keys_generator::add_historical_file(
+        &mut files, root, &native, &protocols, dirs,
+    )?;
     let appended = [
         AppendedImpl {
             registry: potions::POTION,

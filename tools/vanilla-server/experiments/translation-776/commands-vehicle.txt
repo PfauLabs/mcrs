@@ -1,0 +1,10 @@
+# Console lines for run.sh with actions-vehicle-776.txt or actions-vehicle-777.txt, for 26.2 and
+# 26.3. The bot rides a boat and moves it 40 blocks in one packet. The server puts the boat back
+# with a clientbound move_vehicle.
+forceload add -16 -16 16 48
+fill -8 100 -8 8 100 48 minecraft:stone
+fill -8 101 -8 8 110 48 minecraft:air
+summon minecraft:oak_boat -2 101 0.5
+WAIT 3
+JOIN
+tp Bot 0.5 101 0.5

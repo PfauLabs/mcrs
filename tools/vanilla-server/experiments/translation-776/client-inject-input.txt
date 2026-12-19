@@ -1,0 +1,13 @@
+auto 300
+0 none 0 30
+28 particles
+chat 30 /particle minecraft:end_rod 0.5 103 0.5 1 0 0 0.1 0
+34 none
+58 particles
+chat 60 parts
+64 none
+chat 90 chats
+chat 120 entities
+chat 160 /say still here
+chat 200 bad
+260 leave

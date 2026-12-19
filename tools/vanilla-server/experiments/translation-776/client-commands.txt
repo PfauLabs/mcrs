@@ -1,0 +1,11 @@
+# Console lines for run.sh with CLIENT_INPUT=client-input.txt, for 26.2 and 26.3.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 0 101 2 minecraft:obsidian
+setblock 2 101 0 minecraft:oak_sign[rotation=12]
+summon minecraft:pig 0.5 101 -1.5 {NoAI:1b,Invulnerable:1b}
+summon minecraft:oak_boat -2 101 0.5
+JOIN
+op @a
+tp @a 0.5 101 0.5 0 30

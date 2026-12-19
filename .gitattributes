@@ -6,6 +6,8 @@ assets/mcrs/registry_definition/** linguist-generated
 assets/mcrs/protocol_translation/** linguist-generated
 crates/wire/mcrs_minecraft_protocol/generated/** linguist-generated
 crates/data/protocol/mcrs_minecraft_protocol_translation_core/generated/** linguist-generated
+crates/data/protocol/mcrs_minecraft_protocol_translation_775/generated/** linguist-generated
+crates/data/protocol/mcrs_minecraft_protocol_translation_776/generated/** linguist-generated
 crates/data/protocol/mcrs_minecraft_protocol_translation_777/generated/** linguist-generated
 crates/data/stack/mcrs_minecraft_item_shape/generated/** linguist-generated
 crates/**/src/*_keys.rs linguist-generated

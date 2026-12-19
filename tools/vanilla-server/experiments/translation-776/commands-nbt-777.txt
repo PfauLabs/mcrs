@@ -1,0 +1,20 @@
+# Console lines for run.sh with protocol 777 and no bot. The server log shows the NBT form of a
+# block state in each field of an entity or a block entity that holds one.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+summon minecraft:falling_block 2 105 2 {NoGravity:1b,Time:-10000,BlockState:{Name:"minecraft:sand"}}
+summon minecraft:minecart 3 101 3 {Tags:["cart"],DisplayState:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}
+summon minecraft:tnt 4 101 4 {Tags:["tnt"],fuse:400,block_state:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}
+summon minecraft:arrow 5 101 5 {Tags:["arrow"],NoGravity:1b,inBlockState:{id:"minecraft:oak_stairs",properties:{facing:"east",half:"bottom",shape:"straight",waterlogged:"false"}}}
+data get entity @e[tag=cart,limit=1] DisplayState
+data get entity @e[tag=tnt,limit=1] block_state
+data get entity @e[tag=arrow,limit=1] inBlockState
+tick freeze
+setblock 6 101 6 minecraft:piston[facing=up]
+setblock 6 102 6 minecraft:oak_stairs[facing=east]
+setblock 7 101 6 minecraft:redstone_block
+tick step 2
+WAIT 1
+data get block 6 103 6 blockState
+data get block 6 102 6 blockState

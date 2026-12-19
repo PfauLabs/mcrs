@@ -1,0 +1,17 @@
+forceload add -16 -16 16 16
+fill -12 100 -12 12 100 12 minecraft:stone
+fill -12 101 -12 12 110 12 minecraft:air
+JOIN
+tp Bot 0 101 0
+WAIT 2
+summon minecraft:cat -8 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,variant:"minecraft:tabby",sound_variant:"minecraft:royal",Owner:[I;1,2,3,4]}
+summon minecraft:wolf -6 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,sound_variant:"minecraft:big",Owner:[I;1,2,3,4]}
+summon minecraft:cow -4 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,sound_variant:"minecraft:moody"}
+summon minecraft:pig -2 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,sound_variant:"minecraft:big"}
+summon minecraft:chicken 0 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,sound_variant:"minecraft:picky"}
+summon minecraft:zombie_nautilus 2 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,variant:"minecraft:warm"}
+summon minecraft:fox 4 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,Trusted:[[I;1,2,3,4]]}
+summon minecraft:block_display 6 101 4 {transformation:{translation:[0f,0f,0f],scale:[1f,1f,1f],left_rotation:[0f,0f,0.7071f,0.7071f],right_rotation:[0f,0.7071f,0f,0.7071f]}}
+summon minecraft:mannequin 8 101 4 {NoAI:1b,NoGravity:1b,Silent:1b,profile:{name:"Alex"}}
+setblock -8 106 8 minecraft:sand
+setblock 8 106 8 minecraft:red_sand

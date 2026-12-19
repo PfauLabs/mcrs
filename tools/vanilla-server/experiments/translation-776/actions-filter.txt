@@ -1,0 +1,2 @@
+1 client_information 05656e5f75730a00017f01010100  # text filtering on
+3 chat 0568656c6c6f000003bb2cc3d8000000000000000001000000000001  # "hello", no signature

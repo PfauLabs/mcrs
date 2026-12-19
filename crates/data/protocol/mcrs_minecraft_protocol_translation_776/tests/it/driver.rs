@@ -1,0 +1,104 @@
+use std::collections::BTreeMap;
+
+use mcrs_minecraft_protocol::bytes::BytesMut;
+use mcrs_minecraft_protocol::frame::Translated;
+use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
+use mcrs_minecraft_protocol_translation::{Hop, down, session_down};
+use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
+use mcrs_minecraft_protocol_translation_core::{SessionState, Settings, TranslateError};
+
+pub type Packet = (i32, Vec<u8>);
+
+pub fn id(protocol: i32, registry: &str, key: &str) -> i32 {
+    let path = format!(
+        "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
+        env!("MCRS_WORKSPACE_ROOT")
+    );
+    let registries: BTreeMap<String, Vec<String>> =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let at = registries[registry].iter().position(|other| other == key);
+    i32::try_from(at.unwrap()).unwrap()
+}
+
+pub fn packet(id: i32, body: &impl Encode) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    VarInt(id).encode(&mut bytes).unwrap();
+    body.encode(&mut bytes).unwrap();
+    bytes
+}
+
+pub fn bare(id: i32) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    VarInt(id).encode(&mut bytes).unwrap();
+    bytes
+}
+
+pub struct Driver {
+    queue: SessionState,
+    writer: SessionState,
+}
+
+impl Driver {
+    pub fn configuration() -> Self {
+        let session = || Hop::V776.session(Settings::default()).unwrap();
+        let mut driver = Self {
+            queue: session(),
+            writer: session(),
+        };
+        driver
+            .send(&bare(v777::login_clientbound::LOGIN_FINISHED))
+            .unwrap();
+        driver
+    }
+
+    pub fn play() -> Self {
+        let mut driver = Self::configuration();
+        driver
+            .send(&bare(v778::configuration_clientbound::FINISH_CONFIGURATION))
+            .unwrap();
+        driver
+    }
+
+    pub fn pruned(&self) -> u64 {
+        self.queue.counters.pruned + self.writer.counters.pruned
+    }
+
+    pub fn send(&mut self, packet: &[u8]) -> Result<Vec<Packet>, TranslateError> {
+        let route = Hop::V776.route();
+        let mut queued = BytesMut::new();
+        let packets = match down(route, &mut self.queue, packet, &mut queued)? {
+            Translated::Unchanged => vec![packet.to_vec()],
+            Translated::Written => split_records(&queued),
+        };
+        let mut sent = Vec::new();
+        for packet in packets {
+            let mut records = BytesMut::new();
+            match session_down(route, &mut self.writer, &packet, &mut records)? {
+                Translated::Unchanged => sent.push(split(&packet)),
+                Translated::Written => {
+                    sent.extend(split_records(&records).iter().map(|packet| split(packet)));
+                }
+            }
+        }
+        Ok(sent)
+    }
+}
+
+fn split(packet: &[u8]) -> Packet {
+    let mut body = packet;
+    let id = VarInt::decode(&mut body).unwrap().0;
+    (id, body.to_vec())
+}
+
+fn split_records(records: &[u8]) -> Vec<Vec<u8>> {
+    let mut rest = records;
+    let mut packets = Vec::new();
+    while let Some((length, tail)) = rest.split_first_chunk::<4>() {
+        let (packet, tail) = tail
+            .split_at_checked(usize::try_from(u32::from_be_bytes(*length)).unwrap())
+            .unwrap();
+        packets.push(packet.to_vec());
+        rest = tail;
+    }
+    packets
+}

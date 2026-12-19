@@ -10147,6 +10147,7 @@ dependencies = [
  "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_wire",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_core",
  "serde_json",
 ]
@@ -10174,14 +10175,61 @@ dependencies = [
 name = "mcrs_minecraft_protocol_translation"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_775",
+ "mcrs_minecraft_protocol_translation_776",
  "mcrs_minecraft_protocol_translation_777",
  "mcrs_minecraft_protocol_translation_core",
  "mcrs_test_alloc",
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_775"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_predicate_key",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_776",
+ "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_snbt",
+ "mcrs_voxel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_776"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_predicate_key",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_field",
+ "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_recipe_key",
+ "mcrs_minecraft_resource",
+ "mcrs_test_alloc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

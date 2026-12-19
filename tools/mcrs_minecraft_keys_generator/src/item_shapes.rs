@@ -115,14 +115,17 @@ pub fn add_historical_file(
     files: &mut Files,
     root: &Path,
     native: &str,
-    protocol: u32,
+    protocols: &[u32],
     dirs: &CrateDirs,
 ) -> Result<(), KeysError> {
-    let file = crate::parse(&historical_text(root, native, protocol)?)?;
-    let report = read_report(root, protocol)?;
-    let text = shapes_file(&file, &report, Table::Historical { protocol })?;
-    let path = dirs.file(SHAPE_CRATE, &format!("generated/shapes_{protocol}.rs"))?;
-    files.insert(path, text);
+    let mut tables = Vec::with_capacity(protocols.len());
+    for &protocol in protocols.iter().rev() {
+        let file = crate::parse(&historical_text(root, native, protocol)?)?;
+        let report = read_report(root, protocol)?;
+        tables.push(shapes_file(&file, &report, Table::Historical { protocol })?);
+    }
+    let path = dirs.file(SHAPE_CRATE, "generated/historical_shapes.rs")?;
+    files.insert(path, shapes_file::historical_file(&tables));
     Ok(())
 }
 

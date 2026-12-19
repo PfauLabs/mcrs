@@ -1,0 +1,2 @@
+text-filtering-version=0
+text-filtering-config={"apiServer":"http://127.0.0.1:25641","apiKey":"stub"}

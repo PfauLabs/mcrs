@@ -1,0 +1,225 @@
+"""A scripted offline client for a vanilla server of protocol 776 or 777.
+
+The client joins, answers the packets that keep a session open, sends the packets of an action
+file and writes every packet of both directions to a file in the capture format of
+tools/mcrs_minecraft_client_recorder/README.md.
+
+usage: python3 -I bot.py PORT PROTOCOL PACKETS_JSON OUT_CAP NAME SECONDS [ACTIONS] [--known-packs]
+
+PACKETS_JSON is assets/mcrs/protocol_translation/<protocol>/packets.json. Each line of ACTIONS is
+"<seconds after the login packet> <play packet name> <body as hex>". A word "@<n>" of the body
+stands for the VarInt id of the last entity of the entity type id <n> that the client saw in
+add_entity. With --known-packs the client
+says that it knows each pack that the server offers. Without it, the client knows no pack, and the
+server sends the full body of each registry entry.
+"""
+import json
+import socket
+import struct
+import sys
+import time
+import uuid
+import zlib
+
+HANDSHAKE, LOGIN, CONFIGURATION, PLAY = 0, 2, 3, 4
+
+
+def varint(value):
+    value &= 0xFFFFFFFF
+    out = bytearray()
+    while True:
+        byte = value & 0x7F
+        value >>= 7
+        if value:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            return bytes(out)
+
+
+def read_varint(data, pos):
+    result = shift = 0
+    while True:
+        byte = data[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        shift += 7
+        if not byte & 0x80:
+            if result & 0x80000000:
+                result -= 1 << 32
+            return result, pos
+
+
+def string(text):
+    raw = text.encode()
+    return varint(len(raw)) + raw
+
+
+class Bot:
+    def __init__(self, port, protocol, packets, out, name, accept_code_of_conduct=True):
+        self.protocol = protocol
+        self.packets = packets
+        self.name = name
+        self.accept_code_of_conduct = accept_code_of_conduct
+        self.sock = socket.create_connection(("127.0.0.1", port))
+        self.sock.settimeout(0.05)
+        self.buffer = b""
+        self.threshold = -1
+        self.state = HANDSHAKE
+        self.start = time.monotonic()
+        self.out = open(out, "wb")
+        self.out.write(b"MCRSCAP\x01")
+        self.play_start = None
+        self.loaded = False
+        self.entities = {}
+
+    def record(self, direction, packet):
+        micros = int((time.monotonic() - self.start) * 1e6)
+        proto = 0 if self.state == HANDSHAKE and direction == 0 else self.protocol
+        self.out.write(struct.pack(">QBBII", micros, direction, self.state, proto, len(packet)) + packet)
+
+    def packet_id(self, direction, name):
+        state = {LOGIN: "login", CONFIGURATION: "configuration", PLAY: "play", HANDSHAKE: "handshake"}[self.state]
+        return self.packets[state + "/" + direction].index("minecraft:" + name)
+
+    def send(self, name, body=b""):
+        packet = varint(self.packet_id("serverbound", name)) + body
+        self.record(0, packet)
+        if self.threshold >= 0:
+            if len(packet) >= self.threshold:
+                packet = varint(len(packet)) + zlib.compress(packet)
+            else:
+                packet = varint(0) + packet
+        self.sock.sendall(varint(len(packet)) + packet)
+
+    def receive(self):
+        try:
+            chunk = self.sock.recv(1 << 20)
+        except socket.timeout:
+            chunk = None
+        if chunk == b"":
+            raise EOFError
+        if chunk:
+            self.buffer += chunk
+        packets = []
+        while True:
+            try:
+                length, pos = read_varint(self.buffer, 0)
+            except IndexError:
+                break
+            if len(self.buffer) < pos + length:
+                break
+            frame = self.buffer[pos : pos + length]
+            self.buffer = self.buffer[pos + length :]
+            if self.threshold >= 0:
+                size, p = read_varint(frame, 0)
+                frame = zlib.decompress(frame[p:]) if size else frame[p:]
+            packets.append(frame)
+        return packets
+
+    def name_of(self, packet):
+        pid, pos = read_varint(packet, 0)
+        state = {LOGIN: "login", CONFIGURATION: "configuration", PLAY: "play"}[self.state]
+        return self.packets[state + "/clientbound"][pid][len("minecraft:") :], packet[pos:]
+
+    def handle(self, packet, known_packs):
+        name, body = self.name_of(packet)
+        if self.state == LOGIN:
+            if name == "login_compression":
+                self.threshold = read_varint(body, 0)[0]
+            elif name == "custom_query":
+                tx = read_varint(body, 0)[0]
+                self.send("custom_query_answer", varint(tx) + b"\x00")
+            elif name == "login_finished":
+                self.send("login_acknowledged")
+                self.state = CONFIGURATION
+            elif name == "login_disconnect":
+                raise EOFError
+        elif self.state == CONFIGURATION:
+            if name == "select_known_packs":
+                self.send("select_known_packs", body if known_packs else varint(0))
+            elif name == "keep_alive":
+                self.send("keep_alive", body)
+            elif name == "ping":
+                self.send("pong", body)
+            elif name == "resource_pack_push":
+                self.send("resource_pack", body[:16] + varint(1))
+            elif name == "code_of_conduct":
+                if self.accept_code_of_conduct:
+                    self.send("accept_code_of_conduct")
+            elif name == "finish_configuration":
+                self.send("finish_configuration")
+                self.state = PLAY
+            elif name == "disconnect":
+                raise EOFError
+        else:
+            if name == "login":
+                self.play_start = time.monotonic()
+            elif name == "add_entity":
+                entity, pos = read_varint(body, 0)
+                self.entities[read_varint(body, pos + 16)[0]] = entity
+            elif name == "keep_alive":
+                self.send("keep_alive", body)
+            elif name == "ping":
+                self.send("pong", body)
+            elif name == "player_position":
+                tid, pos = read_varint(body, 0)
+                x, y, z, _, _, _, yaw, pitch = struct.unpack_from(">ddddddff", body, pos)
+                if self.protocol >= 777:
+                    self.send("accept_teleportation", varint(tid) + struct.pack(">dddff", x, y, z, yaw, pitch))
+                else:
+                    self.send("accept_teleportation", varint(tid))
+                    self.send("move_player_pos_rot", struct.pack(">dddffB", x, y, z, yaw, pitch, 1))
+                if not self.loaded:
+                    self.loaded = True
+                    self.send("player_loaded")
+            elif name == "chunk_batch_finished":
+                self.send("chunk_batch_received", struct.pack(">f", 20.0))
+            elif name == "disconnect":
+                raise EOFError
+
+    def run(self, seconds, actions, known_packs):
+        self.send("intention", varint(self.protocol) + string("localhost") + struct.pack(">H", 25565) + varint(2))
+        self.state = LOGIN
+        offline = uuid.uuid3(uuid.NAMESPACE_DNS, "OfflinePlayer:" + self.name).bytes
+        self.send("hello", string(self.name) + offline)
+        pending = list(actions)
+        try:
+            while True:
+                for packet in self.receive():
+                    self.record(1, packet)
+                    self.handle(packet, known_packs)
+                if self.play_start is not None:
+                    elapsed = time.monotonic() - self.play_start
+                    while pending and pending[0][0] <= elapsed and self.loaded:
+                        _, name, words = pending.pop(0)
+                        self.send(name, b"".join(
+                            varint(self.entities.get(int(w[1:]), 0)) if w.startswith("@") else bytes.fromhex(w)
+                            for w in words))
+                    if elapsed > seconds:
+                        break
+                if self.play_start is None and time.monotonic() - self.start > seconds:
+                    break
+        except EOFError:
+            pass
+        self.out.close()
+        self.sock.close()
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    known_packs = "--known-packs" in sys.argv
+    accept = "--no-accept" not in sys.argv
+    port, protocol, packets, out, name, seconds = args[:6]
+    actions = []
+    if len(args) > 6:
+        for line in open(args[6]):
+            line = line.split("#", 1)[0].split()
+            if line:
+                actions.append((float(line[0]), line[1], line[2:]))
+        actions.sort(key=lambda a: a[0])
+    Bot(int(port), int(protocol), json.load(open(packets)), out, name, accept).run(float(seconds), actions, known_packs)
+
+
+if __name__ == "__main__":
+    main()

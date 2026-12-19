@@ -1,0 +1,5 @@
+# Bot actions for protocol 776 and 777, with commands-events.txt.
+10 use_item 000200000000c1f00000  # eat the chorus fruit: the server teleports the bot after 32 ticks
+14 chat_command 056d65206869  # the command "me hi": disguised_chat to each player
+16 set_carried_item 0001  # select the written book
+17 use_item 000300000000c1f00000  # open the book: open_book

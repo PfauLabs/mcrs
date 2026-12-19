@@ -1,0 +1,7 @@
+auto 300
+0 none 0 45
+40 use 0 45
+42 none
+200 forward 0 45
+240 none
+300 leave

@@ -1,0 +1,17 @@
+auto 600
+0 none 0 30
+chat 10 /gamemode survival
+chat 20 /item replace entity @s hotbar.0 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:snow",count:16,components:{"minecraft:max_stack_size":16}}]]
+chat 30 /item replace entity @s hotbar.1 with minecraft:snow 64
+chat 40 /item replace entity @s hotbar.2 with minecraft:bundle[minecraft:bundle_contents=[{id:"minecraft:snow",count:16}]]
+chat 50 /item replace entity @s hotbar.3 with minecraft:snow 64
+70 inventory
+80 click:37
+90 click:36
+100 click:37
+110 click:39
+120 click:38
+130 click:39
+150 close
+chat 170 /data get entity @s Inventory
+200 leave

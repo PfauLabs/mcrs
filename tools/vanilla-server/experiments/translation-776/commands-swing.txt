@@ -1,0 +1,18 @@
+# Console lines for run.sh with actions-swing-776.txt or actions-swing-777.txt, for 26.2 and 26.3.
+# A second bot "Obs" of bot.py joins before the line JOIN and records what other players see.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+time set night
+setblock 2 101 2 minecraft:red_bed[part=foot,facing=south]
+setblock 2 101 3 minecraft:red_bed[part=head,facing=south]
+summon minecraft:pig 0.5 101 -1.5 {NoAI:1b,Health:1000f,attributes:[{id:"minecraft:max_health",base:1000.0d}]}
+summon minecraft:oak_boat -2 101 0.5
+WAIT 15
+JOIN
+tp Bot 0.5 101 0.5
+item replace entity Bot hotbar.0 with minecraft:dirt 64
+item replace entity Bot hotbar.1 with minecraft:snowball 16
+item replace entity Bot hotbar.2 with minecraft:diamond_sword[minecraft:enchantments={"minecraft:sharpness":5}]
+WAIT 24
+tp Bot 0.5 104 0.5

@@ -13,15 +13,20 @@ workspace = true
 [features]
 default = []
 oldest-777 = ["dep:mcrs_minecraft_protocol_translation_777"]
+oldest-776 = ["oldest-777", "dep:mcrs_minecraft_protocol_translation_776"]
+oldest-775 = ["oldest-776", "dep:mcrs_minecraft_protocol_translation_775"]
 
 [dependencies]
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_translation_775 = { workspace = true, optional = true }
+mcrs_minecraft_protocol_translation_776 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_777 = { workspace = true, optional = true }
 mcrs_minecraft_protocol_translation_core.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_protocol_translation = { path = ".", features = ["oldest-777"] }
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_protocol_translation = { path = ".", features = ["oldest-775"] }
 mcrs_test_alloc.workspace = true
 serde.workspace = true
 serde_json.workspace = true

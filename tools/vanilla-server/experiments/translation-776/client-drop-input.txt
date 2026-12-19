@@ -1,0 +1,7 @@
+auto 300
+0 none 0 30
+chat 20 /item replace entity @s weapon.mainhand with minecraft:dirt 16
+40 drop 0 30
+41 none
+chat 60 hello
+140 leave

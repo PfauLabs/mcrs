@@ -1,0 +1,4 @@
+# Bot actions for protocol 777, with commands-particles.txt. The bot stands at 0.5 101 0.5 in
+# creative mode and faces the mooshroom.
+8 interact @87 000000  # feed a dandelion: effect particles
+10 interact @87 000000  # feed again: smoke particles

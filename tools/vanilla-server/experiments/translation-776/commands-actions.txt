@@ -1,0 +1,12 @@
+# Console lines for run.sh with actions-actions-776.txt or actions-actions-777.txt, for 26.2 and
+# 26.3. The bot holds 16 dirt and 8 stone, drops items, swaps its hands and aborts a dig.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 2 101 0 minecraft:dirt
+WAIT 3
+JOIN
+tp Bot 0.5 101 0.5
+gamemode survival Bot
+item replace entity Bot hotbar.0 with minecraft:dirt 16
+item replace entity Bot hotbar.1 with minecraft:stone 8

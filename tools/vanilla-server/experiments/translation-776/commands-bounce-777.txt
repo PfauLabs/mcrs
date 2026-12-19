@@ -1,0 +1,14 @@
+# Console lines for run.sh with protocol 777. An armor stand falls on the substitute pair of
+# TR776-SUB-002: a shelf mushroom in 26.3, a cocoa pod in 26.2. The bot records its moves.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 0 102 1 minecraft:stone
+setblock 0 102 0 minecraft:shelf_mushroom[facing=north]
+WAIT 5
+JOIN
+tp Bot 3 101 3
+WAIT 3
+summon minecraft:armor_stand 0.5 106 0.7
+WAIT 6
+data get entity @e[type=minecraft:armor_stand,limit=1] Pos

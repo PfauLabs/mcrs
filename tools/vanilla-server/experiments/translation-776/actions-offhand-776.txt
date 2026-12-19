@@ -1,0 +1,4 @@
+# Bot actions for protocol 776, with commands-offhand.txt.
+8 use_item 010200000000c1f00000  # throw a snowball from the off hand
+8.01 swing 01
+11 swing 01  # a swing of the off hand alone

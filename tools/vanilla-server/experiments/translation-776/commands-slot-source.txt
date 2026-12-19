@@ -1,0 +1,13 @@
+# Console lines for run.sh with DATAPACK=pack-slot-source, for 26.2 and 26.3. A chest holds stone
+# in its first slot. Each test reads a slot source as a slot range, an id or an inline value.
+forceload add -16 -16 16 16
+datapack list
+setblock 0 101 0 minecraft:chest
+item replace block 0 101 0 container.0 with minecraft:stone
+execute if items block 0 101 0 container.0 *
+execute if items block 0 101 0 container.* *
+execute if items block 0 101 0 container.1 *
+execute if items block 0 101 0 test:first *
+execute if items block 0 101 0 test:missing *
+execute if items block 0 101 0 {type:"minecraft:slot_range",slots:"container.0"} *
+execute if items block 0 101 0 {type:"minecraft:slot_range",slots:"container.1"} *

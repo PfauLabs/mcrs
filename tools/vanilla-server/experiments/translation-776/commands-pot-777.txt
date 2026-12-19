@@ -1,0 +1,22 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 0 101 3 minecraft:decorated_pot[cracked=true]{sherds:{back:{id:"minecraft:angler_pottery_sherd"}}}
+setblock 2 101 3 minecraft:decorated_pot[cracked=true]{sherds:{back:{id:"minecraft:angler_pottery_sherd"},left:{id:"minecraft:brick"},right:{id:"minecraft:brick"},front:{id:"minecraft:brick"}}}
+setblock 4 101 3 minecraft:decorated_pot{sherds:{back:{id:"minecraft:angler_pottery_sherd"}}}
+setblock 6 101 3 minecraft:decorated_pot[cracked=true]{sherds:{back:"minecraft:angler_pottery_sherd",front:{id:"minecraft:arms_up_pottery_sherd",count:1}}}
+setblock 0 101 -3 minecraft:chest
+setblock 2 101 -3 minecraft:chest
+setblock 4 101 -3 minecraft:chest
+setblock 6 101 -3 minecraft:chest
+data get block 0 101 3 sherds
+data get block 2 101 3 sherds
+data get block 6 101 3 sherds
+loot insert 0 101 -3 mine 0 101 3 minecraft:stone_pickaxe
+loot insert 2 101 -3 mine 2 101 3 minecraft:stone_pickaxe
+loot insert 4 101 -3 mine 4 101 3 minecraft:stone_pickaxe
+loot insert 6 101 -3 mine 6 101 3 minecraft:stone_pickaxe
+data get block 0 101 -3 Items
+data get block 2 101 -3 Items
+data get block 4 101 -3 Items
+data get block 6 101 -3 Items

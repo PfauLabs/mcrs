@@ -1,0 +1,38 @@
+auto 640
+0 none 0 30
+chat 20 /tp @s 0.5 101 0.5 0 30
+chat 40 /tp @s 0.5 101 0.5 180 30
+60 attack 180 30
+62 none
+chat 80 /item replace entity @s weapon.mainhand with minecraft:dirt 64
+chat 90 /tp @s 0.5 101 0.5 0 60
+100 use 0 60
+102 none
+chat 120 /item replace entity @s weapon.mainhand with minecraft:snowball 16
+chat 130 /tp @s 0.5 101 0.5 0 -30
+140 use 0 -30
+142 none
+chat 160 /gamemode survival
+chat 165 /item replace entity @s weapon.mainhand with minecraft:air
+chat 170 /tp @s 0.5 101 0.5 0 60
+180 attack 0 60
+230 none
+250 attack 0 35
+275 attack 0 18
+300 none
+chat 320 /tp @s 0.5 101 0.5 -90 25
+340 use -90 25
+342 none
+370 close
+chat 390 /tp @s 4.5 101 0.5 90 25
+410 use 90 25
+412 none
+440 close
+chat 460 /tp @s 0.5 101 0.5 90 33
+480 use 90 33
+482 none
+500 forward
+540 none
+560 shift
+570 none
+600 leave

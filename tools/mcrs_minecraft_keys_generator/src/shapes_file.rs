@@ -20,6 +20,20 @@ use crate::shape_file::{
 const COMPONENT_KEY: &str = "data_component_type";
 const PREDICATE_KEY: &str = "data_component_predicate_type";
 const NAME_MAX: u32 = 32767;
+const WALK: &str = "const fn walk(node: u16) -> Root {\n    \
+     Root { node: NodeId(node), wire: WireRead::Walk, equality: Equality::Walk }\n}\n\n";
+const HISTORICAL_IMPORTS: &str = "use crate::{ArrayForm, CharRange, Equality, Field, FieldDefault, \
+     FloatRange, InlineForm, IntForm, NameTable, NbtForm, NodeId, Number, OutOfRange, Root, \
+     Roots, Shape, ShapeTable, Single, Tag, Wire, WireRead, Word};\n\n";
+
+pub(crate) fn historical_file(tables: &[String]) -> String {
+    if tables.is_empty() {
+        return String::new();
+    }
+    let mut out = format!("{HISTORICAL_IMPORTS}{WALK}");
+    out.push_str(&tables.join("\n"));
+    out
+}
 
 struct Lowering<'f> {
     file: &'f ShapeFile,
@@ -137,29 +151,32 @@ fn render(
              IntForm, NbtForm, NodeId, Number, OutOfRange, Root, RootId, Roots, Shape, Single, Tag, Wire, WireRead, Word};\n\
              use crate::shape_table::ShapeTable;\n\n",
         ),
-        Table::Historical { .. } => String::from(
-            "use crate::{ArrayForm, CharRange, Equality, Field, FieldDefault, \
-             FloatRange, InlineForm, IntForm, NameTable, NbtForm, NodeId, Number, OutOfRange, Root, \
-             Roots, Shape, ShapeTable, Single, Tag, Wire, WireRead, Word};\n\n",
-        ),
+        Table::Historical { .. } => String::new(),
     };
     out.push_str(fields);
     out.push('\n');
-    let _ = writeln!(out, "static NODES: [Shape; {}] = [", nodes.len());
+    let suffix = match table {
+        Table::Native => String::new(),
+        Table::Historical { protocol } => format!("_{protocol}"),
+    };
+    let _ = writeln!(out, "static NODES{suffix}: [Shape; {}] = [", nodes.len());
     for node in nodes {
         let _ = writeln!(out, "    {node},");
     }
     out.push_str("];\n\n");
-    out.push_str(
-        "const fn walk(node: u16) -> Root {\n    \
-         Root { node: NodeId(node), wire: WireRead::Walk, equality: Equality::Walk }\n}\n\n",
-    );
+    if matches!(table, Table::Native) {
+        out.push_str(WALK);
+    }
     match table {
         Table::Native => {
             out.push_str("static COMPONENTS: [Root; DataComponentType::ALL.len()] = [\n");
         }
         Table::Historical { .. } => {
-            let _ = writeln!(out, "static COMPONENTS: [Root; {}] = [", components.len());
+            let _ = writeln!(
+                out,
+                "static COMPONENTS{suffix}: [Root; {}] = [",
+                components.len()
+            );
         }
     }
     for id in components {
@@ -173,7 +190,11 @@ fn render(
             );
         }
         Table::Historical { .. } => {
-            let _ = writeln!(out, "static PREDICATES: [NodeId; {}] = [", predicates.len());
+            let _ = writeln!(
+                out,
+                "static PREDICATES{suffix}: [NodeId; {}] = [",
+                predicates.len()
+            );
         }
     }
     for id in predicates {
@@ -190,7 +211,7 @@ fn render(
         }
         out.push('\n');
     }
-    let _ = writeln!(out, "static NAMED: [NodeId; {}] = [", roots.len());
+    let _ = writeln!(out, "static NAMED{suffix}: [NodeId; {}] = [", roots.len());
     for (_, id) in roots {
         let _ = writeln!(out, "    NodeId({id}),");
     }
@@ -202,7 +223,7 @@ fn render(
         Table::Historical { protocol } => {
             let _ = writeln!(
                 out,
-                "pub static SHAPES_{protocol}: ShapeTable<'static> = ShapeTable::new(&NODES, &COMPONENTS, &PREDICATES, &NAMED);"
+                "pub static SHAPES_{protocol}: ShapeTable<'static> = ShapeTable::new(&NODES{suffix}, &COMPONENTS{suffix}, &PREDICATES{suffix}, &NAMED{suffix});"
             );
         }
     }

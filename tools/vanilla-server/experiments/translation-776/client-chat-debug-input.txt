@@ -1,0 +1,18 @@
+auto 300
+0 none 0 30
+chat 20 /say hello there
+chat 30 hi
+40 open_chat
+41 none
+type 45 /function a
+type 50 b
+60 close
+80 debug
+81 none
+90 debug_fps
+91 none
+160 debug_fps
+161 none
+170 debug
+171 none
+200 leave

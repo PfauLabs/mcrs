@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
-use mcrs_minecraft_item_shape::SHAPES_777;
 use mcrs_minecraft_item_shape::shapes::SHAPES;
+use mcrs_minecraft_item_shape::{SHAPES_776, SHAPES_777};
 use mcrs_minecraft_protocol_layout::LAYOUTS_772;
 use mcrs_minecraft_protocol_layout::LAYOUTS_778;
 use mcrs_minecraft_protocol_layout::LayoutError;
@@ -29,6 +29,18 @@ const COMPONENTS_778: &str = "attribute_modifiers axolotl/variant banner_pattern
     custom_name damage dyed_color enchantment_glint_override enchantments entity_data equippable \
     firework_explosion fireworks food glider item_name lodestone_tracker lore map_decorations \
     map_id max_damage ominous_bottle_amplifier potion_contents profile rarity repair_cost \
+    stored_enchantments suspicious_stew_effects tool tooltip_display tooltip_style trim \
+    tropical_fish/base_color tropical_fish/pattern tropical_fish/pattern_color unbreakable \
+    use_cooldown use_remainder weapon writable_book_content written_book_content";
+
+const COMPONENTS_776: &str = "attribute_modifiers axolotl/variant banner_patterns base_color bees \
+    block_entity_data block_state blocks_attacks bucket_entity_data bundle_contents can_break \
+    can_place_on charged_projectiles consumable container container_loot custom_data \
+    custom_model_data custom_name damage damage_resistant death_protection dyed_color enchantable \
+    enchantment_glint_override enchantments entity_data equippable firework_explosion fireworks \
+    food glider instrument intangible_projectile item_model item_name lock lodestone_tracker lore \
+    map_color map_decorations map_id max_damage note_block_sound ominous_bottle_amplifier \
+    pot_decorations potion_contents profile rarity recipes repair_cost repairable \
     stored_enchantments suspicious_stew_effects tool tooltip_display tooltip_style trim \
     tropical_fish/base_color tropical_fish/pattern tropical_fish/pattern_color unbreakable \
     use_cooldown use_remainder weapon writable_book_content written_book_content";
@@ -135,12 +147,17 @@ fn decode(protocol: i32, layouts: &Layouts) -> Decoded {
 
 #[test]
 fn every_item_stack_of_a_session_decodes_with_the_component_shapes_of_its_version() {
+    let layouts_776 = Layouts {
+        stacks: SHAPES_776,
+        tables: LAYOUTS_778.tables,
+    };
     let layouts_777 = Layouts {
         stacks: SHAPES_777,
         tables: LAYOUTS_778.tables,
     };
     for (protocol, layouts, expected) in [
         (772, &LAYOUTS_772, COMPONENTS_772),
+        (776, &layouts_776, COMPONENTS_776),
         (777, &layouts_777, COMPONENTS_777),
         (778, &LAYOUTS_778, COMPONENTS_778),
     ] {
@@ -159,4 +176,9 @@ fn the_component_shapes_of_another_version_reject_the_stacks_of_a_session() {
         tables: LAYOUTS_772.tables,
     };
     assert_ne!(decode(772, &crossed).failures, BTreeMap::new());
+    let newer = Layouts {
+        stacks: SHAPES_777,
+        tables: LAYOUTS_778.tables,
+    };
+    assert_ne!(decode(776, &newer).failures, BTreeMap::new());
 }

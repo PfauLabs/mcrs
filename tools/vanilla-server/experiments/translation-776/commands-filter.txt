@@ -1,0 +1,5 @@
+# Console lines for run.sh with actions-filter.txt, PROPERTIES=properties-filter.txt and
+# OBSERVER=20, for 26.2 and 26.3. Start filter-stub.py on port 25641 first. The stub filters the
+# characters 1, 2 and 3 of each chat message.
+forceload add -16 -16 16 16
+JOIN

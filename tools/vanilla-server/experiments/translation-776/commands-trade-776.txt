@@ -1,0 +1,19 @@
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+time set night
+setblock 2 101 2 minecraft:red_bed[part=foot,facing=south]
+setblock 2 101 3 minecraft:red_bed[part=head,facing=south]
+setblock -2 101 0 minecraft:barrel[facing=up]
+setblock 1 101 -2 minecraft:white_banner{CustomName:"Base"}
+summon minecraft:villager 0.5 101 2.5 {NoAI:1b,Rotation:[180f,0f],VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3,components:{"minecraft:custom_name":"Coin"}},buyB:{id:"minecraft:paper",count:2},sell:{id:"minecraft:diamond",count:1},maxUses:5,uses:1,xp:2,priceMultiplier:0.05f,demand:0,specialPrice:0,rewardExp:1b},{buy:{id:"minecraft:wheat",count:20},sell:{id:"minecraft:emerald",count:1},maxUses:12,xp:2,priceMultiplier:0.05f}]}}
+WAIT 10
+JOIN
+tp Bot 0.5 101 0.5
+gamemode survival Bot
+item replace entity Bot hotbar.1 with minecraft:map
+item replace entity Bot hotbar.2 with minecraft:filled_map[minecraft:map_id=0,minecraft:map_decorations={m:{type:"minecraft:mansion",x:4.0d,z:-4.0d,rotation:90.0f}}]
+recipe give Bot *
+WAIT 26
+tp Bot 200 101 0.5 90 0
+WAIT 8

@@ -1,0 +1,4 @@
+# Bot actions for protocol 777, with commands-strength.txt.
+8 attack @101  # a hit with the full attack strength
+10 punch  # a punch
+10.05 attack @101  # a hit one tick after the punch

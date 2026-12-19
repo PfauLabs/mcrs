@@ -1,0 +1,14 @@
+# Console lines for run.sh with CLIENT_INPUT=client-cushion-input.txt, for 26.2. An interaction
+# entity has the size of a cushion. The client clicks it, and the console then seats the client on
+# it, as a 26.3 server seats a player on a cushion.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+summon minecraft:interaction 0.5 101 2 {width:1.0f,height:0.25f,response:1b}
+JOIN
+op Recorder
+tp Recorder 0.5 101 0.5 0 45
+WAIT 22
+ride Recorder mount @e[type=minecraft:interaction,limit=1]
+WAIT 3
+data get entity Recorder RootVehicle

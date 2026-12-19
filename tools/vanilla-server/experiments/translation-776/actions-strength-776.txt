@@ -1,0 +1,4 @@
+# Bot actions for protocol 776, with commands-strength.txt.
+8 attack @100  # a hit with the full attack strength
+10 swing 00  # a swing of the main hand
+10.05 attack @100  # a hit one tick after the swing

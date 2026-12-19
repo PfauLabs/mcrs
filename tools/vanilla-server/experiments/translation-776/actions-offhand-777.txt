@@ -1,0 +1,2 @@
+# Bot actions for protocol 777, with commands-offhand.txt.
+8 use_item 010200000000c1f00000  # throw a snowball from the off hand

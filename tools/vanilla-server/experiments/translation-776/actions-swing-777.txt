@@ -1,0 +1,14 @@
+# Bot actions for protocol 777, with commands-swing.txt. The bot stands at 0.5 101 0.5 in creative mode.
+# After each attack, the bot sends punch, as a 26.3 client does. It sends nothing after a use.
+8 use_item_on 000000004000001064013f0000003f8000003f000000000001  # place dirt on the stone at 1 100 1
+9 set_carried_item 0001  # the snowball
+10 use_item 000200000000c1f00000  # throw the snowball
+11 set_carried_item 0002  # the sword with sharpness
+13 attack @101  # a magic critical hit on the pig
+13.01 punch
+18 use_item_on 000000008000002065013f0000003f0ccccd3f000000000003  # sleep in the bed at 2 101 2
+21 player_command 000000  # leave the bed
+23 interact @90 000000  # ride the boat
+29 move_player_pos 3fe00000000000004059f5c28f5c28f63fe000000000000000  # y 103.84, in the air after the teleport
+29.2 attack @101  # a critical hit while the bot falls
+29.21 punch

@@ -1,0 +1,21 @@
+# Console lines for run.sh with actions-events.txt, for 26.2 and 26.3. A splash potion of an
+# instant effect and one of a lasting effect break, a shulker loses its block, and the bot eats a
+# chorus fruit, says a line and opens a written book. The capture shows the level events, the
+# entity events, disguised_chat and open_book of each version. Run it with OBSERVER=30: a level
+# event of a player goes to the other players only.
+forceload add -16 -16 16 16
+fill -8 100 -8 8 100 8 minecraft:stone
+fill -8 101 -8 8 110 8 minecraft:air
+setblock 4 104 -4 minecraft:stone
+summon minecraft:shulker 4 105 -4 {NoAI:0b}
+WAIT 3
+JOIN
+tp Bot 0.5 101 0.5 0 0
+item replace entity Bot hotbar.0 with minecraft:chorus_fruit 4
+item replace entity Bot hotbar.1 with minecraft:written_book[written_book_content={title:"T",author:"A",pages:["p"]}]
+WAIT 2
+summon minecraft:splash_potion 2 103 2 {Item:{id:"minecraft:splash_potion",components:{"minecraft:potion_contents":{potion:"minecraft:healing"}}},Motion:[0.0,-0.5,0.0]}
+WAIT 2
+summon minecraft:splash_potion -2 103 2 {Item:{id:"minecraft:splash_potion",components:{"minecraft:potion_contents":{potion:"minecraft:swiftness"}}},Motion:[0.0,-0.5,0.0]}
+WAIT 2
+setblock 4 104 -4 minecraft:air

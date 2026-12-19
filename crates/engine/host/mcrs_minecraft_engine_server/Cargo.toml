@@ -74,6 +74,8 @@ mcrs_minecraft_nbt_serde.workspace = true
 
 [features]
 oldest-777 = ["mcrs_minecraft_engine_connection/oldest-777"]
+oldest-776 = ["oldest-777", "mcrs_minecraft_engine_connection/oldest-776"]
+oldest-775 = ["oldest-776", "mcrs_minecraft_engine_connection/oldest-775"]
 default = ["client-jar"]
 client-jar = ["dep:mcrs_minecraft_client_jar"]
 world-access = ["mcrs_minecraft_engine_cells/world-access", "mcrs_minecraft_engine_edge/world-access"]
