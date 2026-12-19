@@ -36,6 +36,10 @@ states only what a client of 772, a player or a user of the library can see.
   `translation-claims.md`, section 0.1, defines them.
 - **NPC**: a player entity that no client controls. The hop spawns it on the client of 772 to show
   a mannequin (TR772-EMU-002).
+- **Queue copy**, **writer copy** and **reader copy**: the three copies of the transform of a
+  session (TR772-GEN-004). Each copy has its own state.
+- **Packet of the writer copy**: a clientbound packet that the writer copy handles, and the queue
+  copy does not handle (TR772-GEN-004).
 
 ### 0.2 Provenance and confidence
 
@@ -306,24 +310,60 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 - **Behavior:** each clientbound packet of 773 has one of four rules for 772. The rules are the
   same body, a changed body, an emulation and a counted degradation.
 - **Behavior:** each serverbound packet of 772 has the same body or a changed body. TR772-EMU-001
-  removes one serverbound packet. This is the only exception.
+  ends the session at one serverbound packet, and it sends no packet to the server for it. This is
+  the only exception.
 - **Behavior:** the hop never drops a packet with no count. A counted degradation is the minimum.
   The counters are those of `translation-777.md`, TR777-GEN-004, item "Older hops": a counted
   degradation adds 1 to `dropped` when the hop does not deliver the packet, and 1 to `degraded` in
   each other case. The table "Counted cases" below gives each case of this hop.
-- **Direction of an output:** the down hop writes clientbound packets. The up hop writes only
-  serverbound packets. A rule that answers a serverbound packet with a clientbound packet keeps a
-  state of the session. The down hop then sends the answer with the next clientbound packet that it
-  handles. TR772-EMU-001 is such a rule.
+- **Copies:** the transform of a session runs in three copies. Each copy keeps its own state of the
+  session. No copy reads the state of another copy.
+
+| Copy | Input | Order of the input |
+|------|-------|--------------------|
+| queue copy | each clientbound packet of the server that is not a packet of the writer copy | the order in which the server appends the packets to the connection |
+| writer copy | each packet of the writer copy | the order of the wire |
+| reader copy | each serverbound packet of the client | the order of the client |
+
+- **Facts:** a rule reads a value only in the copy that writes it. Section "Facts between the
+  copies of a transform" of `docs/rfd/0059-versions-and-protocol-compatibility.md` gives the only
+  exceptions: a fact from the queue copy to the writer copy, and a fact from the queue copy to the
+  reader copy. No value goes from the reader copy to another copy. No value goes from the writer
+  copy to the reader copy. No rule of this document uses a fact.
+- **Packets of the writer copy:** the rules of this document need these clientbound packets of
+  PLAY in the writer copy. A hop above can add a packet for its own rules.
+  - `add_entity`, `remove_entities`, `set_entity_data`, `entity_event`, `set_equipment`,
+    `rotate_head`, `move_entity_pos`, `move_entity_pos_rot`, `move_entity_rot`,
+    `entity_position_sync` and `teleport_entity`;
+  - `open_screen`, `horse_screen_open`, `container_close`, `container_set_content`,
+    `container_set_data` and `container_set_slot`;
+  - `bundle_delimiter` and `set_time`.
+- **Each hop:** when one hop of the route handles a packet in its writer copy, each hop of the route
+  handles that packet in its writer copy.
+- **Equipment:** in the writer copy, the rule of `translation-775.md` for the stacks of
+  `set_equipment` reads the ids of the default patches. That value is a fact from the queue copy to
+  the writer copy, by section "Facts between the copies of a transform" of RFD 59.
+- **Other records:** the writer copy also gets each packet that is not a packet of the writer
+  copy, in the form of the client of the session and in the order of the wire. It does not change
+  such a packet. A rule of
+  this hop reads only two facts from these packets: the entity id of the player in `login`, and the
+  change to CONFIGURATION at `start_configuration`. No hop of the route changes these two facts.
+- **Direction of an output:** the queue copy and the writer copy write clientbound packets. The
+  reader copy writes only serverbound packets. No value goes from the reader copy to the other
+  copies, so no rule of this hop answers a serverbound packet with a clientbound packet.
 - **Clock:** no rule of this hop needs a clock.
-- **State of the hop:** for each session, the hop keeps these values. Each value comes from an
-  earlier packet of the session.
-  - the state of the dialog of the rules (TR772-EMU-001);
-  - the kept rotation of the player (TR772-PLAY-004);
-  - the kept type of each entity id (TR772-ENT-006);
-  - for each NPC: its profile, its position, its rotation, the last value of each entity data
-    index and of each equipment slot (TR772-EMU-002);
-  - whether the client has the team of the NPCs (TR772-EMU-003).
+- **State of the hop:** for each session, each copy keeps these values. Each value comes from an
+  earlier packet of the session that the same copy handled.
+
+| Copy | Value | Rule |
+|------|-------|------|
+| queue copy | the kept rotation of the player | TR772-PLAY-004 |
+| writer copy | the kept type of each entity id | TR772-ENT-006 |
+| writer copy | for each NPC: its profile, its position, its rotation, the last value of each entity data index and of each equipment slot | TR772-EMU-002 |
+| writer copy | the held packets of an NPC spawn, and whether a bundle is open | TR772-EMU-002 |
+| writer copy | whether the client has the team of the NPCs | TR772-EMU-003 |
+| reader copy | no value | none |
+
 - **Counted cases:** each row is a case of this document, with its counter and its unit.
 
 | Rule | Case | Counter | Unit and condition |
@@ -336,6 +376,7 @@ tables, `design` for the map. Kind: wire. Confidence: high.
 | TR772-SUB-006 | the options of `dragon_breath`, `effect`, `instant_effect` and `flash` | `degraded` | each particle with options |
 | TR772-SUB-007 | an entry of `award_stats` with a source-only value | `degraded` | each entry |
 | TR772-PLAY-003 | the block particles of `explode` | `degraded` | each packet with a list of block particles that is not empty; the radius and the block count add nothing |
+| TR772-PLAY-004 | a relative yaw or pitch of `player_rotation`, written from the kept rotation | `degraded` | each packet with a relative value |
 | TR772-PLAY-005 | the dimension and the pitch of `set_default_spawn_position` | `degraded` | each packet |
 | TR772-PLAY-006 | `debug/block_value`, `debug/chunk_value`, `debug/entity_value`, `debug/event` and `game_test_highlight_pos` | `dropped` | each packet |
 | TR772-ENT-004 | the display context 9 | `degraded` | each value |
@@ -370,7 +411,9 @@ tables, `design` for the map. Kind: wire. Confidence: high.
   before the translation starts.
 
 Provenance: `design`. Reason: an owner decision forbids a silent drop. The counters follow
-TR777-GEN-004. Kind: semantic. Confidence: high.
+TR777-GEN-004. The copies and the state follow section "Facts between the copies of a transform"
+of RFD 59. The entity packets and the bundles reach only the writer copy, so the state of the NPCs
+is in that copy. Kind: semantic. Confidence: high.
 
 ---
 
@@ -491,28 +534,28 @@ substitute must not change them. Kind: wire. Confidence: medium.
     `mcrs:code_of_conduct/decline`.
 - **After action:** the dialog has no `after_action`, so the value is `close` (`dialog.md`,
   DLG-FLOW-001). After a click, the client of 772 shows the screen of the connection.
-- **Texts:** each text of the dialog and of the close is a literal text of this document. The
-  client of 772 has no translation of the texts of 773.
-- **State of the dialog:** the hop keeps one state for each session. It is one of these values:
-  1. `none`: the start value.
-  2. `open`: the down hop sent the dialog of this rule, and the client sent no answer yet.
-  3. `declined`: the client sent the answer `mcrs:code_of_conduct/decline`, and the down hop has
-     not sent the close yet.
-- **Up hop, accept:** in the state `open`, a `custom_click_action` with the id
-  `mcrs:code_of_conduct/accept` becomes `accept_code_of_conduct`. The state becomes `none`.
-- **Up hop, decline:** in the state `open`, a `custom_click_action` with the id
-  `mcrs:code_of_conduct/decline` goes to no server. The state becomes `declined`.
-- **Down hop, close:** in the state `declined`, the down hop handles the next clientbound packet of
-  the session. Before that packet, it sends `disconnect` of the CONFIGURATION state. The reason is
-  the literal text `You declined the rules of this server.` The state becomes `none`. Then the
-  down hop sends that packet by its own rule. The client of 772 closes the connection at the
-  `disconnect`, so it does not handle that packet.
+- **Texts:** each text of the dialog is a literal text of this document. The client of 772 has no
+  translation of the texts of 773.
+- **Copies:** the queue copy sends the dialog. The reader copy maps the answer. The hop keeps no
+  state for this rule, so no value goes between the copies (TR772-GEN-004).
+- **Up hop, accept:** in CONFIGURATION, a `custom_click_action` with the id
+  `mcrs:code_of_conduct/accept` becomes `accept_code_of_conduct`.
+- **Up hop, decline:** in CONFIGURATION, a `custom_click_action` with the id
+  `mcrs:code_of_conduct/decline` goes to no server. The reader copy ends the session at this packet.
+- **Close of a decline:** the reader copy writes no clientbound packet (TR772-GEN-004). Thus the
+  session ends as a protocol close (`login.md`, LOGIN-OTH-005). The client of 772 gets the
+  `disconnect` of CONFIGURATION with the text of each decode error of a serverbound packet
+  (`nbt-quota.md`, NBQ-REF-002). The close does not wait for a packet of the server.
+- **Text of a decline:** the client of 772 does not show a text that names the rules. A user of the
+  library sees the end of the session as a fault of the translation.
 - **Other ids:** in each other case, a `custom_click_action` goes to the server with no change.
-- **Delay of the close:** the client of 772 shows the close when the server sends its next packet.
-  A server of 773 that waits for the answer sends `keep_alive` (experiment code of conduct). Thus
-  the client of 772 leaves at the next `keep_alive` of the server, at the latest.
-- **Count:** the removed answer adds to no counter (TR777-GEN-004, step 1). A client of 773 sends
-  no packet when the player declines, and the session ends in both cases.
+  This includes each `custom_click_action` in PLAY.
+- **Answer with no dialog:** the up hop maps the id of the accept also when the server sent no
+  `code_of_conduct`. A client of 772 sends that id only from the dialog of this rule, because the
+  namespace `mcrs` marks a name of this library. Thus the server gets `accept_code_of_conduct` only
+  after its `code_of_conduct`.
+- **Count:** the removed answer of a decline adds to no counter (TR777-GEN-004, step 1). A client of
+  773 sends no packet when the player declines, and the session ends in both cases.
 - **Behavior:** the hop never accepts the code of conduct for the player.
 - **Experiment, code of conduct:** the server of 1.21.10 sends `code_of_conduct` after
   `update_tags`. Its body is one String with the text of the file. After
@@ -522,10 +565,11 @@ substitute must not change them. Kind: wire. Confidence: medium.
   `custom_click_action` in CONFIGURATION, serverbound.
 
 Provenance: `black_box_confirmed` (code of conduct) for the source behaviour, `black_box_confirmed`
-(`packets.json`) for the packets of 772, `design` for the emulation, the state and the close.
-Reason: 772 has configuration dialogs, and a confirmation dialog gives the same two choices. The up
-hop writes no clientbound packet (TR772-GEN-004), so the close goes with the next packet of the
-server. Kind: semantic. Confidence: medium.
+(`packets.json`) for the packets of 772, `design` for the emulation, the copies and the close.
+Reason: 772 has configuration dialogs, and a confirmation dialog gives the same two choices. The
+answer reaches only the reader copy, and that copy writes no clientbound packet (TR772-GEN-004).
+Thus the reader copy ends the session, and the hop keeps no state of the dialog. Kind: semantic.
+Confidence: medium.
 
 ---
 
@@ -899,27 +943,35 @@ Provenance: `black_box_confirmed` (server capture). Kind: wire. Confidence: high
 - **773 layout:** the yaw, a Boolean "the yaw is relative", the pitch, a Boolean "the pitch is
   relative".
 - **772 layout:** the yaw and the pitch. Both are absolute.
-- **Kept rotation:** the hop keeps the last yaw and the last pitch of the player. A value comes
-  from each serverbound move with a rotation, from `player_position` and from `player_rotation`.
+- **Copy:** the queue copy keeps the rotation. `player_position` and `player_rotation` are not
+  packets of the writer copy (TR772-GEN-004).
+- **Kept rotation:** the hop keeps the last yaw and the last pitch that the server gave the player.
+  A value comes only from `player_position` and from `player_rotation`. The serverbound moves of the
+  client reach only the reader copy, so they do not change the kept rotation.
 - **Start value:** at the start of each session, the kept yaw and the kept pitch are 0.
 - **Value of `player_position`:** this packet has a relative flag for the yaw and a relative flag
-  for the pitch. A relative value adds to the kept value. An absolute value replaces it.
+  for the pitch. A relative value adds to the kept value. An absolute value replaces it. The down
+  hop does not change the packet, because the client of 772 applies the flags itself.
 - **Value of `player_rotation`:** the down hop keeps the result that it writes.
 - **Behavior:** a relative yaw becomes the kept yaw plus the value. A relative pitch becomes the
   kept pitch plus the value. An absolute value does not change.
 - **Source of a relative value:** a server of 773 writes a relative value as the target rotation
-  minus its own rotation of the player. A server of 772 writes the target rotation. The kept
-  rotation is the last rotation that the server can know, or a later one.
-- **Limit:** the result differs from that of a client of 773 only by the turn of the player after
-  the last rotation that the hop saw.
+  minus its own rotation of the player. A server of 772 writes the target rotation.
+- **Degradation:** the server knows each turn of the player from the serverbound moves. The kept
+  rotation does not have these turns. Thus the absolute value differs from the target rotation by
+  the turn of the player after the last `player_position` or `player_rotation`. The player of 772
+  turns to that value, and a player of 773 turns to the target rotation.
+- **Count:** each `player_rotation` with a relative yaw or a relative pitch adds 1 to `degraded`
+  (TR772-GEN-004).
 - **Experiment, server capture:** `rotate Bot 30 40` gives (30, absolute, 40, absolute) in
   1.21.10 and (30, 40) in 1.21.8. Then `rotate Bot ~10 ~-5` from the console gives (−20,
   relative, −45, relative) in 1.21.10 and (10, −5) in 1.21.8. The kept rotation (30, 40) plus the
   relative values gives the values of 1.21.8.
 
 Provenance: `black_box_confirmed` (server capture) for the layouts and the example, `design` for
-the kept rotation. Reason: a hop that keeps no rotation cannot write an absolute value. Kind:
-semantic. Confidence: high.
+the kept rotation, the copy and the degradation. Reason: a hop that keeps no rotation cannot write
+an absolute value. The rotations of the client reach only the reader copy, and no value goes from
+the reader copy to the queue copy (TR772-GEN-004). Kind: semantic. Confidence: high.
 
 ### TR772-PLAY-005: Spawn position of the world
 
@@ -1065,18 +1117,28 @@ rule. Kind: wire. Confidence: high.
 - **773 layout of a mannequin:** index 15 is the main arm, and index 16 is the parts of the skin
   that show. Index 17 is the profile, index 18 is the Boolean "immovable", and index 19 is the
   optional description.
-- **Hold:** the down hop holds the `add_entity` of a mannequin and each later packet of the
-  server until the hold ends. The hold ends at the first of these packets:
+- **Copy:** the writer copy keeps the NPCs and the hold. The entity packets and `bundle_delimiter`
+  are packets of the writer copy (TR772-GEN-004).
+- **Hold:** when the `add_entity` of a mannequin is in a bundle, the down hop holds it. It also
+  holds each later packet of the writer copy until the hold ends. The hold ends at the first of
+  these packets:
   1. the first `set_entity_data` for that entity;
-  2. the end of the bundle that holds the `add_entity`;
-  3. the next packet of the server, when the `add_entity` is not in a bundle. The hold then
-     holds no packet other than the `add_entity`.
-- **Profile at the end of the hold:** the value of index 17 in that `set_entity_data`. When the
-  hold ends with no value, the profile has no properties.
+  2. the end of the bundle that holds the `add_entity`.
+- **End packet:** the packet that ends the hold is the last held packet.
+- **Packets that pass:** a packet that is not a packet of the writer copy does not wait for the
+  hold. When such a packet names the mannequin, it reaches the client of 772 before the NPC. The
+  client of 772 ignores a packet for an entity id that it does not have, so the packet has no
+  effect. Examples are `update_attributes` and `set_passengers`.
+- **Spawn outside a bundle:** when the `add_entity` of a mannequin is not in a bundle, the hop does
+  not hold it. It spawns the NPC at once, and the profile has no properties. A later value at index
+  17 follows the item "Change of the profile".
+- **Profile at the end of the hold:** the value of index 17 in the `set_entity_data` of case 1.
+  When the hold ends with no value, the profile has no properties.
 - **Partial profile:** a server of 773 can send a partial profile, for example only a name. The hop
   does not resolve it, because a hop makes no network request. The NPC then has no properties.
   A mannequin with only a name thus loses its skin on the client of 772. This result is accepted.
-- **Spawn:** at the end of the hold, the down hop sends, in this order:
+- **Spawn:** at the end of the hold, or at once outside a bundle, the down hop sends, in this
+  order:
   1. `player_info_update` with the action "add player" for the NPC. The entry is not listed.
   2. `set_player_team` that adds the name of the NPC to the team of TR772-EMU-003.
   3. `add_entity` with the type `minecraft:player`, the UUID of the mannequin and the other fields
@@ -1107,10 +1169,16 @@ rule. Kind: wire. Confidence: high.
 - **Same UUID:** a server of 773 can spawn a mannequin with the UUID of an NPC that the hop keeps.
   Before step 1 of that spawn, the hop sends `player_info_remove` for that UUID and forgets the
   older NPC. After the removal, the entry of step 1 is the only entry of that UUID on the client.
-- **Each `login`:** after a `login`, the down hop sends one `player_info_remove` with the UUID of
-  each NPC that it keeps. Then it forgets each NPC. The client of 772 thus has no entry of an
-  earlier NPC, also when it keeps its player list. When the server spawns a mannequin after the
-  `login`, the hop spawns its NPC by this rule.
+- **Change to CONFIGURATION:** at the change to CONFIGURATION, the writer copy forgets each NPC and
+  each held packet. It sends no packet for them.
+- **Player list of the client:** the client of 772 makes a new player list and a new scoreboard at
+  the end of each CONFIGURATION. Thus after the next `login`, it has no entry and no team of an
+  earlier NPC. When the server spawns a mannequin after the `login`, the hop spawns its NPC by this
+  rule.
+- **`login` with no CONFIGURATION:** a `login` with no change to CONFIGURATION before it changes no
+  NPC that the hop keeps. The client of 772 keeps its player list and its teams at such a `login`.
+  Thus each kept NPC keeps its entry on the client, and the item "Same UUID" removes that entry
+  before a new spawn with the same UUID.
 - **Unknown UUID:** the client of 772 stays in the session after a `player_info_remove` with a
   UUID that it does not have (experiment unknown keys).
 - **Count:** each spawn of an NPC adds 1 to `emulated`. A spawn again after a change of the
@@ -1130,18 +1198,23 @@ rule. Kind: wire. Confidence: high.
 
 Provenance: `black_box_confirmed` (server capture) for the layouts, the partial profile and the
 bundle, `black_box_confirmed` (unknown keys) for an unknown UUID, `source_suggested` (TQ-05) for
-the skin, `design` for the emulation, for the partial profile, for the single `add_entity`, for
-the same UUID, for each `login` and for the position of a new spawn. Reason: an owner decision
-shows a mannequin below 773 as a player NPC. A hop that waits for a service cannot keep the order
-of the packets, so it resolves no partial profile. Kind: semantic. Confidence: medium.
+the skin, `source_suggested` (TQ-08) for the player list of the client and for the packets that
+pass, `design` for the emulation, for the partial profile, for the single `add_entity`, for the
+same UUID, for the copy, for the hold, for the spawn outside a bundle, for the change to
+CONFIGURATION and for the position of a new spawn. Reason: an owner decision shows a mannequin
+below 773 as a player NPC. A hop that waits for a service cannot keep the order of the packets, so
+it resolves no partial profile. Only the packets of the writer copy reach the state of the NPCs, so
+only these packets can wait for the hold. Kind: semantic. Confidence: medium.
 
 ### TR772-EMU-003: Team of the NPCs
 
 - **Observer:** a player.
-- **Behavior:** before the first NPC after each `login`, the hop sends `set_player_team` that
-  creates the team `mcrs.npc`. Its name tag visibility is `never`, and its collision rule is
-  `never`. The hop does not know whether the client keeps its teams after a `login`, so it
-  creates the team again.
+- **Copy:** the writer copy keeps whether the client has the team. The writer copy sends each NPC
+  spawn (TR772-EMU-002).
+- **Behavior:** before the first NPC after the start of the session or after a change to
+  CONFIGURATION, the hop sends `set_player_team` that creates the team `mcrs.npc`. Its name tag
+  visibility is `never`, and its collision rule is `never`. The client of 772 makes a new
+  scoreboard at the end of each CONFIGURATION (TR772-EMU-002), so the hop creates the team again.
 - **772 form of the creation:** the name, the method 0, the display name, the flags, the name tag
   visibility, the collision rule, the colour, the prefix, the suffix and the list of names. The
   hop writes these values:
@@ -1151,16 +1224,18 @@ of the packets, so it resolves no partial profile. Kind: semantic. Confidence: m
   - the colour is the VarInt 21, reset, and the prefix and the suffix are empty literal texts;
   - the list has the name of the first NPC.
 - **Second creation:** a creation of a team that the client has already does not close the
-  session of a client of 772. Thus the hop can create the team again at each `login`, also when
-  the scoreboard of the client stays.
-- **Step 2 of a spawn:** for the first NPC after a `login`, step 2 of TR772-EMU-002 is the
+  session of a client of 772. Thus the hop can create the team again after each change to
+  CONFIGURATION, also when the scoreboard of the client stays.
+- **Step 2 of a spawn:** for the first NPC of the item "Behavior", step 2 of TR772-EMU-002 is the
   creation. For each other NPC, step 2 is a `set_player_team` with the method 3, add names, and
   the name of the NPC.
 - **Behavior:** the team holds only the names of NPCs. The hop removes a name from the team when
-  it removes its NPC, with the method 4, remove names. At a `login`, the hop forgets whether the
-  client has the team.
+  it removes its NPC, with the method 4, remove names. At the change to CONFIGURATION, the hop
+  forgets whether the client has the team. A `login` with no change to CONFIGURATION before it does
+  not change this value.
 - **Reserved name:** the down hop does not send a `set_player_team` of the server for the team
-  `mcrs.npc`. Each such packet adds 1 to `dropped` (TR772-GEN-004).
+  `mcrs.npc`. Each such packet adds 1 to `dropped` (TR772-GEN-004). The queue copy applies this
+  item, and the item needs no state.
 - **Experiment, team capture:** in 1.21.8, `team add mcrs.npc` gives the method 0, the display
   name `mcrs.npc`, the flags 3, the VarInts 0 and 0, the colour 21, two empty texts and no name.
   The change to `never` gives the VarInt 1 for each value. A join has the method 3 and a list of
@@ -1171,9 +1246,10 @@ of the packets, so it resolves no partial profile. Kind: semantic. Confidence: m
 - **Result:** the client of 772 shows no name tag above an NPC.
 
 Provenance: `black_box_confirmed` (team capture) for the 772 form, `black_box_confirmed` (team
-injection) for a second creation, `design` for the rule. Reason: a player entity always shows its
-name, and the generated name has no meaning for the player. The namespace `mcrs` marks a name of this library, so a data pack of the
-game does not use it. Kind: semantic. Confidence: medium.
+injection) for a second creation, `design` for the rule and for the copy. Reason: a player entity
+always shows its name, and the generated name has no meaning for the player. The namespace `mcrs`
+marks a name of this library, so a data pack of the game does not use it. Kind: semantic.
+Confidence: medium.
 
 ### TR772-ENT-006: Entity type of an entity id
 
@@ -1181,8 +1257,11 @@ game does not use it. Kind: semantic. Confidence: medium.
 - **Behavior:** TR772-ENT-003, TR772-ENT-005 and TR772-EMU-002 need the entity type of the id of
   `set_entity_data`. The hop keeps the type of each id from `add_entity` until `remove_entities`
   for each session.
-- **Player of the session:** the entity id of `login` has the type `minecraft:player`. The hop
-  keeps this type from each `login` until the next `login`. `respawn` does not change it, and
+- **Copy:** the writer copy keeps the types. `add_entity`, `remove_entities` and `set_entity_data`
+  are packets of the writer copy (TR772-GEN-004).
+- **Player of the session:** the entity id of `login` has the type `minecraft:player`. The writer
+  copy reads this id from `login` by the item "Other records" of TR772-GEN-004. The hop keeps this
+  type from each `login` until the next `login`. `respawn` does not change it, and
   `remove_entities` does not remove it. This id is not part of the limit.
 - **New spawn:** an `add_entity` for an id that has a kept type replaces that type.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
@@ -1201,7 +1280,8 @@ game does not use it. Kind: semantic. Confidence: medium.
 
 Provenance: `design`. Reason: an owner decision sets the limit. The player of the session and the
 exception follow `translation-777.md`, TR777-ENT-003, with the first index that this hop changes.
-Kind: semantic. Confidence: medium.
+The entity packets reach only the writer copy, so the types are in that copy. Kind: semantic.
+Confidence: medium.
 
 ---
 
@@ -1479,8 +1559,8 @@ high.
 ### TR772-SB-002: Moves of the player
 
 - **Observer:** a user of the library.
-- **Behavior:** the serverbound moves keep their bodies. The up hop takes the yaw and the pitch of
-  each move with a rotation for the kept rotation of TR772-PLAY-004.
+- **Behavior:** the serverbound moves keep their bodies. The up hop keeps no value from them.
+  TR772-PLAY-004 states the result for the rotation of the player.
 
 Provenance: `design`. Kind: wire. Confidence: medium.
 
@@ -1527,7 +1607,7 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | Result | Rule |
 |--------|------|
 | the code of conduct shows as a dialog | TR772-EMU-001 |
-| a player who declines the rules leaves at the next packet of the server, at the latest at its next `keep_alive` | TR772-EMU-001 |
+| a player who declines the rules leaves at once, with the text of a protocol close and no text about the rules | TR772-EMU-001 |
 | a copper block of 773 looks like its iron or plain substitute | TR772-SUB-001 |
 | a shelf is a full block of planks, and a copper golem statue a full copper block | TR772-SUB-001 |
 | a waterlogged shelf or copper golem statue shows no water | TR772-SUB-001 |
@@ -1541,6 +1621,9 @@ Each row is a result that a player of 772 sees, and the rule that states it.
 | a compass can point to a spawn of another dimension | TR772-PLAY-005 |
 | a mannequin is a player with no name tag and no description | TR772-EMU-002, TR772-EMU-003 |
 | a mannequin with an unsigned skin or a partial profile shows the default skin of its UUID | TR772-EMU-002 |
+| a mannequin whose spawn is not in a bundle shows the default skin first, and then spawns again with its profile | TR772-EMU-002 |
+| a packet of a mannequin that comes before its first entity data, and that is not an entity packet of the writer copy, has no effect | TR772-EMU-002 |
+| a relative turn from the server, for example `rotate` with `~`, does not include the turns of the player after the last rotation from the server | TR772-PLAY-004 |
 | the dig of a copper chest takes another time; with no pickaxe, the client ends it first and the server puts the block back | TR772-SUB-001 |
 | a copper golem statue takes longer to dig with no pickaxe | TR772-SUB-001 |
 | a sprite or a head in a text shows as a key in brackets | TR772-TXT-001 |
@@ -1579,3 +1662,13 @@ Each item names the experiment that decides it, and the reason that it is not ru
   agent of 1.21.x has no action for a button of a dialog. This item blocks no rule of the hop. The hop sends and
   receives the same packets for each answer. A negative answer leaves a client of 772 with no way
   to accept the rules, and then a new rule is necessary.
+- **TQ-08: Player list after a configuration** (TR772-EMU-002, TR772-EMU-003). Confirm two facts of
+  the client of 1.21.8. First, after `start_configuration` and the next `login`, the client has no
+  entry of the earlier player list and no team. Second, the client ignores `update_attributes` and
+  `set_passengers` for an entity id that it does not have. The experiment client injection sends
+  `start_configuration` and keeps the answer of the client from the server. The injector cannot end
+  that second configuration, because it must then send each registry, the tags,
+  `finish_configuration` and `login` in place of the server. No tool of `README.md`, section
+  "Experiments", does this now. The second fact needs only an injection, as in the experiment
+  unknown keys, and it decides only a row of section 11. A negative answer to the first fact needs a
+  new rule: the hop then sends `player_info_remove` for each NPC before `start_configuration`.

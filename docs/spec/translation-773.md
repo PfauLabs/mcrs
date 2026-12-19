@@ -36,9 +36,12 @@ states only what a client of 773, a player or a user of the library can see.
   `translation-claims.md`, section 0.1, defines them.
 - **Held registry**, **resource argument** and **registry of a version**: as `translation-777.md`,
   section 0.1, defines them, with 773 in place of 26.3.
-- **Client tick**: one serverbound `client_tick_end` packet in PLAY.
-- **Game time of the hop**: the game time that the hop computes from `set_time` and from the client
-  ticks (TR773-GEN-005).
+- **Queue copy**, **writer copy** and **reader copy**: the three copies of the transform of a
+  session (TR773-GEN-005). Each copy has its own state.
+- **Packet of the writer copy**: a clientbound packet that the writer copy handles, and the queue
+  copy does not handle (TR773-GEN-005).
+- **Game time of the hop**: the game time of the last `set_time` that the writer copy handled
+  (TR773-GEN-005).
 - **Dimension type of a biome**: the dimension type that TR773-CFG-005 selects for a biome.
 
 ### 0.2 Provenance and confidence
@@ -222,37 +225,68 @@ for the map. Kind: wire. Confidence: high.
 Provenance: `design`. Reason: an owner decision forbids a silent drop. Kind: semantic. Confidence:
 high.
 
-### TR773-GEN-005: Input, clock and state of the hop
+### TR773-GEN-005: Copies, clock and state of the hop
 
 - **Observer:** a user of the library.
-- **Input:** the hop sees the packets of the source form and of the target form, in both
-  directions and in their order. It does not read the data pack or the levels of the server.
+- **Copies:** the transform of a session runs in three copies. Each copy keeps its own state of the
+  session. No copy reads the state of another copy.
+
+| Copy | Input | Order of the input |
+|------|-------|--------------------|
+| queue copy | each clientbound packet of the server that is not a packet of the writer copy | the order in which the server appends the packets to the connection |
+| writer copy | each packet of the writer copy | the order of the wire |
+| reader copy | each serverbound packet of the client | the order of the client |
+
+- **Facts:** a rule reads a value only in the copy that writes it. Section "Facts between the
+  copies of a transform" of `docs/rfd/0059-versions-and-protocol-compatibility.md` gives the only
+  exceptions: a fact from the queue copy to the writer copy, and a fact from the queue copy to the
+  reader copy. No value goes from the reader copy to another copy. No value goes from the writer
+  copy to the reader copy. No rule of this document uses a fact.
+- **Packets of the writer copy:** the rules of this document need these clientbound packets of
+  PLAY in the writer copy: `add_entity`, `remove_entities`, `set_entity_data`, `entity_event`,
+  `open_screen`, `mount_screen_open`, `container_close`, `container_set_content`,
+  `container_set_data`, `container_set_slot` and `set_time`. A hop above can add a packet for its
+  own rules. When one hop of the route handles a
+  packet in its writer copy, each hop of the route handles that packet in its writer copy.
+- **Other records:** the writer copy also gets each packet that is not a packet of the writer
+  copy, in the form of the client of the session and in the order of the wire. It does not change
+  such a packet. A rule of
+  this hop reads only two facts from these packets: the entity id of the player in `login`, and the
+  change to CONFIGURATION at `start_configuration`. No hop of the route changes these two facts.
+- **Input:** the hop does not read the data pack or the levels of the server.
 - **Data:** the hop also uses the version reports of section 0.3 and the tables of this document.
   Examples are the defaults of an attribute and the values of the vanilla dimension types
   (TR773-CFG-004).
-- **Held packets:** in CONFIGURATION, the hop can hold a clientbound packet until a later
+- **Held packets:** in CONFIGURATION, the queue copy can hold a clientbound packet until a later
   clientbound packet arrives. Only TR773-CFG-005 holds packets.
-- **Writes:** the hop writes a clientbound packet only while it handles a clientbound packet. A
-  packet that the hop adds goes to the client before the packet that the hop handles.
-- **Clock:** the client tick is the only clock of the hop. The game time of the hop is the game
-  time of the last `set_time` that the hop handled, plus the count of client ticks after it.
+- **Writes:** the queue copy and the writer copy write a clientbound packet only while they handle a
+  clientbound packet. The reader copy writes only serverbound packets. A packet that the hop adds
+  goes to the client before the packet that the hop handles.
+- **Clock:** the game time of the hop is the only clock of the hop. Only the writer copy keeps it.
+  It changes only at a `set_time`.
 - **Start:** before the first `set_time` of the session, the game time of the hop is 0. The 774
   server sends `set_time` after `login` and before the first entity of the session.
-- **Accuracy:** the 774 server sends `set_time` every 20 ticks. Each `set_time` sets the game time
-  of the hop to the game time of the server. Between two such packets, the two values can differ,
-  for example when the server ticks slower than the client.
-- **State:** for each session, the hop keeps these values:
-  - the entity types of the ids (TR773-ENT-005);
-  - the game time of the hop (this rule);
-  - the end times of the anger (TR773-EMU-001);
-  - the held registry data packets and the dimension type of each biome (TR773-CFG-005);
-  - the two added biome tags (TR773-CFG-008);
-  - the container id of a mount screen that the hop did not send (TR773-PLAY-002).
+- **Accuracy:** the game time of the hop is never more than the game time of the server. The
+  difference is the count of server ticks after the last `set_time`. A vanilla server of 774 sends
+  `set_time` every 20 ticks. A server can send it less often, and no rule of this document needs an
+  interval.
+- **State:** for each session, each copy keeps these values:
 
-Provenance: `design` for the input, the clock and the state. Reason: an owner decision. Each hop
-sees only the forms of its two versions, and the client ticks are the only clock that reaches the
-hop. `black_box_confirmed` (server capture) for the interval of `set_time` and its place before the
-first entity. Kind: semantic. Confidence: medium.
+| Copy | Value | Rule |
+|------|-------|------|
+| queue copy | the held registry data packets and the dimension type of each biome | TR773-CFG-005 |
+| queue copy | the two added biome tags | TR773-CFG-008 |
+| writer copy | the entity types of the ids | TR773-ENT-005 |
+| writer copy | the game time of the hop | this rule |
+| writer copy | the end times of the anger | TR773-EMU-001 |
+| writer copy | the container id of a mount screen that the hop did not send | TR773-PLAY-002 |
+| reader copy | no value | none |
+
+Provenance: `design` for the copies, the clock and the state. Reason: each hop sees only the forms
+of its two versions, and the client ticks reach only the reader copy. The entity packets and
+`set_time` reach only the writer copy, so the clock and the state of the entities are in that copy.
+`black_box_confirmed` (server capture) for the interval of `set_time` and its place before the first
+entity. Kind: semantic. Confidence: medium.
 
 ---
 
@@ -413,9 +447,10 @@ cloud height 192.33 of 774 gives the 192 of 773. Without step 2, the vanilla net
 - **No such dimension type:** the registry data of the session can have no dimension type with
   the selected key. Then the biome has no entry of a dimension type.
 - **Held packets:** the 774 server sends the registry data packets, then the update tags packet,
-  then `finish_configuration`. The biome registry comes first. The down hop holds each registry data
-  packet of CONFIGURATION. At the update tags packet, it writes the held packets in their order, and
-  then the update tags packet.
+  then `finish_configuration`. The biome registry comes first. The queue copy holds each registry
+  data packet of CONFIGURATION. At the update tags packet, it writes the held packets in their
+  order, and then the update tags packet. The update tags packet of CONFIGURATION and of PLAY is
+  not a packet of the writer copy (TR773-GEN-005).
 - **No tags:** when `finish_configuration` comes before an update tags packet, the down hop writes
   the held packets before `finish_configuration`. Then no biome is in a tag, and step 4 applies.
 - **Vanilla data:** in the vanilla data of 774, the three tags hold the biomes that the overworld,
@@ -562,10 +597,10 @@ wire. Confidence: high.
   - `minecraft:plays_underwater_music`: each biome whose `minecraft:audio/background_music` has an
     `underwater` entry.
   - The entries are in the order of the biome ids.
-- **Added tags in PLAY:** the registry data packets come only in CONFIGURATION. The hop keeps the
-  two added tags of the last CONFIGURATION, and it adds them to each update tags packet of PLAY. A
-  change of `#minecraft:is_overworld`, `#minecraft:is_nether` or `#minecraft:is_end` in PLAY changes
-  no dimension type of a biome.
+- **Added tags in PLAY:** the registry data packets come only in CONFIGURATION. The queue copy keeps
+  the two added tags of the last CONFIGURATION, and it adds them to each update tags packet of PLAY.
+  A change of `#minecraft:is_overworld`, `#minecraft:is_nether` or `#minecraft:is_end` in PLAY
+  changes no dimension type of a biome.
 - **Count:** each removed registry adds 1 to `pruned`, and each removed entry adds 1 to `pruned`
   (TR777-GEN-004, step 4). The added tags add to no counter.
 - **Result for the vanilla data:** the first tag has `minecraft:swamp` and
@@ -756,6 +791,8 @@ wire. Confidence: medium.
   container 1, 0 columns and the id of the camel.
 - **Behavior:** the client of 773 opens the screen only for an entity of the horse family. This
   family includes `minecraft:camel`, the substitute of `minecraft:camel_husk`.
+- **Copy:** the writer copy keeps the container id. `mount_screen_open`, the packets of the entity
+  types and the later packets of this rule are packets of the writer copy (TR773-GEN-005).
 - **Behavior:** the hop finds the type of the entity id by TR773-ENT-005. When the 773 type of the
   entity is not of the horse family, the down hop does not send the packet. It keeps the container
   id.
@@ -763,15 +800,17 @@ wire. Confidence: medium.
   packet is `container_set_content`, `container_set_slot`, `container_set_data` or
   `container_close` with that container id.
 - **End:** the hop forgets the kept container id at `container_close` with that id, at
-  `open_screen` or `mount_screen_open`, and at `start_configuration`.
+  `open_screen` or `mount_screen_open`, and at the change to CONFIGURATION.
 - **No kept type:** when the hop keeps no type for the entity id, the packet goes to the client.
 - **Count:** each packet that the down hop does not send adds 1 to `dropped` (TR777-GEN-004,
   step 1), as `translation-777.md`, TR777-SUB-008, states for its hop.
 - **Result:** the player of 773 does not see the screen of a nautilus or of a zombie nautilus.
 
 Provenance: `black_box_confirmed` (actions) for the bodies, `source_suggested` for the client
-behaviour, `design` for the removal. Reason: no menu of 773 has the slots of the screen of a
-nautilus. The client behaviour shows only on the screen. Kind: semantic. Confidence: medium.
+behaviour, `design` for the removal and for the copy. Reason: no menu of 773 has the slots of the
+screen of a nautilus. The entity types and the container packets are in the writer copy, so the kept
+container id is also in that copy. The client behaviour shows only on the screen. Kind: semantic.
+Confidence: medium.
 
 ### TR773-PLAY-003: Time of a world border change
 
@@ -882,16 +921,21 @@ medium.
   sends a new end time on each tick. When it ticks the entity after the end time, it sends −1.
 - **Target behavior:** the server of 773 sends the remaining time on each tick while the anger
   lasts. Its last value is 0.
+- **Copy:** the writer copy maps the value. `set_entity_data` and `set_time` are packets of the
+  writer copy (TR773-GEN-005).
 - **Behavior:** the down hop writes the end time minus the game time of the hop (TR773-GEN-005),
   with a minimum of 0 and a maximum of 2147483647. For an end time of 0 or less, it writes 0.
-- **Accuracy:** the game time of the hop can differ from the game time of the server between two
-  `set_time` packets (TR773-GEN-005). The remaining time of the client of 773 then differs by the
-  same number of ticks.
+- **Accuracy:** the game time of the hop is never more than the game time of the server
+  (TR773-GEN-005). Thus the value is never less than the remaining time on the server. It is too
+  large by the count of server ticks after the last `set_time`. A value of 0 never comes before
+  the end of the anger on the server.
 - **Count:** the change of the value keeps the meaning and adds to no counter (TR777-GEN-004,
   step 7).
 
 Provenance: `black_box_confirmed` (server capture) for the layouts and the behaviour of each
-server, `design` for the values. Kind: wire. Confidence: high.
+server, `design` for the values and for the clock. Reason: the client of 773 shows the anger while
+the value is more than 0 (TR773-EMU-001). A value that is too large changes only the end of the
+anger, and TR773-EMU-001 states that end. Kind: wire. Confidence: high.
 
 ### TR773-EMU-001: End of anger
 
@@ -901,36 +945,43 @@ server, `design` for the values. Kind: wire. Confidence: high.
   774 sends −1 only when it ticks the entity (TR773-ENT-003). When the server does not tick the
   entity, the anger ends with no packet.
 - **Target behavior:** the client of 773 shows the anger while the remaining time is more than 0.
+- **Copy:** the writer copy keeps the end times. `set_entity_data`, `remove_entities` and
+  `set_time` are packets of the writer copy (TR773-GEN-005).
 - **Kept end time:** for each entity whose last anger value of TR773-ENT-003 was more than 0, the
   hop keeps the end time and the anger index.
 - **Due:** a kept end time is due when the game time of the hop is equal to or more than the end
-  time.
-- **Added packet:** the hop handles the next clientbound PLAY packet after the end time is due. Before
-  that packet, it adds `set_entity_data` for the entity id, with the Int 0 at the anger index. Then
+  time. The game time of the hop changes only at a `set_time`. Thus an end time becomes due only
+  at a `set_time`.
+- **Added packet:** the writer copy handles a `set_time` that makes a kept end time due. Before that
+  `set_time`, it adds `set_entity_data` for the entity id, with the Int 0 at the anger index. Then
   it forgets the end time.
-- **Packet that wins:** the hop adds no packet, and it forgets the end time, when the handled packet
-  is one of these:
+- **Packet that wins:** the hop adds no packet, and it forgets the end time, when the writer copy
+  handles one of these packets before the end time is due:
   - `remove_entities` with that entity id;
   - `set_entity_data` with a new anger value for that entity id. TR773-ENT-003 maps the new value.
-- **Forget:** the hop forgets each kept end time at `start_configuration`. Thus it never adds the
-  packet before `login`. A `remove_entities` with the entity id also makes the hop forget its end
-  time, by the item "Packet that wins".
-- **Delay:** the client of 773 ends the anger at the first clientbound PLAY packet after the due
-  tick. The 774 server sends `set_time` every 20 ticks, and other packets come between. Thus in
-  normal play, the end comes at most 20 ticks after the due tick, plus the error of the game time
-  of the hop (TR773-GEN-005).
+- **Forget:** the hop forgets each kept end time at the change to CONFIGURATION. Thus it never adds
+  the packet before `login`.
+- **End on the client:** the client of 773 ends the anger at the first of these packets:
+  1. the anger value −1 of the server, which TR773-ENT-003 maps to 0. The server sends it when it
+     ticks the entity after the end time. This end has no delay.
+  2. the added packet at the first `set_time` after the end time. With a vanilla server of 774,
+     this packet comes at most 20 ticks after the end time.
+  3. `remove_entities` with that entity id.
+- **Degradation:** when the server does not tick the entity and sends no `set_time`, the client of
+  773 shows the anger after its end. The client of 774 ends it at the end time by its own clock.
+  The client of 773 ends it at the next packet of the item "End on the client".
 - **Count:** the added packet replaces no packet of the server. It adds to no counter of
-  TR777-GEN-004.
+  TR777-GEN-004. A late end adds to no counter, because the hop handles no packet at the end time.
 - **Count down:** the rule gives the same result when the client of 773 counts the time down and
   when it does not. The added value 0 is then equal to the value of the client, or it ends the
   anger.
 
 Provenance: `black_box_confirmed` (server capture) for the packets of each server and for the
-interval of `set_time`. `source_suggested` for the clients. `design` for the emulation, the clock
-and the delay. Reason: without the added packet, the client of 773 can show the anger after its
-end. The hop has no clock other than the client ticks, and it writes only while it handles a
-clientbound packet (TR773-GEN-005). The look of anger shows only on the screen. Kind: semantic.
-Confidence: medium.
+interval of `set_time`. `source_suggested` for the clients. `design` for the emulation, the copy,
+the clock and the degradation. Reason: without the added packet, the client of 773 can show the
+anger after its end. Only the writer copy handles the entity packets and `set_time`, and no client
+tick reaches that copy (TR773-GEN-005). The hop writes only while it handles a clientbound packet.
+The look of anger shows only on the screen. Kind: semantic. Confidence: medium.
 
 ### TR773-ENT-004: Entity data of a substitute
 
@@ -972,17 +1023,20 @@ Kind: wire. Confidence: medium.
 - **Observer:** the client of 773 and a user of the library.
 - **Behavior:** TR773-ENT-003, TR773-ENT-004 and TR773-PLAY-002 need the entity type of an id. The
   hop keeps the type of each id from `add_entity` until `remove_entities` for each session.
+- **Copy:** the writer copy keeps the types. `add_entity`, `remove_entities` and `set_entity_data`
+  are packets of the writer copy (TR773-GEN-005).
 - **Player of the session:** `login` has the entity id of the player of the session, with no
-  `add_entity`. The hop keeps the type `minecraft:player` for this id from `login`. This id is not
-  in the limit, and `remove_entities` does not remove it.
+  `add_entity`. The hop keeps the type `minecraft:player` for this id from `login`. The writer copy
+  reads this id from `login` by the item "Other records" of TR773-GEN-005. This id is not in the
+  limit, and `remove_entities` does not remove it.
 - **Limit:** the hop keeps at most 4096 ids for each session. A user can configure this value. Over
   the limit, the spawn goes to the client, and the hop keeps no type for its id.
 - **Count:** each spawn over the limit adds 1 to `entity_cap_reached`.
 - **Change of level:** a `respawn` does not change the id of the player, so its type stays. After
   a `respawn` to another level, the 774 server sends `remove_entities` for each entity of the old
   level. Thus the hop forgets their types by the item "Behavior".
-- **End:** at `start_configuration`, the hop forgets each kept type, also the type of the player.
-  The next `login` gives the id of the player again.
+- **End:** at the change to CONFIGURATION, the hop forgets each kept type, also the type of the
+  player. The next `login` gives the id of the player again.
 - **Never too early:** the hop never forgets a type for another reason. A type that the hop forgot
   too early gives wrong entity data.
 - **Behavior:** the down hop does not send a `set_entity_data` for an id with no kept type when the
@@ -992,7 +1046,8 @@ Kind: wire. Confidence: medium.
   by the entity type, so the packet is correct for each type.
 
 Provenance: `design`. Reason: an owner decision sets the limit. The exception follows
-`translation-777.md`, TR777-ENT-003. `source_suggested` for the removals after a change of level.
+`translation-777.md`, TR777-ENT-003. The entity packets reach only the writer copy, so the types are
+in that copy. `source_suggested` for the removals after a change of level.
 Kind: semantic. Confidence: medium.
 
 ---
@@ -1281,7 +1336,7 @@ Each row is a result that a player of 773 sees, and the rule that states it.
 | a sprite of the celestial atlas is missing | TR773-TXT-001 |
 | a dimension type of a data pack can show other gameplay values for beds, respawn anchors and raids | TR773-CFG-004 |
 | a biome of a level whose dimension type is not the dimension type of the biome shows the fog, sky and music of the wrong type | TR773-CFG-005 |
-| the end of anger shows up to about 20 ticks late | TR773-EMU-001 |
+| a wolf or a bee that the server does not tick shows its anger after the end, until the next `set_time` or the next anger value of the server; a vanilla server of 774 ends it at most 20 ticks late | TR773-EMU-001 |
 
 ---
 
