@@ -16,7 +16,8 @@ use mcrs_minecraft_entity_key::{Cause, EntityUuid, RequestOrder};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Equipment, Living, Motion, Placement, PlayerPoseTicks, ServerTicking, SyncedData,
+    ClientEntity, Equipment, Living, Motion, OrbTurn, Placement, PlayerPoseTicks, ServerTicking,
+    SyncedData,
 };
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
@@ -103,7 +104,7 @@ fn on_add_entity(
             spawned.insert(motion);
             match client.kind {
                 EntityType::ExperienceOrb => {
-                    spawned.insert(OrbTarget::default());
+                    spawned.insert((OrbTarget::default(), OrbTurn::default()));
                 }
                 EntityType::Tnt => {
                     spawned.insert(Fuse::default());

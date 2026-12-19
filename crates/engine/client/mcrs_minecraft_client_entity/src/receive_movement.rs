@@ -5,7 +5,7 @@ use bevy_ecs::system::SystemParam;
 use glam::DVec3;
 use mcrs_minecraft_client_column_cache::ColumnStore;
 use mcrs_minecraft_client_session::JoinedGame;
-use mcrs_minecraft_engine_entity_motion::{OrbPlacement, OrbTarget, PendingBodies};
+use mcrs_minecraft_engine_entity_motion::{OrbTarget, PendingBodies};
 use mcrs_minecraft_engine_entity_motion_state::{
     BodyRequest, BodyTeleport, BodyWrite, MotionState, RequestAttempt,
 };
@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_packet_events::Received;
 use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
-    ClientEntity, Living, Motion, PacketPath, PathStep, Placement, Rotation,
+    ClientEntity, Living, Motion, OrbTurn, PacketPath, PathStep, Placement, Rotation,
 };
 use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
@@ -341,7 +341,7 @@ pub(crate) struct MovedEntity {
     pub(crate) client: &'static ClientEntity,
     pub(crate) motion: &'static mut Motion,
     body: Option<&'static MotionState>,
-    orb: Option<&'static mut OrbTarget>,
+    orb: Option<(&'static mut OrbTarget, &'static mut OrbTurn)>,
     velocity: Option<&'static mut TrackedVelocity>,
 }
 
@@ -351,18 +351,6 @@ fn set_field<T, V: PartialEq>(
     value: V,
 ) {
     component.map_unchanged(field).set_if_neq(value);
-}
-
-fn orb_placement(placement: Placement) -> OrbPlacement {
-    OrbPlacement {
-        position: placement.position,
-        yaw: placement.yaw,
-        pitch: placement.pitch,
-    }
-}
-
-fn placement(orb: OrbPlacement) -> Placement {
-    Placement::new(orb.position, orb.yaw, orb.pitch)
 }
 
 #[derive(SystemParam)]
@@ -399,7 +387,14 @@ impl MovedEntityItem<'_, '_> {
     pub(crate) fn reference(&self, bodies: &BodyRequests) -> Placement {
         let current = self.current(bodies);
         match (self.is_simulated(), &self.orb) {
-            (true, Some(orb)) => placement(orb.reference(orb_placement(current))),
+            (true, Some((orb, turn))) => {
+                let rotation = turn.reference(current.rotation());
+                Placement::new(
+                    orb.reference(current.position),
+                    rotation.yaw,
+                    rotation.pitch,
+                )
+            }
             (true, None) => current,
             (false, _) => self.motion.interpolation.reference(current),
         }
@@ -414,15 +409,18 @@ impl MovedEntityItem<'_, '_> {
     }
 
     fn start_orb(&mut self, end: Option<DVec3>, rotation: Option<Rotation>, bodies: &BodyRequests) {
-        let current = orb_placement(self.current(bodies));
-        if let Some(orb) = self.orb.as_mut() {
-            let reference = orb.reference(current);
-            let target = OrbPlacement {
-                position: end.unwrap_or(reference.position),
-                yaw: rotation.map_or(reference.yaw, |rotation| rotation.yaw),
-                pitch: rotation.map_or(reference.pitch, |rotation| rotation.pitch),
-            };
-            orb.start(current, target);
+        let current = self.current(bodies);
+        if let Some((orb, turn)) = self.orb.as_mut() {
+            let position = end.unwrap_or(orb.reference(current.position));
+            let rotation = rotation.unwrap_or(turn.reference(current.rotation()));
+            let unchanged = orb.is_active()
+                && orb.reference(current.position) == position
+                && turn.reference(current.rotation()) == rotation;
+            if unchanged {
+                return;
+            }
+            orb.start(current.position, position);
+            turn.start(current.rotation(), rotation);
         }
     }
 

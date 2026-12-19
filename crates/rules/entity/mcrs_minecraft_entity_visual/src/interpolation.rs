@@ -7,6 +7,7 @@ use crate::path::{PacketPath, PathStep};
 use crate::placement::{Placement, Rotation};
 
 const MIN_FOLLOW_DISTANCE_SQUARED: f64 = 1e-5;
+const ORB_STEPS: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Segment {
@@ -183,6 +184,57 @@ impl Interpolation {
             point.yaw += yaw_change;
             point.pitch += pitch_change;
         }
+    }
+}
+
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OrbTurn {
+    target: Rotation,
+    last: Rotation,
+    remaining_steps: u8,
+}
+
+impl OrbTurn {
+    #[must_use]
+    pub fn is_active(&self) -> bool {
+        self.remaining_steps > 0
+    }
+
+    #[must_use]
+    pub fn reference(&self, current: Rotation) -> Rotation {
+        if self.is_active() {
+            self.target
+        } else {
+            current
+        }
+    }
+
+    pub fn start(&mut self, current: Rotation, target: Rotation) {
+        self.target = target;
+        self.remaining_steps = ORB_STEPS;
+        self.last = current;
+    }
+
+    #[must_use]
+    pub fn step(&mut self, current: Rotation) -> Rotation {
+        if !self.is_active() {
+            return current;
+        }
+        self.target.yaw += current.yaw - self.last.yaw;
+        self.target.pitch += current.pitch - self.last.pitch;
+        let fraction = 1.0 / f64::from(self.remaining_steps);
+        let (yaw, pitch) = (f64::from(current.yaw), f64::from(current.pitch));
+        let yaw =
+            (yaw + fraction * trig::wrap_degrees_f64(f64::from(self.target.yaw) - yaw)) as f32;
+        let pitch = (pitch + fraction * (f64::from(self.target.pitch) - pitch)) as f32;
+        let next = Rotation {
+            yaw: yaw % 360.0,
+            pitch: (pitch % 360.0).clamp(-90.0, 90.0),
+        };
+        self.remaining_steps = self.remaining_steps.saturating_sub(1);
+        self.last = next;
+        next
     }
 }
 

@@ -16,7 +16,7 @@ use mcrs_minecraft_entity_visual::{ClientEntityTick, Motion, ServerTicking};
 use crate::fuse::burn_fuses;
 use crate::motion_tick::{MotionTick, advance_motion_tick};
 use crate::network_entities::{NetworkEntities, clear_network_entities};
-use crate::orb_interpolation::step_orb_interpolations;
+use crate::orb_interpolation::step_orb_turns;
 use crate::receive::{self, EntityDamaged, sync_scale};
 use crate::remove_spent_entities::remove_spent_entities;
 use crate::simulated_step::{
@@ -59,9 +59,7 @@ impl Plugin for ClientEntityPlugin {
                             .run_if(on_message::<ColumnChange>.or_else(tiles_stirred)),
                     )
                         .before(MotionPass),
-                    step_orb_interpolations
-                        .after(ClientEntityTick)
-                        .before(MotionPass),
+                    step_orb_turns.after(ClientEntityTick).before(MotionPass),
                     hold_entities_that_do_not_step.in_set(MotionRelease),
                     step_simulated_entities
                         .run_if(resource_exists::<ColumnStore>)

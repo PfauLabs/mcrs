@@ -36,6 +36,7 @@ use crate::motion_collection::collect_movers;
 use crate::motion_collection::collect_step_effects;
 use crate::motion_collection::movers_queued;
 use crate::motion_collection::step_effects_pending;
+use crate::orb_target::step_orb_targets;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MotionPassPlugin;
@@ -58,6 +59,7 @@ impl Plugin for MotionPassPlugin {
         app.add_systems(
             FixedUpdate,
             (
+                step_orb_targets.in_set(MotionPass).before(MotionRelease),
                 rebuild_body_grid
                     .run_if(rebuild_pending)
                     .in_set(MotionPass)

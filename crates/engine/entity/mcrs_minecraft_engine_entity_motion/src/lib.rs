@@ -22,6 +22,5 @@ pub use motion_pass_plugin::MotionPassPlugin;
 pub use motion_step::Crowding;
 pub use motion_step::MotionStep;
 pub use motion_step::takes_step;
-pub use orb_target::OrbPlacement;
 pub use orb_target::OrbTarget;
 pub use stirred_tiles::StirredTiles;

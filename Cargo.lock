@@ -6639,7 +6639,6 @@ dependencies = [
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_player_motion_state",
- "mcrs_minecraft_trig",
  "mcrs_voxel",
 ]
 
