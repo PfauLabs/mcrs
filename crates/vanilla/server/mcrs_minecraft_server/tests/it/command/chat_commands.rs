@@ -4,7 +4,7 @@ use crate::support::{chats, reply};
 
 use bytes::BytesMut;
 use mcrs_minecraft_engine_bridge::SessionConnection;
-use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_bus::{PacketPayload, WallClock};
 use mcrs_minecraft_engine_connection::ServerSideConnection;
 use mcrs_minecraft_protocol::game::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{
@@ -44,14 +44,32 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
     const VALIDATION: &str = "multiplayer.disconnect.chat_validation_failed";
     const CHARACTERS: &str = "multiplayer.disconnect.illegal_characters";
     const SIGNATURE: &str = "chat.disabled.invalid_command_signature";
-    let cases: [(&str, &str, MessageSignature, &[&str], Outcome); 15] = [
-        ("the empty list", "say hi", EMPTY, &[], Runs),
-        ("checksum 0", "say hi", last_seen(0, [0; 3], 0), &[], Runs),
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let hour_back = u64::try_from(now.as_millis()).unwrap() - 3_600_000;
+    let cases: [(&str, &str, MessageSignature, &[&str], u64, Outcome); 16] = [
+        ("the empty list", "say hi", EMPTY, &[], 0, Runs),
+        (
+            "CHAT-CHK-004: a timestamp one hour back",
+            "say hi",
+            EMPTY,
+            &[],
+            hour_back,
+            Runs,
+        ),
+        (
+            "checksum 0",
+            "say hi",
+            last_seen(0, [0; 3], 0),
+            &[],
+            0,
+            Runs,
+        ),
         (
             "an entry on the message",
             "say hi",
             EMPTY,
             &["message"],
+            0,
             Runs,
         ),
         (
@@ -59,6 +77,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(1, [0; 3], 1),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -66,6 +85,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(-1, [0; 3], 1),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -73,6 +93,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(0, [1, 0, 0], 1),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -80,6 +101,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(0, [0, 0, 0x08], 1),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -87,6 +109,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(0, [0, 0, 0x10], 1),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -94,6 +117,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             last_seen(0, [0; 3], 2),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -101,6 +125,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             EMPTY,
             &["nope"],
+            0,
             Refused(SIGNATURE),
         ),
         (
@@ -108,6 +133,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             EMPTY,
             &["message", "nope"],
+            0,
             Refused(SIGNATURE),
         ),
         (
@@ -115,6 +141,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say hi",
             EMPTY,
             &["nope", "message"],
+            0,
             Refused(SIGNATURE),
         ),
         (
@@ -122,6 +149,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "list",
             EMPTY,
             &["message"],
+            0,
             Refused(SIGNATURE),
         ),
         (
@@ -129,6 +157,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say a\u{a7}b",
             last_seen(0, [0; 3], 2),
             &[],
+            0,
             Disconnected(VALIDATION),
         ),
         (
@@ -136,10 +165,11 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             "say a\u{a7}b",
             EMPTY,
             &[],
+            0,
             Disconnected(CHARACTERS),
         ),
     ];
-    for (case, line, last_seen_messages, entries, expected) in cases {
+    for (case, line, last_seen_messages, entries, timestamp, expected) in cases {
         let mut server = start();
         let (op, _) = server.join(OPERATOR, "Op");
         let connection = server
@@ -166,7 +196,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             op,
             &ServerboundChatCommandSigned {
                 command: Bounded(line),
-                timestamp: 0,
+                timestamp,
                 salt: 0,
                 argument_signatures,
                 last_seen_messages,
@@ -213,11 +243,12 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             other => panic!("{case}: {other:?} {sent:?}"),
         };
         assert_eq!(found, expected, "{case}");
+        let after = server.app.world().resource::<WallClock>().unix_millis;
         for packet in &sent {
             if let PacketPayload::PlayerChat(chat) = packet {
                 assert!(
-                    u128::from(chat.timestamp) >= before.as_millis(),
-                    "{case}: the message has the time of the server, not the time of the packet"
+                    (before.as_millis()..=u128::from(after)).contains(&u128::from(chat.timestamp)),
+                    "{case}: the message has the wall clock of the server, not the time of the packet"
                 );
             }
         }

@@ -13,6 +13,7 @@ use mcrs_minecraft_command_context::{
 use mcrs_minecraft_command_effects::{
     CommandHandlers, CommandOutbox, CommandTreeBuilder, ModifierHandlers,
 };
+use mcrs_minecraft_engine_bus::WallClock;
 use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
@@ -101,6 +102,7 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
         app.init_resource::<CommandOutbox>();
         app.init_resource::<CommandQueue>();
         app.init_resource::<PassBuffers>();
+        app.init_resource::<WallClock>();
         app.add_message::<CommandHandoff>();
         app.add_observer(queue_command_line)
             .add_observer(queue_signed_command_line)

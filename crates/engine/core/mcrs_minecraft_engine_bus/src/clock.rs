@@ -23,6 +23,11 @@ pub fn count_game_tick(mut time: ResMut<GameTime>) {
     time.set_if_neq(next);
 }
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WallClock {
+    pub unix_millis: u64,
+}
+
 #[must_use]
 pub fn clock_update(clock: Id<WorldClock>, state: &ClockTime, advance_time: bool) -> ClockUpdate {
     ClockUpdate {

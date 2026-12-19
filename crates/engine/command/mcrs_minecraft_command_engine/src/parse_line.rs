@@ -8,7 +8,7 @@ use mcrs_minecraft_command_context::{
     CommandContext, CommandSet, CommandTree, Handler, PlayerMessage, SetGraph,
 };
 use mcrs_minecraft_command_effects::CommandOutbox;
-use mcrs_minecraft_engine_bus::system_message;
+use mcrs_minecraft_engine_bus::{WallClock, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::{Color, IntoText, Text};
@@ -42,6 +42,7 @@ pub(crate) fn parse_line<S: CommandSet>(
     context: CommandContext<S>,
     tree: Res<CommandTree<S>>,
     levels: PlayerLevels,
+    clock: Res<WallClock>,
     mut outbox: ResMut<CommandOutbox>,
     mut scratch: Local<ParseScratch<S::Error>>,
 ) -> Option<ParsedLine> {
@@ -85,7 +86,7 @@ pub(crate) fn parse_line<S: CommandSet>(
             }
             Some(PlayerRun {
                 message: PlayerMessage {
-                    timestamp: signed.timestamp,
+                    timestamp: clock.unix_millis,
                 },
                 stages,
             })
