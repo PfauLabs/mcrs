@@ -58,8 +58,17 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_text.workspace = true
+mcrs_minecraft_text_flatten.workspace = true
 mcrs_voxel.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_section.workspace = true
+mcrs_command_graph.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_pose.workspace = true

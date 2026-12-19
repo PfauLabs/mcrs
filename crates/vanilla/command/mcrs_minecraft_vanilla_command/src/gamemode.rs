@@ -1,4 +1,3 @@
-use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -11,6 +10,9 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, SelectionBuffers, SelfSource, targets_or_self,
+};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

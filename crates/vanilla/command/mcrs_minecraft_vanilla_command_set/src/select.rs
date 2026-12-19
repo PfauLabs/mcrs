@@ -1,25 +1,23 @@
-use crate::entity_view::EntityView;
+use crate::{BodyView, EntityView, VanillaContext};
 use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Target};
 use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_vanilla_command_set::BodyView;
-use mcrs_minecraft_vanilla_command_set::VanillaContext;
 
 fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
     buffer.into_iter().filter_map(|_| None).collect()
 }
 
 #[derive(Default)]
-pub(crate) struct SelectionBuffers {
+pub struct SelectionBuffers {
     found: Vec<EntityView<'static>>,
     candidates: Vec<EntityView<'static>>,
     picked: Vec<&'static EntityView<'static>>,
 }
 
 impl SelectionBuffers {
-    pub(crate) fn with<'c, R>(&mut self, search: impl FnOnce(&mut Selection<'c>) -> R) -> R {
+    pub fn with<'c, R>(&mut self, search: impl FnOnce(&mut Selection<'c>) -> R) -> R {
         let mut selection = Selection {
             found: recycle(core::mem::take(&mut self.found)),
             candidates: recycle(core::mem::take(&mut self.candidates)),
@@ -33,37 +31,37 @@ impl SelectionBuffers {
     }
 }
 
-pub(crate) struct Selection<'c> {
+pub struct Selection<'c> {
     found: Vec<EntityView<'c>>,
     candidates: Vec<EntityView<'c>>,
     picked: Vec<&'static EntityView<'static>>,
 }
 
 impl<'c> Selection<'c> {
-    pub(crate) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.found.len()
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.found.is_empty()
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = EntityView<'c>> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = EntityView<'c>> + '_ {
         self.found.iter().copied()
     }
 
-    pub(crate) fn first(&self) -> Option<EntityView<'c>> {
+    pub fn first(&self) -> Option<EntityView<'c>> {
         self.found.first().copied()
     }
 
-    pub(crate) fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
+    pub fn players(&self) -> impl Iterator<Item = &'c PlayerEntry> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(player) => Some(*player),
             EntityView::Body { .. } => None,
         })
     }
 
-    pub(crate) fn bodies(&self) -> impl Iterator<Item = BodyView<'c>> + '_ {
+    pub fn bodies(&self) -> impl Iterator<Item = BodyView<'c>> + '_ {
         self.found.iter().filter_map(|found| match found {
             EntityView::Player(_) => None,
             EntityView::Body { view, .. } => Some(*view),
@@ -72,7 +70,7 @@ impl<'c> Selection<'c> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DeadPlayers {
+pub enum DeadPlayers {
     Select,
     Skip,
 }
@@ -86,7 +84,7 @@ impl DeadPlayers {
     }
 }
 
-pub(crate) fn select<'c>(
+pub fn select<'c>(
     context: &'c VanillaContext,
     call: &Invocation,
     arg: ArgumentHandle<EntityArgument>,
@@ -172,7 +170,7 @@ fn select_if_present<'c>(
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum SelfSource {
+pub enum SelfSource {
     Player,
     Entity,
 }
@@ -195,7 +193,7 @@ impl SelfSource {
     }
 }
 
-pub(crate) fn targets_or_self<'c>(
+pub fn targets_or_self<'c>(
     context: &'c VanillaContext,
     call: &Invocation,
     arg: ArgumentHandle<EntityArgument>,

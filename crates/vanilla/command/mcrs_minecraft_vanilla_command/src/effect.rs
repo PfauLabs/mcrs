@@ -1,5 +1,3 @@
-use crate::entity_view::EntityView;
-use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, targets_or_self};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
@@ -19,6 +17,9 @@ use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::{TagKey, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{
+    DeadPlayers, EntityView, SelectionBuffers, SelfSource, targets_or_self,
+};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DEFAULT_TICKS: u32 = 600;
