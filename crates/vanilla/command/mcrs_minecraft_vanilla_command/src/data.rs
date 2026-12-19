@@ -11,8 +11,9 @@ use mcrs_minecraft_command_argument_vanilla::{
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, block_floor};
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
-use mcrs_minecraft_engine_player_flow::save_player;
 use mcrs_minecraft_engine_shared::CaptureCause;
+use mcrs_minecraft_engine_shared::PersistedError;
+use mcrs_minecraft_engine_shared::PersistedRegistry;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
@@ -231,12 +232,15 @@ impl Holder {
 }
 
 fn player_data(world: &World, player: Entity) -> Result<NbtCompound, CommandFailure> {
-    let mut data = save_player(world, player, CaptureCause::Autosave)
+    let mut data = world
+        .get_resource::<PersistedRegistry>()
+        .ok_or(PersistedError::NoRegistry)
+        .and_then(|registry| registry.capture_file(world, player, CaptureCause::Autosave))
         .map_err(|error| {
             tracing::error!("the data of a player was not captured: {error}");
             CommandFailure::failed()
         })?
-        .root;
+        .into_compound();
     if let Some(item) = selected_item(&data) {
         data.put_component("SelectedItem", item);
     }

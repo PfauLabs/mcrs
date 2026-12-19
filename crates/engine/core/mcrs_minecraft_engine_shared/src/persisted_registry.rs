@@ -68,6 +68,15 @@ impl PersistedSnapshot {
     }
 
     #[must_use]
+    pub fn into_compound(self) -> NbtCompound {
+        let mut root = NbtCompound::new();
+        for (key, tag) in self {
+            root.put(key, tag);
+        }
+        root
+    }
+
+    #[must_use]
     pub fn unreadable() -> Self {
         Self {
             unreadable: true,

@@ -75,7 +75,6 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
-mcrs_minecraft_engine_player_flow.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_pose.workspace = true

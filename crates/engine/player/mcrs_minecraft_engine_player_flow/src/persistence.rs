@@ -821,11 +821,7 @@ pub fn save_player(
     let Some(registry) = world.get_resource::<PersistedRegistry>() else {
         return Err(PersistedError::NoRegistry);
     };
-    let snapshot = registry.capture_file(world, player, cause);
-    let mut root = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
-    for (key, tag) in snapshot? {
-        root.put(key, tag);
-    }
+    let root = registry.capture_file(world, player, cause)?.into_compound();
     for key in POSE_KEYS {
         if root.get(key).is_none() {
             return Err(PersistedError::Incomplete(key));
