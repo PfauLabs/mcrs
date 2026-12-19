@@ -28,7 +28,7 @@
           "execute in minecraft:overworld run tp givecheckbravo 2 100 0",
           "gamemode survival givecheckalpha",
           "gamemode survival givecheckbravo",
-          "summon minecraft:pig 0 100 3 {NoAI:1b}",
+          "summon minecraft:pig 0 100 3 {NoAI:1b,UUID:[I;0,0,0,1]}",
           "scoreboard objectives add picked_stone minecraft.picked_up:minecraft.stone",
           "scoreboard objectives add picked_sword minecraft.picked_up:minecraft.diamond_sword",
           "scoreboard objectives add picked_pearl minecraft.picked_up:minecraft.ender_pearl",
@@ -40,12 +40,22 @@
     },
     {
       "id": "self-other-dimension",
+      "deviation": "CMD-EX-DEV-003",
       "console": {
         "lines": [
           "execute in minecraft:the_nether as givecheckalpha run give @s[distance=0..] stone",
           "execute in minecraft:the_nether as givecheckalpha run give @a[distance=0..] dirt",
           "execute in minecraft:the_nether positioned as givecheckalpha as givecheckalpha run give @s[distance=..1] cobblestone",
           "execute in minecraft:the_nether positioned as givecheckalpha as givecheckalpha run give @a[distance=..1] granite",
+          "data get entity givecheckalpha Inventory",
+          "data get entity givecheckbravo Inventory"
+        ]
+      }
+    },
+    {
+      "id": "self-other-dimension.read",
+      "console": {
+        "lines": [
           "data get entity givecheckalpha Inventory",
           "data get entity givecheckbravo Inventory"
         ]

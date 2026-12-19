@@ -278,11 +278,14 @@ the three velocity flags, and yaw and pitch. The x is the scaled source x plus 1
 
 - **Behavior:**
   1. The command moves the victims one after the other, in the order of the selector.
-  2. The move of a victim ends before the move of the next victim starts. A move to another
-     dimension ends when the victim is in the new dimension (`dimension-change.md`,
-     DIM-CHG-001).
+  2. The move of a victim in the source dimension ends before the move of the next victim
+     starts. A move to another dimension ends when the victim is in the new dimension
+     (`dimension-change.md`, DIM-CHG-001).
   3. After the last move, the command sends the feedback of CMD-TP-007 and gives its result.
 - **Postconditions:**
+  - A victim in another dimension than the source dimension moves later in the same tick
+    (`command-execute.md`, CMD-EX-072). The next two postconditions apply only to a victim in
+    the source dimension.
   - (kind: wire) A player that is a victim and also the output receives all packets of its own
     move before the success message.
   - (kind: semantic) Each search that occurs after the command finds each moved victim in its

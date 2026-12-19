@@ -107,16 +107,18 @@ online, one of them in creative mode, run `scoreboard objectives add r dummy` an
 
 - **Behavior:** the selector finds targets in every dimension unless it is world limited
   (`argument-entity.md`, ARG-ENT-018). A target in another dimension than the source dimension
-  changes as CMD-GM-003 states. The dimension of the source has no effect on the change.
+  changes as CMD-GM-003 states. The dimension of the source has no effect on the change. That
+  change occurs later in the same tick (`command-execute.md`, CMD-EX-072). The result and the
+  messages of such a run are an open question of `command-execute.md`, section 10.
 - **Postconditions:**
   - The target receives `game_event` and `player_abilities` in its own dimension.
   - Every player of the server, in every dimension, receives `player_info_update`.
   - The sleep count of the dimension of the target changes, not that of the source dimension.
   - The game rule `send_command_feedback` is one value for the whole server. Thus the
     dimension does not change the messages of CMD-GM-004.
-  - The targets change in the order of the selector. For each target, the change and then its
-    messages occur before the next target changes. The result is known when the command
-    returns (CMD-GM-005).
+  - The targets change in the order of the selector. For each target in the source dimension,
+    the change and then its messages occur before the next target changes. The result is known
+    when the command returns (CMD-GM-005).
   - The order of the packets on two connections is unspecified, as in `command-teleport.md`,
     CMD-TP-014.
 

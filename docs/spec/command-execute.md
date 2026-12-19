@@ -585,6 +585,40 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 returns to the Nether, and `A` runs `execute at B run tp @s ~ ~ ~`. `A` moves to the Nether at
 `5 70 5`.
 
+### CMD-EX-072: The effect on a target in another dimension
+
+- **Behavior:** a command changes a target in the source dimension at once. A command changes a
+  target in another dimension than the source dimension later in the same tick. The command
+  gives its reply and its result before that change.
+- **Postconditions:**
+  - A command line that runs before the change sees the old state of the target. This includes
+    the next line of the same batch.
+  - The packets of the change to the target can come after the reply of the command.
+  - The result of the command does not depend on the change. Thus `execute store` writes it at
+    once.
+- **Edge cases:** in the step `self-other-dimension` of the probe scenario `give_checks.json`,
+  the source is in `minecraft:the_nether`. The player `givecheckalpha` is in
+  `minecraft:overworld`. Two lines of `give` change the inventory of the player. The next line
+  of the batch, `data get entity givecheckalpha Inventory`, can show the inventory before the
+  two gives.
+
+This rule applies to each command rule that changes a target, for example `command-give.md`,
+`command-teleport.md`, CMD-TP-014, and `command-gamemode.md`, CMD-GM-009.
+
+Provenance: `design`. Kind: deviation (CMD-EX-DEV-003). Confidence: medium.
+
+### CMD-EX-073: A read of a target in another dimension
+
+- **Behavior:** a command whose reply or result needs the state of a target in another dimension
+  than the source dimension fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005).
+  The command changes no target.
+- **Edge cases:** `data get entity` and `clear` (`command-clear.md`) on a player in another
+  dimension than the source dimension fail. `give` and `tp` on such a player do not fail,
+  because their result is the number of targets.
+
+Provenance: `design`. Kind: deviation (CMD-EX-DEV-004). Confidence: low. Section 10 has the
+open question.
+
 ---
 
 ## 3. The run of a chain
@@ -1144,10 +1178,39 @@ of the rule column, and read the key and the arguments of each reply.
   The server has no state for scoreboard scores, command storage or environment attributes at a
   position. A predicate that reads one of them reads no value, and the number that it reads is
   absent. Rule: CMD-EX-060.
+- **CMD-EX-DEV-003: the effect on a target in another dimension.**
+  - **Rule:** CMD-EX-072.
+  - **Reference:** a command changes a target in another dimension than the source dimension at
+    once. The next command line of the same batch sees the new state of the target. The step
+    `self-other-dimension` of `give_checks.json` shows `stone` and `cobblestone` in that line.
+  - **Reason:** the state of each dimension changes only in the run of that dimension. A command
+    of another dimension can therefore change it only at a fixed point of the tick.
+  - **Visible to the client:** yes, through a later command line of the same batch that reads
+    the target, and through the order of the packets.
+  - **Bug reference:** none.
+  - **Test:** a differential test does not compare the step `self-other-dimension`. The step
+    `self-other-dimension.read` reads the two inventories in a later batch, and the test
+    compares it.
+- **CMD-EX-DEV-004: a read of a target in another dimension.**
+  - **Rule:** CMD-EX-073.
+  - **Reference:** the command reads the target at once and gives its usual reply and result.
+  - **Reason:** the state of a dimension is available only in the run of that dimension
+    (CMD-EX-DEV-003).
+  - **Visible to the client:** yes. The client receives `command.failed` in place of the reply.
+  - **Bug reference:** none.
+  - **Test:** a differential test does not compare a command of CMD-EX-073.
 
 ---
 
 ## 10. Unresolved
+
+- **A read of a target in another dimension.** CMD-EX-073 fails such a read, and the reference
+  gives the result (CMD-EX-DEV-004). Question for the author: must such a read give the result
+  of the reference?
+- **`gamemode` on a target in another dimension.** The result and the messages of
+  `command-gamemode.md`, CMD-GM-004 and CMD-GM-005, depend on the old mode of the target.
+  Question for the author: is such a run a read of CMD-EX-073, or a change of CMD-EX-072 with a
+  result that it computes later?
 
 - **`this` of a foreign player.** CMD-EX-DEV-001 leaves `this` absent when the player of the
   source is in another dimension. Question for the author: must the entity of a foreign player

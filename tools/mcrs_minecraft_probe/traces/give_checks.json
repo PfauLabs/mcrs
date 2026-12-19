@@ -281,16 +281,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            -390139494,
-                            -82295936,
-                            -1715939013,
-                            1585544499
+                            0,
+                            0,
+                            0,
+                            1
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "e8bef19a-fb18-4380-99b8-d93b5e817d33"
+                        "insertion": "00000000-0000-0000-0000-000000000001"
                       }
                     ]
                   }
@@ -566,16 +566,16 @@
                           "action": "show_entity",
                           "id": "minecraft:pig",
                           "uuid": [
-                            -390139494,
-                            -82295936,
-                            -1715939013,
-                            1585544499
+                            0,
+                            0,
+                            0,
+                            1
                           ],
                           "name": {
                             "translate": "entity.minecraft.pig"
                           }
                         },
-                        "insertion": "e8bef19a-fb18-4380-99b8-d93b5e817d33"
+                        "insertion": "00000000-0000-0000-0000-000000000001"
                       }
                     ]
                   }
@@ -748,6 +748,7 @@
     },
     {
       "id": "self-other-dimension",
+      "deviation": "CMD-EX-DEV-003",
       "observed": {
         "console": {
           "output": [
@@ -1181,6 +1182,18 @@
       ]
     },
     {
+      "id": "self-other-dimension.read",
+      "observed": {
+        "console": {
+          "output": [
+            "givecheckalpha has the following entity data: [{count: 1, Slot: 0b, id: \"minecraft:stone\"}, {count: 1, Slot: 1b, id: \"minecraft:cobblestone\"}]",
+            "givecheckbravo has the following entity data: []"
+          ]
+        }
+      },
+      "inventory": []
+    },
+    {
       "id": "self-not-player",
       "observed": {
         "console": {
@@ -1513,14 +1526,6 @@
           "stack": null
         },
         {
-          "client": "givecheckbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 3,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "givecheckalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -1533,6 +1538,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 8,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 3,
           "slot": 0,
           "stack": null
         }
@@ -3444,14 +3457,6 @@
       },
       "inventory": [
         {
-          "client": "givecheckbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 5,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "givecheckalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -3472,6 +3477,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 86,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 5,
           "slot": 0,
           "stack": null
         }
@@ -4410,14 +4423,6 @@
           "stack": null
         },
         {
-          "client": "givecheckbravo",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 6,
-          "slot": 0,
-          "stack": null
-        },
-        {
           "client": "givecheckalpha",
           "kind": "container_set_slot",
           "container": 0,
@@ -4446,6 +4451,14 @@
           "kind": "container_set_slot",
           "container": 0,
           "state_id": 95,
+          "slot": 0,
+          "stack": null
+        },
+        {
+          "client": "givecheckbravo",
+          "kind": "container_set_slot",
+          "container": 0,
+          "state_id": 6,
           "slot": 0,
           "stack": null
         }
