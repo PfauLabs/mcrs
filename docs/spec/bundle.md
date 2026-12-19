@@ -192,8 +192,8 @@ offline mode.
   a difference of step 2 or step 3 is out of range, the run stops with an unexpected error. The
   command then fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005), and the entries
   keep their old value.
-- **Reason**: a command must not destroy the entries of a stack. An arithmetic limit must give a
-  refused write, not an unexpected error.
+- **Reason**: parity is harmful, because an overflow defect of the reference destroys the
+  entries of a player's bundle, or ends the command with an unexpected error.
 - **Visible to the client**: yes, in the stack of the slot and in the reply of the command.
 - **Bug reference**: none.
 - **Test**: a differential test does not compare the steps `bundle-out-of-range-write` and
