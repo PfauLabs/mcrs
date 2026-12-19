@@ -143,22 +143,23 @@ impl<'b, 't, T> SuggestionList<'b, 't, T> {
         suggestions.sort_unstable_by(|a, b| compare(input, start, a, b));
         let mut kept = 0;
         for index in 0..suggestions.len() {
-            let duplicate = {
-                let Some(current) = suggestions.get(index) else {
-                    break;
-                };
-                suggestions
-                    .get(..kept)
-                    .unwrap_or_default()
-                    .iter()
-                    .rev()
-                    .take_while(|earlier| {
-                        compare(input, start, earlier, current) == Ordering::Equal
-                    })
-                    .any(|earlier| earlier.tooltip == current.tooltip)
+            let Some((before, rest)) = suggestions.split_at_mut_checked(index) else {
+                break;
             };
+            let Some(current) = rest.first_mut() else {
+                break;
+            };
+            let duplicate = before
+                .get(..kept)
+                .unwrap_or_default()
+                .iter()
+                .rev()
+                .take_while(|earlier| compare(input, start, earlier, current) == Ordering::Equal)
+                .any(|earlier| earlier.tooltip == current.tooltip);
             if !duplicate {
-                suggestions.swap(kept, index);
+                if let Some(slot) = before.get_mut(kept) {
+                    core::mem::swap(slot, current);
+                }
                 kept += 1;
             }
         }

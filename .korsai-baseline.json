@@ -418,11 +418,6 @@
     },
     {
       "rule": "panic-reachable-from-pub",
-      "key": "mcrs_command_syntax::suggest::SuggestionList::build",
-      "fingerprint": "3e0fd552132e5884"
-    },
-    {
-      "rule": "panic-reachable-from-pub",
       "key": "mcrs_minecraft_anvil::palette::slice",
       "fingerprint": "532d220a346d50f8"
     },
