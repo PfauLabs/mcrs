@@ -2,8 +2,10 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_core::Difficulty;
 use mcrs_minecraft_engine_bus::PacketPayload;
+use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_host::ServerStateHostPlugin;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::WorldHost;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item::Text;
@@ -16,7 +18,8 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::{
-    VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
+    VanillaChatPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
+    VanillaRespawnPlugin,
 };
 use mcrs_minecraft_text::{Color, IntoText};
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
@@ -36,6 +39,7 @@ fn start(host: Option<Uuid>) -> PlayServer {
     app.add_plugins(ServerStateHostPlugin);
     app.add_plugins(ServerStatePlugin);
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
+    app.add_plugins(VanillaChatPlugin);
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
     if let Some(host) = host {
@@ -204,6 +208,45 @@ fn a_locked_difficulty_refuses_requests_and_the_command_still_sets_it() {
             Difficulty::Peaceful
         )]
     );
+}
+
+#[test]
+fn a_console_run_reaches_each_operator_with_the_server_name() {
+    let mut server = start(None);
+    let (operator, _) = server.join(OPERATOR, "op");
+    let (guest, _) = server.join(GUEST, "guest");
+    let dim = server.dim;
+    server.submit_to(
+        dim,
+        ToDim::Command(Box::new(CommandHandoff::single(
+            dim,
+            PlayerSession::SERVER,
+            "difficulty hard".to_owned(),
+            SourceState::server(dim),
+            0,
+        ))),
+    );
+    let packets = server.ticks_all(2);
+    let to = |anchor: Entity| {
+        let session = server
+            .session_of(anchor)
+            .expect("a joined player has a session");
+        chats(&sent_to(session, packets.clone()))
+    };
+
+    assert_eq!(
+        to(operator),
+        [Text::translate(
+            "chat.type.admin",
+            vec![
+                "Server".into_text(),
+                difficulty_text("commands.difficulty.success", Difficulty::Hard),
+            ],
+        )
+        .color(Color::GRAY)
+        .italic()]
+    );
+    assert_eq!(to(guest), []);
 }
 
 #[test]

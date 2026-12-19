@@ -9,6 +9,8 @@ use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
+const SERVER_NAME: &str = "Server";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Feedback {
     Source,
@@ -31,26 +33,21 @@ impl CommandOutput<'_> {
     }
 
     pub fn success(&mut self, invocation: &Invocation, message: Text, feedback: Feedback) {
-        if feedback == Feedback::Source {
-            self.outbox
-                .packets
-                .extend(system_message(invocation.output, &message));
-            return;
-        }
         self.outbox
             .packets
             .extend(system_message(invocation.output, &message));
-        let Some(source) = invocation
-            .source
-            .player
-            .and_then(|session| self.targets.players.get(session))
-        else {
+        if feedback == Feedback::Source {
+            return;
+        }
+        let Some(name) = self.source_name(&invocation.source) else {
             return;
         };
-        tracing::info!("[{}: {message}]", source.name);
+        if invocation.source.player.is_some() {
+            tracing::info!("[{name}: {message}]");
+        }
         let admin = Text::translate(
             "chat.type.admin",
-            vec![source.name.clone().into_text(), message],
+            vec![name.to_owned().into_text(), message],
         )
         .color(Color::GRAY)
         .italic();
@@ -58,6 +55,14 @@ impl CommandOutput<'_> {
             source: invocation.output,
             message: admin,
         });
+    }
+
+    fn source_name(&self, source: &SourceState) -> Option<&str> {
+        match (source.player, source.mob) {
+            (Some(session), _) => Some(&self.targets.players.get(session)?.name),
+            (None, None) => Some(SERVER_NAME),
+            (None, Some(_)) => None,
+        }
     }
 
     pub fn fork(&mut self, source: SourceState) {
