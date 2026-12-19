@@ -9,6 +9,9 @@ it. It changes nothing that the client computes: no physics, no movement and no 
 MINECRAFT_EULA=true tools/vanilla-client/run.sh SERVER INPUT_FILE [MAX_FPS]
 ```
 
+A `SERVER` of the form `singleplayer:<folder>` opens the world in the folder `<folder>` of
+`saves/` in the game directory, with the integrated server, in place of a server address.
+
 `VANILLA_CLIENT_NAME=<name>` sets the offline name; the default is `Recorder`. Each name other than
 `Recorder` gets its own game directory, input agent and native libraries, so two clients with
 different names can run at the same time.

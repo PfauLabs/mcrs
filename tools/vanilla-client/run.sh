@@ -96,6 +96,10 @@ soundCategory_master:0.0
 fullscreen:false
 EOF
 
+case "$server" in
+    singleplayer:*) quick_play=(--quickPlaySingleplayer "${server#singleplayer:}") ;;
+    *) quick_play=(--quickPlayMultiplayer "$server") ;;
+esac
 cd "$game"
 SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 exec java \
     -XstartOnFirstThread -Xmx2G -XX:+UseZGC \
@@ -107,4 +111,4 @@ SDL_MAC_BACKGROUND_APP=1 SDL_WINDOW_ACTIVATE_WHEN_SHOWN=0 exec java \
     --username "$name" --version "$id" --gameDir "$game" --assetsDir "$assets" \
     --assetIndex "$index_id" --uuid 00000000-0000-3000-8000-000000000000 --accessToken 0 \
     --clientId 0 --xuid 0 --versionType snapshot --width 427 --height 240 \
-    --quickPlayMultiplayer "$server"
+    "${quick_play[@]}"
