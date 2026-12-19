@@ -355,3 +355,129 @@ fn a_lock_from_the_client_takes_the_1_21_10_keys_or_leaves_its_holder() {
         );
     }
 }
+
+fn debug_stick(snbt: &str) -> (&'static str, Vec<u8>) {
+    ("minecraft:debug_stick_state", nbt(snbt))
+}
+
+#[test]
+fn a_debug_stick_keeps_the_state_of_the_1_21_8_blocks() {
+    let table: [(&str, Components, Components, u64); 5] = [
+        (
+            "the renamed chain takes its 1.21.8 key",
+            vec![debug_stick(
+                "{\"minecraft:iron_chain\":\"axis\",\"minecraft:oak_log\":\"axis\"}",
+            )],
+            vec![debug_stick(
+                "{\"minecraft:chain\":\"axis\",\"minecraft:oak_log\":\"axis\"}",
+            )],
+            0,
+        ),
+        (
+            "a block that only 1.21.10 has leaves the state",
+            vec![debug_stick(
+                "{\"minecraft:copper_chest\":\"facing\",\"minecraft:oak_log\":\"axis\"}",
+            )],
+            vec![debug_stick("{\"minecraft:oak_log\":\"axis\"}")],
+            1,
+        ),
+        (
+            "a state of only new blocks stays empty",
+            vec![debug_stick("{\"minecraft:copper_chest\":\"facing\"}")],
+            vec![debug_stick("{}")],
+            1,
+        ),
+        (
+            "a nested stack changes its state",
+            vec![nested(
+                773,
+                &[debug_stick("{\"minecraft:copper_chest\":\"facing\"}")],
+            )],
+            vec![nested(772, &[debug_stick("{}")])],
+            1,
+        ),
+        (
+            "the state in the components of a lock changes",
+            vec![lock(
+                "{components:{\"minecraft:debug_stick_state\":{\"minecraft:copper_chest\":\"facing\",\"minecraft:iron_chain\":\"axis\"}}}",
+            )],
+            vec![lock(
+                "{components:{\"minecraft:debug_stick_state\":{\"minecraft:chain\":\"axis\"}}}",
+            )],
+            1,
+        ),
+    ];
+    for (name, newer, older, degraded) in table {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &slot(stack(773, "minecraft:debug_stick", &newer)),
+        );
+        assert_eq!(
+            got,
+            [(
+                target::CONTAINER_SET_SLOT,
+                slot(stack(772, "minecraft:debug_stick", &older))
+            )],
+            "{name}"
+        );
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+    }
+    let creative = |protocol, state: &str| {
+        [
+            7i16.to_be_bytes().to_vec(),
+            stack(protocol, "minecraft:debug_stick", &[debug_stick(state)]),
+        ]
+        .concat()
+    };
+    let mut session = Session::new();
+    let got = session.up(
+        Phase::Game,
+        older::SET_CREATIVE_MODE_SLOT,
+        &creative(772, "{\"minecraft:chain\":\"axis\"}"),
+    );
+    assert_eq!(
+        got,
+        [(
+            newer::SET_CREATIVE_MODE_SLOT,
+            creative(773, "{\"minecraft:iron_chain\":\"axis\"}")
+        )]
+    );
+    assert_eq!(session.counters(), Counters::default());
+}
+
+fn show_entity(uuid: &str) -> String {
+    format!(
+        "{{text:\"a\",hover_event:{{action:\"show_entity\",id:\"minecraft:pig\",uuid:{uuid}}}}}"
+    )
+}
+
+#[test]
+fn a_hover_of_an_entity_keeps_only_a_uuid_of_the_1_21_8_form() {
+    let removed = "{text:\"a\"}".to_string();
+    let table = [
+        ("[I;1,2,3,4]", None),
+        ("[1,2,3,4]", None),
+        ("\"0000000A-000b-00Cd-0000-0000000000eF\"", None),
+        ("[I;1,2,3]", Some(removed.clone())),
+        (
+            "\"0000000A-000b-00Cd-0000-0000000000e\"",
+            Some(removed.clone()),
+        ),
+        (
+            "\"0000000A000b-00Cd-0000-0000000000eFF\"",
+            Some(removed.clone()),
+        ),
+        ("[1L,2L,3L,4L]", Some(removed)),
+    ];
+    for (uuid, older) in table {
+        let newer = show_entity(uuid);
+        let degraded = u64::from(older.is_some());
+        let older = older.unwrap_or_else(|| newer.clone());
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));
+        assert_eq!(got, [(target::SYSTEM_CHAT, chat(&older))], "{uuid}");
+        assert_eq!(session.counters(), counted(0, degraded), "{uuid}");
+    }
+}

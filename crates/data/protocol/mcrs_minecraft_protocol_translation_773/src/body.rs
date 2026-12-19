@@ -2,6 +2,7 @@ use alloc::string::{String, ToString};
 
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
+use mcrs_minecraft_protocol_translation_core::any_uuid;
 use mcrs_minecraft_protocol_translation_core::{
     AtlasSubstitute, ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent,
     apply_block_rules, child_mut, direct_sound,
@@ -14,6 +15,7 @@ use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUN
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
     item: hover_item,
+    uuid: any_uuid,
     atlases: &ATLASES,
     objects: ObjectContent::Keep,
 };

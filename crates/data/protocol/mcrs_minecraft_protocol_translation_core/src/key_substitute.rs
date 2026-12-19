@@ -23,6 +23,7 @@ const SHOW_TEXT: &str = "show_text";
 const ID: &str = "id";
 const COMPONENTS: &str = "components";
 const NAME: &str = "name";
+const UUID: &str = "uuid";
 const VALUE: &str = "value";
 const EXTRA: &str = "extra";
 const WITH: &str = "with";
@@ -121,6 +122,11 @@ impl KeySubstitute {
 }
 
 #[must_use]
+pub fn any_uuid(_uuid: Option<&NbtTag>) -> bool {
+    true
+}
+
+#[must_use]
 pub fn direct_sound(key: String) -> NbtTag {
     let mut direct = NbtCompound::new();
     direct.put_string(SOUND_ID, key);
@@ -163,6 +169,7 @@ pub struct AtlasSubstitute {
 pub struct Hovers {
     pub keys: &'static [KeySubstitute],
     pub item: fn(&mut NbtCompound) -> HoverItem,
+    pub uuid: fn(Option<&NbtTag>) -> bool,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
 }
@@ -588,6 +595,9 @@ impl Hovers {
         };
         if action == Action::Item {
             return self.item(hover, mapped);
+        }
+        if action == Action::Entity && !(self.uuid)(hover.get(UUID)) {
+            return HoverItem::Removed;
         }
         for (name, child) in &mut hover.child_tags {
             match (action, name.as_str(), child) {

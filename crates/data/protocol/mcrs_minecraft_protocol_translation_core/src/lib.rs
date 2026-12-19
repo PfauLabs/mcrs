@@ -53,6 +53,7 @@ pub use key_substitute::HoverItem;
 pub use key_substitute::Hovers;
 pub use key_substitute::KeySubstitute;
 pub use key_substitute::TextPacket;
+pub use key_substitute::any_uuid;
 pub use key_substitute::direct_sound;
 pub use npc::Npc;
 pub use npc::NpcHold;

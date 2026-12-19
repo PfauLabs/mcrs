@@ -3,18 +3,10 @@ use alloc::string::{String, ToString};
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_core::{
-    Hovers, KeySubstitute, ObjectContent, apply_block_rules, direct_sound, literal_object,
+    KeySubstitute, apply_block_rules, direct_sound, literal_object,
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
-use crate::saved;
-
-pub(crate) static HOVERS: Hovers = Hovers {
-    keys: &KEY_SUBSTITUTES,
-    item: saved::hover_item,
-    atlases: &[],
-    objects: ObjectContent::Literal,
-};
 
 const SOUND_ID: &str = "sound_id";
 const NAMESPACE: &str = "minecraft:";

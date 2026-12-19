@@ -1,9 +1,9 @@
 use alloc::format;
-use alloc::string::ToString;
+use alloc::string::{String, ToString};
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::{
-    KeyNames, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, ShapeError,
+    KeyNames, NameTable, NodeId, Rejected, SHAPES_772, SHAPES_773, SavedSink, Shape, ShapeError,
     ShapeTable, walk_saved, walk_stack,
 };
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
@@ -15,6 +15,7 @@ use crate::data::{KEY_RENAMES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
 use crate::stack::Hop;
 
 const NAMESPACE: &str = "minecraft:";
+const BLOCK: &str = "minecraft:block";
 const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
 
 fn names(hop: Hop) -> KeyNames {
@@ -68,6 +69,59 @@ pub(crate) struct Walked {
     pub(crate) lost: u64,
 }
 
+pub(crate) fn debug_stick_node(hop: Hop, node: NodeId) -> bool {
+    let (input, _) = tables(hop);
+    let component = match hop {
+        Hop::Down => newer::data_component_type::DEBUG_STICK_STATE,
+        Hop::Up => older::data_component_type::DEBUG_STICK_STATE,
+    };
+    let root = input.component_root(ComponentType(component));
+    matches!(root.and_then(|root| input.node(root)), Some(Shape::SavedNbt(inner)) if *inner == node)
+}
+
+pub(crate) fn debug_stick(hop: Hop, state: &mut NbtTag) -> Walked {
+    let NbtTag::Compound(state) = state else {
+        return Walked {
+            changed: false,
+            lost: 0,
+        };
+    };
+    let listed = state.child_tags.len();
+    let mut renamed = false;
+    state.child_tags.retain_mut(|(key, _)| {
+        let full = full_key(key);
+        let rename = KEY_RENAMES
+            .iter()
+            .filter(|row| row.registry == BLOCK)
+            .find_map(|row| match hop {
+                Hop::Down => (row.substitute == full).then_some(row.key),
+                Hop::Up => (row.key == full).then_some(row.substitute),
+            });
+        if let Some(rename) = rename {
+            *key = rename.to_string();
+            renamed = true;
+            return true;
+        }
+        hop == Hop::Up
+            || !KEY_SUBSTITUTES
+                .iter()
+                .any(|row| row.registry == BLOCK && row.key == full)
+    });
+    let lost = u64::try_from(listed.saturating_sub(state.child_tags.len())).unwrap_or(u64::MAX);
+    Walked {
+        changed: renamed || lost > 0,
+        lost,
+    }
+}
+
+fn full_key(key: &str) -> String {
+    if key.contains(':') {
+        key.to_string()
+    } else {
+        format!("{NAMESPACE}{key}")
+    }
+}
+
 pub(crate) fn walk(hop: Hop, node: NodeId, tag: &mut NbtTag) -> Result<Walked, ShapeError> {
     let mut sink = Saved::new(hop, Recovery::Lock);
     walk_saved(tables(hop).1, node, tag, &names(hop), &mut sink)?;
@@ -117,11 +171,7 @@ impl SavedSink for Saved {
         let NbtTag::String(key) = name else {
             return Ok(());
         };
-        let full = if key.contains(':') {
-            key.clone()
-        } else {
-            format!("{NAMESPACE}{key}")
-        };
+        let full = full_key(key);
         let registry = table.registry();
         if self.hop == Hop::Up {
             if let Some(row) = KEY_RENAMES
@@ -170,6 +220,15 @@ impl SavedSink for Saved {
             let removed = skin_patch(value);
             self.lose(u64::from(removed));
             self.changed |= removed;
+        }
+        let debug_stick_state = match self.hop {
+            Hop::Down => older::data_component_type::DEBUG_STICK_STATE,
+            Hop::Up => newer::data_component_type::DEBUG_STICK_STATE,
+        };
+        if component.0 == debug_stick_state {
+            let walked = debug_stick(self.hop, value);
+            self.lose(walked.lost);
+            self.changed |= walked.changed;
         }
         Ok(())
     }

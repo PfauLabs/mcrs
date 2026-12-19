@@ -10,7 +10,7 @@ use mcrs_minecraft_item_stack_wire::scan_wire;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol::nbt::{split_wire_below, without_nbt_budget};
 use mcrs_minecraft_protocol::{Decode, RawBytes, VarInt};
-use mcrs_minecraft_protocol_translation_773::slot_display;
+use mcrs_minecraft_protocol_translation_773::stack::slot_display;
 use mcrs_minecraft_protocol_translation_776::stack::{
     AdvancementPosition, StackForm, StackRules, StackSplice, Stacks, TagForm, splice_required,
     splice_stack,
@@ -20,7 +20,7 @@ use mcrs_minecraft_protocol_translation_core::{Editor, Malformed, Part, Translat
 use crate::body;
 use crate::data::registry_ids::v773 as newer;
 use crate::profile;
-use crate::saved;
+use crate::saved::{self, HOVERS, Hop};
 
 const STACK_COMPONENTS_LEVEL: u32 = 2;
 const NBT_COMPOUND: u8 = 10;
@@ -38,7 +38,7 @@ pub static RULES_772: StackRules = StackRules {
     component: |remaps, source| remaps.data_component_type.get(source),
     tags: TagForm::Name,
     advancement: AdvancementPosition::InDisplay,
-    hovers: &body::HOVERS,
+    hovers: &HOVERS,
 };
 
 pub fn down(stacks: &mut Stacks<'_>, editor: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
@@ -87,12 +87,6 @@ fn required_down(
         )?;
         core.settled()
     })
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Hop {
-    Down,
-    Up,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -165,22 +159,34 @@ impl<'s, 'c, 'a, 'e> Splice<'s, 'c, 'a, 'e> {
     }
 
     fn saved_walk(&mut self, node: NodeId, nbt: Token<'a>) -> Result<(), ShapeError> {
-        let (input, walk) = saved::tables(self.hop);
-        let Some((place, root)) = SavedPlace::of(input, walk, node) else {
+        if saved::debug_stick_node(self.hop, node) {
+            let mut tag = self.core.saved_tag(nbt)?;
+            let walked = saved::debug_stick(self.hop, &mut tag);
+            return self.walked_saved(nbt, &tag, &walked);
+        }
+        let tables = saved::tables(self.hop);
+        let Some((place, root)) = SavedPlace::of(tables.input, tables.output, node) else {
             return Ok(());
         };
         let mut tag = self.core.saved_tag(nbt)?;
         match (saved::walk(self.hop, root, &mut tag), place) {
-            (Ok(walked), _) => {
-                self.core.count(walked.lost);
-                if walked.changed {
-                    self.core.replace(nbt.at, nbt.rest, &tag)?;
-                }
-                Ok(())
-            }
+            (Ok(walked), _) => self.walked_saved(nbt, &tag, &walked),
             (Err(_), SavedPlace::Lock) => self.core.remove_later(nbt.at),
             (Err(error), SavedPlace::Predicate) => Err(self.core.fail(TranslateError::from(error))),
         }
+    }
+
+    fn walked_saved(
+        &mut self,
+        nbt: Token<'a>,
+        tag: &NbtTag,
+        walked: &saved::Walked,
+    ) -> Result<(), ShapeError> {
+        self.core.count(walked.lost);
+        if walked.changed {
+            self.core.replace(nbt.at, nbt.rest, tag)?;
+        }
+        Ok(())
     }
 
     fn typed_down(
@@ -406,7 +412,7 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn text(&mut self, token: Token<'a>) -> Result<(), ShapeError> {
         match self.hop {
-            Hop::Down => self.core.text(token, &body::HOVERS),
+            Hop::Down => self.core.text(token, &HOVERS),
             Hop::Up => Ok(()),
         }
     }
