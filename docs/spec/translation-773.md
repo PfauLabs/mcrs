@@ -159,6 +159,8 @@ experiment. A rule cites an experiment by its name.
 - **Value forms:** run the lock injection with `inject-forms.txt`. It sends the packets of the
   value forms experiment of `translation-772.md`, with `minecraft:squid_spawn_egg` in place of
   `minecraft:iron_nugget`.
+- **Lock tag:** run the lock injection with `inject-lock-tag.txt`. It sends the packets of the lock
+  tag experiment of `translation-772.md`.
 
 No experiment of this document observes what a player sees on the screen.
 
@@ -1411,6 +1413,9 @@ result that an observer sees. Kind: wire. Confidence: high.
      "Persistent form".
 - **Client agreement:** the client of 773 decodes the Compound against its own registries. An
   item key or a component type that 773 does not have closes the session at the packet.
+- **Tag name:** a tag name has the rule of `translation-772.md`, TR772-ITEM-005, item "Tag name".
+  The down hop keeps each tag of `minecraft:item` of the server in the update tags packet, also a
+  tag name that 773 does not have (TR773-CFG-008, item "Names of 774").
 - **Valid lock:** after steps 1 to 3, each item predicate of 774 has a 773 form. The data
   component predicate types are equal in both versions. Each other source-only key has a
   substitute or a rule of section 3 (TR773-GEN-004, item "Complete tables").
@@ -1449,8 +1454,11 @@ result that an observer sees. Kind: wire. Confidence: high.
   close names the decode of `container_set_slot`.
 - **Experiment, value forms:** the client of 1.21.10 answers the ping after the lock whose list
   holds `minecraft:squid_spawn_egg` two times.
+- **Experiment, lock tag:** the client of 1.21.10 answers the ping after the lock with
+  `#minecraft:planks`. It closes the session at the lock with `#mcrs:none`. The text names the
+  decode of `container_set_slot`.
 
-Provenance: `black_box_confirmed` (lock capture, lock injection, value forms) for the forms and the client
+Provenance: `black_box_confirmed` (lock capture, lock injection, value forms, lock tag) for the forms and the client
 agreement, `design` for the map and the removals. Reason: the client of 773 has no form for a key
 that only 774 has. A removed entry of a test costs less than a closed session, and the server
 checks each lock with its own stack. The removal at the direct holder keeps each other entry, as

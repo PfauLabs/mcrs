@@ -271,6 +271,9 @@ experiment. A rule cites an experiment by its name. To compare two captures, dec
      `minecraft:iron_nugget` two times;
   2. `system_chat` with a `show_entity` hover with `uuid` `0000000A-000b-00Cd-0000-0000000000eF`;
   3. the same with `uuid` as a List of the four Ints 1, 2, 3 and 4.
+- **Lock tag:** run `run.sh` for 1.21.8 as in the team injection, with `inject-lock-tag.txt`. At
+  each marker, the injector sends a stone with a lock and then a `ping`. The `items` of the first
+  lock is the tag `#minecraft:planks`, and that of the second lock is the tag `#mcrs:none`.
 - **Team capture:** run `run.sh` for 1.21.8 with `commands-team.txt`. The console adds the team
   `mcrs.npc`, sets its name tag visibility and its collision rule to `never`, and adds the bot.
 - **Team injection:** run `run.sh` for 1.21.8 with the vanilla client of 1.21.8 and `inject-log.py`.
@@ -1721,6 +1724,10 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   4. A tag name does not change (TR772-CFG-004).
 - **Client agreement:** the client of 772 decodes the Compound against its own registries. A key
   that 772 does not have closes the session at the packet.
+- **Tag name:** the client of 772 also closes the session at a tag name that it did not get in the
+  update tags packet. The down hop keeps each tag of `minecraft:item` of the server in that packet (TR772-CFG-004).
+  Thus each tag that the server has is known to the client. The hop does not check a tag name in a
+  lock against the tags, and it keeps a tag name that the server did not send.
 - **No 772 form:** a Compound that is not an item predicate of 773 has no 772 form. The down hop
   then removes the component `minecraft:lock` from the patch. Each removed component adds 1 to
   `degraded` (TR772-GEN-004). This item is an exception to item "Untranslatable value" of
@@ -1765,11 +1772,14 @@ the client agreement, `design` for the map. Kind: wire. Confidence: high.
   unknown key of the registry `minecraft:data_component_predicate_type`.
 - **Experiment, value forms:** the client of 1.21.8 answers the ping after the lock whose list
   holds `minecraft:iron_nugget` two times.
+- **Experiment, lock tag:** the client of 1.21.8 answers the ping after the lock with
+  `#minecraft:planks`. It closes the session at the lock with `#mcrs:none`. The text names the
+  decode of `container_set_slot`.
 - **Experiment, lock injection:** the client of 1.21.8 closes the session at the slot with
   `minecraft:copper_nugget`. The text names the decode of `container_set_slot`. In the control run
   with `minecraft:iron_nugget`, the client answers both pings and stays in the session.
 
-Provenance: `black_box_confirmed` (component forms, lock injection, value forms) for the forms and the client
+Provenance: `black_box_confirmed` (component forms, lock injection, value forms, lock tag) for the forms and the client
 agreement, `design` for the map and for the removal. Reason: the client of 772 has no form for a
 key that only 773 has. A removed lock closes no session, and the server checks each lock with its
 own stack. By item "Equal registries", only a lock that a client of 773 also rejects has no 772
