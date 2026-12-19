@@ -21,6 +21,7 @@ name of a client is `spec774`, so give `VANILLA_CLIENT_NAME=spec774` to a client
 | Text fields | `commands-inject-survival.txt` | `NO_TEE=1 CLIENT_INPUT=client-text-input.txt INJECT=inject-text-774.txt` (1.21.11) or `inject-text-775.txt` (26.1.2); the runs with no `plain` and no `fallback` use `inject-textctl-774.txt` and `inject-textctl-775.txt` |
 | Body acceptance | `commands-inject.txt` | 1.21.11, `NO_TEE=1 CLIENT_INPUT=client-inject-input.txt INJECT=inject-774.txt INJECTOR=$PWD/rewrite.py REPLACE=<file>` |
 | Block updates | `commands-sbu-774.txt`, `commands-sbu-775.txt` | a bot; the brush run uses `commands-brush.txt` and `CLIENT_INPUT=client-brush-input.txt` |
+| Trim forms | `commands-trim-forms.txt` | `BOT_SECONDS=75`, the releases 1.21.11, 26.1.2, 26.2 and 26.3; `translation-775.md` and `translation-776.md` cite the same runs |
 | Block facts | none | `block-facts-774.txt`, see below |
 
 `NO_TEE=1` starts the vanilla client with no frame tee, behind the injector. The injector is the

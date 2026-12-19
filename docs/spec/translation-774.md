@@ -91,6 +91,14 @@ experiment. A rule cites an experiment by its name.
   changes the game rule of the time. It gives items with components, grants advancements and gives
   each recipe. Compare the known packs, the registry data, the tags, the command tree, the chunk
   sections, the advancements and the recipe book of the two captures.
+- **Trim forms:** run `run.sh` for 1.21.11, 26.1.2, 26.2 and 26.3 with `commands-trim-forms.txt`.
+  The console gives the bot one stack for each value below, and reads the inventory with
+  `data get` after each `give`. Compare the stacks of `container_set_slot` of the four captures.
+  1. `minecraft:provides_trim_material` with a direct material in the asset name form, with a
+     direct material in the palette form, and with the key `minecraft:iron`;
+  2. `minecraft:trim` with a direct material in each of the two forms;
+  3. `minecraft:instrument` with a direct instrument with no `durability_damage`, with the value
+     0 and with the value 1, and with the key `minecraft:ponder_goat_horn`.
 - **Body compare:** apply TR774-CFG-002 and TR774-CFG-004 to each 26.1.2 body of the server
   capture. Compare the result with the 1.21.11 body of the same entry.
 - **Body acceptance:** put a proxy between a 1.21.11 client and a 1.21.11 server. The proxy
@@ -542,6 +550,22 @@ Confidence: medium.
   6. **Ids:** the ids of the component types map by a join by key. Each id of a static registry in a
      component maps by section 3.
 - **Behavior:** the other components have the same wire form in both versions.
+- **Direct values:** an entry reference of 0 in `minecraft:instrument` and in
+  `minecraft:provides_trim_material` is followed by a direct value. The direct value has the same
+  form in both versions. The trim material of `minecraft:trim` has the same form.
+  - A direct trim material is a String asset name, a map of overrides and a text description.
+    The map goes from the key of an equipment asset to a String. In NBT, these are the keys
+    `asset_name`, `override_armor_assets` and `description`. Neither version has the key `palette_id`.
+  - A direct instrument is a sound event, a Float use duration, a Float range and a text
+    description. Neither version has a field `durability_damage`, and the loader of each version
+    drops that key.
+- **Experiment, trim forms:** in 1.21.11, `minecraft:provides_trim_material` with a direct
+  material is the Boolean `true` and the entry reference 0. The String `m`, the map with one entry
+  and the description follow. In 26.1.2, it is the same value with no Boolean. The material with
+  the key `minecraft:iron` is the Boolean `true` and the id of the entry plus 1. Each loader rejects a
+  material with `palette_id` and no `asset_name`. In both releases, the direct instrument with
+  `durability_damage` 1 gives the same bytes as the instrument with no such key. Its
+  value ends with the two Floats and the description.
 - **Defaults:** the default components of three types differ between the two versions.
   - `minecraft:dye` is a default of the 16 dyes in 26.1 only. The rule 1 removes it.
   - `minecraft:use_remainder` has equal default values. Only the persistent form differs.
@@ -554,7 +578,8 @@ Confidence: medium.
 Provenance: `black_box_confirmed` for the key sets and the defaults
 (`assets/mcrs/protocol_translation/775/item_defaults.json`, `assets/mcrs/protocol_translation/774/item_defaults.json`),
 `source_suggested_black_box_confirmed` (server capture, client capture) for the forms of rules 2
-to 4, `source_suggested` for the use of the dismount condition, `design` for the changes. Reason: a
+to 4, `black_box_confirmed` (trim forms) for the direct values, `source_suggested` for the use of
+the dismount condition, `design` for the changes. Reason: a
 patch that the down hop does not change keeps the patch entries equal on both sides
 (TR774-SB-004). No packet carries the result of the condition, so no capture shows which side
 tests it. The reference has no source of the 1.21.11 client. Kind: wire. Confidence: medium.

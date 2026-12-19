@@ -92,6 +92,8 @@ compare the bodies of each packet name with the report `body`.
   26.2. Give it the rows of `tools/item-component-samples/cases.json`,
   `older-release/cases-776.json` and `older-release/cases-entity-data.json` in one file. Compare
   the bytes and the hash of each row.
+- **Trim forms:** the experiment of `translation-774.md` with the same name. Compare the
+  captures of 26.1.2 and 26.2.
 - **Client injection:** run `run.sh` for 26.1.2 with `commands-inject.txt`,
   `CLIENT_INPUT=client-inject-input.txt` and `INJECT=inject-775.txt` of `translation-775/`. The
   frames are the frames `entities` and `bad` of `inject-776.txt`.
@@ -871,6 +873,15 @@ the 26.1 client has no such block entity. Kind: wire. Confidence: high.
 - **Behavior:** the ids of the components map by a join by key.
 - **Behavior:** each other component has the same network form and the same hash in both
   versions.
+- **Direct values:** in both versions, a direct trim material is a String asset name, a map of
+  overrides and a text description. The map goes from the key of an equipment asset to a String. This is the material of
+  `minecraft:trim` and of `minecraft:provides_trim_material`. In NBT, it has the keys `asset_name`,
+  `override_armor_assets` and `description`. A direct instrument has no field
+  `durability_damage` in either version.
+- **Experiment, trim forms:** the stacks of `minecraft:provides_trim_material` and of
+  `minecraft:instrument` have the same bytes in 26.1.2 and 26.2. Only the ids of the items and of
+  the sound events differ. Both loaders reject a material with `palette_id` and no `asset_name`. Both
+  loaders drop `durability_damage`.
 - **Depth:** the rule applies to each item stack, also to a stack in a component of another
   stack (TR775-SUB-013).
 - **Count:** the down hop adds 1 to `degraded` (`translation-777.md`, TR777-GEN-004) for each of these changes, at
@@ -913,7 +924,7 @@ the 26.1 client has no such block entity. Kind: wire. Confidence: high.
   unknown component type. A sample of `minecraft:charged_projectiles` gives the same bytes, apart
   from the item id.
 
-Provenance: `black_box_confirmed` (component encode,
+Provenance: `black_box_confirmed` (component encode, trim forms,
 `assets/mcrs/protocol_translation/776/registries.json`,
 `assets/mcrs/protocol_translation/776/item_defaults.json`) for the types, the forms and the
 defaults, `design` for the removals, the nested stacks of a list and the counts. Reason: 26.1

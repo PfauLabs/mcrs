@@ -96,6 +96,8 @@ scripts are in `tools/vanilla-server/experiments/translation-776/` and in
 - **Component encode:** run the golden `item_plain` of `older-release/run.sh` for 26.2 and for
   26.3. Give it `tools/item-component-samples/cases.json` and `older-release/cases-776.json`.
   Compare the bytes and the hash of each row.
+- **Trim forms:** the experiment of `translation-774.md` with the same name. Compare the
+  captures of 26.2 and 26.3.
 - **Block facts:** run the golden `block_facts` of `older-release/run.sh` for 26.2 and for 26.3.
   Give it `block-facts-26.2.txt` or `block-facts-26.3.txt`: the blocks of TR776-SUB-002 and their
   substitutes, each in some states.
@@ -810,8 +812,8 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
      `front`. 26.2 has a list of up to four item ids in that order. Each present stack gives its
      item id, mapped by TR776-SUB-003. Each absent stack gives `minecraft:brick`. The count and the
      components of each stack are lost.
-  4. `minecraft:trim`: a direct trim material changes as TR776-CFG-004 item 1 states. A trim
-     material by id does not change.
+  4. `minecraft:trim` and `minecraft:provides_trim_material`: a direct trim material changes as
+     TR776-CFG-004 item 1 states. A trim material by id does not change.
   5. `minecraft:instrument`: a direct instrument loses its VarInt `durability_damage`. A use
      duration of 0 becomes 0.05 seconds. An instrument by id does not change.
   6. `minecraft:consumable` and `minecraft:death_protection`: the consume effect
@@ -856,6 +858,13 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
     version rejects the form of the other version;
   - the 26.2 sample of `minecraft:swing_animation` and the 26.3 sample of
     `minecraft:attack_animation` give the same bytes.
+- **Experiment, trim forms:** the direct material of `minecraft:provides_trim_material` is the
+  VarInt 0, the String palette identifier and the description in 26.3. In 26.2, it is the VarInt
+  0, the String asset name, the map of overrides and the description. The
+  loader of 26.3 rejects a material with `asset_name` and no `palette_id`. The loader of 26.2
+  rejects a material with `palette_id` and no `asset_name`. The material of `minecraft:trim` has
+  the same forms. The direct instrument of 26.3 has a VarInt `durability_damage` after the range,
+  and the direct instrument of 26.2 has none.
 - **Defaults:** in 26.3, each item has default values of `minecraft:attack_animation` and
   `minecraft:interact_animation`. In 26.2, each item has a default value of
   `minecraft:swing_animation`. `minecraft:filled_map` has a default `minecraft:map_color` of
@@ -864,7 +873,7 @@ Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/registr
 
 Provenance: `black_box_confirmed` (`assets/mcrs/protocol_translation/776/item_defaults.json`,
 `assets/mcrs/protocol_translation/777/item_defaults.json`, and the two `registries.json`) for the types and the
-defaults, `black_box_confirmed` (component encode) for the forms, `design` for the changes.
+defaults, `black_box_confirmed` (component encode, trim forms) for the forms, `design` for the changes.
 Reason for item 8: no block of 26.2 or 26.3 has potion contents, so the predicate does not change
 what the client predicts. Kind: wire. Confidence: high.
 
@@ -1920,8 +1929,8 @@ player sees. Kind: wire. Confidence: high.
 - **Never-matching claim:** the up hop sends a never-matching claim when the claim names one of
   these types (TRC-HOP-001):
   - `minecraft:map_color`, added or removed. 26.3 has no such type;
-  - `minecraft:trim` or `minecraft:instrument`, added. The down hop changes a direct value
-    (TR776-SUB-009);
+  - `minecraft:trim`, `minecraft:provides_trim_material` or `minecraft:instrument`, added. The
+    down hop changes a direct value (TR776-SUB-009);
   - `minecraft:block_entity_data`, `minecraft:entity_data` or `minecraft:bucket_entity_data`,
     added. Both versions accept each NBT compound with the same hash, and the down hop changes
     some compounds (TR776-CHK-002, TR776-SUB-012).

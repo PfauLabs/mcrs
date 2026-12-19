@@ -40,6 +40,7 @@ The actions of the bot name no entity id, except where the text says so.
 | Component sweep | `commands-component-sweep.txt` | none | both releases, `BOT_SECONDS=340` |
 | Component sweep, second part | `commands-component-sweep-2.txt` | none | both releases, `BOT_SECONDS=45` |
 | Lock injection | `commands-client-t.txt` | none | as the team injection, with `INJECT=$PWD/inject-lock.txt`; the control has `INJECT=$PWD/inject-lock-control.txt` |
+| Hover injection | `../translation-775/commands-hover-client.txt` | none | 1.21.8, `NO_TEE=1 CLIENT_SECONDS=150 CLIENT_INPUT=$PWD/client-input-hover.txt`, one run with `INJECT=$PWD/inject-hover-type.txt` and one with `INJECT=$PWD/inject-hover-key.txt` |
 
 `minecart.properties` turns on the experimental pack `minecart_improvements`. The action files of
 the second packet sweep differ only in the entity type ids of the villager, the horse and the boat.
@@ -56,6 +57,13 @@ followed by a `ping`. The client passes when it answers both pings and stays in 
 
 `inject-unknown.txt` sends a `player_info_remove` with an unknown UUID at `c1`, and a slot with an
 item key of 1.21.10 in a block predicate at `c2`, each one followed by a `ping`.
+
+`inject-hover-type.txt` and `inject-hover-key.txt` come from `../translation-775/hover.py`. At
+`ok`, each sends a `system_chat` with a `show_item` hover of a stone, and of a stone with
+`minecraft:unbreakable`. At `bad`, the first sends a stone with `minecraft:max_stack_size` as an
+empty compound, and the second a stone with the component type `minecraft:no_such_type`. The
+client passes a frame when it sends the next marker. The client writes the report of a close to
+`debug/disconnect-*-client.txt` in its game folder.
 
 `inject-lock.txt` sends at `c1` a slot with a stone whose `minecraft:lock` holds the item key
 `minecraft:copper_nugget`, then a `ping`. The control has `minecraft:iron_nugget`.

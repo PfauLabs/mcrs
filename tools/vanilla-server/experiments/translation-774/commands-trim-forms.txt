@@ -1,0 +1,67 @@
+JOIN
+op Bot
+WAIT 1
+clear Bot
+WAIT 1
+say form 1
+give Bot stone[provides_trim_material={asset_name:"m",description:"d",override_armor_assets:{"minecraft:iron":"x"}}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 2
+give Bot stone[provides_trim_material={palette_id:"minecraft:m",description:"d"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 3
+give Bot stone[provides_trim_material="minecraft:iron"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 4
+give Bot iron_chestplate[trim={material:{asset_name:"m",description:"d",override_armor_assets:{"minecraft:iron":"x"}},pattern:"minecraft:coast"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 5
+give Bot iron_chestplate[trim={material:{palette_id:"minecraft:m",description:"d"},pattern:"minecraft:coast"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 6
+give Bot goat_horn[instrument={sound_event:"minecraft:item.goat_horn.sound.0",use_duration:7,range:256,description:"d"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 7
+give Bot goat_horn[instrument={sound_event:"minecraft:item.goat_horn.sound.0",use_duration:7,range:256,durability_damage:0,description:"d"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 8
+give Bot goat_horn[instrument={sound_event:"minecraft:item.goat_horn.sound.0",use_duration:7,range:256,durability_damage:1,description:"d"}] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
+WAIT 1
+say form 9
+give Bot goat_horn[instrument="minecraft:ponder_goat_horn"] 1
+WAIT 1
+data get entity Bot Inventory
+WAIT 1
+clear Bot
