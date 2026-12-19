@@ -514,7 +514,7 @@ The reader checks the range of the field after the conversion. Thus `page:3.7d` 
 an Int tag. It must write a boolean field only as the Byte tag `0b` or `1b`. Reason: the conversions of
 TXT-SAV-009 and TXT-SAV-010 lose data, and no vanilla writer uses them.
 
-**TXT-SAV-012** (`source_suggested_black_box_confirmed`, semantic; E8). The reader of a text parses
+**TXT-SAV-017** (`source_suggested_black_box_confirmed`, semantic; E8). The reader of a text parses
 the string of each of these fields when it reads the text:
 
 - `selector` of a `selector` content, with the grammar of `argument-entity.md`;
@@ -1227,7 +1227,7 @@ screenshot.
   with `keybind` contents. The fixture is `e7-keybind.txt`.
 - **E8, strings that do not parse.** Run the probe scenario
   `tools/mcrs_minecraft_probe/scenarios/text_contents.json`. A player sends `tellraw` with each
-  example of TXT-SAV-012, and `give` with a custom name. The console sets two signs with
+  example of TXT-SAV-017, and `give` with a custom name. The console sets two signs with
   `setblock` and reads their front text with `data get block`. The trace
   `tools/mcrs_minecraft_probe/traces/text_contents.json` holds the errors, the texts and the sign
   data.
