@@ -45,7 +45,6 @@ impl CommandOutput<'_> {
                 let Some(player) = self.targets.players.get(session) else {
                     return;
                 };
-                tracing::info!("[{}: {message}]", player.name);
                 player.display_name()
             }
             (None, None) => "Server".into_text(),
