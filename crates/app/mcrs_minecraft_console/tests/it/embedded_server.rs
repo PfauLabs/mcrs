@@ -1,7 +1,8 @@
 use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::lifecycle::RemovedComponents;
 use bevy_ecs::message::{MessageReader, MessageWriter};
-use bevy_ecs::system::{Local, Query};
+use bevy_ecs::resource::Resource;
+use bevy_ecs::system::{Local, Query, Res};
 use mcrs_minecraft_client_jar::{ClientJar, Progress, english};
 use mcrs_minecraft_console::{
     ConsoleAnswer, ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers,
@@ -57,6 +58,62 @@ pub(crate) struct EmbeddedServer {
     thread: Option<JoinHandle<()>>,
 }
 
+#[derive(Resource)]
+struct TickReport(flume::Sender<ServerTick>);
+
+#[derive(Default)]
+struct SeenPlayers {
+    names: HashMap<PlayerSession, String>,
+    disconnected: HashSet<PlayerSession>,
+}
+
+fn report_tick(
+    report: Res<TickReport>,
+    mut completed: MessageReader<CommandCompleted>,
+    mut outbound: MessageReader<OutboundPlayerPacket>,
+    mut removed: RemovedComponents<Session>,
+    sessions: Query<(&Session, &GameProfile)>,
+    departing: Query<&Departing>,
+    mut seen: Local<SeenPlayers>,
+) {
+    let SeenPlayers {
+        names,
+        disconnected,
+    } = &mut *seen;
+    for (session, profile) in &sessions {
+        names
+            .entry(session.0)
+            .or_insert_with(|| profile.username.clone());
+    }
+    let mut busy = removed.read().count() > 0;
+    for packet in outbound.read() {
+        busy = true;
+        if let (PacketTarget::SinglePlayer(session), PacketPayload::Disconnect(_)) =
+            (&packet.target, &packet.data)
+        {
+            disconnected.insert(*session);
+        }
+    }
+    disconnected.retain(|session| sessions.iter().any(|(present, _)| present.0 == *session));
+    let completions = completed
+        .read()
+        .filter_map(|completed| {
+            names.get(&completed.output).map(|player| PlayerCompletion {
+                player: player.clone(),
+                handoffs: completed.handoffs,
+            })
+        })
+        .collect();
+    report
+        .0
+        .send(ServerTick {
+            at: Instant::now(),
+            completions,
+            busy: busy || !disconnected.is_empty() || !departing.is_empty(),
+        })
+        .ok();
+}
+
 impl EmbeddedServer {
     pub(crate) fn start(target: &Target, banlist: BanList) -> Self {
         let (lines, line_receiver) = flume::unbounded();
@@ -95,49 +152,8 @@ impl EmbeddedServer {
                 answers: ConsoleAnswers::Channel(answer_sender),
             },
         ));
-        app.add_systems(
-            Update,
-            move |mut completed: MessageReader<CommandCompleted>,
-                  mut outbound: MessageReader<OutboundPlayerPacket>,
-                  mut removed: RemovedComponents<Session>,
-                  sessions: Query<(&Session, &GameProfile)>,
-                  departing: Query<&Departing>,
-                  mut names: Local<HashMap<PlayerSession, String>>,
-                  mut disconnected: Local<HashSet<PlayerSession>>| {
-                for (session, profile) in &sessions {
-                    names
-                        .entry(session.0)
-                        .or_insert_with(|| profile.username.clone());
-                }
-                let mut busy = removed.read().count() > 0;
-                for packet in outbound.read() {
-                    busy = true;
-                    if let (PacketTarget::SinglePlayer(session), PacketPayload::Disconnect(_)) =
-                        (&packet.target, &packet.data)
-                    {
-                        disconnected.insert(*session);
-                    }
-                }
-                disconnected
-                    .retain(|session| sessions.iter().any(|(present, _)| present.0 == *session));
-                let completions = completed
-                    .read()
-                    .filter_map(|completed| {
-                        names.get(&completed.output).map(|player| PlayerCompletion {
-                            player: player.clone(),
-                            handoffs: completed.handoffs,
-                        })
-                    })
-                    .collect();
-                tick_sender
-                    .send(ServerTick {
-                        at: Instant::now(),
-                        completions,
-                        busy: busy || !disconnected.is_empty() || !departing.is_empty(),
-                    })
-                    .ok();
-            },
-        );
+        app.insert_resource(TickReport(tick_sender));
+        app.add_systems(Update, report_tick);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
         app.add_systems(Update, move |mut exit: MessageWriter<AppExit>| {
