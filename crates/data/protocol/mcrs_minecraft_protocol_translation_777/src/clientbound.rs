@@ -17,7 +17,8 @@ use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as tar
 use mcrs_minecraft_protocol_translation_core::ids::v778::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{BudgetKind, MALFORMED, TranslateError};
 use mcrs_minecraft_protocol_translation_core::{
-    Editor, Edits, FilterMask, HopContext, Part, Records, SessionState, TextPacket, sound_holder,
+    Editor, Edits, FilterMask, HopContext, Part, Records, SessionState, TextPacket, mob_effect,
+    sound_holder,
 };
 
 use crate::configuration::{HOVERS, transfer};
@@ -155,12 +156,16 @@ pub(crate) fn down(
             explosion(&down, c, lost)
         }),
         source::TRANSFER => transfer(session, target::TRANSFER, body, out),
-        source::UPDATE_MOB_EFFECT => {
-            mob_effect(session, &down, target::UPDATE_MOB_EFFECT, body, out)
-        }
-        source::REMOVE_MOB_EFFECT => {
-            mob_effect(session, &down, target::REMOVE_MOB_EFFECT, body, out)
-        }
+        source::UPDATE_MOB_EFFECT => out
+            .edit(&mut session.edits, target::UPDATE_MOB_EFFECT, body, |e| {
+                mob_effect(e, &down)
+            })
+            .map(|()| true),
+        source::REMOVE_MOB_EFFECT => out
+            .edit(&mut session.edits, target::REMOVE_MOB_EFFECT, body, |e| {
+                mob_effect(e, &down)
+            })
+            .map(|()| true),
         source::SOUND => out
             .edit(&mut session.edits, target::SOUND, body, |e| sound(&down, e))
             .map(|()| true),
@@ -507,20 +512,6 @@ fn skip_lp_vec3(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
         e.read::<VarInt>()?;
     }
     Ok(())
-}
-
-fn mob_effect(
-    session: &mut SessionState,
-    down: &Remaps,
-    id: i32,
-    body: &[u8],
-    out: &mut Records<'_>,
-) -> Result<bool, TranslateError> {
-    out.edit(&mut session.edits, id, body, |e| {
-        e.read::<VarInt>()?;
-        e.map_var_int(&down.mob_effect).map(drop)
-    })
-    .map(|()| true)
 }
 
 fn sound(down: &Remaps, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {

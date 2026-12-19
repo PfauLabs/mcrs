@@ -32,6 +32,7 @@ pub use editor::Editor;
 pub use editor::Edits;
 pub use editor::Part;
 pub use editor::entry;
+pub use editor::mob_effect;
 pub use facts::FACT_RECORD;
 pub use facts::HolderId;
 pub use facts::ReaderFacts;
