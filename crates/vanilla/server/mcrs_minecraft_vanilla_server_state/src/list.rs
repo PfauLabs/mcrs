@@ -5,8 +5,6 @@ use mcrs_minecraft_command_context::{CommandResult, CommandTargets, PlayerEntry}
 use mcrs_minecraft_command_effects::{Call, CommandOutput, CommandRegistrar, Feedback};
 use mcrs_minecraft_engine_login::login::JoinLimits;
 use mcrs_minecraft_engine_world::DimensionBuild;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
@@ -33,20 +31,6 @@ pub(crate) fn copy_join_limits(host: &World, _: &DimensionBuild<'_>, sub_app: &m
     }
 }
 
-fn name(player: &PlayerEntry) -> Text {
-    player
-        .name
-        .clone()
-        .into_text()
-        .on_click_suggest_command(format!("/tell {} ", player.name))
-        .insertion(player.name.clone())
-        .on_hover_show_entity(
-            ResourceLocationBuf::from(EntityType::Player.location()),
-            player.uuid,
-            Some(player.name.clone().into_text()),
-        )
-}
-
 fn name_and_uuid(player: &PlayerEntry) -> Text {
     Text::translate(
         "commands.list.nameAndId",
@@ -62,7 +46,7 @@ fn name_list<'a>(
     branch: Branch,
 ) -> Text {
     let entry = match branch {
-        Branch::Names => name,
+        Branch::Names => PlayerEntry::display_name,
         Branch::Uuids => name_and_uuid,
     };
     if players.len() == 1

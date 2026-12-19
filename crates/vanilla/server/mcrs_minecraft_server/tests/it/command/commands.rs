@@ -49,7 +49,7 @@ use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
 
 use crate::host_app::{self, PlayServer};
-use crate::support::chats;
+use crate::support::{chats, player_display_name};
 
 #[derive(Clone, Copy)]
 struct Echo {
@@ -452,7 +452,7 @@ fn an_admin_message_reaches_only_the_other_listed_operators_of_every_dimension()
     let admin = Text::translate(
         "chat.type.admin",
         vec![
-            "Op".into_text(),
+            player_display_name("Op", OPERATOR),
             Text::translate(
                 "commands.gamemode.success.self",
                 vec![Text::translate("gameMode.spectator", vec![])],
@@ -566,6 +566,12 @@ pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text<Named> {
             .map(|&text| text.to_owned().into_text())
             .collect::<Vec<Text<Named>>>(),
     )
+}
+
+pub(crate) fn moved_to(player: Text<Named>, at: [&str; 3]) -> Text<Named> {
+    let mut with = vec![player];
+    with.extend(at.map(|axis| axis.to_owned().into_text()));
+    Text::translate("commands.teleport.success.location.single", with)
 }
 
 pub(crate) fn red(text: Text<Named>) -> Text<Named> {
@@ -746,9 +752,9 @@ fn execute_modifies_the_source_of_each_later_stage() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Op", "0.500000", "64.000000", "0.500000"]
+        [moved_to(
+            player_display_name("Op", OPERATOR),
+            ["0.500000", "64.000000", "0.500000"]
         )]
     );
     let rotation = transform(&mut server, op).rotation;
@@ -819,9 +825,9 @@ fn execute_stops_at_the_fork_and_sequence_limits() {
     assert_eq!(
         (told, at(&mut server, op), at(&mut server, guest)),
         (
-            vec![translated(
-                "commands.teleport.success.location.single",
-                &["Op", "1.500000", "64.000000", "1.500000"]
+            vec![moved_to(
+                player_display_name("Op", OPERATOR),
+                ["1.500000", "64.000000", "1.500000"]
             )],
             DVec3::new(1.5, 64.0, 1.5),
             DVec3::new(8.5, 64.0, 8.5)
@@ -1022,9 +1028,9 @@ fn execute_in_runs_the_rest_of_the_line_in_the_named_dimension() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Nether", "100.000000", "64.000000", "-20.000000"]
+        [moved_to(
+            player_display_name("Nether", THIRD),
+            ["100.000000", "64.000000", "-20.000000"]
         )],
         "the operator hears from the Nether"
     );
@@ -1053,9 +1059,9 @@ fn suggestions_name_the_players_and_the_dimensions_that_run_anywhere() {
 fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     let (mut server, op, _) = two_dimensions(Limits::default());
     let line = "execute as @a in minecraft:the_nether run tp Nether 0 64 0";
-    let moved = translated(
-        "commands.teleport.success.location.single",
-        &["Nether", "0.500000", "64.000000", "0.500000"],
+    let moved = moved_to(
+        player_display_name("Nether", THIRD),
+        ["0.500000", "64.000000", "0.500000"],
     );
     assert_eq!(
         chats(&command(&mut server, op, line)),
@@ -1191,9 +1197,9 @@ fn execute_in_moves_the_source_player_to_another_dimension() {
     );
     assert_eq!(
         chats(&packets),
-        [translated(
-            "commands.teleport.success.location.single",
-            &["Op", "0.500000", "100.000000", "0.500000"]
+        [moved_to(
+            player_display_name("Op", OPERATOR),
+            ["0.500000", "100.000000", "0.500000"]
         )]
     );
     assert_eq!(
@@ -1276,11 +1282,11 @@ fn gamemode_changes_every_dimension_unless_selector_is_world_limited() {
             Text::translate("commands.gamemode.success.self", vec![mode()]),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Guest".into_text(), mode()]
+                vec![player_display_name("Guest", GUEST), mode()]
             ),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Nether".into_text(), mode()]
+                vec![player_display_name("Nether", THIRD), mode()]
             ),
         ]
     );
@@ -1315,11 +1321,11 @@ fn a_target_that_an_earlier_stage_changed_is_not_changed_again() {
             Text::translate("commands.gamemode.success.self", vec![mode()]),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Guest".into_text(), mode()]
+                vec![player_display_name("Guest", GUEST), mode()]
             ),
             Text::translate(
                 "commands.gamemode.success.other",
-                vec!["Nether".into_text(), mode()]
+                vec![player_display_name("Nether", THIRD), mode()]
             ),
         ]
     );
@@ -1673,7 +1679,10 @@ fn data_get_entity_reads_a_player_through_the_player_file_codec() {
             "data get entity @p Pos",
             said(
                 "commands.data.entity.query",
-                vec![name("Op"), name("[8.5d, 64.0d, 8.5d]")],
+                vec![
+                    MessageArg::Text(player_display_name("Op", OPERATOR)),
+                    name("[8.5d, 64.0d, 8.5d]"),
+                ],
             ),
         ),
         (
@@ -1682,7 +1691,7 @@ fn data_get_entity_reads_a_player_through_the_player_file_codec() {
                 "commands.data.entity.get",
                 vec![
                     name("foodSaturationLevel"),
-                    name("Op"),
+                    MessageArg::Text(player_display_name("Op", OPERATOR)),
                     name("-0.00"),
                     (-1).into(),
                 ],
@@ -1785,8 +1794,7 @@ fn data_get_block_reads_the_saved_data_of_a_block_entity() {
 #[test]
 fn list_names_every_player_in_join_order_with_the_configured_limit() {
     use mcrs_minecraft_engine_login::login::JoinLimits;
-    use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-    use mcrs_minecraft_text::{Color, HoverEvent};
+    use mcrs_minecraft_text::Color;
     let mut app = command_host(Limits::default());
     app.insert_resource(JoinLimits {
         max_players: 7,
@@ -1804,21 +1812,7 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
     let nether = host_app::label_of(&server.app, "minecraft:the_nether");
     server.join_in(nether, THIRD, "Zoe");
     let (amy, _) = server.join(GUEST, "Amy");
-    let name = |player: &str, uuid: Uuid| {
-        let mut text = player
-            .to_owned()
-            .into_text()
-            .on_click_suggest_command(format!("/tell {player} "))
-            .insertion(player.to_owned());
-        text.style.hover_event = Some(HoverEvent::ShowEntity {
-            id: ResourceKeyBuf::from_location(
-                ResourceLocationBuf::new("minecraft", "player").unwrap(),
-            ),
-            uuid,
-            name: Some(player.to_owned().into_text()),
-        });
-        text
-    };
+    let name = player_display_name;
     let id = |player: &str, uuid: &str| translated("commands.list.nameAndId", &[player, uuid]);
     let players = |list: Text<Named>| {
         Text::translate_args(

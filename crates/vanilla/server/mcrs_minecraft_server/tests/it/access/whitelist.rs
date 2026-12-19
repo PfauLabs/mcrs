@@ -160,7 +160,10 @@ fn wl_cmd_005_a_success_reaches_the_other_operators_and_a_failure_does_not() {
         chats_to(&mut server, watcher),
         [Text::translate(
             "chat.type.admin",
-            vec!["Admin".into_text(), reply("commands.whitelist.enabled")],
+            vec![
+                crate::support::player_display_name("Admin", ADMIN),
+                reply("commands.whitelist.enabled"),
+            ],
         )
         .color(Color::GRAY)
         .italic()]

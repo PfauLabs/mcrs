@@ -326,7 +326,7 @@ pub(crate) fn run(
 fn success_message(first: &PlayerEntry, moved: usize, destination: Destination) -> Text {
     let single = moved == 1;
     let subject = if single {
-        first.name.clone().into_text()
+        first.display_name()
     } else {
         moved.to_string().into_text()
     };
