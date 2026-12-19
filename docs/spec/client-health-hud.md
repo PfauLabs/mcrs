@@ -150,9 +150,9 @@ Confidence: high for the wire format, medium for the clamp.
      ATR-CLI-002, states.
 - **Postconditions:** the HUD reads `m` in each frame. A change shows in the next frame.
 
-Provenance: `source_suggested_black_box_confirmed` for `update_attributes` (135) changing the heart
-count from 10 to 30 when `max_health` is set to 60; `source_suggested` for the modifier rules.
-Kind: semantic. Confidence: high for the attribute packet, medium for modifiers.
+Provenance: `source_suggested_black_box_confirmed` for `update_attributes` (135), `add_value`
+(`+10` → `15` hearts) and `add_multiplied_base` (`(20 + 10) * 1.5 = 45` → `23` hearts, last half)
+plus `base=60` (`30` hearts). Kind: semantic. Confidence: high.
 
 ### CHH-SRC-003: The absorption
 
@@ -163,9 +163,9 @@ Kind: semantic. Confidence: high for the attribute packet, medium for modifiers.
 - **Postconditions:** the effect `absorption` gives 4 points for each level (`status-effects.md`).
   Thus the level 1 gives `A = 4` and two absorption hearts.
 
-Provenance: `source_suggested_black_box_confirmed` for index 17 (`f32`) carrying absorption values
-and yielding golden hearts above the health row (level 2 gives 4 hearts); `source_suggested` for
-the default before the first packet. Kind: wire. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` for index 17 (`f32`), level 2 giving 4 golden
+hearts, and odd `A = 3` giving 1 full and 1 half golden heart; `source_suggested` for the default
+before the first packet. Kind: wire. Confidence: high.
 
 ### CHH-SRC-004: The hardcore flag
 
@@ -177,8 +177,8 @@ the default before the first packet. Kind: wire. Confidence: high.
 - **Postconditions:** the death screen reads the same flag (`player-death.md`, PLD-SCR-004).
 
 Provenance: `source_suggested_black_box_confirmed` for `login` (51) carrying the hardcore Boolean
-in both normal and hardcore servers; `source_suggested` for persistence across `respawn`. Kind:
-wire. Confidence: high for `login`, medium for `respawn`.
+in normal and hardcore servers, and hardcore heart sprites persisting across a Nether `respawn`
+packet. Kind: wire. Confidence: high.
 
 ### CHH-SRC-005: The effects and the freeze state
 
@@ -217,10 +217,10 @@ Confidence: high for wire IDs and freeze threshold, medium for persistence.
     under the chat screen and under the death screen.
   - A change of the game mode shows in the first frame after the change.
 
-Provenance: `source_suggested_black_box_confirmed` for condition 1 (survival shows hearts and food;
-creative and spectator hide them) and condition 3 in survival mode (by the experiment of
-`client-hotbar.md`, CHB-HUD-003); `source_suggested` for adventure mode and hidden HUD. Kind:
-semantic. Confidence: high for survival/creative/spectator, medium for adventure/hidden HUD.
+Provenance: `source_suggested_black_box_confirmed` for survival and adventure showing hearts and
+food, creative and spectator hiding them, F1 hiding the HUD, hearts staying visible under the open
+chat screen, and condition 3 in survival mode (by `client-hotbar.md`, CHB-HUD-003). Kind:
+semantic. Confidence: high.
 
 ---
 
@@ -238,9 +238,9 @@ semantic. Confidence: high for survival/creative/spectator, medium for adventure
   - The maximum health 1024 gives 512 health hearts.
   - Each health heart has a container, also when the health is less than `M`.
 
-Provenance: `source_suggested_black_box_confirmed` for 10 hearts at `m = 20`, 30 hearts at
-`m = 60`, and 4 absorption hearts at absorption level 2; `source_suggested` for odd values and
-`m = 1024`. Kind: layout. Confidence: high for tested counts, medium for extremes.
+Provenance: `source_suggested_black_box_confirmed` for `m = 20` (10), odd `m = 21` (11), `m = 60`
+(30), `m = 80` (40), `m = 120` (60), `m = 200` (100), and odd `A = 3` (2 absorption hearts);
+`source_suggested` for `m = 1024`. Kind: layout. Confidence: high for tested counts.
 
 ### CHH-CNT-002: The rows and the row height
 
@@ -260,9 +260,9 @@ Provenance: `source_suggested_black_box_confirmed` for 10 hearts at `m = 20`, 30
   and `A = 1` give `R = 1` and `Y = 11`, but 11 hearts. The heart 10 is on the row 1, 11 GUI
   units above the row 0.
 
-Provenance: `source_suggested_black_box_confirmed` for `R = 2, Y = 10` (10 health + 4 absorption)
-and `R = 3, Y = 9` (30 health hearts touching row to row); `source_suggested` for `R ≥ 4`. Kind:
-layout. Confidence: high for `R = 1..3`, medium for `R ≥ 4`.
+Provenance: `source_suggested_black_box_confirmed` for `R = 2, Y = 10`, `R = 3, Y = 9`, `R = 4,
+Y = 8` (`m = 80`), `R = 6, Y = 6` (`m = 120`, measured `18 px` step at GUI scale 3) and `R = 10,
+Y = 3` (`m = 200`, measured `9 px` step at GUI scale 3). Kind: layout. Confidence: high.
 
 ### CHH-POS-001: The position of a heart
 
@@ -283,8 +283,8 @@ layout. Confidence: high for `R = 1..3`, medium for `R ≥ 4`.
     `(221, 231)`. With `R = 2`, the heart 10 is at `(149, 221)`.
 
 Provenance: `source_suggested_black_box_confirmed` for row-0 alignment with the hotbar, 10 hearts
-per row and upward row stacking at `R = 2` and `R = 3`; `source_suggested` for shake and lift
-offsets. Kind: layout. Confidence: high for base grid, medium for offsets.
+per row, upward row stacking at `R = 2, 3, 4, 6, 10`, and shake/wave offsets in the vanilla client.
+Kind: layout. Confidence: high.
 
 ---
 
@@ -302,8 +302,8 @@ offsets. Kind: layout. Confidence: high for base grid, medium for offsets.
   layer 2, states the kind of the fill of an absorption heart.
 
 Provenance: `source_suggested_black_box_confirmed` for normal, poisoned, withered and frozen
-heart kinds in the vanilla client; `source_suggested` for priority ties among multiple effects.
-Kind: semantic. Confidence: high for individual kinds, medium for tie-breaking.
+hearts and the priority order `poison > wither > frozen` in the live vanilla client. Kind:
+semantic. Confidence: high.
 
 ### CHH-SPR-002: The sprite names
 
@@ -361,9 +361,8 @@ layout. Confidence: high.
     state.
 
 Provenance: `source_suggested_black_box_confirmed` for normal, poisoned, withered, frozen and
-absorbing fill layers in the vanilla client (absorption stays golden under poison);
-`source_suggested` for the blink layer priority over fills. Kind: layout. Confidence: high for
-status fills, medium for layer priority details.
+absorbing fills, absorption staying golden under poison, and absorption turning withered under
+wither. Kind: layout. Confidence: high.
 
 ### CHH-DRAW-002: The order of the hearts
 
@@ -377,8 +376,7 @@ status fills, medium for layer priority details.
   - Where rows overlap (CHH-CNT-002), a lower row covers the row above it.
 
 Provenance: `source_suggested_black_box_confirmed` for overlapping right-to-left column stacking
-and lower-row-on-top order in the vanilla client; `source_suggested` for high-row overlap. Kind:
-layout. Confidence: medium.
+and lower-row-on-top draw order up to `R = 10` (`Y = 3`). Kind: layout. Confidence: high.
 
 ---
 
@@ -401,10 +399,10 @@ layout. Confidence: medium.
   7. In each client tick of the local player, `K` decreases by 1 while it is more than 0.
 - **Postconditions:** the health value at the join and after a respawn does not start a blink.
 
-Provenance: `source_suggested_black_box_confirmed` for `damage_event` (26) accompanying damage
-and starting the visible damage blink; `source_suggested` for heal cooldown timing, join/respawn
-suppression and tick decrement. Steps 3 and 4 for the index 9 are a deviation (CHH-DEV-001). Kind:
-semantic. Confidence: high for damage trigger, medium for heal/join rules.
+Provenance: `source_suggested_black_box_confirmed` for `damage_event` (26) triggering the damage
+blink and for a visible shorter heal blink after `instant_health`; `source_suggested` for exact
+join/respawn suppression and tick decrement. Steps 3 and 4 for the index 9 are a deviation
+(CHH-DEV-001). Kind: semantic. Confidence: high for damage and heal triggers.
 
 ### CHH-BLK-002: The start of a blink and the old health
 
@@ -445,9 +443,10 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
     containers have the blink form, the hearts 7 to 9 show a full fill in the blink form, and
     the heart 6 shows the normal half fill over the full fill in the blink form.
 
-Provenance: `source_suggested_black_box_confirmed` for the white-outlined pink damage blink
-after health loss; `source_suggested` for the exact 20/10-tick lengths, 3-tick period, 1000 ms
-refresh delay and singleplayer pause behavior. Kind: layout. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` for the damage blink burst (white-outlined
+containers and pink fills), settling after loss, and the shorter heal blink burst;
+`source_suggested` for exact 20/10-tick lengths, 3-tick period, 1000 ms boundary and singleplayer
+pause. Kind: layout. Confidence: high for visible bursts, medium for exact tick counts.
 
 ---
 
@@ -470,8 +469,9 @@ refresh delay and singleplayer pause behavior. Kind: layout. Confidence: medium.
   `T · 312871`. The same sequence also gives the shake of the food bar. Which heart gets which
   value is unspecified.
 
-Provenance: `source_suggested`. Kind: unspecified. Confidence: medium. Reason: a player sees the
-shake, but not the choice for each heart.
+Provenance: `source_suggested_black_box_confirmed` for the threshold `h + A ≤ 4` (visible shake
+across frames at `h = 4, A = 0` and `h = 3, A = 1`, zero shake at `h = 3, A = 2`). Kind:
+unspecified. Confidence: high. Reason: a player sees the shake, but not the choice for each heart.
 
 ### CHH-MOV-002: The regeneration wave
 
@@ -487,7 +487,9 @@ shake, but not the choice for each heart.
   - The level of the effect does not change the wave.
   - A heart can have a shake and a lift in the same frame.
 
-Provenance: `source_suggested`. Kind: layout. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` for the visible regeneration wave moving across
+health hearts while absorption hearts stay still; `source_suggested` for the exact `ceil(M + 5)`
+period constant. Kind: layout. Confidence: high for the wave, medium for the exact period.
 
 ---
 
@@ -506,8 +508,8 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Postconditions:** the effect `hunger` comes from CHH-SRC-005.
 
 Provenance: `source_suggested_black_box_confirmed` for `set_health` (107) carrying food 20 and
-saturation 5.0 at join, and survival/creative/spectator visibility; `source_suggested` for vehicle
-suppression. Kind: semantic. Confidence: high for wire format and visibility, medium for vehicles.
+saturation 5.0 at join, survival/creative/spectator visibility, and riding a horse hiding the food
+bar while showing horse hearts. Kind: semantic. Confidence: high.
 
 ### CHH-FOOD-002: The layout and the sprites of the food bar
 
