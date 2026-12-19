@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -19,12 +20,14 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
+use mcrs_minecraft_engine_block::BlockSimulationSet;
 use mcrs_minecraft_engine_block::InertBlocks;
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
 };
 use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlugin;
+use mcrs_minecraft_engine_entity_motion_state::BodySet;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::ItemSet;
@@ -115,6 +118,7 @@ pub fn app(settings: Settings) -> App {
         FixedUpdate,
         ItemSet.in_set(TickSet::Simulate).after(ItemEntitySet),
     )
+    .configure_sets(FixedUpdate, BlockSimulationSet.before(BodySet::Requests))
     .insert_resource(ids)
     .insert_resource(blocks.clone())
     .insert_resource(items.clone())
@@ -174,6 +178,7 @@ fn advance_clock(mut clock: ResMut<BirthClock>) {
 
 pub fn run(app: &mut App, ticks: u32) {
     for _ in 0..ticks {
+        app.world_mut().run_schedule(FixedFirst);
         app.world_mut().run_schedule(FixedUpdate);
     }
 }

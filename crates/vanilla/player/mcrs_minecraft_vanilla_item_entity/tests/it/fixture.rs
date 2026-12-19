@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
@@ -141,6 +142,7 @@ fn advance_clock(mut clock: ResMut<BirthClock>) {
 
 pub fn run(app: &mut App, ticks: u32) {
     for _ in 0..ticks {
+        app.world_mut().run_schedule(FixedFirst);
         app.world_mut().run_schedule(FixedUpdate);
     }
 }
