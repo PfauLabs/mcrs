@@ -51,7 +51,7 @@ impl TransformSelector for Selector {
             return None;
         }
         let session = hop.session(self.settings)?;
-        Some(Transform::Translated(hop, Box::new(session)))
+        Some(Transform::Translated(hop, Box::new(session), None))
     }
 
     fn oldest(&self) -> &'static EndpointProfile {

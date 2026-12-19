@@ -17,7 +17,7 @@ fn the_selector_picks_the_hop_of_the_profile_and_reports_its_faults_by_packet_id
     ));
 
     let mut transform = selector.select(older).unwrap();
-    assert!(matches!(transform, Transform::Translated(Hop::V777, _)));
+    assert!(matches!(transform, Transform::Translated(Hop::V777, _, _)));
     let mut records = BytesMut::new();
     assert_eq!(
         transform.outbound(&[], &mut records),
