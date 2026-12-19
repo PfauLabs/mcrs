@@ -15,7 +15,7 @@ pub use click::{Click, ClickMode, PredictedSlot, PredictedStack};
 pub use command_tree::{CommandTree, TreeNode, TreeNodeKind};
 pub use entity_event::EntityEvent;
 pub use host::Host;
-pub use known_difference::{KnownDifference, KnownDifferences, SkippedStep};
+pub use known_difference::{KnownDifference, KnownDifferences, SkippedStep, differences};
 pub use menu_packet::{MenuEvent, MenuPacket, PatchNames, SlotStack, decode};
 pub use player_action_status::PlayerActionStatus;
 pub use player_ban::PlayerBan;

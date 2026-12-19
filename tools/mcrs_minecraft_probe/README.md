@@ -180,6 +180,29 @@ number.
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.
 
+## Compare two traces
+
+The subcommand `compare` compares two traces with the rules of the test:
+
+```sh
+cargo run -p mcrs_minecraft_probe -- compare <vanilla.json> <mcrs.json> [known.mcrs.json]
+```
+
+The second trace takes the place of the mcrs result. When you give a file of known differences, the
+subcommand uses its entries as the test does. The subcommand prints each difference and exits with
+status 1. It exits with status 0 when the traces agree. To check that a recording is stable, record
+the scenario twice and compare the two traces.
+
+To check an entry with an `action` against the game, record the scenario with the file of known
+differences as a fourth argument. The run then skips and replaces the steps as the mcrs run does:
+
+```sh
+cargo run -p mcrs_minecraft_probe -- <server.jar> <scenario.json> <trace.json> <known.mcrs.json>
+```
+
+Then compare the vanilla trace and this trace with the file of known differences. A replaced step
+that differs shows where the game and mcrs give a different result for the same action.
+
 ## Record a trace
 
 You need Java 25 or later and `jq`.

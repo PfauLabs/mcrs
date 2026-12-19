@@ -21,25 +21,47 @@ fn an_error_shows_the_ten_characters_before_it() {
         ))
     );
 
-    let cases: [(&str, usize, &[&str], Option<&str>); 6] = [
-        ("gamemode creativ", 16, &["...", "de creativ"], None),
-        ("gamemode creativ", 9, &["gamemode "], Some("creativ")),
-        ("0123456789", 10, &["0123456789"], None),
-        ("say hi", 0, &[], Some("say hi")),
+    let cases: [(&str, &str, usize, &[&str], Option<&str>); 8] = [
+        ("cut", "gamemode creativ", 16, &["...", "de creativ"], None),
         (
+            "rest",
+            "gamemode creativ",
+            9,
+            &["gamemode "],
+            Some("creativ"),
+        ),
+        ("ten units", "0123456789", 10, &["0123456789"], None),
+        ("start", "say hi", 0, &[], Some("say hi")),
+        (
+            "utf-16 units",
             "\u{1f600}\u{1f600}abcdefgh",
             16,
             &["...", "\u{1f600}abcdefgh"],
             None,
         ),
         (
+            "utf-16 units with a rest",
             "\u{1f600}\u{1f600}abcdefgh x",
             16,
             &["...", "\u{1f600}abcdefgh"],
             Some(" x"),
         ),
+        (
+            "CMDP-EXEC-003, CMDP-DEV-004: p - 10 is a low surrogate",
+            "gamemode survival @s[name=\"\u{1f600}\u{1f600}\u{1f600}\u{1f600}a\"]x",
+            46,
+            &["...", "\u{1f600}\u{1f600}\u{1f600}a\"]"],
+            Some("x"),
+        ),
+        (
+            "CMDP-EXEC-003, CMDP-DEV-004: p is a low surrogate",
+            "say \u{1f600}x",
+            6,
+            &["say \u{1f600}"],
+            Some("x"),
+        ),
     ];
-    for (input, position, parts, rest) in cases {
+    for (case, input, position, parts, rest) in cases {
         let error = SyntaxError::argument(
             ArgumentError::Coordinates(CoordinatesError::PosMixed),
             position,
@@ -62,7 +84,7 @@ fn an_error_shows_the_ten_characters_before_it() {
                 .color(Color::GRAY)
                 .on_click_suggest_command(format!("/{input}")),
         );
-        assert_eq!(context, Some(expected), "{input} at {position}");
+        assert_eq!(context, Some(expected), "{case}: {input} at {position}");
     }
 }
 

@@ -216,7 +216,7 @@ pub fn parse_error_line<E: ErrorText>(input: &str, error: &SyntaxError<E>) -> Te
 }
 
 fn error_context(input: &str, position: usize) -> Text {
-    let position = position.min(input.len());
+    let position = input.ceil_char_boundary(position);
     let mut context = Text::text("");
     for part in <[&str; 2]>::from(context_parts(input, position)) {
         if !part.is_empty() {
