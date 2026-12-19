@@ -2,6 +2,7 @@ use std::mem;
 
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
@@ -14,7 +15,9 @@ use crate::dim_cells::{DimCells, DimTicked};
 use crate::dim_tick::DimOutput;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
-use mcrs_minecraft_engine_channel::{Destination, DimClosed, DimDelivered, RoutedDeparture};
+use mcrs_minecraft_engine_channel::{
+    Destination, DimClosed, DimDelivered, RoutedDeparture, ShutdownRequest,
+};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 
 pub fn take_dim_outputs(world: &mut World) {
@@ -67,6 +70,11 @@ pub fn take_dim_outputs(world: &mut World) {
         }
         if !output.command_completions.is_empty() {
             world.write_message_batch(output.command_completions);
+        }
+        if let Some(request) = output.shutdown
+            && let Some(mut requests) = world.get_resource_mut::<Messages<ShutdownRequest>>()
+        {
+            requests.write(request);
         }
         let running = world.get_resource::<RunningDimensions>();
         let departures: Vec<RoutedDeparture> = output

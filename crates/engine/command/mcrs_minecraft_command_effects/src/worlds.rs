@@ -1,7 +1,7 @@
 use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::CommandTargets;
 use mcrs_minecraft_engine_bus::EditClock;
-use mcrs_minecraft_engine_channel::DimMail;
+use mcrs_minecraft_engine_channel::{DimMail, ShutdownRequest};
 use mcrs_minecraft_engine_player_flow::{Arrival, DimensionChangeError};
 use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder, TeleportOrder};
 use mcrs_minecraft_engine_session::PlayerSession;
@@ -92,6 +92,10 @@ impl<'w> Worlds<'w> {
 
     pub fn edit_server(&mut self, edit: ServerEdit) {
         mcrs_minecraft_engine_channel::edit_server(self.world, edit);
+    }
+
+    pub fn request_shutdown(&mut self, request: ShutdownRequest) {
+        mcrs_minecraft_engine_channel::request_shutdown(self.world, request);
     }
 }
 

@@ -25,6 +25,7 @@ mcrs_minecraft_command_registry.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
