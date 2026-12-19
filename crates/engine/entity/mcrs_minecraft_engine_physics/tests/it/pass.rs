@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_entity_motion::Body;
 use mcrs_minecraft_engine_entity_motion::BodyStart;
 use mcrs_minecraft_engine_entity_motion::Gait;
+use mcrs_minecraft_engine_entity_motion::NoGravity;
 use mcrs_minecraft_engine_entity_motion::Orientation;
 use mcrs_minecraft_engine_entity_motion::Travel;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
@@ -55,6 +56,7 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
             &EntityUuid,
             &Body,
             &Orientation,
+            &NoGravity,
             &Travel,
             Option<&Gait>,
             &MotionKind,
@@ -64,12 +66,13 @@ fn dense_scene(order: SpawnOrder) -> TestScene {
         let mut bodies: Vec<_> = query
             .iter(world)
             .map(
-                |(entity, key, body, orientation, travel, gait, kind, id, steering)| {
+                |(entity, key, body, orientation, no_gravity, travel, gait, kind, id, steering)| {
                     let start = BodyStart {
                         body: *body.state(),
                         orientation: *orientation.state(),
                         travel: travel.state(),
                         gait: gait.map(|gait| *gait.state()),
+                        no_gravity: no_gravity.get(),
                     };
                     (entity, *key, start, kind.0, id.0, steering.copied())
                 },

@@ -106,6 +106,7 @@ pub struct BodyStart {
     pub orientation: OrientationState,
     pub travel: TravelState,
     pub gait: Option<GaitState>,
+    pub no_gravity: bool,
 }
 
 impl BodyStart {
@@ -124,6 +125,7 @@ impl BodyStart {
             orientation: OrientationState::default(),
             travel: TravelState::default(),
             gait: None,
+            no_gravity: false,
         }
     }
 }
@@ -134,7 +136,9 @@ pub fn spawn_body(mut entity: EntityCommands, start: BodyStart) {
         Orientation {
             state: start.orientation,
         },
-        NoGravity { state: false },
+        NoGravity {
+            state: start.no_gravity,
+        },
         Travel {
             state: start.travel,
         },

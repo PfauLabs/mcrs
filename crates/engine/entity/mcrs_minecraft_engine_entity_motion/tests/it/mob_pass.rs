@@ -103,10 +103,13 @@ fn app(crowding: Crowding) -> App {
 }
 
 fn start(position: DVec3) -> BodyStart {
-    BodyStart::living(BodyState {
-        position,
-        ..BodyState::default()
-    })
+    BodyStart {
+        no_gravity: true,
+        ..BodyStart::living(BodyState {
+            position,
+            ..BodyState::default()
+        })
+    }
 }
 
 fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
@@ -123,7 +126,6 @@ fn spawn_mob(app: &mut App, index: u32, start: BodyStart) -> Entity {
     spawn_body(world.commands().entity(entity), start);
     spawn_health(world.commands().entity(entity), InitialHealth::new(20.0));
     world.flush();
-    request(app, entity, BodyWrite::NoGravity(true));
     entity
 }
 
