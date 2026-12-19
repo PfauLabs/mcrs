@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HitRecord;
 use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion::takes_step;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -51,7 +50,6 @@ type Thinkers<'w, 's, A> = Query<
         Option<&'static HitRecord>,
         Has<MotionHold>,
         &'static mut AiBody,
-        &'static mut MobIntent,
         &'static mut Steering,
         &'static mut MobAiState<A>,
     ),
@@ -65,7 +63,6 @@ type Thinker<'a, A> = (
     Option<&'a HitRecord>,
     bool,
     Mut<'a, AiBody>,
-    Mut<'a, MobIntent>,
     Mut<'a, Steering>,
     Mut<'a, MobAiState<A>>,
 );
@@ -144,8 +141,7 @@ where
     A: MobAi + Send + Sync + 'static,
 {
     fn think(&self, thinker: Thinker<'_, A>) {
-        let (id, state, attributes, dying, hits, held, body, mut intent, mut steering, mob_ai) =
-            thinker;
+        let (id, state, attributes, dying, hits, held, body, mut steering, mob_ai) = thinker;
         let sensed = Sensed {
             state: &state.0,
             attributes: attributes.map(Attributes::instances),
@@ -185,10 +181,8 @@ where
         }
         if matches!(observed.step, AiStep::Run { .. }) {
             let mut next = *steering;
-            if let Some(steered) = body.steer(&self.world, self.tick, sensed, &mut next) {
-                intent.set_if_neq(steered);
-            }
-            steering.set_if_neq(next);
+            body.steer(&self.world, self.tick, sensed, &mut next);
+            *steering = next;
         }
     }
 }

@@ -11,7 +11,6 @@ use mcrs_minecraft_damage::HealthState;
 use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_dimension::CellEntityIds;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -112,14 +111,7 @@ pub(crate) fn spawn_mob_entities(
         if let Some(bases) = request.kind.attribute_bases() {
             spawn_attributes(spawned.reborrow(), AttributeInstances::new(bases));
         }
-        spawned.insert((
-            MotionState(state),
-            MotionKind(row),
-            MotionId(id),
-            MobIntent::default(),
-            key,
-            mob,
-        ));
+        spawned.insert((MotionState(state), MotionKind(row), MotionId(id), key, mob));
         let entity = spawned.id();
         spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         changes.push_spawned(entity, id, state, health);

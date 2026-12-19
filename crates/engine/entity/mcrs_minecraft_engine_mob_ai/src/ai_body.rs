@@ -2,7 +2,6 @@ use crate::ai_panic_causes::AiPanicCauses;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::LastHit;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
@@ -155,12 +154,15 @@ impl AiBody {
         tick: u64,
         sensed: Sensed<'_>,
         steering: &mut Steering,
-    ) -> Option<MobIntent> {
+    ) {
         let state = sensed.state;
         if !state.is_living() || !sensed.is_alive() {
-            return None;
+            return;
         }
-        let head_yaw_limit = self.kind.mob()?.head_yaw_limit;
+        let Some(mob) = self.kind.mob() else {
+            return;
+        };
+        let head_yaw_limit = mob.head_yaw_limit;
         let position = state.body.position;
         let turned = self.turned.take();
         let on_ground = state.body.flags.on_ground;
@@ -195,14 +197,17 @@ impl AiBody {
                 },
                 jump: set.jump,
                 speed: set.speed,
+                ..*steering
             };
         }
-        let intent = MobIntent {
-            yaw: out.yaw,
-            pitch: out.pitch,
-            head_yaw: out.head_yaw.or(turned.map(|turned| turned.head_yaw)),
-            body_yaw: turned.map(|turned| turned.body_yaw),
+        let current = state.orientation;
+        steering.wanted = OrientationState {
+            yaw: out.yaw.unwrap_or(current.yaw),
+            pitch: out.pitch.unwrap_or(current.pitch),
+            head_yaw: (out.head_yaw)
+                .or(turned.map(|turned| turned.head_yaw))
+                .unwrap_or(current.head_yaw),
+            body_yaw: turned.map_or(current.body_yaw, |turned| turned.body_yaw),
         };
-        Some(intent)
     }
 }

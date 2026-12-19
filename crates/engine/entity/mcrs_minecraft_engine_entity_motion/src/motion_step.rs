@@ -35,7 +35,6 @@ use mcrs_minecraft_engine_damage::CrowdMember;
 use mcrs_minecraft_engine_damage::Dying;
 use mcrs_minecraft_engine_damage::HurtTimers;
 use mcrs_minecraft_engine_damage::Seat;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -86,7 +85,6 @@ type Moving<'a> = (
     Mut<'a, MotionState>,
     &'a MotionKind,
     Mut<'a, StepOutcome>,
-    Option<Mut<'a, MobIntent>>,
     Option<&'a Steering>,
     Option<Ref<'a, Attributes>>,
     Option<&'a MotionId>,
@@ -117,7 +115,6 @@ pub struct MotionStep<'w, 's> {
             &'static mut MotionState,
             &'static MotionKind,
             &'static mut StepOutcome,
-            Option<&'static mut MobIntent>,
             Option<&'static Steering>,
             Option<Ref<'static, Attributes>>,
             Option<&'static MotionId>,
@@ -208,12 +205,14 @@ struct Stepping<'a> {
 }
 
 fn step<W: CollisionWorld>(
-    (entity, mut state, kind, mut outcome, intent, steering, attributes, id, timers, dying, held): Moving<'_>,
+    (entity, mut state, kind, mut outcome, steering, attributes, id, timers, dying, held): Moving<
+        '_,
+    >,
     pass: &PassInput<'_, W>,
     scratch: &mut Scratch,
     actions: &mut Vec<BlockAction>,
 ) {
-    if intent.is_none() && !state.0.is_living() {
+    if !state.0.is_living() {
         let drifting = Drifting {
             entity,
             state,
@@ -236,11 +235,13 @@ fn step<W: CollisionWorld>(
     let steering = steering.filter(|_| death_time.is_none());
     let counting =
         death_time.is_some() || timers.is_some_and(|timers| timers.state().is_counting());
-    if steer(motion, death_time.is_some(), intent.as_deref(), steering) || counting || reread {
-        motion.rest = RestState::Awake;
+    if let Some(steering) = steering {
+        motion.orientation = steering.wanted;
     }
-    if let Some(mut intent) = intent {
-        *intent.bypass_change_detection() = MobIntent::default();
+    let steered = steering
+        .is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump);
+    if steered || counting || reread {
+        motion.rest = RestState::Awake;
     }
     let start = motion.body;
     let at = Stepping {
@@ -482,35 +483,6 @@ fn expire(at: &Stepping<'_>, motion: &EntityState) -> Option<Expiry> {
         key: motion.key,
         cause: ExpiryCause::Lifetime,
     })
-}
-
-fn steer(
-    motion: &mut EntityState,
-    dying: bool,
-    intent: Option<&MobIntent>,
-    steering: Option<&Steering>,
-) -> bool {
-    if !motion.is_living() || dying {
-        return false;
-    }
-    if let Some(intent) = intent {
-        apply_intent(intent, &mut motion.orientation);
-    }
-    steering.is_some_and(|steering| steering.input.length_squared() >= STILL_INPUT || steering.jump)
-}
-
-fn apply_intent(intent: &MobIntent, orientation: &mut OrientationState) {
-    let turns = [
-        (intent.yaw, &mut orientation.yaw),
-        (intent.pitch, &mut orientation.pitch),
-        (intent.head_yaw, &mut orientation.head_yaw),
-        (intent.body_yaw, &mut orientation.body_yaw),
-    ];
-    for (turn, angle) in turns {
-        if let Some(turn) = turn {
-            *angle = turn;
-        }
-    }
 }
 
 fn turned(at: &Stepping<'_>, motion: &EntityState) -> bool {

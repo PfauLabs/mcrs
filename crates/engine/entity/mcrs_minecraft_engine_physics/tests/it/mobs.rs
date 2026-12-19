@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::HitTarget;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -42,6 +41,7 @@ use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::OrientationState;
 use mcrs_minecraft_motion_state::Steering;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
@@ -56,11 +56,14 @@ fn position(scene: &TestScene, entity: Entity) -> DVec3 {
     scene.state(entity).expect("the pig stays").body.position
 }
 
-fn turn(scene: &mut TestScene, entity: Entity, intent: MobIntent) {
+fn turn(scene: &mut TestScene, entity: Entity, turn: impl FnOnce(&mut OrientationState)) {
+    let mut wanted = scene.state(entity).expect("a mob").orientation;
+    turn(&mut wanted);
     let world = scene.app.world_mut();
-    *world
-        .get_mut::<MobIntent>(entity)
-        .expect("a mob takes intents") = intent;
+    let steering = world.get::<Steering>(entity).copied().unwrap_or_default();
+    world
+        .entity_mut(entity)
+        .insert(Steering { wanted, ..steering });
 }
 
 fn steer(scene: &mut TestScene, entity: Entity, steering: Steering) {
@@ -228,14 +231,10 @@ fn steering_moves_a_pig_in_its_step() {
         },
         jump: false,
         speed: 0.25,
+        ..Steering::default()
     };
 
     for _ in 0..20 {
-        let intent = MobIntent {
-            yaw: Some(0.0),
-            ..MobIntent::default()
-        };
-        turn(&mut scene, pig, intent);
         steer(&mut scene, pig, forward);
         scene.step();
     }
@@ -262,6 +261,7 @@ fn steering_wakes_a_resting_walker() {
         },
         jump: false,
         speed: 0.1,
+        ..Steering::default()
     };
     steer(&mut scene, standing, steering);
     for _ in 0..5 {
@@ -275,7 +275,7 @@ fn steering_wakes_a_resting_walker() {
 }
 
 #[test]
-fn an_intent_that_only_turns_the_head_publishes_a_move() {
+fn a_wanted_rotation_that_only_turns_the_head_publishes_a_move() {
     let mut scene = TestScene::new(1, 2, 0, 7);
     let standing = walker(&mut scene, 1);
     let moved = |scene: &TestScene| {
@@ -286,11 +286,7 @@ fn an_intent_that_only_turns_the_head_publishes_a_move() {
         scene.step();
     }
     assert!(!moved(&scene), "the standing walker settled on the floor");
-    let intent = MobIntent {
-        head_yaw: Some(45.0),
-        ..MobIntent::default()
-    };
-    turn(&mut scene, standing, intent);
+    turn(&mut scene, standing, |wanted| wanted.head_yaw = 45.0);
     scene.step();
     assert!(moved(&scene), "the turn of the head reaches the viewers");
 }

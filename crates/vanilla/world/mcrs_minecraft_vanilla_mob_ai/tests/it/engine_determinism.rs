@@ -13,7 +13,6 @@ use mcrs_minecraft_engine_damage::InitialHealth;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_damage::spawn_health;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionHold;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
@@ -125,7 +124,6 @@ impl Run {
                     key,
                     MotionKind(row),
                     MotionId(EntityId(u64::from(index))),
-                    MobIntent::default(),
                     Mob {
                         kind: &EntityTypeData::PIG,
                         uuid: u128::from(index),
@@ -154,7 +152,7 @@ impl Run {
             for &entity in &self.struck {
                 let state = world.get::<MotionState>(entity).expect("a body").0;
                 let target = HitTarget {
-                    entity: entity,
+                    entity,
                     key: state.key,
                     position: state.body.position,
                 };
@@ -333,7 +331,6 @@ fn two_ai_plugins_share_an_app_and_a_pig_gets_the_first_ai() {
             key,
             MotionKind(row),
             MotionId(EntityId(1)),
-            MobIntent::default(),
             Mob {
                 kind: &EntityTypeData::PIG,
                 uuid: 1,
@@ -392,7 +389,6 @@ fn a_held_pig_does_no_ai_step_and_steps_again_in_the_tick_it_is_released() {
             MotionKind(row),
             MotionId(EntityId(1)),
             MotionHold,
-            MobIntent::default(),
             Mob {
                 kind: &EntityTypeData::PIG,
                 uuid: 1,

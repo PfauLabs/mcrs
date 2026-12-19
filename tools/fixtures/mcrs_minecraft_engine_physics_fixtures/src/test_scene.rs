@@ -22,7 +22,6 @@ use mcrs_minecraft_engine_damage::{Dying, InitialHealth, spawn_health};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -103,6 +102,7 @@ impl TestScene {
                     },
                     jump: false,
                     speed: 0.1,
+                    ..Steering::default()
                 });
                 let body = BodyState {
                     position: DVec3::new(x, f64::from(FLOOR), z),
@@ -132,6 +132,10 @@ impl TestScene {
         for (id, state, motion, steering) in spawns {
             let entity = scene.spawn(id, state, motion);
             if let Some(steering) = steering {
+                let steering = Steering {
+                    wanted: state.orientation,
+                    ..steering
+                };
                 scene.app.world_mut().entity_mut(entity).insert(steering);
             }
         }
@@ -267,7 +271,6 @@ impl TestScene {
             mob,
         ));
         if state.is_living() {
-            spawned.insert(MobIntent::default());
             spawn_health(spawned.reborrow(), InitialHealth::new(health.health));
         }
         let entity = spawned.id();
@@ -454,22 +457,16 @@ impl TestScene {
             if world.get::<Dying>(entity).is_some() {
                 continue;
             }
+            let yaw = (state.key.as_u128() % 360) as u32 + turn;
             if let Some(mut steering) = world.get_mut::<Steering>(entity) {
                 let mut next = *steering;
                 next.decay();
                 next.input.forward = 1.0;
                 next.jump = false;
                 next.speed = speed as f32;
+                next.wanted.yaw = (yaw % 360) as f32;
                 steering.set_if_neq(next);
             }
-            let Some(mut intent) = world.get_mut::<MobIntent>(entity) else {
-                continue;
-            };
-            let yaw = (state.key.as_u128() % 360) as u32 + turn;
-            intent.set_if_neq(MobIntent {
-                yaw: Some((yaw % 360) as f32),
-                ..MobIntent::default()
-            });
         }
     }
 

@@ -1,4 +1,6 @@
 pub const CORPSE_REMOVAL_TICKS: u8 = 20;
+use crate::OrientationState;
+
 const INPUT_DECAY: f32 = 0.98;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -14,6 +16,7 @@ pub struct Steering {
     pub input: MoveInput,
     pub jump: bool,
     pub speed: f32,
+    pub wanted: OrientationState,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

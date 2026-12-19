@@ -34,7 +34,6 @@ use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::MotionStep;
 use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
 use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
-use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
@@ -236,24 +235,20 @@ fn grid_tiles(app: &App) -> Vec<Vec<GridRow>> {
 }
 
 #[test]
-fn an_intent_turns_a_mob_once() {
+fn the_pass_turns_a_mob_to_the_wanted_rotation_of_each_step() {
     let mut app = app(Crowding::default());
     let zombie = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
-    app.world_mut().entity_mut(zombie).insert(MobIntent {
-        yaw: Some(90.0),
-        ..MobIntent::default()
-    });
-    tick(&mut app);
     let yaw = |app: &App| {
         let state = state(app, zombie);
         state.is_living().then_some(state.orientation.yaw)
     };
-    assert_eq!(yaw(&app), Some(90.0));
-    edit(&mut app, zombie, |state| {
-        state.orientation.yaw = 10.0;
-    });
-    tick(&mut app);
-    assert_eq!(yaw(&app), Some(10.0));
+    for wanted in [90.0, 10.0] {
+        let mut steering = Steering::default();
+        steering.wanted.yaw = wanted;
+        app.world_mut().entity_mut(zombie).insert(steering);
+        tick(&mut app);
+        assert_eq!(yaw(&app), Some(wanted));
+    }
 }
 
 fn kill(app: &mut App, entity: Entity) {
@@ -337,6 +332,7 @@ fn a_dying_body_falls_as_a_walker_without_input() {
         },
         jump: true,
         speed: 0.3,
+        ..Steering::default()
     };
     let cases = [
         (

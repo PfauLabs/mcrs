@@ -3,7 +3,6 @@
 extern crate alloc;
 
 mod body_request;
-mod mob_intent;
 mod motion_hold;
 mod motion_id;
 mod motion_kind;
@@ -17,7 +16,6 @@ pub use body_request::BodyRequest;
 pub use body_request::BodySet;
 pub use body_request::BodyWrite;
 pub use body_request::retain_requests;
-pub use mob_intent::MobIntent;
 pub use motion_hold::MotionHold;
 pub use motion_id::MotionId;
 pub use motion_kind::MotionKind;
