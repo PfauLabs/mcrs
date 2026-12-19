@@ -179,7 +179,7 @@ fn console_message(line: &str) -> Option<&str> {
         return Some(reply);
     }
     let (_, body) = line.split_once("]: ")?;
-    body.strip_prefix(NOT_SECURE_PREFIX)
+    body.starts_with(NOT_SECURE_PREFIX).then_some(body)
 }
 
 fn matches_say_marker(line: &str, marker: &str) -> bool {
@@ -212,7 +212,7 @@ mod tests {
             ),
             (
                 "[14:00:00] [Server thread/INFO]: [Not Secure] * Server from console",
-                Some("* Server from console"),
+                Some("[Not Secure] * Server from console"),
             ),
             (
                 "[14:00:00] [Server thread/INFO]: a lost connection: Disconnected",
