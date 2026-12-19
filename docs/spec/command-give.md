@@ -229,8 +229,8 @@ A row with no position gives one red `system_chat` packet and no `command.contex
 | `stone[damage=1]x` | `command.expected.separator` | `stone[damage=1]` |
 | `stone[damage=1]]` | `command.expected.separator` | `stone[damage=1]` |
 
-A component type that the saved form does not have is an unknown component, also in a removal entry.
-`minecraft:creative_slot_lock` and `minecraft:map_post_processing` are two such types.
+A component type without a saved form is an unknown component, also in a removal entry
+(`item-stack.md`, STK-CMD-002).
 An identifier ends before the first character that is not an identifier character
 (`argument-resource.md`, ARG-RES-001). An upper-case letter is such a character. When the
 identifier before it is empty or ends with `:`, its path is empty, and no item has that

@@ -623,16 +623,8 @@ text of the message of `arguments.item.component.malformed` is of the kind unspe
 The parser does the check for a repeated type directly after it reads `type`. It does the check
 before it reads `=`, and before it reads `value`. Thus a repeated type gives
 `arguments.item.component.repeated` also when the rest of its entry is invalid or absent. An
-error in an earlier entry comes first, because the parse stops at that error:
-
-| Text | Error |
-|------|-------|
-| `stone[damage=1,damage=x]` | `arguments.item.component.repeated` with `minecraft:damage` |
-| `stone[damage=1,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
-| `stone[!damage,!damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
-| `stone[damage=1,damage]` | `arguments.item.component.repeated` with `minecraft:damage` |
-| `stone[damage=1,damage` | `arguments.item.component.repeated` with `minecraft:damage` |
-| `stone[damage=x,damage=1]` | `arguments.item.component.malformed` with `minecraft:damage`, before `x` |
+error in an earlier entry comes first, because the parse stops at that error. `command-give.md`,
+CMD-GIVE-014, shows the cases.
 
 **STK-CMD-005** (`source_suggested_black_box_confirmed`, semantic). The component patch of the
 result is in normal form (STK-PAT-005). Thus a patch entry that the prototype already gives is
@@ -661,8 +653,7 @@ These errors come when the command runs, not when the parser reads the line. The
 (`commands-packet.md`, CMDP-EXEC-004). The command gives `n`:
 
 - `item replace … with` gives its argument `count` (`command-item.md`, CMD-ITEM-014);
-- `give` gives 1 for each stack that is not empty (`command-give.md`, CMD-GIVE-004). Thus `give`
-  never gives `arguments.item.overstacked`.
+- `give` gives 1 (`command-give.md`, CMD-GIVE-004).
 
 Examples, from a player:
 
@@ -693,18 +684,13 @@ stack:
 
 `command-give.md`, CMD-GIVE-007, states what `give` does with the empty stack.
 
-**STK-CMD-008** (`black_box_confirmed`, semantic). A message of a command that names a stack of
-the command form shows the item text of `command-give.md`, CMD-GIVE-013. The hover of the item
-text has the patch of STK-CMD-005. `give` and `item` use this item text.
-
 Provenance of STK-CMD-001 to STK-CMD-004 and STK-CMD-007: the probe scenario
 `give_item_form.json`. Its steps cover each row of CMD-GIVE-014 for `give`. The steps
 `item-comma-before-close` and `item-comma-at-end` give the same results for `item replace`. The
 step `empty-patch` accepts `stone[]`. The step `air-form` runs the rows of the table of
 STK-CMD-007 from the console. The steps `repeated-before-value`, `repeated-value-removal`,
-`repeated-no-equals`, `repeated-at-end` and `malformed-before-repeated` give the rows of the table
-of repeated types in STK-CMD-004. The position of `arguments.item.component.malformed` and the
-absence of suggestion data are `source_suggested`.
+`repeated-no-equals`, `repeated-at-end` and `malformed-before-repeated` give the rows of
+CMD-GIVE-014 for a repeated type. The absence of suggestion data is `source_suggested`.
 
 
 ### 6.3 The wire stack
@@ -1080,19 +1066,24 @@ type has no hash. For example, `minecraft:map_post_processing` and
 `minecraft:creative_slot_lock` have no hash.
 
 1. **Server.** Condition 5 of STK-HSH-003 can need the hash of such a component. This occurs when
-   conditions 1 to 4 are true, and the hashed stack has a value entry with the type id of that
-   component. Then the server closes the connection with the reason `disconnect.packetError`.
-   The order in which the server checks the value entries of condition 5 is unspecified. When
-   another value entry has a different hash, the result is either this close or no match.
+   conditions 1 to 4 are true, and the patch has a value entry of such a type. That value entry
+   has no hash, so no hash of the hashed stack is equal to it. Condition 5 is then false, and the
+   stacks do not match. The reference closes the connection instead (D22).
 2. **Client.** The vanilla client fails with an error when it must hash such a component, and it
    sends no packet. The vanilla game does not get into this state. The client hashes only a slot
    that the click changes, and the carried stack. A click that takes the result of a cartography
-   table first removes `minecraft:map_post_processing` from the taken stack, on the client and on
-   the server. A click that does not take the result does not change the result slot.
-3. **Design.** The server of this project puts a value entry of such a type only into the result
-   slot of a cartography table. Reason: item 2.
+   table or of a crafting grid first removes `minecraft:map_post_processing` from the taken
+   stack, on the client and on the server. A click that does not take the result does not change
+   the result slot.
+3. **Slots.** A stack with a value entry of such a type occurs only in these places:
+   - `minecraft:map_post_processing`: the result slot of a cartography table, of a crafting grid
+     and of a crafter;
+   - `minecraft:creative_slot_lock`: a stack that the creative screen of the client shows. The
+     server never puts it into a slot;
+   - `minecraft:additional_trade_cost`: no slot. A trade removes it from its result before the
+     offer exists, and adds its value to the price (`loot-functions.md`, LOOT-MOD-019).
 
-Item 1 is the result of the reference for a client that is not the vanilla client.
+Item 1 has the kind deviation (D22) and the provenance `design`.
 
 **STK-HSH-009** (`source_suggested_black_box_confirmed`, client agreement). The float node and the
 double node of STK-HSH-005 take the bit pattern of the value without a change. The hash does not
@@ -1394,8 +1385,9 @@ wire stack. The column "Wire" of the table states the kind of the wire form:
 
 - `own`: the component type has a binary wire form of its own. This document states that form.
   A rule of sections 8.1 to 8.9 states it for 49 types in text. The shape file (STK-SHP-065)
-  states it for each type, and its samples hold a wire form that the game wrote. The
-  specification of a domain states the meaning of a component, never its wire form.
+  states it for each type as a tree of nodes, and STK-SHP-085 states the bytes of each kind of
+  node. The samples of the shape file hold a wire form that the game wrote. The specification of
+  a domain states the meaning of a component, never its wire form.
 - `NBT`: the wire form is the saved form of the component as one network NBT.
 
 
@@ -3127,8 +3119,8 @@ the value that the reader gave. Such a sample has one of these differences:
 - A read of the saved form gives a different value, as for a patch entry of a type that is not a
   saved type (STK-SAV-009).
 
-Thus a comparison of such a sample must start from its field `wire`. A sample of a value whose hash
-has no hash (STK-HSH-008) has no field `hash`. Experiment E38 gives these samples.
+Thus a comparison of such a sample must start from its field `wire`. A sample of a value that has no
+hash (STK-HSH-008) has no field `hash`. Experiment E38 gives these samples.
 
 The key `saved` with the value `none` beside the kind of a component type states that the type is
 not a saved type (STK-TYP-002). The writer of the saved form of a stack omits a patch entry of such
@@ -3685,6 +3677,68 @@ key and a list are never equal, also when the list has the elements of the entry
 names. Thus two stacks that differ in this form do not stack. Prototypes: each prototype has this
 component. Most of them have the key `minecraft:default`.
 
+### 8.13 The wire form of each kind of node
+
+**STK-SHP-085** (`source_suggested_black_box_confirmed`, wire). Each node of the shape file
+(STK-SHP-065) has one wire form. The kind of the node selects the form. A string node, such as
+`"bool"`, is a kind with no keys. An object node has one key that names its kind, and the value of
+that key holds the parameters. The table gives the wire form of each kind. A rule of sections 8.1
+to 8.12 that states the wire form of a type gives the same bytes as this table.
+
+| Kind | Wire form | Keys that change the wire form | Rules |
+|------|-----------|-------------------------------|-------|
+| `bool` | one Boolean byte. The writer writes `00` or `01`. The reader takes `00` as false and each other byte as true | none | STK-SHP-002 |
+| `int` | VarInt | `wire: checked`: the reader checks `min` and `max`. Without it, `min` and `max` are checks of the saved reader only | STK-SHP-002, STK-SHP-080 |
+| `byte` | VarInt with a number in `0..255` | default: a number out of range is a decode error. `wire: clamp`: the reader takes the nearest limit | STK-SHP-034, STK-SHP-065 |
+| `fixed_int` | 4 bytes, two's complement, big-endian | none; `colour` changes only the saved reader | STK-SHP-032 |
+| `long` | 8 bytes, two's complement, big-endian | none | STK-SHP-055 |
+| `float` | 4 bytes, IEEE 754, big-endian | none; `min`, `max`, `min_exclusive` and `any` are checks of the saved reader | STK-SHP-002 |
+| `double` | 8 bytes, IEEE 754, big-endian | none | STK-SHP-002 |
+| `string` | String (`m`) of `login.md`, section 0.2, with `m` the value of `max`, or 32767 without `max` | `max`; `chars` changes only the saved reader | STK-SHP-032 |
+| `name` | an identifier: String (32767) | none | STK-SHP-002 |
+| `text` | one network NBT of the saved form | none | STK-SHP-002, STK-SHP-004 |
+| `nbt` | one network NBT of the compound | none; `saved` changes only the saved form | STK-SHP-043, STK-SHP-065 |
+| `unit` | no byte | none | this rule |
+| `stack` | one item template | none | STK-TPL-003, STK-TPL-008 |
+| `position` | one long of 8 bytes: `x` in the high 26 bits, then `z` in 26 bits, then `y` in the low 12 bits, each in two's complement | none | STK-SHP-039 |
+| `word` | VarInt: the id of the word. A list gives each word its index. A map gives each word its value | none | STK-SHP-003, STK-SHP-005 |
+| `entry` | VarInt: the numeric id of the entry in the registry that the value names | none | STK-SHP-002, STK-SHP-077 |
+| `entry_set` | a tag or a list of entries, as STK-SHP-020 states for a block set | none | STK-SHP-030, STK-SHP-077 |
+| `entry_or_inline` | VarInt `id + 1` for an entry of `registry`, or VarInt 0, then the wire form of the node `inline` | without `inline`, VarInt 0 is a decode error; `saved: wire_only` changes only the saved form | STK-SHP-033 |
+| `optional` | Boolean `00` for no value, or `01`, then the wire form of the inner node. The reader takes each byte other than `00` as `01` | none | STK-SHP-001, STK-SHP-065 |
+| `record` | the wire form of each field, in the order of the file, with no count and no names. A field with a default and without `optional` has no absent form, so the writer always writes it | `held: no`: the field has its bytes, and the reader drops the value. `bare`, `write` and `read` change only the saved form | STK-SHP-001, STK-SHP-065 |
+| `use` | the wire form of the named node of the section `nodes` | none | this rule |
+| `list` | VarInt: the number of elements, then each element in the wire form of `item` | `max`: a larger number is a decode error. `min` and `single` change only the saved form | STK-SHP-032 |
+| `set` | the form of `list` | none | STK-SHP-017 |
+| `map` | VarInt: the number of entries, then each entry: the key, then the value, each in the wire form of its node | none | STK-SHP-032 |
+| `multimap` | the form of `list` with one record for each value. The record holds its key in the field that `key` names | `max`: a larger number of records is a decode error | STK-SHP-025 |
+| `keyed_map` | VarInt: the number of entries, then each entry as `value` selects | `value: own`: the type id as VarInt, then the component in the wire form of its type. `value: predicate`: the parts of an entry of `predicates` of STK-SHP-067. `max`: a larger number of entries is a decode error | STK-SHP-067, STK-SHP-068 |
+| `choice` | the tag, then the wire form of the case that the tag selects | `tag: bool`: one Boolean byte; `01` selects the first case, `00` the second. The reader takes each byte other than `00` as `01`. A tag with `word`: a VarInt id of the word. A tag with `entry`: the VarInt numeric id of the entry. `saved` changes only the saved reader | STK-SHP-066 |
+| `repeat` | `count` elements in the wire form of `item`, with no count before them | `saved: int_array` changes only the saved form | this rule |
+| `bounds` | none: a `bounds` node occurs only below `saved_nbt` | none | STK-SHP-065 |
+| `saved_nbt` | one network NBT of the saved form of the inner node | none | STK-TYP-003 |
+| `typed_nbt` | VarInt: the numeric id of the type in the registry that the node names, then one network NBT of the compound without the key `id` | none | STK-SHP-049 |
+| `slots` | VarInt: the number of slots, at most `max`, then each slot as an optional item template | `max` | STK-SHP-053, STK-SHP-054 |
+
+The samples of STK-SHP-065 show these forms:
+
+- `unit`: the wire form of `minecraft:unbreakable` with the value `{}` has no byte.
+- `word` with a map: `minecraft:tropical_fish/pattern` with `clayfish`, the id 1281, is `81 0A`.
+- `optional` with `stack`: `minecraft:pot_decorations` with a brick in `back` and 3
+  `diamond_sword` with `minecraft:damage` 7 in `right` is
+  `01 8E09 01 00 00 00 01 B108 03 01 00 03 07 00`.
+- `position`: the target `1, -2, 3` of `minecraft:lodestone_tracker` is `0000004000003FFE`.
+- `typed_nbt`: `minecraft:entity_data` with a pig starts with `67`, the id of
+  `minecraft:pig`, then the network NBT without `id`.
+- `saved_nbt`: `minecraft:intangible_projectile` with `{}` is `0A 00`.
+- `entry_or_inline`: `minecraft:jukebox_playable` with `minecraft:pigstep` is `10`.
+- `repeat` with 4 `fixed_int`: the `id` of `minecraft:profile` is 16 bytes, the four ints in order.
+- `multimap`: the `properties` of `minecraft:profile` start with the number of records, and each
+  record has `name`, `value` and an optional `signature`.
+
+Provenance: `source_suggested_black_box_confirmed` for each kind that a sample uses. The `held`
+row is `source_suggested`.
+
 ## 9. Intentional deviations
 
 **D1.**
@@ -4027,6 +4081,21 @@ component. Most of them have the key `minecraft:default`.
 - **Test**: a wire stack with length prefix that holds a written book with a page of 32766 `a`
   gives a decode error. A differential test does not compare such a stack.
 
+**D22.**
+
+- **Rule**: STK-HSH-008, item 1.
+- **Reference**: the server closes the connection with the reason `disconnect.packetError`. The
+  order in which the server checks the value entries of condition 5 is not fixed. When another
+  value entry has a different hash, the result is either this close or no match.
+- **mcrs**: the stacks do not match. Reason: a component without a hash cannot be equal to a hash,
+  and `inventory-transactions.md` states the result of a mismatch.
+- **Visible to the client**: no for the vanilla client, because it does not get into this state
+  (STK-HSH-008, item 2). A client that is not the vanilla client gets the stack of the server
+  instead of a close.
+- **Bug reference**: none.
+- **Test**: a differential test does not compare a click whose hashed stack has a value entry of
+  `minecraft:map_post_processing`.
+
 ## 10. Unresolved
 
 - **Q10**: STK-SHP-062 and STK-SHP-069. The two component types have an inline case on the wire and
@@ -4058,10 +4127,6 @@ component. Most of them have the key `minecraft:default`.
 - **U9**: STK-SHP-051. The selected element of `minecraft:bundle_contents` has no rule.
   `bundle.md` states the weight, the condition of strict validation (BND-WGT-004) and the writes
   into the entries only.
-- **U10**: STK-TYP-003 and STK-SHP-065. Section 8 does not state in text the wire form of each
-  kind of node of the shape file, for example `word`, `unit` and `entry_or_inline`. For the types
-  that sections 8.1 to 8.9 do not state, the samples of STK-SHP-065 are the only record of the
-  wire form. A rule for each kind of node closes this item.
 
 ## 11. Experiments
 
