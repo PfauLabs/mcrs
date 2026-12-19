@@ -138,7 +138,7 @@ impl LocalInventory<'_, '_> {
         Ok(())
     }
 
-    fn replace(&mut self, slot: SlotRef, mut stack: Option<ItemStack>) {
+    fn replace(&mut self, slot: SlotRef, stack: Option<ItemStack>) {
         let Ok(slots) = self.slots.get(slot.holder) else {
             return;
         };
@@ -147,27 +147,45 @@ impl LocalInventory<'_, '_> {
             return;
         }
         let occupant = slots.get(index);
-        if let (Some(occupant), Some(value), Some(stacks)) =
-            (occupant, stack.as_mut(), self.stacks.as_mut())
-            && let Some(held) = stacks.count(occupant)
-        {
-            let wanted = value.count();
-            value.set_count(held);
-            if stacks.equals_value(occupant, value) {
-                if wanted != held {
-                    self.commands.entity(occupant).insert(wanted).touch();
-                }
-                return;
+        let held = match (occupant, &stack, self.stacks.as_ref()) {
+            (Some(occupant), Some(value), Some(stacks))
+                if stacks.kind(occupant) == Some(value.kind()) =>
+            {
+                stacks.count(occupant)
             }
-            value.set_count(wanted);
-        }
-        if let Some(occupant) = occupant {
-            self.commands.entity(occupant).despawn();
-        }
-        if let Some(stack) = stack {
-            self.commands
-                .spawn_stack(stack)
-                .put_at(slot.holder, slot.index);
+            _ => None,
+        };
+        match (occupant, stack, self.stacks.as_mut(), held) {
+            (Some(occupant), Some(mut value), Some(stacks), Some(held)) => {
+                let wanted = value.count();
+                value.set_count(held);
+                let same_patch = stacks.equals_value(occupant, &value);
+                let mut entity = self.commands.entity(occupant);
+                match (same_patch, wanted == held) {
+                    (true, true) => {}
+                    (true, false) => {
+                        entity.insert(wanted).touch();
+                    }
+                    (false, same_count) => {
+                        let patch = core::mem::take(value.into_template().patch_mut());
+                        if same_count {
+                            entity.insert(patch).touch();
+                        } else {
+                            entity.insert((wanted, patch)).touch();
+                        }
+                    }
+                }
+            }
+            (occupant, stack, _, _) => {
+                if let Some(occupant) = occupant {
+                    self.commands.entity(occupant).despawn();
+                }
+                if let Some(stack) = stack {
+                    self.commands
+                        .spawn_stack(stack)
+                        .put_at(slot.holder, slot.index);
+                }
+            }
         }
     }
 }
