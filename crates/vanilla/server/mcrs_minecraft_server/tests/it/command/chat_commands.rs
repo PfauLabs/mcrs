@@ -13,6 +13,7 @@ use mcrs_minecraft_protocol::{
 use mcrs_minecraft_protocol_field::player::{CommandArgumentSignature, MessageSignature};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommandSigned;
 use mcrs_minecraft_text::TextContent;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, PartialEq)]
 enum Outcome {
@@ -43,7 +44,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
     const VALIDATION: &str = "multiplayer.disconnect.chat_validation_failed";
     const CHARACTERS: &str = "multiplayer.disconnect.illegal_characters";
     const SIGNATURE: &str = "chat.disabled.invalid_command_signature";
-    let cases: [(&str, &str, MessageSignature, &[&str], Outcome); 13] = [
+    let cases: [(&str, &str, MessageSignature, &[&str], Outcome); 15] = [
         ("the empty list", "say hi", EMPTY, &[], Runs),
         ("checksum 0", "say hi", last_seen(0, [0; 3], 0), &[], Runs),
         (
@@ -103,6 +104,20 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             Refused(SIGNATURE),
         ),
         (
+            "an entry on the message, then one with another name",
+            "say hi",
+            EMPTY,
+            &["message", "nope"],
+            Refused(SIGNATURE),
+        ),
+        (
+            "an entry with another name, then one on the message",
+            "say hi",
+            EMPTY,
+            &["nope", "message"],
+            Refused(SIGNATURE),
+        ),
+        (
             "an entry on a line with no message",
             "list",
             EMPTY,
@@ -146,6 +161,7 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
                 signature: &ZERO_SIGNATURE,
             })
             .collect();
+        let before = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
         let sent = server.send(
             op,
             &ServerboundChatCommandSigned {
@@ -197,5 +213,13 @@ fn chat_chk_001_a_signed_command_line_runs_only_after_the_checks_in_order() {
             other => panic!("{case}: {other:?} {sent:?}"),
         };
         assert_eq!(found, expected, "{case}");
+        for packet in &sent {
+            if let PacketPayload::PlayerChat(chat) = packet {
+                assert!(
+                    u128::from(chat.timestamp) >= before.as_millis(),
+                    "{case}: the message has the time of the server, not the time of the packet"
+                );
+            }
+        }
     }
 }

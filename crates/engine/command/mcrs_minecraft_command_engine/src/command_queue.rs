@@ -10,6 +10,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundChatCommandSigned, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_text::Text;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Resource, Default)]
 pub(crate) struct CommandQueue {
@@ -173,10 +174,16 @@ pub(crate) fn queue_signed_command_line(
         .map(|entry| entry.argument_name.0.to_owned())
         .collect();
     let signed = SignedLine {
-        timestamp: packet.timestamp,
+        timestamp: server_time_millis(),
         signed_arguments,
     };
     queue.push_line(player, packet.command.0, LinePacket::Signed(signed));
+}
+
+fn server_time_millis() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX))
 }
 
 pub(crate) fn queue_suggestion_request(

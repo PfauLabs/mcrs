@@ -70,8 +70,12 @@ pub(crate) fn parse_line<S: CommandSet>(
         LinePacket::Command => None,
         LinePacket::Signed(signed) => {
             let stages = stages_before_root_redirect(&parse);
-            let named = |name: &String| signed_argument_named::<S, _>(graph, &parse, stages, name);
-            if !signed.signed_arguments.iter().all(named) {
+            let entries = &signed.signed_arguments;
+            let arguments = || signed_arguments_of::<S, _>(graph, &parse, stages);
+            let entries_match = entries.is_empty()
+                || (entries.iter().all(|name| arguments().any(|argument| argument == name))
+                    && arguments().all(|argument| entries.iter().any(|name| name == argument)));
+            if !entries_match {
                 let refusal = Text::translate("chat.disabled.invalid_command_signature", vec![])
                     .color(Color::RED);
                 outbox.packets.extend(system_message(*player, &refusal));
@@ -99,23 +103,17 @@ fn stages_before_root_redirect<E: Copy>(parse: &ParseResult<'_, '_, E>) -> usize
         .map_or_else(|| parse.contexts().count(), |(stage, _)| stage)
 }
 
-fn signed_argument_named<S: CommandSet, E: Copy>(
-    graph: &SetGraph<S>,
-    parse: &ParseResult<'_, '_, E>,
+fn signed_arguments_of<'g, S: CommandSet, E: Copy>(
+    graph: &'g SetGraph<S>,
+    parse: &'g ParseResult<'_, '_, E>,
     stages: usize,
-    name: &str,
-) -> bool {
+) -> impl Iterator<Item = &'g str> {
     parse
         .contexts()
         .take(stages)
         .flat_map(|context| context.nodes())
-        .any(|(node, _)| {
-            graph.node(node).is_some_and(|node| match node.kind() {
-                NodeKind::Argument {
-                    name: argument_name,
-                    argument,
-                } => argument.is_signed() && **argument_name == *name,
-                _ => false,
-            })
+        .filter_map(|(node, _)| match graph.node(node)?.kind() {
+            NodeKind::Argument { name, argument } if argument.is_signed() => Some(&**name),
+            _ => None,
         })
 }
