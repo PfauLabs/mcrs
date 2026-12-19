@@ -598,13 +598,15 @@ while the level loading screen shows, by the experiment of `client-hotbar.md`, C
     phase at 0.
 
 Provenance: steps 1 and 2 `source_suggested_black_box_confirmed`. Steps 3 and 4 `design`: they
-keep the counter of the vanilla client, and no experiment can send 2^31 packets. The rule for a
-respawn and for the configuration state is `source_suggested`. Kind: client agreement; wire for
+keep the counter of the vanilla client, and no experiment can send 2^31 packets. The rule for the
+configuration state is `source_suggested`. Kind: client agreement; wire for
 the VarInt. Confidence: high. Experiment: run
 `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The raw client gets the
 global indices 0 to 5 for its first six messages on one connection. After a disconnect it
 connects again, and its next message has the global index 0. On its one connection, the vanilla
-client gets the global indices 0 to 11 in order, and it does not disconnect.
+client gets the global indices 0 to 11 in order, and it does not disconnect. The raw client
+`chatrespawner` runs `say` before it dies, after its respawn, and in the nether. Its messages have
+the global indices 0, 1 and 2.
 
 ---
 

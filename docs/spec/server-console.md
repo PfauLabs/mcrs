@@ -1,0 +1,98 @@
+# The server console
+
+Version: see `assets/minecraft/version.json`.
+
+This document states which messages the server console receives, and the text of each message.
+It does not prescribe an architecture. The commands that the console runs are in the documents
+of each command.
+
+## 0. Conventions
+
+- **Console**: the command source and message receiver of the operator of a dedicated server.
+  Its output is a stream of text lines.
+- **Console line**: one line of the console output.
+- **Message**: a text component, as `text-component.md` defines it.
+- **Plain string**: as `text-component.md`, TXT-DSP-018, defines it. The language table is the
+  table of the server (TXT-DSP-003), which is `en_us`.
+- **Broadcast to all players**: one message that the server sends as `system_chat` to each
+  online player.
+- **Chat broadcast**: one `player_chat` or `disguised_chat` that the server sends to each online
+  player, for example the result of `chat` or of `say` (`command-say.md`).
+- **Broadcast flag**, **feedback**: as `commands-packet.md`, CMDP-EXEC-004, states them.
+- Provenance labels: `registry.md`, section 0.3. ID prefix: `CON`. The experiments are in
+  section 3.
+
+## 1. Scope
+
+This document states the console of a dedicated server. The remote console, the management
+protocol and a command block are out of scope. A log line that is not a message, for example
+the line of a login or of a lost connection, is out of scope.
+
+---
+
+## 2. Rules
+
+### CON-OUT-001: Messages that the console receives
+
+- **Observer:** the operator who reads the console, and a tool that reads the console output.
+- **Behavior:** the console receives a message in each of these cases, and in no other case:
+  1. **Feedback of a console command.** The console receives each success message and each
+     error message of a command that it runs (`commands-packet.md`, CMDP-EXEC-003 to
+     CMDP-EXEC-005). The game rule `send_command_feedback` does not change this.
+  2. **Admin broadcast of another source.** A command with the broadcast flag runs, and its
+     source is not the console. The console receives the `chat.type.admin` message of
+     CMDP-EXEC-004 when the game rule `log_admin_commands` is true. Its sender name is the
+     display name of the source.
+  3. **Broadcast to all players.** The console receives each broadcast to all players, also
+     when no player is online. These messages are broadcasts to all players:
+     - the join message `multiplayer.player.joined` or `multiplayer.player.joined.renamed`;
+     - the leave message `multiplayer.player.left`;
+     - the death message of a player, when all players receive it (`player-death.md`,
+       PLD-MSG-006);
+     - the advancement message of a player, when `announce_advancements` is true;
+     - the result of `random roll` with the announcement to all players.
+  4. **Chat broadcast.** The console receives the decoration of the chat type around the
+     content, as `command-say.md`, CMD-SAY-010, states it.
+- **Postconditions:**
+  - A message to one player or to a set of players is not a broadcast to all players. The
+    console does not receive it. Examples: `tellraw`, `title`, `msg`, and the feedback of a
+    command that a player runs.
+  - When the console runs a command with the broadcast flag, the console receives the feedback
+    once. It does not also receive the `chat.type.admin` message.
+  - A death message that only some players receive, because of the death message visibility
+    of a team, does not reach the console.
+
+Provenance: `source_suggested_black_box_confirmed`. The result of `random roll` and the death
+message for a team visibility other than `always` are `source_suggested`. Kind: semantic.
+Confidence: high. Experiments CON-E1 and CON-E2.
+
+### CON-OUT-002: Form of a console line
+
+- **Behavior:**
+  1. The console writes each message of CON-OUT-001 as one console line.
+  2. The text of the message in that line is its plain string. Each translation uses the
+     language table `en_us`. The line has no style, no colour, no click event and no hover
+     event.
+  3. A chat broadcast whose message has no valid signature has a mark of "not secure" in its
+     line.
+- **Postconditions:**
+  - The error of a console command keeps its text and loses its red colour. The context line of
+    a parse error ends with `<--[HERE]` (`command-give.md`).
+  - The admin message of the player `Steve` for `give @s minecraft:stone 5` is
+    `[Steve: Gave 5 [Stone] to Steve]`.
+  - The join message of `Steve` is `Steve joined the game`.
+- **Edge cases:** the prefix, the time and the thread name around the text are unspecified.
+  The vanilla server writes `System chat: ` before a message of cases 1 to 3 of CON-OUT-001,
+  and `[Not Secure] ` before a chat broadcast with no valid signature.
+
+Provenance: `black_box_confirmed`. Kind: semantic; unspecified for the frame of the line.
+Confidence: high. Experiments CON-E1 and CON-E2.
+
+---
+
+## 3. Experiments
+
+| Id | Steps | Observed result | Rules |
+|----|-------|-----------------|-------|
+| CON-E1 | Run `tools/vanilla-server/experiments/chat-command-checks/run.sh <dir>`. The console runs `difficulty peaceful`. The raw client `chatrespawner`, an operator, runs `gamerule keep_inventory true`, `give @s minecraft:stone 5`, `say`, `kill @s`, a respawn, and `tp` to the nether and back. The raw client `chatcrafter` runs `list` and `say`, and connects again after each disconnect. | The console has `The difficulty has been set to Peaceful`, `chatrespawner joined the game`, `[chatrespawner: Game rule keep_inventory is now set to true]`, `[chatrespawner: Gave 5 [Stone] to chatrespawner]`, `chatrespawner was killed`, `[chatrespawner: Killed chatrespawner]`, `chatrespawner has made the advancement [We Need to Go Deeper]`, `[chatrespawner: Teleported chatrespawner to 0.500000, 100.000000, 0.500000]` and `chatrespawner left the game`, each after `System chat: `. Each `say` gives a line `[Not Secure] [chatrespawner] …`. The `list` of `chatcrafter` gives no console line. | CON-OUT-001, CON-OUT-002 |
+| CON-E2 | Run the probe scenario of `command-give.md`, CMD-GIVE-006, with its console steps `error_precedence` and `console_precedence`. | The console prints the error text of each failed line. A parse error adds the context line that ends with `<--[HERE]`. A runtime error adds no context line. | CON-OUT-001 case 1, CON-OUT-002 |
