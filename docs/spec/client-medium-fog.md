@@ -123,8 +123,9 @@ Out of scope, one line for each:
     Fire Resistance, so those conditions are false.
 
 Provenance: `source_suggested_black_box_confirmed` for medium selection among air, water, lava and
-powder snow in live vanilla client captures; `source_suggested` for blindness and darkness
-priority. Kind: semantic. Confidence: high for medium selection, medium for status effects.
+powder snow, and for lava and powder snow overriding blindness and darkness while water keeps its
+blue tint with shortened distance; `source_suggested` for render-distance interaction at small `r`.
+Kind: semantic. Confidence: high.
 
 ---
 
@@ -155,10 +156,10 @@ priority. Kind: semantic. Confidence: high for medium selection, medium for stat
   - `tv` tracks the local player's eye, not the camera position. In third-person view, the player
     eye can be in air while the camera is under water, or under water while the camera is in air.
 
-Provenance: `source_suggested_black_box_confirmed` for dark initial entry and clearing over 30 s
-in Creative/Survival and fast clearing in Spectator mode; `source_suggested` for exact tick-by-tick
-rates, `tv = 600` cap and decay rate after leaving water. Kind: semantic. Confidence: high for
-adaptation direction and mode speed difference, medium for exact curve constants.
+Provenance: `source_suggested_black_box_confirmed` for dark initial entry, clearing over 30 s,
+partial retention after leaving water for 1.5 s (not resetting to initial darkness), and fast
+clearing in Spectator mode; `source_suggested` for exact tick rates and `tv = 600` cap. Kind:
+semantic. Confidence: high for direction, retention and Spectator speed.
 
 ### CMFG-WATR-002: Underwater vision factor
 
@@ -178,9 +179,10 @@ adaptation direction and mode speed difference, medium for exact curve constants
     value at the current `tv`.
   - In `f32`, `1 − 0.6` is `0.39999998`.
 
-Provenance: `source_suggested_black_box_confirmed` for brightening between initial entry and full
-adaptation after 30 s; `source_suggested` for the exact piecewise knee at `tv = 100` (`0.6`) and
-immediate reset when leaving water. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed` for faster brightening during the first 5 s
+(`(13, 21, 79) → (26, 39, 170)`) than during the next 26 s (`→ (35, 55, 213)`); `source_suggested`
+for the exact piecewise knee at `tv = 100` (`0.6`). Kind: semantic. Confidence: high for the
+two-phase slope, medium for exact `f32` knee.
 
 ### CMFG-WATR-003: Water fog colour
 
@@ -207,11 +209,10 @@ immediate reset when leaving water. Kind: semantic. Confidence: medium.
     `#4d7a60` in `data/minecraft/worldgen/biome/mangrove_swamp.json`).
 
 Provenance: `source_suggested_black_box_confirmed` for the default and example biome colours
-(`ENVA-TYPE-006`, `data/minecraft/worldgen/biome/swamp.json`,
-`data/minecraft/worldgen/biome/mangrove_swamp.json`) and brightening from dark navy at entry to
-bright blue after 30 s; `source_suggested` for void darkness interaction inside water and
-other-entity camera subjects. Kind: semantic. Confidence: high for colours and brightening, medium
-for edge cases.
+(`ENVA-TYPE-006`, `swamp.json`, `mangrove_swamp.json`), brightening from dark navy to bright blue,
+and swamp water fog turning yellow-olive (`(157, 166, 127)`); `source_suggested` for void darkness
+inside water and other-entity camera subjects. Kind: semantic. Confidence: high for colours and
+brightening, medium for edge cases.
 
 ### CMFG-WATR-004: Water fog distances
 
@@ -262,8 +263,9 @@ semantic. Confidence: high for data defaults and visibility increase, medium for
 - **Postconditions:**
   - Time of day, biome and weather do not change the lava fog colour.
 
-Provenance: `source_suggested_black_box_confirmed` (`#991900`, bytes `(153, 25, 0)`, matched in
-the live vanilla client). Kind: semantic. Confidence: high.
+Provenance: `source_suggested_black_box_confirmed` (`#991900`, bytes `(153, 25, 0)`, exact match in
+normal play, with blindness/darkness, and at `y = −64` confirming void darkness independence).
+Kind: semantic. Confidence: high.
 
 ### CMFG-LAVA-002: Lava fog distances
 
@@ -303,10 +305,10 @@ high for mode ordering, medium for exact distances.
 - **Postconditions:**
   - Time of day, biome and weather do not change the powder snow fog colour.
 
-Provenance: `source_suggested_black_box_confirmed` for pale blue-grey fog inside powder snow in
-the live vanilla client; `source_suggested` for exact byte values without the frost overlay and
-void darkness independence. Kind: semantic. Confidence: high for colour hue, medium for exact
-bytes and `y ≤ min_y`.
+Provenance: `source_suggested_black_box_confirmed` for exact colour `#9fbbcc` = `(159, 187, 204)`
+in normal play, with Fire Resistance, and with blindness/darkness; `source_suggested` for void
+darkness independence at `y ≤ min_y` (a flat-world capture darkened when sinking below `y = −64`).
+Kind: semantic. Confidence: high for colour above `min_y`, medium for void edge case.
 
 ### CMFG-SNOW-002: Powder snow fog distances
 
@@ -321,10 +323,10 @@ bytes and `y ≤ min_y`.
   - Outside Spectator mode, objects at `2` blocks or farther are fully fogged.
   - Fire Resistance does not change powder snow fog.
 
-Provenance: `source_suggested_black_box_confirmed` for dense fog in normal play and clear view in
-Spectator mode inside powder snow; `source_suggested` for exact distance `2`, `8 · r` and Fire
-Resistance independence. Kind: semantic. Confidence: high for mode ordering, medium for exact
-distances.
+Provenance: `source_suggested_black_box_confirmed` for dense fog in normal play, Fire Resistance
+independence, and clear view in Spectator mode inside powder snow; `source_suggested` for exact
+distance `2` and `8 · r`. Kind: semantic. Confidence: high for mode ordering and Fire Resistance
+independence, medium for exact distances.
 
 ---
 
