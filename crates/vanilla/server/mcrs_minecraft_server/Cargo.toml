@@ -62,6 +62,7 @@ mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_player_tick.workspace = true
+mcrs_minecraft_player_motion_state = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource_id.workspace = true

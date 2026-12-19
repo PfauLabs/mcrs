@@ -1,4 +1,5 @@
 use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_player_motion_state::MoveRules;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -70,4 +71,24 @@ fn phy_box_006_a_crawling_player_with_free_space_above_stands_up_without_a_new_i
     server.ticks_all(1);
 
     assert_eq!(server.world().get::<Pose>(player), Some(&Pose::Standing));
+}
+
+#[test]
+fn pose_move_rules_a_forced_pose_replaces_the_selected_pose() {
+    let mut app = host_app::make_host_app();
+    app.add_plugins((VanillaEntityPhysicsPlugin, VanillaPlayerPosePlugin));
+    let mut server = PlayServer::start(app, &[], 0);
+    load_stone_column(&mut server);
+    let dim = server.dim;
+    let anchor = server.admit(dim, Uuid::from_u128(1), "Forced");
+    server.ticks_all(3);
+    let player = server.player(anchor);
+    server.world().entity_mut(player).insert(MoveRules {
+        pose: Some(Pose::Swimming),
+        ..Default::default()
+    });
+
+    server.ticks_all(1);
+
+    assert_eq!(server.world().get::<Pose>(player), Some(&Pose::Swimming));
 }
