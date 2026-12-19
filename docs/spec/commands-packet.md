@@ -516,17 +516,14 @@ CHAT-CHK-001, shows this for `chat_command` and for `chat_command_signed`.
      this order:
      1. The plain string `...`, only when `p` is larger than 10.
      2. The plain string of the command line from the position `max(0, p − 10)` to `p`. Thus
-        this string has at most 10 code units. When `p` is 0, this part is absent.
+        this string has at most 10 characters. When `p` is 0, this part is absent.
      3. Only when `p` is less than `n`: `{"text": "<the command line from p to the end>",
         "color": "red", "underlined": true}`.
      4. `{"translate": "command.context.here", "color": "red", "italic": true}`.
 
-     A position and a length count UTF-16 code units. A position larger than `n` counts as `n`.
-     A part never holds one unit of a surrogate pair without the other unit:
-     - When the position `p − 10` is the low surrogate of a pair, part 2 starts at `p − 9`. Part 2
-       then has 9 code units.
-     - When `p` is the low surrogate of a pair, `p` counts as the position after that pair, for
-       parts 2 and 3.
+     `p`, `n` and each length count characters, as `command-parser.md`, CMD-TEXT-001 and
+     CMD-ERR-003, state. Thus no part holds one unit of a surrogate pair without the other unit.
+     A position larger than `n` counts as `n`.
 - **Postconditions:** the command does not run.
 - **Edge cases:**
 
@@ -537,7 +534,7 @@ CHAT-CHK-001, shows this for `chat_command` and for `chat_command_signed`.
 | `kick @e[type=minecraft:pig]` | 0 | red `kick @e[type=minecraft:pig]`, here |
 | `kick kpaprobe ` | 13 | `"..."`, `"k kpaprobe"`, red ` `, here |
 | `msg chatgmprobe` | 15 | `"..."`, `"hatgmprobe"`, here |
-| `gamemode survival @s[name="😀😀😀😀a"]x` | 38 | `"..."`, `"😀😀😀a\"]"`, red `x`, here |
+| `gamemode survival @s[name="😀😀😀😀a"]x` | 34 | `"..."`, `"e=\"😀😀😀😀a\"]"`, red `x`, here |
 
 Here "red" is part 3, and "here" is part 4.
 
@@ -545,13 +542,12 @@ Provenance: `black_box_confirmed` for the two trees and the rows of the table, e
 The probe traces `kick_parse.json` (`kick-no-target`, `kick-entities`, `kick-empty-reason`,
 `kick-reason-257`), `chat_commands.json` (`msg-plain-selector-target`, `msg-plain-no-message`,
 `msg-gm-entities`, `msg-gm-selector-error`) and `bans.json` (`ban_banned_player`) show them. The
-limit "larger than 10" at exactly 10, the count in UTF-16 code units and a position larger than `n`
-are `source_suggested`. The surrogate pair at a cut is `design`, kind deviation (CMDP-DEV-004). In
-the last row, each 😀 is 2 code units, and `p − 10` is 28, the low surrogate of the first 😀. Kind:
-wire. Confidence: high. Experiment: send `gamemode creativ` as an operator. The failure message has
-the key `argument.gamemode.invalid` with the argument `creativ`. The context message has `...` and
-`de creativ`, then `command.context.here`. The error position is 16, the end of the line, so part 3
-is absent.
+limit "larger than 10" at exactly 10 and a position larger than `n` are `source_suggested`. The
+count in characters is `design`, kind deviation (CMDP-DEV-004). In the last row, each 😀 is one
+character and 2 code units. Kind: wire. Confidence: high. Experiment: send `gamemode creativ` as
+an operator. The failure message has the key `argument.gamemode.invalid` with the argument
+`creativ`. The context message has `...` and `de creativ`, then `command.context.here`. The error
+position is 16, the end of the line, so part 3 is absent.
 
 ### CMDP-EXEC-004: Feedback when a command runs
 
@@ -616,21 +612,26 @@ a target in another dimension.
 `command-parser.md`, CMD-DEV-004, records this deviation for CMDP-TREE-001. No vanilla tree has
 such a redirect: each target has the check of the node that redirects to it, or is the root.
 
-### CMDP-DEV-004: A cut inside a surrogate pair
+### CMDP-DEV-004: The context message counts characters
 
-- **Rule:** CMDP-EXEC-003, part 2 of the context message.
-- **Reference:** the cut starts at `p − 10` also when that unit is the low surrogate of a pair.
-  Part 2 then starts with an unpaired low surrogate, and the network NBT string of the message
-  holds it. For `gamemode survival @s[name="😀😀😀😀a"]x`, sent by an operator, a probe client
+- **Rule:** CMDP-EXEC-003, the positions and part 2 of the context message.
+- **Reference:** `p`, `n` and the cut count UTF-16 code units. Part 2 holds 10 code units, and
+  the cut starts at `p − 10` also when that unit is the low surrogate of a pair. Part 2 then
+  starts with an unpaired low surrogate, and the network NBT string of the message holds it. For
+  `gamemode survival @s[name="😀😀😀😀a"]x`, sent by an operator, `p` is 38, and a probe client
   could not decode the string of the context message as CESU-8. The provenance is
   `source_suggested_black_box_confirmed`.
-- **Reason:** a text component holds text, and an unpaired surrogate is not text. A client
-  that is not the vanilla client can refuse such a string and lose the connection.
-- **Visible to the client:** yes. The vanilla client shows a glyph for the unpaired surrogate at
-  the start of part 2. With this deviation, that glyph is absent.
+- **Reason:** `command-parser.md`, CMD-DEV-006, counts characters for every error position and
+  context text. This rule uses the same count, so one error has one position. Also, a text
+  component holds text, and an unpaired surrogate is not text. A client that is not the vanilla
+  client can refuse such a string and lose the connection.
+- **Visible to the client:** yes, only for a command line with a character outside the Basic
+  Multilingual Plane before `p`. Part 2 holds 10 characters, not 10 code units, and never starts
+  with an unpaired surrogate.
 - **Bug reference:** none.
-- **Test:** a differential test does not compare a context message whose cut falls inside a
-  surrogate pair. The probe cannot record such a message, so no scenario has a step for it.
+- **Test:** a differential test does not compare a context message of a command line with a
+  character outside the Basic Multilingual Plane before `p`. The probe cannot record a message
+  whose cut falls inside a surrogate pair, so no scenario has a step for it.
 
 ---
 

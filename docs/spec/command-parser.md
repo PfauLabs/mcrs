@@ -946,6 +946,7 @@ Provenance: `library_source`. Kind: semantic. Confidence: high.
   Basic Multilingual Plane before the error. The position number in the error message is
   smaller. The context text holds 10 characters, not 10 code units, and never starts with an
   unpaired surrogate.
+  `commands-packet.md`, CMDP-DEV-004, states the effect on the context message.
 
 ### CMD-DEV-007: A redirect node has no children
 

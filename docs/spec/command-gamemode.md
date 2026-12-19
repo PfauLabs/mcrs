@@ -116,9 +116,12 @@ online, one of them in creative mode, run `scoreboard objectives add r dummy` an
   - The sleep count of the dimension of the target changes, not that of the source dimension.
   - The game rule `send_command_feedback` is one value for the whole server. Thus the
     dimension does not change the messages of CMD-GM-004.
-  - The targets change in the order of the selector. For each target in the source dimension,
-    the change and then its messages occur before the next target changes. The result is known
-    when the command returns (CMD-GM-005).
+  - The targets in the source dimension change at once, in the order of the selector. For each
+    such target, the change and then its messages occur before the next such target changes.
+  - The targets in another dimension change later in the same tick, in the order of the
+    selector within that dimension (`command-execute.md`, CMD-EX-072). Thus such a target
+    changes after each target in the source dimension, also when the selector gives it first,
+    for example with `sort=nearest`.
   - The order of the packets on two connections is unspecified, as in `command-teleport.md`,
     CMD-TP-014.
 

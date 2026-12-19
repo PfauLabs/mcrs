@@ -596,6 +596,12 @@ returns to the Nether, and `A` runs `execute at B run tp @s ~ ~ ~`. `A` moves to
   - The packets of the change to the target can come after the reply of the command.
   - The result of the command does not depend on the change. Thus `execute store` writes it at
     once.
+  - A result that counts the changed targets counts a target in another dimension when the
+    command schedules its change. A later failure of that change does not change the result and
+    sends no message. `command-teleport.md`, CMD-TP-014, states this for `tp`.
+  - The command changes the targets in the source dimension first. The targets of another
+    dimension change later, in the order of the selector. Thus the order of the changes is the
+    order of the selector only within one dimension.
 - **Edge cases:** in the step `self-other-dimension` of the probe scenario `give_checks.json`,
   the source is in `minecraft:the_nether`. The player `givecheckalpha` is in
   `minecraft:overworld`. Two lines of `give` change the inventory of the player. The next line
@@ -613,8 +619,8 @@ Provenance: `design`. Kind: deviation (CMD-EX-DEV-003). Confidence: medium.
   than the source dimension fails with `command.failed` (`commands-packet.md`, CMDP-EXEC-005).
   The command changes no target.
 - **Edge cases:** `data get entity` and `clear` (`command-clear.md`) on a player in another
-  dimension than the source dimension fail. `give` and `tp` on such a player do not fail,
-  because their result is the number of targets.
+  dimension than the source dimension fail. `give` and `tp` on such a player do not fail. Their
+  result counts the target when the command schedules its change (CMD-EX-072).
 
 Provenance: `design`. Kind: deviation (CMD-EX-DEV-004). Confidence: low. Section 10 has the
 open question.
