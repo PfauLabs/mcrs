@@ -440,9 +440,24 @@ decided them.
       so `Removed` changes nothing there.
 
     `body::keys` stays for the NBT of a block entity in a chunk and for the data of a registry in
-    the configuration. No shape describes them. The up hop does not walk a lock yet: the join by
-    key of TR772-ITEM-005, item "Up hop", needs a table of names of 772 that the generator does not
-    write.
+    the configuration. No shape describes them.
+    - **Up hop.** The up hop of 772 walks the lock and the partial predicates of a stack from the
+      client in `saved` (TR772-ITEM-005, item "Up hop", and TR772-SB-003). It walks by the shapes
+      of 773, with a `NameLookup` that reads the 773 `KEYS` of `registry_ids`. `Place::of` takes
+      the table of the input and the table of the walk. `entry` maps a key by a join by key: a key
+      that the manifest of renames names becomes its 773 key, and each other key stays. The
+      generator writes the renames of a hop as `KEY_RENAMES`, a list of `KeySubstitute` from the
+      older key to the newer key, only for a hop that has renames. `text` and `component` change
+      nothing in the up hop.
+    - **Failure in the up hop.** The recovery is the one of the down hop. A lock that does not walk
+      goes away from its direct holder, and the holder stays. Each removed lock counts one in
+      `pruned` (point 47), as an entity data with no 773 type does (TR772-ITEM-003). Another
+      failure of a partial predicate gives `Untranslatable`.
+    - **Hop 773.** The down hop of 773 uses the same walk for the saved NBT of a network stack. It
+      walks by the shapes of 773, with a `NameLookup` over the 773 `KEYS`, and maps a key by the
+      rules of `translation-773.md`. The places, the removal and the counts follow that
+      specification. The walk, `Rejected` and the removal of an entry come from
+      `mcrs_minecraft_item_shape` and the core. The hop writes no copy of them.
 
 ### Counters of a removal
 
