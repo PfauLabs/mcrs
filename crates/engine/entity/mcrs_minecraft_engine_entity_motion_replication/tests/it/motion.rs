@@ -22,7 +22,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::StepOutcome;
-use mcrs_minecraft_engine_mob::PhysicsTables;
+use mcrs_minecraft_engine_mob::{MobPublish, PhysicsTables};
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_section::{SectionIndex, SectionStates, Ticking};
 use mcrs_minecraft_engine_shared::TileEvents;
@@ -59,6 +59,7 @@ fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
         )
             .chain(),
     )
+    .configure_sets(FixedUpdate, MobPublish.in_set(TickSet::Project))
     .insert_resource(ids)
     .insert_resource(PhysicsTables::new(Tables::new(blocks.table)))
     .add_plugins((EntityMotionPlugin, EntityMotionReplicationPlugin));

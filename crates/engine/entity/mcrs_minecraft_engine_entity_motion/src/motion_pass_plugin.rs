@@ -74,6 +74,8 @@ fn add_body_requests(app: &mut App) {
         FixedUpdate,
         (
             BodySet::PacketRequests
+                .after(TickSet::ClientInput)
+                .before(TickSet::Simulate)
                 .after(DamageSet::PacketReport)
                 .before(DamageSet::Count)
                 .before(MotionPass),
