@@ -17,7 +17,7 @@ pub use apply_entity_data::apply_entity_data;
 pub use client_player_plugin::ClientPlayerPlugin;
 pub use game_mode::{GameModePlugin, PermissionLevel};
 pub use hardcore_mode::HardcoreMode;
-pub use health_packets::FoodLevel;
+pub use health_packets::{FoodLevel, HealthHurtCooldown, HurtCooldownSet};
 pub use local_motion::{LocalMotion, eye_height, write_motion_inputs};
 pub use local_player::{
     LastSentInput, LastSentMovement, LocalPlayerBody, LocalPlayerTick, LookOverride, MovePacket,
