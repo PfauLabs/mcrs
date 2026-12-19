@@ -191,7 +191,7 @@ Table A, `player_chat`:
 
 | Field | Value |
 |-------|-------|
-| global index | the number of `player_chat` packets that the server sent earlier on that connection |
+| global index | the global index of the connection (`client-chat.md`, CHAT-RECV-006) |
 | sender | the UUID of the player |
 | index | 0 |
 | signature | absent |
