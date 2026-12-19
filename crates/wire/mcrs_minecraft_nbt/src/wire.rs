@@ -1,6 +1,6 @@
 use std::io::{self, Cursor, Seek, SeekFrom, Write};
 
-use mcrs_minecraft_wire::{Error, ErrorKind, Result};
+use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
 use crate::nbt_tag::{NbtTag, Step, skip_run};
@@ -9,6 +9,21 @@ use crate::nbt_tag::{NbtTag, Step, skip_run};
 pub enum WireString<'a> {
     Key(&'a [u8]),
     Value(&'a [u8]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireNbt<'a>(pub &'a [u8]);
+
+impl<'a> Decode<'a> for WireNbt<'a> {
+    fn decode(r: &mut &'a [u8]) -> Result<Self> {
+        split_wire(r).map(Self)
+    }
+}
+
+impl Encode for WireNbt<'_> {
+    fn encode(&self, mut w: impl Write) -> Result<()> {
+        Ok(w.write_all(self.0)?)
+    }
 }
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
