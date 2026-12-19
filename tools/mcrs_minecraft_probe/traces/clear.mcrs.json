@@ -521,44 +521,7 @@
           ]
         }
       },
-      "reason": "mcrs has no difficulty and scoreboard commands, so the run drops their lines. The embedded server generates no terrain, so the fill finds no loaded position. The embedded server reports a change for each gamemode line. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "no-permission",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "command.unknown.command",
-              "color": "red"
-            },
-            {
-              "text": "",
-              "extra": [
-                {
-                  "text": "clear",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+      "reason": "mcrs has no difficulty and scoreboard commands, so the run drops their lines. The embedded server generates no terrain, so the fill finds no loaded position. The embedded server reports a change for each gamemode line."
     },
     {
       "id": "fill-holders",
@@ -1278,251 +1241,7 @@
           ]
         }
       },
-      "reason": "mcrs has no item command, so the run fills the head, the off hand, the craft grid and the cursor with give and clicks. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "limit-main",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "commands.clear.success.single",
-              "with": [
-                66,
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ]
-            }
-          ],
-          "chat": [
-            {
-              "client": "clearbravo",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "text": "clearalpha",
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell clearalpha "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "uuid": [
-                        -1952337944,
-                        1900228658,
-                        -1639915602,
-                        782026961
-                      ],
-                      "name": "clearalpha"
-                    },
-                    "insertion": "clearalpha"
-                  },
-                  {
-                    "translate": "commands.clear.success.single",
-                    "with": [
-                      66,
-                      {
-                        "text": "clearalpha",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell clearalpha "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "uuid": [
-                            -1952337944,
-                            1900228658,
-                            -1639915602,
-                            782026961
-                          ],
-                          "name": "clearalpha"
-                        },
-                        "insertion": "clearalpha"
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 22,
-          "slot": 36,
-          "stack": null
-        },
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 23,
-          "slot": 37,
-          "stack": {
-            "item": "minecraft:stone",
-            "count": 4,
-            "components": {
-              "added": [],
-              "removed": []
-            }
-          }
-        }
-      ],
-      "command_trees": [],
-      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "limit-order",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "commands.clear.success.single",
-              "with": [
-                10,
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ]
-            }
-          ],
-          "chat": [
-            {
-              "client": "clearbravo",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "text": "clearalpha",
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell clearalpha "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "uuid": [
-                        -1952337944,
-                        1900228658,
-                        -1639915602,
-                        782026961
-                      ],
-                      "name": "clearalpha"
-                    },
-                    "insertion": "clearalpha"
-                  },
-                  {
-                    "translate": "commands.clear.success.single",
-                    "with": [
-                      10,
-                      {
-                        "text": "clearalpha",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell clearalpha "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "uuid": [
-                            -1952337944,
-                            1900228658,
-                            -1639915602,
-                            782026961
-                          ],
-                          "name": "clearalpha"
-                        },
-                        "insertion": "clearalpha"
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 24,
-          "slot": 1,
-          "stack": {
-            "item": "minecraft:stone",
-            "count": 2,
-            "components": {
-              "added": [],
-              "removed": []
-            }
-          }
-        },
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 25,
-          "slot": 37,
-          "stack": null
-        },
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 26,
-          "slot": 45,
-          "stack": null
-        }
-      ],
-      "command_trees": [],
-      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "mcrs has no item command, so the run fills the head, the off hand, the craft grid and the cursor with give and clicks. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted."
     },
     {
       "id": "after-order",
@@ -1620,110 +1339,7 @@
           ]
         }
       },
-      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the query without the store of its result. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The data command prints the fields of a stack in the order id, count."
-    },
-    {
-      "id": "tag",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "commands.clear.success.single",
-              "with": [
-                1,
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ]
-            }
-          ],
-          "chat": [
-            {
-              "client": "clearbravo",
-              "text": {
-                "translate": "chat.type.admin",
-                "with": [
-                  {
-                    "text": "clearalpha",
-                    "click_event": {
-                      "action": "suggest_command",
-                      "command": "/tell clearalpha "
-                    },
-                    "hover_event": {
-                      "action": "show_entity",
-                      "id": "minecraft:player",
-                      "uuid": [
-                        -1952337944,
-                        1900228658,
-                        -1639915602,
-                        782026961
-                      ],
-                      "name": "clearalpha"
-                    },
-                    "insertion": "clearalpha"
-                  },
-                  {
-                    "translate": "commands.clear.success.single",
-                    "with": [
-                      1,
-                      {
-                        "text": "clearalpha",
-                        "click_event": {
-                          "action": "suggest_command",
-                          "command": "/tell clearalpha "
-                        },
-                        "hover_event": {
-                          "action": "show_entity",
-                          "id": "minecraft:player",
-                          "uuid": [
-                            -1952337944,
-                            1900228658,
-                            -1639915602,
-                            782026961
-                          ],
-                          "name": "clearalpha"
-                        },
-                        "insertion": "clearalpha"
-                      }
-                    ]
-                  }
-                ],
-                "color": "gray",
-                "italic": true
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [
-        {
-          "client": "clearalpha",
-          "kind": "container_set_slot",
-          "container": 0,
-          "state_id": 27,
-          "slot": 5,
-          "stack": null
-        }
-      ],
-      "command_trees": [],
-      "reason": "The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the query without the store of its result. mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The data command prints the fields of a stack in the order id, count. SNBT-PRINT-004 does not fix the order of the entries of a compound."
     },
     {
       "id": "any-query",
@@ -1925,83 +1541,7 @@
         }
       ],
       "command_trees": [],
-      "reason": "mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "none-single",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "clear.failed.single",
-              "with": [
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ],
-              "color": "red"
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "none-query",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "clear.failed.single",
-              "with": [
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ],
-              "color": "red"
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
+      "reason": "mcrs has no body and saddle slots for a player, so the wolf armor and the saddle are not counted."
     },
     {
       "id": "none-multiple",
@@ -2021,7 +1561,7 @@
           ]
         }
       },
-      "reason": "mcrs has no scoreboard command and no execute store, so the run drops the store and the read of the score. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "mcrs has no scoreboard command and no execute store, so the run drops the store and the read of the score."
     },
     {
       "id": "one-non-zero",
@@ -2290,7 +1830,7 @@
       },
       "inventory": [],
       "command_trees": [],
-      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick."
     },
     {
       "id": "multiple",
@@ -2498,7 +2038,7 @@
           ]
         }
       },
-      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the last clear without the store of its result. The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the last clear without the store of its result. The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick."
     },
     {
       "id": "id-ignores-components",
@@ -2698,236 +2238,7 @@
       },
       "inventory": [],
       "command_trees": [],
-      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "air",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "clear.failed.single",
-              "with": [
-                {
-                  "text": "clearalpha",
-                  "click_event": {
-                    "action": "suggest_command",
-                    "command": "/tell clearalpha "
-                  },
-                  "hover_event": {
-                    "action": "show_entity",
-                    "id": "minecraft:player",
-                    "uuid": [
-                      -1952337944,
-                      1900228658,
-                      -1639915602,
-                      782026961
-                    ],
-                    "name": "clearalpha"
-                  },
-                  "insertion": "clearalpha"
-                }
-              ],
-              "color": "red"
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
-    },
-    {
-      "id": "unknown-item",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "argument.item.id.invalid",
-              "with": [
-                "minecraft:nope"
-              ],
-              "color": "red"
-            },
-            {
-              "text": "...craft:nope",
-              "extra": [
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s minecraft:nope"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
-    },
-    {
-      "id": "unknown-tag",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "arguments.item.tag.unknown",
-              "with": [
-                "minecraft:nope"
-              ],
-              "color": "red"
-            },
-            {
-              "text": "...craft:nope",
-              "extra": [
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s #minecraft:nope"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
-    },
-    {
-      "id": "unknown-item-position",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "argument.item.id.invalid",
-              "with": [
-                "minecraft:nope"
-              ],
-              "color": "red"
-            },
-            {
-              "text": "...ar @s nope",
-              "extra": [
-                {
-                  "text": " 1",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s nope 1"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
-    },
-    {
-      "id": "unknown-tag-position",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "arguments.item.tag.unknown",
-              "with": [
-                "minecraft:nope"
-              ],
-              "color": "red"
-            },
-            {
-              "text": "...r @s #nope",
-              "extra": [
-                {
-                  "text": " 1",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s #nope 1"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
-    },
-    {
-      "id": "negative-count",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "argument.integer.low",
-              "with": [
-                0,
-                -1
-              ],
-              "color": "red"
-            },
-            {
-              "text": "... @s stone ",
-              "extra": [
-                {
-                  "text": "-1",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s stone -1"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+      "reason": "The reference compares the menu after each command of the step and sends each change. mcrs compares one time after the step, so a stack that a later command of the same tick removes sends no packet. INV-SYN-003 does not specify the number of comparisons in one tick."
     },
     {
       "id": "not-players",
@@ -2936,44 +2247,39 @@
         "command": {
           "replies": [
             {
-              "translate": "argument.player.entities",
+              "text": "",
+              "extra": [
+                {
+                  "translate": "argument.player.entities"
+                }
+              ],
               "color": "red"
             },
             {
-              "text": "clear ",
+              "text": "",
               "extra": [
                 {
-                  "text": "@e",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
+                  "text": "",
+                  "extra": [
+                    "clear ",
+                    {
+                      "text": "@e",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/clear @e"
+                  }
                 }
               ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @e"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms. mcrs reports the check of the player argument at the start of the argument (ARG-ENT-DEV-002)."
-    },
-    {
-      "id": "no-match",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "argument.entity.notfound.player",
               "color": "red"
             }
           ],
@@ -2982,81 +2288,7 @@
       },
       "inventory": [],
       "command_trees": [],
-      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
-    },
-    {
-      "id": "trailing",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "command.unknown.argument",
-              "color": "red"
-            },
-            {
-              "text": "...s stone 1 ",
-              "extra": [
-                {
-                  "text": "x",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s stone 1 x"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
-    },
-    {
-      "id": "no-space-after-item",
-      "observed": {
-        "command": {
-          "replies": [
-            {
-              "translate": "command.expected.separator",
-              "color": "red"
-            },
-            {
-              "text": "...r @s stone",
-              "extra": [
-                {
-                  "text": ",1",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
-                }
-              ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s stone,1"
-              }
-            }
-          ],
-          "disconnects": []
-        }
-      },
-      "inventory": [],
-      "command_trees": [],
-      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+      "reason": "mcrs reports the check of the player argument at the start of the argument (ARG-ENT-DEV-002)."
     },
     {
       "id": "components",
@@ -3064,28 +2296,41 @@
         "command": {
           "replies": [
             {
-              "translate": "command.expected.separator",
+              "text": "",
+              "extra": [
+                {
+                  "translate": "command.expected.separator"
+                }
+              ],
               "color": "red"
             },
             {
-              "text": "...r @s stone",
+              "text": "",
               "extra": [
                 {
-                  "text": "[damage=0]",
-                  "color": "red",
-                  "underlined": true
-                },
-                {
-                  "translate": "command.context.here",
-                  "color": "red",
-                  "italic": true
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "r @s stone",
+                    {
+                      "text": "[damage=0]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/clear @s stone[damage=0]"
+                  }
                 }
               ],
-              "color": "gray",
-              "click_event": {
-                "action": "suggest_command",
-                "command": "/clear @s stone[damage=0]"
-              }
+              "color": "red"
             }
           ],
           "disconnects": []
@@ -3093,7 +2338,7 @@
       },
       "inventory": [],
       "command_trees": [],
-      "reason": "mcrs does not parse the conditions in brackets of an item predicate yet, so the parse stops at the bracket. The reference sends the slot of the craft result after each run of clear that is not a query, also when the run fails. Thus its state ids are higher. INV-SLT-008 excludes that slot and the state id from a parity test."
+      "reason": "mcrs does not parse the conditions in brackets of an item predicate yet, so the parse stops at the bracket."
     }
   ],
   "skipped": []

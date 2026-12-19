@@ -47,7 +47,14 @@ impl Host for EmbeddedHost<'_> {
 #[test]
 fn the_scenarios_on_the_embedded_server_match_the_vanilla_traces() {
     let probe = Path::new(PROBE);
-    for name in ["bans", "kick_parse", "chat_commands", "give_checks", "clear"] {
+    for name in [
+        "bans",
+        "kick_parse",
+        "chat_commands",
+        "give_checks",
+        "give_item_form",
+        "clear",
+    ] {
         let scenario: Scenario = serde_json::from_slice(
             &fs::read(probe.join(format!("scenarios/{name}.json"))).unwrap(),
         )

@@ -1,0 +1,111 @@
+{
+  "differences": [
+    {
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "output": [
+            "Made giveformprobe a server operator"
+          ],
+          "chat": [
+            {
+              "client": "giveformprobe",
+              "text": {
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.op.success",
+                    "with": [
+                      "giveformprobe"
+                    ]
+                  }
+                ],
+                "color": "gray",
+                "italic": true
+              }
+            }
+          ]
+        }
+      },
+      "action": {
+        "console": {
+          "lines": [
+            "op giveformprobe",
+            "gamemode creative giveformprobe"
+          ]
+        }
+      },
+      "reason": "mcrs has no difficulty command, so the run drops its line. The embedded server starts a player in creative mode, so the gamemode line changes nothing and prints no line."
+    },
+    {
+      "id": "malformed-before-repeated",
+      "observed": {
+        "command": {
+          "replies": [
+            {
+              "text": "",
+              "extra": [
+                {
+                  "translate": "arguments.item.component.malformed",
+                  "with": [
+                    "minecraft:damage",
+                    "the value of the component type 3 is not a valid saved form"
+                  ]
+                }
+              ],
+              "color": "red"
+            },
+            {
+              "text": "",
+              "extra": [
+                {
+                  "text": "",
+                  "extra": [
+                    "...",
+                    "ne[damage=",
+                    {
+                      "text": "x,damage=1]",
+                      "color": "red",
+                      "underlined": true
+                    },
+                    {
+                      "translate": "command.context.here",
+                      "color": "red",
+                      "italic": true
+                    }
+                  ],
+                  "color": "gray",
+                  "click_event": {
+                    "action": "suggest_command",
+                    "command": "/give @s stone[damage=x,damage=1]"
+                  }
+                }
+              ],
+              "color": "red"
+            }
+          ],
+          "disconnects": []
+        }
+      },
+      "reason": "The message of arguments.item.component.malformed has a text of the kind unspecified (STK-CMD-004)."
+    }
+  ],
+  "skipped": [
+    {
+      "id": "item-comma-before-close",
+      "missing": "the item command",
+      "reason": "mcrs has no item command."
+    },
+    {
+      "id": "item-comma-at-end",
+      "missing": "the item command",
+      "reason": "mcrs has no item command."
+    },
+    {
+      "id": "air-form",
+      "missing": "the item command",
+      "reason": "mcrs has no item command."
+    }
+  ]
+}
