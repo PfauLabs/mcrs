@@ -38,7 +38,7 @@ fn a_player_holds_the_kit_in_the_game_and_its_own_items_after_it() {
     let mut app = App::new();
     app.insert_resource(ItemTable::leak((0..5).map(|_| Vec::new())))
         .add_plugins((
-            ItemPlugin::default(),
+            ItemPlugin,
             VanillaInventoryPlugin,
             KitPlugin::new(kit.clone()),
         ));

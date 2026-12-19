@@ -11,7 +11,9 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
-use mcrs_minecraft_engine_tick::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
+use mcrs_minecraft_engine_tick::{
+    PaceEdit, SprintReport, TICK_SAMPLES, TickPace, TickState, TickTiming,
+};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
@@ -134,8 +136,8 @@ fn rate_text(rate: f32) -> String {
     format!("{rate:.1}")
 }
 
-pub(crate) fn query_messages(pace: &TickPace) -> [Text; 3] {
-    let average = pace.average_nanos();
+pub(crate) fn query_messages(pace: TickState, timing: TickTiming) -> [Text; 3] {
+    let average = timing.average_nanos;
     let status = if pace.is_sprinting() {
         "commands.tick.status.sprinting"
     } else if pace.is_frozen() {
@@ -163,22 +165,19 @@ pub(crate) fn query_messages(pace: &TickPace) -> [Text; 3] {
             ],
         )
     };
-    let mut sorted = *pace.samples();
-    sorted.sort_unstable();
-    let entry = |index: usize| millis_text(sorted.get(index).copied().unwrap_or_default());
     let percentiles = Text::translate_args(
         "commands.tick.query.percentiles",
         vec![
-            TranslateArg::Text(entry(50).into_text()),
-            TranslateArg::Text(entry(95).into_text()),
-            TranslateArg::Text(entry(99).into_text()),
+            TranslateArg::Text(millis_text(timing.median_nanos).into_text()),
+            TranslateArg::Text(millis_text(timing.p95_nanos).into_text()),
+            TranslateArg::Text(millis_text(timing.p99_nanos).into_text()),
             i32::try_from(TICK_SAMPLES).unwrap_or(i32::MAX).into(),
         ],
     );
     [Text::translate(status, vec![]), rate, percentiles]
 }
 
-fn report_message(report: SprintReport, pace: &TickPace) -> Text {
+fn report_message(report: SprintReport, pace: TickState) -> Text {
     let target_millis = pace.target_nanos() as f64 / 1.0e6;
     Text::translate_args(
         "commands.tick.sprint.report",
@@ -209,7 +208,7 @@ fn change(
     call: &Call<Branch, TickCommand>,
     branch: ChangeBranch,
     context: &VanillaContext,
-    pace: &TickPace,
+    pace: TickState,
 ) -> Result<Change, CommandFailure> {
     let fail = |key: &'static str| Err(CommandFailure::translate(key, vec![]));
     let step = |ticks: i32| Change {
@@ -275,20 +274,22 @@ fn change(
 pub(crate) fn run(
     In(call): In<Call<Branch, TickCommand>>,
     context: VanillaContext,
-    pace: Option<Res<TickPace>>,
+    tick_state: Option<Res<TickState>>,
+    timing: Option<Res<TickTiming>>,
     mut output: CommandOutput,
     mut changes: ResMut<EffectQueue<ServerEdit>>,
 ) -> CommandResult {
-    let Some(pace) = pace else {
+    let Some(pace) = tick_state.as_deref().copied() else {
         return Err(CommandFailure::failed());
     };
     let Branch::Change(branch) = call.branch else {
-        for message in query_messages(&pace) {
+        let timing = timing.as_deref().copied().unwrap_or_default();
+        for message in query_messages(pace, timing) {
             output.success(&call.invocation, message, Feedback::Source);
         }
         return Ok(pace.rate() as i32);
     };
-    let change = change(&call, branch, &context, &pace)?;
+    let change = change(&call, branch, &context, pace)?;
     if branch == ChangeBranch::Sprint && pace.is_sprinting() {
         output.success(
             &call.invocation,
@@ -317,7 +318,7 @@ pub(crate) fn report_sprint(
     let Some(report) = pace.take_report() else {
         return;
     };
-    let message = report_message(report, &pace);
+    let message = report_message(report, pace.state());
     packets.write_batch(system_message(PlayerSession::SERVER, &message));
 }
 
@@ -339,7 +340,7 @@ mod tests {
             pace.begin_tick();
             pace.end_tick(millis * 1_000_000);
         }
-        let [status, rate, percentiles] = query_messages(&pace);
+        let [status, rate, percentiles] = query_messages(pace.state(), pace.timing());
         assert_eq!(
             status,
             Text::translate("commands.tick.status.lagging", vec![])
@@ -361,7 +362,7 @@ mod tests {
 
     #[test]
     fn the_report_truncates_the_ticks_per_second_and_rounds_the_milliseconds() {
-        let pace = TickPace::new(20);
+        let pace = TickPace::new(20).state();
         let report = SprintReport {
             ticks: 200,
             nanos: 1_234_567_890,
@@ -369,7 +370,7 @@ mod tests {
         let mut expected = vec![162.into()];
         expected.extend(texts(&["6.17"]));
         assert_eq!(
-            report_message(report, &pace),
+            report_message(report, pace),
             Text::translate_args("commands.tick.sprint.report", expected)
         );
     }

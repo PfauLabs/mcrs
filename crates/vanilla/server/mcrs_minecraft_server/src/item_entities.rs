@@ -4,7 +4,7 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_entity_motion_state::MotionPass;
-use mcrs_minecraft_engine_item::{ItemPlugin, ItemSet};
+use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_player_state::player_network_id;
@@ -41,26 +41,21 @@ fn build_dimension_items(host: &World, _: &DimensionBuild<'_>, sub_app: &mut Sub
     add_entity_motion(sub_app);
     sub_app.insert_resource(table);
     sub_app.add_plugins((
-        ItemPlugin::default(),
+        ItemPlugin,
         ItemEntityPlugin,
         VanillaInventoryPlugin,
         InventoryServerPlugin,
         InventoryDecodePlugin,
         InventorySyncPlugin,
     ));
-    sub_app
-        .configure_sets(
-            FixedUpdate,
-            ItemSet.in_set(TickSet::Simulate).after(ItemEntitySet),
-        )
-        .add_systems(
-            FixedUpdate,
-            track_collectors
-                .in_set(TickSet::Simulate)
-                .after(PoseSystems::Select)
-                .after(MotionPass)
-                .before(ItemEntitySet),
-        );
+    sub_app.add_systems(
+        FixedUpdate,
+        track_collectors
+            .in_set(TickSet::Simulate)
+            .after(PoseSystems::Select)
+            .after(MotionPass)
+            .before(ItemEntitySet),
+    );
 }
 
 type CollectorParts<'a> = (

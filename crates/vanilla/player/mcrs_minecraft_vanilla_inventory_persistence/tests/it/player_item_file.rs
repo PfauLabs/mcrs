@@ -39,7 +39,7 @@ fn app(dir: &std::path::Path) -> App {
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
         .add_plugins(PlayerPersistencePlugin)
         .insert_resource(test_item_table())
-        .add_plugins((ItemPlugin::default(), InventoryPersistencePlugin))
+        .add_plugins((ItemPlugin, InventoryPersistencePlugin))
         .insert_resource(WorldSave(dir.to_owned()));
     app
 }

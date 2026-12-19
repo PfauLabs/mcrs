@@ -2,7 +2,6 @@
 
 mod allocations;
 mod effective_state;
-mod equipped;
 mod fixture;
 mod placement;
 mod round_trip;

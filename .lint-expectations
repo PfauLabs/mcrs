@@ -14,11 +14,11 @@ clippy::should_implement_trait 1
 clippy::too_many_lines 66
 clippy::unreachable 1
 clippy::unwrap_used 19
-mcrs::alloc_in_tick 61
+mcrs::alloc_in_tick 59
 mcrs::blocking_in_system 22
 mcrs::exclusive_system 9
 mcrs::marker_toggle 2
-mcrs::missed_set_if_neq 14
+mcrs::missed_set_if_neq 13
 mcrs::time_clock_mismatch 2
 mcrs::too_many_arguments 38
 mcrs::ungated_system 15

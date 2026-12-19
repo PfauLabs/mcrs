@@ -16,7 +16,9 @@ use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_terrain::loader::Loader;
 use mcrs_minecraft_client_terrain::stream;
 use mcrs_minecraft_client_terrain::terrain_debug_entry;
-use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceSink, ColumnTracing};
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnTraceBook, ColumnTracing, column_traces_received, receive_column_traces,
+};
 use mcrs_minecraft_gui_debug::{
     DebugScreenSet, collecting, display_fps, display_system_specs, display_version,
 };
@@ -95,6 +97,7 @@ impl Plugin for DevPlugin {
                 );
         }
         app.insert_resource(ColumnTracing::On)
+            .init_resource::<ColumnTraceBook>()
             .add_systems(
                 Update,
                 record_traces
@@ -102,6 +105,13 @@ impl Plugin for DevPlugin {
                     .after(stream::flush_streams)
                     .run_if(stream::can_stream)
                     .run_if(traces_pending),
+            )
+            .add_systems(
+                Update,
+                receive_column_traces
+                    .after(ClientTerrainSet::Settle)
+                    .before(record_traces)
+                    .run_if(column_traces_received),
             )
             .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget))
             .add_systems(
@@ -172,11 +182,13 @@ fn traces_pending(loader: Res<Loader>) -> bool {
 
 fn record_traces(
     mut loader: ResMut<Loader>,
-    traces: Option<Res<ColumnTraceSink>>,
+    traces: Option<ResMut<ColumnTraceBook>>,
     current: Option<Single<&CurrentDimension, With<ClientConnection>>>,
 ) {
-    match (&traces, &current) {
-        (Some(traces), Some(current)) => traces.record(current.key.as_str(), loader.drain_traces()),
+    match (traces, &current) {
+        (Some(mut traces), Some(current)) => {
+            traces.record(current.key.as_str(), loader.drain_traces());
+        }
         _ => loader.clear_traces(),
     }
 }

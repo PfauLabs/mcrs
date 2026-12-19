@@ -100,7 +100,6 @@ fn bot(vanilla: &Path) -> App {
             username: "Bot".to_owned(),
             open_to_lan: false,
             settings: ServerSettings::default(),
-            column_traces: None,
             extend_server: |_| {},
         },
     ));

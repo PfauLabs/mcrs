@@ -139,7 +139,7 @@ mod tests {
             scale: 1,
             framebuffer: UVec2::new(427, 240),
         })
-        .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin))
+        .add_plugins((ItemPlugin, PlayerHoldersPlugin))
         .add_systems(Update, place_container_figure);
         let world = app.world_mut();
         let player = world.spawn(Player).id();

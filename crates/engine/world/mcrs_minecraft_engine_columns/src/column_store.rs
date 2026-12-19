@@ -63,7 +63,6 @@ enum Generation {
 
 pub(crate) struct ColumnRead {
     pub(crate) sections: Vec<Entity>,
-    pub(crate) produced: Produced,
     pub(crate) at_least: ChunkVersion,
     pub(crate) from: ReadFrom,
     get: GetTurn,
@@ -79,7 +78,6 @@ impl ColumnRead {
     fn new() -> Self {
         Self {
             sections: Vec::new(),
-            produced: Produced::No,
             at_least: ChunkVersion::default(),
             from: ReadFrom::Store,
             get: GetTurn::Sent,
@@ -97,12 +95,6 @@ pub(crate) enum ColumnOrigin {
 pub(crate) enum ReadFrom {
     Store,
     Generation,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Produced {
-    No,
-    Yes,
 }
 
 pub struct ViewedColumn {
@@ -344,7 +336,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn fetch(&mut self, column: ColumnPos) {
-        self.read(column).produced = Produced::Yes;
+        self.read(column);
     }
 
     pub(crate) fn outputs(&mut self) -> vec::Drain<'_, ColumnStoreOutput> {

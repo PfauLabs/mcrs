@@ -50,8 +50,6 @@ use mcrs_minecraft_client_player::{LookOverride, PositionOverride};
 use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, Player, asset_source};
 use mcrs_minecraft_client_sky::SkyPlugin;
-#[cfg(all(feature = "singleplayer", feature = "dev"))]
-use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_gui_in_world::{DeathScreenPlugin, PausePlugin};
 use mcrs_minecraft_gui_menu::MenuPlugin;
@@ -304,14 +302,6 @@ pub fn run() -> AppExit {
     #[cfg(feature = "singleplayer")]
     {
         #[cfg(feature = "dev")]
-        let column_traces = {
-            let traces = ColumnTraceSink::default();
-            app.insert_resource(traces.clone());
-            Some(traces)
-        };
-        #[cfg(not(feature = "dev"))]
-        let column_traces = None;
-        #[cfg(feature = "dev")]
         let extend_server = knobs.join_menu_server().unwrap_or(|_| {});
         #[cfg(not(feature = "dev"))]
         let extend_server: fn(&mut App) = |_| {};
@@ -322,7 +312,6 @@ pub fn run() -> AppExit {
             username,
             open_to_lan: knobs.open_to_lan(),
             settings: knobs.server_settings(),
-            column_traces,
             extend_server,
         };
         if let Some(game_directory) = &game_directory {

@@ -6,6 +6,7 @@ use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, With,
     on_message,
 };
+use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
@@ -14,8 +15,8 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
-    ColumnAwaitsLight, ColumnLightGate, ColumnLightSettled, ColumnLoading, ColumnStage,
-    ColumnTraceLog, LightGated, SectionRelit,
+    ColumnAwaitsLight, ColumnCoverage, ColumnLightGate, ColumnLightSettled, ColumnLoading,
+    ColumnStage, ColumnTicket, ColumnTicketSet, ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -47,7 +48,7 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
-    Delivery, HeldColumns, ViewedColumn,
+    ColumnUnproduced, Delivery, HeldColumns, ViewedColumn,
 };
 
 pub struct ColumnStreamPlugin;
@@ -57,9 +58,10 @@ impl Plugin for ColumnStreamPlugin {
         app.add_systems(
             FixedUpdate,
             track_hot_tickets
-                .run_if(hot_tickets_stale)
+                .run_if(any_with_component::<ColumnLoading>.and_then(hot_tickets_stale))
                 .in_set(TickSet::Project)
                 .after(ColumnLifecycleSet)
+                .before(ColumnTicketSet)
                 .before(ColumnStreamSet),
         );
         app.add_systems(
@@ -69,8 +71,8 @@ impl Plugin for ColumnStreamPlugin {
                     take_column_requests.run_if(column_requests_pending),
                     report_player_views.before(ColumnProductionSet),
                     land_viewed_columns.after(ColumnProductionSet),
-                    requeue_unlit_columns,
-                    requeue_unwanted_loaded_columns.run_if(columns_dropped),
+                    take_unproduced_columns.run_if(on_message::<ColumnUnproduced>),
+                    requeue_covered_columns.run_if(on_message::<ColumnCoverage>),
                     raise_wanted_columns.run_if(columns_queued),
                 )
                     .chain()
@@ -95,6 +97,9 @@ impl Plugin for ColumnStreamPlugin {
                 .in_set(ColumnStreamSet),
         );
         app.register_required_components::<ColumnLoading, ColumnStreams>();
+        app.add_message::<ColumnTicket>();
+        app.add_message::<ColumnCoverage>();
+        app.add_message::<ColumnUnproduced>();
         app.init_resource::<ColumnRequests>();
         app.add_message::<ColumnAwaitsLight>();
         app.add_message::<ColumnLightSettled>();
@@ -119,6 +124,7 @@ enum Pending {
     Awaiting,
     Lighting,
     Ready,
+    Unavailable,
 }
 
 #[derive(Component, Default)]
@@ -175,7 +181,7 @@ impl ColumnStreams {
         match next {
             Pending::Queued => self.queued.push(column),
             Pending::Ready => self.ready.push(column),
-            Pending::Fetching | Pending::Awaiting | Pending::Lighting => {}
+            Pending::Fetching | Pending::Awaiting | Pending::Lighting | Pending::Unavailable => {}
         }
     }
 
@@ -209,10 +215,6 @@ fn columns_queued(dims: Query<&ColumnStreams>) -> bool {
 
 fn columns_ready(dims: Query<&ColumnStreams>) -> bool {
     dims.iter().any(|streams| !streams.ready.is_empty())
-}
-
-fn columns_dropped(production: Res<ColumnProduction>) -> bool {
-    production.has_dropped()
 }
 
 fn columns_awaited(dims: Query<&ColumnStreams>) -> bool {
@@ -381,46 +383,50 @@ pub(crate) fn land_viewed_columns(
     encode_ready(&mut taken, direct_bits, &blocks, light, &mut versions);
 }
 
-fn requeue_unlit_columns(
-    mut dims: Populated<(&mut ColumnStreams, &ColumnLoading), Changed<ColumnLoading>>,
-    mut unlit: Local<Vec<ColumnPos>>,
+fn take_unproduced_columns(
+    mut unproduced: MessageReader<ColumnUnproduced>,
+    dims: Option<Single<(&mut ColumnStreams, &ColumnLoading)>>,
+    store: Res<ColumnStoreLink>,
 ) {
-    for (mut streams, loading) in &mut dims {
-        unlit.extend(
-            streams
-                .pending
-                .iter()
-                .filter(|(column, state)| {
-                    matches!(state, Pending::Awaiting | Pending::Lighting)
-                        && !loading.lights(**column)
-                })
-                .map(|(column, _)| *column),
-        );
-        for column in unlit.drain(..) {
-            streams.set(column, Pending::Queued);
+    let Some(dims) = dims else {
+        unproduced.clear();
+        return;
+    };
+    let (mut streams, loading) = dims.into_inner();
+    for &ColumnUnproduced(column) in unproduced.read() {
+        if streams.state(column) != Some(Pending::Fetching) {
+            continue;
         }
+        let next = if loading.is_column_loaded(column) && !store.is_refused(column) {
+            Pending::Queued
+        } else {
+            Pending::Unavailable
+        };
+        streams.set(column, next);
     }
 }
 
-fn requeue_unwanted_loaded_columns(
-    mut dims: Query<(&mut ColumnStreams, &ColumnLoading)>,
-    store: Res<ColumnStoreLink>,
-    mut production: ResMut<ColumnProduction>,
+fn requeue_covered_columns(
+    mut coverage: MessageReader<ColumnCoverage>,
+    streams: Option<Single<&mut ColumnStreams>>,
 ) {
-    production.release_dropped(|column| {
-        let mut released = true;
-        for (mut streams, loading) in &mut dims {
-            if streams.state(column) != Some(Pending::Fetching) {
-                continue;
-            }
-            if loading.is_column_loaded(column) && !store.is_refused(column) {
-                streams.set(column, Pending::Queued);
-            } else {
-                released = false;
-            }
+    let Some(mut streams) = streams else {
+        coverage.clear();
+        return;
+    };
+    for &change in coverage.read() {
+        let (column, waiting) = match change {
+            ColumnCoverage::Entered(column) => (column, [Pending::Unavailable; 2]),
+            ColumnCoverage::Unlit(column) => (column, [Pending::Awaiting, Pending::Lighting]),
+            ColumnCoverage::Left(_) => continue,
+        };
+        if streams
+            .state(column)
+            .is_some_and(|state| waiting.contains(&state))
+        {
+            streams.set(column, Pending::Queued);
         }
-        released
-    });
+    }
 }
 
 fn raise_wanted_columns(
@@ -708,6 +714,8 @@ mod tests {
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 
     use super::*;
+    use bevy_ecs::message::Messages;
+    use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
 
     fn store_app() -> App {
         let mut app = App::new();
@@ -750,13 +758,15 @@ mod tests {
             },
             Case {
                 column: ColumnPos::new(40, 0),
-                state: Pending::Fetching,
+                state: Pending::Unavailable,
                 wanted: false,
                 why: "a column outside the loaded area stays out of production",
             },
         ];
         for case in cases {
             let mut app = store_app();
+            app.add_plugins(TicketPlugin);
+            app.init_resource::<mcrs_minecraft_engine_bus::GameTime>();
             let mut streams = ColumnStreams::default();
             streams.subscribed.insert(case.column);
             streams.set(case.column, Pending::Fetching);
@@ -769,23 +779,32 @@ mod tests {
                     production.want(case.column, world.resource::<ColumnStoreLink>());
                 });
             app.world_mut().run_schedule(FixedUpdate);
+            let unproduced = app.world().resource::<Messages<ColumnUnproduced>>();
             assert!(
-                app.world().resource::<ColumnProduction>().has_dropped(),
+                unproduced
+                    .get_cursor()
+                    .read(unproduced)
+                    .any(|&ColumnUnproduced(column)| column == case.column),
                 "a store that does not generate drops the column"
             );
             let mut schedule = Schedule::default();
-            schedule.add_systems((requeue_unwanted_loaded_columns, raise_wanted_columns).chain());
+            schedule.add_systems(
+                (
+                    take_unproduced_columns,
+                    requeue_covered_columns,
+                    raise_wanted_columns,
+                )
+                    .chain(),
+            );
             schedule.run(app.world_mut());
             assert_eq!(
                 stream_state(&app, dim, case.column),
-                Some(Pending::Fetching)
+                Some(Pending::Unavailable)
             );
             assert!(app.world().resource::<ColumnProduction>().is_idle());
 
-            let Some(mut loading) = app.world_mut().get_mut::<ColumnLoading>(dim) else {
-                panic!("the dimension keeps its loading area");
-            };
-            loading.add_ticket(ticket);
+            app.world_mut().write_message(ColumnTicket::Raise(ticket));
+            app.world_mut().run_schedule(FixedUpdate);
             schedule.run(app.world_mut());
 
             assert_eq!(
@@ -806,8 +825,7 @@ mod tests {
     fn spawn_waiting_dimension(app: &mut App, waiting: ColumnPos, column: Entity) -> Entity {
         let mut index = ColumnIndex::default();
         index.insert(waiting, ColumnSlot { entity: column });
-        let mut loading = ColumnLoading::bounded(0..=0);
-        loading.add_ticket(ColumnPos::new(0, 0));
+        let loading = ColumnLoading::bounded(0..=0).with_tickets([ColumnPos::new(0, 0)]);
         let mut streams = ColumnStreams::default();
         streams.subscribed.insert(waiting);
         streams.set(waiting, Pending::Queued);
@@ -855,7 +873,7 @@ mod tests {
         app.add_systems(
             FixedUpdate,
             (
-                requeue_unwanted_loaded_columns.run_if(columns_dropped),
+                take_unproduced_columns.run_if(on_message::<ColumnUnproduced>),
                 raise_wanted_columns.run_if(columns_queued),
             )
                 .chain()
@@ -866,7 +884,6 @@ mod tests {
         let mut asks = Vec::new();
         let mut asked: FxHashMap<ColumnPos, usize> = FxHashMap::default();
         let mut delivered = Vec::new();
-        let mut dropped = Vec::new();
         for _ in 0..12 {
             app.world_mut().run_schedule(FixedUpdate);
             let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
@@ -886,12 +903,6 @@ mod tests {
             }
             store.receive(answers);
         }
-        app.world_mut()
-            .resource_mut::<ColumnProduction>()
-            .release_dropped(|column| {
-                dropped.push(column);
-                false
-            });
 
         delivered.extend(
             app.world_mut()
@@ -906,9 +917,13 @@ mod tests {
                 "a failed neighbour of {column:?} is generated once while a ticket holds the waiting column"
             );
         }
-        assert_eq!(stream_state(&app, dim, waiting), Some(Pending::Fetching));
+        assert_eq!(
+            stream_state(&app, dim, waiting),
+            Some(Pending::Fetching),
+            "the waiting column stays in production rather than unavailable"
+        );
         assert!(
-            !delivered.contains(&waiting) && !dropped.contains(&waiting),
+            !delivered.contains(&waiting),
             "the waiting column stays unsent"
         );
         assert!(

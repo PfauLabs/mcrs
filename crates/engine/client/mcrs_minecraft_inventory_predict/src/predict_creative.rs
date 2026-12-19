@@ -9,6 +9,8 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
+use bevy_time::Fixed;
+use bevy_time::Time;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
@@ -34,6 +36,8 @@ use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_inventory_input::CreativeArea;
 use mcrs_minecraft_inventory_input::CreativeClick;
 use mcrs_minecraft_inventory_menu::MenuLayout;
+use mcrs_minecraft_inventory_player::CreativeDropLimit;
+use mcrs_minecraft_inventory_player::CreativeDrops;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
@@ -50,7 +54,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeMode
 
 use crate::click_request_id::ClickPurpose;
 use crate::click_request_id::ClickSource;
-use crate::creative_drop_counter::CreativeDropCounter;
 use crate::outbox::Outbox;
 use crate::outbox::Outgoing;
 
@@ -113,15 +116,27 @@ pub(crate) fn predict_creative(world: &mut World, viewer: Entity, creative: Crea
             }
             Ok(CreativePlan::Refused) | Err(_) => return,
         }
+        let now = fixed_tick(world.get_resource::<Time<Fixed>>());
         if !scratch.drops.is_empty()
-            && let Some(mut counter) = world.get_mut::<CreativeDropCounter>(viewer)
+            && let Some(mut drops) = world.get_mut::<CreativeDrops>(viewer)
         {
-            counter.add_drops(scratch.drops.len());
+            drops.charge(now, scratch.drops.len());
         }
         if let Err(error) = world.run_system_cached_with(send_creative, &mut *scratch) {
             tracing::warn!(%error, "the client sends no creative stack");
         }
     });
+}
+
+fn fixed_tick(time: Option<&Time<Fixed>>) -> u64 {
+    time.and_then(|time| {
+        let ticks = time
+            .elapsed()
+            .as_nanos()
+            .checked_div(time.timestep().as_nanos())?;
+        u64::try_from(ticks).ok()
+    })
+    .unwrap_or_default()
 }
 
 fn write_slots(world: &mut World, scratch: &mut CreativeScratch) {
@@ -198,7 +213,7 @@ fn plan_creative(
             &PlayerHolders,
             Option<&Selected>,
             Option<&Abilities>,
-            Option<&CreativeDropCounter>,
+            Option<&CreativeDrops>,
             &Menus,
         ),
         With<Slots>,
@@ -210,14 +225,14 @@ fn plan_creative(
     source: Option<Res<ClickSource>>,
     mut clicks: MenuClicks,
     names: StackNames,
+    time: Option<Res<Time<Fixed>>>,
 ) -> CreativePlan {
     scratch.entries.clear();
     scratch.writes.clear();
     scratch.drops.clear();
     scratch.moved.clear();
     scratch.drop_items.clear();
-    let Ok((player_holders, selected, abilities, counter, player_menus)) = players.get(viewer)
-    else {
+    let Ok((player_holders, selected, abilities, drops, player_menus)) = players.get(viewer) else {
         return CreativePlan::Refused;
     };
     let creative_flag = abilities.is_some_and(|abilities| abilities.instant_build);
@@ -291,7 +306,8 @@ fn plan_creative(
             CreativePlan::Request(request)
         }
     };
-    let drops_allowed = counter.copied().unwrap_or_default().allows_drop();
+    let now = fixed_tick(time.as_deref());
+    let drops_allowed = (drops.copied().unwrap_or_default()).allows(now, CreativeDropLimit::Client);
     if !scratch.drops.is_empty() && !drops_allowed {
         return CreativePlan::Refused;
     }

@@ -138,13 +138,11 @@ pub(crate) fn commit(world: &mut World, actor: Entity, request: Request) {
         };
         outcome.map_err(Refusal::Rejected)
     };
-    let result = RequestResult {
+    world.write_message(RequestResult {
         holder: actor,
         id,
         outcome,
-    };
-    world.write_message(result);
-    world.trigger(result);
+    });
 }
 
 fn plan_and_apply(

@@ -4784,7 +4784,6 @@ dependencies = [
  "mcrs_minecraft_dimension_environment",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_bus",
- "mcrs_minecraft_engine_column_lifecycle",
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -6442,7 +6441,6 @@ dependencies = [
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_block",
- "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",
@@ -8586,6 +8584,7 @@ dependencies = [
 name = "mcrs_minecraft_inventory_player"
 version = "0.5.8"
 dependencies = [
+ "bevy_ecs",
  "mcrs_minecraft_inventory_transaction",
 ]
 
@@ -8595,6 +8594,7 @@ version = "0.5.8"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "bevy_time",
  "bytes",
  "mcrs_minecraft_client_connection",
  "mcrs_minecraft_container_click",
@@ -8713,6 +8713,7 @@ dependencies = [
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_inventory_client_view",
  "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_server",
  "mcrs_minecraft_item_registries",
  "mcrs_minecraft_item_stack",

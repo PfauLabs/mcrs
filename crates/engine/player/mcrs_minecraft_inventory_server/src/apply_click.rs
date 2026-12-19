@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use bevy_ecs::message::MessageId;
 use bevy_ecs::query::With;
 use bevy_ecs::system::InRef;
 use bevy_ecs::system::Query;
@@ -24,15 +25,13 @@ use mcrs_minecraft_engine_slots::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_click::ClickError;
 use mcrs_minecraft_inventory_click::ClickPlayer;
-use mcrs_minecraft_inventory_client_view::ClickSync;
-use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
+use crate::ContainerId;
 use crate::InventoryInput;
-use crate::MenuSync;
-use crate::menu_queue::MenuQueue;
+use crate::MenuViewChange;
 
 pub(crate) struct ClickPlan {
     menu: Entity,
@@ -50,19 +49,16 @@ enum ViewChange {
 pub(crate) fn apply_click(
     world: &mut World,
     input: &InventoryInput,
-) -> Result<(), RegisteredSystemError<InRef<'static, InventoryInput>, Option<ClickPlan>>> {
+    id: MessageId<InventoryInput>,
+) -> Result<
+    Option<MenuViewChange>,
+    RegisteredSystemError<InRef<'static, InventoryInput>, Option<ClickPlan>>,
+> {
     let Some(plan) = world.run_system_cached_with(plan_click, input)? else {
-        return Ok(());
+        return Ok(None);
     };
-    let &InventoryInput::Click {
-        player,
-        state_id,
-        ref changed,
-        ref carried,
-        ..
-    } = input
-    else {
-        return Ok(());
+    let &InventoryInput::Click { player, .. } = input else {
+        return Ok(None);
     };
     if let Some(request) = plan.request {
         world.commands().entity(player).request(request);
@@ -70,33 +66,14 @@ pub(crate) fn apply_click(
     if let Some(pressed) = plan.pressed {
         world.write_message(pressed);
     }
-    match plan.view {
-        ViewChange::FullContent => {
-            queue_full_content(world, plan.menu);
-            return Ok(());
-        }
-        ViewChange::Unchanged => return Ok(()),
-        ViewChange::Claims => {}
-    }
-    let Some(mut sync) = world.get_mut::<MenuSync>(plan.menu) else {
-        return Ok(());
-    };
-    if let ClickSync::FullContent = sync.state_id.sync_after_click(state_id) {
-        queue_full_content(world, plan.menu);
-        return Ok(());
-    }
-    for claim in changed {
-        if let Some(view) = sync
-            .view
-            .entry_mut(ViewSlot::Menu(usize::from(claim.index)))
-        {
-            view.clone_from(&claim.view);
-        }
-    }
-    if let Some(cursor) = sync.view.entry_mut(ViewSlot::Cursor) {
-        cursor.clone_from(carried);
-    }
-    Ok(())
+    Ok(match plan.view {
+        ViewChange::FullContent => Some(MenuViewChange::Resend { menu: plan.menu }),
+        ViewChange::Unchanged => None,
+        ViewChange::Claims => Some(MenuViewChange::Click {
+            menu: plan.menu,
+            input: id,
+        }),
+    })
 }
 
 fn plan_click(
@@ -111,7 +88,7 @@ fn plan_click(
         ),
         With<Slots>,
     >,
-    menus: Query<(&MenuLayout, &MenuButtons, &MenuSync)>,
+    menus: Query<(&MenuLayout, &MenuButtons, &ContainerId)>,
     requests: Option<Res<InventoryRequests>>,
     mut clicks: MenuClicks,
 ) -> Option<ClickPlan> {
@@ -126,8 +103,8 @@ fn plan_click(
     };
     let (player_holders, selected, game_mode, vitals, player_menus) = players.get(player).ok()?;
     let menu = player_menus.open()?;
-    let (layout, buttons, sync) = menus.get(menu).ok()?;
-    if container_id != i32::from(sync.container_id) {
+    let (layout, buttons, &ContainerId(menu_container_id)) = menus.get(menu).ok()?;
+    if container_id != i32::from(menu_container_id) {
         return None;
     }
     let game_mode = game_mode.map_or(GameMode::Survival, |game_mode| game_mode.0);
@@ -196,10 +173,4 @@ fn plan_click(
         pressed: None,
         view,
     })
-}
-
-fn queue_full_content(world: &mut World, menu: Entity) {
-    if let Some(mut queue) = world.get_resource_mut::<MenuQueue>() {
-        queue.content.push(menu);
-    }
 }

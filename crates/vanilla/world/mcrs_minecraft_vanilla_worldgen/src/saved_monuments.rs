@@ -1,10 +1,11 @@
 use bevy_app::{FixedUpdate, SubApp};
-use bevy_ecs::prelude::{Commands, Entity, Query, Res, ResMut, With};
+use bevy_ecs::change_detection::DetectChangesMut;
+use bevy_ecs::prelude::{Query, Res, ResMut, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use mcrs_minecraft_anvil::ChunkStructures;
 use mcrs_minecraft_engine_columns::{
-    PendingColumnFacts, SectionChanged, StoredColumnLandSet, TakenFromStore,
+    PendingColumnFacts, SectionEdits, StoredColumnLandSet, TakenFromStore,
 };
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuild;
@@ -41,18 +42,17 @@ pub(crate) fn build_monument_world(
 pub(crate) fn rebuild_saved_monument_rooms(
     seed: Res<WorldSeed>,
     mut landed: ResMut<PendingColumnFacts>,
-    sections: Query<(Entity, &SectionPos), With<TakenFromStore>>,
-    mut commands: Commands,
+    mut sections: Query<(&SectionPos, &mut SectionEdits), With<TakenFromStore>>,
 ) {
     for (&(_, column), (structures, _)) in &mut landed.0 {
         if !rebuild_rooms(&mut structures.0, column, seed.0 as i64) {
             continue;
         }
         let section = sections
-            .iter()
-            .find_map(|(section, &pos)| (ColumnPos::from(pos) == column).then_some(section));
-        if let Some(section) = section {
-            commands.entity(section).try_insert(SectionChanged);
+            .iter_mut()
+            .find_map(|(&pos, edits)| (ColumnPos::from(pos) == column).then_some(edits));
+        if let Some(mut edits) = section {
+            edits.set_if_neq(SectionEdits::Unsaved);
         } else {
             warn!(
                 ?column,
@@ -87,7 +87,7 @@ mod tests {
     use bevy_ecs::world::World;
     use mcrs_minecraft_anvil::{ChunkStructures, StructureStart};
     use mcrs_minecraft_engine_columns::{
-        ColumnRecord, ColumnStructures, PendingColumnFacts, SectionChanged, TakenFromStore,
+        ColumnRecord, ColumnStructures, PendingColumnFacts, SectionEdits, TakenFromStore,
     };
     use mcrs_minecraft_random::WorldSeed;
     use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -162,7 +162,11 @@ mod tests {
         world.insert_resource(WorldSeed(seed as _));
         let owner = world.spawn_empty().id();
         let section = world
-            .spawn((SectionPos::new(column.x, 0, column.z), TakenFromStore))
+            .spawn((
+                SectionPos::new(column.x, 0, column.z),
+                TakenFromStore,
+                SectionEdits::Saved,
+            ))
             .id();
         let mut pending = PendingColumnFacts::default();
         pending.0.insert(
@@ -175,10 +179,16 @@ mod tests {
         world.insert_resource(pending);
 
         world.run_system_once(rebuild_saved_monument_rooms).unwrap();
-        assert!(world.entity(section).contains::<SectionChanged>());
+        assert_eq!(
+            world.get::<SectionEdits>(section),
+            Some(&SectionEdits::Unsaved)
+        );
 
-        world.entity_mut(section).remove::<SectionChanged>();
+        world.entity_mut(section).insert(SectionEdits::Saved);
         world.run_system_once(rebuild_saved_monument_rooms).unwrap();
-        assert!(!world.entity(section).contains::<SectionChanged>());
+        assert_eq!(
+            world.get::<SectionEdits>(section),
+            Some(&SectionEdits::Saved)
+        );
     }
 }

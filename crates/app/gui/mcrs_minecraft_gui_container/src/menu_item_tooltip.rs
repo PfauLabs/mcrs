@@ -424,7 +424,7 @@ mod tests {
             })
             .insert_resource(GuiPointer::default())
             .init_resource::<Time<Real>>()
-            .add_plugins((GuiScreenPlugin, ItemPlugin::default(), PlayerHoldersPlugin))
+            .add_plugins((GuiScreenPlugin, ItemPlugin, PlayerHoldersPlugin))
             .init_resource::<ButtonInput<KeyCode>>()
             .add_systems(
                 Update,

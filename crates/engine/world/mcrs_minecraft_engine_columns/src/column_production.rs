@@ -27,7 +27,7 @@ pub struct ColumnProduction {
     light_awaits: Vec<ColumnPos>,
     lit: Vec<ColumnLight>,
     views: Vec<ChunkTrackingView>,
-    dropped: FxHashSet<ColumnPos>,
+    dropped: Vec<ColumnPos>,
     failed: FxHashSet<ColumnPos>,
 }
 
@@ -115,19 +115,13 @@ impl ColumnProduction {
 
     fn drop_wanted(&mut self, column: ColumnPos, store: &mut ColumnStoreLink) {
         if self.wanted.remove(&column).is_some() {
-            self.dropped.insert(column);
+            self.dropped.push(column);
             store.check_written(column);
         }
     }
 
-    pub fn has_dropped(&self) -> bool {
-        !self.dropped.is_empty()
-    }
-
-    pub fn release_dropped(&mut self, mut released: impl FnMut(ColumnPos) -> bool) {
-        let wanted = &self.wanted;
-        self.dropped
-            .retain(|column| wanted.contains_key(column) || !released(*column));
+    pub(crate) fn take_dropped(&mut self) -> vec::Drain<'_, ColumnPos> {
+        self.dropped.drain(..)
     }
 
     fn arrive(&mut self, column: ColumnPos, stored: StoredColumn, source: Source, lights: Lights) {
@@ -156,6 +150,13 @@ impl ColumnProduction {
 
     pub(crate) fn holds(&self, column: ColumnPos) -> bool {
         self.wanted.contains_key(&column) || self.fetching.contains_key(&column)
+    }
+
+    pub(crate) fn reads_store(&self, column: ColumnPos) -> bool {
+        matches!(
+            self.fetching.get(&column),
+            Some(Source::DataLayer(_) | Source::Generation)
+        )
     }
 
     pub(crate) fn is_viewed(&self, column: ColumnPos) -> bool {
@@ -695,7 +696,7 @@ mod tests {
                 "an unlit generated column with its ring waits for light, {while_unlit:?}"
             );
             if let WhileUnlit::Loads | WhileUnlit::LoadsAndChanges = while_unlit {
-                loading.add_ticket(column);
+                loading = ColumnLoading::bounded(0..=0).with_tickets([column]);
             }
             if let WhileUnlit::LoadsAndChanges = while_unlit {
                 production.note_block_changes(

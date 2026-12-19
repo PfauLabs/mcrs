@@ -130,7 +130,7 @@ impl SectionIndex {
         true
     }
 
-    pub fn loaded(&self) -> impl Iterator<Item = (SectionPos, Entity, &ChunkBlocks)> {
+    pub fn with_blocks(&self) -> impl Iterator<Item = (SectionPos, Entity, &ChunkBlocks)> {
         self.0
             .iter()
             .filter_map(|(pos, section)| Some((*pos, section.entity, section.blocks.as_ref()?)))

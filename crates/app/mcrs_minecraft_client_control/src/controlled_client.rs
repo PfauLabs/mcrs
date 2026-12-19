@@ -23,6 +23,7 @@ use mcrs_minecraft_client_world::block_target;
 use mcrs_minecraft_client_world::block_target::Reach;
 use mcrs_minecraft_client_world::frame_target;
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
+use mcrs_minecraft_client_world::hotbar_sync::SelectSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -57,7 +58,7 @@ pub(crate) struct OwnPlayer {
     vitals: Option<&'static Vitals>,
     food: Option<&'static FoodLevel>,
     mode: Option<&'static PlayerGameMode>,
-    slot: Option<&'static mut Selected>,
+    slot: Option<&'static Selected>,
     load: Option<&'static PlayerLoad>,
 }
 
@@ -71,6 +72,7 @@ pub(crate) struct ControlledClient<'w, 's> {
     meshed: Option<Res<'w, Meshed>>,
     scripted: Option<ResMut<'w, ScriptedInput>>,
     chat: Option<ResMut<'w, Messages<SendChat>>>,
+    select: Option<ResMut<'w, Messages<SelectSlot>>>,
     window: Query<'w, 's, (&'static Window, Option<&'static CursorOptions>), With<PrimaryWindow>>,
     screens: Option<Res<'w, ScreenStack>>,
     gui_scale: Option<Res<'w, GuiScale>>,
@@ -271,9 +273,10 @@ impl ControlledClient<'_, '_> {
     }
 
     pub(crate) fn select_slot(&mut self, slot: u8) -> Result<(), Missing> {
-        let player = self.player.single_mut().map_err(|_| Missing::Player)?;
-        let mut selected = player.slot.ok_or(Missing::Slot)?;
-        selected.set_if_neq(Selected(slot));
+        let player = self.player.single().map_err(|_| Missing::Player)?;
+        player.slot.ok_or(Missing::Slot)?;
+        let requests = self.select.as_mut().ok_or(Missing::Slot)?;
+        requests.write(SelectSlot::Slot(slot));
         Ok(())
     }
 
