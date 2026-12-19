@@ -7,6 +7,7 @@ use mcrs_minecraft_protocol::nbt::{WireNbt, WireString, split_wire_strings, with
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
+use crate::block_rule::child_mut;
 use crate::editor::{Editor, Edits, Part};
 use crate::object_content::{OBJECT_KEYS, ObjectContent, literal_object};
 use crate::records::Records;
@@ -161,9 +162,30 @@ pub struct AtlasSubstitute {
 
 pub struct Hovers {
     pub keys: &'static [KeySubstitute],
-    pub components: fn(&str, &mut NbtCompound) -> u64,
+    pub item: fn(&mut NbtCompound) -> HoverItem,
     pub atlases: &'static [AtlasSubstitute],
     pub objects: ObjectContent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoverItem {
+    Kept(u64),
+    Removed,
+}
+
+impl HoverItem {
+    pub fn components(
+        item: &mut NbtCompound,
+        map: impl FnOnce(&str, &mut NbtCompound) -> u64,
+    ) -> Self {
+        let source = item.get_string(ID).unwrap_or_default().to_string();
+        match child_mut(item, COMPONENTS) {
+            Some(NbtTag::Compound(components)) if !components.is_empty() => {
+                Self::Kept(map(&source, components))
+            }
+            _ => Self::Kept(0),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -202,6 +224,12 @@ impl Hovers {
         };
         e.replace(text, &mapped.tag)?;
         Ok(mapped.dropped)
+    }
+
+    pub fn tree(&self, text: &mut NbtTag) -> u64 {
+        let mut mapped = Mapped::default();
+        self.walk(text, &mut mapped);
+        mapped.dropped
     }
 
     pub fn optional_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
@@ -507,14 +535,22 @@ impl Hovers {
                     mapped.changed = true;
                     mapped.dropped = mapped.dropped.saturating_add(1);
                 }
+                let mut removed = false;
                 for (name, child) in &mut text.child_tags {
                     match (name.as_str(), child) {
                         (EXTRA | WITH | SEPARATOR, child) => self.walk(child, mapped),
-                        (HOVER_EVENT, NbtTag::Compound(hover)) => self.hover(hover, mapped),
+                        (HOVER_EVENT, NbtTag::Compound(hover)) => {
+                            removed |= self.hover(hover, mapped) == HoverItem::Removed;
+                        }
                         (CLICK_EVENT, NbtTag::Compound(click)) => self.click(click, ACTION, mapped),
                         (ATLAS, NbtTag::String(atlas)) => self.atlas(atlas, mapped),
                         _ => {}
                     }
+                }
+                if removed {
+                    text.child_tags.retain(|(name, _)| name != HOVER_EVENT);
+                    mapped.changed = true;
+                    mapped.dropped = mapped.dropped.saturating_add(1);
                 }
             }
             _ => {}
@@ -543,16 +579,15 @@ impl Hovers {
         }
     }
 
-    fn hover(&self, hover: &mut NbtCompound, mapped: &mut Mapped) {
+    fn hover(&self, hover: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
         let action = match hover.get_string(ACTION) {
             Some(SHOW_ITEM) => Action::Item,
             Some(SHOW_ENTITY) => Action::Entity,
             Some(SHOW_TEXT) => Action::Text,
-            _ => return,
+            _ => return HoverItem::Kept(0),
         };
         if action == Action::Item {
-            self.item(hover, mapped);
-            return;
+            return self.item(hover, mapped);
         }
         for (name, child) in &mut hover.child_tags {
             match (action, name.as_str(), child) {
@@ -563,21 +598,25 @@ impl Hovers {
                 _ => {}
             }
         }
+        HoverItem::Kept(0)
     }
 
-    fn item(&self, item: &mut NbtCompound, mapped: &mut Mapped) {
-        let source = item.get_string(ID).unwrap_or_default().to_string();
+    fn item(&self, item: &mut NbtCompound, mapped: &mut Mapped) -> HoverItem {
+        let listed = matches!(item.get(COMPONENTS), Some(NbtTag::Compound(components)) if !components.is_empty());
+        let kept = (self.item)(item);
+        let HoverItem::Kept(dropped) = kept else {
+            return kept;
+        };
+        if listed {
+            mapped.changed = true;
+            mapped.dropped = mapped.dropped.saturating_add(dropped);
+        }
         for (name, child) in &mut item.child_tags {
-            match (name.as_str(), child) {
-                (ID, NbtTag::String(key)) => self.key(ITEM, key, mapped),
-                (COMPONENTS, NbtTag::Compound(components)) if !components.is_empty() => {
-                    let dropped = (self.components)(&source, components);
-                    mapped.dropped = mapped.dropped.saturating_add(dropped);
-                    mapped.changed = true;
-                }
-                _ => {}
+            if let (ID, NbtTag::String(key)) = (name.as_str(), child) {
+                self.key(ITEM, key, mapped);
             }
         }
+        kept
     }
 
     fn click(&self, event: &mut NbtCompound, field: &str, mapped: &mut Mapped) {
@@ -610,7 +649,9 @@ impl Hovers {
         for (name, child) in &mut element.child_tags {
             match (name.as_str(), child) {
                 (CONTENTS, text) => self.walk(text, mapped),
-                (ITEM_FIELD, NbtTag::Compound(item)) => self.item(item, mapped),
+                (ITEM_FIELD, NbtTag::Compound(item)) => {
+                    self.item(item, mapped);
+                }
                 (DESCRIPTION, NbtTag::Compound(message)) if message.get(CONTENTS).is_some() => {
                     self.element(message, mapped);
                 }

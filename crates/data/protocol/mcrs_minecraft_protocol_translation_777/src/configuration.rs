@@ -17,8 +17,8 @@ use crate::data::registry_ids::v777::command_argument_type as older_argument;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
 use mcrs_minecraft_protocol_translation_core::{
-    ComponentDefaults, Hovers, KeySubstitute, ObjectContent, TextPacket, apply_block_rules,
-    child_mut, direct_sound,
+    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, TextPacket,
+    apply_block_rules, child_mut, direct_sound,
 };
 use mcrs_minecraft_protocol_translation_core::{Domain, Registry, RegistryHold};
 use mcrs_minecraft_protocol_translation_core::{Editor, Records, SessionState};
@@ -31,7 +31,7 @@ const SOURCE_ONLY_COMPONENTS: [&str; 1] = ["minecraft:dispense_behavior"];
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &crate::data::KEY_SUBSTITUTES,
-    components: hover_components,
+    item: hover_item,
     atlases: &[],
     objects: ObjectContent::Keep,
 };
@@ -453,6 +453,10 @@ pub(crate) fn transfer(
         session.count_degraded(1);
     }
     Ok(true)
+}
+
+fn hover_item(item: &mut NbtCompound) -> HoverItem {
+    HoverItem::components(item, hover_components)
 }
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {

@@ -7,23 +7,17 @@ use mcrs_minecraft_protocol_translation_core::{
 };
 
 use crate::data::{BLOCK_RULES, KEY_SUBSTITUTES, SOURCE_ONLY_SOUNDS};
+use crate::saved;
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
-    components: hover_components,
+    item: saved::hover_item,
     atlases: &[],
     objects: ObjectContent::Literal,
 };
 
 const SOUND_ID: &str = "sound_id";
 const NAMESPACE: &str = "minecraft:";
-const PROFILE: &str = "minecraft:profile";
-const SKIN_PATCH: [&str; 4] = ["texture", "cape", "elytra", "model"];
-const SAVED_ENTITY_DATA: [&str; 3] = [
-    "minecraft:entity_data",
-    "minecraft:block_entity_data",
-    "minecraft:bees",
-];
 
 pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     let mut degraded = u64::from(literal_object(compound));
@@ -97,31 +91,6 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         }
         _ => 0,
     }
-}
-
-fn hover_components(_item: &str, components: &mut NbtCompound) -> u64 {
-    let mut degraded = 0u64;
-    for (key, value) in &mut components.child_tags {
-        if SAVED_ENTITY_DATA.iter().any(|known| same_key(known, key)) {
-            continue;
-        }
-        if same_key(PROFILE, key) {
-            degraded = degraded.saturating_add(skin_patch(value));
-        }
-        degraded = degraded.saturating_add(keys(value));
-    }
-    degraded
-}
-
-fn skin_patch(profile: &mut NbtTag) -> u64 {
-    let NbtTag::Compound(profile) = profile else {
-        return 0;
-    };
-    let listed = profile.child_tags.len();
-    profile
-        .child_tags
-        .retain(|(key, _)| !SKIN_PATCH.contains(&key.as_str()));
-    u64::from(profile.child_tags.len() != listed)
 }
 
 pub(crate) fn same_key(known: &str, key: &str) -> bool {

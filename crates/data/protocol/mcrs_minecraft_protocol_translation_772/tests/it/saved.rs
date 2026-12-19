@@ -1,0 +1,312 @@
+use mcrs_minecraft_protocol_translation_772::down;
+use mcrs_minecraft_protocol_translation_core::ids::v772::play_clientbound as target;
+use mcrs_minecraft_protocol_translation_core::ids::v772::play_serverbound as older;
+use mcrs_minecraft_protocol_translation_core::ids::v773::play_clientbound as source;
+use mcrs_minecraft_protocol_translation_core::ids::v773::play_serverbound as newer;
+use mcrs_minecraft_protocol_translation_core::{Counters, Frame, Phase, Records};
+use mcrs_minecraft_snbt::parse_tag;
+use mcrs_test_alloc::allocations;
+
+use crate::harness::{Session, counted, encoded, id, var_int};
+
+const CONTAINER: i32 = 1;
+const COMPONENT: &str = "minecraft:data_component_type";
+const PREDICATE: &str = "minecraft:data_component_predicate_type";
+const BAD_LOCK: &str = "{items:5}";
+const NO_OVERLAY: u8 = 0;
+
+type Components = Vec<(&'static str, Vec<u8>)>;
+
+fn stack(protocol: i32, item: &str, components: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut out = [
+        var_int(1),
+        var_int(id(protocol, "minecraft:item", item)),
+        var_int(i32::try_from(components.len()).unwrap()),
+        var_int(0),
+    ]
+    .concat();
+    for (key, value) in components {
+        out.extend(var_int(id(protocol, COMPONENT, key)));
+        out.extend(value);
+    }
+    out
+}
+
+fn slot(stack: Vec<u8>) -> Vec<u8> {
+    [
+        var_int(CONTAINER),
+        var_int(0),
+        7i16.to_be_bytes().to_vec(),
+        stack,
+    ]
+    .concat()
+}
+
+fn nbt(snbt: &str) -> Vec<u8> {
+    encoded(&parse_tag(snbt).unwrap())
+}
+
+fn lock(snbt: &str) -> (&'static str, Vec<u8>) {
+    ("minecraft:lock", nbt(snbt))
+}
+
+fn nested(protocol: i32, components: &[(&str, Vec<u8>)]) -> (&'static str, Vec<u8>) {
+    let inner = stack(protocol, "minecraft:stone", components);
+    ("minecraft:container", [var_int(1), inner].concat())
+}
+
+fn exact(protocol: i32, components: &[(&str, Vec<u8>)]) -> (&'static str, Vec<u8>) {
+    let mut predicate = [
+        var_int(1),
+        vec![0, 0, 0],
+        var_int(i32::try_from(components.len()).unwrap()),
+    ]
+    .concat();
+    for (key, value) in components {
+        predicate.extend(var_int(id(protocol, COMPONENT, key)));
+        predicate.extend(value);
+    }
+    predicate.extend(var_int(0));
+    ("minecraft:can_break", predicate)
+}
+
+fn partial(protocol: i32, snbt: &str) -> (&'static str, Vec<u8>) {
+    let predicate = [
+        var_int(1),
+        vec![0, 0, 0],
+        var_int(0),
+        var_int(1),
+        var_int(id(protocol, PREDICATE, "minecraft:container")),
+        nbt(snbt),
+    ]
+    .concat();
+    ("minecraft:can_break", predicate)
+}
+
+fn size(value: i32) -> (&'static str, Vec<u8>) {
+    ("minecraft:max_stack_size", var_int(value))
+}
+
+#[test]
+fn a_lock_with_no_1_21_8_form_leaves_its_direct_holder() {
+    let cases: [(&str, fn(i32) -> Components, fn(i32) -> Components, u64); 10] = [
+        ("top lock", |_| vec![lock(BAD_LOCK)], |_| vec![], 1),
+        (
+            "kept top lock",
+            |_| vec![lock("{items:\"minecraft:copper_nugget\"}")],
+            |_| vec![lock("{items:\"minecraft:iron_nugget\"}")],
+            0,
+        ),
+        (
+            "nested lock before another entry",
+            |p| vec![nested(p, &[lock(BAD_LOCK), size(16)])],
+            |p| vec![nested(p, &[size(16)])],
+            1,
+        ),
+        (
+            "kept nested lock",
+            |p| vec![nested(p, &[lock("{items:\"minecraft:stone\"}"), size(16)])],
+            |p| vec![nested(p, &[lock("{items:\"minecraft:stone\"}"), size(16)])],
+            0,
+        ),
+        (
+            "lock in an exact list",
+            |p| vec![exact(p, &[lock(BAD_LOCK)])],
+            |p| vec![exact(p, &[])],
+            1,
+        ),
+        (
+            "kept lock in an exact list",
+            |p| vec![exact(p, &[lock("{items:\"minecraft:stone\"}")])],
+            |p| vec![exact(p, &[lock("{items:\"minecraft:stone\"}")])],
+            0,
+        ),
+        (
+            "inner lock of a kept lock",
+            |_| vec![lock("{components:{\"minecraft:lock\":{items:5}}}")],
+            |_| vec![lock("{components:{}}")],
+            1,
+        ),
+        (
+            "kept inner lock",
+            |_| {
+                vec![lock(
+                    "{components:{\"minecraft:lock\":{items:\"minecraft:stone\"}}}",
+                )]
+            },
+            |_| {
+                vec![lock(
+                    "{components:{\"minecraft:lock\":{items:\"minecraft:stone\"}}}",
+                )]
+            },
+            0,
+        ),
+        (
+            "kept partial predicate",
+            |p| {
+                vec![partial(
+                    p,
+                    "{items:{contains:[{items:\"minecraft:copper_nugget\"}]}}",
+                )]
+            },
+            |p| {
+                vec![partial(
+                    p,
+                    "{items:{contains:[{items:\"minecraft:iron_nugget\"}]}}",
+                )]
+            },
+            0,
+        ),
+        (
+            "lock in a partial predicate",
+            |p| {
+                vec![partial(
+                    p,
+                    "{items:{contains:[{components:{\"minecraft:lock\":{items:5}}}]}}",
+                )]
+            },
+            |p| vec![partial(p, "{items:{contains:[{components:{}}]}}")],
+            1,
+        ),
+    ];
+    for (name, newer, older, degraded) in cases {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &slot(stack(773, "minecraft:chest", &newer(773))),
+        );
+        assert_eq!(
+            got,
+            [(
+                target::CONTAINER_SET_SLOT,
+                slot(stack(772, "minecraft:chest", &older(772)))
+            )],
+            "{name}"
+        );
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+    }
+}
+
+fn chat(snbt: &str) -> Vec<u8> {
+    [nbt(snbt), vec![NO_OVERLAY]].concat()
+}
+
+fn show_item(id: &str, count: &str, components: &str) -> String {
+    format!(
+        "{{text:\"a\",hover_event:{{action:\"show_item\",id:\"{id}\",count:{count},components:{{{components}}}}}}}"
+    )
+}
+
+#[test]
+fn a_hover_loses_each_value_with_no_1_21_8_form() {
+    let stone = "minecraft:stone";
+    let cases = [
+        (
+            "wrong form",
+            show_item(stone, "1", "\"minecraft:max_stack_size\":{a:1b}"),
+            show_item(stone, "1", ""),
+            1,
+        ),
+        (
+            "kept value",
+            show_item(stone, "1", "\"minecraft:max_stack_size\":16"),
+            show_item(stone, "1", "\"minecraft:max_stack_size\":16"),
+            0,
+        ),
+        (
+            "unknown key",
+            show_item(stone, "1", "\"minecraft:no_such_type\":1"),
+            show_item(stone, "1", ""),
+            1,
+        ),
+        (
+            "unknown removal",
+            show_item(stone, "1", "\"!minecraft:no_such_type\":{}"),
+            show_item(stone, "1", ""),
+            0,
+        ),
+        (
+            "lock and substitute",
+            show_item(
+                "minecraft:copper_nugget",
+                "1",
+                "\"minecraft:lock\":{items:5}",
+            ),
+            show_item("minecraft:iron_nugget", "1", ""),
+            1,
+        ),
+        (
+            "count",
+            show_item(stone, "\"x\"", "\"minecraft:max_stack_size\":{a:1b}"),
+            "{text:\"a\"}".to_string(),
+            1,
+        ),
+    ];
+    for (name, newer, older, degraded) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source::SYSTEM_CHAT, &chat(&newer));
+        assert_eq!(got, [(target::SYSTEM_CHAT, chat(&older))], "{name}");
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+    }
+}
+
+#[test]
+fn a_warm_stack_with_no_saved_nbt_translates_without_allocating() {
+    let body = slot(stack(
+        773,
+        "minecraft:copper_nugget",
+        &[size(16), ("minecraft:repair_cost", var_int(2))],
+    ));
+    let mut session = Session::new();
+    let mut buf = Vec::new();
+    let mut run = |buf: &mut Vec<u8>| {
+        buf.clear();
+        down(
+            &session.hop,
+            &mut session.state,
+            Phase::Game,
+            Frame {
+                id: source::CONTAINER_SET_SLOT,
+                body: &body,
+            },
+            &mut Records { buf },
+        )
+        .unwrap();
+    };
+    run(&mut buf);
+    run(&mut buf);
+
+    let before = allocations();
+    run(&mut buf);
+    assert_eq!(allocations() - before, 0);
+}
+
+#[test]
+fn entity_data_with_no_1_21_10_type_leaves_the_stack_of_the_client() {
+    let creative = |stack: Vec<u8>| [7i16.to_be_bytes().to_vec(), stack].concat();
+    let mut session = Session::new();
+    let got = session.up(
+        Phase::Game,
+        older::SET_CREATIVE_MODE_SLOT,
+        &creative(stack(
+            772,
+            "minecraft:armor_stand",
+            &[("minecraft:entity_data", nbt("{a:1b}")), size(16)],
+        )),
+    );
+    assert_eq!(
+        got,
+        [(
+            newer::SET_CREATIVE_MODE_SLOT,
+            creative(stack(773, "minecraft:armor_stand", &[size(16)]))
+        )]
+    );
+    assert_eq!(
+        session.counters(),
+        Counters {
+            pruned: 1,
+            ..Counters::default()
+        }
+    );
+}

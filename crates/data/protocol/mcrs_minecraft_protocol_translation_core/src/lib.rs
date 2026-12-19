@@ -49,6 +49,7 @@ pub use key_substitute::AtlasSubstitute;
 pub use key_substitute::ComponentDefaults;
 pub use key_substitute::DefaultItems;
 pub use key_substitute::FilterMask;
+pub use key_substitute::HoverItem;
 pub use key_substitute::Hovers;
 pub use key_substitute::KeySubstitute;
 pub use key_substitute::TextPacket;

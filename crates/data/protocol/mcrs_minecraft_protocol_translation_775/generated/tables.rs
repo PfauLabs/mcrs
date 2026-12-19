@@ -757,6 +757,20 @@ pub mod registry_ids {
                 "minecraft:copper_golem_statue",
             ];
         }
+        pub mod consume_effect_type {
+            pub const APPLY_EFFECTS: u32 = 0;
+            pub const REMOVE_EFFECTS: u32 = 1;
+            pub const CLEAR_ALL_EFFECTS: u32 = 2;
+            pub const TELEPORT_RANDOMLY: u32 = 3;
+            pub const PLAY_SOUND: u32 = 4;
+            pub const KEYS: [&str; 5] = [
+                "minecraft:apply_effects",
+                "minecraft:remove_effects",
+                "minecraft:clear_all_effects",
+                "minecraft:teleport_randomly",
+                "minecraft:play_sound",
+            ];
+        }
         pub mod data_component_predicate_type {
             pub const DAMAGE: u32 = 0;
             pub const ENCHANTMENTS: u32 = 1;
@@ -2312,6 +2326,20 @@ pub mod registry_ids {
                 "minecraft:test_instance_block",
                 "minecraft:copper_golem_statue",
                 "minecraft:potent_sulfur",
+            ];
+        }
+        pub mod consume_effect_type {
+            pub const APPLY_EFFECTS: u32 = 0;
+            pub const REMOVE_EFFECTS: u32 = 1;
+            pub const CLEAR_ALL_EFFECTS: u32 = 2;
+            pub const TELEPORT_RANDOMLY: u32 = 3;
+            pub const PLAY_SOUND: u32 = 4;
+            pub const KEYS: [&str; 5] = [
+                "minecraft:apply_effects",
+                "minecraft:remove_effects",
+                "minecraft:clear_all_effects",
+                "minecraft:teleport_randomly",
+                "minecraft:play_sound",
             ];
         }
         pub mod data_component_predicate_type {

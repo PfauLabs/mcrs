@@ -602,6 +602,16 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
         removed.map_err(|error| self.fail(error))
     }
 
+    pub fn remove_entry(&mut self, at: &'a [u8], rest: &'a [u8]) -> Result<(), ShapeError> {
+        let entry = self.field(at, rest)?;
+        let field = match self.editor.collapse(&entry) {
+            Ok(collapsed) => collapsed.field(),
+            Err(error) => return Err(self.fail(error)),
+        };
+        let removed = self.editor.remove(&field);
+        removed.map_err(|error| self.fail(error))
+    }
+
     pub fn insert(&mut self, after: &Part<'a, ()>, value: &impl Encode) -> Result<(), ShapeError> {
         let inserted = self.editor.insert(after, value);
         inserted.map_err(|error| self.fail(error))

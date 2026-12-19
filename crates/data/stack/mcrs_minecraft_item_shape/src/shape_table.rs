@@ -78,13 +78,12 @@ impl<'t> ShapeTable<'t> {
             .component_root(component)
             .ok_or(ShapeError::UnknownComponentType(i32::from(component.0)))?;
         let start = *input;
-        WireCheck::new(
-            self.nodes,
-            self.components,
-            self.predicates.len(),
-            component,
-        )
-        .value(root, input, value_level, &mut CheckOnly)?;
+        WireCheck::new(self.nodes, self.components, self.predicates, component).value(
+            root,
+            input,
+            value_level,
+            &mut CheckOnly,
+        )?;
         let used = start.len() - input.len();
         Ok(start.get(..used).unwrap_or_default())
     }
@@ -98,7 +97,7 @@ impl<'t> ShapeTable<'t> {
         WireCheck::new(
             self.nodes,
             self.components,
-            self.predicates.len(),
+            self.predicates,
             ComponentType(0),
         )
         .patch(input, components_level, sink)

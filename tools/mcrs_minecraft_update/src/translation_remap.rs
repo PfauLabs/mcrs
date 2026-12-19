@@ -1189,7 +1189,7 @@ pub const ENDPOINT_RELEASES: &str =
 pub const REMAP_BIN: &str = "assets/mcrs/protocol_translation/remap.bin";
 const REMAP_BIN_FROM_GENERATED: &str = "../../../../../assets/mcrs/protocol_translation/remap.bin";
 
-const ID_REGISTRIES: [(&str, &str, &str); 19] = [
+const ID_REGISTRIES: [(&str, &str, &str); 20] = [
     (
         "minecraft:command_argument_type",
         "command_argument_type",
@@ -1197,6 +1197,7 @@ const ID_REGISTRIES: [(&str, &str, &str); 19] = [
     ),
     ("minecraft:attribute", "attribute", "u32"),
     ("minecraft:block_entity_type", "block_entity_type", "u32"),
+    ("minecraft:consume_effect_type", "consume_effect_type", "u32"),
     (
         "minecraft:data_component_predicate_type",
         "data_component_predicate_type",

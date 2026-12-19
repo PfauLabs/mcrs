@@ -24,3 +24,17 @@ pub enum Cut {
     Entry,
     Removal(ComponentType),
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Values,
+    Removals,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PatchEntry<'a> {
+    pub section: Section,
+    pub component: ComponentType,
+    pub id: Token<'a>,
+    pub end: &'a [u8],
+}

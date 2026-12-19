@@ -5,8 +5,8 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_core::{
-    ComponentDefaults, Hovers, KeySubstitute, ObjectContent, apply_block_rules, child_mut,
-    direct_sound,
+    ComponentDefaults, HoverItem, Hovers, KeySubstitute, ObjectContent, apply_block_rules,
+    child_mut, direct_sound,
 };
 
 use crate::data::registry_ids::v774 as older;
@@ -15,7 +15,7 @@ use crate::data::{BLOCK_RULES, HOVER_DEFAULTS, KEY_SUBSTITUTES, SOURCE_ONLY_SOUN
 
 pub(crate) static HOVERS: Hovers = Hovers {
     keys: &KEY_SUBSTITUTES,
-    components: hover_components,
+    item: hover_item,
     atlases: &[],
     objects: ObjectContent::Keep,
 };
@@ -289,6 +289,10 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
         }
         _ => 0,
     }
+}
+
+fn hover_item(item: &mut NbtCompound) -> HoverItem {
+    HoverItem::components(item, hover_components)
 }
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
