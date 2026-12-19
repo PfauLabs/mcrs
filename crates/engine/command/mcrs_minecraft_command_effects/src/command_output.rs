@@ -7,7 +7,7 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandTargets, Invocation}
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_channel::SourceState;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{IntoText, Text};
 
 pub const SERVER_NAME: &str = "Server";
 
@@ -42,12 +42,23 @@ impl CommandOutput<'_> {
         if feedback == Feedback::Source {
             return;
         }
+        let source = match (invocation.source.player, invocation.source.mob) {
+            (Some(session), _) => {
+                let Some(player) = self.targets.players.get(session) else {
+                    return;
+                };
+                player.display_name()
+            }
+            (None, None) => SERVER_NAME.into_text(),
+            (None, Some(_)) => return,
+        };
         let Some(source_name) = self.source_name(&invocation.source).map(str::to_owned) else {
             return;
         };
         self.outbox.broadcasts.push(OperatorBroadcast {
             receiver: invocation.output,
             source_name,
+            source,
             message,
         });
     }

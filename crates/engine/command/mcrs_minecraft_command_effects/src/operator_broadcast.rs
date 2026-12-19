@@ -6,6 +6,7 @@ use mcrs_minecraft_text::{Color, IntoText, Text};
 pub struct OperatorBroadcast {
     pub receiver: PlayerSession,
     pub source_name: String,
+    pub source: Text,
     pub message: Text,
 }
 
@@ -14,7 +15,7 @@ impl OperatorBroadcast {
     pub fn admin_text(&self) -> Text {
         Text::translate(
             "chat.type.admin",
-            vec![self.source_name.clone().into_text(), self.message.clone()],
+            vec![self.source.clone(), self.message.clone()],
         )
         .color(Color::GRAY)
         .italic()

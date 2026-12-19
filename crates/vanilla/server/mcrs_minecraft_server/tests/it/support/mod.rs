@@ -457,3 +457,18 @@ pub fn session_count(app: &mut App) -> usize {
 pub fn block_definitions() -> &'static BlockDefinitions {
     &standalone_corpus().0.0
 }
+
+pub fn player_display_name(player: &str, uuid: Uuid) -> Text<Named> {
+    use mcrs_minecraft_text::{HoverEvent, IntoText};
+    let mut text = player
+        .to_owned()
+        .into_text()
+        .on_click_suggest_command(format!("/tell {player} "))
+        .insertion(player.to_owned());
+    text.style.hover_event = Some(HoverEvent::ShowEntity {
+        id: ResourceKeyBuf::from_location(ResourceLocationBuf::new("minecraft", "player").unwrap()),
+        uuid,
+        name: Some(player.to_owned().into_text()),
+    });
+    text
+}

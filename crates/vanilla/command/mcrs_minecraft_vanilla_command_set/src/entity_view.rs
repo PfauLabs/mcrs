@@ -12,7 +12,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text_flatten::{NoHost, plain_text};
 
 #[derive(Clone, Copy, Debug)]
@@ -85,7 +85,7 @@ impl EntityView<'_> {
 
     pub fn display_name(&self) -> Text {
         match self {
-            Self::Player(player) => player.name.clone().into_text(),
+            Self::Player(player) => player.display_name(),
             Self::Body { view, .. } => view.display_name(),
         }
     }

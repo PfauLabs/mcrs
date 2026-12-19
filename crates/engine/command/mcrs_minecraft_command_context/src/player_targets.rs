@@ -1,9 +1,12 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_text::{IntoText, Text};
 use rustc_hash::FxHashMap;
 
 #[derive(Clone, Debug)]
@@ -17,6 +20,22 @@ pub struct PlayerEntry {
     pub mode: GameMode,
     pub dimensions: Dimensions,
     pub has_health: bool,
+}
+
+impl PlayerEntry {
+    #[must_use]
+    pub fn display_name(&self) -> Text {
+        self.name
+            .clone()
+            .into_text()
+            .on_click_suggest_command(format!("/tell {} ", self.name))
+            .insertion(self.name.clone())
+            .on_hover_show_entity(
+                ResourceLocationBuf::from(EntityType::Player.location()),
+                self.uuid,
+                Some(self.name.clone().into_text()),
+            )
+    }
 }
 
 #[derive(Debug, Default)]
