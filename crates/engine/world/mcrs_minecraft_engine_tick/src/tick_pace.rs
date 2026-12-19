@@ -1,6 +1,6 @@
 use bevy_ecs::resource::Resource;
 
-use crate::tick_state::TickState;
+use crate::tick_state::{PaceEdit, TickState};
 use crate::tick_timing::TickTiming;
 
 pub const TICK_SAMPLES: usize = 100;
@@ -22,17 +22,6 @@ struct Sprint {
     remaining: u64,
     ran: u64,
     nanos: u64,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum PaceEdit {
-    StartSprint { ticks: u64 },
-    StopSprint,
-    TickRate { rate: f32 },
-    Freeze,
-    Unfreeze,
-    Step { ticks: u64 },
-    StopStep,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

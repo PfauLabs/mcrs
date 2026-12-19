@@ -1,7 +1,16 @@
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 
-use crate::tick_pace::PaceEdit;
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PaceEdit {
+    StartSprint { ticks: u64 },
+    StopSprint,
+    TickRate { rate: f32 },
+    Freeze,
+    Unfreeze,
+    Step { ticks: u64 },
+    StopStep,
+}
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct TickState {
