@@ -1,4 +1,6 @@
-use bevy_app::{App, FixedUpdate, Plugin};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use bevy_app::{App, First, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_registries::WorldClockSystems;
 use mcrs_minecraft_engine_tick::{GameTickSystems, pause_ends, tick_runs_normally};
@@ -6,8 +8,8 @@ use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetTime;
 
 use mcrs_minecraft_engine_bus::{
-    EditClock, GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget, clock_update,
-    set_time_payload, to_target,
+    EditClock, GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget, WallClock,
+    clock_update, set_time_payload, to_target,
 };
 
 pub struct WorldClockHostPlugin;
@@ -15,6 +17,8 @@ pub struct WorldClockHostPlugin;
 impl Plugin for WorldClockHostPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameTime>();
+        app.init_resource::<WallClock>();
+        app.add_systems(First, read_wall_clock);
         app.add_systems(
             FixedUpdate,
             advance_game_time
@@ -54,6 +58,15 @@ impl Plugin for WorldClockHostPlugin {
 )]
 fn advance_game_time(mut time: ResMut<GameTime>) {
     time.0 = time.0.saturating_add(1);
+}
+
+fn read_wall_clock(mut clock: ResMut<WallClock>) {
+    let unix_millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        });
+    clock.set_if_neq(WallClock { unix_millis });
 }
 
 fn send_every_clock(

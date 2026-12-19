@@ -17,6 +17,11 @@ pub struct EditClock {
 )]
 pub struct GameTime(pub i64);
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WallClock {
+    pub unix_millis: u64,
+}
+
 #[must_use]
 pub fn clock_update(clock: Id<WorldClock>, state: &ClockTime, advance_time: bool) -> ClockUpdate {
     ClockUpdate {

@@ -17,7 +17,7 @@ use mcrs_voxel::SectionPos;
 
 use crate::own_players::OwnPlayers;
 use mcrs_minecraft_engine_access::{BanList, EditBans, EditWhitelist, Whitelist};
-use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime};
+use mcrs_minecraft_engine_bus::{ColumnRequest, EditClock, GameTime, WallClock};
 use mcrs_minecraft_engine_channel::{
     ClientOutput, CommandCompleted, CommandHandoff, DimMail, ForeignPlayers, HeldJoins, RosterRow,
     ShutdownRequest, ToDim,
@@ -51,6 +51,7 @@ pub type DimWorld = SubAppWorld<DimInput, DimOutput>;
 pub struct DimInput {
     pub(crate) save: Option<mcrs_minecraft_engine_columns::SaveRequest>,
     pub(crate) game_time: GameTime,
+    pub(crate) wall_clock: WallClock,
     pub(crate) pause: GamePause,
     pub(crate) birth_clock: BirthClock,
     pub(crate) clocks: Option<WorldClocks>,
@@ -168,6 +169,12 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
     }
     if let Some(mut time) = world.get_resource_mut::<GameTime>() {
         time.set_if_neq(input.game_time);
+    }
+    match world.get_resource_mut::<WallClock>() {
+        Some(mut clock) => {
+            clock.set_if_neq(input.wall_clock);
+        }
+        None => world.insert_resource(input.wall_clock),
     }
     match world.get_resource_mut::<GamePause>() {
         Some(mut pause) => {
@@ -351,6 +358,7 @@ mod tests {
         DimInput {
             save,
             game_time: GameTime(0),
+            wall_clock: WallClock::default(),
             pause: GamePause::Running,
             birth_clock: BirthClock(0),
             clocks: None,
