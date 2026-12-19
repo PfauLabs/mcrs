@@ -2133,10 +2133,11 @@ pub enum BodyWrite {
     Knockback(Knockback),
     Impulse(DVec3),
     Teleport(Teleport),
+    TeleportVelocity(Teleport),
 }
 ```
 
-Each variant has a source today. The first four are absolute, and the last three are relative.
+Each variant has a source today. The first four are absolute, and the last four are relative.
 
 | Variant | Kind | Source of today |
 |---|---|---|
@@ -2145,6 +2146,7 @@ Each variant has a source today. The first four are absolute, and the last three
 | `Knockback` | relative: it halves the stored velocity and adds to it | the knockback of a mob |
 | `Impulse` | relative: it adds to the stored velocity | the packet that adds a motion (`receive_movement.rs:253`) |
 | `Teleport` | relative: each relative flag of the packet adds to a stored value | the teleport packet of an entity (`receive_movement.rs:182` to `:196`) |
+| `TeleportVelocity` | relative: the velocity part of `Teleport` only | the teleport packet of an experience orb on a path, when the packet has a relative velocity flag or the flag that turns the velocity; the path of the orb moves its position |
 
 - A move packet of an entity is absolute. The receive system decodes its delta against
   `delta_base` of the visual `Motion`, a value of its own crate that it writes at once
