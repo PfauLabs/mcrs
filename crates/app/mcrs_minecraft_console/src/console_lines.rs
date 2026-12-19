@@ -1,6 +1,12 @@
 use std::io;
 use std::io::BufRead;
 
+#[derive(Clone)]
+pub enum ConsoleLines {
+    StandardInput,
+    Channel(flume::Receiver<String>),
+}
+
 pub(crate) fn spawn_console_thread(send: flume::Sender<String>) -> io::Result<()> {
     std::thread::Builder::new()
         .name("console".to_owned())

@@ -10,7 +10,6 @@
 mod access {
     mod ban;
     mod op_level;
-    mod probe_bans;
     mod whitelist;
 }
 mod block {

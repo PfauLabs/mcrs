@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
 use crate::player_signal::{PlayerSignal, publish_player_signals};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_player_swing::PendingPlayerSwings;
 use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 use mcrs_minecraft_replication::PlayerData;
@@ -19,6 +20,7 @@ impl Plugin for PlayerTrackerPlugin {
         app.init_resource::<TileEvents>();
         app.init_resource::<PendingPlayerSwings>();
         app.add_message::<PlayerSignal>();
+        app.add_message::<OutboundPlayerPacket>();
         app.add_observer(publish_player_despawn);
         app.add_systems(
             FixedPreUpdate,

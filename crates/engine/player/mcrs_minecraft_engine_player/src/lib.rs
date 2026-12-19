@@ -18,4 +18,4 @@ pub use player_attributes_plugin::PlayerAttributesPlugin;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
-pub use publish_player_tiles::HiddenPlayer;
+pub use publish_player_tiles::{HiddenPlayer, publish_player_tiles};
