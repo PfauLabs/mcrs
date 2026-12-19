@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 
 use mcrs_minecraft_protocol_translation_core::{
-    ComponentDefaults, Hovers, KeySubstitute, apply_block_rules, direct_sound,
+    ComponentDefaults, Hovers, KeySubstitute, apply_block_rules, child_mut, direct_sound,
 };
 
 use crate::data::registry_ids::v774 as older;
@@ -42,6 +42,24 @@ const COMPONENTS: &str = "components";
 const PREDICATES: &str = "predicates";
 const REMOVED: char = '!';
 const NAMESPACE: &str = "minecraft:";
+const ID: &str = "id";
+const TAG: char = '#';
+
+struct EntrySet {
+    component: &'static str,
+    field: &'static str,
+}
+
+const ENTRY_SETS: [EntrySet; 2] = [
+    EntrySet {
+        component: "minecraft:damage_resistant",
+        field: "types",
+    },
+    EntrySet {
+        component: "minecraft:blocks_attacks",
+        field: "bypassed_by",
+    },
+];
 
 const CAT_VARIANTS: [&str; 11] = [
     "all_black",
@@ -225,17 +243,12 @@ fn attributes(tag: &mut NbtTag) -> u64 {
 
 pub(crate) fn compound_keys(compound: &mut NbtCompound) -> u64 {
     apply_block_rules(compound, &BLOCK_RULES);
-    let mut dropped = 0u64;
+    let mut dropped = item_components(compound);
     for (name, child) in &mut compound.child_tags {
-        match child {
-            NbtTag::Compound(components) if name == COMPONENTS => {
-                dropped = dropped
-                    .saturating_add(components_down(components, |key| !key.starts_with(REMOVED)));
-            }
-            NbtTag::Compound(predicates) if name == PREDICATES => {
-                dropped = dropped.saturating_add(predicates_down(predicates));
-            }
-            _ => {}
+        if let NbtTag::Compound(predicates) = child
+            && name == PREDICATES
+        {
+            dropped = dropped.saturating_add(predicates_down(predicates));
         }
         let nested = match child {
             NbtTag::String(_) if name == SOUND_ID => 0,
@@ -276,23 +289,46 @@ pub(crate) fn keys(tag: &mut NbtTag) -> u64 {
 }
 
 fn hover_components(item: &str, components: &mut NbtCompound) -> u64 {
-    components_down(components, |key| {
-        ComponentDefaults::counted(&HOVER_DEFAULTS, item, key)
-    })
-    .saturating_add(compound_keys(components))
+    components_down(item, components).saturating_add(compound_keys(components))
 }
 
-fn components_down(components: &mut NbtCompound, counted: impl Fn(&str) -> bool) -> u64 {
+fn item_components(compound: &mut NbtCompound) -> u64 {
+    let Some(NbtTag::Compound(components)) = child_mut(compound, COMPONENTS) else {
+        return 0;
+    };
+    let mut components = core::mem::replace(components, NbtCompound::new());
+    let dropped = components_down(compound.get_string(ID).unwrap_or_default(), &mut components);
+    if let Some(slot) = child_mut(compound, COMPONENTS) {
+        *slot = NbtTag::Compound(components);
+    }
+    dropped
+}
+
+fn components_down(item: &str, components: &mut NbtCompound) -> u64 {
     let mut dropped = 0u64;
-    components.child_tags.retain(|(key, _)| {
-        let named = key.strip_prefix(REMOVED).unwrap_or(key);
-        let kept = !source_only_component(named);
-        if !kept && counted(key) {
+    components.child_tags.retain(|(key, value)| {
+        let kept = match key.strip_prefix(REMOVED) {
+            Some(removed) => !source_only_component(removed),
+            None => !source_only_component(key) && !entry_list(key, value),
+        };
+        if !kept && ComponentDefaults::counted(&HOVER_DEFAULTS, item, key) {
             dropped = dropped.saturating_add(1);
         }
         kept
     });
     dropped
+}
+
+fn entry_list(key: &str, value: &NbtTag) -> bool {
+    let (NbtTag::Compound(value), Some(set)) = (
+        value,
+        ENTRY_SETS.iter().find(|set| same_key(set.component, key)),
+    ) else {
+        return false;
+    };
+    value
+        .get(set.field)
+        .is_some_and(|set| !matches!(set, NbtTag::String(tag) if tag.starts_with(TAG)))
 }
 
 fn predicates_down(predicates: &mut NbtCompound) -> u64 {
@@ -320,13 +356,12 @@ fn source_only_predicate(key: &str) -> bool {
 }
 
 fn source_only(newer: &[&str], older: &[&str], key: &str) -> bool {
-    let named = |keys: &[&str]| {
-        keys.iter().any(|known| {
-            known.strip_prefix(NAMESPACE).unwrap_or(known)
-                == key.strip_prefix(NAMESPACE).unwrap_or(key)
-        })
-    };
+    let named = |keys: &[&str]| keys.iter().any(|known| same_key(known, key));
     named(newer) && !named(older)
+}
+
+pub(crate) fn same_key(known: &str, key: &str) -> bool {
+    known.strip_prefix(NAMESPACE).unwrap_or(known) == key.strip_prefix(NAMESPACE).unwrap_or(key)
 }
 
 fn source_only_sound(key: &str) -> bool {

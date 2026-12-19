@@ -118,3 +118,45 @@ fn a_stack_takes_the_1_21_11_component_ids() {
     assert_eq!(got, [(newer::SET_CREATIVE_MODE_SLOT, creative(775))]);
     assert_eq!(session.counters(), counted(0, 0));
 }
+
+fn removal(protocol: i32, key: &str, removed: &[&str]) -> Vec<u8> {
+    let mut out = [
+        var_int(CONTAINER),
+        var_int(0),
+        7i16.to_be_bytes().to_vec(),
+        var_int(1),
+        var_int(item(protocol, key)),
+        var_int(0),
+        var_int(i32::try_from(removed.len()).unwrap()),
+    ]
+    .concat();
+    for component in removed {
+        out.extend(var_int(self::component(protocol, component)));
+    }
+    out
+}
+
+#[test]
+fn a_removed_source_only_type_counts_only_for_an_item_with_that_default() {
+    let cases: [(&str, &str, u64); 2] = [
+        ("a dye loses its default dye", "minecraft:red_dye", 1),
+        ("another item has no default dye", "minecraft:stone", 0),
+    ];
+    for (name, key, degraded) in cases {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::CONTAINER_SET_SLOT,
+            &removal(775, key, &["minecraft:dye", "minecraft:map_id"]),
+        );
+        assert_eq!(
+            got,
+            [(
+                target::CONTAINER_SET_SLOT,
+                removal(774, key, &["minecraft:map_id"])
+            )],
+            "{name}"
+        );
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
+    }
+}

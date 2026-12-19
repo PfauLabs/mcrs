@@ -62,7 +62,7 @@ pub(crate) fn data(
         |e| {
             e.bytes(POSITION_BYTES)?;
             e.map_var_int(&types)?;
-            *degraded = degraded.saturating_add(nbt(e)?);
+            *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
             Ok(())
         },
     )
@@ -92,7 +92,7 @@ pub(crate) fn entries(
                     &VarInt(i32::try_from(target).map_err(|_| TranslateError::Internal)?),
                 )?;
             }
-            *degraded = degraded.saturating_add(nbt(e)?);
+            *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
             Ok(true)
         })?;
         if *entry.value() {
@@ -170,7 +170,10 @@ fn skip_nbt(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
     e.read_to(rest).map(drop)
 }
 
-fn nbt(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+pub fn block_entity_nbt(
+    e: &mut Editor<'_, '_>,
+    keys: fn(&mut NbtTag) -> u64,
+) -> Result<u64, TranslateError> {
     let mut rest = e.rest();
     if rest.first() == Some(&END_TAG) {
         return e.bytes(1).map(|_| 0);
@@ -179,7 +182,7 @@ fn nbt(e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
         without_nbt_budget(|| NbtCompound::decode(&mut rest)).map_err(|_| MALFORMED)?;
     let field = e.read_to(rest)?;
     let mut tag = NbtTag::Compound(core::mem::replace(&mut compound, NbtCompound::new()));
-    let dropped = body::keys(&mut tag);
+    let dropped = keys(&mut tag);
     if let NbtTag::Compound(mapped) = tag {
         compound = mapped;
     }

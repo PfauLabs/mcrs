@@ -76,7 +76,6 @@ fn interact(
             let hand = VarInt::decode(&mut input).map_err(|_| MALFORMED)?.0;
             if last == Some(InteractAt { entity, hand }) {
                 bool::decode(&mut input).map_err(|_| MALFORMED)?;
-                session.count_drop();
                 return Ok(());
             }
             (hand, DVec3::ZERO)

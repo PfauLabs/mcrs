@@ -32,6 +32,7 @@ use mcrs_minecraft_protocol_translation_core::RegistryKeys;
 use mcrs_minecraft_protocol_translation_core::TranslateError;
 
 use crate::body;
+use crate::data::REMOVED_DEFAULTS;
 use crate::data::registry_ids::v774 as older;
 use crate::data::registry_ids::v775 as newer;
 use crate::items;
@@ -41,7 +42,6 @@ const MAX_COUNT: i32 = 99;
 const PRESENT: u8 = 1;
 const TAG_SET: VarInt = VarInt(0);
 const BYPASSED_BY: &str = "bypassed_by";
-const NAMESPACE: &str = "minecraft:";
 const JUKEBOX_SONG: &str = "minecraft:jukebox_song";
 const INSTRUMENT: &str = "minecraft:instrument";
 const TRIM_MATERIAL: &str = "minecraft:trim_material";
@@ -242,10 +242,6 @@ fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
     u32::try_from(stack_var_int(input)?).map_err(|_| ShapeError::Malformed)
 }
 
-fn same_key(listed: &str, key: &str) -> bool {
-    listed.strip_prefix(NAMESPACE).unwrap_or(listed) == key.strip_prefix(NAMESPACE).unwrap_or(key)
-}
-
 struct Splice<'s, 'c, 'a, 'e, 'k> {
     core: &'s mut StackSplice<'c, 'a, 'e>,
     hop: Hop,
@@ -408,7 +404,7 @@ impl<'s, 'c, 'a, 'e, 'k> Splice<'s, 'c, 'a, 'e, 'k> {
             .keys
             .iter()
             .find(|keys| keys.registry == registry)
-            .and_then(|keys| keys.keys.iter().position(|key| same_key(key, name)))
+            .and_then(|keys| keys.keys.iter().position(|key| body::same_key(key, name)))
             .and_then(|at| at.checked_add(1))
             .and_then(|at| i32::try_from(at).ok());
         let Some(id) = id else {
@@ -660,12 +656,18 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_, '_> {
         self.core.recount(count.mark, kept)
     }
 
-    fn cut(&mut self, from: &'a [u8], to: &'a [u8], _kind: Cut) -> Result<(), ShapeError> {
+    fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
         let marker = self
             .dropped
             .take()
             .is_some_and(|id| core::ptr::eq(id.at, from) && core::ptr::eq(id.rest, to));
-        if !marker {
+        let counted = match kind {
+            Cut::Removal(ComponentType(component)) => {
+                self.hop == Hop::Down && self.core.has_default(&REMOVED_DEFAULTS, component)
+            }
+            Cut::Entry | Cut::Value => !marker,
+        };
+        if counted {
             self.core.count_drops(1);
         }
         self.core.remove(from, to)

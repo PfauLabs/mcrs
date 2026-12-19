@@ -518,6 +518,14 @@ pub(crate) static HOVER_DEFAULTS: [ComponentDefaults; 6] = [
         items: DefaultItems::Listed(&[]),
     },
 ];
+use mcrs_minecraft_protocol_translation_776::{RemovedDefault, RemovedItems};
+pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; 1] = [RemovedDefault {
+    component: 43,
+    items: RemovedItems::Listed(&[
+        1067, 1068, 1069, 1070, 1071, 1072, 1073, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081,
+        1082,
+    ]),
+}];
 pub mod registry_ids {
     pub mod v774 {
         pub mod command_argument_type {

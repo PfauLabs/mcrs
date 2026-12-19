@@ -1435,7 +1435,8 @@ fn hover_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<
     ))
 }
 
-const REMOVED_DEFAULT_HOPS: [i32; 1] = [776];
+const REMOVED_DEFAULT_HOPS: [i32; 2] = [774, 776];
+const REMOVED_DEFAULT_HOME: i32 = 776;
 
 fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Result<String> {
     let defaults: ItemDefaults =
@@ -1475,8 +1476,13 @@ fn removed_defaults(translation: &Path, older: &Schema, newer: &Schema) -> Resul
         .map_err(invalid)?;
         len = len.saturating_add(1);
     }
+    let home = if older.protocol == REMOVED_DEFAULT_HOME {
+        "crate".to_owned()
+    } else {
+        format!("mcrs_minecraft_protocol_translation_{REMOVED_DEFAULT_HOME}")
+    };
     Ok(format!(
-        "use crate::{{RemovedDefault, RemovedItems}};\n\
+        "use {home}::{{RemovedDefault, RemovedItems}};\n\
          pub(crate) static REMOVED_DEFAULTS: [RemovedDefault; {len}] = [\n{rows}];\n"
     ))
 }

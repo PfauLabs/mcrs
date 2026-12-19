@@ -1,10 +1,15 @@
+use std::collections::BTreeMap;
+
 use glam::DVec3;
+use mcrs_minecraft_protocol::frame::Translated;
 use mcrs_minecraft_protocol_field::LpVec3;
-use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as clientbound;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_serverbound as older;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_serverbound as newer;
+use mcrs_minecraft_protocol_translation_core::{
+    Counters, Frame, Malformed, Phase, Records, TranslateError,
+};
 
 use crate::harness::{Packets, Session, counted, encoded, id, var_int};
 
@@ -101,7 +106,7 @@ fn interact_takes_the_26_1_form() {
     let swing = [var_int(MAIN_HAND)].concat();
     let cases: [(&str, Vec<Step>, u64); 3] = [
         (
-            "an interact at keeps its location and the interact after it is dropped",
+            "an interact at keeps its location and the interact after it is removed without a count",
             vec![
                 Step::Client(
                     older::INTERACT,
@@ -110,7 +115,7 @@ fn interact_takes_the_26_1_form() {
                 ),
                 Step::Client(older::INTERACT, interact(ENTITY, MAIN_HAND, false), vec![]),
             ],
-            1,
+            0,
         ),
         (
             "an interact with another entity or hand after an interact at is kept",
@@ -265,4 +270,33 @@ fn a_container_click_maps_its_item_and_component_ids() {
     let mut session = Session::new();
     let got = session.up(Phase::Game, older::CONTAINER_CLICK, &click(774));
     assert_eq!(got, [(newer::CONTAINER_CLICK, click(775))]);
+}
+
+#[test]
+fn an_unknown_serverbound_id_is_malformed() {
+    let path = format!(
+        "{}/assets/mcrs/protocol_translation/774/packets.json",
+        env!("MCRS_WORKSPACE_ROOT")
+    );
+    let mut packets: BTreeMap<String, Vec<String>> =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let unknown = i32::try_from(packets.remove("play/serverbound").unwrap().len()).unwrap();
+    let mut session = Session::new();
+    let mut buf = Vec::new();
+    let translated = mcrs_minecraft_protocol_translation_774::up(
+        &session.hop,
+        &mut session.state,
+        Phase::Game,
+        Frame {
+            id: unknown,
+            body: &[1, 2, 3],
+        },
+        &mut Records { buf: &mut buf },
+    );
+    assert_eq!(translated, Ok(Translated::Unchanged));
+    assert_eq!(session.counters(), Counters::default());
+    assert_eq!(
+        session.hop.plans.up(Phase::Game).unwrap().renumber(unknown),
+        Err(TranslateError::Malformed(Malformed::UnknownPacket(unknown)))
+    );
 }

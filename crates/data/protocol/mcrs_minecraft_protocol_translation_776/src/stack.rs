@@ -573,9 +573,9 @@ impl<'c, 'a, 'e> StackSplice<'c, 'a, 'e> {
     }
 
     #[must_use]
-    pub fn has_default(&self, component: u16) -> bool {
+    pub fn has_default(&self, table: &[RemovedDefault], component: u16) -> bool {
         self.item
-            .is_some_and(|item| RemovedDefault::has(&REMOVED_DEFAULTS, component, item))
+            .is_some_and(|item| RemovedDefault::has(table, component, item))
     }
 
     pub fn fail(&mut self, error: TranslateError) -> ShapeError {
@@ -1266,7 +1266,9 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
 
     fn cut(&mut self, from: &'a [u8], to: &'a [u8], kind: Cut) -> Result<(), ShapeError> {
         let counted = match (kind, self.hop) {
-            (Cut::Removal(ComponentType(component)), Hop::Down) => self.core.has_default(component),
+            (Cut::Removal(ComponentType(component)), Hop::Down) => {
+                self.core.has_default(&REMOVED_DEFAULTS, component)
+            }
             _ => true,
         };
         if counted {

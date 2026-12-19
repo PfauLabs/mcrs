@@ -238,7 +238,7 @@ fn ids_in_play_packets_take_the_1_21_11_form() {
     let state = |state: u32| var_int(i32::try_from(state).unwrap());
     let sound_tail = vec![7; 29];
     let head = vec![6; 46];
-    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 8] = [
+    let cases: [(&str, i32, Vec<u8>, i32, Vec<u8>); 6] = [
         (
             "a sound renumbers",
             source::SOUND,
@@ -293,25 +293,129 @@ fn ids_in_play_packets_take_the_1_21_11_form() {
             target::AWARD_STATS,
             stats(774),
         ),
-        (
-            "a resource argument of the world clocks becomes a resource location",
-            source::COMMANDS,
-            argument("resource", Some("minecraft:world_clock")),
-            target::COMMANDS,
-            argument("resource_location", None),
-        ),
-        (
-            "a resource argument of a held registry keeps its registry",
-            source::COMMANDS,
-            argument("resource", Some("minecraft:item")),
-            target::COMMANDS,
-            argument("resource", Some("minecraft:item")),
-        ),
     ];
     for (name, source_id, body, target_id, expected) in cases {
         let mut session = Session::new();
         let got = session.down(Phase::Game, source_id, &body);
         assert_eq!(got, [(target_id, expected)], "{name}");
         assert_eq!(session.counters(), counted(0, 0), "{name}");
+    }
+}
+
+#[test]
+fn a_registry_argument_takes_the_form_of_the_held_registry() {
+    let cases: [(&str, Vec<u8>, Vec<u8>); 5] = [
+        (
+            "a resource argument of the world clocks becomes a resource location",
+            argument("resource", Some("minecraft:world_clock")),
+            argument("resource_location", None),
+        ),
+        (
+            "a resource argument of a held registry keeps its registry",
+            argument("resource", Some("minecraft:item")),
+            argument("resource", Some("minecraft:item")),
+        ),
+        (
+            "a resource argument of a registry of 1.21.11 that the client does not hold becomes a key",
+            argument("resource", Some("minecraft:advancement")),
+            argument("resource_key", Some("minecraft:advancement")),
+        ),
+        (
+            "a key argument of a registry of 1.21.11 keeps its type",
+            argument("resource_or_tag_key", Some("minecraft:worldgen/structure")),
+            argument("resource_or_tag_key", Some("minecraft:worldgen/structure")),
+        ),
+        (
+            "a key argument of a registry that 1.21.11 does not have becomes a resource location",
+            argument("resource_key", Some("minecraft:villager_trade")),
+            argument("resource_location", None),
+        ),
+    ];
+    for (name, body, expected) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source::COMMANDS, &body);
+        assert_eq!(got, [(target::COMMANDS, expected)], "{name}");
+        assert_eq!(session.counters(), counted(0, 0), "{name}");
+    }
+}
+
+fn hover(action: &str, fields: &str) -> String {
+    format!(r#"{{text: "x", hover_event: {{action: "{action}", {fields}}}}}"#)
+}
+
+#[test]
+fn a_hover_maps_its_item_by_field() {
+    let cases: [(&str, String, String, u64); 6] = [
+        (
+            "the item of a hover takes its substitute",
+            hover("show_item", r#"id: "minecraft:golden_dandelion""#),
+            hover("show_item", r#"id: "minecraft:dandelion""#),
+            0,
+        ),
+        (
+            "an added source-only component is removed with a count",
+            hover(
+                "show_item",
+                r#"id: "minecraft:stone", components: {"minecraft:dye": "red"}"#,
+            ),
+            hover("show_item", r#"id: "minecraft:stone", components: {}"#),
+            1,
+        ),
+        (
+            "a removed dye type of a dye is removed with a count",
+            hover(
+                "show_item",
+                r#"id: "minecraft:red_dye", components: {"!minecraft:dye": {}}"#,
+            ),
+            hover("show_item", r#"id: "minecraft:red_dye", components: {}"#),
+            1,
+        ),
+        (
+            "a removed dye type of another item is removed without a count",
+            hover(
+                "show_item",
+                r#"id: "minecraft:stone", components: {"!minecraft:dye": {}}"#,
+            ),
+            hover("show_item", r#"id: "minecraft:stone", components: {}"#),
+            0,
+        ),
+        (
+            "damage types as a list of entries have no 1.21.11 form",
+            hover(
+                "show_item",
+                r##"id: "minecraft:stone", components: {"minecraft:damage_resistant": {types: ["minecraft:in_fire"]}, "minecraft:blocks_attacks": {bypassed_by: "#minecraft:bypasses_shield"}}"##,
+            ),
+            hover(
+                "show_item",
+                r##"id: "minecraft:stone", components: {"minecraft:blocks_attacks": {bypassed_by: "#minecraft:bypasses_shield"}}"##,
+            ),
+            1,
+        ),
+        (
+            "the entity type of a hover keeps its key",
+            hover(
+                "show_entity",
+                r#"id: "minecraft:pig", uuid: [I; 1, 2, 3, 4]"#,
+            ),
+            hover(
+                "show_entity",
+                r#"id: "minecraft:pig", uuid: [I; 1, 2, 3, 4]"#,
+            ),
+            0,
+        ),
+    ];
+    for (name, input, expected, degraded) in cases {
+        let mut session = Session::new();
+        let got = session.down(
+            Phase::Game,
+            source::SYSTEM_CHAT,
+            &[text(&input), vec![0]].concat(),
+        );
+        assert_eq!(
+            got,
+            [(target::SYSTEM_CHAT, [text(&expected), vec![0]].concat())],
+            "{name}"
+        );
+        assert_eq!(session.counters(), counted(0, degraded), "{name}");
     }
 }

@@ -3,13 +3,17 @@ use alloc::vec::Vec;
 use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
+use mcrs_minecraft_protocol_translation_775::block_entity_nbt;
 use mcrs_minecraft_protocol_translation_core::ids::{v774 as target, v775 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Edits, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
+    Editor, Edits, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
     TranslateError, copy_biomes, map_block_states, map_section_updates,
 };
 
+use crate::body;
+
 const POSITION_BYTES: usize = 8;
+const ENTRY_HEADER_BYTES: usize = 3;
 const BLOCK_EVENT_HEAD: usize = 10;
 const NON_AIR_COUNT_BYTES: usize = 2;
 const BLOCK_STATE_EVENTS: [i32; 2] = [2001, 3008];
@@ -22,10 +26,21 @@ pub(crate) fn down(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let edits = &mut session.edits;
+    let degraded = &mut session.counters.degraded;
     let written = match id {
         source::play_clientbound::LEVEL_CHUNK_WITH_LIGHT => {
-            level_chunk(hop, edits, &mut session.scratch, body, out)
+            level_chunk(hop, edits, &mut session.scratch, degraded, body, out)
         }
+        source::play_clientbound::BLOCK_ENTITY_DATA => out.edit(
+            edits,
+            target::play_clientbound::BLOCK_ENTITY_DATA,
+            body,
+            |e| {
+                e.bytes(POSITION_BYTES)?;
+                e.read::<VarInt>()?;
+                block_entity(e, degraded)
+            },
+        ),
         source::play_clientbound::BLOCK_UPDATE => {
             out.edit(edits, target::play_clientbound::BLOCK_UPDATE, body, |e| {
                 e.bytes(POSITION_BYTES)?;
@@ -54,6 +69,7 @@ fn level_chunk(
     hop: &HopContext,
     edits: &mut Edits,
     scratch: &mut Vec<u8>,
+    degraded: &mut u64,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
@@ -75,9 +91,20 @@ fn level_chunk(
             scratch.clear();
             sections(data.value(), scratch, &hop.down.block_state)?;
             let len = i32::try_from(scratch.len()).map_err(|_| MALFORMED)?;
-            e.replace(&data, &(VarInt(len), RawBytes(scratch)))
+            e.replace(&data, &(VarInt(len), RawBytes(scratch)))?;
+            for _ in 0..*e.length()?.value() {
+                e.bytes(ENTRY_HEADER_BYTES)?;
+                e.read::<VarInt>()?;
+                block_entity(e, degraded)?;
+            }
+            Ok(())
         },
     )
+}
+
+fn block_entity(e: &mut Editor<'_, '_>, degraded: &mut u64) -> Result<(), TranslateError> {
+    *degraded = degraded.saturating_add(block_entity_nbt(e, body::keys)?);
+    Ok(())
 }
 
 fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), TranslateError> {

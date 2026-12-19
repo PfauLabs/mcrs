@@ -2,6 +2,7 @@ use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_translation_core::Phase;
 use mcrs_minecraft_protocol_translation_core::ids::v774::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v775::play_clientbound as source;
+use mcrs_minecraft_snbt::parse_tag;
 
 use crate::harness::{Session, encoded, id, var_int};
 
@@ -177,4 +178,86 @@ fn block_updates_map_their_states() {
 
 fn encoded_update(state: i32) -> Vec<u8> {
     encoded(&VarLong((i64::from(state) << 12) | 0x123))
+}
+
+fn block_entity_nbt(snbt: &str) -> Vec<u8> {
+    encoded(&parse_tag(snbt).unwrap())
+}
+
+fn chunk_with_entity(nbt: &[u8]) -> Vec<u8> {
+    [
+        5i32.to_be_bytes().to_vec(),
+        (-6i32).to_be_bytes().to_vec(),
+        var_int(0),
+        var_int(0),
+        var_int(1),
+        vec![0x35, 0, 64],
+        var_int(id(
+            775,
+            "minecraft:block_entity_type",
+            "minecraft:decorated_pot",
+        )),
+        nbt.to_vec(),
+        LIGHT.to_vec(),
+    ]
+    .concat()
+}
+
+#[test]
+fn block_entities_map_source_only_keys_by_value() {
+    let pot = |item: &str, components: &str| {
+        block_entity_nbt(&format!(
+            r#"{{id: "minecraft:decorated_pot", item: {{id: "{item}", count: 1, components: {{{components}}}}}}}"#
+        ))
+    };
+    let sign = |item: &str, instrument: &str| {
+        block_entity_nbt(&format!(
+            r#"{{front_text: {{messages: [{{text: "a", hover_event: {{action: "show_item", id: "{item}"}}}}]}}, state: {{Name: "minecraft:note_block", Properties: {{instrument: "{instrument}"}}}}, sound: "minecraft:entity.baby_cat.ambient", other: "minecraft:pause_mob_growth_x"}}"#
+        ))
+    };
+    let data = |nbt: Vec<u8>| {
+        [
+            position().to_vec(),
+            var_int(id(775, "minecraft:block_entity_type", "minecraft:sign")),
+            nbt,
+        ]
+        .concat()
+    };
+    let cases = [
+        (
+            "the item of a pot takes its substitute and loses a source-only component",
+            source::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(&pot(
+                "minecraft:golden_dandelion",
+                r#""minecraft:dye": "red", "minecraft:map_id": 3"#,
+            )),
+            target::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(&pot("minecraft:dandelion", r#""minecraft:map_id": 3"#)),
+            1,
+        ),
+        (
+            "the removed dye type of a dye counts",
+            source::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(&pot("minecraft:red_dye", r#""!minecraft:dye": {}"#)),
+            target::LEVEL_CHUNK_WITH_LIGHT,
+            chunk_with_entity(&pot("minecraft:red_dye", "")),
+            1,
+        ),
+        (
+            "a block entity update maps a text, a block state and a sound by value",
+            source::BLOCK_ENTITY_DATA,
+            data(sign("minecraft:golden_dandelion", "trumpet")),
+            target::BLOCK_ENTITY_DATA,
+            data(block_entity_nbt(
+                r#"{front_text: {messages: [{text: "a", hover_event: {action: "show_item", id: "minecraft:dandelion"}}]}, state: {Name: "minecraft:note_block", Properties: {instrument: "harp"}}, sound: "minecraft:entity.cat.ambient", other: "minecraft:pause_mob_growth_x"}"#,
+            )),
+            0,
+        ),
+    ];
+    for (name, source_id, body, target_id, expected, degraded) in cases {
+        let mut session = Session::new();
+        let got = session.down(Phase::Game, source_id, &body);
+        assert_eq!(got, [(target_id, expected)], "{name}");
+        assert_eq!(session.counters().degraded, degraded, "{name}");
+    }
 }
