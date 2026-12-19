@@ -107,9 +107,9 @@ field.
 
 The cursor owns no buffer. `Records` owns two buffers and lends them to each cursor: the edit list
 and the replacement buffer. `Records::rewrite` clears both before each body. `finish` sorts the
-edit list in place by offset, and then by the index in which the rule added each edit. The sort does
-not allocate. Then `finish` walks the input once. The add index keeps the order of two inserts at
-one offset.
+edit list in place, which does not allocate. The sort key holds the index in which the rule added
+each edit, so inserts at one offset keep their order. The full key, with the rule for inserts at
+the ends of a replaced field, is part of step 2. Then `finish` walks the input once.
 
 A replacement goes to the output in two copies. The section data of a chunk is the large case. The
 conversion of 776 measures the chunk rule.

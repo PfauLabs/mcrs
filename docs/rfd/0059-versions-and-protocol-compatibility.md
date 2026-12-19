@@ -136,7 +136,8 @@ supported range.
 5. Stage 2 runs in the writer task, where the frames have their final order. It holds the rules
    that read state of the session in wire order.
 6. A close sends a disconnect body. The transform takes the native body and renumbers only its
-   packet id through the hops. When the renumber fails, the close sends the native body. No rule
+   packet id through the hops, in the configuration and play phases. A close in the login phase
+   and a failed renumber send the native body. No rule
    runs at a close, and the transform does not use the close class.
 
 A native connection uses the variant `Native` of the transform. Its frames pass unchanged.
@@ -157,10 +158,10 @@ A native connection uses the variant `Native` of the transform. Its frames pass 
 
 A hop crate depends on the core. It depends on a newer hop crate only when it uses rules of that
 hop: `mcrs_minecraft_protocol_translation_775` uses rules of 776. No translation crate depends on
-Bevy, tokio or the registries. One hop crate uses a crate of play packet data:
-`mcrs_minecraft_protocol_translation_776` uses the shared field types of
-`mcrs_minecraft_protocol_field`. The tests of 777 use the registries and the typed clientbound
-packets as dev-dependencies.
+Bevy or tokio, and none depends directly on the registries. One hop crate uses a crate of play
+packet data: `mcrs_minecraft_protocol_translation_776` uses the shared field types of
+`mcrs_minecraft_protocol_field`. Through that crate, the registries reach each build with the hop
+776. The tests of 777 use the registries and the typed clientbound packets as dev-dependencies.
 
 The features do not change the rows of `EndpointProfile`. A new hop adds its row to the wire crate.
 
@@ -202,8 +203,9 @@ written. It is off by default.
 - A test over the manifests checks that each packet name of both schemas of a hop has one row, that
   no outbound row is unsupported, and that each implemented row names a test.
 - A test with a counting allocator checks that a warm chain translates without an allocation.
-- The tests of 776, 775 and the top crate replay recorded captures (`.cap` fixtures) through the
-  chain and through the layout walker. The hop 777 has no capture test.
+- The tests of 776, 775, the core, the layout crate and the top crate replay recorded captures
+  (`.cap` fixtures) through the chain or through the layout walker. The hop 777 has no capture
+  test.
 
 ## Errors
 
@@ -256,8 +258,8 @@ The work landed in this order. Each step kept the native client working.
    assets and the update steps.
 3. Network: `EndpointProfile` replaced the old login version type. The network crates became
    generic over the transform, with an interim selector that admitted 777 without a transform.
-4. The hop 777, the core and the top crate. `Selector` replaced the interim selector, which was
-   deleted.
+4. The hop 777, the core and the top crate. `Selector` replaced the interim selector, and the same
+   change deleted the interim selector.
 5. The hops 776 and 775, and the root default `oldest-775`.
 
 The next steps are the field editor of RFD 62, then the hops 774, 773 and 772, one crate each.

@@ -1,7 +1,7 @@
 # RFD 61: One pass-through cursor for the translation rules
 
 - Authors: andreypfau
-- State: committed
+- State: published
 - Labels: protocol, translation, refactor
 
 This RFD gives one type, `Cursor`, in `mcrs_minecraft_protocol_translation_core`. A hop rule of
@@ -87,6 +87,8 @@ No access panics: each slice access uses `get` or `split_at_checked`, and a bad 
 ## What is built
 
 - `mcrs_minecraft_protocol_translation_core` holds the cursor and its tests in `tests/it/cursor.rs`.
+- The state stays published. RFD 62 changes the positional part, and the page of the subsystem on
+  the site does not describe the cursor yet.
 - The rules of the hop crates 777, 776 and 775 use the cursor and `Records::rewrite`. The change
   deleted the eager helpers, the two `rewrite` helpers and the splice type of the core.
 - In each hop crate, a type `Splice` over the cursor implements the sink of the item stack walker
@@ -125,7 +127,7 @@ The agent changed the interface before the build. The maintainer merged the resu
 1. `put_encoded` replaces the separate writes of a var-int and of an encoded value.
 2. `Records::packet` gives its closure a cursor over an empty input.
 3. The var-int writer is private to the cursor module.
-4. The method that gave the bytes since a position is removed. No rule needs it.
+4. The method that gave the bytes since a position goes away. No rule needs it.
 5. `entry` is a free function, not a method.
 6. `read_array` is public beside `read_var_int`, `take` and `read_i32`.
 7. The cursor keeps `length`, `discard`, `remove_marker` and `written_since`.
