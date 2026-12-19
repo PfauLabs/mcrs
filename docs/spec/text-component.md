@@ -1196,7 +1196,8 @@ This document does not state these subjects:
 - Rendering: fonts, glyphs, the width of a text, the shadow, the layout of a place and the order of
   the characters of a right-to-left line. A document for the client states them.
 - The resolve step of the server, which replaces a `score`, `selector` or `nbt` content before the
-  server sends a text. A document for commands states it, with its limits on depth and on count.
+  server sends a text. `command-tellraw.md`, section 3, states it, with its limits on depth and
+  on count.
 - The language tables, the names of the key mappings and their default keys.
 - The input of the legacy format codes of the section sign. A reader keeps the section sign as a
   character of the literal (TXT-CNT-001). TXT-DSP-015 and TXT-DSP-016 state what the client draws.

@@ -1,0 +1,93 @@
+{
+  "target": {
+    "operators": [
+      "tlgmprobe"
+    ],
+    "operator_levels": {
+      "tlgmprobe": 2
+    }
+  },
+  "observe": {
+    "commands": [
+      "tellraw"
+    ],
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-tlgmprobe",
+      "join": "tlgmprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "kill @e[type=!player]",
+          "scoreboard objectives add tl_r dummy",
+          "scoreboard players set tlgmprobe tl_r 5",
+          "scoreboard objectives modify tl_r numberformat styled {color:\"red\"}",
+          "data modify storage mcrs:tl v set value {a:1,b:\"x\"}",
+          "data modify storage mcrs:tl l set value [{text:\"p\"},{text:\"q\"}]",
+          "summon minecraft:marker 0 -60 0",
+          "summon minecraft:marker 0 -60 0"
+        ]
+      }
+    },
+    {
+      "id": "depth-100",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{selector:\"@s\"}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}"
+      }
+    },
+    {
+      "id": "depth-101",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{text:\"\",extra:[{selector:\"@s\"}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}]}"
+      }
+    },
+    {
+      "id": "hover-show-text",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {text:\"h\",hover_event:{action:\"show_text\",value:{selector:\"@s\"}}}"
+      }
+    },
+    {
+      "id": "nbt-plain",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {nbt:\"v\",storage:\"mcrs:tl\",plain:true}"
+      }
+    },
+    {
+      "id": "nbt-interpret-list",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {nbt:\"l[]\",storage:\"mcrs:tl\",interpret:true}"
+      }
+    },
+    {
+      "id": "selector-default-separator",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {selector:\"@e[type=minecraft:marker]\"}"
+      }
+    },
+    {
+      "id": "score-number-format",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {score:{name:\"@s\",objective:\"tl_r\"}}"
+      }
+    },
+    {
+      "id": "nbt-entity-many",
+      "command": {
+        "client": "tlgmprobe",
+        "line": "tellraw @s {nbt:\"Pos[0]\",entity:\"@e[type=minecraft:marker]\"}"
+      }
+    }
+  ]
+}
