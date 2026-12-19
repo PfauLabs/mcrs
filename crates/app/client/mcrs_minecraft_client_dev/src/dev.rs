@@ -109,6 +109,7 @@ impl Plugin for DevPlugin {
             .add_systems(
                 Update,
                 receive_column_traces
+                    .after(ClientTerrainSet::Settle)
                     .before(record_traces)
                     .run_if(column_traces_received),
             )

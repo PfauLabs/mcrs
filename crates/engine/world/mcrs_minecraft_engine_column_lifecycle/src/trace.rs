@@ -114,6 +114,7 @@ pub enum ColumnTracing {
 }
 
 const CAPACITY: usize = 1 << 16;
+const PENDING_BATCHES: usize = 1 << 10;
 
 #[derive(Default)]
 pub struct ColumnTraces(FxHashMap<ColumnPos, Trace>);
@@ -183,7 +184,7 @@ pub struct ColumnTraceLog {
 
 impl Default for ColumnTraceLog {
     fn default() -> Self {
-        let (sender, receiver) = flume::unbounded();
+        let (sender, receiver) = flume::bounded(PENDING_BATCHES);
         Self { sender, receiver }
     }
 }
@@ -220,7 +221,7 @@ pub struct ColumnTraceSender(flume::Sender<DimensionTraces>);
 
 impl ColumnTraceSender {
     pub fn send(&self, dimension: &str, events: Vec<TraceEvent>) {
-        let _ = self.0.send(DimensionTraces {
+        let _ = self.0.try_send(DimensionTraces {
             dimension: dimension.to_owned(),
             events,
         });
@@ -232,7 +233,7 @@ pub struct ColumnTraceReceiver(flume::Receiver<DimensionTraces>);
 
 #[must_use]
 pub fn column_trace_channel() -> (ColumnTraceSender, ColumnTraceReceiver) {
-    let (sender, receiver) = flume::unbounded();
+    let (sender, receiver) = flume::bounded(PENDING_BATCHES);
     (ColumnTraceSender(sender), ColumnTraceReceiver(receiver))
 }
 
