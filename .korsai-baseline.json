@@ -93,11 +93,6 @@
     },
     {
       "rule": "dependency-for-one-item",
-      "key": "mcrs_minecraft_engine_block -> mcrs_minecraft_engine_column_lifecycle",
-      "fingerprint": "d6f2f0192c002e26"
-    },
-    {
-      "rule": "dependency-for-one-item",
       "key": "mcrs_minecraft_engine_block -> mcrs_minecraft_engine_player",
       "fingerprint": "e0a1a34b1a85ac52"
     },
