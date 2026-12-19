@@ -2,13 +2,13 @@ use alloc::vec::Vec;
 use bevy_ecs::change_detection::{DetectChanges, DetectChangesMut, Ref};
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter};
+use bevy_ecs::message::{Message, MessageReader, MessageWriter};
 use bevy_ecs::query::{Has, With};
 use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::{Health, HealthRequest, RespawnRequest};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
-use mcrs_minecraft_engine_dimension::{RunningDimension, RunningDimensions};
+use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_player::HiddenPlayer;
 use mcrs_minecraft_engine_player_flow::max_health;
@@ -27,6 +27,9 @@ use crate::send_health::SentHealth;
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
 pub(crate) struct HiddenForRespawn;
+
+#[derive(Message, Clone, Copy, Debug)]
+pub(crate) struct RespawnedInPlace(PlayerSession);
 
 type RespawnedPlayer<'a> = (
     &'a Health,
@@ -56,6 +59,7 @@ pub(crate) fn respawn_players(
     mut changes: MessageWriter<ChangeDimensionRequest>,
     mut health: MessageWriter<HealthRequest>,
     mut placements: MessageWriter<PlayerRequest>,
+    mut respawned_in_place: MessageWriter<RespawnedInPlace>,
     mut commands: Commands,
     mut batch: Local<Vec<RespawnRequest>>,
 ) {
@@ -126,11 +130,20 @@ pub(crate) fn respawn_players(
             });
             continue;
         }
-        packets.write_batch(enter_packets(session, dimension, game_mode));
+        packets.write(mcrs_minecraft_engine_bus::to(
+            session,
+            respawn_packet(
+                dimension.dimension_type,
+                dimension.key.clone(),
+                game_mode.0,
+                KeptPlayerData::Nothing,
+            ),
+        ));
         placements.write(PlayerRequest::place(
             request.player,
             Arrival::absolute(request.transform),
         ));
+        respawned_in_place.write(RespawnedInPlace(session));
         let mut player = commands.entity(request.player);
         player.remove::<SentHealth>();
         if hidden {
@@ -141,28 +154,18 @@ pub(crate) fn respawn_players(
     }
 }
 
-fn enter_packets(
-    session: PlayerSession,
-    dimension: &RunningDimension,
-    game_mode: &PlayerGameMode,
-) -> [OutboundPlayerPacket; 2] {
-    [
-        mcrs_minecraft_engine_bus::to(
-            session,
-            respawn_packet(
-                dimension.dimension_type,
-                dimension.key.clone(),
-                game_mode.0,
-                KeptPlayerData::Nothing,
-            ),
-        ),
+pub(crate) fn start_level_load(
+    mut respawned: MessageReader<RespawnedInPlace>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    packets.write_batch(respawned.read().map(|&RespawnedInPlace(session)| {
         mcrs_minecraft_engine_bus::to(
             session,
             PacketPayload::GameEvent(ClientboundGameEvent {
                 game_event: GameEventKind::LevelChunksLoadStart,
             }),
-        ),
-    ]
+        )
+    }));
 }
 
 fn reset_file_state(state: &mut PlayerFileState) {

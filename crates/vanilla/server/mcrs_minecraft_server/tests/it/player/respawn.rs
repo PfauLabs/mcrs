@@ -2,7 +2,7 @@ use std::path::Path;
 
 use bevy_app::Last;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::MessageReader;
+use bevy_ecs::message::{MessageReader, Messages};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_bus::{BlockActionAck, PacketPayload};
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
 use mcrs_minecraft_engine_damage::RespawnRequest;
 use mcrs_minecraft_engine_dimension::GameRules;
-use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
 use mcrs_minecraft_engine_player_state::TeleportSync;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
@@ -20,6 +20,8 @@ use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot, SavedSp
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -27,6 +29,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundClientCommand, ServerboundMovePlayerPos,
     ServerboundPlayerCommand, ServerboundPlayerInput, ServerboundUseItemOn,
 };
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{PlayerDat, RespawnData};
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
@@ -817,4 +820,105 @@ fn the_load_window_after_a_respawn_ends_60_ticks_after_the_accepted_request() {
         rows.map(|(died_in, dying)| (died_in, dying, Some(60))),
         "PLD-DTH-003: a respawn in the same or in another dimension opens a fresh load window, and without player_loaded the window ends 60 ticks after the tick of the request"
     );
+}
+
+fn first_join() -> Vec<PacketPayload> {
+    let mut server = overworld_and_end();
+    load_stone_column(&mut server);
+    server.join(PLAYER, "player").1
+}
+
+fn respawn_in_the_same_dimension() -> Vec<PacketPayload> {
+    let mut server = overworld_and_end();
+    load_stone_column(&mut server);
+    let (anchor, _) = server.join(PLAYER, "player");
+    let session = server.session_of(anchor).unwrap();
+    server.queue(
+        anchor,
+        &ServerboundChatCommand {
+            command: Bounded("kill @s"),
+        },
+    );
+    let _ = server.ticks_all(2);
+    server.queue(
+        anchor,
+        &ServerboundClientCommand {
+            action: ClientCommandAction::PerformRespawn,
+        },
+    );
+    sent_to(session, server.ticks_all(2))
+}
+
+fn respawn_in_another_dimension() -> Vec<PacketPayload> {
+    let mut server = overworld_and_end();
+    load_stone_column(&mut server);
+    respawn_from_the_end(&mut server).1
+}
+
+fn dimension_change() -> Vec<PacketPayload> {
+    let mut server = overworld_and_end();
+    load_stone_column(&mut server);
+    let (anchor, _) = server.join(PLAYER, "player");
+    let session = server.session_of(anchor).unwrap();
+    let player = server.player(anchor);
+    let transform = *server.world().get::<Transform>(player).unwrap();
+    server
+        .world()
+        .resource_mut::<Messages<ChangeDimensionRequest>>()
+        .write(ChangeDimensionRequest {
+            player,
+            to: ResourceKeyBuf::from_location(
+                ResourceLocationBuf::read("minecraft:the_end").unwrap(),
+            ),
+            transform,
+        });
+    sent_to(session, server.ticks_all(2))
+}
+
+#[derive(Debug, PartialEq)]
+enum EnterStep {
+    Enter,
+    Position,
+    LoadStart,
+}
+
+fn enter_steps(sent: &[PacketPayload]) -> Vec<EnterStep> {
+    let mut steps = Vec::new();
+    for packet in sent {
+        let step = match packet {
+            PacketPayload::PlayerLogin(_) | PacketPayload::Respawn(_) => EnterStep::Enter,
+            PacketPayload::PlayerPosition(_) => EnterStep::Position,
+            PacketPayload::GameEvent(ClientboundGameEvent {
+                game_event: GameEventKind::LevelChunksLoadStart,
+            }) => EnterStep::LoadStart,
+            _ => continue,
+        };
+        if step == EnterStep::Enter || !steps.is_empty() {
+            steps.push(step);
+        }
+        if steps.len() == 3 {
+            break;
+        }
+    }
+    steps
+}
+
+#[test]
+fn the_position_packet_comes_between_the_enter_packet_and_the_wait_for_chunks() {
+    let cases: [(&str, fn() -> Vec<PacketPayload>); 4] = [
+        ("first join", first_join),
+        (
+            "respawn in the same dimension",
+            respawn_in_the_same_dimension,
+        ),
+        ("respawn in another dimension", respawn_in_another_dimension),
+        ("dimension change", dimension_change),
+    ];
+    for (name, run) in cases {
+        assert_eq!(
+            enter_steps(&run()),
+            [EnterStep::Enter, EnterStep::Position, EnterStep::LoadStart],
+            "{name}: MVC-PKT-013, PLD-NET-001 and DIM-CHG-003 send the position before the wait for chunks"
+        );
+    }
 }

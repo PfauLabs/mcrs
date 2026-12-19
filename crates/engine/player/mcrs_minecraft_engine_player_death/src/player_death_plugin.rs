@@ -1,6 +1,8 @@
 use crate::hide_dead_players::hide_dead_players;
 use crate::player_invulnerability::fill_player_invulnerability;
-use crate::respawn_players::{HiddenForRespawn, respawn_players, show_respawned_players};
+use crate::respawn_players::{
+    HiddenForRespawn, RespawnedInPlace, respawn_players, show_respawned_players, start_level_load,
+};
 use crate::send_health::send_health;
 use crate::send_kill::send_kill;
 use crate::signal_hits::signal_player_hits;
@@ -19,7 +21,7 @@ use mcrs_minecraft_engine_damage::{
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
 use mcrs_minecraft_engine_player::PoseSystems;
 use mcrs_minecraft_engine_player_flow::max_health;
-use mcrs_minecraft_engine_player_state::OwnAttributesSet;
+use mcrs_minecraft_engine_player_state::{OwnAttributesSet, PlayerMotionSet};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 
@@ -101,6 +103,14 @@ impl Plugin for PlayerDeathPlugin {
                 .in_set(TickSet::WorldWrite)
                 .after(DamageSet::PlayerCount)
                 .before(DamageSet::Requests),
+        );
+        app.add_message::<RespawnedInPlace>();
+        app.add_systems(
+            FixedUpdate,
+            start_level_load
+                .run_if(on_message::<RespawnedInPlace>)
+                .in_set(TickSet::WorldWrite)
+                .after(PlayerMotionSet::Requests),
         );
     }
 }
