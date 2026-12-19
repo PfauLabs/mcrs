@@ -218,7 +218,7 @@ fn items(
             stack::down(stacks, c)
         }),
         source::MERCHANT_OFFERS => out.rewrite(target::MERCHANT_OFFERS, body, |c| {
-            merchant_offers(rules, stacks, c)
+            merchant_offers(rules, stacks, c, &mut session.scratch)
         }),
         source::UPDATE_RECIPES => {
             out.rewrite(target::UPDATE_RECIPES, body, |c| recipes(rules, stacks, c))
@@ -482,15 +482,15 @@ pub fn merchant_offers(
     rules: &StackRules,
     stacks: &mut Stacks<'_>,
     c: &mut Cursor<'_, '_>,
+    scratch: &mut Vec<u8>,
 ) -> Result<(), TranslateError> {
-    let mut scratch = Vec::new();
     c.var_int()?;
     let offers = c.var_int()?;
     for _ in 0..offers {
-        cost(rules, stacks, c, &mut scratch)?;
+        cost(rules, stacks, c, scratch)?;
         (rules.stack)(stacks, c)?;
         if c.array::<1>()? != [0] {
-            cost(rules, stacks, c, &mut scratch)?;
+            cost(rules, stacks, c, scratch)?;
         }
         c.bytes(MERCHANT_OFFER_TAIL)?;
     }

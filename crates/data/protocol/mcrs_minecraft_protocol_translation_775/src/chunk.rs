@@ -1,19 +1,17 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::VarInt;
 
-use mcrs_minecraft_chunk::section::Blocks;
-use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer};
 use mcrs_minecraft_protocol::{Decode, VarLong};
 use mcrs_voxel::{LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v775 as target, v776 as source};
 use mcrs_minecraft_protocol_translation_core::{
-    Dimensions, HopContext, MALFORMED, Records, Remap, SessionState, TranslateError, copy_biomes,
-    map_section_updates, read_i32, read_var_int, take,
+    Dimensions, HopContext, MALFORMED, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
+    TranslateError, copy_biomes, map_block_states, map_section_updates, read_i32, read_var_int,
+    take,
 };
 
 use crate::block_entity;
-use crate::block_entity::SECTION_COUNTS_BYTES;
 use crate::data::SOURCE_ONLY_ENTITY_BLOCKS;
 
 const POSITION_BYTES: usize = 8;
@@ -114,16 +112,7 @@ fn sections(data: &[u8], out: &mut Vec<u8>, states: &Remap) -> Result<(), Transl
     let mut input = data;
     while !input.is_empty() {
         out.extend_from_slice(take(&mut input, SECTION_COUNTS_BYTES)?);
-        let container = WireContainer::read::<Blocks>(&mut input, DirectWidth::Declared)
-            .map_err(|_| MALFORMED)?;
-        container
-            .write_mapped(&mut *out, |id: u16| {
-                u16::try_from(states.map(u32::from(id))?).map_err(|_| TranslateError::Internal)
-            })
-            .map_err(|error| match error {
-                MapError::Map(error) => error,
-                MapError::Container(_) => TranslateError::Internal,
-            })?;
+        map_block_states(&mut input, out, states)?;
         copy_biomes(&mut input, out)?;
     }
     Ok(())

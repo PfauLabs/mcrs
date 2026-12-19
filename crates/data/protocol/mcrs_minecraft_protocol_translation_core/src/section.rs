@@ -1,12 +1,14 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_chunk::section::NoiseBiomes;
-use mcrs_minecraft_chunk::{DirectWidth, WireContainer};
+use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
+use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer};
 use mcrs_minecraft_protocol::{Decode, VarLong};
 
 use crate::cursor::Cursor;
 use crate::remap::Remap;
 use crate::translate_error::{MALFORMED, TranslateError};
+
+pub const SECTION_COUNTS_BYTES: usize = 4;
 
 const LOCAL_BITS: u32 = 12;
 
@@ -21,6 +23,20 @@ pub fn copy_biomes(input: &mut &[u8], out: &mut Vec<u8>) -> Result<(), Translate
             .ok_or(TranslateError::Internal)?,
     );
     Ok(())
+}
+
+pub fn map_block_states(
+    input: &mut &[u8],
+    out: &mut Vec<u8>,
+    states: &Remap,
+) -> Result<(), TranslateError> {
+    WireContainer::read::<Blocks>(input, DirectWidth::Declared)
+        .map_err(|_| MALFORMED)?
+        .write_mapped(out, |id| states.map_cell(id))
+        .map_err(|error| match error {
+            MapError::Map(error) => error,
+            MapError::Container(_) => TranslateError::Internal,
+        })
 }
 
 pub fn map_section_updates(c: &mut Cursor<'_, '_>, states: &Remap) -> Result<(), TranslateError> {

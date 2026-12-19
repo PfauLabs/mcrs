@@ -28,6 +28,13 @@ pub(crate) fn down(
         &mut session.counters.degraded,
     );
     let stacks = &mut stacks;
+    if id == source::MERCHANT_OFFERS {
+        let scratch = &mut session.scratch;
+        out.rewrite(target::MERCHANT_OFFERS, body, |c| {
+            merchant_offers(&RULES_775, stacks, c, scratch)
+        })?;
+        return Ok(true);
+    }
     let (packet, walk): (i32, StackWalk) = match id {
         source::SET_CURSOR_ITEM => (target::SET_CURSOR_ITEM, stack::down),
         source::SET_PLAYER_INVENTORY => (target::SET_PLAYER_INVENTORY, player_inventory),
@@ -38,9 +45,6 @@ pub(crate) fn down(
             container_content(&RULES_775, stacks, c)
         }),
         source::CONTAINER_SET_SLOT => (target::CONTAINER_SET_SLOT, container_slot),
-        source::MERCHANT_OFFERS => (target::MERCHANT_OFFERS, |stacks, c| {
-            merchant_offers(&RULES_775, stacks, c)
-        }),
         source::UPDATE_RECIPES => (target::UPDATE_RECIPES, |stacks, c| {
             recipes(&RULES_775, stacks, c)
         }),

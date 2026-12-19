@@ -180,3 +180,58 @@ fn a_warm_chat_that_names_hover_event_in_its_content_passes_without_allocating()
     run(&mut buf);
     assert_eq!(allocations() - before, 0);
 }
+
+#[test]
+fn a_warm_trade_list_with_a_required_component_translates_without_allocating() {
+    let id = |registry: &str, key: &str| crate::driver::id(777, registry, key);
+    let cost = [
+        var_int(id("minecraft:item", "minecraft:emerald")),
+        var_int(3),
+        var_int(1),
+        var_int(id("minecraft:data_component_type", "minecraft:custom_name")),
+        vec![8, 0, 4],
+        b"Coin".to_vec(),
+    ]
+    .concat();
+    let result = [
+        var_int(1),
+        var_int(id("minecraft:item", "minecraft:diamond")),
+        var_int(0),
+        var_int(0),
+    ]
+    .concat();
+    let body = [
+        var_int(2),
+        var_int(1),
+        cost,
+        result,
+        vec![0],
+        vec![0; 25],
+        vec![1, 0, 0, 1, 0],
+    ]
+    .concat();
+    let hop = HopContext::new(schema(777), schema(776)).unwrap();
+    let mut state = SessionState::new(Settings::default(), schema(777), schema(776)).unwrap();
+    let mut buf = Vec::new();
+    let mut run = |buf: &mut Vec<u8>| {
+        buf.clear();
+        let translated = down(
+            &hop,
+            &mut state,
+            Phase::Game,
+            Frame {
+                id: v777::play_clientbound::MERCHANT_OFFERS,
+                body: &body,
+            },
+            &mut Records { buf },
+        )
+        .unwrap();
+        assert_eq!(translated, Translated::Written);
+    };
+    run(&mut buf);
+    run(&mut buf);
+
+    let before = allocations();
+    run(&mut buf);
+    assert_eq!(allocations() - before, 0);
+}

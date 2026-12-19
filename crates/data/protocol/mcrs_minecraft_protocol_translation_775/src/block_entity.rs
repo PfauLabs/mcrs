@@ -9,8 +9,8 @@ use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 use mcrs_minecraft_protocol_translation_core::ids::v775;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Domain, HopContext, MALFORMED, Records, Registry, Remap, SessionState, TranslateError,
-    read_var_int, take,
+    Cursor, Domain, HopContext, MALFORMED, Records, Registry, Remap, SECTION_COUNTS_BYTES,
+    SessionState, TranslateError, read_var_int, take,
 };
 
 use crate::body;
@@ -18,8 +18,6 @@ use crate::data::BED_STATES;
 use crate::data::registry_ids::v775::block_entity_type;
 
 const BLOCK_ENTITY_TYPE: &str = "minecraft:block_entity_type";
-
-pub(crate) const SECTION_COUNTS_BYTES: usize = 4;
 
 const END_TAG: u8 = 0;
 

@@ -385,10 +385,28 @@ pub enum CloseClass {
     Internal,
 }
 
+#[non_exhaustive]
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
-#[error("the frame transform failed on packet {id}")]
+pub enum FaultKind {
+    #[error("the packet does not decode")]
+    Malformed,
+    #[error("no rule translates the packet")]
+    Unsupported,
+    #[error("an id has no target id")]
+    MissingMapping,
+    #[error("a budget is spent")]
+    Budget,
+    #[error("the packet is not valid in this state")]
+    InvalidState,
+    #[error("a translation table is broken")]
+    Internal,
+}
+
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]
+#[error("the frame transform failed on packet {id}: {kind}")]
 pub struct TransformFault {
     pub id: i32,
+    pub kind: FaultKind,
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Error)]

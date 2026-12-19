@@ -2,6 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_stack_wire::WireError;
+use mcrs_minecraft_protocol::frame::FaultKind;
 
 use crate::schema::Domain;
 
@@ -55,6 +56,19 @@ impl fmt::Display for TranslateError {
 }
 
 impl core::error::Error for TranslateError {}
+
+impl From<TranslateError> for FaultKind {
+    fn from(error: TranslateError) -> Self {
+        match error {
+            TranslateError::Malformed(_) => Self::Malformed,
+            TranslateError::Unsupported => Self::Unsupported,
+            TranslateError::MissingMapping { .. } => Self::MissingMapping,
+            TranslateError::Budget(_) => Self::Budget,
+            TranslateError::InvalidState => Self::InvalidState,
+            TranslateError::Internal => Self::Internal,
+        }
+    }
+}
 
 impl From<WireError> for TranslateError {
     fn from(error: WireError) -> Self {

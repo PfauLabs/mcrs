@@ -1,23 +1,21 @@
 use alloc::vec::Vec;
 use mcrs_minecraft_protocol::VarInt;
 
+use mcrs_minecraft_chunk::direct_bits;
 use mcrs_minecraft_chunk::section::{Blocks, SectionKind};
-use mcrs_minecraft_chunk::{DirectWidth, MapError, WireContainer, direct_bits};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::nbt::without_nbt_budget;
 
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Domain, HopContext, Malformed, Records, Remap, SessionState, TranslateError,
-    copy_biomes, take,
+    Cursor, Domain, HopContext, Malformed, Records, Remap, SECTION_COUNTS_BYTES, SessionState,
+    TranslateError, copy_biomes, map_block_states, take,
 };
 
 use crate::block_entity;
 
 const CELLS: usize = Blocks::ENTRY_COUNT;
-
-const SECTION_COUNTS_BYTES: usize = 4;
 
 const BLOCK_ENTITY_HEADER_BYTES: usize = 3;
 
@@ -121,20 +119,10 @@ fn block_states(
     width: u32,
 ) -> Result<(), TranslateError> {
     let declared = u32::from(*input.first().ok_or_else(malformed)?);
-    let map = |id: u16| -> Result<u16, TranslateError> {
-        u16::try_from(states.map(u32::from(id))?).map_err(|_| TranslateError::Internal)
-    };
     if declared > Blocks::MAX_INDIRECT_BITS {
-        return direct_block_states(input, out, declared, width, map);
+        return direct_block_states(input, out, declared, width, states);
     }
-    let container =
-        WireContainer::read::<Blocks>(input, DirectWidth::Declared).map_err(|_| malformed())?;
-    container
-        .write_mapped(out, map)
-        .map_err(|error| match error {
-            MapError::Map(error) => error,
-            MapError::Container(_) => TranslateError::Internal,
-        })
+    map_block_states(input, out, states)
 }
 
 fn direct_block_states(
@@ -142,7 +130,7 @@ fn direct_block_states(
     out: &mut Vec<u8>,
     declared: u32,
     width: u32,
-    map: impl Fn(u16) -> Result<u16, TranslateError>,
+    states: &Remap,
 ) -> Result<(), TranslateError> {
     if declared > MAX_DIRECT_BITS {
         return Err(malformed());
@@ -173,7 +161,7 @@ fn direct_block_states(
         let id = u16::try_from((u64::from_be_bytes(*word) >> shift) & mask)
             .map_err(|_| TranslateError::Internal)?;
         let slot_shift = u32::try_from(slot).map_err(|_| TranslateError::Internal)? * width;
-        packed |= u64::from(map(id)?) << slot_shift;
+        packed |= u64::from(states.map_cell(id)?) << slot_shift;
         slot += 1;
         if slot == target_per_long || cell + 1 == CELLS {
             out.extend_from_slice(&packed.to_be_bytes());
