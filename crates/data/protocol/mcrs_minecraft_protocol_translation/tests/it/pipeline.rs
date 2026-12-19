@@ -17,6 +17,17 @@ pub fn var_int(value: i32) -> Vec<u8> {
     out
 }
 
+pub fn registry_id(protocol: i32, registry: &str, key: &str) -> i32 {
+    let path = format!(
+        "{}/assets/mcrs/protocol_translation/{protocol}/registries.json",
+        env!("MCRS_WORKSPACE_ROOT")
+    );
+    let registries: std::collections::BTreeMap<String, Vec<String>> =
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let at = registries[registry].iter().position(|other| other == key);
+    i32::try_from(at.unwrap()).unwrap()
+}
+
 pub fn packet(id: i32, body: &[u8]) -> Vec<u8> {
     [var_int(id), body.to_vec()].concat()
 }

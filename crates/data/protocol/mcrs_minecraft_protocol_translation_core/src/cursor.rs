@@ -15,11 +15,10 @@ use crate::remap::Remap;
 use crate::remap::Remaps;
 use crate::schema::Domain;
 use crate::schema::Registry;
+use crate::sound_holder::sound_holder;
 use crate::translate_error::MALFORMED;
 use crate::translate_error::Malformed;
 use crate::translate_error::TranslateError;
-
-const INTENTIONALLY_EMPTY: &str = "minecraft:intentionally_empty";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct At(usize);
@@ -222,8 +221,8 @@ impl<'a, 'o> Cursor<'a, 'o> {
     }
 
     pub fn put_sound_holder(&mut self, remap: &Remap, id: u32) -> Result<(), TranslateError> {
-        self.flush();
-        sound_holder(remap, id, self.out)
+        let holder = sound_holder(remap, id)?;
+        self.put_encoded(&holder)
     }
 
     #[must_use]
@@ -302,35 +301,6 @@ pub fn take<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], TranslateE
     Ok(head)
 }
 
-fn sound_holder(remap: &Remap, id: u32, out: &mut Vec<u8>) -> Result<(), TranslateError> {
-    if let Some(target) = remap.get(id) {
-        let holder = target
-            .checked_add(1)
-            .and_then(|holder| i32::try_from(holder).ok())
-            .ok_or(TranslateError::Internal)?;
-        return write_var_int(out, holder);
-    }
-    let key = if remap.from() > remap.to() {
-        remap.to().source_only_sound(id)
-    } else {
-        older_only_sound(remap, id)
-    };
-    let key = key.ok_or(TranslateError::MissingMapping {
-        domain: remap.domain(),
-        id,
-    })?;
-    out.push(0);
-    key.encode(&mut *out)
-        .map_err(|_| TranslateError::Internal)?;
-    out.push(u8::from(false));
-    Ok(())
-}
-
-fn older_only_sound(remap: &Remap, id: u32) -> Option<&'static str> {
-    let empty = remap.from().empty_sound();
-    (empty == Some(id)).then_some(INTENTIONALLY_EMPTY)
-}
-
 fn move_tail(
     out: &mut Vec<u8>,
     at: usize,
@@ -401,7 +371,10 @@ fn replace<'a, 'o>(
     write(cursor)
 }
 
-fn table_remap(remaps: &Remaps, table: NameTable) -> Result<Option<Remap>, TranslateError> {
+pub(crate) fn table_remap(
+    remaps: &Remaps,
+    table: NameTable,
+) -> Result<Option<Remap>, TranslateError> {
     let known = match table {
         NameTable::Item => Some(remaps.item),
         NameTable::Block => Some(remaps.block),
@@ -430,13 +403,13 @@ fn table_remap(remaps: &Remaps, table: NameTable) -> Result<Option<Remap>, Trans
     }
 }
 
-fn wire_id(form: IdForm, target: u32) -> Option<u32> {
+pub(crate) fn wire_id(form: IdForm, target: u32) -> Option<u32> {
     match form {
         IdForm::Plain => Some(target),
         IdForm::Holder => target.checked_add(1),
     }
 }
 
-const fn stack_malformed() -> TranslateError {
+pub(crate) const fn stack_malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }

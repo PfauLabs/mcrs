@@ -6,9 +6,9 @@ use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    BudgetKind, Cursor, Domain, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
+    BudgetKind, Cursor, Domain, Editor, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
     SessionState, TextPacket, TranslateError, map_section_updates, read_array, read_i32,
-    read_var_int,
+    read_var_int, sound_holder,
 };
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
@@ -85,8 +85,8 @@ pub(crate) fn down(
         source::EXPLODE => {
             let (play_sound, body) = body.split_last().ok_or(MALFORMED)?;
             let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
-            out.rewrite(target::EXPLODE, body, |c| {
-                explosion(hop, &mut stacks, *play_sound, c)
+            out.edit(&mut session.edits, target::EXPLODE, body, |e| {
+                explosion(hop, &mut stacks, *play_sound, e)
             })
             .map(|()| true)
         }
@@ -362,29 +362,27 @@ fn explosion(
     hop: &HopContext,
     stacks: &mut Stacks<'_>,
     play_sound: u8,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    c.bytes(32)?;
-    if c.array::<1>()? != [0] {
-        c.bytes(24)?;
+    e.bytes(32)?;
+    if e.read::<u8>()?.value() != &0 {
+        e.bytes(24)?;
     }
-    particle::particle(stacks, c)?;
-    let sound_at = c.mark();
-    map_sound(c, &hop.down.sound_event)?;
+    particle::edit_particle(stacks, e)?;
+    let sound = e.span(|e| edit_sound(e, &hop.down.sound_event))?;
     if play_sound == 0 {
         let empty = hop.older.empty_sound().ok_or(TranslateError::Internal)?;
         let holder =
             i32::try_from(empty.saturating_add(1)).map_err(|_| TranslateError::Internal)?;
-        c.discard(sound_at)?;
-        c.put_encoded(&VarInt(holder))?;
+        e.replace(&sound, &VarInt(holder))?;
     }
-    let block_particles = c.var_int()?;
+    let block_particles = e.read::<VarInt>()?.value().0;
     for _ in 0..block_particles {
-        particle::particle(stacks, c)?;
-        c.bytes(8)?;
-        c.var_int()?;
+        particle::edit_particle(stacks, e)?;
+        e.bytes(8)?;
+        e.read::<VarInt>()?;
     }
-    if !c.rest().is_empty() {
+    if !e.rest().is_empty() {
         return Err(MALFORMED);
     }
     Ok(())
@@ -741,6 +739,20 @@ fn map_item_data(
     })?;
     session.count_degraded(degraded);
     Ok(true)
+}
+
+fn edit_sound(e: &mut Editor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {
+    let holder = e.read::<VarInt>()?;
+    if holder.value().0 == 0 {
+        let length = e.length()?;
+        e.bytes(*length.value())?;
+        if e.read::<u8>()?.value() != &0 {
+            e.bytes(4)?;
+        }
+        return Ok(());
+    }
+    let id = u32::try_from(holder.value().0.wrapping_sub(1)).map_err(|_| MALFORMED)?;
+    e.replace(&holder, &sound_holder(remap, id)?)
 }
 
 pub fn map_sound(c: &mut Cursor<'_, '_>, remap: &Remap) -> Result<(), TranslateError> {

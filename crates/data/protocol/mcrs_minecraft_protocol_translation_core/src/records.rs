@@ -1,8 +1,11 @@
 use alloc::vec::Vec;
 
+use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::VarInt;
 
 use crate::cursor::Cursor;
+use crate::editor::Editor;
+use crate::editor::Edits;
 use crate::translate_error::{Malformed, TranslateError};
 
 const LENGTH: usize = 4;
@@ -42,6 +45,39 @@ impl Records<'_> {
             cursor.finish();
             Ok(())
         })
+    }
+
+    pub fn edit(
+        &mut self,
+        edits: &mut Edits,
+        id: i32,
+        body: &[u8],
+        rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
+        let start = self.buf.len();
+        let written = self.edited(start, edits, id, body, rule);
+        if written.is_err() {
+            self.buf.truncate(start);
+        }
+        written
+    }
+
+    fn edited(
+        &mut self,
+        start: usize,
+        edits: &mut Edits,
+        id: i32,
+        body: &[u8],
+        rule: impl FnOnce(&mut Editor<'_, '_>) -> Result<(), TranslateError>,
+    ) -> Result<(), TranslateError> {
+        self.buf.extend_from_slice(&[0; LENGTH]);
+        VarInt(id)
+            .encode(&mut *self.buf)
+            .map_err(|_| TranslateError::Internal)?;
+        let mut editor = Editor::new(body, edits);
+        rule(&mut editor)?;
+        editor.finish(self.buf)?;
+        self.seal(start)
     }
 
     pub fn copy(&mut self, id: i32, body: &[u8]) -> Result<(), TranslateError> {

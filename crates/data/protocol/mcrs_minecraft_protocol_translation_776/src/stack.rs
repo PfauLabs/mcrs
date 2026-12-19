@@ -46,23 +46,23 @@ use crate::default_patch::DefaultPatch;
 use crate::default_patch::Defaults;
 use crate::default_patch::RemovedDefault;
 
-const STACK_COMPONENTS_LEVEL: u32 = 2;
+pub(crate) const STACK_COMPONENTS_LEVEL: u32 = 2;
 const POTION_COMPOUND_TAG: u8 = 10;
 const NBT_END: u8 = 0;
-const NBT_COMPOUND: u8 = 10;
+pub(crate) const NBT_COMPOUND: u8 = 10;
 const NBT_STRING: u8 = 8;
 const NBT_LIST: u8 = 9;
 const POTIONS: &[u8] = b"potions";
 const EFFECTS: &[u8] = b"effects";
 const POT_SIDES: usize = 4;
-const MIN_USE_SECONDS: f32 = 0.05;
+pub(crate) const MIN_USE_SECONDS: f32 = 0.05;
 const TRIM_PALETTE_PREFIX: &str = "minecraft:trim/";
-const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
+pub(crate) const DARKER_TRIM_ASSETS: [&str; 5] = ["iron", "netherite", "copper", "gold", "diamond"];
 
 pub struct Stacks<'s> {
-    remaps: &'s Remaps,
-    holders: &'s [HolderId],
-    dropped: &'s mut u64,
+    pub(crate) remaps: &'s Remaps,
+    pub(crate) holders: &'s [HolderId],
+    pub(crate) dropped: &'s mut u64,
 }
 
 impl<'s> Stacks<'s> {
@@ -253,7 +253,7 @@ pub struct StackSplice<'c, 'a, 'o> {
     table: &'static [DefaultPatch],
     source: &'a [u8],
     item: Option<u32>,
-    defaults: Defaults,
+    defaults: Defaults<Mark>,
 }
 
 impl<'c, 'a, 'o> StackSplice<'c, 'a, 'o> {
@@ -507,13 +507,13 @@ impl<'c, 'a, 'o> StackSplice<'c, 'a, 'o> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Hop {
+pub(crate) enum Hop {
     Down,
     Up,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Special {
+pub(crate) enum Special {
     PotDecorations,
     Trim,
     Instrument,
@@ -523,7 +523,7 @@ enum Special {
     Holder,
 }
 
-const HOLDERS: [u16; 5] = [
+pub(crate) const HOLDERS: [u16; 5] = [
     newer::data_component_type::BUNDLE_CONTENTS,
     newer::data_component_type::CONTAINER,
     newer::data_component_type::CHARGED_PROJECTILES,
@@ -596,48 +596,7 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
     }
 
     fn special(&self, component: ComponentType) -> Option<Special> {
-        let (pots, trim, instrument, nbt) = match self.hop {
-            Hop::Down => (
-                newer::data_component_type::POT_DECORATIONS,
-                newer::data_component_type::TRIM,
-                newer::data_component_type::INSTRUMENT,
-                [
-                    newer::data_component_type::ENTITY_DATA,
-                    newer::data_component_type::BUCKET_ENTITY_DATA,
-                    newer::data_component_type::BLOCK_ENTITY_DATA,
-                ],
-            ),
-            Hop::Up => (
-                older::data_component_type::POT_DECORATIONS,
-                older::data_component_type::TRIM,
-                older::data_component_type::INSTRUMENT,
-                [
-                    older::data_component_type::ENTITY_DATA,
-                    older::data_component_type::BUCKET_ENTITY_DATA,
-                    older::data_component_type::BLOCK_ENTITY_DATA,
-                ],
-            ),
-        };
-        let id = component.0;
-        if self.hop == Hop::Down && id == newer::data_component_type::MAP_DECORATIONS {
-            Some(Special::MapDecorations)
-        } else if self.hop == Hop::Down && HOLDERS.contains(&id) {
-            Some(Special::Holder)
-        } else if nbt.contains(&id) {
-            Some(Special::NbtData)
-        } else if id == pots {
-            Some(Special::PotDecorations)
-        } else if id == trim {
-            Some(Special::Trim)
-        } else if id == instrument {
-            Some(Special::Instrument)
-        } else if id == older::data_component_type::CONSUMABLE
-            || id == older::data_component_type::DEATH_PROTECTION
-        {
-            Some(Special::ConsumeEffects)
-        } else {
-            None
-        }
+        special(self.hop, component)
     }
 
     fn pots_down(
@@ -957,7 +916,52 @@ impl<'s, 'c, 'a, 'o> Splice<'s, 'c, 'a, 'o> {
     }
 }
 
-fn effect_cases<'t>(walk: WireCheck<'t>, field: &Field) -> Option<&'t [NodeId]> {
+pub(crate) fn special(hop: Hop, component: ComponentType) -> Option<Special> {
+    let (pots, trim, instrument, nbt) = match hop {
+        Hop::Down => (
+            newer::data_component_type::POT_DECORATIONS,
+            newer::data_component_type::TRIM,
+            newer::data_component_type::INSTRUMENT,
+            [
+                newer::data_component_type::ENTITY_DATA,
+                newer::data_component_type::BUCKET_ENTITY_DATA,
+                newer::data_component_type::BLOCK_ENTITY_DATA,
+            ],
+        ),
+        Hop::Up => (
+            older::data_component_type::POT_DECORATIONS,
+            older::data_component_type::TRIM,
+            older::data_component_type::INSTRUMENT,
+            [
+                older::data_component_type::ENTITY_DATA,
+                older::data_component_type::BUCKET_ENTITY_DATA,
+                older::data_component_type::BLOCK_ENTITY_DATA,
+            ],
+        ),
+    };
+    let id = component.0;
+    if hop == Hop::Down && id == newer::data_component_type::MAP_DECORATIONS {
+        Some(Special::MapDecorations)
+    } else if hop == Hop::Down && HOLDERS.contains(&id) {
+        Some(Special::Holder)
+    } else if nbt.contains(&id) {
+        Some(Special::NbtData)
+    } else if id == pots {
+        Some(Special::PotDecorations)
+    } else if id == trim {
+        Some(Special::Trim)
+    } else if id == instrument {
+        Some(Special::Instrument)
+    } else if id == older::data_component_type::CONSUMABLE
+        || id == older::data_component_type::DEATH_PROTECTION
+    {
+        Some(Special::ConsumeEffects)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn effect_cases<'t>(walk: WireCheck<'t>, field: &Field) -> Option<&'t [NodeId]> {
     let Some(Shape::List { item, .. }) = walk.node(field.shape) else {
         return None;
     };
@@ -975,11 +979,11 @@ fn effect_cases<'t>(walk: WireCheck<'t>, field: &Field) -> Option<&'t [NodeId]> 
     }
 }
 
-fn is_teleport(fields: &[Field]) -> bool {
+pub(crate) fn is_teleport(fields: &[Field]) -> bool {
     fields.iter().any(|field| field.name == "diameter")
 }
 
-fn plain_side(mut side: &[u8]) -> Result<bool, TranslateError> {
+pub(crate) fn plain_side(mut side: &[u8]) -> Result<bool, TranslateError> {
     stack_var_int(&mut side)?;
     let count = stack_var_int(&mut side)?;
     let added = stack_var_int(&mut side)?;
@@ -987,12 +991,12 @@ fn plain_side(mut side: &[u8]) -> Result<bool, TranslateError> {
     Ok(count == 1 && added == 0 && removed == 0)
 }
 
-struct PotionPredicate<'s> {
-    potions: Option<(u8, &'s [u8])>,
-    effects: bool,
+pub(crate) struct PotionPredicate<'s> {
+    pub(crate) potions: Option<(u8, &'s [u8])>,
+    pub(crate) effects: bool,
 }
 
-fn potions(span: &[u8]) -> Result<PotionPredicate<'_>, ()> {
+pub(crate) fn potions(span: &[u8]) -> Result<PotionPredicate<'_>, ()> {
     let mut rest = match span.split_first() {
         Some((&POTION_COMPOUND_TAG, rest)) => rest,
         _ => return Err(()),
@@ -1216,15 +1220,15 @@ impl<'a> WireSink<'a> for Splice<'_, '_, 'a, '_> {
     }
 }
 
-fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
+pub(crate) fn holder_count(input: &mut &[u8]) -> Result<u32, ShapeError> {
     let count = read_var_int(input).map_err(|_| ShapeError::Malformed)?;
     u32::try_from(count).map_err(|_| ShapeError::Malformed)
 }
 
-fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
+pub(crate) fn stack_var_int(input: &mut &[u8]) -> Result<i32, TranslateError> {
     read_var_int(input).map_err(|_| malformed())
 }
 
-const fn malformed() -> TranslateError {
+pub(crate) const fn malformed() -> TranslateError {
     TranslateError::Malformed(Malformed::Stack)
 }

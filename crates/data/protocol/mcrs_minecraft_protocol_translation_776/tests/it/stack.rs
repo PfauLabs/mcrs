@@ -8,7 +8,10 @@ use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
 use mcrs_minecraft_protocol_translation_776::stack;
 use mcrs_minecraft_protocol_translation_776::stack::Stacks;
-use mcrs_minecraft_protocol_translation_core::{Cursor, HopContext, Schema, TranslateError};
+use mcrs_minecraft_protocol_translation_776::stack_edit;
+use mcrs_minecraft_protocol_translation_core::{
+    Cursor, Edits, HopContext, Records, Schema, TranslateError,
+};
 
 use crate::driver::id;
 
@@ -50,6 +53,17 @@ fn stack_of(item: i32, added: &[(u16, Vec<u8>)], removed: &[u16]) -> Vec<u8> {
     out
 }
 
+fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
+    let mut dropped = 0;
+    let mut out = Vec::new();
+    Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
+        stack_edit::down(&mut Stacks::new(&hop.down, &[], &mut dropped), e)?;
+        assert!(e.rest().is_empty());
+        Ok(())
+    })?;
+    Ok((out.split_off(5), dropped))
+}
+
 fn counted(input: &[u8]) -> (Vec<u8>, u64) {
     let hop = hop();
     let mut dropped = 0;
@@ -59,6 +73,7 @@ fn counted(input: &[u8]) -> (Vec<u8>, u64) {
     stack::down(&mut stacks, &mut cursor).unwrap();
     cursor.mark();
     assert!(cursor.rest().is_empty());
+    assert_eq!(edited(&hop, input), Ok((out.clone(), dropped)));
     (out, dropped)
 }
 
@@ -1221,11 +1236,16 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
             Ok(()) => {
                 cursor.mark();
                 assert!(cursor.rest().is_empty());
+                assert_eq!(edited(&hop, source).map(|(out, _)| out), Ok(out.clone()));
                 rewritten.push(out);
             }
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());
                 assert!(out.is_empty());
+                assert!(matches!(
+                    edited(&hop, source),
+                    Err(TranslateError::MissingMapping { .. })
+                ));
                 unmapped += 1;
             }
             Err(error) => panic!("{error:?}"),

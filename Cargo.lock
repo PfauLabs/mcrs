@@ -10523,6 +10523,7 @@ dependencies = [
  "mcrs_minecraft_protocol_layout",
  "mcrs_minecraft_text",
  "mcrs_test_alloc",
+ "proptest",
  "serde",
  "serde_json",
 ]

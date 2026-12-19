@@ -6,7 +6,7 @@
 - Amends: RFD 61. This RFD replaces the positional part of the cursor of RFD 61.
 
 This RFD changes the public interface of `Cursor` in `mcrs_minecraft_protocol_translation_core`. A
-hop rule reads a field, gets a `Field`, and decides what happens to it: keep, replace or remove. The
+hop rule reads a field, gets a `Part`, and decides what happens to it: keep, replace or remove. The
 rule can also insert a value. The cursor stores each decision as an edit in input coordinates.
 `finish` applies all edits in one forward pass. The rule never sees an output position. Read it
 before you write the first rule of a hop below 775, or before you change the cursor.
@@ -21,7 +21,8 @@ The maintainer decided these points:
 - The chain runner moves from the top crate to the core. This RFD does not describe that move. A
   later section or RFD describes it.
 
-The text marks each other choice as "proposed". Nothing of this RFD is built.
+The text marks each other choice as "proposed". Steps 1 and 2 of the migration are built.
+Amendment 1 gives the names and the changes of that build.
 
 ## Problem
 
@@ -54,7 +55,7 @@ Each statement says how it is known.
 
 ### Interface (proposed)
 
-`Field<'a, T>` holds the decoded value, the bytes of the field and the range of edits that a
+`Part<'a, T>` holds the decoded value, the bytes of the field and the range of edits that a
 sub-rule added inside it.
 
 - `read::<T>` decodes one value with the `Decode` of the wire crate and returns its field. The bound
@@ -65,7 +66,7 @@ sub-rule added inside it.
 - `read_to` moves the read position to a suffix and returns the field of the bytes between.
 - `span` runs a sub-rule and returns the field of all bytes that the sub-rule read.
 - `replace`, `remove` and `insert` add an edit.
-- `check` adds a check of the output bytes of a field. `finish` runs it.
+- `check` adds a check of the output bytes of a field. `finish` runs it. It is not built yet.
 - `map_var_int` reads a var-int, maps it, and replaces it only when the target id differs.
 - `stash` and `settle` keep their meaning from RFD 61.
 
@@ -105,8 +106,8 @@ field.
 
 ## Allocation (proposed)
 
-The cursor owns no buffer. `Records` owns two buffers and lends them to each cursor: the edit list
-and the replacement buffer. `Records::rewrite` clears both before each body. `finish` sorts the
+The editor owns no buffer. `SessionState` owns two buffers, and `Records::edit` lends them to each
+editor: the edit list and the replacement buffer. `Editor::new` clears both before each body. `finish` sorts the
 edit list in place, which does not allocate. The sort key holds the index in which the rule added
 each edit, so inserts at one offset keep their order. The full key, with the rule for inserts at
 the ends of a replaced field, is part of step 2. Then `finish` walks the input once.
@@ -142,12 +143,12 @@ input, the scratch buffer rule, the allocation rule and the error model.
 
 ## Migration (proposed)
 
-Each step is one pull request. Each step keeps the tests of the core, 775, 776, 777 and the top
-crate green. A positional write goes to the output at once, and an edit goes to the output at
+The whole migration is one pull request, and each step is one commit. Each commit keeps the tests
+of the core, 775, 776, 777 and the top crate green. A positional write goes to the output at once, and an edit goes to the output at
 `finish`. So one body cannot use both. A step converts each function that a converted body calls.
 
 1. **Wire crate.** Add a borrowed NBT type with `Decode<'a>`.
-2. **Two hard rules first.** Add `Field`, the methods above and the two buffers. Convert the
+2. **Two hard rules first.** Add `Part`, the methods above and the two buffers. Convert the
    explosion and the default patch of 776, with their call tree. The gates: the same bytes as
    before, a property test against the positional cursor, and zero allocations in the warm test. If
    a gate fails, the work stops and goes to the maintainer.
@@ -209,6 +210,35 @@ would add about 150 call sites for a second conversion.
   a rule no longer orders its patches.
 - A replacement goes to the output in two copies. It stands until the measurement of the chunk rule
   in step 4.
+
+## Amendment 1
+
+The agent built steps 1 and 2 with these changes. The maintainer decided points 1, 2 and 6.
+
+1. **One pull request.** The migration is one pull request, and each step is one commit.
+2. **Names.** The field editor is the public type `Editor`, beside `Cursor`. A field is `Part`,
+   because the hop crates also import the `Field` of `mcrs_minecraft_item_shape`. The two buffers
+   are the public type `Edits`. A body uses `Editor` or `Cursor`, never both. `Cursor` goes away in
+   step 5. This answers open questions 2 and 4.
+3. **Buffers.** `SessionState` owns the `Edits`, not `Records`. `Records::edit` borrows them for one
+   body, and `Editor::new` clears them. So each literal of `Records` stays valid.
+4. **Walker tokens.** `between(at, rest)` returns the field between two suffixes of the input. The
+   item stack walker gives its tokens as suffixes, so its sink adds edits without a move of the
+   read position. `read_to` moves the read position after the walk.
+5. **Not built.** `check` and the second source of open question 1 are not built. Steps 1 and 2 need
+   neither. The default patch inserts its values after the count fields, so it needs no scratch
+   input.
+6. **Twins.** Step 2 converts the clientbound path of 776 from the explosion: the particle, the
+   sound and the item stack with its default patch. The positional forms stay for the other bodies
+   of 776 and for 775, which calls them. Step 4 deletes the positional forms of 776 that only 776
+   calls. Step 5 deletes the rest.
+7. **Sound holders.** `sound_holder` returns a `SoundHolder` value, and a rule replaces the holder
+   field with it. The positional cursor writes the same value.
+8. **Wire crate.** The borrowed NBT type is `WireNbt` in `mcrs_minecraft_nbt`.
+9. **Open question 3.** `rest` stays a method of `Editor`. `entry` becomes the free function
+   `edit_entry`. A text component is a field that the rule gives to `Hovers::edit_text`, which
+   replaces the field when a hover changes. So `nbt_strings` has no method form. The forms of
+   `holder_set`, `trim_pattern_holder` and `Records::packet` stay open until steps 3 and 4.
 
 ## References
 

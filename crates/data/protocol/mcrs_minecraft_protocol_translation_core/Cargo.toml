@@ -22,5 +22,6 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_protocol_layout.workspace = true
 mcrs_test_alloc.workspace = true
+proptest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

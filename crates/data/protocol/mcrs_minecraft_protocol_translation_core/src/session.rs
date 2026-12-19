@@ -14,6 +14,7 @@ use crate::data::ids::v778::{
     configuration_clientbound, configuration_serverbound, login_clientbound, login_serverbound,
     play_clientbound, play_serverbound,
 };
+use crate::editor::Edits;
 use crate::plan::Plan;
 use crate::remap::Remaps;
 use crate::schema::Schema;
@@ -310,6 +311,7 @@ pub struct SessionState {
     pub holder_ids: Vec<HolderId>,
     pub synced_registries: HashMap<i32, HashSet<String>>,
     pub chain: [Vec<u8>; 2],
+    pub edits: Edits,
     pub inbound_bodies: BytesMut,
     pub counters: Counters,
     pub inbound: InboundState,
@@ -350,6 +352,7 @@ impl SessionState {
             holder_ids: Vec::new(),
             synced_registries: HashMap::new(),
             chain: [Vec::new(), Vec::new()],
+            edits: Edits::default(),
             inbound_bodies: BytesMut::new(),
             counters: Counters::default(),
             inbound: InboundState::default(),

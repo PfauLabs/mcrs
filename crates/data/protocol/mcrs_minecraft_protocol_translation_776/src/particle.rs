@@ -1,10 +1,11 @@
 use alloc::vec::Vec;
 use core::mem;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, HopContext, MALFORMED, Records, SessionState, TranslateError,
+    Cursor, Editor, HopContext, MALFORMED, Records, SessionState, TranslateError,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
@@ -13,6 +14,7 @@ use crate::registry_ids::v776::particle_type as older;
 use crate::registry_ids::v777::particle_type as newer;
 use crate::stack;
 use crate::stack::Stacks;
+use crate::stack_edit;
 
 pub(crate) use older::WAX_ON;
 
@@ -248,5 +250,74 @@ pub fn particle_options(
             c.bytes(28)?;
             c.var_int().map(drop)
         }
+    }
+}
+
+pub(crate) fn edit_particle(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let down = stacks.remaps();
+    let read = e.read::<VarInt>()?;
+    let id = u32::try_from(read.value().0).map_err(|_| MALFORMED)?;
+    let colour = match id {
+        newer::RED_POPLAR_LEAVES => RED_POPLAR,
+        newer::ORANGE_POPLAR_LEAVES => ORANGE_POPLAR,
+        newer::YELLOW_POPLAR_LEAVES => YELLOW_POPLAR,
+        _ => {
+            e.replace(&read, &VarInt(down.particle_type.wire(id)?))?;
+            return edit_options(stacks, id, e);
+        }
+    };
+    let tinted = i32::try_from(older::TINTED_LEAVES).map_err(|_| TranslateError::Internal)?;
+    e.replace(&read, &VarInt(tinted))?;
+    e.insert(&read, &RawBytes(&colour.to_be_bytes()))
+}
+
+fn edit_options(
+    stacks: &mut Stacks<'_>,
+    id: u32,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let down = stacks.remaps();
+    match id {
+        newer::BLOCK
+        | newer::BLOCK_MARKER
+        | newer::FALLING_DUST
+        | newer::DUST_PILLAR
+        | newer::BLOCK_CRUMBLE => e.map_var_int(&down.block_state).map(drop),
+        newer::ITEM => stack_edit::down(stacks, e),
+        newer::GEYSER
+        | newer::GEYSER_PLUME
+        | newer::DRAGON_BREATH
+        | newer::ENTITY_EFFECT
+        | newer::TINTED_LEAVES
+        | newer::FLASH
+        | newer::SCULK_CHARGE => e.bytes(4).map(drop),
+        newer::GEYSER_BASE
+        | newer::GEYSER_POOF
+        | newer::DUST
+        | newer::EFFECT
+        | newer::INSTANT_EFFECT => e.bytes(8).map(drop),
+        newer::DUST_COLOR_TRANSITION => e.bytes(12).map(drop),
+        newer::SHRIEK => e.read::<VarInt>().map(drop),
+        newer::VIBRATION => {
+            match e.read::<VarInt>()?.value().0 {
+                0 => {
+                    e.bytes(8)?;
+                }
+                1 => {
+                    e.read::<VarInt>()?;
+                    e.bytes(4)?;
+                }
+                _ => return Err(MALFORMED),
+            }
+            e.read::<VarInt>().map(drop)
+        }
+        newer::TRAIL => {
+            e.bytes(28)?;
+            e.read::<VarInt>().map(drop)
+        }
+        _ => Ok(()),
     }
 }

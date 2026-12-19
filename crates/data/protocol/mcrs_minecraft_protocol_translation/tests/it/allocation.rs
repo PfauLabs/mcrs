@@ -5,7 +5,35 @@ use mcrs_minecraft_protocol_translation_core::ids::{v776, v777, v778};
 use mcrs_minecraft_protocol_translation_core::{Phase, Settings};
 use mcrs_test_alloc::allocations;
 
-use crate::pipeline::{Pipeline, ZOMBIE, packet, var_int};
+use crate::pipeline::{Pipeline, ZOMBIE, packet, registry_id, var_int};
+
+fn explosion(item: &str) -> Vec<u8> {
+    let sound = registry_id(
+        778,
+        "minecraft:sound_event",
+        "minecraft:entity.generic.explode",
+    );
+    packet(
+        v778::play_clientbound::EXPLODE,
+        &[
+            vec![0; 32],
+            vec![1],
+            var_int(registry_id(
+                778,
+                "minecraft:particle_type",
+                "minecraft:item",
+            )),
+            var_int(1),
+            var_int(registry_id(778, "minecraft:item", item)),
+            var_int(0),
+            var_int(0),
+            vec![1],
+            var_int(sound + 1),
+            var_int(0),
+        ]
+        .concat(),
+    )
+}
 
 #[test]
 fn a_warm_chain_translates_without_allocating() {
@@ -51,11 +79,23 @@ fn a_warm_chain_translates_without_allocating() {
         ),
         (
             Hop::V776,
-            vec![(
-                "renumber only",
-                packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
-                v776::play_clientbound::KEEP_ALIVE,
-            )],
+            vec![
+                (
+                    "renumber only",
+                    packet(v778::play_clientbound::KEEP_ALIVE, &[0; 8]),
+                    v776::play_clientbound::KEEP_ALIVE,
+                ),
+                (
+                    "explosion with a stack that gets a default patch",
+                    explosion("minecraft:white_cushion"),
+                    v776::play_clientbound::EXPLODE,
+                ),
+                (
+                    "explosion with a stack without a default patch",
+                    explosion("minecraft:stone"),
+                    v776::play_clientbound::EXPLODE,
+                ),
+            ],
         ),
     ];
     for (hop, cases) in hops {
@@ -66,14 +106,29 @@ fn a_warm_chain_translates_without_allocating() {
             pipeline.pump(packet);
         }
 
+        let mut bodies = Vec::new();
         for (name, packet, target) in &cases {
             let before = allocations();
             pipeline.pump(packet);
             let allocated = allocations() - before;
 
             assert_eq!(allocated, 0, "{hop:?} {name}");
-            let ids: Vec<_> = pipeline.sent().into_iter().map(|(id, _)| id).collect();
+            let sent = pipeline.sent();
+            let ids: Vec<_> = sent.iter().map(|(id, _)| *id).collect();
             assert_eq!(ids, [*target], "{hop:?} {name}");
+            bodies.extend(sent.into_iter().map(|(_, body)| (*name, body)));
+        }
+        let body = |name| {
+            bodies
+                .iter()
+                .find(|(other, _)| *other == name)
+                .map(|(_, body)| body.len())
+        };
+        if let (Some(patched), Some(plain)) = (
+            body("explosion with a stack that gets a default patch"),
+            body("explosion with a stack without a default patch"),
+        ) {
+            assert!(patched >= plain + 3, "{patched} {plain}");
         }
     }
 }

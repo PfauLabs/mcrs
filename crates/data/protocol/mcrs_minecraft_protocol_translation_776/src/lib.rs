@@ -15,6 +15,7 @@ mod hop;
 mod particle;
 mod serverbound;
 pub mod stack;
+pub mod stack_edit;
 
 pub use clientbound::advancements;
 pub use clientbound::container_content;

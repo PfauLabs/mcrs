@@ -3,11 +3,12 @@ use alloc::string::{String, ToString};
 use mcrs_minecraft_nbt_serde::{from_tag, to_nbt_tag};
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
-use mcrs_minecraft_protocol::nbt::{WireString, without_nbt_budget};
+use mcrs_minecraft_protocol::nbt::{WireString, split_wire_strings, without_nbt_budget};
 use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
 use crate::cursor::{At, Cursor};
+use crate::editor::{Editor, Part};
 use crate::records::Records;
 use crate::translate_error::{MALFORMED, TranslateError};
 
@@ -164,6 +165,11 @@ enum Action {
     Text,
 }
 
+struct MappedTag {
+    tag: NbtTag,
+    dropped: u64,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Mapped {
     changed: bool,
@@ -191,6 +197,25 @@ impl Hovers {
         })
     }
 
+    pub fn edit_text<'a>(
+        &self,
+        e: &mut Editor<'a, '_>,
+        text: &Part<'a, ()>,
+    ) -> Result<u64, TranslateError> {
+        let mut marked = false;
+        let mut rest = text.bytes();
+        split_wire_strings(&mut rest, |string| marked |= marks_rewrite(string))
+            .map_err(|_| MALFORMED)?;
+        if !marked {
+            return Ok(0);
+        }
+        let Some(mapped) = self.map_nbt(text.bytes(), Self::walk)? else {
+            return Ok(0);
+        };
+        e.replace(text, &mapped.tag)?;
+        Ok(mapped.dropped)
+    }
+
     fn mapped_nbt(
         &self,
         c: &mut Cursor<'_, '_>,
@@ -198,16 +223,27 @@ impl Hovers {
         span: &[u8],
         map: impl FnOnce(&Self, &mut NbtTag, &mut Mapped),
     ) -> Result<u64, TranslateError> {
+        let Some(mapped) = self.map_nbt(span, map)? else {
+            return Ok(0);
+        };
+        c.cut(at)?;
+        c.put_encoded(&mapped.tag)?;
+        Ok(mapped.dropped)
+    }
+
+    fn map_nbt(
+        &self,
+        span: &[u8],
+        map: impl FnOnce(&Self, &mut NbtTag, &mut Mapped),
+    ) -> Result<Option<MappedTag>, TranslateError> {
         let mut rest = span;
         let mut tag = without_nbt_budget(|| NbtTag::decode(&mut rest)).map_err(|_| MALFORMED)?;
         let mut mapped = Mapped::default();
         map(self, &mut tag, &mut mapped);
-        if !mapped.changed {
-            return Ok(0);
-        }
-        c.cut(at)?;
-        c.put_encoded(&tag)?;
-        Ok(mapped.dropped)
+        Ok(mapped.changed.then_some(MappedTag {
+            tag,
+            dropped: mapped.dropped,
+        }))
     }
 
     pub fn optional_text(&self, c: &mut Cursor<'_, '_>) -> Result<u64, TranslateError> {
