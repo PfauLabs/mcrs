@@ -19,7 +19,7 @@ fn a_warm_read_search_and_suggestion_of_a_selector_allocates_nothing() {
             .0
             .map(drop)
             .map_err(|e| e.position),
-        Err(18)
+        Err(Some(18))
     );
 
     let world = world();

@@ -540,7 +540,7 @@ impl BlockPredicateArgument {
         let mut reader = Reader::at(builder.input(), builder.start());
         let point = match read(&mut reader, lookup, &mut stage) {
             Ok(_) => reader.cursor(),
-            Err(error) => error.position,
+            Err(error) => error.position.unwrap_or_else(|| reader.cursor()),
         };
         let input = builder.input();
         let mut builder = builder.at(point);
