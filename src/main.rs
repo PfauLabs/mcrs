@@ -14,7 +14,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_log::{Level, LogPlugin, tracing_subscriber};
 use mcrs_minecraft_client_jar::{ClientJar, Progress};
-use mcrs_minecraft_console::{ConsolePlugin, log_console_answers};
+use mcrs_minecraft_console::{ConsoleAnswers, ConsoleLines, ConsolePlugin, log_console_answers};
 use mcrs_minecraft_engine_access::{BANLIST_FILE, BanList, WHITELIST_FILE, Whitelist};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_login::ShutdownRequest;
@@ -141,6 +141,8 @@ fn serve() -> AppExit {
         AccessCommandsPlugin,
         ConsolePlugin {
             language: english(),
+            lines: ConsoleLines::StandardInput,
+            answers: ConsoleAnswers::Log,
         },
     ));
     forward_shutdown_signal(&mut app);

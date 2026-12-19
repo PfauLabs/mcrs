@@ -14,4 +14,4 @@ pub use drain_player_despawn::drain_inbound_player_despawn;
 pub use player_signal::PlayerSignal;
 pub use player_tracker::PlayerTrackerPlugin;
 pub use pose_systems::PoseSystems;
-pub use publish_player_tiles::HiddenPlayer;
+pub use publish_player_tiles::{HiddenPlayer, publish_player_tiles};

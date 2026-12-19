@@ -5,35 +5,43 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_channel::{CommandHandoff, SourceState, ToDim};
+use mcrs_minecraft_engine_channel::{CommandCompleted, CommandHandoff, SourceState, ToDim};
 use mcrs_minecraft_engine_dimension::RunningDimensions;
 use mcrs_minecraft_engine_session::PlayerSession;
 
 use mcrs_minecraft_lang::Language;
 
-use crate::answer_log::AnswerLog;
-use crate::console_lines::spawn_console_thread;
+use crate::answer_log::{AnswerSink, ConsoleAnswers, Entry};
+use crate::console_lines::{ConsoleLines, spawn_console_thread};
 
 const MAX_LINES_PER_TICK: usize = 2_000;
 
 pub struct ConsolePlugin {
     pub language: Language,
+    pub lines: ConsoleLines,
+    pub answers: ConsoleAnswers,
 }
 
 impl Plugin for ConsolePlugin {
     fn build(&self, app: &mut App) {
-        let log = match AnswerLog::spawn(self.language.clone()) {
+        let log = match AnswerSink::new(self.language.clone(), self.answers.clone()) {
             Ok(log) => log,
             Err(error) => {
                 tracing::error!(%error, "the console log did not start; the server runs without a console");
                 return;
             }
         };
-        let (send, receive) = flume::unbounded();
-        if let Err(error) = spawn_console_thread(send) {
-            tracing::error!(%error, "the console did not start; no command line runs from the standard input");
-            return;
-        }
+        let receive = match &self.lines {
+            ConsoleLines::StandardInput => {
+                let (send, receive) = flume::unbounded();
+                if let Err(error) = spawn_console_thread(send) {
+                    tracing::error!(%error, "the console did not start; no command line runs from the standard input");
+                    return;
+                }
+                receive
+            }
+            ConsoleLines::Channel(receive) => receive.clone(),
+        };
         app.insert_resource(Console {
             receive,
             pending: VecDeque::new(),
@@ -47,7 +55,7 @@ impl Plugin for ConsolePlugin {
 struct Console {
     receive: flume::Receiver<String>,
     pending: VecDeque<String>,
-    log: AnswerLog,
+    log: AnswerSink,
 }
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
@@ -96,13 +104,28 @@ pub fn log_console_answers(world: &mut World) {
     }
 }
 
-fn log_answers(mut packets: MessageReader<OutboundPlayerPacket>, console: Res<Console>) {
+fn log_answers(
+    mut packets: MessageReader<OutboundPlayerPacket>,
+    mut completions: MessageReader<CommandCompleted>,
+    mut console: ResMut<Console>,
+) {
     for packet in packets.read() {
-        let (PacketTarget::SinglePlayer(PlayerSession::SERVER), PacketPayload::SystemChat(chat)) =
-            (&packet.target, &packet.data)
-        else {
+        let PacketPayload::SystemChat(chat) = &packet.data else {
             continue;
         };
-        console.log.push(chat.content.clone());
+        let to_console = match packet.target {
+            PacketTarget::SinglePlayer(session) => session == PlayerSession::SERVER,
+            PacketTarget::AllPlayers => !chat.overlay,
+            PacketTarget::AllInDim(_) | PacketTarget::PlayerSet(_) => false,
+        };
+        if to_console {
+            console.log.push(Entry::Message(chat.content.clone()));
+        }
     }
+    for completed in completions.read() {
+        if completed.output == PlayerSession::SERVER {
+            console.log.push(Entry::Completed(*completed));
+        }
+    }
+    console.log.flush();
 }

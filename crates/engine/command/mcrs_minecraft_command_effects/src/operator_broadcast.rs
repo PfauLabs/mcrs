@@ -5,7 +5,6 @@ use mcrs_minecraft_text::{Color, IntoText, Text};
 #[derive(Event, Clone, Debug)]
 pub struct OperatorBroadcast {
     pub receiver: PlayerSession,
-    pub source_name: String,
     pub source: Text,
     pub message: Text,
 }

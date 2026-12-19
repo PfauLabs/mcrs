@@ -11,6 +11,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_entity::Player;
@@ -39,6 +40,7 @@ pub struct InboundDispatch;
 
 impl Plugin for DimPlayerPlugin {
     fn build(&self, app: &mut App) {
+        app.add_message::<OutboundPlayerPacket>();
         app.add_plugins((
             PlayerFlowPlugin,
             MovementPlugin,

@@ -52,12 +52,8 @@ impl CommandOutput<'_> {
             (None, None) => SERVER_NAME.into_text(),
             (None, Some(_)) => return,
         };
-        let Some(source_name) = self.source_name(&invocation.source).map(str::to_owned) else {
-            return;
-        };
         self.outbox.broadcasts.push(OperatorBroadcast {
             receiver: invocation.output,
-            source_name,
             source,
             message,
         });

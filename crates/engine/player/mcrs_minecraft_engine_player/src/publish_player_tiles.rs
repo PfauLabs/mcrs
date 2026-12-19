@@ -2,12 +2,13 @@ use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{
-    Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With,
+    Commands, DetectChanges, Entity, Has, MessageWriter, Populated, Query, Ref, ResMut, With,
 };
 use bytes::Bytes;
 use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_damage::Air;
 use mcrs_minecraft_engine_damage::{Dying, Health};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_mob_attributes::Attributes;
@@ -79,6 +80,7 @@ pub fn publish_player_tiles(
         ),
         With<Player>,
     >,
+    mut console: MessageWriter<OutboundPlayerPacket>,
     mut commands: Commands,
 ) {
     for (
@@ -126,9 +128,9 @@ pub fn publish_player_tiles(
             );
             if announce {
                 commands.entity(player).remove::<AnnounceJoin>();
-                if let Some(message) =
-                    profile.and_then(|profile| presence(profile, "multiplayer.player.joined"))
-                {
+                if let Some(message) = profile.and_then(|profile| {
+                    presence(profile, "multiplayer.player.joined", &mut console)
+                }) {
                     events.push(
                         tile,
                         id,
@@ -224,8 +226,9 @@ pub fn publish_leave_message(
     events: &mut TileEvents,
     replicated: &Replicated,
     profile: &GameProfile,
+    console: &mut MessageWriter<OutboundPlayerPacket>,
 ) {
-    if let Some(message) = presence(profile, "multiplayer.player.left") {
+    if let Some(message) = presence(profile, "multiplayer.player.left", console) {
         events.push(
             replicated.tile,
             replicated.id,
@@ -234,13 +237,19 @@ pub fn publish_leave_message(
     }
 }
 
-fn presence(profile: &GameProfile, key: &'static str) -> Option<Bytes> {
+fn presence(
+    profile: &GameProfile,
+    key: &'static str,
+    console: &mut MessageWriter<OutboundPlayerPacket>,
+) -> Option<Bytes> {
     let text: Text =
         Text::translate(key, vec![profile.username.clone().into_text()]).color(Color::YELLOW);
     let content = RawText::from_text(&text).ok()?;
-    mcrs_minecraft_replication::record(&ClientboundSystemChatPacket {
+    let packet = ClientboundSystemChatPacket {
         content,
         overlay: false,
-    })
-    .ok()
+    };
+    let recorded = mcrs_minecraft_replication::record(&packet).ok();
+    console.write(to(PlayerSession::SERVER, PacketPayload::SystemChat(packet)));
+    recorded
 }
