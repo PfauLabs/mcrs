@@ -125,11 +125,14 @@ online, one of them in creative mode, run `scoreboard objectives add r dummy` an
   - The order of the packets on two connections is unspecified, as in `command-teleport.md`,
     CMD-TP-014.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: put the player
-`A` in the Overworld and the player `B` in the Nether, both in survival mode. `A` runs
-`gamemode creative @a`. Both players change. `A` receives `commands.gamemode.success.self` and
-`commands.gamemode.success.other` for `B`, in the order of the player list. `B` receives
-`gameMode.changed`. The result is 2.
+Provenance: `source_suggested`. Kind: semantic. The time and the order of the change of a
+target in another dimension are `design`, kind deviation (`command-execute.md`,
+CMD-EX-DEV-003). Confidence: medium. Experiment: put the player `A` in the Overworld and the
+player `B` in the Nether, both in survival mode. `A` runs `gamemode creative @a`. Both players
+change. `B` receives `gameMode.changed`. The reference also sends `A` the message
+`commands.gamemode.success.self` and `commands.gamemode.success.other` for `B`, in the order of
+the player list, and gives the result 2. For mcrs, these messages and the result are the open
+question of `command-execute.md`, section 10.
 
 ### CMD-GM-007: Abilities of each mode
 

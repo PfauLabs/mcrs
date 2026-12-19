@@ -164,26 +164,28 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ### CMD-TP-007: Feedback
 
-- **Behavior:** after the last victim, when at least one victim moved, the command sends one
-  success message with the broadcast flag set. The victim and the count are those of the
-  victims that moved:
+- **Behavior:** the counted victims are the victims that moved and the victims with a scheduled
+  move (CMD-TP-014). After the last victim, when at least one victim is counted, the command
+  sends one success message with the broadcast flag set. The victim and the count are those of
+  the counted victims:
 
-| Form | One victim moved | More than one victim moved |
+| Form | One counted victim | More than one counted victim |
 |------|------------|----------------------|
 | to a position | `commands.teleport.success.location.single`: display name of the victim, x, y, z | `commands.teleport.success.location.multiple`: count, x, y, z |
 | to an entity | `commands.teleport.success.entity.single`: display name of the victim, display name of the destination | `commands.teleport.success.entity.multiple`: count, display name of the destination |
 
 - **Postconditions:** x, y and z are the resolved position of CMD-TP-004. Each has six digits
   after the decimal point and a `.` as the decimal mark, for example `1.500000`. The
-  result of the command is the number of victims that moved.
+  result of the command is the number of counted victims.
 - **Edge cases:**
   - A victim whose move failed (CMD-TP-005, step 4) does not count. It does not count in the
     result or in the choice between the single and the multiple message.
   - A victim in another dimension than the source dimension counts when the command schedules
     its move (CMD-TP-014). A later failure of that move does not change the count.
-  - When no victim moved, the result is 0. The command sends no message and gives no error.
+  - When no victim is counted, the result is 0. The command sends no message and gives no error.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run `tp 1 2 3`,
+Provenance: `source_suggested`. Kind: semantic. The count of a victim with a scheduled move is
+`design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003). Confidence: medium. Experiment: run `tp 1 2 3`,
 and read `1.500000`, `2.000000` and `3.500000` in the message.
 
 ### CMD-TP-011: Facing
@@ -306,8 +308,9 @@ the three velocity flags, and yaw and pitch. The x is the scaled source x plus 1
   - (kind: semantic) The order of the moves decides what a later victim sees. An example is a
     victim that is also `destination` or `facingEntity` (CMD-TP-004).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with the players
-`A` in the Overworld and `B` in the Nether, `A` runs `scoreboard objectives add r dummy` and
+Provenance: `source_suggested`. Kind: semantic. Steps 3 and 4 and the result for a victim in
+another dimension are `design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003).
+Confidence: medium. Experiment: with the players `A` in the Overworld and `B` in the Nether, `A` runs `scoreboard objectives add r dummy` and
 `execute store result score @s r run tp @a 0 64 0`. The score is 2, and the success message is
 `commands.teleport.success.location.multiple` with 2. Then `A` runs
 `execute if entity @a[distance=..2]` in a later tick. The reply is
@@ -328,7 +331,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
 - **Postconditions:** a failed move counts as CMD-TP-007 states. A scheduled move of a victim in
   another dimension that fails does not change the result (CMD-TP-014).
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in the
+Provenance: `source_suggested`. Kind: semantic. The postcondition for a scheduled move is
+`design`, kind deviation (`command-execute.md`, CMD-EX-DEV-003). Confidence: medium. Experiment: in the
 Overworld, run `execute in minecraft:the_end run tp @s 0 25000000 0`. The reply is
 `commands.teleport.invalidPosition`, and the player stays in the Overworld.
 

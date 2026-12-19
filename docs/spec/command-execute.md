@@ -596,9 +596,11 @@ returns to the Nether, and `A` runs `execute at B run tp @s ~ ~ ~`. `A` moves to
   - The packets of the change to the target can come after the reply of the command.
   - The result of the command does not depend on the change. Thus `execute store` writes it at
     once.
-  - A result that counts the changed targets counts a target in another dimension when the
-    command schedules its change. A later failure of that change does not change the result and
-    sends no message. `command-teleport.md`, CMD-TP-014, states this for `tp`.
+  - A result that counts the changed targets, and that does not depend on the old state of a
+    target, counts a target in another dimension when the command schedules its change. A later
+    failure of that change does not change the result and sends no message.
+    `command-teleport.md`, CMD-TP-014, states this for `tp`. The result of `gamemode` depends on
+    the old state of the target, and section 10 has that question.
   - The command changes the targets in the source dimension first. The targets of another
     dimension change later, in the order of the selector. Thus the order of the changes is the
     order of the selector only within one dimension.
@@ -609,7 +611,8 @@ returns to the Nether, and `A` runs `execute at B run tp @s ~ ~ ~`. `A` moves to
   two gives.
 
 This rule applies to each command rule that changes a target, for example `command-give.md`,
-`command-teleport.md`, CMD-TP-014, and `command-gamemode.md`, CMD-GM-009.
+`command-teleport.md`, CMD-TP-014, and `command-gamemode.md`, CMD-GM-009. For `gamemode`, it
+states only the time and the order of the change.
 
 Provenance: `design`. Kind: deviation (CMD-EX-DEV-003). Confidence: medium.
 
@@ -1189,14 +1192,18 @@ of the rule column, and read the key and the arguments of each reply.
   - **Reference:** a command changes a target in another dimension than the source dimension at
     once. The next command line of the same batch sees the new state of the target. The step
     `self-other-dimension` of `give_checks.json` shows `stone` and `cobblestone` in that line.
+    The targets change in the order of the selector over all dimensions. The result of `tp`
+    counts only the victims that moved, also in another dimension.
   - **Reason:** the state of each dimension changes only in the run of that dimension. A command
     of another dimension can therefore change it only at a fixed point of the tick.
   - **Visible to the client:** yes, through a later command line of the same batch that reads
-    the target, and through the order of the packets.
+    the target, through the order of the packets and the messages, and through a result that
+    counts a scheduled change that fails.
   - **Bug reference:** none.
   - **Test:** a differential test does not compare the step `self-other-dimension`. The step
     `self-other-dimension.read` reads the two inventories in a later batch, and the test
-    compares it.
+    compares it. A differential test does not compare the order of the changes over two
+    dimensions, or the result of a command with a scheduled change that fails.
 - **CMD-EX-DEV-004: a read of a target in another dimension.**
   - **Rule:** CMD-EX-073.
   - **Reference:** the command reads the target at once and gives its usual reply and result.
