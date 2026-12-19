@@ -190,8 +190,9 @@ Provenance: `source_suggested_black_box_confirmed` (TELLRAW-E1: `tellraw-gm-sele
      - `storage`: the command storage with that identifier, when it exists.
   3. The NBT path (`loot-functions.md`, section 6) selects elements in each tag, in order. A
      path that fails for a tag selects nothing in that tag.
-  4. Without `interpret`, each element becomes its text form (`snbt.md`, SNBT-PRINT-004 and
-     SNBT-PRINT-005). With `plain` true, the text form has no style.
+  4. Without `interpret`, each element becomes its text form: a root `""` with the parts of
+     the element as its children (`snbt.md`, SNBT-PRINT-004 to SNBT-PRINT-006). With `plain`
+     true, the text form has the same tree with no style (SNBT-PRINT-005).
   5. With `interpret` true, each element is read as a text with the saved form of
      `text-component.md`, section 3. Let `d` be the depth of the `nbt` content. The text is
      resolved at the depth `d + 1`. An element that is not a valid text gives no part.

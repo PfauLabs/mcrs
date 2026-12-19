@@ -50,7 +50,9 @@ the compact form of each result, and texts that the read rejects. It has no erro
 positions. A rule that cites it has the label `source_suggested_black_box_confirmed` for the
 accepted set and the values, and `source_suggested` for its errors.
 
-None of the experiments has been run. The experiments use these commands as an operator:
+The probe trace `tools/mcrs_minecraft_probe/traces/snbt_text.json` is the record of experiment
+SNBT-E1 (section 7). A step name in a provenance line of section 7 names a step of that trace.
+The other experiments have not been run. They use these commands as an operator:
 
 - `data modify storage t:s v set value <text>`: an `nbt_tag` argument (SNBT-ARG-001). Then
   `data get storage t:s v` shows the result in the text form.
@@ -908,6 +910,13 @@ client, type `/data modify storage t:s v set value {a:b`. The list shows `(`, `,
 
 ## 7. Printed forms
 
+**SNBT-E1.** Run the probe scenario `tools/mcrs_minecraft_probe/scenarios/snbt_text.json`. The
+step `prepare` puts one tag of each kind into the storage `mcrs:st`. Each step `text-<key>` sends
+`tellraw @s {nbt:"<key>",storage:"mcrs:st"}`, each step `plain-<key>` adds `plain:true`, and the
+step `data-get-nest` sends `data get storage mcrs:st nest`. The trace
+`tools/mcrs_minecraft_probe/traces/snbt_text.json` holds the text tree that the player gets for
+each step.
+
 ### SNBT-PRINT-001: Number text
 
 - **Behavior:** an integer tag prints in decimal, with `-` for a negative value. A float or a
@@ -999,68 +1008,111 @@ reply has `commands.data.modify.expected_list` with `{"1a":2,x:1b}`.
 
 ### SNBT-PRINT-004: Text form
 
-The text form is the styled text component that `data get` and the text component `nbt` show.
+The text form is the styled text that `data get` and the text component `nbt` show. It is a text
+tree, not one string. The client sees the tree, so this rule states each node of it.
 
 - **Behavior:**
+  1. The root is a text with the literal `""`, no style and a list of children. The text form of
+     the tag adds its **parts** to that list, in order. The root has no other content.
+  2. A part is a text with a literal, a style of SNBT-PRINT-005 and no child. The one exception
+     is a quoted key (step 6).
+  3. The parts of each tag type are in this table. A tag inside a list or a compound adds its
+     parts to the same list of children: no tag makes its own subtree.
 
-| Tag | Text form |
-|-----|-----------|
-| byte, short, long, float, double | number text, then the suffix `b`, `s`, `L`, `f` or `d` |
-| int | number text |
-| string | the quoted string of SNBT-PRINT-002 |
-| byte array | `[B;`, then for each element: a space, the number text and `b`, and `,` if it is not the last element; then `]` |
-| int array | as a byte array, with `I` and no suffix |
-| long array | as a byte array, with `L` and the suffix `L` |
-| empty list | `[]` |
-| list | `[`, the elements in their text form separated by `, `, then `]` |
-| empty compound | `{}` |
-| compound | `{`, the entries separated by `, `, then `}`. An entry is the key, `: ` and the value |
+| Tag | Parts, in order |
+|-----|-----------------|
+| byte, short, long, float, double | the number text; the suffix `b`, `s`, `L`, `f` or `d` |
+| int | the number text |
+| string | the opening quote; the content of the quoted string, also when it is empty; the closing quote |
+| byte array | `[`; `B`; `;`; for each element: ` `, the number text, `b`, and `,` when the element is not the last; `]` |
+| int array | as a byte array, with `I` in place of `B` and no `b` |
+| long array | as a byte array, with `L` in place of `B` and `L` in place of `b` |
+| empty list | `[`; `]` |
+| list, not wrapped | `[`; the parts of each element, with `,` and ` ` between two elements; `]` |
+| list, wrapped | `[`; for each element: `""` and the parts of the element, with `,` and ` ` between two elements; `]` |
+| empty compound | `{`; `}` |
+| compound | `{`; for each entry: `""`, the key, `:`, ` ` and the parts of the value, with `,` and ` ` between two entries; `}` |
 
-- **Keys:** a key prints as it is when it matches `[A-Za-z0-9._+-]+`. Otherwise it prints as a
-  quoted string. The order of the entries is unspecified.
-- **Postconditions:** an array element has the suffix `b`, not `B`. An int array element has no
-  suffix. The text form of `[B;1B,2B]` is `[B; 1b, 2b]`. The text form of `[B;]` is `[B;]`.
-  The text form of `{a:1,b:"x"}` is `{a: 1, b: "x"}` or `{b: "x", a: 1}`.
-- **Edge cases:** the keys `1a` and `true` print without quotes in the text form, and with
-  quotes in the compact form.
+  4. A list is **wrapped** when it has fewer than 8 elements and one or more of its elements is
+     not a numeric tag. Each other list that is not empty is not wrapped.
+  5. The number text is that of SNBT-PRINT-001. The quoted string, with its quote character and
+     its escapes, is that of SNBT-PRINT-002.
+  6. A key that matches `[A-Za-z0-9._+-]+` is one part with the key as its literal. Each other
+     key is quoted as SNBT-PRINT-002 states. It is then one text with the quote character as its
+     literal and with two children: the content of the quoted key, and the quote character.
+  7. The text form has no line break and no indentation. The text `""` of a wrapped list and of
+     a compound is an empty part, not an indentation.
+- **Postconditions:**
+  - An array element has the suffix `b`, not `B`. An int array element has no suffix. A list
+    element and an array element are each a separate part from its suffix.
+  - The parts give one plain text when they are joined. For `{a:1,b:"x"}` that text is
+    `{a: 1, b: "x"}` or `{b: "x", a: 1}`.
+  - The order of the entries of a compound is unspecified.
+  - The text component `nbt` joins the text forms of two or more tags as `command-tellraw.md`,
+    TELLRAW-RES-004, states it: the first text form is the first part, and each later text form
+    stays one child with its own root.
+- **Edge cases:**
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run
-`data merge storage t:s {a:[B;1,2]}`. Run `data get storage t:s a`. The reply shows
-`[B; 1b, 2b]`.
+| Tag | Children of the root |
+|-----|----------------------|
+| `-1b` | gold `-1`, red `b` |
+| `20.0f` | gold `20.0`, red `f` |
+| `7` | gold `7` |
+| `"it's \"q\""` | `"`, green `it's \"q\"`, `"` |
+| `""` | `"`, a green part with the empty literal, `"` |
+| `[B;1b,2b]` | `[`, red `B`, `;`, ` `, gold `1`, red `b`, `,`, ` `, gold `2`, red `b`, `]` |
+| `[I;1,2]` | `[`, red `I`, `;`, ` `, gold `1`, `,`, ` `, gold `2`, `]` |
+| `[B;]` | `[`, red `B`, `;`, `]` |
+| `[]` | `[`, `]` |
+| `{}` | `{`, `}` |
+| `[1,2,3]` | `[`, gold `1`, `,`, ` `, gold `2`, `,`, ` `, gold `3`, `]` |
+| `["a","b"]` | `[`, `""`, `"`, green `a`, `"`, `,`, ` `, `""`, `"`, green `b`, `"`, `]` |
+| eight strings `"a"` to `"h"` | `[`, then each string with `,` and ` ` between, and no `""`, then `]` |
+| `[[1],[2]]` | `[`, `""`, `[`, gold `1`, `]`, `,`, ` `, `""`, `[`, gold `2`, `]`, `]` |
+| `{a:1,b:"x"}` | `{`, `""`, aqua `a`, `:`, ` `, gold `1`, `,`, ` `, `""`, aqua `b`, `:`, ` `, `"`, green `x`, `"`, `}` |
+| `{a:{b:1}}` | `{`, `""`, aqua `a`, `:`, ` `, `{`, `""`, aqua `b`, `:`, ` `, gold `1`, `}`, `}` |
+| `{"a b":1}` | `{`, `""`, the text `"` with the children aqua `a b` and `"`, `:`, ` `, gold `1`, `}` |
+| `{true:1}` | `{`, `""`, aqua `true`, `:`, ` `, gold `1`, `}` |
+
+Provenance: `black_box_confirmed` (SNBT-E1: the steps `text-*`; `command-tellraw.md`,
+TELLRAW-E1: `tellraw-gm-nbt-compound`, `tellraw-gm-nbt-entity`, `tellraw-gm-nbt-list`;
+TELLRAW-E2: `nbt-entity-many`). Kind: client agreement. Confidence: high.
 
 ### SNBT-PRINT-005: Styles of the text form
 
 | Part | Style |
 |------|-------|
-| a key, without its quotes | colour `aqua` |
-| the content of a string, without its quotes | colour `green` |
+| a key, or the content of a quoted key | colour `aqua` |
+| the content of a string | colour `green` |
 | the number text | colour `gold` |
 | the suffixes `b`, `s`, `L`, `f`, `d` and the array letters `B`, `I`, `L` | colour `red` |
 | the fold mark `<...>` | colour `gray` |
-| quotes, `[`, `]`, `{`, `}`, `;`, `:`, `,` and spaces | no style |
+| each other part: a quote, `[`, `]`, `{`, `}`, `;`, `:`, `,`, ` ` and `""` | no style |
 
-The text component `nbt` with `plain` set to true has no style on any part.
+A style has only the colour. The text component `nbt` with `plain` set to true has the same tree
+with no style on any part. `data get` uses the styles of this table.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: run
-`data merge storage t:s {a:1b}`. Run `data get storage t:s`. The key `a` is aqua, `1` is gold
-and `b` is red.
+Provenance: `black_box_confirmed` (SNBT-E1: the steps `text-*`, `plain-*` and `data-get-nest`;
+`command-tellraw.md`, TELLRAW-E2: `nbt-plain`). Kind: client agreement. Confidence: high.
 
 ### SNBT-PRINT-006: Folds of the text form
 
 - **Behavior:**
   - The top tag has the level 0. Each element of a list and each value of a compound has the
     level of its container plus 1.
-  - A list or a compound that is not empty and has a level of 64 or more prints as `[<...>]` or
-    `{<...>}`.
-  - An array prints at most its first 128 elements. When it has more, `<...>` follows the `,`
-    after element 128, and then `]`.
-- **Postconditions:** a list prints all its elements. Only the level folds a list.
-- **Edge cases:** an int array of 200 elements prints as `[I; 0, 1, ..., 127,<...>]`, with no
-  space before `<...>`.
+  - A list or a compound that is not empty and has a level of 64 or more has the parts `[`,
+    `<...>` and `]`, or `{`, `<...>` and `}`.
+  - An array has the parts of at most its first 128 elements. When it has more, the part `<...>`
+    follows the `,` after element 128, and then `]`.
+- **Postconditions:** a list has the parts of all its elements. Only the level folds a list.
+- **Edge cases:**
+  - An int array of the 200 elements 0 to 199 ends with the parts ` `, gold `127`, `,`, gray
+    `<...>` and `]`. No space comes before `<...>`.
+  - A list in 66 levels of lists has 65 parts `[`: the lists of the levels 0 to 63, and the
+    folded list of the level 64.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: make an int
-array of 200 elements in storage with a function. Run `data get storage t:s a`. The reply ends
-with `127,<...>]`.
+Provenance: `black_box_confirmed` (SNBT-E1: `text-big`, `text-deep`). Kind: client agreement.
+Confidence: high.
 
 ---
 

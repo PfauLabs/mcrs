@@ -1,0 +1,283 @@
+{
+  "target": {
+    "operators": [
+      "snbtprobe"
+    ],
+    "operator_levels": {
+      "snbtprobe": 2
+    }
+  },
+  "observe": {
+    "chat": true
+  },
+  "steps": [
+    {
+      "id": "join-snbtprobe",
+      "join": "snbtprobe"
+    },
+    {
+      "id": "prepare",
+      "console": {
+        "lines": [
+          "data modify storage mcrs:st b set value -1b",
+          "data modify storage mcrs:st s set value 2s",
+          "data modify storage mcrs:st l set value 3L",
+          "data modify storage mcrs:st f set value 1.5f",
+          "data modify storage mcrs:st d set value 2.5d",
+          "data modify storage mcrs:st i set value 7",
+          "data modify storage mcrs:st str set value \"it's \\\"q\\\"\"",
+          "data modify storage mcrs:st estr set value \"\"",
+          "data modify storage mcrs:st ba set value [B;1b,2b]",
+          "data modify storage mcrs:st ia set value [I;1,2]",
+          "data modify storage mcrs:st la set value [L;1L,2L]",
+          "data modify storage mcrs:st ea set value [B;]",
+          "data modify storage mcrs:st big set value [I;0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199]",
+          "data modify storage mcrs:st el set value []",
+          "data modify storage mcrs:st ec set value {}",
+          "data modify storage mcrs:st nl set value [1,2,3]",
+          "data modify storage mcrs:st sl set value [\"a\",\"b\"]",
+          "data modify storage mcrs:st sl8 set value [\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\"]",
+          "data modify storage mcrs:st ll set value [[1],[2]]",
+          "data modify storage mcrs:st cl set value [{a:1}]",
+          "data modify storage mcrs:st qk set value {\"a b\":1}",
+          "data modify storage mcrs:st tk set value {true:1}",
+          "data modify storage mcrs:st nest set value {a:{b:1}}",
+          "data modify storage mcrs:st deep set value [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]",
+          "data modify storage mcrs:st bl set value [1b,2b]"
+        ]
+      }
+    },
+    {
+      "id": "text-b",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"b\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-s",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"s\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-l",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"l\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-f",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"f\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-d",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"d\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-i",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"i\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-str",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"str\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-estr",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"estr\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-ba",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ba\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-ia",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ia\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-la",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"la\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-ea",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ea\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-big",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"big\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-el",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"el\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-ec",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ec\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-nl",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"nl\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-sl",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"sl\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-sl8",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"sl8\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-ll",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ll\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-cl",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"cl\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-qk",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"qk\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-tk",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"tk\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-nest",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"nest\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-deep",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"deep\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "text-bl",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"bl\",storage:\"mcrs:st\"}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "plain-sl",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"sl\",storage:\"mcrs:st\",plain:true}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "plain-qk",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"qk\",storage:\"mcrs:st\",plain:true}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "plain-ba",
+      "command": {
+        "client": "snbtprobe",
+        "line": "tellraw @s {nbt:\"ba\",storage:\"mcrs:st\",plain:true}"
+      },
+      "replies_as_json": true
+    },
+    {
+      "id": "data-get-nest",
+      "command": {
+        "client": "snbtprobe",
+        "line": "data get storage mcrs:st nest"
+      },
+      "replies_as_json": true
+    }
+  ]
+}
