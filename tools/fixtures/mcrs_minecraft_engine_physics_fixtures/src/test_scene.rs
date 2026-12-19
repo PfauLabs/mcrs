@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
@@ -282,6 +283,7 @@ impl TestScene {
         world
             .resource_mut::<BirthClock>()
             .set_if_neq(BirthClock(self.tick));
+        world.run_schedule(FixedFirst);
         world.run_schedule(FixedUpdate);
         self.tick = self.tick.wrapping_add(1);
     }

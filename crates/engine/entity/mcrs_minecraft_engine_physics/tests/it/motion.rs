@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -91,6 +92,7 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
 }
 
 fn tick(app: &mut App) {
+    app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
 }
 

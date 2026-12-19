@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
@@ -29,14 +30,18 @@ use mcrs_minecraft_engine_entity_motion::Expiry;
 use mcrs_minecraft_engine_entity_motion::ExpiryCause;
 use mcrs_minecraft_engine_entity_motion::MotionPassPlugin;
 use mcrs_minecraft_engine_entity_motion::MotionStep;
+use mcrs_minecraft_engine_entity_motion_state::BodyRequest;
+use mcrs_minecraft_engine_entity_motion_state::BodyWrite;
 use mcrs_minecraft_engine_entity_motion_state::MobIntent;
 use mcrs_minecraft_engine_entity_motion_state::MotionId;
 use mcrs_minecraft_engine_entity_motion_state::MotionKind;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_engine_entity_motion_state::MotionSteps;
 use mcrs_minecraft_engine_entity_motion_state::Movers;
+use mcrs_minecraft_engine_tick::CommandSettle;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::RequestOrder;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
@@ -113,6 +118,7 @@ fn mob(app: &mut App, index: u32, position: DVec3) -> Entity {
 }
 
 fn tick(app: &mut App) {
+    app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
 }
 
@@ -449,4 +455,20 @@ fn the_mover_collection_stays_off_once_its_queue_is_empty() {
     let before = changed(&app);
     tick(&mut app);
     assert_eq!(changed(&app), before);
+}
+
+#[test]
+fn a_body_moved_by_a_command_is_a_mover_at_the_end_of_its_tick() {
+    let mut app = grid_app();
+    let pushed = mob(&mut app, 1, DVec3::new(0.5, 64.0, 0.5));
+    let world = app.world_mut();
+    world.run_schedule(FixedFirst);
+    world.write_message(BodyRequest {
+        target: pushed,
+        order: RequestOrder::Arrival,
+        write: BodyWrite::Impulse(DVec3::X),
+    });
+    world.run_schedule(CommandSettle);
+    world.run_schedule(FixedUpdate);
+    assert_eq!(app.world().resource::<Movers>().entities(), [pushed]);
 }

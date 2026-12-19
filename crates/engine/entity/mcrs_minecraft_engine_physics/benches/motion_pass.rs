@@ -3,6 +3,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
@@ -213,6 +214,7 @@ impl ComponentsSide {
 
 impl PassSide for ComponentsSide {
     fn step(&mut self) {
+        self.app.world_mut().run_schedule(FixedFirst);
         self.app.world_mut().run_schedule(FixedUpdate);
     }
 

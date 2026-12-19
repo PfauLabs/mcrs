@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -109,6 +110,7 @@ fn spawn(world: &mut World, row: MotionRow, position: DVec3) -> Entity {
 
 fn tick(app: &mut App) -> Vec<&'static str> {
     let world = app.world_mut();
+    world.run_schedule(FixedFirst);
     world.run_schedule(FixedUpdate);
     let deltas = world.resource_mut::<TileEvents>().take();
     let mut kinds = Vec::new();
@@ -214,6 +216,7 @@ fn an_item_that_bounces_on_slime_reports_the_bounce_in_that_tick_only() {
     let mut bounces = 0;
     for at in 1..60 {
         let before = state(&app, item).body.velocity.y;
+        app.world_mut().run_schedule(FixedFirst);
         app.world_mut().run_schedule(FixedUpdate);
         let deltas = app.world_mut().resource_mut::<TileEvents>().take();
         let after = state(&app, item).body.velocity.y;
@@ -270,6 +273,7 @@ fn falling_block_spawn_shows_start_then_first_step_as_move() {
     let start = DVec3::new(0.5, 3.0, 0.5);
     spawn(app.world_mut(), MotionRow::falling_block(), start);
 
+    app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
 
     let deltas = app.world_mut().resource_mut::<TileEvents>().take();
@@ -306,6 +310,7 @@ fn falling_block_spawn_shows_start_then_first_step_as_move() {
 }
 
 fn moves(app: &mut App) -> Vec<DVec3> {
+    app.world_mut().run_schedule(FixedFirst);
     app.world_mut().run_schedule(FixedUpdate);
     let deltas = app.world_mut().resource_mut::<TileEvents>().take();
     deltas

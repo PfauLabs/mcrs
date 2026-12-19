@@ -1,4 +1,5 @@
 use bevy_app::App;
+use bevy_app::FixedFirst;
 use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
@@ -85,10 +86,6 @@ fn add_body_requests(app: &mut App) {
     app.add_systems(
         FixedUpdate,
         (
-            clear_movers
-                .run_if(movers_listed)
-                .in_set(TickSet::DomainInput)
-                .before(BodySet::PacketRequests),
             apply_body_requests
                 .run_if(has_body_requests)
                 .in_set(BodySet::PacketRequests),
@@ -102,6 +99,7 @@ fn add_body_requests(app: &mut App) {
                 .after(MotionEffects),
         ),
     );
+    app.add_systems(FixedFirst, clear_movers.run_if(movers_listed));
     app.configure_sets(
         CommandSettle,
         BodySet::PacketRequests.in_set(SettleSet::Body),
