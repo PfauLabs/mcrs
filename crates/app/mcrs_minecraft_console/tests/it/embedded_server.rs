@@ -8,6 +8,7 @@ use mcrs_minecraft_engine_access::BanList;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop_with};
 use mcrs_minecraft_engine_shared::{OpList, OpListEntry};
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_probe_trace::Target;
 use mcrs_minecraft_profile::offline_player_uuid;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
@@ -36,17 +37,23 @@ pub(crate) struct EmbeddedServer {
 }
 
 impl EmbeddedServer {
-    pub(crate) fn start(operators: &[String], banlist: BanList) -> Self {
+    pub(crate) fn start(target: &Target, banlist: BanList) -> Self {
         let (lines, line_receiver) = flume::unbounded();
         let (answer_sender, answers) = flume::unbounded();
         let mut plugins = MinecraftServerPlugins::embedded();
         plugins.core.asset_path = Some(ASSETS.to_owned());
         plugins.network.announce_on_lan = false;
-        plugins.worlds.ops = OpList::new(
-            operators
-                .iter()
-                .map(|name| OpListEntry::owner(offline_player_uuid(name), name.clone())),
-        );
+        plugins.worlds.ops = OpList::new(target.operators.iter().map(|name| {
+            let owner = OpListEntry::owner(offline_player_uuid(name), name.clone());
+            OpListEntry {
+                level: target
+                    .operator_levels
+                    .get(name)
+                    .copied()
+                    .unwrap_or(owner.level),
+                ..owner
+            }
+        }));
         let mut app = App::new();
         app.add_plugins(
             plugins

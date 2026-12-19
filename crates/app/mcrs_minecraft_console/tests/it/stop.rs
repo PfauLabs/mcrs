@@ -72,7 +72,7 @@ fn stop_gives_its_feedback_and_then_shuts_the_server_down() {
     ] {
         let scenario: Scenario = serde_json::from_str(scenario).unwrap();
         let expected: Observed = serde_json::from_str(expected).unwrap();
-        let server = EmbeddedServer::start(&scenario.target.operators, BanList::default());
+        let server = EmbeddedServer::start(&scenario.target, BanList::default());
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let trace = runtime
             .block_on(mcrs_minecraft_probe::run(

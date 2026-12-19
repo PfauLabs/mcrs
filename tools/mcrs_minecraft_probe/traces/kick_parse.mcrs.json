@@ -1,0 +1,313 @@
+{
+  "differences": [
+    {
+      "command_trees": [],
+      "id": "prepare",
+      "observed": {
+        "console": {
+          "chat": [
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "color": "gray",
+                "italic": true,
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.summon.success",
+                    "with": [
+                      {
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:pig",
+                          "name": {
+                            "translate": "entity.minecraft.pig"
+                          },
+                          "uuid": [
+                            1,
+                            2,
+                            3,
+                            4
+                          ]
+                        },
+                        "insertion": "00000001-0000-0002-0000-000300000004",
+                        "translate": "entity.minecraft.pig"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "output": [
+            "No entity was found",
+            "Summoned new Pig"
+          ]
+        }
+      },
+      "action": {
+        "console": {
+          "lines": [
+            "kill @e[type=!player]",
+            "summon minecraft:pig ~ ~ ~ {UUID:[I;1,2,3,4]}"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command, so the run drops the line that adds the objective kp_r. The summon line gives the pig a fixed UUID, because the pig of the trace has a random UUID."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-empty-reason",
+      "observed": {
+        "command": {
+          "disconnects": [],
+          "replies": [
+            {
+              "color": "red",
+              "translate": "command.unknown.argument"
+            },
+            {
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/kick kpaprobe "
+              },
+              "color": "gray",
+              "extra": [
+                {
+                  "color": "red",
+                  "text": " ",
+                  "underlined": true
+                },
+                {
+                  "color": "red",
+                  "italic": true,
+                  "translate": "command.context.here"
+                }
+              ],
+              "text": "...k kpaprobe"
+            }
+          ]
+        }
+      },
+      "reason": "The reference wraps the failure line and the context line in an empty text component, and splits the context text into two parts. The client shows the same lines for both forms."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-reason-257",
+      "observed": {
+        "command": {
+          "disconnects": [],
+          "replies": [
+            {
+              "color": "red",
+              "translate": "argument.message.too_long",
+              "with": [
+                "257",
+                "256"
+              ]
+            }
+          ]
+        }
+      },
+      "reason": "The reference wraps the failure line in an empty text component, and gives the lengths as numbers. mcrs gives the lengths as text. The client shows the same red line for both forms."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-entities",
+      "observed": {
+        "command": {
+          "disconnects": [],
+          "replies": [
+            {
+              "color": "red",
+              "translate": "argument.player.entities"
+            },
+            {
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/kick @e[type=minecraft:pig]"
+              },
+              "color": "gray",
+              "extra": [
+                {
+                  "color": "red",
+                  "text": "@e[type=minecraft:pig]",
+                  "underlined": true
+                },
+                {
+                  "color": "red",
+                  "italic": true,
+                  "translate": "command.context.here"
+                }
+              ],
+              "text": "kick "
+            }
+          ]
+        }
+      },
+      "reason": "mcrs reports the check of the player argument at the start of the argument, not at position 0 of the line (argument-entity.md, ARG-ENT-DEV-002). The reference also wraps the lines in an empty text component."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-no-target",
+      "observed": {
+        "command": {
+          "disconnects": [],
+          "replies": [
+            {
+              "color": "red",
+              "translate": "command.unknown.command"
+            },
+            {
+              "click_event": {
+                "action": "suggest_command",
+                "command": "/kick"
+              },
+              "color": "gray",
+              "extra": [
+                {
+                  "color": "red",
+                  "italic": true,
+                  "translate": "command.context.here"
+                }
+              ],
+              "text": "kick"
+            }
+          ]
+        }
+      },
+      "reason": "The reference wraps the failure line and the context line in an empty text component. The client shows the same lines for both forms."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-none-matched",
+      "observed": {
+        "command": {
+          "disconnects": [],
+          "replies": [
+            {
+              "color": "red",
+              "translate": "argument.entity.notfound.player"
+            }
+          ]
+        }
+      },
+      "reason": "The reference wraps the failure line in an empty text component. The client shows the same red line for both forms."
+    },
+    {
+      "command_trees": [],
+      "id": "kick-console-two",
+      "observed": {
+        "console": {
+          "chat": [
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "color": "gray",
+                "italic": true,
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell kpaprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "name": "kpaprobe",
+                          "uuid": [
+                            116262110,
+                            236404146,
+                            -1680353642,
+                            -52639419
+                          ]
+                        },
+                        "insertion": "kpaprobe",
+                        "text": "kpaprobe"
+                      },
+                      "two"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "color": "gray",
+                "italic": true,
+                "translate": "chat.type.admin",
+                "with": [
+                  "Server",
+                  {
+                    "translate": "commands.kick.success",
+                    "with": [
+                      {
+                        "click_event": {
+                          "action": "suggest_command",
+                          "command": "/tell kpbprobe "
+                        },
+                        "hover_event": {
+                          "action": "show_entity",
+                          "id": "minecraft:player",
+                          "name": "kpbprobe",
+                          "uuid": [
+                            246112097,
+                            -203736237,
+                            -1302270215,
+                            -2072763219
+                          ]
+                        },
+                        "insertion": "kpbprobe",
+                        "text": "kpbprobe"
+                      },
+                      "two"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "color": "yellow",
+                "translate": "multiplayer.player.left",
+                "with": [
+                  "kpaprobe"
+                ]
+              }
+            },
+            {
+              "client": "kpadminprobe",
+              "text": {
+                "color": "yellow",
+                "translate": "multiplayer.player.left",
+                "with": [
+                  "kpbprobe"
+                ]
+              }
+            }
+          ],
+          "output": [
+            "Kicked kpaprobe: two",
+            "Kicked kpbprobe: two"
+          ]
+        }
+      },
+      "action": {
+        "console": {
+          "lines": [
+            "kick @a[name=!kpadminprobe] two"
+          ]
+        }
+      },
+      "reason": "mcrs has no scoreboard command and no execute store, so the run sends the kick without the store of its result and without the line that reads the score. The name in the leave message has no click event, hover event and insertion. No specification states the name component of a player yet."
+    }
+  ]
+}

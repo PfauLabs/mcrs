@@ -159,10 +159,25 @@ screen.
 
 ## Known differences
 
-The file `traces/<scenario>.mcrs.json` lists the steps where the mcrs server gives a result that is
-not in the trace. Each entry has the fields of a trace step with the result of mcrs, and a `reason`.
-A test of the mcrs server compares a step in the list with its entry, and each other step with the
-trace. Remove or change an entry when the result of mcrs changes.
+The file `traces/<scenario>.mcrs.json` lists the steps where the mcrs server does not give the
+result of the trace. It has two lists:
+
+- `differences`: each entry has the fields of a trace step with the result of mcrs, and a
+  `reason`. A test of the mcrs server compares the step with its entry. An entry can also have an
+  `action`, in the form of a scenario step. The mcrs run then sends this action instead of the
+  action of the scenario. Use an `action` only when the step uses a subsystem that mcrs does not
+  have to set up or to observe a result, and mcrs can show the result without it. The `reason`
+  names that subsystem.
+- `skipped`: each entry has the `id` of a step, the subsystem that the step needs in `missing`,
+  and a `reason`. The mcrs run does not send the step, and the test does not compare it. Skip a
+  step only when its result needs a subsystem that mcrs does not have.
+
+The test compares each other step with the trace. Remove or change an entry when the result of
+mcrs changes.
+
+The test does not compare `node_count` and the `index` of a node in `command_trees`. These numbers
+depend on the full set of commands and on the order of the nodes in the packet, not on the
+observed subtree.
 
 A step with `deviation` in the trace differs on purpose (see "Scenario"). Its entry in this file
 holds the result of mcrs when an mcrs server runs the scenario.
