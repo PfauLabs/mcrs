@@ -3,6 +3,7 @@ mod clear_weather_count;
 mod gamerule;
 mod list;
 mod plugin;
+mod stop;
 mod tick;
 mod time;
 mod weather;
