@@ -1,4 +1,4 @@
-use crate::MinMaxBounds;
+use crate::NumericRange;
 use mcrs_command_reader::StringValue;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use uuid::Uuid;
@@ -48,10 +48,10 @@ pub struct Criteria {
     pub alive: bool,
     pub origin: [Option<f64>; 3],
     pub size: [Option<f64>; 3],
-    pub distance: Option<MinMaxBounds<f64>>,
-    pub level: Option<MinMaxBounds<i32>>,
-    pub x_rotation: Option<MinMaxBounds<f32>>,
-    pub y_rotation: Option<MinMaxBounds<f32>>,
+    pub distance: Option<NumericRange<f64>>,
+    pub level: Option<NumericRange<i32>>,
+    pub x_rotation: Option<NumericRange<f32>>,
+    pub y_rotation: Option<NumericRange<f32>>,
 }
 
 pub struct KindEntry {

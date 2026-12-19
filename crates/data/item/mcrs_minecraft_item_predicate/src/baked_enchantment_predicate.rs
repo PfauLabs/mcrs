@@ -6,7 +6,7 @@ use mcrs_minecraft_item_shape::shapes::{
 };
 use mcrs_minecraft_item_shape::{ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{id_bits, int_bounds, unreadable};
@@ -14,7 +14,7 @@ use crate::saved_leaf::{id_bits, int_bounds, unreadable};
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BakedEnchantmentPredicate {
     enchantments: Option<FixedBitSet>,
-    levels: MinMaxBounds<i32>,
+    levels: NumericRange<i32>,
 }
 
 impl BakedEnchantmentPredicate {

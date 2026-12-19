@@ -5,7 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_voxel::BlockPos;
 
 use crate::distance_predicate::DistancePredicate;
@@ -46,8 +46,8 @@ pub struct BakedEntityPredicate {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct EffectTest {
     pub(crate) kind: Id<MobEffect>,
-    pub(crate) amplifier: MinMaxBounds<i32>,
-    pub(crate) duration: MinMaxBounds<i32>,
+    pub(crate) amplifier: NumericRange<i32>,
+    pub(crate) duration: NumericRange<i32>,
     pub(crate) ambient: Option<bool>,
     pub(crate) visible: Option<bool>,
 }

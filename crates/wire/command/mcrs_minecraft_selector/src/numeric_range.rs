@@ -8,13 +8,13 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct MinMaxBounds<T> {
+pub struct NumericRange<T> {
     pub min: Option<T>,
     pub max: Option<T>,
 }
 
-impl<T> MinMaxBounds<T> {
-    pub const ANY: Self = MinMaxBounds {
+impl<T> NumericRange<T> {
+    pub const ANY: Self = NumericRange {
         min: None,
         max: None,
     };
@@ -65,7 +65,7 @@ impl Bound for f64 {
     }
 }
 
-impl<T: Bound> Serialize for MinMaxBounds<T> {
+impl<T: Bound> Serialize for NumericRange<T> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         if let (Some(min), Some(max)) = (self.min, self.max)
             && min.compare(max) == Ordering::Equal
@@ -109,7 +109,7 @@ fn optional_bound<'de, T: Bound, D: Deserializer<'de>>(d: D) -> Result<Option<T>
     d.deserialize_option(OptionalBound(PhantomData))
 }
 
-impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
+impl<'de, T: Bound> Deserialize<'de> for NumericRange<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(bound = "T: Bound")]
@@ -122,16 +122,16 @@ impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
 
         struct BoundsVisitor<T>(PhantomData<T>, bool);
 
-        fn exactly<T: Bound, E: serde::de::Error>(number: Number) -> Result<MinMaxBounds<T>, E> {
+        fn exactly<T: Bound, E: serde::de::Error>(number: Number) -> Result<NumericRange<T>, E> {
             let exact = T::read(number).map_err(E::custom)?;
-            Ok(MinMaxBounds {
+            Ok(NumericRange {
                 min: Some(exact),
                 max: Some(exact),
             })
         }
 
         impl<'de, T: Bound> Visitor<'de> for BoundsVisitor<T> {
-            type Value = MinMaxBounds<T>;
+            type Value = NumericRange<T>;
 
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 f.write_str("a number or a {min, max} range")
@@ -149,7 +149,7 @@ impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
                         hi.java_string()
                     )));
                 }
-                Ok(MinMaxBounds { min, max })
+                Ok(NumericRange { min, max })
             }
 
             fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<Self::Value, E> {
@@ -172,23 +172,23 @@ impl<'de, T: Bound> Deserialize<'de> for MinMaxBounds<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::MinMaxBounds;
+    use super::NumericRange;
 
     #[test]
     fn bounds_write_back_as_read() {
         for json in ["0.9", r#"{"min":0.9}"#, r#"{"min":0.1,"max":0.5}"#, "{}"] {
-            let bounds: MinMaxBounds<f64> = serde_json::from_str(json).unwrap();
+            let bounds: NumericRange<f64> = serde_json::from_str(json).unwrap();
             assert_eq!(serde_json::to_string(&bounds).unwrap(), json);
         }
-        assert!(serde_json::from_str::<MinMaxBounds<f64>>(r#"{"min":2,"max":1}"#).is_err());
+        assert!(serde_json::from_str::<NumericRange<f64>>(r#"{"min":2,"max":1}"#).is_err());
     }
 
     #[test]
     fn reg_fld_006_bounds_ignore_an_unknown_field() {
-        let bounds: MinMaxBounds<i32> = serde_json::from_str(r#"{"min":1,"zzz":2}"#).unwrap();
+        let bounds: NumericRange<i32> = serde_json::from_str(r#"{"min":1,"zzz":2}"#).unwrap();
         assert_eq!(
             bounds,
-            MinMaxBounds {
+            NumericRange {
                 min: Some(1),
                 max: None
             }
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_lower_bound_matches_at_and_above_it() {
-        let at_least: MinMaxBounds<f64> = serde_json::from_str(r#"{"min":0.9}"#).unwrap();
+        let at_least: NumericRange<f64> = serde_json::from_str(r#"{"min":0.9}"#).unwrap();
         assert!(at_least.matches(1.0) && at_least.matches(0.9) && !at_least.matches(0.8));
     }
 }

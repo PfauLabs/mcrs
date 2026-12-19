@@ -18,7 +18,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use serde::de::DeserializeSeed;
 
 use crate::baked_component_predicate::BakedComponentPredicate;
@@ -32,7 +32,7 @@ const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredica
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedItemPredicate {
     items: Option<FixedBitSet>,
-    count: MinMaxBounds<i32>,
+    count: NumericRange<i32>,
     components: Box<[ExactComponent]>,
     predicates: Box<[BakedComponentPredicate]>,
 }

@@ -1,4 +1,4 @@
-use crate::MinMaxBounds;
+use crate::NumericRange;
 use crate::criteria::SORTS;
 use crate::error::SelectorError;
 use crate::invertible::{Invertible, read_negation};
@@ -430,7 +430,7 @@ fn parse_bound<T: BoundNumber>(
         .ok_or(SyntaxError::library(T::invalid(token), start))
 }
 
-fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<MinMaxBounds<T>> {
+fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<NumericRange<T>> {
     let start = reader.cursor();
     if reader.peek().is_none() {
         return error(SelectorError::RangeEmpty, reader.cursor());
@@ -455,10 +455,10 @@ fn read_bounds<T: BoundNumber>(reader: &mut Reader<'_>) -> SelectorResult<MinMax
     {
         return rewind(reader, start, SelectorError::RangeSwapped);
     }
-    Ok(MinMaxBounds { min, max })
+    Ok(NumericRange { min, max })
 }
 
-fn is_negative<T: Copy + PartialOrd + Default>(bounds: &MinMaxBounds<T>) -> bool {
+fn is_negative<T: Copy + PartialOrd + Default>(bounds: &NumericRange<T>) -> bool {
     let zero = T::default();
     bounds.min.is_some_and(|v| v < zero) || bounds.max.is_some_and(|v| v < zero)
 }

@@ -11,7 +11,7 @@ use mcrs_minecraft_item_shape::shapes::{
 use mcrs_minecraft_item_shape::{Leaf, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 use crate::saved_leaf::{double_bounds, id_bits, unreadable};
@@ -22,7 +22,7 @@ const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredica
 pub(crate) struct BakedModifierPredicate {
     attribute: Option<FixedBitSet>,
     id: Option<ResourceLocationBuf>,
-    amount: MinMaxBounds<f64>,
+    amount: NumericRange<f64>,
     operation: Option<ModifierOperation>,
     slot: Option<SlotGroup>,
 }

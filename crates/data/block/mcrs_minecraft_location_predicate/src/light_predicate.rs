@@ -1,4 +1,4 @@
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
 
@@ -9,7 +9,7 @@ const MAX_LIGHT: i32 = 15;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 pub struct LightPredicate {
     #[serde(default)]
-    light: MinMaxBounds<i32>,
+    light: NumericRange<i32>,
 }
 
 impl LightPredicate {

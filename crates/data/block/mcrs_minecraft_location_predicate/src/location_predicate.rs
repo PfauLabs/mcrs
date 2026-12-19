@@ -2,7 +2,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use serde::{Deserialize, Deserializer};
@@ -26,11 +26,11 @@ pub struct LocationPredicate<M: Refs = Resolved> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub(crate) struct PositionBounds {
     #[serde(default)]
-    pub(crate) x: MinMaxBounds<f64>,
+    pub(crate) x: NumericRange<f64>,
     #[serde(default)]
-    pub(crate) y: MinMaxBounds<f64>,
+    pub(crate) y: NumericRange<f64>,
     #[serde(default)]
-    pub(crate) z: MinMaxBounds<f64>,
+    pub(crate) z: NumericRange<f64>,
 }
 
 impl<'de> Deserialize<'de> for LocationPredicate<Named> {

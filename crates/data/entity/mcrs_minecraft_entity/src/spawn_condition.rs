@@ -1,5 +1,5 @@
 use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,6 @@ pub enum SpawnCondition<M: Refs = Resolved> {
         biomes: M::Set<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
     },
     MoonBrightness {
-        range: MinMaxBounds<f64>,
+        range: NumericRange<f64>,
     },
 }

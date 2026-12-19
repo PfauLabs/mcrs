@@ -1,4 +1,4 @@
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use serde::Deserialize;
 
 use crate::distance_predicate::matches_squared;
@@ -9,19 +9,19 @@ const TICKS_PER_SECOND: f64 = 20.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub(crate) struct MovementPredicate {
     #[serde(default)]
-    x: MinMaxBounds<f64>,
+    x: NumericRange<f64>,
     #[serde(default)]
-    y: MinMaxBounds<f64>,
+    y: NumericRange<f64>,
     #[serde(default)]
-    z: MinMaxBounds<f64>,
+    z: NumericRange<f64>,
     #[serde(default)]
-    speed: MinMaxBounds<f64>,
+    speed: NumericRange<f64>,
     #[serde(default)]
-    horizontal_speed: MinMaxBounds<f64>,
+    horizontal_speed: NumericRange<f64>,
     #[serde(default)]
-    vertical_speed: MinMaxBounds<f64>,
+    vertical_speed: NumericRange<f64>,
     #[serde(default)]
-    fall_distance: MinMaxBounds<f64>,
+    fall_distance: NumericRange<f64>,
 }
 
 impl MovementPredicate {

@@ -22,7 +22,7 @@ use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
@@ -364,7 +364,7 @@ fn read_effects<L: NameLookup>(
                 record
                     .field(index)
                     .and_then(ValueView::int_bounds)
-                    .map(|(min, max)| MinMaxBounds { min, max })
+                    .map(|(min, max)| NumericRange { min, max })
                     .map_err(unreadable)
             };
             let flag = |index: u8| match record.field(index).and_then(ValueView::optional) {
@@ -411,7 +411,7 @@ enum TypeSpecificPredicate<M: Refs = Resolved> {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct LightningPredicate<M: Refs = Resolved> {
     #[serde(default)]
-    blocks_set_on_fire: MinMaxBounds<i32>,
+    blocks_set_on_fire: NumericRange<i32>,
     entity_struck: Option<Box<EntityPredicate<M>>>,
 }
 
@@ -423,7 +423,7 @@ struct FishingHookPredicate {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 struct CubeMobPredicate {
     #[serde(default)]
-    size: MinMaxBounds<i32>,
+    size: NumericRange<i32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -495,7 +495,7 @@ impl TypeSpecificPredicate {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct PlayerPredicate<M: Refs = Resolved> {
     #[serde(default)]
-    level: MinMaxBounds<i32>,
+    level: NumericRange<i32>,
     #[serde(default)]
     food: FoodPredicate,
     #[serde(default = "every_game_mode")]
@@ -535,9 +535,9 @@ fn every_game_mode() -> Vec<GameMode> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 struct FoodPredicate {
     #[serde(default)]
-    level: MinMaxBounds<i32>,
+    level: NumericRange<i32>,
     #[serde(default)]
-    saturation: MinMaxBounds<f64>,
+    saturation: NumericRange<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -561,7 +561,7 @@ struct InputPredicate {
 #[derive(Clone, Debug, PartialEq, Resolve)]
 struct StatPredicate<M: Refs = Resolved> {
     stat: Stat<M>,
-    value: MinMaxBounds<i32>,
+    value: NumericRange<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Resolve)]
@@ -585,7 +585,7 @@ impl<'de> Deserialize<'de> for StatPredicate<Named> {
             stat_type: StatType,
             stat: ResourceLocationBuf,
             #[serde(default)]
-            value: MinMaxBounds<i32>,
+            value: NumericRange<i32>,
         }
 
         let repr = Repr::deserialize(d)?;

@@ -5,7 +5,7 @@ use mcrs_minecraft_item_shape::shapes::{
     COLLECTION_ATTRIBUTE_MODIFIERS_SIZE,
 };
 use mcrs_minecraft_item_shape::{Elements, ValueRef, ValueView};
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 
 use crate::baked_modifier_predicate::BakedModifierPredicate;
 use crate::item_predicate_issue::ItemPredicateIssue;
@@ -19,13 +19,13 @@ const COUNT_COUNT: u8 = 1;
 pub(crate) struct BakedCollection {
     contains: Box<[BakedModifierPredicate]>,
     count: Box<[BakedCount]>,
-    size: MinMaxBounds<i32>,
+    size: NumericRange<i32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 struct BakedCount {
     test: BakedModifierPredicate,
-    count: MinMaxBounds<i32>,
+    count: NumericRange<i32>,
 }
 
 impl BakedCollection {
@@ -70,7 +70,7 @@ impl BakedCollection {
             .map(int_bounds)
             .transpose()
             .map_err(unreadable)?
-            .unwrap_or(MinMaxBounds::ANY);
+            .unwrap_or(NumericRange::ANY);
         Ok(Self {
             contains,
             count,

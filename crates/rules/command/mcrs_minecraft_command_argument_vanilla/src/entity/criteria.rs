@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_selector::Criteria;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_minecraft_trig::wrap_degrees;
 use uuid::Uuid;
 
@@ -66,7 +66,7 @@ pub(crate) fn passes<C: Candidate>(criteria: &Criteria, candidate: &C, origin: D
         return false;
     }
     let pitch = wrap_degrees(candidate.pitch());
-    if let Some(MinMaxBounds { min, max }) = criteria.x_rotation {
+    if let Some(NumericRange { min, max }) = criteria.x_rotation {
         let min = min.map(wrap_degrees);
         let max = max.map(wrap_degrees);
         let inside = match (min, max) {
@@ -77,7 +77,7 @@ pub(crate) fn passes<C: Candidate>(criteria: &Criteria, candidate: &C, origin: D
             return false;
         }
     }
-    if let Some(MinMaxBounds { min, max }) = criteria.y_rotation {
+    if let Some(NumericRange { min, max }) = criteria.y_rotation {
         let yaw = candidate.yaw().rem_euclid(360.0);
         let min = min.map_or(0.0, |m| m.rem_euclid(360.0));
         let inside = match max.map(|m| m.rem_euclid(360.0)) {

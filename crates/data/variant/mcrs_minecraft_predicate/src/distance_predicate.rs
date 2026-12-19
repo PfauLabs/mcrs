@@ -1,19 +1,19 @@
 use glam::DVec3;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 pub struct DistancePredicate {
     #[serde(default)]
-    x: MinMaxBounds<f64>,
+    x: NumericRange<f64>,
     #[serde(default)]
-    y: MinMaxBounds<f64>,
+    y: NumericRange<f64>,
     #[serde(default)]
-    z: MinMaxBounds<f64>,
+    z: NumericRange<f64>,
     #[serde(default)]
-    horizontal: MinMaxBounds<f64>,
+    horizontal: NumericRange<f64>,
     #[serde(default)]
-    absolute: MinMaxBounds<f64>,
+    absolute: NumericRange<f64>,
 }
 
 impl DistancePredicate {
@@ -32,7 +32,7 @@ impl DistancePredicate {
     }
 }
 
-pub(crate) fn matches_squared(bounds: &MinMaxBounds<f64>, squared: f64) -> bool {
+pub(crate) fn matches_squared(bounds: &NumericRange<f64>, squared: f64) -> bool {
     bounds.min.is_none_or(|min| min * min <= squared)
         && bounds.max.is_none_or(|max| squared <= max * max)
 }
@@ -43,7 +43,7 @@ mod tests {
 
     #[test]
     fn the_squared_form_squares_each_bound_pred_num_003() {
-        let bounds = MinMaxBounds {
+        let bounds = NumericRange {
             min: Some(-2.0),
             max: Some(3.0),
         };

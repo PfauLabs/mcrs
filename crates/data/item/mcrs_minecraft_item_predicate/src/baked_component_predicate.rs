@@ -15,7 +15,7 @@ use mcrs_minecraft_item_table::StackWithTable;
 use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_nbt_serde::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 use mcrs_minecraft_wire::Decode;
 use serde::de::DeserializeSeed;
 
@@ -46,8 +46,8 @@ enum ComponentTest {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct DamageTest {
-    durability: MinMaxBounds<i32>,
-    damage: MinMaxBounds<i32>,
+    durability: NumericRange<i32>,
+    damage: NumericRange<i32>,
 }
 
 impl BakedComponentPredicate {
@@ -190,7 +190,7 @@ impl ComponentTest {
                 damage.is_some_and(|damage| {
                     let max: Option<MaxDamage> = Holds::get(&holder);
                     let durability = i64::from(max.map_or(0, |max| max.0)) - i64::from(damage.0);
-                    let bounds = MinMaxBounds {
+                    let bounds = NumericRange {
                         min: predicate.durability.min.map(i64::from),
                         max: predicate.durability.max.map(i64::from),
                     };

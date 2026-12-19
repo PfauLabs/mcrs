@@ -3,19 +3,19 @@ use fixedbitset::FixedBitSet;
 use mcrs_minecraft_item_shape::{Bounds, EntrySet, Leaf, ShapeError, ValueRef, ValueView};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Registered;
-use mcrs_minecraft_selector::MinMaxBounds;
+use mcrs_minecraft_selector::NumericRange;
 
 use crate::item_predicate_issue::ItemPredicateIssue;
 
 const UNREADABLE: ItemPredicateIssue = ItemPredicateIssue::UnreadableItemPredicate(None);
 
-pub(crate) fn int_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<i32>, ShapeError> {
-    ValueView::int_bounds(value).map(|(min, max)| MinMaxBounds { min, max })
+pub(crate) fn int_bounds(value: ValueRef<'_>) -> Result<NumericRange<i32>, ShapeError> {
+    ValueView::int_bounds(value).map(|(min, max)| NumericRange { min, max })
 }
 
-pub(crate) fn double_bounds(value: ValueRef<'_>) -> Result<MinMaxBounds<f64>, ShapeError> {
+pub(crate) fn double_bounds(value: ValueRef<'_>) -> Result<NumericRange<f64>, ShapeError> {
     match ValueView::of(value)? {
-        ValueView::Leaf(Leaf::Bounds(Bounds::Double { min, max })) => Ok(MinMaxBounds { min, max }),
+        ValueView::Leaf(Leaf::Bounds(Bounds::Double { min, max })) => Ok(NumericRange { min, max }),
         _ => Err(ShapeError::Malformed),
     }
 }
