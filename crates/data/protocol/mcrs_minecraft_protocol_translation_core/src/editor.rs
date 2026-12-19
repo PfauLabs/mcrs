@@ -27,6 +27,20 @@ pub struct Edits {
     checks: Vec<Check>,
 }
 
+impl Edits {
+    pub fn apply<'a, R>(
+        &mut self,
+        input: &'a [u8],
+        out: &mut Vec<u8>,
+        rule: impl FnOnce(&mut Editor<'a, '_>) -> Result<R, TranslateError>,
+    ) -> Result<R, TranslateError> {
+        let mut editor = Editor::new(input, self);
+        let value = rule(&mut editor)?;
+        editor.finish(out)?;
+        Ok(value)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Check {
     start: usize,
@@ -304,6 +318,11 @@ impl<'a, 'e> Editor<'a, 'e> {
         list.truncate(base);
         self.push(field.start, end, from, field.scope);
         Ok(value)
+    }
+
+    #[must_use]
+    pub(crate) fn changed(&self) -> bool {
+        !self.edits.list.is_empty()
     }
 
     #[must_use]

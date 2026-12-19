@@ -6,11 +6,10 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::nbt::nbt_tag::{NbtCompound, NbtTag};
 use mcrs_minecraft_protocol_layout::{FlagWidth, LAYOUTS_778, Layout, Walker};
 use mcrs_minecraft_protocol_translation_776::registry_ids::{v776 as older, v777 as newer};
-use mcrs_minecraft_protocol_translation_776::stack;
 use mcrs_minecraft_protocol_translation_776::stack::Stacks;
 use mcrs_minecraft_protocol_translation_776::stack_edit;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Edits, HopContext, Records, Schema, TranslateError,
+    Editor, Edits, HopContext, Records, Remaps, Schema, TranslateError,
 };
 
 use crate::driver::id;
@@ -53,28 +52,25 @@ fn stack_of(item: i32, added: &[(u16, Vec<u8>)], removed: &[u16]) -> Vec<u8> {
     out
 }
 
-fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
+type Walk = fn(&mut Stacks<'_>, &mut Editor<'_, '_>) -> Result<(), TranslateError>;
+
+fn walked(remaps: &Remaps, walk: Walk, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
     let mut dropped = 0;
     let mut out = Vec::new();
     Records { buf: &mut out }.edit(&mut Edits::default(), 0, input, |e| {
-        stack_edit::down(&mut Stacks::new(&hop.down, &[], &mut dropped), e)?;
+        walk(&mut Stacks::new(remaps, &[], &mut dropped), e)?;
         assert!(e.rest().is_empty());
         Ok(())
     })?;
     Ok((out.split_off(5), dropped))
 }
 
+fn edited(hop: &HopContext, input: &[u8]) -> Result<(Vec<u8>, u64), TranslateError> {
+    walked(&hop.down, stack_edit::down, input)
+}
+
 fn counted(input: &[u8]) -> (Vec<u8>, u64) {
-    let hop = hop();
-    let mut dropped = 0;
-    let mut out = Vec::new();
-    let mut cursor = Cursor::new(input, &mut out);
-    let mut stacks = Stacks::new(&hop.down, &[], &mut dropped);
-    stack::down(&mut stacks, &mut cursor).unwrap();
-    cursor.mark();
-    assert!(cursor.rest().is_empty());
-    assert_eq!(edited(&hop, input), Ok((out.clone(), dropped)));
-    (out, dropped)
+    edited(&hop(), input).unwrap()
 }
 
 fn down(input: &[u8]) -> Vec<u8> {
@@ -82,14 +78,7 @@ fn down(input: &[u8]) -> Vec<u8> {
 }
 
 fn up(input: &[u8]) -> Vec<u8> {
-    let hop = hop();
-    let mut dropped = 0;
-    let mut out = Vec::new();
-    let mut cursor = Cursor::new(input, &mut out);
-    stack::up(&mut Stacks::new(&hop.up, &[], &mut dropped), &mut cursor).unwrap();
-    cursor.mark();
-    assert!(cursor.rest().is_empty());
-    out
+    walked(&hop().up, stack_edit::up, input).unwrap().0
 }
 
 fn item(protocol: i32, key: &str) -> i32 {
@@ -1210,7 +1199,6 @@ fn check(stacks: &[Vec<u8>], shapes: mcrs_minecraft_item_shape::ShapeTable<'_>, 
 #[test]
 fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_rewrites_down() {
     let hop = hop();
-    let mut dropped = 0;
     let older_session = collect(776);
     let newer_session = collect(777);
     assert!(older_session.stacks.len() > 500);
@@ -1218,34 +1206,17 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &older_session.stacks {
-        let mut out = Vec::new();
-        let mut cursor = Cursor::new(source, &mut out);
-        stack::up(&mut Stacks::new(&hop.up, &[], &mut dropped), &mut cursor).unwrap();
-        cursor.mark();
-        assert!(cursor.rest().is_empty());
-        rewritten.push(out);
+        rewritten.push(walked(&hop.up, stack_edit::up, source).unwrap().0);
     }
     check(&rewritten, SHAPES_777, &Layout::Stack);
 
     let mut rewritten = Vec::new();
     let mut unmapped = 0;
     for source in &newer_session.stacks {
-        let mut out = Vec::new();
-        let mut cursor = Cursor::new(source, &mut out);
-        match stack::down(&mut Stacks::new(&hop.down, &[], &mut dropped), &mut cursor) {
-            Ok(()) => {
-                cursor.mark();
-                assert!(cursor.rest().is_empty());
-                assert_eq!(edited(&hop, source).map(|(out, _)| out), Ok(out.clone()));
-                rewritten.push(out);
-            }
+        match edited(&hop, source) {
+            Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());
-                assert!(out.is_empty());
-                assert!(matches!(
-                    edited(&hop, source),
-                    Err(TranslateError::MissingMapping { .. })
-                ));
                 unmapped += 1;
             }
             Err(error) => panic!("{error:?}"),
@@ -1255,14 +1226,8 @@ fn every_stack_of_a_26_2_session_rewrites_up_and_every_stack_of_a_26_3_session_r
 
     let mut rewritten = Vec::new();
     for source in &newer_session.templates {
-        let mut out = Vec::new();
-        let mut cursor = Cursor::new(source, &mut out);
-        match stack::template_down(&mut Stacks::new(&hop.down, &[], &mut dropped), &mut cursor) {
-            Ok(()) => {
-                cursor.mark();
-                assert!(cursor.rest().is_empty());
-                rewritten.push(out);
-            }
+        match walked(&hop.down, stack_edit::template_down, source) {
+            Ok((out, _)) => rewritten.push(out),
             Err(TranslateError::MissingMapping { domain, .. }) => {
                 assert_eq!(domain, hop.down.item.domain());
                 unmapped += 1;

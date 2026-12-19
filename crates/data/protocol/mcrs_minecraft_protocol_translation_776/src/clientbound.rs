@@ -1,14 +1,16 @@
 use alloc::vec::Vec;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol::nbt::WireNbt;
 
 use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::ids::v777::play_clientbound as source;
 use mcrs_minecraft_protocol_translation_core::{
-    BudgetKind, Cursor, Domain, Editor, HopContext, MALFORMED, Records, Registry, Remap, Remaps,
-    SessionState, TextPacket, TranslateError, map_section_updates, read_array, read_i32,
-    read_var_int, sound_holder,
+    BudgetKind, Cursor, Domain, Editor, Edits, HopContext, MALFORMED, Part, Records, Registry,
+    Remap, Remaps, SessionState, TextPacket, TranslateError, edit_section_updates, read_array,
+    read_i32, read_var_int, sound_holder,
 };
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
@@ -16,8 +18,8 @@ use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use crate::body::HOVERS;
 use crate::chunk::bit_set;
 use crate::data::registry_ids::v777 as newer;
-use crate::stack::{self, AdvancementPosition, RULES_776, StackRules, Stacks, TagForm};
-use crate::{commands, entity, particle};
+use crate::stack::{AdvancementPosition, StackRules, Stacks, TagForm, component_down};
+use crate::{commands, entity, particle, stack_edit};
 
 const NO_GAME_MODE: u8 = 0xFF;
 const BLOCK_EVENT_HEAD: usize = 10;
@@ -67,19 +69,25 @@ pub(crate) fn down(
     let down = &hop.down;
     match id {
         source::LOGIN => out
-            .rewrite(target::LOGIN, body, |c| {
-                login_head(c)?;
-                spawn_info(c)
+            .edit(&mut session.edits, target::LOGIN, body, |e| {
+                login_head(e)?;
+                spawn_info(e)
             })
             .map(|()| true),
         source::RESPAWN => out
-            .rewrite(target::RESPAWN, body, spawn_info)
+            .edit(&mut session.edits, target::RESPAWN, body, spawn_info)
             .map(|()| true),
         source::ENTITY_POSITION_SYNC => entity::position_sync(session, body, out),
-        source::MOVE_ENTITY_POS => entity::relative_move(entity::Move::Pos, body, out),
-        source::MOVE_ENTITY_POS_ROT => entity::relative_move(entity::Move::PosRot, body, out),
-        source::MOVE_ENTITY_ROT => entity::relative_move(entity::Move::Rot, body, out),
-        source::ADD_ENTITY => entity::add_entity(down, body, out),
+        source::MOVE_ENTITY_POS => {
+            entity::relative_move(&mut session.edits, entity::Move::Pos, body, out)
+        }
+        source::MOVE_ENTITY_POS_ROT => {
+            entity::relative_move(&mut session.edits, entity::Move::PosRot, body, out)
+        }
+        source::MOVE_ENTITY_ROT => {
+            entity::relative_move(&mut session.edits, entity::Move::Rot, body, out)
+        }
+        source::ADD_ENTITY => entity::add_entity(down, &mut session.edits, body, out),
         source::SET_ENTITY_DATA => entity::entity_data(hop, session, body, out),
         source::LEVEL_PARTICLES => particle::level_particles(hop, session, body, out),
         source::EXPLODE => {
@@ -94,46 +102,38 @@ pub(crate) fn down(
         source::ANIMATE => animate(session, body, out),
         source::LEVEL_EVENT => level_event(down, session, body, out),
         source::BLOCK_UPDATE => out
-            .rewrite(target::BLOCK_UPDATE, body, |c| {
-                c.bytes(8)?;
-                c.map_var_int(&down.block_state).map(drop)
+            .edit(&mut session.edits, target::BLOCK_UPDATE, body, |e| {
+                e.bytes(8)?;
+                e.map_var_int(&down.block_state).map(drop)
             })
             .map(|()| true),
         source::SECTION_BLOCKS_UPDATE => out
-            .rewrite(target::SECTION_BLOCKS_UPDATE, body, |c| {
-                map_section_updates(c, &down.block_state)
-            })
+            .edit(
+                &mut session.edits,
+                target::SECTION_BLOCKS_UPDATE,
+                body,
+                |e| edit_section_updates(e, &down.block_state),
+            )
             .map(|()| true),
         source::BLOCK_EVENT => out
-            .rewrite(target::BLOCK_EVENT, body, |c| {
-                c.bytes(BLOCK_EVENT_HEAD)?;
-                c.map_var_int(&down.block).map(drop)
+            .edit(&mut session.edits, target::BLOCK_EVENT, body, |e| {
+                e.bytes(BLOCK_EVENT_HEAD)?;
+                e.map_var_int(&down.block).map(drop)
             })
             .map(|()| true),
-        source::SOUND => out
-            .rewrite(target::SOUND, body, |c| map_sound(c, &down.sound_event))
-            .map(|()| true),
-        source::SOUND_ENTITY => out
-            .rewrite(target::SOUND_ENTITY, body, |c| {
-                map_sound(c, &down.sound_event)
-            })
-            .map(|()| true),
-        source::PLAYER_CHAT => {
-            let mut degraded = 0u64;
-            out.rewrite(target::PLAYER_CHAT, body, |c| {
-                degraded = HOVERS.player_chat(c, bit_set)?;
-                Ok(())
-            })?;
-            session.count_degraded(degraded);
-            Ok(true)
-        }
-        source::UPDATE_ADVANCEMENTS => {
-            let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
-            out.rewrite(target::UPDATE_ADVANCEMENTS, body, |c| {
-                advancements(&RULES_776, &mut stacks, c)
+        source::SOUND | source::SOUND_ENTITY => {
+            let sound = if id == source::SOUND {
+                target::SOUND
+            } else {
+                target::SOUND_ENTITY
+            };
+            out.edit(&mut session.edits, sound, body, |e| {
+                edit_sound(e, &down.sound_event)
             })
             .map(|()| true)
         }
+        source::PLAYER_CHAT => player_chat(session, body, out),
+        source::UPDATE_ADVANCEMENTS => update_advancements(down, session, body, out),
         source::COMMANDS => commands::down(hop, session, body, out),
         source::DEBUG_BLOCK_VALUE
         | source::DEBUG_CHUNK_VALUE
@@ -143,13 +143,15 @@ pub(crate) fn down(
             Ok(true)
         }
         _ => match text_packet(id) {
-            Some((target, layout)) => match HOVERS.rewrite(out, target, layout, body)? {
-                Some(degraded) => {
-                    session.count_degraded(degraded);
-                    Ok(true)
+            Some((target, layout)) => {
+                match HOVERS.edit(out, &mut session.edits, target, layout, body)? {
+                    Some(degraded) => {
+                        session.count_degraded(degraded);
+                        Ok(true)
+                    }
+                    None => Ok(false),
                 }
-                None => Ok(false),
-            },
+            }
             None => items(hop, session, id, body, out),
         },
     }
@@ -194,73 +196,77 @@ fn items(
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
     let down = &hop.down;
-    let rules = &RULES_776;
     let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
     let stacks = &mut stacks;
+    let edits = &mut session.edits;
     let written = match id {
-        source::SET_CURSOR_ITEM => {
-            out.rewrite(target::SET_CURSOR_ITEM, body, |c| stack::down(stacks, c))
+        source::SET_CURSOR_ITEM => out.edit(edits, target::SET_CURSOR_ITEM, body, |e| {
+            stack_edit::down(stacks, e)
+        }),
+        source::SET_PLAYER_INVENTORY => out.edit(edits, target::SET_PLAYER_INVENTORY, body, |e| {
+            e.read::<VarInt>()?;
+            stack_edit::down(stacks, e)
+        }),
+        source::SET_EQUIPMENT => out.edit(edits, target::SET_EQUIPMENT, body, |e| {
+            edit_equipment(stacks, e)
+        }),
+        source::CONTAINER_SET_CONTENT => {
+            out.edit(edits, target::CONTAINER_SET_CONTENT, body, |e| {
+                edit_container_content(stacks, e)
+            })
         }
-        source::SET_PLAYER_INVENTORY => out.rewrite(target::SET_PLAYER_INVENTORY, body, |c| {
-            c.var_int()?;
-            stack::down(stacks, c)
+        source::CONTAINER_SET_SLOT => out.edit(edits, target::CONTAINER_SET_SLOT, body, |e| {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            e.bytes(2)?;
+            stack_edit::down(stacks, e)
         }),
-        source::SET_EQUIPMENT => {
-            out.rewrite(target::SET_EQUIPMENT, body, |c| equipment(rules, stacks, c))
-        }
-        source::CONTAINER_SET_CONTENT => out.rewrite(target::CONTAINER_SET_CONTENT, body, |c| {
-            container_content(rules, stacks, c)
+        source::MERCHANT_OFFERS => out.edit(edits, target::MERCHANT_OFFERS, body, |e| {
+            edit_merchant_offers(stacks, e, &mut session.scratch)
         }),
-        source::CONTAINER_SET_SLOT => out.rewrite(target::CONTAINER_SET_SLOT, body, |c| {
-            c.var_int()?;
-            c.var_int()?;
-            c.bytes(2)?;
-            stack::down(stacks, c)
+        source::UPDATE_RECIPES => out.edit(edits, target::UPDATE_RECIPES, body, |e| {
+            edit_recipes(stacks, e)
         }),
-        source::MERCHANT_OFFERS => out.rewrite(target::MERCHANT_OFFERS, body, |c| {
-            merchant_offers(rules, stacks, c, &mut session.scratch)
+        source::RECIPE_BOOK_ADD => out.edit(edits, target::RECIPE_BOOK_ADD, body, |e| {
+            edit_recipe_book_add(stacks, e)
         }),
-        source::UPDATE_RECIPES => {
-            out.rewrite(target::UPDATE_RECIPES, body, |c| recipes(rules, stacks, c))
-        }
-        source::RECIPE_BOOK_ADD => out.rewrite(target::RECIPE_BOOK_ADD, body, |c| {
-            recipe_book_add(rules, stacks, c)
+        source::PLACE_GHOST_RECIPE => out.edit(edits, target::PLACE_GHOST_RECIPE, body, |e| {
+            e.read::<VarInt>()?;
+            edit_recipe_display(stacks, e)
         }),
-        source::PLACE_GHOST_RECIPE => out.rewrite(target::PLACE_GHOST_RECIPE, body, |c| {
-            c.var_int()?;
-            recipe_display(rules, stacks, c)
-        }),
-        source::AWARD_STATS => return award_stats(hop, body, out),
+        source::AWARD_STATS => return award_stats(hop, session, body, out),
         source::MAP_ITEM_DATA => return map_item_data(hop, session, body, out),
         _ => return Ok(false),
     };
     written.map(|()| true)
 }
 
-fn login_head(c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    c.bytes(5)?;
-    let dimensions = c.var_int()?;
+fn login_head(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    e.bytes(5)?;
+    let dimensions = e.read::<VarInt>()?.value().0;
     for _ in 0..dimensions {
-        c.string()?;
+        e.read::<&[u8]>()?;
     }
     for _ in 0..3 {
-        c.var_int()?;
+        e.read::<VarInt>()?;
     }
-    c.bytes(3).map(drop)
+    e.bytes(3).map(drop)
 }
 
-fn spawn_info(c: &mut Cursor<'_, '_>) -> Result<(), TranslateError> {
-    c.var_int()?;
-    c.string()?;
-    c.bytes(size_of::<i64>())?;
-    let at = c.at();
-    let game_mode = u8::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-    let previous = match c.var_int()? {
-        0 => NO_GAME_MODE,
-        stored => u8::try_from(stored - 1).map_err(|_| MALFORMED)?,
-    };
-    c.cut(at)?;
-    c.put(&[game_mode, previous])
+fn spawn_info(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    e.read::<&[u8]>()?;
+    e.bytes(size_of::<i64>())?;
+    let modes = e.span(|e| {
+        let game_mode = u8::try_from(e.read::<VarInt>()?.value().0).map_err(|_| MALFORMED)?;
+        let previous = match e.read::<VarInt>()?.value().0 {
+            0 => NO_GAME_MODE,
+            stored => u8::try_from(stored - 1).map_err(|_| MALFORMED)?,
+        };
+        Ok([game_mode, previous])
+    })?;
+    let value = *modes.value();
+    e.replace(&modes, &value)
 }
 
 fn swing(
@@ -278,7 +284,7 @@ fn swing(
             return Ok(true);
         }
     };
-    animation(out, entity, action).map(|()| true)
+    animation(out, &mut session.edits, entity, action).map(|()| true)
 }
 
 fn animate(
@@ -296,14 +302,18 @@ fn animate(
         session.count_drop();
         return Ok(true);
     };
-    animation(out, entity, row.target).map(|()| true)
+    animation(out, &mut session.edits, entity, row.target).map(|()| true)
 }
 
-fn animation(out: &mut Records<'_>, entity: i32, action: u8) -> Result<(), TranslateError> {
-    out.packet(target::ANIMATE, |buf| {
-        buf.put_encoded(&VarInt(entity))?;
-        buf.put(&[action])?;
-        Ok(())
+fn animation(
+    out: &mut Records<'_>,
+    edits: &mut Edits,
+    entity: i32,
+    action: u8,
+) -> Result<(), TranslateError> {
+    out.edit(edits, target::ANIMATE, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &(VarInt(entity), action))
     })
 }
 
@@ -325,6 +335,7 @@ fn level_event(
         let [x, y, z] = block_center(i64::from_be_bytes(position));
         particle::burst(
             out,
+            &mut session.edits,
             particle::Burst {
                 particle: particle::WAX_ON,
                 at: [x, y, z],
@@ -341,11 +352,13 @@ fn level_event(
     } else {
         data
     };
-    out.packet(target::LEVEL_EVENT, |buf| {
-        buf.put(&event.to_be_bytes())?;
-        buf.put(&position)?;
-        buf.put(&data.to_be_bytes())?;
-        buf.put(input)?;
+    out.edit(&mut session.edits, target::LEVEL_EVENT, body, |e| {
+        e.bytes(size_of::<i32>())?;
+        e.bytes(position.len())?;
+        let source = e.read::<i32>()?;
+        if *source.value() != data {
+            e.replace(&source, &data)?;
+        }
         Ok(())
     })?;
     Ok(true)
@@ -384,6 +397,275 @@ fn explosion(
     }
     if !e.rest().is_empty() {
         return Err(MALFORMED);
+    }
+    Ok(())
+}
+
+fn player_chat(
+    session: &mut SessionState,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let mut degraded = 0u64;
+    out.edit(&mut session.edits, target::PLAYER_CHAT, body, |e| {
+        degraded = HOVERS.edit_player_chat(e, bit_set)?;
+        Ok(())
+    })?;
+    session.count_degraded(degraded);
+    Ok(true)
+}
+
+fn update_advancements(
+    down: &Remaps,
+    session: &mut SessionState,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<bool, TranslateError> {
+    let mut stacks = Stacks::new(down, &[], &mut session.counters.degraded);
+    out.edit(&mut session.edits, target::UPDATE_ADVANCEMENTS, body, |e| {
+        edit_advancements(&mut stacks, e)
+    })
+    .map(|()| true)
+}
+
+fn edit_advancements(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    e.bytes(1)?;
+    let added = e.read::<VarInt>()?.value().0;
+    for _ in 0..added {
+        e.read::<&[u8]>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            e.read::<&[u8]>()?;
+        }
+        let displayed = *e.read::<u8>()?.value() != 0;
+        if displayed {
+            let title = e.read::<WireNbt>()?;
+            let title = HOVERS.edit_text(e, &title)?;
+            let description = e.read::<WireNbt>()?;
+            let description = HOVERS.edit_text(e, &description)?;
+            stacks.count_drops(title.saturating_add(description));
+            stack_edit::template_down(stacks, e)?;
+            e.read::<VarInt>()?;
+            if e.read::<i32>()?.value() & ADVANCEMENT_BACKGROUND != 0 {
+                e.read::<&[u8]>()?;
+            }
+        }
+        let before = e.here();
+        edit_requirements(e)?;
+        e.bytes(1)?;
+        let position = e.bytes(ADVANCEMENT_POSITION)?;
+        if displayed {
+            e.insert(&before, &RawBytes(position.bytes()))?;
+        }
+        e.remove(&position)?;
+    }
+    Ok(())
+}
+
+fn edit_requirements(e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let requirements = e.read::<VarInt>()?.value().0;
+    for _ in 0..requirements {
+        let alternatives = e.read::<VarInt>()?.value().0;
+        for _ in 0..alternatives {
+            e.read::<&[u8]>()?;
+        }
+    }
+    Ok(())
+}
+
+fn edit_equipment(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    loop {
+        let slot = *e.read::<u8>()?.value();
+        stack_edit::down(stacks, e)?;
+        if slot & MORE_EQUIPMENT == 0 {
+            return Ok(());
+        }
+    }
+}
+
+fn edit_container_content(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    e.read::<VarInt>()?;
+    let slots = e.read::<VarInt>()?.value().0;
+    for _ in 0..slots {
+        stack_edit::down(stacks, e)?;
+    }
+    stack_edit::down(stacks, e)
+}
+
+fn edit_merchant_offers(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    scratch: &mut Vec<u8>,
+) -> Result<(), TranslateError> {
+    e.read::<VarInt>()?;
+    let offers = e.read::<VarInt>()?.value().0;
+    for _ in 0..offers {
+        edit_cost(stacks, e, scratch)?;
+        stack_edit::down(stacks, e)?;
+        if *e.read::<u8>()?.value() != 0 {
+            edit_cost(stacks, e, scratch)?;
+        }
+        e.bytes(MERCHANT_OFFER_TAIL)?;
+    }
+    Ok(())
+}
+
+fn edit_cost(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    scratch: &mut Vec<u8>,
+) -> Result<(), TranslateError> {
+    e.map_var_int(&stacks.remaps().item)?;
+    e.read::<VarInt>()?;
+    stack_edit::required(stacks, e, scratch)
+}
+
+fn edit_recipes(stacks: &mut Stacks<'_>, e: &mut Editor<'_, '_>) -> Result<(), TranslateError> {
+    let sets = e.read::<VarInt>()?.value().0;
+    for _ in 0..sets {
+        e.read::<&[u8]>()?;
+        let items = e.read::<VarInt>()?.value().0;
+        for _ in 0..items {
+            e.map_var_int(&stacks.remaps().item)?;
+        }
+    }
+    let recipes = e.read::<VarInt>()?.value().0;
+    for _ in 0..recipes {
+        e.holder_set(&stacks.remaps().item)?;
+        edit_slot_display(stacks, e, MAX_NESTING)?;
+    }
+    Ok(())
+}
+
+fn edit_recipe_book_add(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let entries = e.read::<VarInt>()?.value().0;
+    for _ in 0..entries {
+        e.read::<VarInt>()?;
+        edit_recipe_display(stacks, e)?;
+        e.read::<VarInt>()?;
+        e.read::<VarInt>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            let ingredients = e.read::<VarInt>()?.value().0;
+            for _ in 0..ingredients {
+                e.holder_set(&stacks.remaps().item)?;
+            }
+        }
+        e.bytes(1)?;
+    }
+    Ok(())
+}
+
+fn edit_recipe_display(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+) -> Result<(), TranslateError> {
+    let kind = u16::try_from(e.read::<VarInt>()?.value().0)
+        .ok()
+        .and_then(RecipeDisplayType::from_protocol_id)
+        .ok_or(MALFORMED)?;
+    let slots = match kind {
+        RecipeDisplayType::CraftingShapeless => e.read::<VarInt>()?.value().0.saturating_add(2),
+        RecipeDisplayType::CraftingShaped => {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?.value().0.saturating_add(2)
+        }
+        RecipeDisplayType::Furnace => 4,
+        RecipeDisplayType::Stonecutter => 3,
+        RecipeDisplayType::Smithing => 5,
+    };
+    for _ in 0..slots {
+        edit_slot_display(stacks, e, MAX_NESTING)?;
+    }
+    if kind == RecipeDisplayType::Furnace {
+        e.read::<VarInt>()?;
+        e.bytes(4)?;
+    }
+    Ok(())
+}
+
+fn edit_slot_display(
+    stacks: &mut Stacks<'_>,
+    e: &mut Editor<'_, '_>,
+    depth: u32,
+) -> Result<(), TranslateError> {
+    let depth = depth
+        .checked_sub(1)
+        .ok_or(TranslateError::Budget(BudgetKind::Nesting))?;
+    let kind_field = e.read::<VarInt>()?;
+    let kind = u16::try_from(kind_field.value().0)
+        .ok()
+        .and_then(SlotDisplayType::from_protocol_id)
+        .ok_or(MALFORMED)?;
+    if kind == SlotDisplayType::OnlyWithComponent {
+        edit_slot_display(stacks, e, depth)?;
+        let component = e.read::<VarInt>()?;
+        let source = u32::try_from(component.value().0).map_err(|_| MALFORMED)?;
+        let Some(mapped) = component_down(stacks.remaps(), source) else {
+            e.remove(&kind_field)?;
+            e.remove(&component)?;
+            stacks.count_drop();
+            return Ok(());
+        };
+        let mapped = i32::try_from(mapped).map_err(|_| TranslateError::Internal)?;
+        if mapped != component.value().0 {
+            e.replace(&component, &VarInt(mapped))?;
+        }
+        return Ok(());
+    }
+    if kind == SlotDisplayType::Tag {
+        return edit_tag_display(stacks.remaps(), e, &kind_field);
+    }
+    let nested = match kind {
+        SlotDisplayType::Empty | SlotDisplayType::AnyFuel | SlotDisplayType::Tag => 0,
+        SlotDisplayType::WithAnyPotion | SlotDisplayType::OnlyWithComponent => 1,
+        SlotDisplayType::Item => return e.map_var_int(&stacks.remaps().item).map(drop),
+        SlotDisplayType::ItemStack => return stack_edit::template_down(stacks, e),
+        SlotDisplayType::Dyed | SlotDisplayType::SmithingTrim | SlotDisplayType::WithRemainder => 2,
+        SlotDisplayType::Composite => e.read::<VarInt>()?.value().0,
+    };
+    for _ in 0..nested {
+        edit_slot_display(stacks, e, depth)?;
+    }
+    match kind {
+        SlotDisplayType::SmithingTrim => e.trim_pattern_holder(),
+        _ => Ok(()),
+    }
+}
+
+fn edit_tag_display<'a>(
+    down: &Remaps,
+    e: &mut Editor<'a, '_>,
+    kind: &Part<'a, VarInt>,
+) -> Result<(), TranslateError> {
+    let listed_field = e.read::<VarInt>()?;
+    let listed = listed_field.value().0;
+    if listed == 0 {
+        e.remove(&listed_field)?;
+        return e.read::<&[u8]>().map(drop);
+    }
+    if listed < 0 {
+        return Err(MALFORMED);
+    }
+    let items = listed.checked_sub(1).ok_or(MALFORMED)?;
+    let composite = i32::from(SlotDisplayType::Composite.id().number());
+    e.replace(kind, &VarInt(composite))?;
+    e.replace(&listed_field, &VarInt(items))?;
+    let item = VarInt(i32::from(SlotDisplayType::Item.id().number()));
+    for _ in 0..items {
+        let here = e.here();
+        e.insert(&here, &item)?;
+        e.map_var_int(&down.item)?;
     }
     Ok(())
 }
@@ -663,6 +945,7 @@ fn tag_display(down: &Remaps, c: &mut Cursor<'_, '_>) -> Result<(), TranslateErr
 
 fn award_stats(
     hop: &HopContext,
+    session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
@@ -707,16 +990,16 @@ fn award_stats(
     if !input.is_empty() {
         return Err(MALFORMED);
     }
-    out.packet(target::AWARD_STATS, |buf| {
-        buf.put_encoded(&VarInt(
-            i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?,
-        ))?;
+    out.edit(&mut session.edits, target::AWARD_STATS, &[], |e| {
+        let here = e.here();
+        let entries = i32::try_from(kept.len()).map_err(|_| TranslateError::Internal)?;
+        e.insert(&here, &VarInt(entries))?;
         for (stat_type, mapped, amount) in &kept {
-            buf.put_encoded(&VarInt(*stat_type))?;
-            buf.put_encoded(&VarInt(
-                i32::try_from(*mapped).map_err(|_| TranslateError::Internal)?,
-            ))?;
-            buf.put_encoded(&VarInt(*amount))?;
+            let mapped = i32::try_from(*mapped).map_err(|_| TranslateError::Internal)?;
+            e.insert(
+                &here,
+                &(VarInt(*stat_type), VarInt(mapped), VarInt(*amount)),
+            )?;
         }
         Ok(())
     })?;
@@ -733,8 +1016,8 @@ fn map_item_data(
     let decoration = Remap::new(hop.newer, hop.older, Domain::Registry(decoration))
         .map_err(|_| TranslateError::Internal)?;
     let mut degraded = 0u64;
-    out.rewrite(target::MAP_ITEM_DATA, body, |c| {
-        degraded = HOVERS.map_item_data(c, |c| c.map_var_int(&decoration).map(drop))?;
+    out.edit(&mut session.edits, target::MAP_ITEM_DATA, body, |e| {
+        degraded = HOVERS.edit_map_item_data(e, |e| e.map_var_int(&decoration).map(drop))?;
         Ok(())
     })?;
     session.count_degraded(degraded);

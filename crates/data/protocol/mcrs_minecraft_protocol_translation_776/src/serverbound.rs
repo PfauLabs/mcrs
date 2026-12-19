@@ -1,15 +1,16 @@
 use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::RawBytes;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState, TranslateError,
-    entry_count, hashed_extent, map_claim_with, read_var_int, take,
+    Editor, Edits, Frame, HopContext, Malformed, Phase, Records, Remaps, SessionState,
+    TranslateError, edit_map_claim_with, entry_count, hashed_extent, read_var_int, take,
 };
 
 use crate::data::registry_ids::{v776 as older, v777 as newer};
-use crate::stack;
 use crate::stack::Stacks;
+use crate::stack_edit;
 
 const ABSENT: u8 = 0;
 const PRESENT: u8 = 1;
@@ -44,7 +45,7 @@ pub(crate) fn up(
         if frame.id != v776::play_serverbound::MOVE_PLAYER_POS_ROT {
             return Err(TranslateError::Internal);
         }
-        accept_teleportation(teleport, body, out)?;
+        accept_teleportation(&mut session.edits, teleport, body, out)?;
         return Ok(true);
     }
     match frame.id {
@@ -69,19 +70,22 @@ pub(crate) fn up(
             Ok(false)
         }
         v776::play_serverbound::PLAYER_ACTION => player_action(session, body, out),
-        v776::play_serverbound::SIGN_UPDATE => sign_update(body, out).map(|()| true),
+        v776::play_serverbound::SIGN_UPDATE => {
+            sign_update(&mut session.edits, body, out).map(|()| true)
+        }
         v776::play_serverbound::CONTAINER_CLICK => {
             container_click(hop, session, body, out).map(|()| true)
         }
         v776::play_serverbound::SET_CREATIVE_MODE_SLOT => {
             let mut stacks = Stacks::new(&hop.up, &[], &mut session.counters.pruned);
-            creative_slot(&mut stacks, body, out)
+            creative_slot(&mut stacks, &mut session.edits, body, out)
         }
         _ => Ok(false),
     }
 }
 
 fn accept_teleportation(
+    edits: &mut Edits,
     teleport: i32,
     body: &[u8],
     out: &mut Records<'_>,
@@ -90,15 +94,19 @@ fn accept_teleportation(
         return Err(malformed());
     }
     let placement = body.get(..MOVE_BODY_LEN - 1).ok_or_else(malformed)?;
-    out.packet(v777::play_serverbound::ACCEPT_TELEPORTATION, |bytes| {
-        bytes.put_encoded(&VarInt(teleport))?;
-        bytes.put(placement)?;
-        Ok(())
-    })
+    out.edit(
+        edits,
+        v777::play_serverbound::ACCEPT_TELEPORTATION,
+        &[],
+        |e| {
+            let here = e.here();
+            e.insert(&here, &(VarInt(teleport), RawBytes(placement)))
+        },
+    )
 }
 
 fn swing(
-    session: &SessionState,
+    session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
@@ -108,7 +116,12 @@ fn swing(
         return Err(malformed());
     }
     if hand == Hand::Main && session.inbound.ticks_since_use >= SWING_WINDOW_TICKS {
-        out.packet(v777::play_serverbound::PUNCH, |_| Ok(()))?;
+        out.edit(
+            &mut session.edits,
+            v777::play_serverbound::PUNCH,
+            &[],
+            |_| Ok(()),
+        )?;
     }
     Ok(true)
 }
@@ -129,36 +142,46 @@ fn player_action(
     if action == 0 {
         return Ok(false);
     }
-    out.packet(v777::play_serverbound::PLAYER_ACTION, |bytes| {
-        bytes.put_encoded(&VarInt(action.saturating_add(1)))?;
-        bytes.put(input)?;
-        Ok(())
-    })?;
+    out.edit(
+        &mut session.edits,
+        v777::play_serverbound::PLAYER_ACTION,
+        body,
+        |e| {
+            let field = e.read::<VarInt>()?;
+            e.replace(&field, &VarInt(action.saturating_add(1)))
+        },
+    )?;
     Ok(true)
 }
 
-fn sign_update(body: &[u8], out: &mut Records<'_>) -> Result<(), TranslateError> {
-    out.rewrite(v777::play_serverbound::SIGN_UPDATE, body, |c| {
-        c.array::<POSITION_LEN>()?;
-        let at = c.at();
-        let front = match c.array()? {
-            [0] => BACK_SIDE,
-            [1] => FRONT_SIDE,
+fn sign_update(
+    edits: &mut Edits,
+    body: &[u8],
+    out: &mut Records<'_>,
+) -> Result<(), TranslateError> {
+    out.edit(edits, v777::play_serverbound::SIGN_UPDATE, body, |e| {
+        e.bytes(POSITION_LEN)?;
+        let side = e.read::<u8>()?;
+        let front = match *side.value() {
+            0 => BACK_SIDE,
+            1 => FRONT_SIDE,
             _ => return Err(malformed()),
         };
-        c.cut(at)?;
+        e.remove(&side)?;
         for _ in 0..SIGN_LINES {
-            c.string()?;
+            e.read::<&[u8]>()?;
         }
-        if !c.rest().is_empty() {
+        if !e.rest().is_empty() {
             return Err(malformed());
         }
-        c.put_encoded(&VarInt(front))
+        let end = e.here();
+        e.insert(&end, &VarInt(front))
     })
 }
 
 fn creative_slot(
     stacks: &mut Stacks<'_>,
+    edits: &mut Edits,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
@@ -175,15 +198,20 @@ fn creative_slot(
             Err(malformed())
         };
     }
-    out.rewrite(v777::play_serverbound::SET_CREATIVE_MODE_SLOT, body, |c| {
-        c.bytes(SLOT_LEN)?;
-        stack::up(stacks, c)?;
-        if c.rest().is_empty() {
-            Ok(())
-        } else {
-            Err(malformed())
-        }
-    })?;
+    out.edit(
+        edits,
+        v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        body,
+        |e| {
+            e.bytes(SLOT_LEN)?;
+            stack_edit::up(stacks, e)?;
+            if e.rest().is_empty() {
+                Ok(())
+            } else {
+                Err(malformed())
+            }
+        },
+    )?;
     Ok(true)
 }
 
@@ -198,54 +226,57 @@ fn container_click(
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
     let remaps = &hop.up;
-    out.rewrite(v777::play_serverbound::CONTAINER_CLICK, body, |c| {
-        c.var_int()?;
-        c.var_int()?;
-        c.array::<CLICK_SLOT_LEN>()?;
-        c.var_int()?;
-        let changed = c.var_int()?;
-        if changed < 0 {
-            return Err(malformed());
-        }
-        for _ in 0..changed {
-            c.array::<SLOT_LEN>()?;
-            claim(session, remaps, c)?;
-        }
-        claim(session, remaps, c)?;
-        if c.rest().is_empty() {
-            Ok(())
-        } else {
-            Err(malformed())
-        }
-    })
+    let resynced = &mut session.counters.resynced;
+    out.edit(
+        &mut session.edits,
+        v777::play_serverbound::CONTAINER_CLICK,
+        body,
+        |e| {
+            e.read::<VarInt>()?;
+            e.read::<VarInt>()?;
+            e.bytes(CLICK_SLOT_LEN)?;
+            e.read::<VarInt>()?;
+            let changed = e.read::<VarInt>()?.value().0;
+            if changed < 0 {
+                return Err(malformed());
+            }
+            for _ in 0..changed {
+                e.bytes(SLOT_LEN)?;
+                claim(resynced, remaps, e)?;
+            }
+            claim(resynced, remaps, e)?;
+            if e.rest().is_empty() {
+                Ok(())
+            } else {
+                Err(malformed())
+            }
+        },
+    )
 }
 
 fn claim(
-    session: &mut SessionState,
+    resynced: &mut u64,
     remaps: &Remaps,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let mut rest = c.rest();
+    let mut rest = e.rest();
     match take(&mut rest, 1)? {
-        [ABSENT] => return c.array::<1>().map(drop),
+        [ABSENT] => return e.read::<u8>().map(drop),
         [PRESENT] => {}
         _ => return Err(malformed()),
     }
     let extent = hashed_extent(&mut rest)?;
     if !never_matches(extent)? {
-        return map_claim_with(c, remaps, |id| component(remaps, id));
+        return edit_map_claim_with(e, remaps, |id| component(remaps, id));
     }
-    let at = c.at();
-    c.seek(rest)?;
-    c.cut(at)?;
+    let field = e.read_to(rest)?;
     let mut extent = extent;
     let item = u32::try_from(read_var_int(&mut extent)?).map_err(|_| malformed())?;
-    c.put_encoded(&VarInt(PRESENT.into()))?;
-    c.put_encoded(&VarInt(native_item(remaps, item)?))?;
-    c.put_encoded(&VarInt(0))?;
-    c.put_encoded(&VarInt(0))?;
-    c.put_encoded(&VarInt(0))?;
-    session.counters.resynced = session.counters.resynced.saturating_add(1);
+    let present = VarInt(PRESENT.into());
+    let item = VarInt(native_item(remaps, item)?);
+    let empty = (VarInt(0), VarInt(0), VarInt(0));
+    e.replace(&field, &(present, item, empty))?;
+    *resynced = resynced.saturating_add(1);
     Ok(())
 }
 

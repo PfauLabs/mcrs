@@ -209,7 +209,7 @@ pub(crate) fn down(
         );
     }
     if let Some((target, layout)) = text_packet(id)
-        && let Some(degraded) = HOVERS.rewrite(out, target, layout, body)?
+        && let Some(degraded) = HOVERS.edit(out, &mut session.edits, target, layout, body)?
     {
         session.count_degraded(degraded);
         return Ok(true);

@@ -267,6 +267,39 @@ The agent built step 3 with these additions. They answer open questions 1 and 3.
 16. **Text packets.** `Hovers::rewrite` still runs the positional cursor inside the core for each
     hop. The hop crates call it with a body and no cursor. Step 4 or step 5 converts it.
 
+The agent built step 4 with these additions.
+
+17. **Text packets, field form.** `Hovers::edit` is the field form of `Hovers::rewrite`, and
+    `Hovers::edit_packet` is the field form of `Hovers::packet`. `edit` borrows the `Edits` and
+    writes the record. When the rule adds no edit, `edit` removes the record and returns `None`.
+    The crate-private `Editor::changed` tells `edit` whether the rule added an edit.
+    `edit_player_chat` and `edit_map_item_data` take the filter and the decoration as a rule on
+    the editor. The hops 777 and 776 call the field forms. The positional forms stay for 775 until
+    step 5. This answers point 16.
+18. **Claims.** `edit_map_claim_with` is the field form of `map_claim_with`. It replaces an id
+    only when the target id differs. `map_claim_with` is private now: only `map_claim` calls it,
+    and hop 775 calls `map_claim`.
+19. **A rule into a buffer.** `Edits::apply(input, out, rule)` runs `rule` on an editor over
+    `input` and appends the output to `out`, with no record around it. A burst of particle packets
+    of 776 uses it: it translates the particle once and copies it into each packet.
+20. **Inserts at the end of a check.** A check leaves out an insert at the end of its field, as
+    point 13 says. The stack walk of 776 in the up direction adds values at the end of a field in
+    two places. It inserts the pot sides at the start of the removed field. It writes the flag of a
+    teleport effect as a replacement of the fields of the effect. So the check of the whole stack
+    sees both.
+21. **Twins of step 4.** Hop 775 imports these positional items of 776: `StackRules`,
+    `StackSplice`, `splice_stack`, `splice_required`, the item rules of the clientbound packets,
+    `command_nodes`, `argument_properties`, `entity_value`, `particle_options` and `map_sound`.
+    The positional `close` of the default patches stays for `splice_stack`.
+    They stay, and no rule of 776 calls them. Step 5 deletes them with the positional cursor.
+22. **Chunk measurement.** The chunk rule of 776 builds the section data in a scratch buffer and
+    replaces the length prefix and the data as one field. The result of the measurement is in
+    point 23.
+23. **Chunk numbers.** The measurement runs the chunk rule of 776 over the two chunks of the
+    capture, 62032 bytes, for 200 rounds in a release build. The best time per chunk is 6.09 µs on
+    the positional cursor and 6.87 µs on the field editor. The field form is about 13 % slower.
+    The machine was not idle, so the numbers are noisy. The warm allocation tests stay at zero.
+
 ## References
 
 - RFD 2: Mission, principles and values.

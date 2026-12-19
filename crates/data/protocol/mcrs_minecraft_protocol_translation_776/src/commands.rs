@@ -1,7 +1,8 @@
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_translation_core::ids::v776::play_clientbound as target;
 use mcrs_minecraft_protocol_translation_core::{
-    Cursor, HopContext, MALFORMED, Records, RegistryHold, SessionState, TranslateError,
+    Cursor, Editor, HopContext, MALFORMED, Part, Records, RegistryHold, SessionState,
+    TranslateError,
 };
 
 const KIND_MASK: u8 = 0x03;
@@ -64,60 +65,61 @@ const WITHOUT_COUNTERPART: [&str; 2] = [
 
 pub(crate) fn down(
     hop: &HopContext,
-    session: &SessionState,
+    session: &mut SessionState,
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<bool, TranslateError> {
-    out.rewrite(target::COMMANDS, body, |c| {
-        command_nodes(c, |c| parser(hop, session, c))
-    })
-    .map(|()| true)
+    let mut edits = core::mem::take(&mut session.edits);
+    let state = &*session;
+    let written = out.edit(&mut edits, target::COMMANDS, body, |e| {
+        edit_command_nodes(e, |e| parser(hop, state, e))
+    });
+    session.edits = edits;
+    written.map(|()| true)
 }
 
 fn parser(
     hop: &HopContext,
     session: &SessionState,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'_, '_>,
 ) -> Result<(), TranslateError> {
-    let at = c.at();
-    let id = c.var_int()?;
-    c.cut(at)?;
+    let field = e.read::<VarInt>()?;
+    let id = field.value().0;
     match id {
-        CONTEXT_FLOAT_PROVIDER | CONTEXT_INT_PROVIDER => c.put_encoded(&VarInt(RESOURCE_LOCATION)),
-        SLOT_SOURCE => c.put_encoded(&VarInt(ITEM_SLOTS)),
-        FEATURE => {
-            c.put_encoded(&VarInt(RESOURCE_KEY))?;
-            write_string(c, CONFIGURED_FEATURE)
+        CONTEXT_FLOAT_PROVIDER | CONTEXT_INT_PROVIDER => {
+            e.replace(&field, &VarInt(RESOURCE_LOCATION))
         }
-        SWING_ANIMATION => {
-            c.put_encoded(&VarInt(STRING))?;
-            c.put_encoded(&VarInt(0))
-        }
+        SLOT_SOURCE => e.replace(&field, &VarInt(ITEM_SLOTS)),
+        FEATURE => e.replace(
+            &field,
+            &(VarInt(RESOURCE_KEY), CONFIGURED_FEATURE.as_bytes()),
+        ),
+        SWING_ANIMATION => e.replace(&field, &(VarInt(STRING), VarInt(0))),
         _ => {
             let mapped = hop
                 .down
                 .command_argument_type
                 .wire(u32::try_from(id).map_err(|_| MALFORMED)?)?;
-            properties(hop, session, id, mapped, c)
+            properties(hop, session, &field, mapped, e)
         }
     }
 }
 
-fn properties(
+fn properties<'a>(
     hop: &HopContext,
     session: &SessionState,
-    id: i32,
+    field: &Part<'a, VarInt>,
     mapped: i32,
-    c: &mut Cursor<'_, '_>,
+    e: &mut Editor<'a, '_>,
 ) -> Result<(), TranslateError> {
+    let id = field.value().0;
     match id {
         RESOURCE_OR_TAG | RESOURCE_OR_TAG_KEY | RESOURCE | RESOURCE_KEY | RESOURCE_SELECTOR => {
-            let at = c.at();
-            let len = usize::try_from(c.var_int()?).map_err(|_| MALFORMED)?;
-            let name = core::str::from_utf8(c.bytes(len)?).map_err(|_| MALFORMED)?;
-            c.cut(at)?;
+            let registry = e.read::<&[u8]>()?;
+            let name = core::str::from_utf8(registry.value()).map_err(|_| MALFORMED)?;
             if WITHOUT_COUNTERPART.contains(&name) {
-                return c.put_encoded(&VarInt(RESOURCE_LOCATION));
+                e.remove(&registry)?;
+                return e.replace(field, &VarInt(RESOURCE_LOCATION));
             }
             let renamed = RENAMED
                 .iter()
@@ -125,9 +127,9 @@ fn properties(
                 .unwrap_or(name);
             let hold = session.registry_hold(hop.older, renamed);
             let key_form = match (hold, id) {
-                (RegistryHold::Absent, _) => return c.put_encoded(&VarInt(RESOURCE_LOCATION)),
-                (RegistryHold::InVersion, RESOURCE_SELECTOR) => {
-                    return c.put_encoded(&VarInt(RESOURCE_LOCATION));
+                (RegistryHold::Absent, _) | (RegistryHold::InVersion, RESOURCE_SELECTOR) => {
+                    e.remove(&registry)?;
+                    return e.replace(field, &VarInt(RESOURCE_LOCATION));
                 }
                 (RegistryHold::InVersion, RESOURCE) => RESOURCE_KEY,
                 (RegistryHold::InVersion, RESOURCE_OR_TAG) => RESOURCE_OR_TAG_KEY,
@@ -140,21 +142,66 @@ fn properties(
                     .command_argument_type
                     .wire(u32::try_from(key_form).map_err(|_| MALFORMED)?)?
             };
-            c.put_encoded(&VarInt(target))?;
-            write_string(c, renamed)
+            if target != id {
+                e.replace(field, &VarInt(target))?;
+            }
+            if renamed != name {
+                e.replace(&registry, &renamed.as_bytes())?;
+            }
+            Ok(())
         }
         _ => {
-            c.put_encoded(&VarInt(mapped))?;
-            argument_properties(c, id)
+            if mapped != id {
+                e.replace(field, &VarInt(mapped))?;
+            }
+            edit_argument_properties(e, id)
         }
     }
 }
 
-fn write_string(c: &mut Cursor<'_, '_>, text: &str) -> Result<(), TranslateError> {
-    c.put_encoded(&VarInt(
-        i32::try_from(text.len()).map_err(|_| TranslateError::Internal)?,
-    ))?;
-    c.put(text.as_bytes())
+fn edit_command_nodes<'a>(
+    e: &mut Editor<'a, '_>,
+    mut parser: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
+) -> Result<(), TranslateError> {
+    let nodes = e.read::<VarInt>()?.value().0;
+    for _ in 0..nodes {
+        let flags = *e.read::<u8>()?.value();
+        let children = e.read::<VarInt>()?.value().0;
+        for _ in 0..children {
+            e.read::<VarInt>()?;
+        }
+        if flags & HAS_REDIRECT != 0 {
+            e.read::<VarInt>()?;
+        }
+        let kind = flags & KIND_MASK;
+        if kind == KIND_LITERAL || kind == KIND_ARGUMENT {
+            e.read::<&[u8]>()?;
+        }
+        if kind == KIND_ARGUMENT {
+            parser(e)?;
+        }
+        if flags & HAS_SUGGESTIONS != 0 {
+            e.read::<&[u8]>()?;
+        }
+    }
+    Ok(())
+}
+
+fn edit_argument_properties(e: &mut Editor<'_, '_>, id: i32) -> Result<(), TranslateError> {
+    match id {
+        FLOAT | INTEGER => edit_ranged(e, 4),
+        DOUBLE | LONG => edit_ranged(e, 8),
+        STRING => e.read::<VarInt>().map(drop),
+        ENTITY | SCORE_HOLDER => e.bytes(1).map(drop),
+        TIME => e.bytes(4).map(drop),
+        _ => Ok(()),
+    }
+}
+
+fn edit_ranged(e: &mut Editor<'_, '_>, width: usize) -> Result<(), TranslateError> {
+    let flags = *e.read::<u8>()?.value();
+    let bounds = (flags & 1) + ((flags >> 1) & 1);
+    e.bytes(usize::from(bounds) * width).map(drop)
 }
 
 pub fn command_nodes<'a, 'o>(

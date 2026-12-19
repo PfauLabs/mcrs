@@ -10,8 +10,8 @@ use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use mcrs_minecraft_protocol_translation_core::ids::{v776, v777};
-use mcrs_minecraft_protocol_translation_core::{Cursor, Malformed, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{Domain, Fluids, HopContext, Registry, TagJoin};
+use mcrs_minecraft_protocol_translation_core::{Malformed, Records, SessionState};
 use mcrs_minecraft_protocol_translation_core::{TextPacket, TranslateError};
 
 use crate::body;
@@ -95,7 +95,7 @@ pub(crate) fn down(
     let Some((target, layout)) = text_packet(id) else {
         return Ok(false);
     };
-    let Some(degraded) = body::HOVERS.rewrite(out, target, layout, body)? else {
+    let Some(degraded) = body::HOVERS.edit(out, &mut session.edits, target, layout, body)? else {
         return Ok(false);
     };
     session.count_degraded(degraded);
@@ -177,9 +177,15 @@ fn registry_data(
         session.count_degraded(removed.degraded);
         session.count_pruned(removed.pruned);
     }
-    out.packet(v776::configuration_clientbound::REGISTRY_DATA, |bytes| {
-        bytes.put_encoded(&packet)
-    })
+    out.edit(
+        &mut session.edits,
+        v776::configuration_clientbound::REGISTRY_DATA,
+        &[],
+        |e| {
+            let here = e.here();
+            e.insert(&here, &packet)
+        },
+    )
 }
 
 enum TagRemap {
@@ -217,15 +223,18 @@ fn tags_packet(
     body: &[u8],
     out: &mut Records<'_>,
 ) -> Result<(), TranslateError> {
-    out.packet(target, |bytes| tags(hop, session, body, bytes))
+    let packet = tags(hop, session, body)?;
+    out.edit(&mut session.edits, target, &[], |e| {
+        let here = e.here();
+        e.insert(&here, &packet)
+    })
 }
 
-fn tags(
+fn tags<'a>(
     hop: &HopContext,
     session: &mut SessionState,
-    body: &[u8],
-    out: &mut Cursor<'_, '_>,
-) -> Result<(), TranslateError> {
+    body: &'a [u8],
+) -> Result<ClientboundUpdateTags<'a>, TranslateError> {
     let mut input = body;
     let packet = ClientboundUpdateTags::decode(&mut input).map_err(malformed)?;
     if !input.is_empty() {
@@ -273,7 +282,7 @@ fn tags(
             }
         }
     }
-    out.put_encoded(&ClientboundUpdateTags { registries })
+    Ok(ClientboundUpdateTags { registries })
 }
 
 fn pot_pattern_ids(session: &mut SessionState, entries: &[VarInt]) -> Vec<VarInt> {

@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::wire::VarInt;
 use mcrs_minecraft_text::{ItemHover, Text};
 
 use crate::cursor::{At, Cursor};
-use crate::editor::{Editor, Part};
+use crate::editor::{Editor, Edits, Part};
 use crate::records::Records;
 use crate::translate_error::{MALFORMED, TranslateError};
 
@@ -527,6 +527,282 @@ impl Hovers {
             .saturating_add(self.optional_text(c)?))
     }
 
+    pub fn edit(
+        &self,
+        out: &mut Records<'_>,
+        edits: &mut Edits,
+        id: i32,
+        layout: TextPacket,
+        body: &[u8],
+    ) -> Result<Option<u64>, TranslateError> {
+        let start = out.buf.len();
+        let mut dropped = None;
+        out.edit(edits, id, body, |e| {
+            let count = self.edit_packet(layout, e)?;
+            if e.changed() {
+                dropped = Some(count);
+            }
+            Ok(())
+        })?;
+        if dropped.is_none() {
+            out.buf.truncate(start);
+        }
+        Ok(dropped)
+    }
+
+    pub fn edit_packet(
+        &self,
+        layout: TextPacket,
+        e: &mut Editor<'_, '_>,
+    ) -> Result<u64, TranslateError> {
+        match layout {
+            TextPacket::Text => self.edit_next_text(e),
+            TextPacket::TabList => Ok(self
+                .edit_next_text(e)?
+                .saturating_add(self.edit_next_text(e)?)),
+            TextPacket::CombatKill => {
+                e.read::<VarInt>()?;
+                self.edit_next_text(e)
+            }
+            TextPacket::OpenScreen => {
+                e.read::<VarInt>()?;
+                e.read::<VarInt>()?;
+                self.edit_next_text(e)
+            }
+            TextPacket::DisguisedChat => Ok(self
+                .edit_next_text(e)?
+                .saturating_add(self.edit_chat_names(e)?)),
+            TextPacket::Team => {
+                e.read::<&[u8]>()?;
+                let method = *e.read::<u8>()?.value();
+                if method != TEAM_ADD && method != TEAM_CHANGE {
+                    return Ok(0);
+                }
+                let mut dropped = 0u64;
+                for _ in 0..3 {
+                    dropped = dropped.saturating_add(self.edit_next_text(e)?);
+                }
+                Ok(dropped)
+            }
+            TextPacket::BossEvent => {
+                e.bytes(UUID_BYTES)?;
+                match e.read::<VarInt>()?.value().0 {
+                    BOSS_ADD | BOSS_UPDATE_NAME => self.edit_next_text(e),
+                    _ => Ok(0),
+                }
+            }
+            TextPacket::Objective => {
+                e.read::<&[u8]>()?;
+                let method = *e.read::<u8>()?.value();
+                if method != OBJECTIVE_ADD && method != OBJECTIVE_CHANGE {
+                    return Ok(0);
+                }
+                let name = self.edit_next_text(e)?;
+                e.read::<VarInt>()?;
+                Ok(name.saturating_add(self.edit_number_format(e)?))
+            }
+            TextPacket::Score => {
+                e.read::<&[u8]>()?;
+                e.read::<&[u8]>()?;
+                e.read::<VarInt>()?;
+                let name = self.edit_optional_text(e)?;
+                Ok(name.saturating_add(self.edit_number_format(e)?))
+            }
+            TextPacket::ResourcePackPush => {
+                e.bytes(UUID_BYTES)?;
+                e.read::<&[u8]>()?;
+                e.read::<&[u8]>()?;
+                e.bytes(1)?;
+                self.edit_optional_text(e)
+            }
+            TextPacket::PlayerChat(mask) => self.edit_player_chat(e, |e| edit_filter(e, mask)),
+            TextPacket::PlayerInfoUpdate => self.edit_player_info(e),
+            TextPacket::CommandSuggestions => {
+                for _ in 0..3 {
+                    e.read::<VarInt>()?;
+                }
+                let mut dropped = 0u64;
+                for _ in 0..e.read::<VarInt>()?.value().0 {
+                    e.read::<&[u8]>()?;
+                    dropped = dropped.saturating_add(self.edit_optional_text(e)?);
+                }
+                Ok(dropped)
+            }
+            TextPacket::ServerLinks => {
+                let mut dropped = 0u64;
+                for _ in 0..e.read::<VarInt>()?.value().0 {
+                    if *e.read::<u8>()?.value() == 0 {
+                        dropped = dropped.saturating_add(self.edit_next_text(e)?);
+                    } else {
+                        e.read::<VarInt>()?;
+                    }
+                    e.read::<&[u8]>()?;
+                }
+                Ok(dropped)
+            }
+            TextPacket::MapItemData => self.edit_map_item_data(e, |e| e.read::<VarInt>().map(drop)),
+            TextPacket::Dialog => self.edit_dialog_nbt(e),
+            TextPacket::JsonText => self.edit_json_text(e),
+            TextPacket::DialogHolder => {
+                if e.read::<VarInt>()?.value().0 != 0 {
+                    return Ok(0);
+                }
+                self.edit_dialog_nbt(e)
+            }
+        }
+    }
+
+    fn edit_next_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        let text = e.read::<WireNbt>()?;
+        self.edit_text(e, &text)
+    }
+
+    fn edit_dialog_nbt(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        let dialog = e.read::<WireNbt>()?;
+        let mapped = self.map_nbt(dialog.bytes(), |hovers, tag, mapped| {
+            if let NbtTag::Compound(dialog) = tag {
+                hovers.dialog(dialog, mapped);
+            }
+        })?;
+        let Some(mapped) = mapped else {
+            return Ok(0);
+        };
+        e.replace(&dialog, &mapped.tag)?;
+        Ok(mapped.dropped)
+    }
+
+    fn edit_number_format(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        if *e.read::<u8>()?.value() == 0 {
+            return Ok(0);
+        }
+        match e.read::<VarInt>()?.value().0 {
+            NUMBER_BLANK => Ok(0),
+            NUMBER_STYLED | NUMBER_FIXED => self.edit_next_text(e),
+            _ => Err(MALFORMED),
+        }
+    }
+
+    fn edit_json_text(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        let field = e.read::<&[u8]>()?;
+        let json = core::str::from_utf8(field.value()).map_err(|_| MALFORMED)?;
+        let text: Text<ItemHover> = json.parse().map_err(|_| MALFORMED)?;
+        let mut tag = to_nbt_tag(&text).map_err(|_| TranslateError::Internal)?;
+        let mut mapped = Mapped::default();
+        self.walk(&mut tag, &mut mapped);
+        if !mapped.changed {
+            return Ok(0);
+        }
+        let json = from_tag::<Text<ItemHover>>(tag)
+            .map_err(|_| TranslateError::Internal)?
+            .to_string();
+        e.replace(&field, &json.as_bytes())?;
+        Ok(mapped.dropped)
+    }
+
+    pub fn edit_map_item_data<'a>(
+        &self,
+        e: &mut Editor<'a, '_>,
+        mut decoration: impl FnMut(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
+    ) -> Result<u64, TranslateError> {
+        e.read::<VarInt>()?;
+        e.bytes(2)?;
+        let mut dropped = 0u64;
+        if *e.read::<u8>()?.value() != 0 {
+            for _ in 0..e.read::<VarInt>()?.value().0 {
+                decoration(e)?;
+                e.bytes(3)?;
+                dropped = dropped.saturating_add(self.edit_optional_text(e)?);
+            }
+        }
+        Ok(dropped)
+    }
+
+    fn edit_player_info(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        let actions = *e.read::<u8>()?.value();
+        let mut dropped = 0u64;
+        for _ in 0..e.read::<VarInt>()?.value().0 {
+            e.bytes(UUID_BYTES)?;
+            if actions & ADD_PLAYER != 0 {
+                e.read::<&[u8]>()?;
+                for _ in 0..e.read::<VarInt>()?.value().0 {
+                    e.read::<&[u8]>()?;
+                    e.read::<&[u8]>()?;
+                    if *e.read::<u8>()?.value() != 0 {
+                        e.read::<&[u8]>()?;
+                    }
+                }
+            }
+            if actions & INITIALIZE_CHAT != 0 && *e.read::<u8>()?.value() != 0 {
+                e.bytes(UUID_BYTES)?;
+                e.bytes(size_of::<i64>())?;
+                for _ in 0..2 {
+                    let len = *e.length()?.value();
+                    e.bytes(len)?;
+                }
+            }
+            if actions & UPDATE_GAME_MODE != 0 {
+                e.read::<VarInt>()?;
+            }
+            if actions & UPDATE_LISTED != 0 {
+                e.bytes(1)?;
+            }
+            if actions & UPDATE_LATENCY != 0 {
+                e.read::<VarInt>()?;
+            }
+            if actions & UPDATE_DISPLAY_NAME != 0 {
+                dropped = dropped.saturating_add(self.edit_optional_text(e)?);
+            }
+            if actions & UPDATE_LIST_ORDER != 0 {
+                e.read::<VarInt>()?;
+            }
+            if actions & UPDATE_HAT != 0 {
+                e.bytes(1)?;
+            }
+        }
+        Ok(dropped)
+    }
+
+    pub fn edit_player_chat<'a>(
+        &self,
+        e: &mut Editor<'a, '_>,
+        filter: impl FnOnce(&mut Editor<'a, '_>) -> Result<(), TranslateError>,
+    ) -> Result<u64, TranslateError> {
+        e.read::<VarInt>()?;
+        e.bytes(16)?;
+        e.read::<VarInt>()?;
+        if *e.read::<u8>()?.value() != 0 {
+            e.bytes(SIGNATURE_BYTES)?;
+        }
+        e.read::<&[u8]>()?;
+        e.bytes(16)?;
+        for _ in 0..e.read::<VarInt>()?.value().0 {
+            if e.read::<VarInt>()?.value().0 == 0 {
+                e.bytes(SIGNATURE_BYTES)?;
+            }
+        }
+        let unsigned = self.edit_optional_text(e)?;
+        if e.read::<VarInt>()?.value().0 == FILTER_PARTIAL {
+            filter(e)?;
+        }
+        Ok(unsigned.saturating_add(self.edit_chat_names(e)?))
+    }
+
+    fn edit_chat_names(&self, e: &mut Editor<'_, '_>) -> Result<u64, TranslateError> {
+        let mut dropped = 0u64;
+        if e.read::<VarInt>()?.value().0 == 0 {
+            for _ in 0..CHAT_DECORATIONS {
+                e.read::<&[u8]>()?;
+                for _ in 0..e.read::<VarInt>()?.value().0 {
+                    e.read::<VarInt>()?;
+                }
+                dropped = dropped.saturating_add(self.edit_next_text(e)?);
+            }
+        }
+        Ok(dropped
+            .saturating_add(self.edit_next_text(e)?)
+            .saturating_add(self.edit_optional_text(e)?))
+    }
+
     fn walk(&self, tag: &mut NbtTag, mapped: &mut Mapped) {
         match tag {
             NbtTag::List(texts) => texts.iter_mut().for_each(|text| self.walk(text, mapped)),
@@ -656,6 +932,15 @@ impl Hovers {
             mapped.changed = true;
         }
     }
+}
+
+fn edit_filter(e: &mut Editor<'_, '_>, mask: FilterMask) -> Result<(), TranslateError> {
+    let len = *e.length()?.value();
+    let bytes = match mask {
+        FilterMask::Bytes => len,
+        FilterMask::Words => len.saturating_mul(FILTER_WORD),
+    };
+    e.bytes(bytes).map(drop)
 }
 
 fn each(tag: &mut NbtTag, mut visit: impl FnMut(&mut NbtCompound)) {

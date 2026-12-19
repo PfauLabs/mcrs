@@ -1,6 +1,7 @@
 use mcrs_minecraft_protocol::VarInt;
 
 use crate::cursor::{Cursor, read_var_int, take};
+use crate::editor::Editor;
 use crate::remap::Remaps;
 use crate::translate_error::{MALFORMED, Malformed, TranslateError};
 
@@ -41,7 +42,7 @@ pub fn map_claim(c: &mut Cursor<'_, '_>, remaps: &Remaps) -> Result<(), Translat
     map_claim_with(c, remaps, |id| remaps.data_component_type.wire(id))
 }
 
-pub fn map_claim_with(
+fn map_claim_with(
     c: &mut Cursor<'_, '_>,
     remaps: &Remaps,
     component: impl Fn(u32) -> Result<i32, TranslateError>,
@@ -74,6 +75,41 @@ fn map_component(
     if target != id {
         c.cut(at)?;
         c.put_encoded(&VarInt(target))?;
+    }
+    Ok(())
+}
+
+pub fn edit_map_claim_with(
+    e: &mut Editor<'_, '_>,
+    remaps: &Remaps,
+    component: impl Fn(u32) -> Result<i32, TranslateError>,
+) -> Result<(), TranslateError> {
+    match *e.read::<u8>()?.value() {
+        ABSENT => return Ok(()),
+        PRESENT => {}
+        _ => return Err(MALFORMED),
+    }
+    e.map_var_int(&remaps.item)?;
+    e.read::<VarInt>()?;
+    for _ in 0..bounded(e.read::<VarInt>()?.value().0)? {
+        edit_component(e, &component)?;
+        e.bytes(HASH_LEN)?;
+    }
+    for _ in 0..bounded(e.read::<VarInt>()?.value().0)? {
+        edit_component(e, &component)?;
+    }
+    Ok(())
+}
+
+fn edit_component(
+    e: &mut Editor<'_, '_>,
+    component: &impl Fn(u32) -> Result<i32, TranslateError>,
+) -> Result<(), TranslateError> {
+    let id = e.read::<VarInt>()?;
+    let source = u32::try_from(id.value().0).map_err(|_| MALFORMED)?;
+    let target = component(source)?;
+    if target != id.value().0 {
+        e.replace(&id, &VarInt(target))?;
     }
     Ok(())
 }

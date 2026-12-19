@@ -90,7 +90,8 @@ fn login_down(
         return Ok(false);
     }
     let target = v777::login_clientbound::LOGIN_DISCONNECT;
-    let Some(degraded) = configuration::HOVERS.rewrite(out, target, TextPacket::JsonText, body)?
+    let Some(degraded) =
+        configuration::HOVERS.edit(out, &mut state.edits, target, TextPacket::JsonText, body)?
     else {
         return Ok(false);
     };
