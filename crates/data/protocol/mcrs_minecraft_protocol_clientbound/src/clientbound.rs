@@ -10,7 +10,7 @@ use glam::DVec3;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_core::{BlockStateNumber, Look};
+use mcrs_minecraft_core::{BlockStateNumber, Difficulty, Look};
 use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_equipment::EquipmentSlot;
@@ -695,6 +695,12 @@ pub struct ClientboundTeleportEntity {
     pub look: Look,
     pub relatives: PositionFlags,
     pub on_ground: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Encode, Decode)]
+pub struct ClientboundChangeDifficulty {
+    pub difficulty: Difficulty,
+    pub locked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Encode, Decode)]

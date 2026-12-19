@@ -20,7 +20,7 @@ mod tests {
     use bevy_app::App;
     use mcrs_minecraft_engine_bus::{GameTime, OutboundPlayerPacket};
     use mcrs_minecraft_engine_dimension::WorldSave;
-    use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldStatePlugin};
+    use mcrs_minecraft_engine_host::{OpenedLevel, ServerStateHostPlugin, WorldStatePlugin};
     use mcrs_minecraft_environment::{AdvanceTime, WorldClocks};
     use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
     use mcrs_minecraft_save::write_game_rules;
@@ -38,6 +38,7 @@ mod tests {
         let mut app = App::new();
         app.add_message::<OutboundPlayerPacket>();
         app.insert_resource(WorldSave(dir.clone()));
+        app.insert_resource(OpenedLevel(mcrs_minecraft_save::LevelDat::default()));
         app.init_resource::<GameTime>();
         app.init_resource::<WorldClocks>();
         app.insert_resource(AdvanceTime(true));

@@ -53,7 +53,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers, values of either of two forms and the default checks
-- `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
+- `mcrs_minecraft_core`: Directions and axes, cave surfaces, rotation and mirror, heightmap names, the difficulty and its settings, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
 - `mcrs_minecraft_key_exchange`: The login key exchange of both forms on the server and the client side: the key pairs, the exchanges and the cipher keys they establish
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
@@ -449,7 +449,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
 - `mcrs_minecraft_engine_server`: The server assembly of the engine without vanilla behaviour: the core, the dimension worlds, the network plugin and the server loop
 - `mcrs_minecraft_engine_session`: The session of a player, its chunk view and the area of interest
-- `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer and the server edits
+- `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer, the server edits with the world difficulty, and the encoded command trees
 - `mcrs_minecraft_engine_slot_gate`: The slot gates and the slot policy of a holder: the limit and the take and place filters of each slot
 - `mcrs_minecraft_engine_slots`: The slot table of a holder: its slots, the position of a slot, the message of a change, the selected slot and the relation that fills a slot
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock

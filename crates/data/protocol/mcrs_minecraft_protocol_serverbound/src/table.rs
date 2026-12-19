@@ -24,6 +24,7 @@ mcrs_minecraft_protocol::extend_packet_table! {
         "custom_payload" => ServerboundCustomPayload<'a>,
         "edit_book" => ServerboundEditBook<'a>,
         "interact" => ServerboundInteract,
+        "lock_difficulty" => ServerboundLockDifficulty,
         "move_player_pos" => ServerboundMovePlayerPos,
         "move_player_pos_rot" => ServerboundMovePlayerPosRot,
         "move_player_rot" => ServerboundMovePlayerRot,

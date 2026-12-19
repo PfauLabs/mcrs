@@ -57,6 +57,3 @@ pub struct OpLevelAnnounced {
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct AnnounceOpLevel;
-
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct AnswerOpLevel;

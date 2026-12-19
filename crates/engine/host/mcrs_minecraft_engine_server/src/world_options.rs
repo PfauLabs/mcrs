@@ -9,7 +9,8 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
-use mcrs_minecraft_engine_shared::DefaultGameMode;
+use mcrs_minecraft_engine_host::{FailedStart, OpenedLevel, WorldOpenError};
+use mcrs_minecraft_engine_shared::{DefaultGameMode, WorldHost};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_random::WorldSeed;
@@ -23,23 +24,16 @@ use mcrs_minecraft_save::{
 use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
 use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
-use crate::WorldOpenError;
 use tracing::{error, info};
 
 #[derive(Resource)]
 pub struct WorldLock(pub SaveLock);
-
-#[derive(Resource, Debug)]
-pub struct FailedStart(pub WorldOpenError);
 
 #[derive(Resource, Clone)]
 pub(crate) struct PluginDimensions(pub Dimensions);
 
 #[derive(Resource)]
 pub(crate) struct WorldPresetName(pub String);
-
-#[derive(Resource, Clone, Copy)]
-pub(crate) struct WorldHost(pub Uuid);
 
 pub(crate) fn bake_dimensions(
     mut commands: Commands,
@@ -62,8 +56,15 @@ pub(crate) fn bake_dimensions(
         &mut game_mode,
     );
     match baked {
-        Ok((source, list)) => {
+        Ok(BakedWorld {
+            source,
+            list,
+            level,
+        }) => {
             info!(%source, dimensions = list.len(), "dimension list");
+            if let Some(level) = level {
+                commands.insert_resource(OpenedLevel(level));
+            }
             commands.insert_resource(DimensionList::new(
                 list.iter()
                     .map(|(key, entry)| (key.clone(), entry.dimension_type)),
@@ -82,6 +83,12 @@ pub(crate) fn bake_dimensions(
     }
 }
 
+struct BakedWorld {
+    source: String,
+    list: Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>,
+    level: Option<LevelDat>,
+}
+
 fn dimension_list(
     registries: &Registries,
     save: Option<&WorldSave>,
@@ -90,8 +97,8 @@ fn dimension_list(
     host: Option<Uuid>,
     seed: &mut WorldSeed,
     game_mode: &mut DefaultGameMode,
-) -> Result<(String, Vec<(ResourceKeyBuf<Dimension>, DimensionEntry)>), WorldOpenError> {
-    let saved = match save {
+) -> Result<BakedWorld, WorldOpenError> {
+    let (saved, level) = match save {
         Some(save) => {
             let new_world = NewWorld {
                 dimensions: given.map(|given| &given.0),
@@ -104,22 +111,34 @@ fn dimension_list(
             if let Some(mode) = opened.game_mode {
                 game_mode.0 = mode;
             }
-            Some(opened.dimensions)
+            (Some(opened.dimensions), Some(opened.level))
         }
-        None => None,
+        None => (None, None),
     };
     if let Some(given) = given {
         let list = bake_list(&given.0, registries)
             .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok(("plugin".to_owned(), list))
+        Ok(BakedWorld {
+            source: "plugin".to_owned(),
+            list,
+            level,
+        })
     } else if let Some(saved) = saved {
         let list = bake(&saved, registries)
             .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok(("save".to_owned(), list))
+        Ok(BakedWorld {
+            source: "save".to_owned(),
+            list,
+            level,
+        })
     } else {
         let list = bake(preset_dimensions(registries, preset)?, registries)
             .map_err(|error| WorldOpenError::Dimensions(error.to_string()))?;
-        Ok((preset.to_owned(), list))
+        Ok(BakedWorld {
+            source: preset.to_owned(),
+            list,
+            level,
+        })
     }
 }
 
@@ -150,6 +169,7 @@ struct OpenedWorld {
     seed: i64,
     dimensions: Dimensions,
     game_mode: Option<GameMode>,
+    level: LevelDat,
 }
 
 fn open_world(
@@ -207,6 +227,7 @@ fn open_world(
         seed: settings.seed,
         dimensions: settings.dimensions,
         game_mode: GameMode::from_id(level.game_type),
+        level,
     })
 }
 

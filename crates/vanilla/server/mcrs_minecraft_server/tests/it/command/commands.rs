@@ -310,6 +310,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "attribute",
             "damage",
             "data",
+            "difficulty",
             "echo",
             "environmentattribute",
             "execute",
@@ -1913,7 +1914,8 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
             "gamerule",
             "weather",
             "tick",
-            "environmentattribute"
+            "environmentattribute",
+            "difficulty"
         ]
     );
 }

@@ -5,7 +5,9 @@ use bevy_ecs::prelude::{Changed, DetectChangesMut, Populated, Query, Res, With};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_shared::{DefaultOpLevel, OpLevelAnnounced, OpList, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{
+    CommandTreePackets, DefaultOpLevel, OpLevelAnnounced, OpList, PlayerOpLevel,
+};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
 
@@ -29,6 +31,7 @@ pub(crate) fn send_op_level(
         (Entity, &PlayerOpLevel, &mut AnnouncedOpLevel, &Owner),
         Changed<PlayerOpLevel>,
     >,
+    commands: Option<Res<CommandTreePackets>>,
     mut packet_writer: MessageWriter<OutboundPlayerPacket>,
     mut announced_levels: MessageWriter<OpLevelAnnounced>,
 ) {
@@ -39,7 +42,9 @@ pub(crate) fn send_op_level(
         {
             continue;
         }
-        packet_writer.write(op_level_packet(session, *op_level));
+        op_level_packets(session, *op_level, commands.as_deref(), |packet| {
+            packet_writer.write(packet);
+        });
         announced_levels.write(OpLevelAnnounced {
             player,
             session,
@@ -48,15 +53,20 @@ pub(crate) fn send_op_level(
     }
 }
 
-pub(crate) fn op_level_packet(
+pub(crate) fn op_level_packets(
     session: PlayerSession,
     op_level: PlayerOpLevel,
-) -> OutboundPlayerPacket {
-    to(
+    commands: Option<&CommandTreePackets>,
+    mut push: impl FnMut(OutboundPlayerPacket),
+) {
+    push(to(
         session,
         PacketPayload::OpLevelEntityEvent(ClientboundEntityEvent {
             entity_id: player_network_id(session),
             entity_status: op_level.entity_status(),
         }),
-    )
+    ));
+    if let Some(packet) = commands.and_then(|commands| commands.to_player(session, op_level)) {
+        push(packet);
+    }
 }

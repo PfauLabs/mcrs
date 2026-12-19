@@ -2,9 +2,10 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use bevy_app::{App, AppExit};
+use mcrs_minecraft_engine_host::WorldOpenError;
 use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin, ServerThread,
-    ServerThreadError, WorldOpenError,
+    ServerThreadError,
 };
 use mcrs_minecraft_engine_shared::Weather;
 

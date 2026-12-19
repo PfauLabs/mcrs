@@ -7,9 +7,11 @@ use mcrs_minecraft_text::Text;
 
 use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_shared::{WorldDifficulty, change_difficulty};
 
 pub(crate) fn deliver(world: &mut World, mut packet: OutboundPlayerPacket) {
     Stamp::of(world, &packet.target).apply(&mut packet);
+    current_difficulty(world).fill(&mut packet);
     world
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .write(packet);
@@ -27,8 +29,10 @@ pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPack
             }
         }
     }
+    let difficulty = current_difficulty(world);
     let mut last: Option<SessionStamp> = None;
     for packet in &mut packets {
+        difficulty.fill(packet);
         let stamp = match (&packet.target, last) {
             (PacketTarget::SinglePlayer(target), Some(last)) if *target == last.target => {
                 last.stamp
@@ -48,6 +52,26 @@ pub(crate) fn deliver_all(world: &mut World, mut packets: Vec<OutboundPlayerPack
     world
         .resource_mut::<Messages<OutboundPlayerPacket>>()
         .write_batch(packets);
+}
+
+fn current_difficulty(world: &World) -> CurrentDifficulty {
+    CurrentDifficulty(change_difficulty(
+        world
+            .get_resource::<WorldDifficulty>()
+            .copied()
+            .unwrap_or_default()
+            .0,
+    ))
+}
+
+struct CurrentDifficulty(PacketPayload);
+
+impl CurrentDifficulty {
+    fn fill(&self, packet: &mut OutboundPlayerPacket) {
+        if matches!(packet.data, PacketPayload::CurrentDifficulty) {
+            packet.data = self.0.clone();
+        }
+    }
 }
 
 fn closes_connection(packet: &OutboundPlayerPacket) -> bool {

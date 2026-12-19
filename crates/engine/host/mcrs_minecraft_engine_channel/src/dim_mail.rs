@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 use bevy_ecs::resource::Resource;
-use bevy_ecs::world::World;
+use bevy_ecs::world::{DeferredWorld, World};
 use mcrs_minecraft_environment::WorldClocks;
 
 use crate::command_handoff::CommandHandoff;
@@ -69,7 +69,7 @@ pub fn edit_ops(world: &mut World, edit: EditOps) {
 }
 
 pub fn edit_server(world: &mut World, edit: ServerEdit) {
-    mcrs_minecraft_engine_shared::apply_edit(world, edit);
+    mcrs_minecraft_engine_shared::apply_edit(DeferredWorld::from(&mut *world), edit);
     world
         .get_resource_or_init::<DimMail>()
         .server_edits

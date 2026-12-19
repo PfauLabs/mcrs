@@ -20,6 +20,7 @@ use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot, SavedSp
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
 use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_protocol_serverbound::MoveFlags;
 use mcrs_minecraft_protocol_serverbound::serverbound::{
@@ -100,6 +101,31 @@ fn perform_respawn_respawns_a_dead_player_at_the_world_spawn_and_ignores_a_livin
         if case.killed {
             assert_eq!(before.health, 0.0, "{}: the player is dead", case.name);
             assert_eq!(respawns, 1, "{}: PLD-NET-001 sends one respawn", case.name);
+            let order: Vec<&str> = sent
+                .iter()
+                .filter_map(|packet| match packet {
+                    PacketPayload::Respawn(_) => Some("respawn"),
+                    PacketPayload::PlayerPosition(_) => Some("player_position"),
+                    PacketPayload::ChangeDifficulty(_) => Some("change_difficulty"),
+                    PacketPayload::GameEvent(event)
+                        if matches!(event.game_event, GameEventKind::LevelChunksLoadStart) =>
+                    {
+                        Some("chunk_load_start")
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(
+                order,
+                [
+                    "respawn",
+                    "player_position",
+                    "change_difficulty",
+                    "chunk_load_start"
+                ],
+                "{}: PLD-NET-001 steps 1, 2, 4 and 8",
+                case.name
+            );
             assert_eq!(vitals, Vitals::new(20.0), "{}: alive again", case.name);
             let offset = at - DVec3::new(0.5, 64.0, 0.5);
             assert!(
