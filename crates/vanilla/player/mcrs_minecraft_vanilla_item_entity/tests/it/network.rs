@@ -1,3 +1,4 @@
+use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
@@ -40,6 +41,8 @@ use crate::fixture::launch_stack;
 use crate::fixture::move_collector;
 use crate::fixture::run;
 
+const FEET: DVec3 = DVec3::new(0.5, FLOOR, 0.5);
+
 fn published(world: &mut World) -> Vec<(EntityId, EntityEvent<ReplicationData>)> {
     let deltas = world.resource_mut::<TileEvents>().take();
     deltas
@@ -62,11 +65,7 @@ fn run_publishing(
     all
 }
 
-#[test]
-fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_removal() {
-    let mut app = app();
-    let world = app.world_mut();
-    let feet = DVec3::new(0.5, FLOOR, 0.5);
+fn launch_two_stacks(world: &mut World) -> Entity {
     let player = collector(world, DVec3::new(10.5, FLOOR, 0.5), Collect::Survival);
     launch(
         world,
@@ -75,7 +74,7 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         Launch {
             source: BirthSource::Entity(EntityUuid::from_u128(PLAYER)),
             form: Form::Hand {
-                feet,
+                feet: FEET,
                 eye_height: 1.62,
                 velocity: HandVelocity::Look {
                     yaw: 0.0,
@@ -100,6 +99,25 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
             owner: None,
         },
     );
+    player
+}
+
+fn new_stacks(events: &[(EntityId, EntityEvent<ReplicationData>)]) -> Vec<(EntityId, i32)> {
+    events
+        .iter()
+        .filter_map(|(subject, event)| match event {
+            EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
+                Some((*subject, stack.count()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ien_net_001_each_spawn_carries_its_stack() {
+    let mut app = app();
+    launch_two_stacks(app.world_mut());
 
     let spawns: Vec<i32> = run_publishing(&mut app, 1)
         .iter()
@@ -114,18 +132,20 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
             _ => None,
         })
         .collect();
-    assert_eq!(spawns, [10, 10], "IEN-NET-001: a spawn has its stack");
+    assert_eq!(
+        spawns,
+        [10, 10],
+        "IEN-NET-001: each spawn carries its stack"
+    );
+}
 
-    let merge = run_publishing(&mut app, 79);
-    let stacks: Vec<(EntityId, i32)> = merge
-        .iter()
-        .filter_map(|(subject, event)| match event {
-            EntityEvent::Data(ReplicationData::Mob(MobReport::Stack(stack))) => {
-                Some((*subject, stack.count()))
-            }
-            _ => None,
-        })
-        .collect();
+#[test]
+fn ien_net_003_004_a_merge_sends_the_new_stack_once_and_removes_the_merged_stack() {
+    let mut app = app();
+    launch_two_stacks(app.world_mut());
+
+    let merge = run_publishing(&mut app, 80);
+    let stacks = new_stacks(&merge);
     let [(target, 20)] = stacks[..] else {
         panic!("IEN-NET-003: the target sends its new stack once: {stacks:?}");
     };
@@ -145,8 +165,18 @@ fn ien_net_001_003_004_the_spawns_the_merged_stack_and_the_take_before_the_remov
         )),
         "a merge takes nothing"
     );
+}
 
-    move_collector(app.world_mut(), player, feet);
+#[test]
+fn ien_net_004_the_take_goes_before_the_removal() {
+    let mut app = app();
+    let player = launch_two_stacks(app.world_mut());
+    let merge = run_publishing(&mut app, 80);
+    let [(target, 20)] = new_stacks(&merge)[..] else {
+        panic!("the two stacks merge into one stack of 20");
+    };
+
+    move_collector(app.world_mut(), player, FEET);
     let pickup = run_publishing(&mut app, 1);
     let ends: Vec<&EntityEvent<ReplicationData>> = pickup
         .iter()
