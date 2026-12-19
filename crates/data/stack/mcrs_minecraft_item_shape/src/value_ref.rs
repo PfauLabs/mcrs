@@ -513,6 +513,7 @@ impl<'a> ValueView<'a> {
                 let kind = match roots {
                     Roots::Component => EntryKind::Components,
                     Roots::Predicate => EntryKind::Predicates,
+                    Roots::PredicateOnly => EntryKind::PredicatesOnly,
                 };
                 let count = value.count(input)?;
                 Self::Entries(Entries::new(here, kind, count, input))
@@ -745,6 +746,7 @@ enum EntryKind {
     Map { key: NodeId, value: NodeId },
     Components,
     Predicates,
+    PredicatesOnly,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -795,6 +797,12 @@ impl<'a> Entries<'a> {
                 }
                 let value = parent.child(Place::Nbt, &mut self.rest)?;
                 Ok((EntryKey::Component(ComponentType(id)), value))
+            }
+            EntryKind::PredicatesOnly => {
+                let id =
+                    u16::try_from(parent.var_int(&mut self.rest)?).map_err(|_| parent.bad())?;
+                let value = parent.predicate_child(id, &mut self.rest)?;
+                Ok((EntryKey::Predicate(id), value))
             }
         }
     }
@@ -1451,6 +1459,10 @@ impl<'t> ValueSplit<'t> {
                     } else {
                         self.nbt(input)?;
                     }
+                }
+                Roots::PredicateOnly => {
+                    let id = self.var_int(input)?;
+                    self.value(self.predicate_root(id)?, input)?;
                 }
             }
         }

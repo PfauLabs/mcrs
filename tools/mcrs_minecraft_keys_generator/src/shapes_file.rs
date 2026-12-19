@@ -500,6 +500,7 @@ fn keyed_map(map: &KeyedMapShape) -> Result<String, KeysError> {
     let roots = match (map.value, keys.as_slice()) {
         (KeyedValue::Own, [COMPONENT_KEY]) => "Component",
         (KeyedValue::Predicate, [COMPONENT_KEY, PREDICATE_KEY]) => "Predicate",
+        (KeyedValue::Predicate, [PREDICATE_KEY]) => "PredicateOnly",
         _ => {
             return Err(KeysError::KeyedMapRoots {
                 keys: keys.iter().map(|key| (*key).to_owned()).collect(),

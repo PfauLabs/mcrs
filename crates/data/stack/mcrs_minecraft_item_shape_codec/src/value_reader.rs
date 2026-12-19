@@ -464,6 +464,11 @@ impl<'t, L: NameLookup> ValueReader<'t, L> {
                         self.nbt(input, output)?;
                     }
                 }
+                Roots::PredicateOnly => {
+                    let id = self.var_int(input, output)?;
+                    let root = self.splitter().predicate_root(id)?;
+                    self.saved_nbt(root, input, output)?;
+                }
             }
         }
         Ok(())

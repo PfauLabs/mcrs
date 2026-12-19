@@ -490,7 +490,7 @@ impl<'t> WireCheck<'t> {
         for _ in 0..count {
             let patch = match roots {
                 Roots::Component => self.component_value(input, inner, sink)?,
-                Roots::Predicate => self.predicate(input, sink)?,
+                Roots::Predicate | Roots::PredicateOnly => self.predicate(roots, input, sink)?,
             };
             if let Patch::Keep(_) = patch {
                 kept = kept.checked_add(1).ok_or(self.bad())?;
@@ -584,11 +584,15 @@ impl<'t> WireCheck<'t> {
 
     fn predicate<'a, S: WireSink<'a>>(
         &self,
+        roots: Roots,
         input: &mut &'a [u8],
         sink: &mut S,
     ) -> Result<Patch, ShapeError> {
         let start = *input;
-        let typed = self.boolean(input)?;
+        let typed = match roots {
+            Roots::PredicateOnly => true,
+            Roots::Component | Roots::Predicate => self.boolean(input)?,
+        };
         let at = *input;
         let id = i32::try_from(self.count(input)?).map_err(|_| self.bad())?;
         let (patch, registry) = if typed {

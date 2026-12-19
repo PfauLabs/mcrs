@@ -313,7 +313,7 @@ static NODES: [Shape; 279] = [
         max: 4294967295,
     },
     Shape::KeyedMap {
-        roots: Roots::Predicate,
+        roots: Roots::PredicateOnly,
         max: 64,
     },
     Shape::List {
@@ -490,7 +490,7 @@ static NODES: [Shape; 279] = [
         bare: None,
     },
     Shape::KeyedMap {
-        roots: Roots::Predicate,
+        roots: Roots::PredicateOnly,
         max: 4294967295,
     },
     Shape::Byte(OutOfRange::Clamp),

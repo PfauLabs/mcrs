@@ -258,6 +258,16 @@ pub enum Single {
     Bare,
 }
 
+impl Single {
+    #[must_use]
+    pub const fn nested_level(self, count: u32, level: u32) -> u32 {
+        match self {
+            Self::Bare if count == 1 => level,
+            Self::Bare | Self::List => level.saturating_add(1),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrayForm {
     List,
@@ -268,6 +278,7 @@ pub enum ArrayForm {
 pub enum Roots {
     Component,
     Predicate,
+    PredicateOnly,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

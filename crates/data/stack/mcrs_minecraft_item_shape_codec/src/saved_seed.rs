@@ -267,6 +267,7 @@ fn case_index(cases: Cases<'_>, slot: usize) -> Option<usize> {
 enum Keyed {
     Component(ComponentType, NodeId),
     Predicate(bool, u16),
+    PredicateOnly(u16),
 }
 
 impl<'t, L: NameLookup> SavedReader<'t, L> {
@@ -1400,6 +1401,11 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                 let kind = DataComponentType::get(location).ok_or(self.bad())?;
                 Ok(Keyed::Predicate(false, kind.id().number()))
             }
+            Roots::PredicateOnly => {
+                let location = self.location(name)?;
+                let predicate = DataComponentPredicateType::get(location).ok_or(self.bad())?;
+                Ok(Keyed::PredicateOnly(predicate.id().number()))
+            }
         }
     }
 
@@ -1429,6 +1435,12 @@ impl<'t, L: NameLookup> SavedReader<'t, L> {
                         let tag: NbtTag = map.next_value()?;
                         self.encode(&tag, out).map_err(fail)?;
                     }
+                }
+                Keyed::PredicateOnly(id) => {
+                    let id = i32::from(id);
+                    self.var_int(id, out).map_err(fail)?;
+                    let root = self.splitter().predicate_root(id).map_err(fail)?;
+                    map.next_value_seed(self.seed(root, out))?;
                 }
             }
             count = count.saturating_add(1);

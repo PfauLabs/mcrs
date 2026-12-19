@@ -688,6 +688,17 @@ impl<'a, L: NameLookup> Value<'a, L> {
                         map.serialize_entry(key, &NetworkNbt(value))?;
                     }
                 }
+                Roots::PredicateOnly => {
+                    let raw = walk.var_int(input).map_err(S::Error::custom)?;
+                    let key = usize::try_from(raw)
+                        .ok()
+                        .and_then(|id| DataComponentPredicateType::ALL.get(id))
+                        .map(|kind| kind.as_static_str())
+                        .ok_or_else(|| S::Error::custom(walk.bad()))?;
+                    let root = walk.splitter().predicate_root(raw);
+                    let value = self.next(root.map_err(S::Error::custom)?, input);
+                    map.serialize_entry(key, &value.map_err(S::Error::custom)?)?;
+                }
             }
         }
         map.end()
