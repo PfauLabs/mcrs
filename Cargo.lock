@@ -4324,6 +4324,8 @@ dependencies = [
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_fixtures",
  "mcrs_minecraft_resource",
@@ -6259,6 +6261,7 @@ dependencies = [
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_text",
  "rustc-hash 2.1.1",
  "smallvec",
@@ -6480,6 +6483,7 @@ dependencies = [
  "mcrs_minecraft_network",
  "mcrs_minecraft_network_server",
  "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_text",
  "serde",
  "serde_json",
@@ -7331,6 +7335,7 @@ dependencies = [
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_random",
  "mcrs_minecraft_region_file",
  "mcrs_minecraft_registries",
@@ -10136,6 +10141,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_protocol_layout"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_translation_core",
+ "serde_json",
+]
+
+[[package]]
 name = "mcrs_minecraft_protocol_serverbound"
 version = "0.5.8"
 dependencies = [
@@ -10152,6 +10168,65 @@ dependencies = [
  "mcrs_minecraft_wire",
  "mcrs_voxel",
  "uuid",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_777",
+ "mcrs_minecraft_protocol_translation_core",
+ "mcrs_test_alloc",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_777"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_item",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_key",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_keys",
+ "mcrs_minecraft_particle_key",
+ "mcrs_minecraft_predicate_key",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_protocol_translation",
+ "mcrs_minecraft_protocol_translation_core",
+ "mcrs_minecraft_random",
+ "mcrs_minecraft_recipe",
+ "mcrs_minecraft_recipe_key",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
+ "mcrs_voxel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_protocol_translation_core"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_item_shape",
+ "mcrs_minecraft_item_stack_wire",
+ "mcrs_minecraft_nbt_serde",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_layout",
+ "mcrs_minecraft_text",
+ "mcrs_test_alloc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -10822,6 +10897,7 @@ dependencies = [
  "mcrs_minecraft_protocol_clientbound",
  "mcrs_minecraft_protocol_field",
  "mcrs_minecraft_protocol_serverbound",
+ "mcrs_minecraft_protocol_translation",
  "mcrs_minecraft_random",
  "mcrs_minecraft_random_tick",
  "mcrs_minecraft_region_disk",

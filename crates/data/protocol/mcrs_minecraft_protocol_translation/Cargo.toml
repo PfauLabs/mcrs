@@ -1,0 +1,27 @@
+[package]
+name = "mcrs_minecraft_protocol_translation"
+description = "Hop selection for Minecraft: Java Edition protocol translation: one variant per compiled hop and the frame transform that dispatches to it"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[features]
+default = []
+oldest-777 = ["dep:mcrs_minecraft_protocol_translation_777"]
+
+[dependencies]
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_translation_777 = { workspace = true, optional = true }
+mcrs_minecraft_protocol_translation_core.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_protocol_translation = { path = ".", features = ["oldest-777"] }
+mcrs_test_alloc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

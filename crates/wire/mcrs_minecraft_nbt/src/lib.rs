@@ -22,4 +22,6 @@ pub use tag_id::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, SHORT_ID, STRING_ID,
 };
-pub use wire::{positive_zero_in_place, split_wire, split_wire_below};
+pub use wire::{
+    WireString, positive_zero_in_place, split_wire, split_wire_below, split_wire_strings,
+};

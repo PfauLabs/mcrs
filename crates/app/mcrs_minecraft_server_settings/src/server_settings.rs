@@ -21,6 +21,7 @@ pub struct ServerSettings {
     pub compression_threshold: Option<i32>,
     pub accept_transfers: bool,
     pub enable_status: bool,
+    pub incomplete_translation: bool,
     pub hide_online_players: bool,
     pub online_mode: bool,
     pub prevent_proxy_connections: bool,
@@ -45,6 +46,7 @@ impl Default for ServerSettings {
             compression_threshold: None,
             accept_transfers: false,
             enable_status: true,
+            incomplete_translation: false,
             hide_online_players: false,
             online_mode: true,
             prevent_proxy_connections: false,
@@ -93,6 +95,8 @@ impl ServerSettings {
             }),
             accept_transfers: reader.flag("ACCEPT_TRANSFERS", defaults.accept_transfers),
             enable_status: reader.flag("ENABLE_STATUS", defaults.enable_status),
+            incomplete_translation: reader
+                .flag("INCOMPLETE_TRANSLATION", defaults.incomplete_translation),
             hide_online_players: reader.flag("HIDE_ONLINE_PLAYERS", defaults.hide_online_players),
             online_mode: reader.flag("ONLINE_MODE", defaults.online_mode),
             prevent_proxy_connections: reader.flag(
@@ -254,6 +258,7 @@ mod tests {
                 compression_threshold: Some(-1),
                 accept_transfers: true,
                 enable_status: true,
+                incomplete_translation: false,
                 hide_online_players: true,
                 online_mode: false,
                 prevent_proxy_connections: true,

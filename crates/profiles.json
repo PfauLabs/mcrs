@@ -96,6 +96,42 @@
     ]
   },
   {
+    "profile": "translating-proxy",
+    "crate": "mcrs_minecraft_protocol_translation",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_registries",
+      "mcrs_minecraft_protocol_clientbound",
+      "mcrs_minecraft_protocol_serverbound",
+      "mcrs_minecraft_protocol_field"
+    ]
+  },
+  {
+    "profile": "translating-proxy",
+    "crate": "mcrs_minecraft_protocol_translation_777",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_registries",
+      "mcrs_minecraft_protocol_clientbound",
+      "mcrs_minecraft_protocol_serverbound",
+      "mcrs_minecraft_protocol_field"
+    ]
+  },
+  {
+    "profile": "translating-proxy",
+    "crate": "mcrs_minecraft_protocol_translation_core",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_registries",
+      "mcrs_minecraft_protocol_clientbound",
+      "mcrs_minecraft_protocol_serverbound",
+      "mcrs_minecraft_protocol_field"
+    ]
+  },
+  {
     "profile": "minigame-server",
     "crate": "mcrs_minecraft_vanilla_command_set",
     "refuses": [

@@ -1,15 +1,39 @@
-use std::io::{Cursor, Seek, SeekFrom, Write};
+use std::io::{self, Cursor, Seek, SeekFrom, Write};
 
 use mcrs_minecraft_wire::{Error, ErrorKind, Result};
 
 use crate::nbt_read_helper::NbtReadHelper;
-use crate::nbt_tag::{FixedRun, NbtTag};
+use crate::nbt_tag::{NbtTag, Step, skip_run};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WireString<'a> {
+    Key(&'a [u8]),
+    Value(&'a [u8]),
+}
 
 pub fn split_wire<'a>(r: &mut &'a [u8]) -> Result<&'a [u8]> {
     split_wire_below(r, 0)
 }
 
 pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
+    split(r, level, &mut skip_run)
+}
+
+pub fn split_wire_strings<'a>(
+    r: &mut &'a [u8],
+    mut visit: impl FnMut(WireString<'a>),
+) -> Result<&'a [u8]> {
+    split(r, 0, &mut |reader, step| match step {
+        Step::Key(len) => lend(reader, len).map(|key| visit(WireString::Key(key))),
+        Step::String(len) => lend(reader, len).map(|value| visit(WireString::Value(value))),
+        Step::Run(_) => skip_run(reader, step),
+    })
+}
+
+fn split<'a, F>(r: &mut &'a [u8], level: u32, step: &mut F) -> Result<&'a [u8]>
+where
+    F: FnMut(&mut NbtReadHelper<Cursor<&'a [u8]>>, Step) -> std::result::Result<(), crate::Error>,
+{
     let input = *r;
     let Some(&tag_id) = input.first() else {
         return Err(ErrorKind::UnexpectedEnd.into());
@@ -17,12 +41,11 @@ pub fn split_wire_below<'a>(r: &mut &'a [u8], level: u32) -> Result<&'a [u8]> {
     if tag_id == crate::END_ID {
         return Err(Error::invalid("a network NBT tag must not be TAG_End"));
     }
-    let mut cursor = Cursor::new(input);
-    let mut reader = NbtReadHelper::new(&mut cursor).below_level(level);
+    let mut reader = NbtReadHelper::new(Cursor::new(input)).below_level(level);
     reader.read_root_kind().map_err(Error::other)?;
-    NbtTag::skip_data(&mut reader, tag_id).map_err(Error::other)?;
-    let end =
-        usize::try_from(cursor.position()).map_err(|_| Error::from(ErrorKind::UnexpectedEnd))?;
+    NbtTag::walk_data(&mut reader, tag_id, step).map_err(Error::other)?;
+    let end = usize::try_from(reader.reader.position())
+        .map_err(|_| Error::from(ErrorKind::UnexpectedEnd))?;
     let (tag, rest) = input
         .split_at_checked(end)
         .ok_or(ErrorKind::UnexpectedEnd)?;
@@ -42,10 +65,26 @@ pub fn positive_zero_in_place(tag: &mut [u8]) -> Result<()> {
     .map_err(Error::other)
 }
 
+fn lend<'a>(
+    reader: &mut NbtReadHelper<Cursor<&'a [u8]>>,
+    len: usize,
+) -> std::result::Result<&'a [u8], crate::Error> {
+    let input: &'a [u8] = reader.reader.get_ref();
+    let bytes = usize::try_from(reader.reader.position())
+        .ok()
+        .and_then(|start| input.get(start..start.checked_add(len)?))
+        .ok_or_else(|| crate::Error::Incomplete(io::ErrorKind::UnexpectedEof.into()))?;
+    reader.skip_bytes(len as i64)?;
+    Ok(bytes)
+}
+
 fn positive_zero_run(
     reader: &mut NbtReadHelper<Cursor<&mut [u8]>>,
-    run: FixedRun,
+    step: Step,
 ) -> std::result::Result<(), crate::Error> {
+    let Step::Run(run) = step else {
+        return skip_run(reader, step);
+    };
     let zero: &[u8] = match run.kind {
         crate::FLOAT_ID => &[0; 4],
         crate::DOUBLE_ID => &[0; 8],

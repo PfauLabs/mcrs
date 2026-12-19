@@ -1,0 +1,255 @@
+use mcrs_minecraft_protocol_translation_core::ids::{v777, v778};
+
+use mcrs_minecraft_protocol_translation_core::{
+    Malformed, Remaps, Schema, Settings, TranslateError,
+};
+
+use crate::driver::{Driver, id, string, var_int};
+use crate::serverbound::{click, click_result};
+
+#[derive(Clone, Copy)]
+enum Part {
+    Byte(u8),
+    Var(i32),
+    Item(&'static str),
+    Component(&'static str),
+    Sound(&'static str),
+    Key(&'static str),
+}
+
+use Part::{Byte, Component, Item, Key, Sound, Var};
+
+fn bytes(protocol: i32, parts: &[Part]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for part in parts {
+        let value = match *part {
+            Byte(byte) => {
+                out.push(byte);
+                continue;
+            }
+            Var(value) => value,
+            Key(key) => {
+                out.extend(string(key));
+                continue;
+            }
+            Item(key) => id(protocol, "item", key),
+            Component(key) => id(protocol, "data_component_type", key),
+            Sound(key) => id(protocol, "sound_event", key) + 1,
+        };
+        out.extend(var_int(value));
+    }
+    out
+}
+
+const FLOAT: [Part; 4] = [Byte(63), Byte(204), Byte(204), Byte(205)];
+
+fn consumable(sound: &[Part]) -> Vec<Part> {
+    let mut parts = vec![Component("consumable")];
+    parts.extend(FLOAT);
+    parts.push(Var(1));
+    parts.extend_from_slice(sound);
+    parts.extend([Byte(1), Var(0)]);
+    parts
+}
+
+fn stack(item: &'static str, components: &[Vec<Part>]) -> Vec<Part> {
+    let count = i32::try_from(components.len()).unwrap();
+    let mut parts = vec![Var(1), Item(item), Var(count), Var(0)];
+    parts.extend(components.iter().flatten());
+    parts
+}
+
+fn down(parts: &[Part]) -> Result<Vec<u8>, TranslateError> {
+    let mut records = Driver::play(Settings::default())
+        .down(v778::play_clientbound::SET_CURSOR_ITEM, &bytes(778, parts))?;
+    let (id, body) = records.pop().unwrap();
+    assert_eq!(
+        (id, records.len()),
+        (v777::play_clientbound::SET_CURSOR_ITEM, 0)
+    );
+    Ok(body)
+}
+
+fn up(input: &[u8]) -> Result<Vec<u8>, TranslateError> {
+    let slot = [0x00, 0x24];
+    let mut records = Driver::play(Settings::default()).up(
+        v777::play_serverbound::SET_CREATIVE_MODE_SLOT,
+        &[slot.to_vec(), input.to_vec()].concat(),
+    )?;
+    let (id, body) = records.pop().unwrap();
+    assert_eq!(
+        (id, records.len()),
+        (v778::play_serverbound::SET_CREATIVE_MODE_SLOT, 0)
+    );
+    assert_eq!(body[..2], slot);
+    Ok(body[2..].to_vec())
+}
+
+fn nested(components: &[Part]) -> Vec<Part> {
+    let mut parts = vec![
+        Component("container"),
+        Var(1),
+        Byte(1),
+        Item("apple"),
+        Var(1),
+    ];
+    parts.extend_from_slice(components);
+    parts
+}
+
+#[test]
+fn the_down_hop_rewrites_each_id_and_component_of_a_stack() {
+    let dispense = vec![Component("dispense_behavior"), Byte(10), Byte(0)];
+    let tooltip = |split: &[Part], hidden: &[Part]| {
+        let mut parts = vec![Component("tooltip_display")];
+        parts.extend_from_slice(split);
+        parts.push(Byte(0));
+        parts.push(Var(i32::try_from(hidden.len()).unwrap()));
+        parts.extend_from_slice(hidden);
+        parts
+    };
+    let cases: Vec<(&str, Vec<Part>, Result<Vec<Part>, TranslateError>)> = vec![
+        ("empty", vec![Var(0)], Ok(vec![Var(0)])),
+        ("plain", stack("apple", &[]), Ok(stack("apple", &[]))),
+        (
+            "synchronized registry",
+            stack("apple", &[vec![Component("frog/variant"), Var(2)]]),
+            Ok(stack("apple", &[vec![Component("frog/variant"), Var(2)]])),
+        ),
+        (
+            "dispense behavior",
+            stack("apple", &[dispense]),
+            Ok(stack("apple", &[])),
+        ),
+        (
+            "tooltip display",
+            stack(
+                "apple",
+                &[tooltip(
+                    &[Byte(1)],
+                    &[Component("dispense_behavior"), Component("container")],
+                )],
+            ),
+            Ok(stack("apple", &[tooltip(&[], &[Component("container")])])),
+        ),
+        (
+            "nested",
+            stack(
+                "apple",
+                &[nested(&[
+                    Var(1),
+                    Var(0),
+                    Component("dispense_behavior"),
+                    Byte(10),
+                    Byte(0),
+                ])],
+            ),
+            Ok(stack("apple", &[nested(&[Var(0), Var(0)])])),
+        ),
+        (
+            "absent sound",
+            stack("apple", &[consumable(&[Byte(0)])]),
+            Ok(stack(
+                "apple",
+                &[consumable(&[Sound("intentionally_empty")])],
+            )),
+        ),
+        (
+            "present sound",
+            stack(
+                "apple",
+                &[consumable(&[Byte(1), Sound("entity.generic.eat")])],
+            ),
+            Ok(stack(
+                "apple",
+                &[consumable(&[Sound("entity.generic.eat")])],
+            )),
+        ),
+        (
+            "source-only sound",
+            stack(
+                "apple",
+                &[consumable(&[Byte(1), Sound("music_disc.flurry")])],
+            ),
+            Ok(stack(
+                "apple",
+                &[consumable(&[
+                    Var(0),
+                    Key("minecraft:music_disc.flurry"),
+                    Byte(0),
+                ])],
+            )),
+        ),
+    ];
+    for (name, input, expected) in cases {
+        assert_eq!(
+            down(&input),
+            expected.map(|parts| bytes(777, &parts)),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn the_up_hop_restores_a_stack_that_both_versions_have() {
+    let tooltip = vec![
+        Component("tooltip_display"),
+        Byte(1),
+        Byte(1),
+        Var(1),
+        Component("lore"),
+    ];
+    let cases = [
+        stack("apple", &[]),
+        stack(
+            "apple",
+            &[tooltip, consumable(&[Byte(0)]), nested(&[Var(0), Var(0)])],
+        ),
+        stack(
+            "apple",
+            &[consumable(&[Byte(1), Sound("entity.generic.eat")])],
+        ),
+    ];
+    for parts in cases {
+        let native = bytes(778, &parts);
+        let older = down(&parts).unwrap();
+        assert_ne!(older, native);
+        assert_eq!(up(&older), Ok(native));
+    }
+}
+
+#[test]
+fn the_up_hop_maps_the_ids_of_a_hashed_stack() {
+    let hash = [Byte(1), Byte(2), Byte(3), Byte(4)];
+    let hashed = |item: Part| {
+        let mut parts = vec![item, Var(1), Var(1), Component("container")];
+        parts.extend(hash);
+        parts.extend([Var(1), Component("lore")]);
+        parts
+    };
+    let claim = |protocol, parts: &[Part]| [vec![1], bytes(protocol, parts)].concat();
+    let up = Remaps::new(Schema::of(777).unwrap(), Schema::of(778).unwrap()).unwrap();
+    let cases = [
+        (
+            claim(777, &hashed(Item("apple"))),
+            Ok(vec![(
+                v778::play_serverbound::CONTAINER_CLICK,
+                click(&claim(778, &hashed(Item("apple")))),
+            )]),
+        ),
+        (
+            claim(777, &hashed(Var(99_999))),
+            Err(TranslateError::MissingMapping {
+                domain: up.item.domain(),
+                id: 99_999,
+            }),
+        ),
+        (
+            claim(777, &[Item("apple"), Var(1), Var(1)]),
+            Err(TranslateError::Malformed(Malformed::Body)),
+        ),
+    ];
+    for (carried, expected) in cases {
+        assert_eq!(click_result(&carried), expected, "{carried:?}");
+    }
+}

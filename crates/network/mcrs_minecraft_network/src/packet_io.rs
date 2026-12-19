@@ -929,6 +929,7 @@ impl<T: FrameTransform> RawConnection<T> {
 
     pub fn login_acknowledged(&mut self) {
         self.awaits_login_acknowledgement = false;
+        self.queue.login_acknowledged();
     }
 
     pub fn awaits_login_acknowledgement(&self) -> bool {
@@ -1039,6 +1040,10 @@ impl<T: FrameTransform> RawConnection<T> {
             }
             Err(fault) => return Err(self.end_by_transform(fault)),
         }
+        if !self.queue.frames_unchanged() {
+            self.queue.append_shared(packet);
+            return Ok(SharedAppend::Unframed);
+        }
         let found = frames
             .frame(&packet, self.queue.compression())
             .map_err(SendError::Encode)?;
@@ -1091,7 +1096,8 @@ impl<T: FrameTransform> WritePacket for RawConnection<T> {
 #[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol::frame::MAX_FRAME_BODY;
+    use mcrs_minecraft_protocol::ConnectionState;
+    use mcrs_minecraft_protocol::frame::{MAX_FRAME_BODY, PacketFrame, TransformFault};
     use mcrs_minecraft_protocol::login::{ClientboundLoginDisconnect, LoginCompression};
     use mcrs_minecraft_protocol::status::PingRequest;
     use mcrs_minecraft_protocol::status::StatusResponse;
@@ -1102,6 +1108,59 @@ mod tests {
     use std::task::Poll;
     use std::task::Waker;
     use std::time::Duration;
+
+    #[derive(Clone, Default)]
+    struct FrameStage;
+
+    impl FrameTransform for FrameStage {
+        fn inbound(
+            &mut self,
+            _frame: &PacketFrame,
+            _out: &mut Vec<PacketFrame>,
+        ) -> Result<Translated, TransformFault> {
+            Ok(Translated::Unchanged)
+        }
+
+        fn outbound(
+            &mut self,
+            _packet: &[u8],
+            _records: &mut BytesMut,
+        ) -> Result<Translated, TransformFault> {
+            Ok(Translated::Unchanged)
+        }
+
+        fn frame(
+            &mut self,
+            _packet: &[u8],
+            _records: &mut BytesMut,
+        ) -> Result<Translated, TransformFault> {
+            Ok(Translated::Unchanged)
+        }
+
+        fn disconnect<'a>(
+            &'a mut self,
+            _state: ConnectionState,
+            _class: CloseClass,
+            native: &'a [u8],
+        ) -> &'a [u8] {
+            native
+        }
+    }
+
+    fn shared_append<T: FrameTransform + Default>() -> SharedAppend {
+        let (mut raw, _outbound, _inbound) = RawConnection::<T>::new_for_test_full(8);
+        let packet = Bytes::from_static(&[0x05, 1, 2, 3]);
+        let mut frames = SharedFrames::default();
+        frames.add_recipient(&packet);
+        frames.add_recipient(&packet);
+        raw.append_shared(packet, &mut frames).unwrap()
+    }
+
+    #[test]
+    fn a_shared_packet_reaches_the_frame_stage_of_a_transform_that_has_one() {
+        assert_eq!(shared_append::<Identity>(), SharedAppend::FrameMade);
+        assert_eq!(shared_append::<FrameStage>(), SharedAppend::Unframed);
+    }
 
     #[test]
     fn compressed_inbound_packets_wait_for_payload_budget_and_resume_in_order() {

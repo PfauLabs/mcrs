@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_protocol_layout"
+description = "The byte layout of each packet of a protocol schema of Minecraft: Java Edition as constant tables, and a walker that checks a packet body against its layout"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_item_shape.workspace = true
+mcrs_minecraft_item_stack_wire.workspace = true
+mcrs_minecraft_protocol.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_protocol_translation_core.workspace = true
+serde_json.workspace = true

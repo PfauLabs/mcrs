@@ -25,6 +25,8 @@ use mcrs_minecraft_engine_server::{
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList};
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_network_server::ForwardingSecret;
+use mcrs_minecraft_protocol_translation::Selector;
+use mcrs_minecraft_random::zoom::obfuscate_seed;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_vanilla_access::{AccessCommandsPlugin, AccessPlugin};
@@ -94,7 +96,8 @@ fn serve() -> AppExit {
         );
         return AppExit::error();
     }
-    let network = match network(&settings) {
+    let world = world_folder();
+    let network = match network(&settings, world.as_deref()) {
         Ok(network) => network,
         Err(error) => {
             bevy_log::error!("{error}");
@@ -107,7 +110,7 @@ fn serve() -> AppExit {
             ..MinecraftServerPlugins::default().core
         },
         worlds: DimensionWorldsPlugin {
-            world: world_folder(),
+            world,
             ops,
             seed: settings.world_seed,
             preset: settings.world_preset.clone(),
@@ -192,7 +195,10 @@ fn login_settings(settings: &ServerSettings) -> LoginSettings {
     }
 }
 
-fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
+fn network(
+    settings: &ServerSettings,
+    world: Option<&Path>,
+) -> Result<ServerNetworkPlugin, EmptyForwardingSecret> {
     let defaults = ServerNetworkPlugin::default();
     let mut bind_address = defaults.bind_address;
     if let Some(port) = settings.port {
@@ -215,8 +221,18 @@ fn network(settings: &ServerSettings) -> Result<ServerNetworkPlugin, EmptyForwar
         login: login_settings(settings),
         forwarding,
         proxy_upstreams: settings.proxy_upstreams.clone(),
+        selector: selector(settings, world),
         ..defaults
     })
+}
+
+fn selector(settings: &ServerSettings, world: Option<&Path>) -> Selector {
+    let selector = Selector::default().with_incomplete_routes(settings.incomplete_translation);
+    if world.is_some_and(|folder| folder.join("level.dat").is_file()) {
+        selector
+    } else {
+        selector.with_hashed_seed(obfuscate_seed(settings.world_seed as i64))
+    }
 }
 
 fn english() -> Language {

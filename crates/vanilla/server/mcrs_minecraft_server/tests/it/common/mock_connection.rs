@@ -1,3 +1,4 @@
+use mcrs_minecraft_protocol::ConnectionState;
 use std::sync::LazyLock;
 
 use bevy_ecs::entity::Entity;
@@ -10,9 +11,9 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarge
 use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
-use mcrs_minecraft_protocol::ConnectionState;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
+use mcrs_minecraft_protocol_translation::Transform;
 use mcrs_voxel::BlockPos;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc;
@@ -130,7 +131,7 @@ static TEST_RT: LazyLock<Runtime> = LazyLock::new(|| {
         .expect("test tokio runtime")
 });
 
-pub fn make_mock_raw_connection() -> (RawConnection, OutboundReceiver) {
+pub fn make_mock_raw_connection() -> (RawConnection<Transform>, OutboundReceiver) {
     let (raw, outgoing_rx, inbound_tx) = make_mock_raw_connection_full();
     TEST_RT.spawn(async move {
         let _keep = inbound_tx;
@@ -140,7 +141,7 @@ pub fn make_mock_raw_connection() -> (RawConnection, OutboundReceiver) {
 }
 
 pub fn make_mock_raw_connection_full() -> (
-    RawConnection,
+    RawConnection<Transform>,
     OutboundReceiver,
     mpsc::Sender<mcrs_minecraft_network::ReceivedPacket>,
 ) {

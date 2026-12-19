@@ -23,6 +23,7 @@ enum OutboundPart {
     Framed { frame: Bytes, packet: Bytes },
     Compression(CompressionThreshold),
     Cipher(StreamKey),
+    LoginAcknowledged,
     End(CloseClass),
 }
 
@@ -32,7 +33,7 @@ impl OutboundPart {
             Self::Packets(bytes) | Self::Shared(bytes) | Self::Framed { frame: bytes, .. } => {
                 bytes.len()
             }
-            Self::Compression(_) | Self::Cipher(_) | Self::End(_) => 0,
+            Self::Compression(_) | Self::Cipher(_) | Self::LoginAcknowledged | Self::End(_) => 0,
         }
     }
 }
@@ -129,6 +130,10 @@ impl<T: FrameTransform> WriterQueue<T> {
         })
     }
 
+    pub(crate) fn frames_unchanged(&self) -> bool {
+        self.transform.frames_unchanged()
+    }
+
     pub(crate) fn append_shared(&mut self, packet: Bytes) {
         self.close_records();
         self.push(OutboundPart::Shared(packet));
@@ -209,6 +214,11 @@ impl<T> WriterQueue<T> {
         self.compression = threshold;
         self.close_records();
         self.push(OutboundPart::Compression(threshold));
+    }
+
+    pub(crate) fn login_acknowledged(&mut self) {
+        self.close_records();
+        self.push(OutboundPart::LoginAcknowledged);
     }
 
     pub(crate) fn switch_cipher(&mut self, key: StreamKey) {
@@ -428,6 +438,14 @@ impl<T: FrameTransform> FrameWriter<T> {
                     self.take_into(chunks);
                     if self.cipher.is_none() {
                         self.cipher = Some(StreamEncryptor::new(&key));
+                    }
+                    None
+                }
+                OutboundPart::LoginAcknowledged => {
+                    if let Some(closer) = &mut self.closer
+                        && closer.phase == WirePhase::Acknowledgement
+                    {
+                        closer.phase = WirePhase::Configuration;
                     }
                     None
                 }
@@ -666,6 +684,54 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    fn configuration_close() -> mcrs_minecraft_protocol::configuration::ClientboundDisconnect {
+        mcrs_minecraft_protocol::configuration::ClientboundDisconnect {
+            reason: mcrs_minecraft_text::Text::from("closed"),
+        }
+    }
+
+    fn closed_after_login_finished(acknowledged: bool) -> Vec<u8> {
+        let bodies = DisconnectBodies::default()
+            .with(CloseClass::Protocol, &configuration_close())
+            .unwrap();
+        let mut queue = WriterQueue::<Identity>::default();
+        queue.append_shared(Bytes::from(login_finished()));
+        if acknowledged {
+            queue.login_acknowledged();
+        }
+        queue.end(CloseClass::Protocol);
+
+        let mut writer = FrameWriter::new(PacketEncoder::new(), CompressionThreshold(-1), Identity)
+            .with_disconnect(Some(bodies), EndpointProfile::NATIVE);
+        let mut chunks = Vec::new();
+        while let Some(batch) = queue.pop() {
+            writer.frame_into(batch, &mut chunks);
+        }
+        chunks.iter().flatten().copied().collect()
+    }
+
+    fn login_finished() -> Vec<u8> {
+        vec![u8::try_from(login::ClientboundLoginFinished::ID).unwrap()]
+    }
+
+    #[test]
+    fn a_close_after_the_login_acknowledgement_sends_the_configuration_text() {
+        let mut expected = PacketEncoder::new();
+        expected
+            .append_encoded(&login_finished(), CompressionThreshold(-1))
+            .unwrap();
+        let login_frame = expected.take();
+        expected
+            .append_packet(&configuration_close(), CompressionThreshold(-1))
+            .unwrap();
+        let close_frame = expected.take();
+        assert_eq!(closed_after_login_finished(false), &login_frame[..]);
+        assert_eq!(
+            closed_after_login_finished(true),
+            [&login_frame[..], &close_frame[..]].concat()
+        );
     }
 
     #[test]
