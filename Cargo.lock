@@ -5279,6 +5279,7 @@ dependencies = [
  "flate2",
  "js-sys",
  "mcrs_atomic_file",
+ "mcrs_minecraft_lang",
  "serde",
  "serde_json",
  "sha1",
@@ -6490,6 +6491,7 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "bevy_math",
+ "mcrs_command",
  "mcrs_engine_tile_delta",
  "mcrs_minecraft_command",
  "mcrs_minecraft_core",

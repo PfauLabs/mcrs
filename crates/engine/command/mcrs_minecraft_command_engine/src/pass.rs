@@ -16,7 +16,9 @@ use mcrs_minecraft_command_context::{
     CommandSet, CommandTargets, DimensionEntry, Handler, PlayerEntry, RunningCommand,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers, SourceState};
+use mcrs_minecraft_engine_channel::{
+    CommandCompleted, CommandEnd, CommandHandoff, DimMail, ForeignPlayers, SourceState,
+};
 use mcrs_minecraft_engine_damage::Health;
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimension::RunningDimensions;
@@ -172,6 +174,7 @@ impl Run<'_> {
         };
         let (line, source) = self.parse::<S>(player, line, ParseSource::Player);
         let Some(source) = source else {
+            self.complete(player, CommandEnd::Unparsed, 0, 0);
             return line;
         };
         let mut event = CommandEvent {
@@ -183,6 +186,7 @@ impl Run<'_> {
         self.world.trigger_ref(&mut event);
         settle(self.world);
         if event.cancelled {
+            self.complete(player, CommandEnd::Cancelled, 0, 0);
             return event.line;
         }
         let CommandEvent { source, line, .. } = event;
@@ -206,6 +210,7 @@ impl Run<'_> {
         } = handoff;
         let (line, parsed) = self.parse::<S>(output, line, ParseSource::Given(origin));
         let Some(origin) = parsed else {
+            self.complete(output, CommandEnd::Unparsed, 0, 0);
             return;
         };
         let start = Resume {
@@ -224,6 +229,7 @@ impl Run<'_> {
         start: Resume<SourceState>,
     ) -> String {
         let Some(mut running) = self.world.get_resource_mut::<RunningCommand>() else {
+            self.complete(output, CommandEnd::Ran(End::Failed), 0, 0);
             return line;
         };
         if running.line != line {
@@ -239,8 +245,10 @@ impl Run<'_> {
             here: self.here,
             output,
             deferred: self.deferred,
+            successes: 0,
         };
         let end = mcrs_command::resume(self.stages, start, self.limits, &mut executor, self.lists);
+        let successes = executor.successes;
         if end == End::SequenceLimit {
             tracing::info!(
                 "a command stopped at the limit of {} stages and runs",
@@ -252,8 +260,27 @@ impl Run<'_> {
             .get_resource_mut::<RunningCommand>()
             .map(|mut running| std::mem::take(&mut running.line))
             .unwrap_or_default();
+        let handoffs = self.deferred.len();
         self.hand_off(output, &line, &origin, first, spent);
+        self.complete(output, CommandEnd::Ran(end), successes, handoffs);
         line
+    }
+
+    fn complete(
+        &mut self,
+        output: PlayerSession,
+        end: CommandEnd,
+        successes: u32,
+        handoffs: usize,
+    ) {
+        self.world
+            .get_resource_or_init::<DimMail>()
+            .complete(CommandCompleted {
+                output,
+                end,
+                successes,
+                handoffs,
+            });
     }
 
     fn hand_off(

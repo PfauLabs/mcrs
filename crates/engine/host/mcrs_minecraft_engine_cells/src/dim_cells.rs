@@ -35,7 +35,7 @@ use crate::roster::PlayerRoster;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_bus::{GameTime, PlayerView};
 use mcrs_minecraft_engine_channel::{
-    DimClosed, DimDelivered, DimOpened, JoinPrepared, RosterRow, RoutedInput,
+    CommandCompleted, DimClosed, DimDelivered, DimOpened, JoinPrepared, RosterRow, RoutedInput,
 };
 use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreOutput, GenerationAnswer, GenerationAsk, GenerationOutcome,
@@ -60,6 +60,7 @@ impl Plugin for DimCellsPlugin {
         app.add_message::<DimClosed>();
         app.add_message::<JoinPrepared>();
         app.add_message::<DimDelivered>();
+        app.add_message::<CommandCompleted>();
         app.add_message::<RoutedInput>();
         if let Some(mut order) = app.world_mut().get_resource_mut::<MainScheduleOrder>() {
             order.insert_after(Last, TickDimensions);

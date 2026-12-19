@@ -92,6 +92,9 @@ pub fn apply_dim_edits(world: &mut World, output: DimOutput) {
     for edit in output.server_edits {
         world.trigger(edit);
     }
+    if !output.command_completions.is_empty() {
+        world.write_message_batch(output.command_completions);
+    }
 }
 
 struct DimMerged {

@@ -30,6 +30,7 @@ pub(crate) struct DimExecutor<'a> {
     pub(crate) here: Entity,
     pub(crate) output: PlayerSession,
     pub(crate) deferred: &'a mut Vec<Deferred>,
+    pub(crate) successes: u32,
 }
 
 enum Place {
@@ -188,6 +189,12 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
                 world.get_resource::<CommandHandlers>()?.system(command)
             })
             .ok_or_else(CommandFailure::failed)?;
+        if result.is_ok() {
+            self.successes = self
+                .successes
+                .checked_add(1)
+                .ok_or_else(CommandFailure::failed)?;
+        }
         result
     }
 
